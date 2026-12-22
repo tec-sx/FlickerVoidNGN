@@ -1,8 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Direction.Cameras;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Presentation.Audio.Tests;
 
@@ -256,6 +257,18 @@ public sealed class AudioManagerTests : IDisposable
     }
 
     [Fact]
+    public void ASoundsGroupIsTheEditorsOwnSoItIsNotTold()
+    {
+        _builder.WithFile("Hit.wav", WavFile.Constant(4800, 0.5f));
+        _builder.WithFile("Hit.slsound", "{ \"clips\": [ \"Hit.wav\" ], \"group\": \"Sound.Hits\" }");
+        _builder.Build();
+
+        _builder.FindSound("Hit.slsound");
+
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
     public void FindsNoSoundItCannotPlayAndTellsOnce()
     {
         _builder.WithFile("Broken.slsound", "{ \"clips\": [ \"Missing.wav\" ] }");
@@ -342,5 +355,175 @@ public sealed class AudioManagerTests : IDisposable
         }
 
         return "false";
+    }
+
+    [Fact]
+    public void HearsFromTheListenersPlaceTurnedAsThePictureIs()
+    {
+        string hum = _builder.WithSound("Hum", "\"loops\": true, \"range\": 10", 0.5f);
+        _builder.Build();
+        Entity player = _builder.AddEntity(new Vector3(100, 0, 0));
+        Entity camera = _builder.AddEntity(new Vector3(100, 30, 0));
+        CameraDescription lens = new CameraDescription();
+        lens.Projection = CameraProjection.Perspective(60, 0.1f, 1000);
+        _builder.Game.Direction!.Cameras.Add(camera, in lens);
+        _builder.Game.Direction.Show(camera);
+        _builder.Audio.SetListener(player, 1.5f);
+        _builder.Audio.Play(_builder.FindSound(hum), new Vector3(103, 1.5f, 0));
+
+        _builder.Run();
+        (float left, float right) = _builder.Hear();
+        Transform turned = _builder.Game.Transforms.GetLocal(camera);
+        turned.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
+        _builder.Game.Transforms.SetLocal(camera, in turned);
+        _builder.Run();
+        (float turnedLeft, float turnedRight) = _builder.Hear();
+
+        _builder.Audio.ListenerPosition.Should().Be(new Vector3(100, 1.5f, 0));
+        right.Should().BeGreaterThan(left * 2);
+        turnedLeft.Should().BeGreaterThan(turnedRight * 2);
+    }
+
+    [Fact]
+    public void HearsFromTheCameraShownWithNoListenerOrOnceItIsGone()
+    {
+        _builder.Build();
+        Entity player = _builder.AddEntity(new Vector3(100, 0, 0));
+        Entity camera = _builder.AddEntity(new Vector3(7, 8, 9));
+        CameraDescription lens = new CameraDescription();
+        lens.Projection = CameraProjection.Perspective(60, 0.1f, 1000);
+        _builder.Game.Direction!.Cameras.Add(camera, in lens);
+        _builder.Game.Direction.Show(camera);
+
+        _builder.Run();
+        Vector3 alone = _builder.Audio.ListenerPosition;
+        _builder.Audio.SetListener(player, 0);
+        _builder.Run();
+        Vector3 listening = _builder.Audio.ListenerPosition;
+        _builder.Game.Entities.Destroy(player);
+        _builder.Run();
+
+        alone.Should().Be(new Vector3(7, 8, 9));
+        listening.Should().Be(new Vector3(100, 0, 0));
+        _builder.Audio.ListenerPosition.Should().Be(new Vector3(7, 8, 9));
+    }
+
+    [Fact]
+    public void RefusesEarsThatAreNowhere()
+    {
+        _builder.Build();
+        Vector3 before = _builder.Audio.ListenerPosition;
+
+        Action nowhere = () => _builder.Audio.SetListener(new Vector3(float.NaN, 0, 0), Quaternion.Identity, Entity.None);
+        Action unturned = () => _builder.Audio.SetListener(Vector3.One, default(Quaternion), Entity.None);
+        Action high = () => _builder.Audio.SetListener(Entity.None, float.PositiveInfinity);
+
+        nowhere.Should().Throw<ArgumentException>();
+        unturned.Should().Throw<ArgumentException>();
+        high.Should().Throw<ArgumentException>();
+        _builder.Audio.ListenerPosition.Should().Be(before);
+    }
+
+    [Fact]
+    public void GivesALouderSoundTheVoiceOfTheQuietestWhenTheyAreShort()
+    {
+        string hum = _builder.WithSound("Hum", "\"loops\": true, \"spatial\": false, \"volume\": 0.1", 0.1f);
+        string whisper = _builder.WithSound("Whisper", "\"loops\": true, \"spatial\": false, \"volume\": 0.05", 0.1f);
+        string shout = _builder.WithSound("Shout", "\"spatial\": false", 0.1f);
+        string click = _builder.WithSound("Click", "\"spatial\": false, \"bus\": \"interface\"", 0.1f);
+        _builder.Build();
+        VoiceHandle quiet = _builder.Audio.PlayFlat(_builder.FindSound(whisper));
+        int most = SoundManager.MaxVoices - AudioManager.ReservedVoices;
+        for (int i = 1; i < most; i++)
+        {
+            _builder.Audio.PlayFlat(_builder.FindSound(hum));
+        }
+
+        VoiceHandle louder = _builder.Audio.PlayFlat(_builder.FindSound(hum));
+        VoiceHandle loud = _builder.Audio.PlayFlat(_builder.FindSound(shout));
+        VoiceHandle clicked = _builder.Audio.PlayFlat(_builder.FindSound(click));
+        _builder.Run(0.05f);
+        AudioStatistics statistics = new AudioStatistics();
+        _builder.Audio.GetStatistics(ref statistics);
+
+        loud.IsNone.Should().BeFalse();
+        clicked.IsNone.Should().BeFalse();
+        _builder.Audio.IsPlaying(quiet).Should().BeFalse("the quietest gave way");
+        statistics.Refused.Should().Be(0);
+        louder.IsNone.Should().BeFalse("it is louder than the whisper");
+    }
+
+    [Fact]
+    public void RefusesASoundNoLouderThanTheOnesPlayingWhenVoicesAreShort()
+    {
+        string hum = _builder.WithSound("Hum", "\"loops\": true, \"spatial\": false", 0.1f);
+        _builder.Build();
+        int most = SoundManager.MaxVoices - AudioManager.ReservedVoices;
+        for (int i = 0; i < most; i++)
+        {
+            _builder.Audio.PlayFlat(_builder.FindSound(hum)).IsNone.Should().BeFalse();
+        }
+
+        VoiceHandle refused = _builder.Audio.PlayFlat(_builder.FindSound(hum));
+        AudioStatistics statistics = new AudioStatistics();
+        _builder.Audio.GetStatistics(ref statistics);
+
+        refused.IsNone.Should().BeTrue();
+        statistics.Refused.Should().Be(1);
+        statistics.Voices.Should().Be(most);
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ALoopEndsWithTheEntityItPlaysOnAndAOneShotPlaysOut(string spatial)
+    {
+        string hum = _builder.WithSound("Hum", "\"loops\": true, \"spatial\": " + spatial, 0.5f);
+        string knock = _builder.WithSound("Knock", "\"spatial\": " + spatial, 0.5f);
+        _builder.Build();
+        Entity cart = _builder.AddEntity(new Vector3(1, 0, 0));
+        VoiceHandle loop = _builder.Audio.Play(_builder.FindSound(hum), cart);
+        VoiceHandle once = _builder.Audio.Play(_builder.FindSound(knock), cart);
+        _builder.Run();
+
+        _builder.Game.Entities.Destroy(cart);
+        _builder.Run(0.3f);
+
+        _builder.Audio.IsPlaying(loop).Should().BeFalse();
+        _builder.Audio.IsPlaying(once).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Case.slsound", """
+        { "clips": [ "Sounds/Drip0.wav" ], "bus": "effects", "volume": 1, "volumeSpread": 0.1, "pitch": 1, "pitchSpread": 0.1, "spatial": true, "near": 1, "range": 20,
+          "loops": false, "occluded": true, "throttle": 0.1 }
+        """)]
+    [InlineData("Case.slmix", """
+        { "states": [ { "name": "Mix.Talk", "fade": 0.3, "ducks": [ { "bus": "music", "gain": 0.5, "cutoff": 800 } ] } ] }
+        """)]
+    public void NoWrongValueInASoundFilePassesUntold(string path, string sample)
+    {
+        SweepResult result = Sweep.Run(sample, item => ReadsWithAWord(path, item), TimeSpan.FromSeconds(10));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadsWithAWord(string path, SweepCase item)
+    {
+        using AudioManagerTestsBuilder builder = new AudioManagerTestsBuilder().WithFile(path, item.Json);
+        builder.WithSound("Drip", "", 0.5f);
+        builder.Build();
+        if (path.EndsWith(".slmix", StringComparison.Ordinal))
+        {
+            builder.Audio.Mix.Load(path);
+        }
+        else
+        {
+            builder.Audio.Library.FindSound(path);
+        }
+
+        return builder.CountWarnings() > 0;
     }
 }

@@ -164,7 +164,7 @@
   <DataTemplate DataType="{x:Type map:MapContent}">
     <Border BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1" Background="{StaticResource WellBrush}">
       <Grid ClipToBounds="True">
-        <TextBlock Style="{StaticResource Muted}" Text="{Binding Note}" HorizontalAlignment="Center" VerticalAlignment="Center"
+        <TextBlock Style="{StaticResource Muted}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.None}" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Visibility="{Binding HasMap, Converter={StaticResource Visible}, ConverterParameter=Not}" />
         <Grid Visibility="{Binding HasMap, Converter={StaticResource Visible}}">
           <ui:PanZoom Zoom="{Binding Zoom}" Center="{Binding Center}" MinZoom="0.5" MaxZoom="3">
@@ -223,17 +223,17 @@
                              Visibility="{Binding Chosen, Converter={StaticResource Visible}}">
             <StackPanel>
               <Grid>
-                <TextBlock Style="{StaticResource Label}" Text="{Binding CardKind}" VerticalAlignment="Center" />
-                <ContentControl Style="{StaticResource Chip}" Content="{Binding Texts.Tracked}" Foreground="{StaticResource AccentBrush}"
+                <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Place}" VerticalAlignment="Center" />
+                <ContentControl Style="{StaticResource Chip}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Hud.Tracked}" Foreground="{StaticResource AccentBrush}"
                                 HorizontalAlignment="Right" Visibility="{Binding IsChosenTracked, Converter={StaticResource Visible}}" />
               </Grid>
               <TextBlock Style="{StaticResource Title}" Text="{Binding CardTitle}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
               <TextBlock Style="{StaticResource Muted}" Text="{Binding CardLine}" TextTrimming="CharacterEllipsis" />
               <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,14,0,8" />
-              <HeaderedContentControl Style="{StaticResource MapFact}" Header="{Binding Texts.Away}" Content="{Binding CardAway}" />
+              <HeaderedContentControl Style="{StaticResource MapFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Away}" Content="{Binding CardAway}" />
               <StackPanel Orientation="Horizontal" Margin="0,18,0,0" Spacing="12">
                 <Button Style="{StaticResource Primary}" Content="{Binding WaypointLabel}" Width="190" Command="{Binding WaypointCommand}" />
-                <Button Style="{StaticResource Quiet}" Content="{Binding TrackLabel}" Width="134" MinWidth="0" Command="{Binding TrackChosenCommand}" />
+                <Button Style="{StaticResource Quiet}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Track}" Width="134" MinWidth="0" Command="{Binding TrackChosenCommand}" />
               </StackPanel>
             </StackPanel>
           </controls:HudFrame>
@@ -242,7 +242,7 @@
           <controls:HudFrame HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20" Width="360" Padding="22,14" Chamfer="12"
                              Visibility="{Binding Journal.HasEntries, Converter={StaticResource Visible}}">
             <StackPanel>
-              <TextBlock Style="{StaticResource Label}" Text="{Binding Journal.Label}" />
+              <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Journal.Quests}" />
               <ItemsControl ItemsSource="{Binding Journal.Entries}" Focusable="False" Margin="0,6,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -293,7 +293,7 @@
             <StackPanel>
               <Grid Width="36" Height="44">
                 <Path Data="M 18,2 L 26,20 L 18,16 L 10,20 Z" Fill="{StaticResource HudTintBrush}" />
-                <TextBlock Style="{StaticResource Index}" Text="{Binding Texts.North}" Foreground="{StaticResource HudTintBrush}" HorizontalAlignment="Center"
+                <TextBlock Style="{StaticResource Index}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.North}" Foreground="{StaticResource HudTintBrush}" HorizontalAlignment="Center"
                            VerticalAlignment="Bottom" />
               </Grid>
               <Button Style="{StaticResource IconButton}" Content="{StaticResource Line.Plus}" Margin="0,8,0,0" Command="{Binding ZoomInCommand}" />

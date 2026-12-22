@@ -29,7 +29,8 @@ public sealed class ClipPlayable : Playable
     public override void Step(ref SamplerState state, float seconds, PlayableContext context)
     {
         Clip clip = _binding.Clip;
-        float time = ClipTime.Step(clip, Loop, state.Time, seconds, _rate, context.Events, out int wraps);
+        int wraps;
+        float time = ClipTime.Step(clip, Loop, state.Time, seconds, _rate, context.Events, out wraps);
         if (clip.RootMotion == RootMotionMode.Animation)
         {
             JointTransform motion = clip.GetRootMotion(state.Time, time, wraps);

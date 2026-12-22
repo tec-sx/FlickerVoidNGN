@@ -1,12 +1,12 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 using Straylight.Engine.Managers.Graphics.Scene;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
@@ -310,6 +310,103 @@ public sealed class RendererTests : IDisposable
         kept.Should().Be(1, "nothing moved, so the tile drawn the frame before still holds");
         keptDrawn.Should().Be(0);
         movedDrawn.Should().Be(1, "a caster moved, so its tile is drawn again");
+    }
+
+    [Fact]
+    public void SomethingMovingDrawsTheStillShadowsAgainOnlyAsItStartsAndAsItRests()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        int blocker = PlaceFloorAndBlocker();
+        _builder.Render();
+
+        int moving = 0;
+        for (int frame = 0; frame < 5; frame++)
+        {
+            _builder.Scene.Meshes.World[blocker] *= Matrix4x4.CreateTranslation(0.05f, 0, 0);
+            _builder.Render();
+            moving += renderer.Statistics.ShadowTilesDrawn;
+        }
+
+        uint[] after = _builder.Render();
+        int resting = renderer.Statistics.ShadowTilesDrawn;
+        for (int frame = 1; frame < CasterChanges.RestFrames + 5; frame++)
+        {
+            _builder.Render();
+            resting += renderer.Statistics.ShadowTilesDrawn;
+        }
+
+        uint[] rested = _builder.Render();
+
+        moving.Should().Be(1, "it is taken out of the still casters once, then drawn over them");
+        resting.Should().Be(1, "once it has stood a while it is drawn with the still ones");
+        rested.Should().Equal(after);
+        using RendererTestsBuilder fresh = new RendererTestsBuilder();
+        Renderer other = fresh.Build();
+        other.Mood.SunDirection = renderer.Mood.SunDirection;
+        MeshHandle floor = fresh.AddFloorMesh("Floor", false);
+        fresh.Place(floor, 1, Vector3.Zero);
+        fresh.Place(floor, 2, _builder.Scene.Meshes.World[blocker]);
+        rested.Should().Equal(fresh.Render(), "the shadow lies where a renderer that never saw it move draws it");
+    }
+
+    [Fact]
+    public void AMeshMadeAnewUnderTheSameHandleDrawsItsShadowAgain()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        Mesh floor = _builder.Graphics.Meshes.Add("Floor", RendererTestsBuilder.MakeFloor(false, Vector4.One));
+        Mesh blocker = _builder.Graphics.Meshes.Add("Blocker", RendererTestsBuilder.MakeFloor(false, Vector4.One));
+        _builder.Place(floor.Handle, 1, Vector3.Zero);
+        _builder.Place(blocker.Handle, 2, new Vector3(0, 0.5f, 0), 0.25f);
+        _builder.Render();
+        _builder.Render();
+        int kept = renderer.Statistics.ShadowTilesKept;
+
+        _builder.Graphics.Meshes.Update(blocker, RendererTestsBuilder.MakeFloor(false, Vector4.One));
+        _builder.Render();
+
+        kept.Should().Be(1);
+        renderer.Statistics.ShadowTilesDrawn.Should().Be(1);
+    }
+
+    [Fact]
+    public void ACasterGoneOrHiddenTakesItsShadowWithIt()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        int blocker = PlaceFloorAndBlocker();
+        MeshHandle mesh = _builder.Scene.Meshes.Mesh[blocker];
+        uint[] shadowed = _builder.Render();
+
+        _builder.Scene.Meshes.Mesh[blocker] = MeshHandle.None;
+        uint[] hidden = _builder.Render();
+        _builder.Scene.Meshes.Mesh[blocker] = mesh;
+        uint[] shown = _builder.Render();
+        _builder.Scene.Meshes.Count--;
+        uint[] gone = _builder.Render();
+
+        hidden.Should().NotEqual(shadowed);
+        shown.Should().Equal(shadowed);
+        gone.Should().Equal(hidden);
+    }
+
+    [Fact]
+    public void WhatOnlyAKeptShadowHoldsIsNotListedAgain()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        _builder.Place(floor, 2, new Vector3(-3.2f, 3, 0), 0.25f);
+
+        _builder.Render();
+        int first = renderer.Context.Draws.Count;
+        _builder.Render();
+
+        first.Should().Be(2, "the second floor stands beside the view and shadows it");
+        renderer.Context.Draws.Count.Should().Be(1);
+        renderer.Statistics.ShadowTilesKept.Should().Be(1);
     }
 
     [Fact]
@@ -668,6 +765,23 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void RainFallsWithTheScenesTimeAndHangsWhileItRests()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.LookAhead();
+        renderer.Mood.Rain = 1;
+        _builder.Scene.Time = 10;
+
+        uint[] first = _builder.Render();
+        uint[] resting = _builder.Render();
+        _builder.Scene.Time = 10.05;
+        uint[] later = _builder.Render();
+
+        resting.Should().Equal(first);
+        later.Should().NotEqual(first);
+    }
+
+    [Fact]
     public void DrawsALineRoundAnOutlinedMesh()
     {
         _builder.Build();
@@ -745,6 +859,29 @@ public sealed class RendererTests : IDisposable
         int after = RedAt(burned, Middle);
         before.Should().BeGreaterThan(20, "the ambient light shows the floor, in mid-tones a burn sinks");
         after.Should().BeLessThan(before - 10, "the floor stands 5 units nearer the camera than the focus");
+    }
+
+    [Fact]
+    public void DrawsMeshesOfManyKindsInOneCallEachWhereItStands()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle red = _builder.AddFloorMesh("Red", new Vector4(1, 0, 0, 1));
+        MeshHandle green = _builder.AddFloorMesh("Green", new Vector4(0, 1, 0, 1));
+        MeshHandle blue = _builder.AddFloorMesh("Blue", new Vector4(0, 0, 1, 1));
+        _builder.Place(red, 1, new Vector3(-1, 0, 0), 0.25f);
+        _builder.Place(green, 2, Vector3.Zero, 0.25f);
+        _builder.Place(blue, 3, new Vector3(1, 0, 0), 0.25f);
+
+        uint[] pixels = _builder.Render();
+
+        uint left = RendererTestsBuilder.Pixel(pixels, Middle - 16, Middle);
+        uint centre = RendererTestsBuilder.Pixel(pixels, Middle, Middle);
+        uint right = RendererTestsBuilder.Pixel(pixels, Middle + 16, Middle);
+        RendererTestsBuilder.Red(left).Should().BeGreaterThan(RendererTestsBuilder.Green(left) + 40);
+        RendererTestsBuilder.Green(centre).Should().BeGreaterThan(RendererTestsBuilder.Red(centre) + 40);
+        RendererTestsBuilder.Blue(right).Should().BeGreaterThan(RendererTestsBuilder.Red(right) + 40);
+        renderer.Statistics.Drawn.Should().Be(3);
+        renderer.Statistics.MeshCalls.Should().Be(1 + renderer.Statistics.ShadowTilesDrawn, "the view and each shadow tile take one call for all three");
     }
 
     [Fact]

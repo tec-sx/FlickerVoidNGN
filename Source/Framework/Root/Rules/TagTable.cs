@@ -20,6 +20,7 @@ public sealed class TagTable
     private const int GrantsPerBlock = 8;
 
     private readonly TagRegistry _registry;
+    private readonly RuleChanges _ruleChanges;
     private readonly EntityMap _map = new EntityMap(256);
     private int _stride = WordsPerBlock;
     private ulong[] _bits;
@@ -38,9 +39,10 @@ public sealed class TagTable
     private TagChange[] _changes = new TagChange[64];
     private int _changeCount;
 
-    public TagTable(TagRegistry registry)
+    public TagTable(TagRegistry registry, RuleChanges ruleChanges)
     {
         _registry = registry;
+        _ruleChanges = ruleChanges;
         int capacity = _map.Capacity;
         _bits = CacheLineWords.Allocate(capacity * _stride, out _bitsStart);
         _grantTags = new Tag[capacity * _grantStride];
@@ -174,7 +176,7 @@ public sealed class TagTable
             BranchWatch watch = _watches[i];
             if (!HasBit(row, watch.Branch))
             {
-                watch.Carriers.Remove(entity, out int _, out int _);
+                watch.Carriers.Remove(entity, out _, out _);
             }
         }
     }
@@ -314,7 +316,9 @@ public sealed class TagTable
     /// <summary>Takes every tag from the entity at once, as when it is destroyed; no change is listed.</summary>
     public void Remove(Entity entity)
     {
-        if (!_map.Remove(entity, out int row, out int last))
+        int row;
+        int last;
+        if (!_map.Remove(entity, out row, out last))
         {
             return;
         }
@@ -330,7 +334,7 @@ public sealed class TagTable
         _grantTotal[last] = 0;
         for (int i = 0; i < _watchCount; i++)
         {
-            _watches[i].Carriers.Remove(entity, out int _, out int _);
+            _watches[i].Carriers.Remove(entity, out _, out _);
         }
     }
 
@@ -592,7 +596,8 @@ public sealed class TagTable
     private void Widen()
     {
         int stride = _stride + WordsPerBlock;
-        ulong[] bits = CacheLineWords.Allocate(_grantTotal.Length * stride, out int start);
+        int start;
+        ulong[] bits = CacheLineWords.Allocate(_grantTotal.Length * stride, out start);
         for (int row = 0; row < _map.Count; row++)
         {
             Array.Copy(_bits, _bitsStart + row * _stride, bits, start + row * stride, _stride);
@@ -627,7 +632,8 @@ public sealed class TagTable
         int capacity = _map.Capacity;
         if (_grantTotal.Length < capacity)
         {
-            ulong[] bits = CacheLineWords.Allocate(capacity * _stride, out int start);
+            int start;
+            ulong[] bits = CacheLineWords.Allocate(capacity * _stride, out start);
             Array.Copy(_bits, _bitsStart, bits, start, _grantTotal.Length * _stride);
             _bits = bits;
             _bitsStart = start;
@@ -652,6 +658,7 @@ public sealed class TagTable
 
         _pending[count] = change;
         _pendingCount = count + 1;
+        _ruleChanges.Move();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -195,7 +195,8 @@ public sealed class PageSlider : Noesis.Grid
             Move(to, 0);
         }
 
-        if (FocusArriving && to is not null)
+        // A view in no layer, such as a closed menu's as the language changes, can neither be laid out nor hold the focus.
+        if (FocusArriving && to is not null && View is not null)
         {
             to.UpdateLayout();
             Focusing.First(to);

@@ -54,6 +54,20 @@ public sealed class WaitingCommandTests : IDisposable
     }
 
     [Fact]
+    public void APitchSetOnceWhileTheQueueIsFullStillReachesTheVoice()
+    {
+        SoundClip clip = _builder.Constant(AudioFormat.BlockFrames * 80);
+        VoiceHandle voice = _builder.Play(clip);
+        _builder.Render(AudioFormat.BlockFrames);
+        FillTheQueue();
+
+        _sound.SetPitch(voice, 8);
+        RenderOverFrames(24);
+
+        _sound.IsPlaying(voice).Should().BeFalse("at eight times the pitch it is through its 80 blocks in some 14");
+    }
+
+    [Fact]
     public void AVolumeSentAfterOneThatWaitedStands()
     {
         FillTheQueue();
@@ -98,15 +112,15 @@ public sealed class WaitingCommandTests : IDisposable
         FillTheQueue();
         _sound.SetBus(AudioBusType.Effects, 0.5f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int index = 0; index < 5000; index++)
+        long allocated = Allocations.Least(() =>
         {
-            _sound.SetBus(AudioBusType.Effects, 0);
-            _sound.SetReverb(0, 0.5f, 0.5f);
-            _sound.PauseBus(AudioBusType.Music, (index & 1) == 0);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int index = 0; index < 5000; index++)
+            {
+                _sound.SetBus(AudioBusType.Effects, 0);
+                _sound.SetReverb(0, 0.5f, 0.5f);
+                _sound.PauseBus(AudioBusType.Music, (index & 1) == 0);
+            }
+        });
         float[] heard = RenderOverFrames(4);
 
         allocated.Should().Be(0, "a setting that waits takes the place of the one of its kind already waiting");

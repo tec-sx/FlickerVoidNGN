@@ -4,9 +4,9 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Engine.Services.SLMath;
-using Straylight.Extensions.Gameplay.Architect.Making;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Presentation.Architect.Making;
+using Straylight.Extensions.Presentation.Architect.Plans;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Architect;

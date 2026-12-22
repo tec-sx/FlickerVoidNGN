@@ -18,7 +18,7 @@ internal sealed class SoundVoices
     public readonly byte[] Owners = new byte[SoundManager.MaxVoices];
     public readonly SoundDefinition?[] Sounds = new SoundDefinition?[SoundManager.MaxVoices];
 
-    /// <summary>The entity a placed sound follows; none for a point.</summary>
+    /// <summary>The entity a sound was played on, which a placed one follows and a loop ends with; none for a point.</summary>
     public readonly Entity[] Sources = new Entity[SoundManager.MaxVoices];
     public readonly Vector3[] Points = new Vector3[SoundManager.MaxVoices];
 

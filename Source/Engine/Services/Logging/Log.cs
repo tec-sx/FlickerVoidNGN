@@ -29,6 +29,7 @@ public sealed class Log : IDisposable
 
     /// <summary>Whether a line was written that no flush followed; written under the lock, read at the end of a frame.</summary>
     private volatile bool _unflushed;
+    private long _problems;
 
     public Log(LogOptions options)
     {
@@ -53,6 +54,15 @@ public sealed class Log : IDisposable
             _writer.Name = "Log";
             _writer.IsBackground = true;
             _writer.Start();
+        }
+    }
+
+    /// <summary>The warnings and errors written since the log was made.</summary>
+    public long Problems
+    {
+        get
+        {
+            return Interlocked.Read(ref _problems);
         }
     }
 
@@ -87,13 +97,15 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(name, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(name, out known))
             {
                 return known;
             }
 
             LogCategory category;
-            if (_waitingLevels.Remove(name, out LogLevel own))
+            LogLevel own;
+            if (_waitingLevels.Remove(name, out own))
             {
                 category = new LogCategory(this, name, own, true);
             }
@@ -113,7 +125,8 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(category, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(category, out known))
             {
                 known.Level = level;
                 return;
@@ -277,6 +290,7 @@ public sealed class Log : IDisposable
             // A warning or worse may be the last thing a program says, so it is not left in a buffer.
             if (level >= LogLevel.Warning)
             {
+                _problems++;
                 for (int index = 0; index < outputs.Length; index++)
                 {
                     outputs[index].Flush();

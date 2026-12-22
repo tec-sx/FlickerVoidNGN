@@ -113,9 +113,10 @@ public sealed class MenuStack
             return;
         }
 
+        // Off the stack first: a page that closes its menu as it hides closes nothing more.
+        _open.RemoveAt(index);
         menu.Shut();
         _layers.Remove(menu.View);
-        _open.RemoveAt(index);
         if (!menu.InputContext.IsNone)
         {
             _actions.PopContext(menu.InputContext);
@@ -186,6 +187,16 @@ public sealed class MenuStack
         if (top is not null)
         {
             top.FocusFirst();
+        }
+    }
+
+    /// <summary>Hands the top menu's focus to its first control again, as its controls were made anew.</summary>
+    internal void FocusAgain()
+    {
+        Menu? top = Top;
+        if (top is not null)
+        {
+            top.FocusAgain();
         }
     }
 

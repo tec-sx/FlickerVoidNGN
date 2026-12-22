@@ -1,9 +1,5 @@
-using System;
 using System.Buffers.Binary;
 using System.Diagnostics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Textures;
 

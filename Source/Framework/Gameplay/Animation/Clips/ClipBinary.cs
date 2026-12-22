@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Clips;
@@ -14,6 +14,11 @@ public static class ClipBinary
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;
+
+    // The bytes the shortest of each takes: a text of no letters and a number; a segment's three empty lists and four numbers.
+    private const int LeastJointBytes = 5;
+    private const int LeastSegmentBytes = 32;
+
     /// <summary>The format's version; the importers that write it build again when it changes.</summary>
     public const int Version = 3;
 
@@ -98,100 +103,107 @@ public static class ClipBinary
     /// <summary>The clip's length in seconds, read from its header alone, as a list of clips shows it.</summary>
     public static float ReadDuration(Stream stream)
     {
-        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        ReadHeader(reader);
-        reader.ReadString();
-        float frameRate = reader.ReadSingle();
-        int frameCount = reader.ReadInt32();
+        byte[] bytes = BuiltReader.ReadAll(stream);
+        BuiltReader reader = new BuiltReader(bytes);
+        reader.ReadHeader(Magic, Version, "clip");
+        reader.ReadText();
+        float frameRate = reader.ReadNumber();
+        int frameCount = reader.ReadInt();
         return (frameCount - 1) / frameRate;
     }
 
+    /// <summary>Reads a clip and checks that all in it belongs together, as sampling it trusts what it says; a damaged one throws <see cref="InvalidDataException"/>.</summary>
     public static Clip Read(Stream stream)
     {
-        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        ReadHeader(reader);
-        string name = reader.ReadString();
-        float frameRate = reader.ReadSingle();
-        int frameCount = reader.ReadInt32();
-        bool loop = reader.ReadBoolean();
-        RootMotionMode rootMotion = (RootMotionMode)reader.ReadInt32();
-        int jointCount = reader.ReadInt32();
+        byte[] bytes = BuiltReader.ReadAll(stream);
+        BuiltReader reader = new BuiltReader(bytes);
+        return Read(ref reader);
+    }
+
+    /// <summary>Reads a clip that lies in another file, as a rig's takes do.</summary>
+    internal static Clip Read(ref BuiltReader reader)
+    {
+        reader.ReadHeader(Magic, Version, "clip");
+        string name = reader.ReadText();
+        float frameRate = reader.ReadNumber();
+        int frameCount = reader.ReadInt();
+        bool loop = reader.ReadBool();
+        RootMotionMode rootMotion = (RootMotionMode)reader.ReadInt();
+        int jointCount = reader.ReadCount(LeastJointBytes);
         string[] joints = new string[jointCount];
         int[] parents = new int[jointCount];
         for (int joint = 0; joint < jointCount; joint++)
         {
-            joints[joint] = reader.ReadString();
-            parents[joint] = reader.ReadInt32();
+            joints[joint] = reader.ReadText();
+            parents[joint] = reader.ReadInt();
         }
 
-        JointTransform[] sourceRest = ReadArray<JointTransform>(reader);
-        float referenceHeight = reader.ReadSingle();
-        TrackKind[] kinds = ReadArray<TrackKind>(reader);
-        float[] constants = ReadArray<float>(reader);
-        ClipTrack[] tracks = ReadArray<ClipTrack>(reader);
-        float[] minimum = ReadArray<float>(reader);
-        float[] extent = ReadArray<float>(reader);
-        ClipSegment[] segments = new ClipSegment[reader.ReadInt32()];
+        JointTransform[] sourceRest = reader.ReadNumbers<JointTransform>();
+        float referenceHeight = reader.ReadNumber();
+        TrackKind[] kinds = reader.ReadArray<TrackKind>();
+        float[] constants = reader.ReadNumbers<float>();
+        ClipTrack[] tracks = reader.ReadArray<ClipTrack>();
+        float[] minimum = reader.ReadNumbers<float>();
+        float[] extent = reader.ReadNumbers<float>();
+        ClipSegment[] segments = new ClipSegment[reader.ReadCount(LeastSegmentBytes)];
         for (int index = 0; index < segments.Length; index++)
         {
-            segments[index] = new ClipSegment
-            {
-                StartFrame = reader.ReadInt32(),
-                FrameCount = reader.ReadInt32(),
-                Bits = ReadArray<byte>(reader),
-                Ranges = ReadArray<byte>(reader),
-                TrackOffsets = ReadArray<int>(reader),
-                FrameBits = reader.ReadInt32(),
-                DataOffset = reader.ReadInt64(),
-            };
-            segments[index].Prepare(minimum, extent);
+            ClipSegment segment = new ClipSegment();
+            segment.StartFrame = reader.ReadInt();
+            segment.FrameCount = reader.ReadInt();
+            segment.Bits = reader.ReadArray<byte>();
+            segment.Ranges = reader.ReadArray<byte>();
+            segment.TrackOffsets = reader.ReadArray<int>();
+            segment.FrameBits = reader.ReadInt();
+            segment.DataOffset = reader.ReadLong();
+            segments[index] = segment;
         }
 
-        byte[] data = ReadArray<byte>(reader);
+        byte[] data = reader.ReadArray<byte>();
         JointTransform[]? rootFrames = null;
-        if (reader.ReadBoolean())
+        if (reader.ReadBool())
         {
-            rootFrames = ReadArray<JointTransform>(reader);
+            rootFrames = reader.ReadNumbers<JointTransform>();
         }
 
-        float speed = reader.ReadSingle();
-        float turnRate = reader.ReadSingle();
-        float slope = reader.ReadSingle();
-        ClipEvent[] events = new ClipEvent[reader.ReadInt32()];
+        float speed = reader.ReadNumber();
+        float turnRate = reader.ReadNumber();
+        float slope = reader.ReadNumber();
+        ClipEvent[] events = new ClipEvent[reader.ReadCount(LeastJointBytes)];
         for (int index = 0; index < events.Length; index++)
         {
-            string eventName = reader.ReadString();
-            float time = reader.ReadSingle();
+            string eventName = reader.ReadText();
+            float time = reader.ReadNumber();
             events[index] = new ClipEvent(eventName, time);
         }
 
-        ClipWarp[] warps = new ClipWarp[reader.ReadInt32()];
+        ClipWarp[] warps = new ClipWarp[reader.ReadCount(LeastJointBytes)];
         for (int index = 0; index < warps.Length; index++)
         {
-            string joint = reader.ReadString();
-            string target = reader.ReadString();
-            float from = reader.ReadSingle();
-            float to = reader.ReadSingle();
-            WarpChannels channels = (WarpChannels)reader.ReadInt32();
+            string joint = reader.ReadText();
+            string target = reader.ReadText();
+            float from = reader.ReadNumber();
+            float to = reader.ReadNumber();
+            WarpChannels channels = (WarpChannels)reader.ReadInt();
             warps[index] = new ClipWarp(joint, target, from, to, channels);
         }
 
-        ClipCurve[] curves = new ClipCurve[reader.ReadInt32()];
+        ClipCurve[] curves = new ClipCurve[reader.ReadCount(LeastJointBytes)];
         for (int index = 0; index < curves.Length; index++)
         {
-            string curveName = reader.ReadString();
-            float[] values = ReadArray<float>(reader);
-            int[] frames = ReadArray<int>(reader);
+            string curveName = reader.ReadText();
+            float[] values = reader.ReadNumbers<float>();
+            int[] frames = reader.ReadArray<int>();
             curves[index] = new ClipCurve(curveName, values) { Frames = frames };
         }
 
-        string[] tags = new string[reader.ReadInt32()];
+        string[] tags = new string[reader.ReadCount(1)];
         for (int index = 0; index < tags.Length; index++)
         {
-            tags[index] = reader.ReadString();
+            tags[index] = reader.ReadText();
         }
 
-        return new Clip
+        Clip clip = new Clip
         {
             Name = name,
             FrameRate = frameRate,
@@ -218,6 +230,13 @@ public static class ClipBinary
             Curves = curves,
             Tags = tags,
         };
+        ClipCheck.Check(clip);
+        for (int index = 0; index < segments.Length; index++)
+        {
+            segments[index].Prepare(minimum, extent);
+        }
+
+        return clip;
     }
 
     private static void WriteArray<T>(BinaryWriter writer, ReadOnlySpan<T> items)
@@ -226,29 +245,5 @@ public static class ClipBinary
         writer.Write(items.Length);
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(items);
         writer.Write(bytes);
-    }
-
-    private static T[] ReadArray<T>(BinaryReader reader)
-        where T : unmanaged
-    {
-        int length = reader.ReadInt32();
-        T[] items = new T[length];
-        Span<byte> bytes = MemoryMarshal.AsBytes(items.AsSpan());
-        reader.BaseStream.ReadExactly(bytes);
-        return items;
-    }
-
-    private static void ReadHeader(BinaryReader reader)
-    {
-        if (reader.ReadUInt32() != Magic)
-        {
-            throw new InvalidDataException("Not a clip.");
-        }
-
-        int version = reader.ReadInt32();
-        if (version != Version)
-        {
-            throw new InvalidDataException("The clip is version " + version + "; this engine reads version " + Version + ". Build the content again.");
-        }
     }
 }

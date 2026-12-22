@@ -1,11 +1,11 @@
-using FlickerVoid.Tools.Builder.Models;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 /// <summary>
 /// Builds an asset builder with the model importer under test, over new temporary source and output folders that are deleted

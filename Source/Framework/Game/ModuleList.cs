@@ -36,9 +36,9 @@ public sealed class ModuleList
     {
         for (int i = 0; i < _modules.Length; i++)
         {
-            if (_modules[i] is T found)
+            module = _modules[i] as T;
+            if (module is not null)
             {
-                module = found;
                 return true;
             }
         }

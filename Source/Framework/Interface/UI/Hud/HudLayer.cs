@@ -37,7 +37,7 @@ public sealed class HudLayer
             _places[i] = new OrderedViews(panel);
         }
 
-        _view = new View("HUD", _root, View.NoModel);
+        _view = new View("HUD", _root, View.NoModel, null);
         Notes = new NoteQueue(texts);
     }
 

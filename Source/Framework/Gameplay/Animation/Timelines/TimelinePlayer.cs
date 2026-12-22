@@ -27,7 +27,7 @@ public sealed class TimelinePlayer
     private readonly ReachTable _reaches;
     private readonly TagRegistry _tags;
     private readonly LogCategory _log;
-    private readonly Func<Entity, AnimatedActor?> _find;
+    private readonly AnimatorTable _animators;
     private readonly List<TimelinePlay> _plays = new List<TimelinePlay>();
     private readonly List<TimelinePlay> _stepping = new List<TimelinePlay>();
     private readonly List<TimelineRequest> _requests = new List<TimelineRequest>();
@@ -39,7 +39,7 @@ public sealed class TimelinePlayer
     private int _frame;
     private int _endedTold;
 
-    internal TimelinePlayer(EntityManager entities, TransformManager transforms, EntityNames names, ReachTable reaches, TagRegistry tags, LogCategory log, Func<Entity, AnimatedActor?> find)
+    internal TimelinePlayer(EntityManager entities, TransformManager transforms, EntityNames names, ReachTable reaches, TagRegistry tags, LogCategory log, AnimatorTable animators)
     {
         _entities = entities;
         _transforms = transforms;
@@ -47,7 +47,7 @@ public sealed class TimelinePlayer
         _reaches = reaches;
         _tags = tags;
         _log = log;
-        _find = find;
+        _animators = animators;
     }
 
     /// <summary>The events passed this frame, in order.</summary>
@@ -300,7 +300,7 @@ public sealed class TimelinePlayer
     /// </summary>
     public string FindUse(Entity player, Entity target, TagTable entityTags)
     {
-        AnimatedActor? actor = _find(player);
+        AnimatedActor? actor = _animators.Find(player);
         if (actor is null)
         {
             return string.Empty;
@@ -342,7 +342,7 @@ public sealed class TimelinePlayer
     /// <summary>The timeline of the name in the setup of <paramref name="player"/>'s actor; null when its actor is not known yet or its setup has none.</summary>
     public Timeline? FindTimeline(Entity player, string name)
     {
-        AnimatedActor? actor = _find(player);
+        AnimatedActor? actor = _animators.Find(player);
         Timeline? found;
         if (actor is null || !actor.Setup.Graph.Timelines.TryGetValue(name, out found))
         {
@@ -428,13 +428,14 @@ public sealed class TimelinePlayer
             return true;
         }
 
-        if (TryJoint(entity, name, out place))
+        Vector3 position;
+        Quaternion rotation;
+        if (_animators.Has(entity) && _animators.TryGetJoint(entity, name, out position, out rotation))
         {
+            place = new AnimationTarget(position, rotation, true, 1);
             return true;
         }
 
-        Vector3 position;
-        Quaternion rotation;
         if (_reaches.TryGetPlace(entity, name, out position, out rotation))
         {
             place = new AnimationTarget(position, rotation, true, 1);
@@ -458,10 +459,19 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            AnimatedActor? actor = _find(request.Player);
+            AnimatedActor? actor = _animators.Find(request.Player);
             if (actor is null)
             {
-                _requests.Add(request);
+                // Its actor may still be made; one with no animator, or whose files can't be played, never gets one.
+                if (_animators.AwaitsActor(request.Player))
+                {
+                    _requests.Add(request);
+                }
+                else
+                {
+                    Refuse(request);
+                }
+
                 continue;
             }
 
@@ -585,7 +595,11 @@ public sealed class TimelinePlayer
                     continue;
                 }
 
-                play.FellBack ??= MakeFellBack(timeline);
+                if (play.FellBack is null)
+                {
+                    play.FellBack = MakeFellBack(timeline);
+                }
+
                 play.FellBack[track][clip] = true;
                 string key = timeline.Name + "|" + wanted.Binding + "|" + wanted.Place;
                 if (_fellBack.Add(key))
@@ -666,7 +680,7 @@ public sealed class TimelinePlayer
     /// <summary>Whether the place names a joint of the entity's actor.</summary>
     private bool IsJoint(Entity entity, string place)
     {
-        AnimatedActor? actor = _find(entity);
+        AnimatedActor? actor = _animators.Find(entity);
         return actor is not null && actor.Setup.Binding.Skeleton.Find(place) >= 0;
     }
 
@@ -687,7 +701,7 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            AnimatedActor? actor = _find(entity);
+            AnimatedActor? actor = _animators.Find(entity);
             switch (track.Lane.Kind)
             {
                 case TimelineLaneKind.Play:
@@ -712,7 +726,7 @@ public sealed class TimelinePlayer
         play.Restored = false;
         if (!timeline.Motion.IsNone)
         {
-            AnimatedActor? player = _find(play.Player);
+            AnimatedActor? player = _animators.Find(play.Player);
             if (player is not null)
             {
                 TimelineCue cue = Take(player);
@@ -927,7 +941,7 @@ public sealed class TimelinePlayer
             }
 
             Entity entity = play.Entities[track.Binding];
-            AnimatedActor? actor = _find(entity);
+            AnimatedActor? actor = _animators.Find(entity);
             if (actor is not null)
             {
                 float fade = 0;
@@ -1042,33 +1056,6 @@ public sealed class TimelinePlayer
 
         Quaternion rotation = Yaw(into, turned);
         return new AnimationTarget(point, rotation, true, 1);
-    }
-
-    /// <summary>Where a joint of the entity's posed actor is in the world, as it was last posed.</summary>
-    private bool TryJoint(Entity entity, string joint, out AnimationTarget place)
-    {
-        place = default;
-        AnimatedActor? actor = _find(entity);
-        if (actor is null)
-        {
-            return false;
-        }
-
-        int index = actor.Setup.Binding.Skeleton.Find(joint);
-        if (index < 0)
-        {
-            return false;
-        }
-
-        Vector3 position = _transforms.GetWorldPosition(entity);
-        Quaternion carrier = _transforms.GetWorldRotation(entity);
-        Vector3 scale = _transforms.GetLocal(entity).Scale;
-        JointTransform posed = actor.Model[index];
-        Vector3 scaled = posed.Translation * scale;
-        Vector3 turned = Vector3.Transform(scaled, carrier);
-        Quaternion rotation = Quaternion.Normalize(carrier * posed.Rotation);
-        place = new AnimationTarget(position + turned, rotation, true, 1);
-        return true;
     }
 
     /// <summary>The turn about the up axis that faces the flat way <paramref name="way"/>; <paramref name="otherwise"/> when it has none.</summary>

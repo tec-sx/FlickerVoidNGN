@@ -1,14 +1,10 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Common;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Scene;
 
@@ -76,11 +72,12 @@ public sealed class RenderSceneTests
         MaterialHandle[] materials = new MaterialHandle[] { Wood, Brass };
         PointLight lamp = PointLight.Default();
         Fill(scene, bounds, materials, lamp);
-        scene.Clear();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Fill(scene, bounds, materials, lamp);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = Allocations.Least(() =>
+        {
+            scene.Clear();
+            Fill(scene, bounds, materials, lamp);
+        });
 
         allocated.Should().Be(0);
         scene.Meshes.Count.Should().Be(1000);

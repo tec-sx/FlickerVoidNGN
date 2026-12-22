@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 
 namespace Straylight.Framework.Presentation.Direction.Moods;
 
 /// <summary>
 /// The values of the Engine's lighting mood by the names files give them (the field's name, starting small: <c>sunColor</c>), each
 /// with its kind and its owner, and laid out as one row of 114 numbers (a colour or a direction three of them) with five choices
-/// beside, so moods blend as rows of numbers and are written into the Engine's <see cref="LightingMood"/> once a frame. The table
-/// is the one place that lists them; its order is the mood's. Pattern: Table.
+/// beside, so moods blend as rows of numbers and are written into the Engine's <see cref="LightingMood"/> once a frame. A number
+/// has the least and the most it takes beside its name. The table is the one place that lists them; its order is the mood's.
+/// Pattern: Table.
 /// </summary>
 public static class MoodValues
 {
@@ -109,97 +110,101 @@ public static class MoodValues
     private static readonly MoodValueKindType[] Kinds = new MoodValueKindType[Count];
     private static readonly MoodOwnerType[] Owners = new MoodOwnerType[Count];
     private static readonly int[] Offsets = new int[Count];
+    private static readonly float[] Lowest = new float[Count];
+    private static readonly float[] Highest = new float[Count];
     private static readonly Dictionary<string, int> ByName = new Dictionary<string, int>(StringComparer.Ordinal);
+    private const float Down = float.NegativeInfinity;
+    private const float Up = float.PositiveInfinity;
     private static int _added;
     private static int _floats;
 
     static MoodValues()
     {
         Add("sunDirection", MoodValueKindType.Direction, MoodOwnerType.World);
-        Add("ambient", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunShadowDistance", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunAngle", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("ambient", MoodOwnerType.World, 0, Up);
+        AddNumber("sunShadowDistance", MoodOwnerType.World, 0, Up);
+        AddNumber("sunAngle", MoodOwnerType.World, 0, Up);
         Add("sunColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("sunIntensity", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("sunIntensity", MoodOwnerType.World, 0, Up);
         Add("moonDirection", MoodValueKindType.Direction, MoodOwnerType.World);
         Add("moonColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("moonIntensity", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("moonIntensity", MoodOwnerType.World, 0, Up);
         Add("skyZenith", MoodValueKindType.Color, MoodOwnerType.World);
         Add("skyHorizon", MoodValueKindType.Color, MoodOwnerType.World);
         Add("skyGround", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("horizonSoftness", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunDiscSize", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunDiscIntensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunGlow", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("sunGlowSize", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("moonDiscSize", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("moonDiscIntensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("moonCorona", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("horizonSoftness", MoodOwnerType.World, 0, 1);
+        AddNumber("sunDiscSize", MoodOwnerType.World, 0, Up);
+        AddNumber("sunDiscIntensity", MoodOwnerType.World, 0, Up);
+        AddNumber("sunGlow", MoodOwnerType.World, 0, Up);
+        AddNumber("sunGlowSize", MoodOwnerType.World, 0, 180);
+        AddNumber("moonDiscSize", MoodOwnerType.World, 0, Up);
+        AddNumber("moonDiscIntensity", MoodOwnerType.World, 0, Up);
+        AddNumber("moonCorona", MoodOwnerType.World, 0, Up);
         Add("starPole", MoodValueKindType.Direction, MoodOwnerType.World);
-        Add("starIntensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("skyMaskStrength", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("starIntensity", MoodOwnerType.World, 0, Up);
+        AddNumber("skyMaskStrength", MoodOwnerType.World, 0, 1);
         Add("skyBandColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("fogDensity", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("fogDensity", MoodOwnerType.World, 0, Up);
         Add("fogColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("fogAnisotropy", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("fogHeight", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("fogHeightFalloff", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("fogRange", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("fogNoise", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("fogNoiseScale", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("fogAnisotropy", MoodOwnerType.World, -1, 1);
+        AddNumber("fogHeight", MoodOwnerType.World, Down, Up);
+        AddNumber("fogHeightFalloff", MoodOwnerType.World, 0, Up);
+        AddNumber("fogRange", MoodOwnerType.World, 1, Up);
+        AddNumber("fogNoise", MoodOwnerType.World, 0, Up);
+        AddNumber("fogNoiseScale", MoodOwnerType.World, 0.1f, Up);
         Add("fogWind", MoodValueKindType.Direction, MoodOwnerType.World);
-        Add("fogWindSpeed", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("beamIntensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("beamHeight", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("fogWindSpeed", MoodOwnerType.World, 0, Up);
+        AddNumber("beamIntensity", MoodOwnerType.World, 0, Up);
+        AddNumber("beamHeight", MoodOwnerType.World, 0.5f, Up);
         Add("beamColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("rain", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("dust", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("hazeDensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("hazeStart", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("hazeMax", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("hazeHeight", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("hazeHeightFalloff", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("rain", MoodOwnerType.World, 0, 1);
+        AddNumber("dust", MoodOwnerType.World, 0, 1);
+        AddNumber("hazeDensity", MoodOwnerType.World, 0, Up);
+        AddNumber("hazeStart", MoodOwnerType.World, 0, Up);
+        AddNumber("hazeMax", MoodOwnerType.World, 0, 1);
+        AddNumber("hazeHeight", MoodOwnerType.World, Down, Up);
+        AddNumber("hazeHeightFalloff", MoodOwnerType.World, 0, Up);
         Add("hazeColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("hazeFromSky", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("ambientOcclusion", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("ambientOcclusionRadius", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("hazeFromSky", MoodOwnerType.World, 0, 1);
+        AddNumber("ambientOcclusion", MoodOwnerType.World, 0, 1);
+        AddNumber("ambientOcclusionRadius", MoodOwnerType.World, 0, Up);
         Add("reflection", MoodValueKindType.Texture, MoodOwnerType.World);
-        Add("reflectionIntensity", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("contactShadowLength", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("shadowDarkness", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("reflectionIntensity", MoodOwnerType.World, 0, Up);
+        AddNumber("contactShadowLength", MoodOwnerType.World, 0, Up);
+        AddNumber("shadowDarkness", MoodOwnerType.World, 0, 1);
         Add("shadowColor", MoodValueKindType.Color, MoodOwnerType.World);
-        Add("bloom", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("bloomRadius", MoodValueKindType.Number, MoodOwnerType.Lens);
+        AddNumber("bloom", MoodOwnerType.Lens, 0, Up);
+        AddNumber("bloomRadius", MoodOwnerType.Lens, 0, Up);
         Add("dirt", MoodValueKindType.Texture, MoodOwnerType.Lens);
-        Add("dirtAmount", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("vignetteIntensity", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("vignetteRadius", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("vignetteSoftness", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("vignetteRoundness", MoodValueKindType.Number, MoodOwnerType.Lens);
+        AddNumber("dirtAmount", MoodOwnerType.Lens, 0, 1);
+        AddNumber("vignetteIntensity", MoodOwnerType.Lens, 0, Up);
+        AddNumber("vignetteRadius", MoodOwnerType.Lens, 0, Up);
+        AddNumber("vignetteSoftness", MoodOwnerType.Lens, 0.01f, Up);
+        AddNumber("vignetteRoundness", MoodOwnerType.Lens, 0, 1);
         Add("vignetteColor", MoodValueKindType.Color, MoodOwnerType.Lens);
         Add("flare", MoodValueKindType.Flare, MoodOwnerType.Lens);
-        Add("flareIntensity", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("flareThreshold", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("flareThresholdRange", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("exposure", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("contrast", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("power", MoodValueKindType.Number, MoodOwnerType.World);
-        Add("saturation", MoodValueKindType.Number, MoodOwnerType.World);
+        AddNumber("flareIntensity", MoodOwnerType.Lens, 0, Up);
+        AddNumber("flareThreshold", MoodOwnerType.Lens, 0, Up);
+        AddNumber("flareThresholdRange", MoodOwnerType.Lens, 0, Up);
+        AddNumber("exposure", MoodOwnerType.World, 0, Up);
+        AddNumber("contrast", MoodOwnerType.World, 0, Up);
+        AddNumber("power", MoodOwnerType.World, 0.25f, Up);
+        AddNumber("saturation", MoodOwnerType.World, 0, Up);
         Add("tint", MoodValueKindType.Color, MoodOwnerType.World);
         Add("tonemapper", MoodValueKindType.Tonemapper, MoodOwnerType.Lens);
-        Add("whitePoint", MoodValueKindType.Number, MoodOwnerType.Lens);
+        AddNumber("whitePoint", MoodOwnerType.Lens, 1, Up);
         Add("canvas", MoodValueKindType.Texture, MoodOwnerType.Lens);
-        Add("canvasTiling", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("canvasIntensity", MoodValueKindType.Number, MoodOwnerType.Lens);
+        AddNumber("canvasTiling", MoodOwnerType.Lens, 0, Up);
+        AddNumber("canvasIntensity", MoodOwnerType.Lens, 0, Up);
         Add("canvasTint", MoodValueKindType.Color, MoodOwnerType.Lens);
-        Add("skyFieldOfView", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthNearStart", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthNearEnd", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthNearAmount", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthNearBurn", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthFarStart", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthFarEnd", MoodValueKindType.Number, MoodOwnerType.Lens);
-        Add("depthFarAmount", MoodValueKindType.Number, MoodOwnerType.Lens);
+        AddNumber("skyFieldOfView", MoodOwnerType.Lens, 1, 170);
+        AddNumber("depthNearStart", MoodOwnerType.Lens, Down, Up);
+        AddNumber("depthNearEnd", MoodOwnerType.Lens, Down, Up);
+        AddNumber("depthNearAmount", MoodOwnerType.Lens, 0, 1);
+        AddNumber("depthNearBurn", MoodOwnerType.Lens, 0, 1);
+        AddNumber("depthFarStart", MoodOwnerType.Lens, Down, Up);
+        AddNumber("depthFarEnd", MoodOwnerType.Lens, Down, Up);
+        AddNumber("depthFarAmount", MoodOwnerType.Lens, 0, 1);
     }
 
     /// <summary>The value of the name; -1 for a name the mood does not have.</summary>
@@ -227,6 +232,18 @@ public static class MoodValues
     public static MoodOwnerType GetOwner(int value)
     {
         return Owners[value];
+    }
+
+    /// <summary>The least a number value takes; a value read below it is told and held at it.</summary>
+    public static float GetLowest(int value)
+    {
+        return Lowest[value];
+    }
+
+    /// <summary>The most a number value takes; a value read above it is told and held at it.</summary>
+    public static float GetHighest(int value)
+    {
+        return Highest[value];
     }
 
     /// <summary>Where the value's numbers start in a row; -1 for a choice, which has none.</summary>
@@ -603,6 +620,8 @@ public static class MoodValues
         Kinds[value] = kind;
         Owners[value] = owner;
         Offsets[value] = -1;
+        Lowest[value] = Down;
+        Highest[value] = Up;
         if (kind == MoodValueKindType.Number)
         {
             Offsets[value] = _floats;
@@ -616,6 +635,14 @@ public static class MoodValues
 
         ByName.Add(name, value);
         _added++;
+    }
+
+    private static void AddNumber(string name, MoodOwnerType owner, float lowest, float highest)
+    {
+        int value = _added;
+        Add(name, MoodValueKindType.Number, owner);
+        Lowest[value] = lowest;
+        Highest[value] = highest;
     }
 
     private static void PutVector(float[] numbers, int at, Vector3 value)

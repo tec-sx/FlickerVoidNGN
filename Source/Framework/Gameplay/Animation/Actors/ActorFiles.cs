@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -23,7 +22,7 @@ public sealed class ActorFiles
     {
         JsonElement merged = Merge(path);
         ActorFile file = new ActorFile();
-        file.Read(merged, reader);
+        reader.Read(merged, file);
         return file;
     }
 

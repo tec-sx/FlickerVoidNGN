@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup Label="Audio">
     <PackageVersion Include="NVorbis" Version="0.10.5" />
+    <PackageVersion Include="Silk.NET.Core" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.SDL" Version="2.23.0" />
   </ItemGroup>
   <ItemGroup Label="Graphics">

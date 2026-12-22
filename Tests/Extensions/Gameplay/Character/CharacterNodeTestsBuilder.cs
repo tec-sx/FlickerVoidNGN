@@ -1,3 +1,5 @@
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Tests.Procedural;

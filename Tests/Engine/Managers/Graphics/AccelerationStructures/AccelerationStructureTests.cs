@@ -107,14 +107,40 @@ public sealed class AccelerationStructureTests : IDisposable
         // The refit takes little scratch and the large scene's build more, so the list takes a larger scratch between them.
         AccelerationStructureTestsBuilder.MoveQuad(quad.Vertices, 2);
         CommandList commands = _builder.RecordScene(new BottomLevelBuild[] { new BottomLevelBuild(bottomLevel, quad, refit: true) }, topLevel, instance);
-        int recorded = device.GetInfo().Allocations;
+        int recorded = GraphicsDeviceTestsBuilder.CountObjects(device);
         device.WaitIdle();
-        int afterEarlierWork = device.GetInfo().Allocations;
+        int afterEarlierWork = GraphicsDeviceTestsBuilder.CountObjects(device);
         _builder.Submit(commands);
         RayHit hit = _builder.Trace(topLevel.BindlessIndex, (Vector3.Zero, Forward))[0];
 
         afterEarlierWork.Should().Be(recorded, "the refit's scratch is kept until the list that recorded it has run");
         hit.Distance.Should().BeApproximately(7, Precision);
+    }
+
+    [Fact]
+    public void BuildsWhatItsScratchDoesNotHoldAtOnceInTurns()
+    {
+        GraphicsDevice device = _builder.Build();
+        BottomLevelBuild[] builds = new BottomLevelBuild[5];
+        AccelerationStructureInstance[] instances = new AccelerationStructureInstance[5];
+        for (int index = 0; index < builds.Length; index++)
+        {
+            GpuAccelerationStructure bottomLevel = _builder.CreateBottomLevel();
+            BottomLevelGeometry quad = _builder.CreateQuad(depth: index);
+            builds[index] = new BottomLevelBuild(bottomLevel, quad);
+            instances[index] = new AccelerationStructureInstance(Matrix4x4.CreateTranslation(index * 10, 0, 5), (uint)index, bottomLevel);
+        }
+
+        GpuAccelerationStructure topLevel = _builder.CreateTopLevel(5);
+        CommandList commands = _builder.RecordScene(builds, topLevel, 1, instances);
+        _builder.Submit(commands);
+
+        for (int index = 0; index < builds.Length; index++)
+        {
+            RayHit hit = _builder.Trace(topLevel.BindlessIndex, (new Vector3(index * 10, 0, 0), Forward))[0];
+            hit.Instance.Should().Be((uint)index);
+            hit.Distance.Should().BeApproximately(5 + index, Precision);
+        }
     }
 
     [Fact]

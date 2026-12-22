@@ -8,6 +8,9 @@ namespace Straylight.Engine.Managers.Sound;
 /// </summary>
 public interface ISoundSource
 {
+    /// <summary>The clip it reads, whose samples the voice playing it then keeps until it ends; null when it reads none.</summary>
+    SoundClip? Clip { get; }
+
     /// <summary>Fills <paramref name="stereo"/> with interleaved frames at the mixer's rate and returns how many it wrote; fewer than asked means it ended.</summary>
     int Read(Span<float> stereo);
 

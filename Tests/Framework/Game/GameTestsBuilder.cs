@@ -1,8 +1,11 @@
 using System.Text.Json;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Tests;
@@ -22,6 +25,9 @@ public sealed class GameTestsBuilder
     private string? _startScene;
     private bool _playing = true;
     private int _frameLimit;
+    private bool _inWindow;
+    private bool _sound;
+    private bool _input;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
@@ -63,6 +69,26 @@ public sealed class GameTestsBuilder
         return this;
     }
 
+    /// <summary>In a hidden window of its own; the test is skipped where none can be opened.</summary>
+    public GameTestsBuilder InWindow()
+    {
+        _inWindow = true;
+        return this;
+    }
+
+    /// <summary>With the Engine's sound, without a device.</summary>
+    public GameTestsBuilder WithSound()
+    {
+        _sound = true;
+        return this;
+    }
+
+    public GameTestsBuilder WithInput()
+    {
+        _input = true;
+        return this;
+    }
+
     public GameOptions CreateOptions()
     {
         GameOptions options = new GameOptions();
@@ -76,12 +102,38 @@ public sealed class GameTestsBuilder
         options.Saves = SavesFolder;
         options.Seed = 7;
         options.FrameLimit = _frameLimit;
+        options.Engine.Input = _input;
+        if (_sound)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
+        if (_inWindow)
+        {
+            string content = Path.Combine(AppContext.BaseDirectory, "Content");
+            options.Engine.Resources.Sources = new IFileSource[] { new FolderSource(content), Files };
+            options.Engine.Graphics = new GraphicsOptions();
+            options.Engine.Graphics.Device.PipelineCacheFolder = null;
+            options.Engine.Graphics.Window = new WindowOptions();
+            options.Engine.Graphics.Window.Size = new WindowSize(64, 64);
+            options.Engine.Graphics.Window.Visible = false;
+        }
+
         return options;
     }
 
     public Game Build()
     {
-        return Game.Create(CreateOptions());
+        GameOptions options = CreateOptions();
+        try
+        {
+            return Game.Create(options);
+        }
+        catch (Exception exception) when (_inWindow && (exception is GraphicsUnavailableException || exception is InvalidOperationException))
+        {
+            Assert.Skip("No window can be opened here: " + exception.Message);
+            throw;
+        }
     }
 
     /// <summary>A frame as long as the seconds given.</summary>
@@ -215,7 +267,6 @@ public sealed class GameTestsBuilder
     /// <summary>The saves written, by slot.</summary>
     public int CountSaves(Game game)
     {
-        Span<SaveInfo> saves = new SaveInfo[8];
-        return game.Saves.List(saves);
+        return game.Saves.List().Length;
     }
 }

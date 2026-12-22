@@ -1,8 +1,14 @@
-using System.Text.Json;
+using System.IO;
 using Straylight.Engine.Managers.Sound;
+using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Presentation.Music.Cues;
+using Straylight.Extensions.Presentation.Music.Effects;
+using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Presentation.Music;
 
@@ -80,6 +86,41 @@ public sealed class MusicExtension : GameModule
         game.Frame.Add(FramePhaseType.Settled, _system);
     }
 
+    /// <summary>What each bus plays, and the music's voices and clips.</summary>
+    public override void Tell(Game game, DebugText line)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        TellBus(line, "  music: ", _player.GetCurrent(AudioBusType.Music));
+        TellBus(line, "  ambience: ", _player.GetCurrent(AudioBusType.Ambience));
+        MusicStatistics statistics = new MusicStatistics();
+        _player.GetStatistics(ref statistics);
+        line.Add("  voices ").Add(statistics.Voices).Add(", arrangements ").Add(statistics.Arrangements).Add(", stretched clips kept ").Add(statistics.StretchedClips).End();
+        line.Add("  sent ahead ").Add(statistics.Lookahead * 1000.0 / AudioFormat.SampleRate, "0").Add(" ms").End();
+    }
+
+    private static void TellBus(DebugText line, string bus, MusicArrangement? arrangement)
+    {
+        if (arrangement is not null)
+        {
+            line.Add(bus).Add(arrangement.Path).End();
+        }
+    }
+
+    public override bool Check(Game game, string path)
+    {
+        if (_library is null || Path.GetExtension(path) != MusicArrangement.Extension)
+        {
+            return false;
+        }
+
+        _library.Find(path);
+        return true;
+    }
+
     /// <summary>The music leaves the frame, every voice it plays stops at once, and the library lets go of its files.</summary>
     public override void Unload(Game game)
     {
@@ -122,24 +163,24 @@ public sealed class MusicExtension : GameModule
             _tags = tags;
         }
 
-        public AskMusicEffect ReadAsk(JsonElement data)
+        public AskMusicEffect ReadAsk(FieldReader fields)
         {
-            return AskMusicEffect.Read(_player, _tags, data, false);
+            return AskMusicEffect.Read(_player, _tags, fields, false);
         }
 
-        public AskMusicEffect ReadRelease(JsonElement data)
+        public AskMusicEffect ReadRelease(FieldReader fields)
         {
-            return AskMusicEffect.Read(_player, _tags, data, true);
+            return AskMusicEffect.Read(_player, _tags, fields, true);
         }
 
-        public PlayMusicEffect ReadPlayMusic(JsonElement data)
+        public PlayMusicEffect ReadPlayMusic(FieldReader fields)
         {
-            return PlayMusicEffect.Read(_player, _library, data);
+            return PlayMusicEffect.Read(_player, _library, fields);
         }
 
-        public PlayMusicShotEffect ReadPlayShot(JsonElement data)
+        public PlayMusicShotEffect ReadPlayShot(FieldReader fields)
         {
-            return PlayMusicShotEffect.Read(_player, _tags, data);
+            return PlayMusicShotEffect.Read(_player, _tags, fields);
         }
     }
 }

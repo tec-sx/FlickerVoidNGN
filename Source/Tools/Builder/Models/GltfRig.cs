@@ -9,7 +9,7 @@ using SharpGLTF.Transforms;
 
 using GltfAnimation = SharpGLTF.Schema2.Animation;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// A glTF skin's joints as a rig: each after its parent, keeping the skin's order where it already is, named uniquely without a

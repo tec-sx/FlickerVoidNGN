@@ -1,11 +1,9 @@
-using System;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
 
@@ -201,11 +199,33 @@ public sealed class UIManagerTestsBuilder : IDisposable
         Frame();
     }
 
+    /// <summary>Presses the left button a second time within a double click's time, and lets go, a frame each.</summary>
+    public void DoubleClick(float x, float y)
+    {
+        Point(x, y);
+        _game!.Engine.Input!.Events.Add(InputEvent.ButtonDown(MouseButton.Left, 2));
+        Frame();
+        Release(MouseButton.Left);
+        Frame();
+    }
+
+    /// <summary>Presses and lets go of the key, both in the next frame.</summary>
+    public void Tap(Key key)
+    {
+        Press(key);
+        Release(key);
+    }
+
+    public void LoseFocus()
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.FocusLost());
+    }
+
     public void Type(string text)
     {
-        for (int i = 0; i < text.Length; i++)
+        foreach (Rune character in text.EnumerateRunes())
         {
-            _game!.Engine.Input!.Events.Add(InputEvent.TextTyped(text[i]));
+            _game!.Engine.Input!.Events.Add(InputEvent.TextTyped(character.Value));
         }
     }
 

@@ -1,6 +1,9 @@
-using System;
+using System.Numerics;
 using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Settings;
@@ -21,7 +24,7 @@ public sealed class InterfaceKitTests
         hud.Bottom.Should().BeSameAs(builder.Part);
         hud.Top.Should().BeNull("the game put nothing in the top strip");
         hud.ShowsCorner.Should().BeFalse("the top right panel has no part and no notes");
-        hud.HubHint.Label.Should().Be("Hub");
+        hud.HubHint.Label.Text.Should().Be("Hub");
         hud.HubHint.Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
     }
@@ -101,6 +104,7 @@ public sealed class InterfaceKitTests
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
         builder.WithoutGamePage().Build();
+        builder.Game.Texts.Add(StringTable.Read("{ \"culture\": \"en\", \"texts\": { \"Scene.Start.Name\": \"The Inn\" } }"));
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
@@ -128,9 +132,47 @@ public sealed class InterfaceKitTests
         wasEmpty.Should().BeTrue();
         written.Should().BeTrue();
         listed.Should().Be("Save1");
+        load.Cards[0].Title.Should().Be("THE INN", "the place has a shown name");
+        load.Cards[0].Picture.Should().BeNull("a game without graphics has no picture");
         asked.Should().BeTrue("loading in a game loses what is not saved");
         builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
         builder.Game.Saves.Events.Length.Should().Be(1, "the save is laid back");
+    }
+
+    [Fact]
+    public void EveryLabelFollowsALanguageChangedInTheMenuItself()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        string json = """
+            { "culture": "pl", "texts": {
+              "Interface.Menu.Paused": "PAUZA", "Interface.Page.Settings": "USTAWIENIA", "Interface.Settings.Language": "JEZYK",
+              "Interface.Settings.Text": "TEKST", "Interface.Settings.Setting": "OPCJA", "Interface.Settings.TextLanguage": "Jezyk",
+              "Interface.Menu.Back": "Wroc", "Interface.Hud.Hub": "Menu" } }
+            """;
+        builder.Game.Texts.Add(StringTable.Read(json));
+        builder.Run(0.1f);
+        builder.Kit.OpenHub();
+        builder.Kit.HubMenu!.Menu.Go(builder.JournalNode!);
+        builder.Run(0.1f);
+        builder.Kit.HubMenu.Menu.Close();
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
+        builder.Kit.PauseMenu.Menu.Go(settings.Children[0].Children[2]);
+        builder.Run(0.5f);
+        Noesis.FrameworkElement root = builder.Kit.PauseMenu.Menu.View.Root;
+        string before = InterfaceKitTestsBuilder.Drawn(root);
+
+        builder.Game.Engine.Configuration.FindVariable(TextManager.CultureVariable)!.Set("pl");
+        builder.Run(0.5f);
+
+        string after = InterfaceKitTestsBuilder.Drawn(root);
+        before.Should().ContainAll("PAUSED", "LANGUAGE", "TEXT", "SETTING", "Back");
+        after.Should().ContainAll("PAUZA", "JEZYK", "TEKST", "OPCJA", "Wroc", "USTAWIENIA");
+        after.Should().NotContainAny("PAUSED", "LANGUAGE", "TEXT", "SETTING");
+        InterfaceKitTestsBuilder.Drawn(builder.Kit.HudView!.Root).Should().Contain("Menu");
+        builder.Game.UI!.Menus.Top.Should().BeSameAs(builder.Kit.PauseMenu.Menu);
     }
 
     [Fact]
@@ -147,6 +189,26 @@ public sealed class InterfaceKitTests
 
         builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / NOTES");
         builder.Kit.HubMenu.Hints[1].Keys.Should().Equal("1", "2", "3");
+    }
+
+    [Fact]
+    public void TheKeyHintsFollowAKeyBoundAnew()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Run(0.1f);
+        ActionManager input = builder.Game.Input!;
+        Tag hub = builder.Game.Tags.Get(InterfaceKit.HubAction);
+        Tag back = builder.Game.Tags.Get(InterfaceKit.BackAction);
+
+        input.Bindings.Bind(hub, Vector2.UnitX, InputBinding.OfKey(Key.H));
+        input.Bindings.Bind(back, Vector2.UnitX, InputBinding.OfKey(Key.B));
+        builder.Run(0.1f);
+
+        builder.Kit.Hud!.HubHint.Keys.Should().Equal("H");
+        builder.Kit.PauseMenu!.Hints[3].Keys.Should().Equal("B");
     }
 
     [Fact]
@@ -173,10 +235,10 @@ public sealed class InterfaceKitTests
 
         builder.Tap(Key.Escape);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("it opens the frame after Back, which the menus read too");
+        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("the press that opened it does not close it again");
         FlowContent flow = builder.Shown<FlowContent>();
         flow.ShowsNow.Should().BeTrue();
-        flow.Actions[0].Title.Should().Be("Resume");
+        flow.Actions[0].Title.Text.Should().Be("Resume");
         builder.Kit.HubMenu.Path.Should().Be("GAME");
         builder.Kit.GameFlow!.SetNow("Town", "Streets", "Inn");
         flow.Place.Should().Be("Town");
@@ -325,10 +387,10 @@ public sealed class InterfaceKitTests
         builder.Tap(Key.F);
 
         bindings.Groups.Length.Should().Be(2, "the talk context reads only Back, which the world's column has");
-        bindings.Groups[0].Title.Should().Be("WORLD");
-        bindings.Groups[1].Title.Should().Be("MENU");
-        hub.Name.Should().Be("Hub");
-        next.Name.Should().Be("Next page");
+        bindings.Groups[0].Title.Text.Should().Be("WORLD");
+        bindings.Groups[1].Title.Text.Should().Be("MENU");
+        hub.Name.Text.Should().Be("Hub");
+        next.Name.Text.Should().Be("Next page");
         before.Should().Be("TAB");
         bound.Should().Be("H");
         hub.Keys[0].Should().Be("H", "Back's key keeps the old one");

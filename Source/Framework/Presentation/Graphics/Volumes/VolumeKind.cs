@@ -1,0 +1,225 @@
+using System;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Presentation.Graphics.Volumes;
+
+/// <summary>
+/// What a volume means to graphics, one kind each, on an entity with a <c>volume</c> whose shape and size it takes: <c>"fog":
+/// { "density": 0.2, "color": [1, 1, 1], "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0, "noiseScale": 4, "windSpeed": 0.4 }</c>
+/// (centred on the entity, a ball's fog round; numbers kept within the ranges the kind names),
+/// <c>"indoor": { "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probes": { "counts": [3, 2, 3], "baked": "Light/Hall.slprobes" }</c>,
+/// each with a <c>layer</c> at will. Not saved: nothing about a volume changes while playing.
+/// </summary>
+internal sealed class VolumeKind : ComponentKind
+{
+    public const int Fog = 0;
+    public const int Indoor = 1;
+    public const int Probes = 2;
+
+    // The thickest a fog volume is, a metre of it hiding nearly nine tenths of what lies behind.
+    private const float MaximumDensity = 2;
+
+    // The smallest blobs the fog's noise makes, in world units.
+    private const float MinimumNoiseScale = 0.1f;
+
+    internal static readonly string[] Keys = new string[] { "fog", "indoor", "probes" };
+
+    private readonly RenderManager _graphics;
+    private readonly VolumeShapes _shapes;
+    private readonly ResourceManager _resources;
+    private readonly int _volume;
+    private readonly VolumeTable _volumes;
+
+    public VolumeKind(RenderManager graphics, VolumeShapes shapes, ResourceManager resources, int volume)
+        : base(Keys[volume], 43 + volume)
+    {
+        _graphics = graphics;
+        _shapes = shapes;
+        _resources = resources;
+        _volume = volume;
+        if (volume == Fog)
+        {
+            _volumes = graphics.Fog;
+            SetRange("density", 0, MaximumDensity);
+            SetRange("edgeSoftness", 0, 1);
+            SetMinimum("color", 0);
+            SetRange("heightFalloff", 0, 1000);
+            SetRange("noise", 0, 100);
+            SetRange("noiseScale", MinimumNoiseScale, 100000);
+            SetRange("windSpeed", 0, 1000);
+        }
+        else if (volume == Indoor)
+        {
+            _volumes = graphics.Indoors;
+            SetRange("ambient", 0, 100);
+            SetRange("outsideMuted", 0, 1);
+        }
+        else
+        {
+            _volumes = graphics.Probes;
+            SetRange("counts", 1, IrradianceProbes.MaxCount);
+        }
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+
+            int layer;
+            if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
+            {
+                continue;
+            }
+
+            Entity entity = entities[i];
+            VolumeShape shape;
+            if (!_shapes.TryGet(entity, out shape))
+            {
+                context.Problem(i, "its " + Keys[_volume] + " has no volume to fill: give the entity a volume.");
+                continue;
+            }
+
+            if (_volume == Fog)
+            {
+                FogVolume fog = ReadFog(fields);
+                fog.Size = shape.Size;
+                if (shape.Type == VolumeShapeType.Ball)
+                {
+                    fog.Shape = FogShape.Ball;
+                }
+
+                _graphics.Fog.Add(entity, in fog);
+            }
+            else if (_volume == Indoor)
+            {
+                IndoorDescription indoor = new IndoorDescription(shape.Size, 0.2f, 0.8f);
+                indoor.Ambient = fields.Number("ambient"u8, indoor.Ambient);
+                indoor.OutsideMuted = fields.Number("outsideMuted"u8, indoor.OutsideMuted);
+                _graphics.Indoors.Add(entity, in indoor);
+            }
+            else
+            {
+                ProbeDescription probes = ReadProbes(fields, shape.Size, context, i);
+                _graphics.Probes.Add(entity, in probes);
+            }
+
+            _volumes.SetLayer(entity, layer);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        if (_volume == Fog)
+        {
+            FogVolume fog = _graphics.Fog.Get(entity);
+            writer.WriteNumber("density", fog.Density);
+            FieldWriter.Vector(writer, "color"u8, fog.Color);
+            writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
+            writer.WriteNumber("heightFalloff", fog.HeightFalloff);
+            writer.WriteNumber("noise", fog.Noise);
+            writer.WriteNumber("noiseScale", fog.NoiseScale);
+            writer.WriteNumber("windSpeed", fog.WindSpeed);
+        }
+        else if (_volume == Indoor)
+        {
+            IndoorDescription indoor = _graphics.Indoors.Get(entity);
+            writer.WriteNumber("ambient", indoor.Ambient);
+            writer.WriteNumber("outsideMuted", indoor.OutsideMuted);
+        }
+        else
+        {
+            ProbeDescription probes = _graphics.Probes.Get(entity);
+            writer.WriteStartArray("counts");
+            writer.WriteNumberValue(probes.CountX);
+            writer.WriteNumberValue(probes.CountY);
+            writer.WriteNumberValue(probes.CountZ);
+            writer.WriteEndArray();
+            if (probes.BakedPath.Length > 0)
+            {
+                writer.WriteString("baked", probes.BakedPath);
+            }
+        }
+
+        GraphicsScenes.WriteLayer(writer, _volumes.GetLayer(entity));
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _volumes.Has(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _volumes.Remove(entity);
+    }
+
+    // The Render Manager forgets destroyed entities in all its tables at once.
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+    }
+
+    private static FogVolume ReadFog(FieldReader fields)
+    {
+        FogVolume fog = FogVolume.Default();
+        fog.Density = fields.Number("density"u8, fog.Density);
+        fog.Color = fields.Vector("color"u8, fog.Color);
+        fog.EdgeSoftness = fields.Number("edgeSoftness"u8, fog.EdgeSoftness);
+        fog.HeightFalloff = fields.Number("heightFalloff"u8, fog.HeightFalloff);
+        fog.Noise = fields.Number("noise"u8, fog.Noise);
+        fog.NoiseScale = fields.Number("noiseScale"u8, fog.NoiseScale);
+        fog.WindSpeed = fields.Number("windSpeed"u8, fog.WindSpeed);
+        return fog;
+    }
+
+    // Baked probes that can't be read, or were baked with other counts, are told and left out.
+    private ProbeDescription ReadProbes(FieldReader fields, Vector3 size, SceneContext context, int index)
+    {
+        ProbeDescription probes = new ProbeDescription(size, 1, 1, 1);
+        Span<float> counts = stackalloc float[3];
+        if (fields.Numbers("counts"u8, counts))
+        {
+            probes.CountX = (int)counts[0];
+            probes.CountY = (int)counts[1];
+            probes.CountZ = (int)counts[2];
+            if (!IrradianceProbes.Holds(probes.CountX, probes.CountY, probes.CountZ))
+            {
+                context.Problem(index, "its probes are more than the " + IrradianceProbes.MostProbes + " a volume holds, so it has one.");
+                probes = new ProbeDescription(size, 1, 1, 1);
+            }
+        }
+
+        string baked = fields.Text("baked"u8, "");
+        if (baked.Length == 0)
+        {
+            return probes;
+        }
+
+        IrradianceProbes? read;
+        string? problem;
+        if (!_resources.TryLoad<IrradianceProbes>(baked, out read, out problem))
+        {
+            context.Problem(index, "its baked probes " + baked + " can't be read: " + problem);
+            return probes;
+        }
+
+        if (read!.CountX != probes.CountX || read.CountY != probes.CountY || read.CountZ != probes.CountZ)
+        {
+            context.Problem(index, "its baked probes " + baked + " were baked with other counts; bake them again.");
+            return probes;
+        }
+
+        probes.Baked = read;
+        probes.BakedPath = baked;
+        return probes;
+    }
+}

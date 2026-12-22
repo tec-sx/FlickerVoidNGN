@@ -135,6 +135,23 @@ public sealed class SoundManagerTests : IDisposable
     }
 
     [Fact]
+    public void MutedItIsSilentAndUnmutedAsLoudAsBefore()
+    {
+        SoundClip clip = _builder.Constant(10000, 0.5f);
+        _builder.Play(clip);
+        _builder.Configuration.Execute("audio.Master 0.5");
+
+        _builder.Sound.IsMuted = true;
+        float[] muted = _builder.Render(512);
+        _builder.Sound.IsMuted = false;
+        float[] back = _builder.Render(512);
+
+        muted[muted.Length - 1].Should().Be(0);
+        back[back.Length - 1].Should().BeApproximately(0.25f, 0.0001f);
+        _builder.Sound.Settings.Master.Number.Should().Be(0.5f, "the player's volume is not touched");
+    }
+
+    [Fact]
     public void RampsAGainChangeAcrossABlockSoItNeverClicks()
     {
         SoundClip clip = _builder.Constant(10000);
@@ -634,13 +651,13 @@ public sealed class SoundManagerTests : IDisposable
             PlayAFrame(clip, in voice, output, meters);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 200; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            PlayAFrame(clip, in voice, output, meters);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int frame = 0; frame < 200; frame++)
+            {
+                PlayAFrame(clip, in voice, output, meters);
+            }
+        });
 
         allocated.Should().Be(0);
     }

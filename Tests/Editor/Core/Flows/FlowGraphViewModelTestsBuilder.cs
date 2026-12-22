@@ -1,9 +1,9 @@
 using System;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Flows;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Editor.Core.Tests.Flows;
 
@@ -45,7 +45,7 @@ internal sealed class FlowGraphViewModelTestsBuilder
         return types;
     }
 
-    private static FlowNode ReadNothing(JsonElement node)
+    private static FlowNode ReadNothing(FieldReader fields)
     {
         throw new InvalidOperationException("The editor never reads a node.");
     }

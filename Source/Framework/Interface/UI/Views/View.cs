@@ -17,16 +17,18 @@ public sealed class View : IDisposable
     /// </summary>
     internal static readonly object NoModel = new Unbound();
 
-    internal readonly Noesis.FrameworkElement Root;
+    public readonly Noesis.FrameworkElement Root;
 
     /// <summary>The element it is added to, or null while it shows nowhere.</summary>
     internal Noesis.Panel? Parent;
 
     private readonly object _viewModel;
+    private readonly ViewLibrary? _library;
     private bool _disposed;
 
-    internal View(string path, Noesis.FrameworkElement root, object viewModel)
+    internal View(string path, Noesis.FrameworkElement root, object viewModel, ViewLibrary? library)
     {
+        _library = library;
         Path = path;
         Root = root;
         _viewModel = viewModel;
@@ -80,6 +82,41 @@ public sealed class View : IDisposable
         _disposed = true;
         Detach();
         Root.DataContext = null;
+        if (_library is not null)
+        {
+            _library.Forget(this);
+        }
+    }
+
+    /// <summary>Reads every binding again, as after the language changed.</summary>
+    internal void Rebind()
+    {
+        Rebind(Root);
+        RebindTemplates(Root);
+    }
+
+    // A presenter holds its content as a data context of its own, which the root's does not reach.
+    private static void RebindTemplates(Noesis.Visual parent)
+    {
+        Noesis.ContentPresenter? presenter = parent as Noesis.ContentPresenter;
+        if (presenter is not null)
+        {
+            Rebind(presenter);
+        }
+
+        int count = Noesis.VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            Noesis.Visual child = (Noesis.Visual)Noesis.VisualTreeHelper.GetChild(parent, i);
+            RebindTemplates(child);
+        }
+    }
+
+    private static void Rebind(Noesis.FrameworkElement element)
+    {
+        object? context = element.DataContext;
+        element.DataContext = null;
+        element.DataContext = context;
     }
 
     /// <summary>Takes it off the element it was added to.</summary>

@@ -7,6 +7,7 @@ using System.Threading;
 using Silk.NET.SDL;
 
 using Straylight.Engine.Managers.Sound.Mixing;
+using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Managers.Sound.Devices;
 
@@ -51,6 +52,7 @@ internal sealed unsafe class AudioDevice : IDisposable
     public static AudioDevice? TryOpen(Mixer mixer, int bufferFrames, string? driver, string name, out string problem)
     {
         problem = string.Empty;
+        NativeLibraryPaths.AddRuntimesFolder();
         Sdl sdl;
         try
         {
@@ -95,7 +97,7 @@ internal sealed unsafe class AudioDevice : IDisposable
 
         if (opened == 0)
         {
-            problem = sdl.GetErrorS();
+            problem = ReadError(sdl);
             device._self.Free();
             sdl.QuitSubSystem(Sdl.InitAudio);
             return null;
@@ -113,7 +115,8 @@ internal sealed unsafe class AudioDevice : IDisposable
         string[] names = new string[count];
         for (int index = 0; index < count; index++)
         {
-            names[index] = _sdl.GetAudioDeviceNameS(index, 0);
+            byte* name = _sdl.GetAudioDeviceName(index, 0);
+            names[index] = Marshal.PtrToStringUTF8((nint)name) ?? "";
         }
 
         return names;
@@ -155,6 +158,13 @@ internal sealed unsafe class AudioDevice : IDisposable
         _self.Free();
     }
 
+    // SDL's texts are UTF-8; Silk.NET's own readers take them for the system's code page on Windows.
+    private static string ReadError(Sdl sdl)
+    {
+        byte* error = sdl.GetError();
+        return Marshal.PtrToStringUTF8((nint)error) ?? "";
+    }
+
     /// <summary>Starts SDL's sound on the driver asked for, putting back whatever driver the hint named before.</summary>
     private static bool InitAudio(Sdl sdl, string? driver, out string problem)
     {
@@ -174,7 +184,7 @@ internal sealed unsafe class AudioDevice : IDisposable
 
         if (result != 0)
         {
-            problem = sdl.GetErrorS();
+            problem = ReadError(sdl);
             return false;
         }
 

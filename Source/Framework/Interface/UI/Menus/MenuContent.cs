@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using Straylight.Framework.Interface.Input;
 
@@ -5,7 +6,7 @@ namespace Straylight.Framework.Interface.UI.Menus;
 
 /// <summary>
 /// What a menu's page, section or part shows: a view model the kit's view draws (a data template for its type), filled from the game
-/// as it shows and kept up each frame while it does.
+/// as it shows and kept up each frame while it does. One that throws is told and closed until it is shown again; the menu goes on.
 /// </summary>
 public abstract class MenuContent : INotifyPropertyChanged
 {
@@ -76,7 +77,14 @@ public abstract class MenuContent : INotifyPropertyChanged
     {
         _menu = menu;
         _shown = true;
-        Show();
+        try
+        {
+            Show();
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+        }
     }
 
     internal void Close()
@@ -86,8 +94,75 @@ public abstract class MenuContent : INotifyPropertyChanged
             return;
         }
 
-        Hide();
+        // Not shown from here, so a page that closes its menu as it hides is not hidden again.
         _shown = false;
+        try
+        {
+            Hide();
+        }
+        catch (Exception exception)
+        {
+            NoesisHost.Report("A menu's page threw as it was hidden", exception);
+        }
+
         _menu = null;
+    }
+
+    internal void KeepUp()
+    {
+        if (!_shown)
+        {
+            return;
+        }
+
+        try
+        {
+            Refresh();
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+        }
+    }
+
+    internal void ReadActions(ActionManager actions)
+    {
+        if (!_shown)
+        {
+            return;
+        }
+
+        try
+        {
+            Read(actions);
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+        }
+    }
+
+    internal bool TakeBack()
+    {
+        if (!_shown)
+        {
+            return false;
+        }
+
+        try
+        {
+            return HandleBack();
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+            return true;
+        }
+    }
+
+    private void Fail(Exception exception)
+    {
+        NoesisHost.Report("A menu's page threw, so it is closed until it is shown again", exception);
+        Close();
     }
 }

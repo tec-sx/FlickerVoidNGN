@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -237,16 +238,17 @@ public sealed class BehaviourManager
     }
 
     /// <summary>Sets one of the agent's values; a key its tree does not declare throws.</summary>
-    public void SetValue(Entity agent, Tag key, BehaviourValue value)
+    public bool SetValue(Entity agent, Tag key, BehaviourValue value)
     {
         int row = _agents.GetRow(agent);
         if (row < 0)
         {
-            throw new InvalidOperationException("The entity runs no state tree.");
+            return false;
         }
 
         int place = FindKey(row, key);
         _values[row * _valueStride + place] = value;
+        return true;
     }
 
     /// <summary>One of the agent's values; none when the entity runs no tree. A key its tree does not declare throws.</summary>
@@ -577,6 +579,11 @@ public sealed class BehaviourManager
         if (target == NoTransition)
         {
             target = StateTransition.ToTop;
+            if (!run.LoopTold && run.States[state].Time[stateRow] <= _seconds)
+            {
+                run.LoopTold = true;
+                _log.Write(LogLevel.Warning, tree.Path + ": the state " + _tags.GetName(tree.States[state]) + " ends as soon as it is entered and no transition takes it on, so the tree starts again and again.");
+            }
         }
 
         Take(row, agent, run, target);
@@ -1160,6 +1167,7 @@ public sealed class BehaviourManager
             writer.Write(tree.States[state]);
             writer.Write(states.Time[stateRow]);
             writer.Write(states.Reported[stateRow]);
+            writer.Write(states.Told[stateRow]);
             writer.Write(states.TaskCount);
             for (int task = 0; task < states.TaskCount; task++)
             {
@@ -1168,7 +1176,7 @@ public sealed class BehaviourManager
         }
     }
 
-    // Lays the saved states back, untold, so their tasks hear the agent enter again; a path the tree no longer has starts it again.
+    // Lays the saved states back; their tasks heard the agent enter before the save and don't again. A path the tree no longer has starts it again.
     private void LoadStates(ref SaveReader reader, int row, Entity agent)
     {
         int live = reader.ReadInt();
@@ -1185,6 +1193,7 @@ public sealed class BehaviourManager
             Tag name = reader.ReadTag();
             float time = reader.ReadNumber();
             bool reported = reader.ReadBool();
+            bool told = reader.ReadBool();
             int taskCount = reader.ReadInt();
             int state = NoState;
             if (run is not null && !broken)
@@ -1208,6 +1217,7 @@ public sealed class BehaviourManager
             int stateRow = _stateRows[row * Depth + depth];
             states.Time[stateRow] = time;
             states.Reported[stateRow] = reported;
+            states.Told[stateRow] = told;
             for (int task = 0; task < taskCount; task++)
             {
                 states.Status[task * states.Capacity + stateRow] = (TaskStatusType)reader.ReadByte();
@@ -1324,11 +1334,11 @@ public sealed class BehaviourManager
         _valueStride = stride;
     }
 
-    private BehaviourTask ReadApplyEffects(JsonElement data)
+    private BehaviourTask ReadApplyEffects(FieldReader fields)
     {
         ApplyEffectsTask task = new ApplyEffectsTask();
         JsonElement effects;
-        if (data.TryGetProperty("effects", out effects))
+        if (fields.TryGet("effects"u8, out effects))
         {
             task.Effects = _rules.ReadEffects(effects);
         }
@@ -1336,36 +1346,34 @@ public sealed class BehaviourManager
         return task;
     }
 
-    private BehaviourTask ReadSetValue(JsonElement data)
+    private BehaviourTask ReadSetValue(FieldReader fields)
     {
         SetValueTask task = new SetValueTask();
-        JsonElement key;
-        if (!data.TryGetProperty("key", out key) || key.ValueKind != JsonValueKind.String)
+        task.Key = fields.Tag("key"u8, _tags);
+        if (task.Key.IsNone)
         {
-            throw new JsonException("A setValue task names its key.");
+            fields.Tell("key"u8, "is left out.");
         }
 
-        task.Key = _tags.Declare(key.GetString()!);
-        JsonElement value;
-        if (data.TryGetProperty("number", out value))
+        float number = fields.Number("number"u8, float.NaN);
+        Tag tag = fields.KnownTag("tag"u8, _tags);
+        if (!float.IsNaN(number))
         {
-            task.Value = BehaviourValue.From(value.GetSingle());
+            task.Value = BehaviourValue.From(number);
         }
-        else if (data.TryGetProperty("tag", out value))
+        else if (!tag.IsNone)
         {
-            Tag tag = _tags.Get(value.GetString() ?? string.Empty);
             task.Value = BehaviourValue.From(tag);
-        }
-        else if (data.TryGetProperty("point", out value) && value.GetArrayLength() == 3)
-        {
-            float x = value[0].GetSingle();
-            float y = value[1].GetSingle();
-            float z = value[2].GetSingle();
-            task.Value = BehaviourValue.From(new Vector3(x, y, z));
         }
         else
         {
-            throw new JsonException("A setValue task gives a number, a tag or a point.");
+            Vector3 point = fields.Vector("point"u8, new Vector3(float.NaN));
+            if (float.IsNaN(point.X))
+            {
+                fields.TellWhole("gives a number, a tag or a point.");
+            }
+
+            task.Value = BehaviourValue.From(point);
         }
 
         return task;

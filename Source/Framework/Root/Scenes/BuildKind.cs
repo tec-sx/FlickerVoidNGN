@@ -28,4 +28,14 @@ internal sealed class BuildKind
         Data[Count] = data;
         Count++;
     }
+
+    public void Swap(int row, int other)
+    {
+        int place = Places[row];
+        Places[row] = Places[other];
+        Places[other] = place;
+        JsonElement data = Data[row];
+        Data[row] = Data[other];
+        Data[other] = data;
+    }
 }

@@ -1,4 +1,5 @@
 using Straylight.Engine.Managers.Sound.Clips;
+using Straylight.Engine.Services.Memory;
 
 namespace Straylight.Engine.Managers.Sound.Tests;
 
@@ -150,6 +151,36 @@ public sealed class SoundClipLoaderTests : IDisposable
         loudest.Should().BeGreaterThan(0.05f);
     }
 
+    [Theory]
+    [InlineData(48000)]
+    [InlineData(44100)]
+    public void DecodesAnOggFileInTheBackgroundAsItWouldAtOnce(int rate)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Clips", "Tone.ogg");
+        byte[] file = File.ReadAllBytes(path);
+        int header = file.AsSpan().IndexOf("\u0001vorbis"u8);
+        BitConverter.TryWriteBytes(new Span<byte>(file, header + 12, 4), rate);
+        OggPage.Seal(file, 0);
+        _builder.Files.Add("Tone.ogg", file);
+        using SoundManagerTestsBuilder other = new SoundManagerTestsBuilder();
+        other.WithWorkers(2).Build();
+        other.Files.Add("Tone.ogg", file);
+
+        SoundClip atOnce = _builder.Resources.Load<SoundClip>("Tone.ogg");
+        MemoryStatistics before = new MemoryStatistics();
+        other.Memory.GetStatistics(ref before);
+        SoundClip clip = other.Resources.Load<SoundClip>("Tone.ogg");
+        bool ready = SpinWait.SpinUntil(() => clip.IsReady, TimeSpan.FromSeconds(20));
+
+        ready.Should().BeTrue();
+        clip.Frames.Should().Be(atOnce.Frames);
+        clip.Samples.AsSpan().SequenceEqual(atOnce.Samples.AsSpan()).Should().BeTrue();
+        MemoryStatistics after = new MemoryStatistics();
+        other.Memory.GetStatistics(ref after);
+        int taken = after.GetNativeCount(MemoryTagType.Sound) - before.GetNativeCount(MemoryTagType.Sound);
+        taken.Should().Be(1, "the file's bytes and what was decoded at its own rate are given back");
+    }
+
     [Fact]
     public void GivesADamagedOggFileAsItsProblemHoweverItIsDamaged()
     {
@@ -195,16 +226,18 @@ public sealed class SoundClipLoaderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, 1000L, 4096L, "channels")]
-    [InlineData(9, 1000L, 4096L, "channels")]
-    [InlineData(255, 1000L, 4096L, "channels")]
-    [InlineData(2, -1L, 4096L, "frames")]
-    [InlineData(2, 16777217L, 4096L, "frames")]
-    [InlineData(2, 2000000000L, 1000000000L, "frames")]
-    public void RefusesChannelsAndLengthsNoOggFileHolds(int channels, long frames, long fileBytes, string named)
+    [InlineData(0, 48000, 1000L, 4096L, "channels")]
+    [InlineData(9, 48000, 1000L, 4096L, "channels")]
+    [InlineData(255, 48000, 1000L, 4096L, "channels")]
+    [InlineData(2, 0, 1000L, 4096L, "0 frames a second")]
+    [InlineData(2, 2000000000, 1000L, 4096L, "frames a second")]
+    [InlineData(2, 48000, -1L, 4096L, "frames")]
+    [InlineData(2, 48000, 16777217L, 4096L, "frames")]
+    [InlineData(2, 48000, 2000000000L, 1000000000L, "frames")]
+    public void RefusesChannelsRatesAndLengthsNoOggFileHolds(int channels, int sampleRate, long frames, long fileBytes, string named)
     {
-        string? problem = OggDecoder.Check(channels, frames, fileBytes);
-        string? whole = OggDecoder.Check(2, 12000, 9000);
+        string? problem = OggFiller.Check(channels, sampleRate, frames, fileBytes);
+        string? whole = OggFiller.Check(2, 44100, 12000, 9000);
 
         problem.Should().Contain(named);
         whole.Should().BeNull();

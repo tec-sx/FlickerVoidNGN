@@ -1,6 +1,5 @@
-using System;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 

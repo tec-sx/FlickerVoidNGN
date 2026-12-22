@@ -6,7 +6,7 @@ using Straylight.Framework;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;

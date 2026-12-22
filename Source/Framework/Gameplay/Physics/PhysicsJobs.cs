@@ -188,7 +188,9 @@ internal sealed unsafe partial class PhysicsJobs : IDisposable
         SpinWait spin = new SpinWait();
         while (_done == 0)
         {
-            if (TryTake(out nint function, out nint argument))
+            nint function;
+            nint argument;
+            if (TryTake(out function, out argument))
             {
                 Run(function, argument);
                 spin = new SpinWait();
@@ -204,7 +206,9 @@ internal sealed unsafe partial class PhysicsJobs : IDisposable
 
     private void Drain()
     {
-        while (TryTake(out nint function, out nint argument))
+        nint function;
+        nint argument;
+        while (TryTake(out function, out argument))
         {
             Run(function, argument);
         }

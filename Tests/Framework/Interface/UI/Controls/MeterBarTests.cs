@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using Straylight.Framework.Interface.UI.Controls;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
@@ -51,5 +51,18 @@ public sealed class MeterBarTests
 
         MeterBarTestsBuilder.IsRed(builder.At(8, 60)).Should().BeTrue();
         MeterBarTestsBuilder.IsBlue(builder.At(8, 40)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void MovingItMakesNoGarbage()
+    {
+        using MeterBarTestsBuilder builder = new MeterBarTestsBuilder();
+        builder.Build();
+        MeterBar bar = builder.First;
+        builder.Move(bar, 20);
+
+        long made = Allocations.Least(() => builder.Move(bar, 100));
+
+        made.Should().Be(0);
     }
 }

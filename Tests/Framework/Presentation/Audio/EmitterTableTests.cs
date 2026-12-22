@@ -1,4 +1,4 @@
-using System;
+using System.Numerics;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Saves;
@@ -172,5 +172,63 @@ public sealed class EmitterTableTests : IDisposable
     private Entity Lantern()
     {
         return _builder.Game.Names.Find(new EntityId(1));
+    }
+
+    [Fact]
+    public void ALoopHoldsAVoiceOnlyWithinHearing()
+    {
+        string hum = _builder.WithSound("Hum", "\"loops\": true, \"range\": 6", 0.5f);
+        _builder.Build();
+        _builder.Run();
+        Entity[] far = new Entity[70];
+        for (int i = 0; i < far.Length; i++)
+        {
+            far[i] = _builder.AddEntity(new Vector3(100 + (20 * i), 0, 0));
+            _builder.Audio.Emitters.Add(far[i], hum, true);
+        }
+
+        Entity near = _builder.AddEntity(new Vector3(1, 0, 0));
+        _builder.Audio.Emitters.Add(near, hum, true);
+        _builder.Run();
+        AudioStatistics statistics = new AudioStatistics();
+        _builder.Audio.GetStatistics(ref statistics);
+
+        statistics.Voices.Should().Be(1);
+        statistics.Quiet.Should().Be(70);
+        _builder.Audio.Emitters.GetVoice(near).IsNone.Should().BeFalse();
+        _builder.Audio.SetListener(far[69], 0);
+        _builder.Run(0.05f);
+        _builder.Audio.Emitters.GetVoice(far[69]).IsNone.Should().BeFalse("the ears came near");
+        _builder.Audio.Emitters.GetVoice(near).IsNone.Should().BeTrue("the ears left");
+        _builder.Audio.Emitters.IsPlaying(near).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnEmitterThatPlayedOutIsNotPlayingAndASaveDoesNotStartItAgain()
+    {
+        string ring = _builder.WithSound("Ring", "\"spatial\": false", 0.5f);
+        _builder.WithScene("{ \"entities\": [ { \"id\": \"0000000000000001\", \"transform\": { }, \"soundEmitter\": { \"sound\": \"" + ring + "\" } } ] }");
+        _builder.Build();
+        _builder.Run();
+        EmitterTable emitters = _builder.Audio.Emitters;
+        bool ringing = emitters.IsPlaying(Lantern());
+        _builder.Run(1.1f);
+        bool played = emitters.IsPlaying(Lantern());
+        _builder.Game.Saves.Write("Quick", SaveKindType.Quick);
+        _builder.Run();
+
+        _builder.Game.Saves.Load("Quick", out string problem).Should().BeTrue(problem);
+        _builder.Run(0.1f);
+        (float loaded, _) = _builder.Hear();
+        _builder.Game.Entities.SetActive(Lantern(), false);
+        _builder.Run();
+        _builder.Game.Entities.SetActive(Lantern(), true);
+        _builder.Run();
+        (float again, _) = _builder.Hear();
+
+        ringing.Should().BeTrue();
+        played.Should().BeFalse();
+        loaded.Should().Be(0);
+        again.Should().BeApproximately(0.5f, Close, "its entity turned active");
     }
 }

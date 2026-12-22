@@ -3,7 +3,12 @@ using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;
@@ -11,6 +16,7 @@ namespace Straylight.Framework.Gameplay.Navigation.Tests;
 /// <summary>A Navigation Manager over its own physics world, with floors, boxes, walkers and watchers on demand, stepped as a game steps them.</summary>
 public sealed class NavigationManagerTestsBuilder : IDisposable
 {
+    private int _workers;
     private ThreadManager? _threads;
     private PhysicsManager? _physics;
     private NavigationManager? _navigation;
@@ -21,10 +27,10 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
         Person = Tags.Declare("Perceivable.Person");
         Thing = Tags.Declare("Perceivable.Thing");
         Footstep = Tags.Declare("Noise.Footstep");
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         Tasks = new BehaviourTaskTypes();
         LogOptions options = new LogOptions();
@@ -77,9 +83,15 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
         }
     }
 
+    public NavigationManagerTestsBuilder WithWorkers(int workers)
+    {
+        _workers = workers;
+        return this;
+    }
+
     public NavigationManager Build()
     {
-        _threads = new ThreadManager(0, Log.Category("Threads"));
+        _threads = new ThreadManager(_workers, Log.Category("Threads"));
         _physics = new PhysicsManager(Transforms, Names, Kinds, new VolumeShapes(), Tags, EntityTags, _threads, Log.Category("Physics"));
         _navigation = new NavigationManager(Transforms, Kinds, Tasks, Tags, _physics, _threads, Options, Log.Category("Navigation"));
         return _navigation;

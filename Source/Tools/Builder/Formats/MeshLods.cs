@@ -1,8 +1,7 @@
 using System.Globalization;
-using System.Numerics;
 
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// Levels of detail authored by name: a part whose glTF node, or a node it hangs under, is named <c>Name_LOD1</c> takes the place

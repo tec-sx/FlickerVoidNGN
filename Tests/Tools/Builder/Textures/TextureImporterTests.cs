@@ -3,10 +3,10 @@ using System.Runtime.InteropServices;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 public sealed class TextureImporterTests : IDisposable
 {
@@ -59,15 +59,13 @@ public sealed class TextureImporterTests : IDisposable
 
         DdsImage image = BuildOne("Sky.dds");
 
-        image.Format.Should().Be(PixelFormat.Rgba16Float);
+        image.Format.Should().Be(PixelFormat.R16Float, "a grey mask holds only red");
         image.MipLevels.Should().Be(1);
         System.Half[] texels = MemoryMarshal.Cast<byte, System.Half>(image.Data).ToArray();
-        ((float)texels[4]).Should().BeApproximately(1000 / 65535f, 2e-5f, "a 16-bit step between greys survives");
-        ((float)texels[8]).Should().BeApproximately(0.5f, 1e-3f, "a mask is not turned from sRGB");
-        ((float)texels[12]).Should().Be(1);
-        ((float)texels[13]).Should().Be(0, "a grey mask fills only red");
-        ((float)texels[14]).Should().Be(0);
-        ((float)texels[15]).Should().Be(1);
+        texels.Should().HaveCount(4);
+        ((float)texels[1]).Should().BeApproximately(1000 / 65535f, 2e-5f, "a 16-bit step between greys survives");
+        ((float)texels[2]).Should().BeApproximately(0.5f, 1e-3f, "a mask is not turned from sRGB");
+        ((float)texels[3]).Should().Be(1);
     }
 
     [Fact]
@@ -116,8 +114,8 @@ public sealed class TextureImporterTests : IDisposable
 
         DdsImage relief = BuildOne("Paint.relief.dds");
 
-        relief.Format.Should().Be(PixelFormat.Bc7UNorm, "a relief is heights, not colours");
-        ColorRgba32[] texels = Decode(relief);
+        relief.Format.Should().Be(PixelFormat.Bc4UNorm, "a relief is heights, one channel");
+        ColorRgba32[] texels = new BcDecoder().DecodeRaw(relief.Data[..16], 8, 4, CompressionFormat.Bc4);
         texels[0].r.Should().BeGreaterThan(250, "white paint stands highest");
         texels[7].r.Should().BeLessThan(5, "black paint lies flat");
     }

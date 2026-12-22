@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Watching;
+namespace Straylight.Tools.Builder.Watching;
 
 /// <summary>
 /// Lets one builder at a time watch a content build manifest, so the editor and a game it plays from the same output folder

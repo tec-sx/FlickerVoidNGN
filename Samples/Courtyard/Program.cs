@@ -8,13 +8,16 @@ using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Interface.Debug;
 using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
+using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
@@ -41,7 +44,8 @@ namespace Straylight.Samples.Courtyard;
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
-/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks.
+/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
+/// and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
 {
@@ -63,6 +67,10 @@ public static class Program
         defaults.StartScene = "Scenes/Courtyard.slscene";
         bool window = HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;
+        if (window)
+        {
+            defaults.SavesFolder = UserFolder.Get("Courtyard", "Saves");
+        }
 
         // In a window the log's own thread writes the lines, so none costs a frame a system call.
         defaults.Engine.Log.WriteBehind = window;
@@ -123,6 +131,11 @@ public static class Program
         }
 
         GameOptions options = GameOptions.FromArguments(args, defaults);
+        bool checking = HasSwitch(args, "--check");
+        if (checking)
+        {
+            options.StartScene = null;
+        }
 
         Game game;
         try
@@ -133,6 +146,14 @@ public static class Program
         {
             Console.Error.WriteLine(exception.Message);
             return 1;
+        }
+
+        if (checking)
+        {
+            long problems = ContentCheck.Run(game);
+            game.Dispose();
+            Console.WriteLine("The content has " + problems + " problems.");
+            return (int)Math.Min(problems, 1);
         }
 
         bool profiling = HasSwitch(args, "--profile");
@@ -204,11 +225,6 @@ public static class Program
             DirectTheYard(game.Direction, game.Names);
         }
 
-        if (game.Audio is not null)
-        {
-            HearFromTheYard(game.Audio);
-        }
-
         Entity bellEntity = game.Names.Find(new EntityId(1));
         FlowGraph bell = game.Flow.Load("Flows/Bell.slflow");
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, bellEntity));
@@ -220,6 +236,7 @@ public static class Program
         TimeSpan before = TimeSpan.Zero;
         int frame = 0;
         FrameTimes times = new FrameTimes();
+        MarkTimes marks = new MarkTimes();
         long last = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
@@ -246,6 +263,7 @@ public static class Program
             double frameMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
             last = now;
             times.Add(frame, frameMilliseconds);
+            marks.Add(frame, game.Frame.Profile);
 
             if (mixing)
             {
@@ -300,6 +318,7 @@ public static class Program
             PrintEnd(game, frame);
         }
 
+        marks.Print();
         if (profiling)
         {
             PrintProfile(game);
@@ -334,13 +353,6 @@ public static class Program
         }
 
         return false;
-    }
-
-    // The ears stand in the middle of the yard at a person's height, turned as the camera looks (from the south-east).
-    private static void HearFromTheYard(AudioManager audio)
-    {
-        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4);
-        audio.SetListener(new Vector3(0, 1.6f, 0), turn, Entity.None);
     }
 
     // The scene's start camera (orthographic, 15 m high, on a boom from the south-east and above) is swung by a sequence; the day's
@@ -437,17 +449,9 @@ public static class Program
             Stage stage = kit.Interface.Stage;
             Console.WriteLine("Interface: " + shown.Layers + " layers, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown, " + stage.Width + " by " + stage.Height + " pixels");
         }
-
-        FrameProfile profile = game.Frame.Profile;
-        Console.WriteLine("The last frame, in microseconds:");
-        for (int i = 0; i < profile.Count; i++)
-        {
-            double microseconds = profile.GetMilliseconds(i) * 1000;
-            Console.WriteLine("  " + profile.GetName(i).PadRight(12) + microseconds.ToString("0.0", CultureInfo.InvariantCulture));
-        }
     }
 
-    // The stress run's end: the frames' times after the first second, the tables' sizes, and the CPU's rows of the last frame.
+    // The stress run's end: the frames' times after the first second and what was drawn.
     private static void PrintStressEnd(Game game, int frames, FrameTimes times)
     {
         Console.WriteLine();
@@ -456,14 +460,6 @@ public static class Program
         {
             Straylight.Framework.Presentation.Graphics.GraphicsStatistics drawn = game.Graphics.Statistics;
             Console.WriteLine("Graphics: " + drawn.ToString());
-        }
-
-        FrameProfile profile = game.Frame.Profile;
-        Console.WriteLine("The last frame on the CPU, in milliseconds:");
-        for (int i = 0; i < profile.Count; i++)
-        {
-            double milliseconds = profile.GetMilliseconds(i);
-            Console.WriteLine("  " + profile.GetName(i).PadRight(16) + milliseconds.ToString("0.000", CultureInfo.InvariantCulture));
         }
     }
 

@@ -1,5 +1,3 @@
-using AwesomeAssertions;
-
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
 /// <summary>The item whose control has the focus is handed to the view model, the last one kept while the focus is away.</summary>

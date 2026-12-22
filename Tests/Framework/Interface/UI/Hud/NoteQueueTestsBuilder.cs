@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework.Interface.UI.Hud;
 
 namespace Straylight.Framework.Interface.UI.Tests.Hud;

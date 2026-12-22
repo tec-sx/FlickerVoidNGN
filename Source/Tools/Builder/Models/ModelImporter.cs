@@ -1,12 +1,12 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Importing;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Bakes a glTF model (.glb, or .gltf with the buffers and images it names) into <c>Name.slmodel</c>, which the game loads

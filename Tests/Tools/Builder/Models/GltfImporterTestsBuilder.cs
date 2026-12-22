@@ -10,10 +10,10 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
-using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 /// <summary>
 /// Builds glTF models in memory and imports them: triangles facing +Z, wound counter-clockwise as glTF requires. A moving

@@ -15,6 +15,10 @@ public sealed class HudFrame : Decorator
 
     private const float TickGap = 2;
 
+    private Brush? _stroke;
+    private Pen? _edge;
+    private Pen? _tick;
+
     public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
         nameof(Stroke),
         typeof(Brush),
@@ -41,27 +45,51 @@ public sealed class HudFrame : Decorator
 
     public Brush? Stroke
     {
-        get => (Brush?)GetValue(StrokeProperty);
-        set => SetValue(StrokeProperty, value);
+        get
+        {
+            return (Brush?)GetValue(StrokeProperty);
+        }
+        set
+        {
+            SetValue(StrokeProperty, value);
+        }
     }
 
     public Brush? Fill
     {
-        get => (Brush?)GetValue(FillProperty);
-        set => SetValue(FillProperty, value);
+        get
+        {
+            return (Brush?)GetValue(FillProperty);
+        }
+        set
+        {
+            SetValue(FillProperty, value);
+        }
     }
 
     /// <summary>How far the cut corners (top left and bottom right) reach along each side.</summary>
     public float Chamfer
     {
-        get => (float)GetValue(ChamferProperty);
-        set => SetValue(ChamferProperty, value);
+        get
+        {
+            return (float)GetValue(ChamferProperty);
+        }
+        set
+        {
+            SetValue(ChamferProperty, value);
+        }
     }
 
     public Thickness Padding
     {
-        get => (Thickness)GetValue(PaddingProperty);
-        set => SetValue(PaddingProperty, value);
+        get
+        {
+            return (Thickness)GetValue(PaddingProperty);
+        }
+        set
+        {
+            SetValue(PaddingProperty, value);
+        }
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -69,14 +97,15 @@ public sealed class HudFrame : Decorator
         Thickness padding = Padding;
         float across = (2 * TickReach) + padding.Left + padding.Right;
         float down = (2 * TickReach) + padding.Top + padding.Bottom;
-        Size inside = new(Math.Max(availableSize.Width - across, 0), Math.Max(availableSize.Height - down, 0));
         UIElement? child = Child;
         if (child is null)
         {
             return new Size(across, down);
         }
 
-        child.Measure(inside);
+        float width = Math.Max(availableSize.Width - across, 0);
+        float height = Math.Max(availableSize.Height - down, 0);
+        child.Measure(new Size(width, height));
         Size measured = child.DesiredSize;
         return new Size(measured.Width + across, measured.Height + down);
     }
@@ -88,7 +117,12 @@ public sealed class HudFrame : Decorator
         float top = TickReach + padding.Top;
         float width = Math.Max(finalSize.Width - left - TickReach - padding.Right, 0);
         float height = Math.Max(finalSize.Height - top - TickReach - padding.Bottom, 0);
-        Child?.Arrange(new Rect(left, top, width, height));
+        UIElement? child = Child;
+        if (child is not null)
+        {
+            child.Arrange(new Rect(left, top, width, height));
+        }
+
         return finalSize;
     }
 
@@ -101,7 +135,7 @@ public sealed class HudFrame : Decorator
         float top = TickReach + 0.5f;
         float right = TickReach + outlineWidth - 0.5f;
         float bottom = TickReach + outlineHeight - 0.5f;
-        StreamGeometry outline = new();
+        StreamGeometry outline = new StreamGeometry();
         using (StreamGeometryContext path = outline.Open())
         {
             path.BeginFigure(new Point(left + cut, top), isFilled: true, isClosed: true);
@@ -112,15 +146,36 @@ public sealed class HudFrame : Decorator
             path.LineTo(new Point(left, top + cut), isStroked: true, isSmoothJoin: false);
         }
 
-        Pen edge = new() { Brush = Stroke, Thickness = 1, StartLineCap = PenLineCap.Square, EndLineCap = PenLineCap.Square };
-        context.DrawGeometry(Fill, edge, outline);
+        MakePens();
+        context.DrawGeometry(Fill, _edge, outline);
 
         // Ticks just outside the two square corners, a little heavier than the outline.
-        Pen tick = new() { Brush = Stroke, Thickness = 2, StartLineCap = PenLineCap.Square, EndLineCap = PenLineCap.Square };
-        float along = cut;
-        context.DrawLine(tick, new Point(right - along, top - TickGap), new Point(right + TickGap, top - TickGap));
-        context.DrawLine(tick, new Point(right + TickGap, top - TickGap), new Point(right + TickGap, top + along));
-        context.DrawLine(tick, new Point(left - TickGap, bottom - along), new Point(left - TickGap, bottom + TickGap));
-        context.DrawLine(tick, new Point(left - TickGap, bottom + TickGap), new Point(left + along, bottom + TickGap));
+        context.DrawLine(_tick, new Point(right - cut, top - TickGap), new Point(right + TickGap, top - TickGap));
+        context.DrawLine(_tick, new Point(right + TickGap, top - TickGap), new Point(right + TickGap, top + cut));
+        context.DrawLine(_tick, new Point(left - TickGap, bottom - cut), new Point(left - TickGap, bottom + TickGap));
+        context.DrawLine(_tick, new Point(left - TickGap, bottom + TickGap), new Point(left + cut, bottom + TickGap));
+    }
+
+    private void MakePens()
+    {
+        Brush? stroke = Stroke;
+        if (_edge is not null && ReferenceEquals(stroke, _stroke))
+        {
+            return;
+        }
+
+        _stroke = stroke;
+        _edge = MakePen(stroke, 1);
+        _tick = MakePen(stroke, 2);
+    }
+
+    private static Pen MakePen(Brush? stroke, float thickness)
+    {
+        Pen pen = new Pen();
+        pen.Brush = stroke;
+        pen.Thickness = thickness;
+        pen.StartLineCap = PenLineCap.Square;
+        pen.EndLineCap = PenLineCap.Square;
+        return pen;
     }
 }

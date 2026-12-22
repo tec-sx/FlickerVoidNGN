@@ -1,12 +1,17 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Interactors;
+using Straylight.Kits.Interaction.Locks;
+using Straylight.Kits.Interaction.Toggles;
 
 namespace Straylight.Kits.Interaction;
 
@@ -15,7 +20,7 @@ namespace Straylight.Kits.Interaction;
 /// interactor finds its focus (what the pointer is over, the nearest thing in front of it, or what a script names), shows that
 /// thing's offers with what each needs, and does one when its input comes and its gesture ends: a press, a hold, a mash, resting
 /// the focus on it, or at once. An offer asked for out of reach waits until the interactor comes near (point and click), and tells
-/// it as an approach. Doing one uses it up, starts the thing's cooldown and applies its effects with the interactor as instigator.
+/// it as an approach. One done by itself is not done again until the interactor leaves. Doing one uses it up, starts the thing's cooldown and applies its effects with the interactor as instigator.
 /// </summary>
 public sealed class Interactions
 {
@@ -52,7 +57,7 @@ public sealed class Interactions
         }
     }
 
-    /// <summary>The player's actions, read for the interactors marked as the player's; null for none.</summary>
+    /// <summary>The player's actions, which drive the interactor of <see cref="Game.Player"/>; null for none.</summary>
     public ActionManager? Input
     {
         get
@@ -64,22 +69,6 @@ public sealed class Interactions
         {
             _input = value;
         }
-    }
-
-    /// <summary>The first interactor marked as the player's; none when there is none.</summary>
-    public Entity FindPlayer()
-    {
-        Span<Interactor> rows = Interactors.Table.Rows;
-        ReadOnlySpan<Entity> entities = Interactors.Table.Entities;
-        for (int i = 0; i < rows.Length; i++)
-        {
-            if (rows[i].IsPlayer)
-            {
-                return entities[i];
-            }
-        }
-
-        return Entity.None;
     }
 
     public Entity GetFocus(Entity interactor)
@@ -154,6 +143,7 @@ public sealed class Interactions
 
             row.Presses++;
             row.Held = true;
+            row.Asked = false;
             return true;
         }
 
@@ -162,7 +152,7 @@ public sealed class Interactions
             return false;
         }
 
-        return Begin(interactor, ref row, row.Focus, input, true);
+        return Begin(interactor, ref row, row.Focus, input, false);
     }
 
     /// <summary>The input came up for the interactor: a hold under way on it ends unless it was long enough.</summary>
@@ -181,7 +171,10 @@ public sealed class Interactions
         }
     }
 
-    /// <summary>Asks the interactor to do the thing's offer for the input, now or once it comes near; false when none can be done.</summary>
+    /// <summary>
+    /// Asks the interactor to do the thing's offer for the input, now or once it comes near, a hold to its end unless
+    /// <see cref="Release"/> is told; false when none can be done.
+    /// </summary>
     public bool Request(Entity interactor, Entity target, Tag input)
     {
         int at;
@@ -224,10 +217,13 @@ public sealed class Interactions
         {
             float left = things[i].CooldownLeft - seconds;
             things[i].CooldownLeft = MathF.Max(0, left);
+            if (!things[i].User.IsNone)
+            {
+                LetGoOfLeft(Interactables.Table.Entities[i], ref things[i]);
+            }
         }
 
-        int count = Interactors.Table.Count;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < Interactors.Table.Count; i++)
         {
             Entity interactor = Interactors.Table.Entities[i];
             if (!_game.Entities.IsAlive(interactor))
@@ -239,13 +235,37 @@ public sealed class Interactions
         }
     }
 
+    /// <summary>Tells the end of what an interactor did that is gone since, and frees the thing.</summary>
+    private void LetGoOfLeft(Entity target, ref Interactable thing)
+    {
+        if (IsUsing(thing.User, target))
+        {
+            return;
+        }
+
+        Tag action = thing.Definition.Offers[thing.UsedOffer].Action;
+        Tell(InteractionEventType.Ended, thing.User, target, action, InteractionEndType.Removed);
+        thing.User = Entity.None;
+    }
+
+    private bool IsUsing(Entity interactor, Entity target)
+    {
+        int at;
+        if (!_game.Entities.IsAlive(interactor) || !Interactors.Table.TryGetRow(interactor, out at))
+        {
+            return false;
+        }
+
+        return Interactors.Table.Rows[at].IsInteracting && Interactors.Table.Rows[at].Target == target;
+    }
+
     private void UpdateInteractor(Entity interactor, int at, float seconds)
     {
         ref Interactor row = ref Interactors.Table.Rows[at];
         Entity focus = FindFocus(interactor, ref row);
         ChangeFocus(interactor, ref row, focus);
-        RefreshOffers(interactor, ref row);
-        if (row.IsPlayer && _input is not null)
+        ForgetDone(interactor, ref row);
+        if (interactor == _game.Player && _input is not null)
         {
             ReadInput(interactor, at);
         }
@@ -293,7 +313,7 @@ public sealed class Interactions
                 Press(interactor, held);
             }
 
-            if (!input.IsDown(held))
+            if (!row.Asked && !input.IsDown(held))
             {
                 Release(interactor, held);
             }
@@ -301,16 +321,17 @@ public sealed class Interactions
             return;
         }
 
-        int offers = row.OfferCount;
-        for (int i = 0; i < offers; i++)
+        int focus;
+        if (!Interactables.Table.TryGetRow(row.Focus, out focus))
         {
-            row = ref Interactors.Table.Rows[at];
-            if (row.IsInteracting)
-            {
-                return;
-            }
+            return;
+        }
 
-            Tag tag = row.Offers[i].Input;
+        InteractionOffer[] offers = Interactables.Table.Rows[focus].Definition.Offers;
+        int count = Math.Min(offers.Length, InteractableDefinition.MaxOffers);
+        for (int i = 0; i < count; i++)
+        {
+            Tag tag = GetInput(offers[i]);
             if (input.WasPressed(tag) && Press(interactor, tag))
             {
                 return;
@@ -381,7 +402,12 @@ public sealed class Interactions
                 continue;
             }
 
-            Vector3 to = _game.Transforms.GetWorldPosition(thing) - place;
+            Vector3 to = _game.Physics.GetNearestPoint(thing, place) - place;
+            if (MathF.Abs(to.Y) > definition.HeightReach)
+            {
+                continue;
+            }
+
             to.Y = 0;
             float distance = to.Length();
             if (distance > definition.Range)
@@ -574,7 +600,7 @@ public sealed class Interactions
         }
 
         bool mine = row.IsInteracting && row.Target == target;
-        if (thing.Busy && !mine)
+        if (!mine && !thing.User.IsNone && IsUsing(thing.User, target))
         {
             return false;
         }
@@ -603,6 +629,7 @@ public sealed class Interactions
         return thing.Definition.Offers[offer].Conditions.Evaluate(in context);
     }
 
+    /// <summary>Whether the thing is near enough and not a floor above or below, by the point of its body nearest to the interactor.</summary>
     private bool IsInReach(Entity interactor, ref Interactor row, Entity target, float slack)
     {
         int at;
@@ -617,12 +644,18 @@ public sealed class Interactions
             reach = row.Definition.Reach;
         }
 
-        Vector3 to = _game.Transforms.GetWorldPosition(target) - _game.Transforms.GetWorldPosition(interactor);
+        Vector3 place = _game.Transforms.GetWorldPosition(interactor);
+        Vector3 to = _game.Physics.GetNearestPoint(target, place) - place;
+        if (MathF.Abs(to.Y) > row.Definition.HeightReach)
+        {
+            return false;
+        }
+
         to.Y = 0;
         return to.Length() <= reach + slack;
     }
 
-    private bool Begin(Entity interactor, ref Interactor row, Entity target, Tag input, bool pressed)
+    private bool Begin(Entity interactor, ref Interactor row, Entity target, Tag input, bool asked)
     {
         int at;
         if (!Interactables.Table.TryGetRow(target, out at))
@@ -657,15 +690,48 @@ public sealed class Interactions
             return true;
         }
 
-        Start(interactor, ref row, target, at, best, input, pressed);
+        Start(interactor, ref row, target, at, best, input, true);
+        row.Asked = asked;
         return true;
+    }
+
+    /// <summary>Lets what the interactor did here be done by itself again once it left the thing's reach, or its focus for a hover.</summary>
+    private void ForgetDone(Entity interactor, ref Interactor row)
+    {
+        if (row.Done.IsNone)
+        {
+            return;
+        }
+
+        int at;
+        if (!IsInReach(interactor, ref row, row.Done, ReachSlack) || !Interactables.Table.TryGetRow(row.Done, out at))
+        {
+            row.Done = Entity.None;
+            row.DoneOffers = 0;
+            return;
+        }
+
+        if (row.Focus == row.Done)
+        {
+            return;
+        }
+
+        InteractionOffer[] offers = Interactables.Table.Rows[at].Definition.Offers;
+        int count = Math.Min(offers.Length, InteractableDefinition.MaxOffers);
+        for (int i = 0; i < count; i++)
+        {
+            if (offers[i].Gesture == GestureType.Hover)
+            {
+                row.DoneOffers &= ~(1 << i);
+            }
+        }
     }
 
     private void BeginByItself(Entity interactor, ref Interactor row)
     {
         Entity target = row.Focus;
         int at;
-        if (!Interactables.Table.TryGetRow(target, out at))
+        if (!Interactables.Table.TryGetRow(target, out at) || !IsInReach(interactor, ref row, target, 0))
         {
             return;
         }
@@ -677,12 +743,8 @@ public sealed class Interactions
         {
             GestureType gesture = offers[i].Gesture;
             bool byItself = gesture == GestureType.Hover || gesture == GestureType.Automatic;
-            if (!byItself || !CanDo(interactor, ref row, target, in thing, i))
-            {
-                continue;
-            }
-
-            if (gesture == GestureType.Automatic && !IsInReach(interactor, ref row, target, 0))
+            bool done = row.Done == target && (row.DoneOffers & (1 << i)) != 0;
+            if (!byItself || done || !CanDo(interactor, ref row, target, in thing, i))
             {
                 continue;
             }
@@ -695,7 +757,8 @@ public sealed class Interactions
     private void Start(Entity interactor, ref Interactor row, Entity target, int at, int offer, Tag input, bool pressed)
     {
         InteractionOffer chosen = Interactables.Table.Rows[at].Definition.Offers[offer];
-        Interactables.Table.Rows[at].Busy = true;
+        Interactables.Table.Rows[at].User = interactor;
+        Interactables.Table.Rows[at].UsedOffer = offer;
         row.PendingTarget = Entity.None;
         row.Target = target;
         row.Offer = offer;
@@ -704,13 +767,13 @@ public sealed class Interactions
         row.Time = 0;
         row.Presses = 0;
         row.Held = pressed;
+        row.Asked = false;
         if (pressed)
         {
             row.Presses = 1;
         }
 
         Tell(InteractionEventType.Started, interactor, target, chosen.Action, InteractionEndType.None);
-        Advance(interactor, ref row, 0);
     }
 
     private void Advance(Entity interactor, ref Interactor row, float seconds)
@@ -795,9 +858,16 @@ public sealed class Interactions
         if (Interactables.Table.TryGetRow(target, out at))
         {
             ref Interactable thing = ref Interactables.Table.Rows[at];
-            thing.Busy = false;
+            thing.User = Entity.None;
             if (end == InteractionEndType.Succeeded)
             {
+                if (row.Done != target)
+                {
+                    row.Done = target;
+                    row.DoneOffers = 0;
+                }
+
+                row.DoneOffers |= 1 << offer;
                 if (thing.Uses[offer] > 0)
                 {
                     thing.Uses[offer]--;

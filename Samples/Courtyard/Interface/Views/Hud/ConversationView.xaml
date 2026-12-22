@@ -7,7 +7,7 @@
     <StackPanel Orientation="Horizontal" Spacing="5" />
   </ItemsPanelTemplate>
   <DataTemplate x:Key="TalkHint">
-    <StackPanel Orientation="Horizontal">
+    <StackPanel Orientation="Horizontal" Visibility="{Binding Keys, Converter={StaticResource Visible}}">
       <ItemsControl ItemsSource="{Binding Keys}" ItemsPanel="{StaticResource TalkKeyRow}" Focusable="False" VerticalAlignment="Center">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -15,7 +15,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <TextBlock Style="{StaticResource Label}" Text="{Binding Label}" Margin="10,0,0,0" VerticalAlignment="Center" />
+      <TextBlock Style="{StaticResource Label}" Text="{Binding Label, Converter={StaticResource Words}}" Margin="10,0,0,0" VerticalAlignment="Center" />
     </StackPanel>
   </DataTemplate>
   <DataTemplate DataType="{x:Type hud:ConversationPanel}">

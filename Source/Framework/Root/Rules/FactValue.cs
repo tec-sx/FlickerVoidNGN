@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -21,6 +22,11 @@ public readonly struct FactValue : IEquatable<FactValue>
     {
         get
         {
+            if (Kind == FactKindType.Number)
+            {
+                return BitConverter.Int32BitsToSingle(_bits) != 0;
+            }
+
             return _bits != 0;
         }
     }
@@ -82,8 +88,14 @@ public readonly struct FactValue : IEquatable<FactValue>
         return new FactValue(FactKindType.Int, value);
     }
 
+    /// <summary>The number; one that is not finite is no value.</summary>
     public static FactValue From(float value)
     {
+        if (!float.IsFinite(value))
+        {
+            return None;
+        }
+
         return new FactValue(FactKindType.Number, BitConverter.SingleToInt32Bits(value));
     }
 
@@ -102,7 +114,8 @@ public readonly struct FactValue : IEquatable<FactValue>
             case JsonValueKind.False:
                 return From(false);
             case JsonValueKind.Number:
-                if (data.TryGetInt32(out int whole))
+                int whole;
+                if (data.TryGetInt32(out whole))
                 {
                     return From(whole);
                 }
@@ -114,6 +127,25 @@ public readonly struct FactValue : IEquatable<FactValue>
             default:
                 return None;
         }
+    }
+
+    /// <summary>The value of a rule's field, the fallback when left out; what is no value is told.</summary>
+    public static FactValue Read(FieldReader fields, ReadOnlySpan<byte> name, TagRegistry tags, FactValue fallback)
+    {
+        JsonElement data;
+        if (!fields.TryGet(name, out data))
+        {
+            return fallback;
+        }
+
+        FactValue value = Read(data, tags);
+        if (value.Kind == FactKindType.None)
+        {
+            fields.Tell(name, "is no truth, number or tag.");
+            return fallback;
+        }
+
+        return value;
     }
 
     public static bool operator ==(FactValue left, FactValue right)
@@ -133,7 +165,7 @@ public readonly struct FactValue : IEquatable<FactValue>
 
     public override bool Equals(object? obj)
     {
-        return obj is FactValue other && Equals(other);
+        return obj is FactValue && Equals((FactValue)obj);
     }
 
     public override int GetHashCode()

@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
@@ -23,6 +26,7 @@ using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Presentation.Solids;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -39,6 +43,9 @@ namespace Straylight.Framework;
 /// </summary>
 public sealed class Game : IDisposable
 {
+    /// <summary>What a game in a window does while another is in front, a choice of <see cref="BackgroundType"/>.</summary>
+    public const string BackgroundVariable = "game.Background";
+
     public readonly EngineCore Engine;
     public readonly EntityManager Entities;
     public readonly ComponentKinds Components;
@@ -51,6 +58,7 @@ public sealed class Game : IDisposable
     public readonly VolumeShapes Volumes;
     public readonly EntityNames Names;
     public readonly TagRegistry Tags;
+    public readonly RuleChanges RuleChanges;
     public readonly TagTable EntityTags;
     public readonly FactDatabase Facts;
     public readonly RuleTypes Rules;
@@ -91,10 +99,16 @@ public sealed class Game : IDisposable
     private readonly bool _ownsEngine;
     private readonly FolderSource? _savesFolder;
     private readonly Window? _window;
+    private readonly ConfigVariable? _background;
+    private readonly Tag _backgroundReason;
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
     private readonly int _loadedModules;
+    private Entity _player;
     private bool _playing;
+    private int _stopped;
+    private int _collectIn;
+    private bool _wasPaused;
     private long _frames;
     private double _total;
     private int _handledDestroyed;
@@ -115,34 +129,47 @@ public sealed class Game : IDisposable
 
         try
         {
+            if (Engine.Graphics is not null)
+            {
+                _window = Engine.Graphics.Window;
+            }
+
             ResourceManager resources = Engine.Resources;
             Entities = new EntityManager();
             Components = new ComponentKinds();
             Transforms = new TransformManager();
-            Names = new EntityNames();
+            Names = new EntityNames(Entities);
             Tags = new TagRegistry(resources);
             if (options.TagsFile is not null)
             {
                 Tags.Load(options.TagsFile);
             }
 
-            EntityTags = new TagTable(Tags);
-            Facts = new FactDatabase(Tags);
+            RuleChanges = new RuleChanges();
+            EntityTags = new TagTable(Tags, RuleChanges);
+            Facts = new FactDatabase(Tags, RuleChanges);
             Rules = new RuleTypes(Tags);
+            Rules.Log = Engine.Log.Category("Rules");
             Definitions = new DefinitionLibrary(resources);
             Rules.Definitions = Definitions;
             Clock = new WorldClock();
             Random = new RandomStreams(Tags, ChooseSeed(options.Seed));
             Events = new EventLists();
             Texts = new TextManager(resources, Engine.Configuration);
+            if (options.TextsFolder is not null)
+            {
+                Texts.LoadTables(options.TextsFolder);
+            }
+
             Components.Register(new TransformKind(Transforms));
             Components.Register(new TagKind(EntityTags, Tags));
+            Components.Register(new PlayerKind(this));
             Volumes = new VolumeShapes();
             Components.Register(new VolumeShapeKind(Volumes));
             Rails = new RailTable(Transforms);
             Components.Register(new RailKind(Rails));
-            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
-            Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
+            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, RuleChanges, resources, Engine.Threads, Engine.Log.Category("Scenes"));
+            Flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Volumes, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
@@ -186,11 +213,6 @@ public sealed class Game : IDisposable
             {
                 Input = new ActionManager(Engine.Input, Tags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
                 Input.Pointer.SetScreen(options.MainView.Width, options.MainView.Height);
-                if (Engine.Graphics is not null && Engine.Graphics.Window is not null)
-                {
-                    _window = Engine.Graphics.Window;
-                }
-
                 if (options.InputMap is not null)
                 {
                     Input.LoadMap(options.InputMap);
@@ -204,6 +226,11 @@ public sealed class Game : IDisposable
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
+            if (_window is not null && options.Saves is null && options.SavesFolder is null)
+            {
+                Engine.Log.Category("Saves").Write(LogLevel.Warning, "No folder for saves was given, so they are kept in memory and gone as the game closes; name one in GameOptions.SavesFolder.");
+            }
+
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
             Saves.Register(new FactSection(Facts));
@@ -216,8 +243,24 @@ public sealed class Game : IDisposable
                 Saves.Register(Direction.Section);
             }
 
+            if (Graphics is not null)
+            {
+                Saves.Register(new PictureSection(Graphics.MainView.Renderer));
+            }
+
             Frame = new Frame();
             Pauses = new PauseList();
+            _backgroundReason = Tags.Declare("Pause.Background");
+            if (_window is not null)
+            {
+                _background = Engine.Configuration.FindVariable(BackgroundVariable);
+                if (_background is null)
+                {
+                    _background = ConfigVariable.CreateChoice(BackgroundVariable, "What the game does while its window is not in front: PlaysOn, Silent or Paused.", BackgroundType.PlaysOn);
+                    Engine.Configuration.Add(_background);
+                }
+            }
+
             _frameLimit = options.FrameLimit;
             Modules = new ModuleList((GameModule[])options.Modules.Clone());
             ReadOnlySpan<GameModule> modules = Modules.All;
@@ -276,6 +319,27 @@ public sealed class Game : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whom the player plays, as the scene's <c>player</c> says or the game sets: whose offers and actions the input drives, whom rules with
+    /// no one else to ask are asked about, where maps are read from. None while there is nobody.
+    /// </summary>
+    public Entity Player
+    {
+        get
+        {
+            return _player;
+        }
+
+        set
+        {
+            if (_player != value)
+            {
+                _player = value;
+                RuleChanges.Move();
+            }
+        }
+    }
+
     /// <summary>The Engine first, then the root's parts, then the modules, then the first scene.</summary>
     public static Game Create(GameOptions options)
     {
@@ -303,6 +367,7 @@ public sealed class Game : IDisposable
 
         Scenes.Stop();
         _playing = false;
+        Engine.Memory.ReleaseCollector();
     }
 
     /// <summary>
@@ -324,6 +389,11 @@ public sealed class Game : IDisposable
         Frame.Profile.Clear();
         _mark = TimeManager.GetTimestamp();
         float unscaled = Engine.Time.ElapsedSeconds;
+        if (_window is not null)
+        {
+            FollowWindow(_window);
+        }
+
         bool simulating = _playing && !Pauses.IsPaused;
         float seconds = 0;
         if (simulating)
@@ -336,17 +406,12 @@ public sealed class Game : IDisposable
         FrameTime time = new FrameTime(seconds, unscaled, _total, _frames);
         if (Input is not null)
         {
-            if (_window is not null)
-            {
-                WindowSize size = _window.Size;
-                Input.Pointer.SetScreen(size.Width, size.Height);
-            }
-
             UI!.ReadDevices();
             Input.Update(unscaled);
             Mark("Input");
         }
 
+        FollowLoads();
         RunSystems(FramePhaseType.Logic, in time);
         Facts.Update();
         EntityTags.Update();
@@ -396,17 +461,19 @@ public sealed class Game : IDisposable
         // After the frame's end, so what a load, a travel or a destroy changed is presented, heard and drawn in the frame it happened.
         RunSystems(FramePhaseType.Settled, in time);
         RemoveDestroyed();
-        if (Audio is not null)
-        {
-            PlayTimelineSounds(Audio);
-            Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
-            Mark("Audio");
-        }
-
         if (Direction is not null)
         {
             Direction.Present(unscaled);
             Mark("Mood");
+        }
+
+        // After the picture, which the ears turn with, so a cut is heard in the frame it is seen.
+        if (Audio is not null)
+        {
+            TurnEars(Audio);
+            PlayTimelineSounds(Audio);
+            Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
+            Mark("Audio");
         }
 
         if (UI is not null)
@@ -418,14 +485,25 @@ public sealed class Game : IDisposable
 
         if (Graphics is not null)
         {
-            Graphics.Render();
+            // The weather rests with a paused game; in the editor, where no game plays, it goes on.
+            float weather = seconds;
+            if (!_playing)
+            {
+                weather = unscaled;
+            }
+
+            Graphics.Render(weather);
             Mark("Graphics");
         }
 
         // After drawing, which reads the entities turned active or inactive in the frame.
-        Entities.Sweep();
-        _handledDestroyed = 0;
+        SweepEntities();
         Engine.EndFrame();
+        if (_window is not null && _playing)
+        {
+            HoldCollector();
+        }
+
         return true;
     }
 
@@ -447,26 +525,101 @@ public sealed class Game : IDisposable
         DisposeParts();
     }
 
+    // The pointer's look and whether typing is asked for are what the last frame ended with; behind another window the game does as the player chose.
+    private void FollowWindow(Window window)
+    {
+        if (Input is not null)
+        {
+            WindowSize size = window.Size;
+            Input.Pointer.SetScreen(size.Width, size.Height);
+            window.Cursor = Input.Cursor;
+            window.TakesText = Input.KeyboardCaptured;
+        }
+
+        BackgroundType chosen = BackgroundType.PlaysOn;
+        if (!window.IsInFront)
+        {
+            chosen = (BackgroundType)_background!.Integer;
+        }
+
+        Pauses.Set(_backgroundReason, chosen == BackgroundType.Paused);
+        if (Engine.Sound is not null)
+        {
+            Engine.Sound.IsMuted = chosen != BackgroundType.PlaysOn;
+        }
+    }
+
+    // A system that throws is told of and left out until a scene is loaded; the systems after it and the frame go on.
     private void RunSystems(FramePhaseType phase, in FrameTime time)
     {
         ReadOnlySpan<GameSystem> systems = Frame.GetSystems(phase);
         bool paused = Pauses.IsPaused;
-        for (int i = 0; i < systems.Length; i++)
+        int next = 0;
+        while (next < systems.Length)
         {
-            GameSystem system = systems[i];
-            bool runs = system.RunsWhileEditing;
-            if (_playing)
+            try
             {
-                runs = !paused || system.RunsWhilePaused;
-            }
+                while (next < systems.Length)
+                {
+                    GameSystem system = systems[next];
+                    next++;
+                    bool runs = system.RunsWhileEditing;
+                    if (_playing)
+                    {
+                        runs = !paused || system.RunsWhilePaused;
+                    }
 
-            if (!runs)
+                    if (!runs || system.IsStopped)
+                    {
+                        continue;
+                    }
+
+                    system.Update(in time);
+                    Mark(system.Name);
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                continue;
+                GameSystem system = systems[next - 1];
+                system.IsStopped = true;
+                _stopped++;
+                string text = "The system '" + system.Name + "' threw and is stopped until a scene is loaded, in " + Saves.Scene + ".";
+                Engine.Log.Category("Game").Write(LogLevel.Error, text, exception);
+                Mark(system.Name);
             }
+        }
+    }
 
-            system.Update(in time);
-            Mark(system.Name);
+    // The systems that threw run again once a scene was loaded, which may have taken away what they threw at. The collector runs
+    // a frame later, as in this one the ground is made again.
+    private void FollowLoads()
+    {
+        bool loaded = false;
+        ReadOnlySpan<SceneEvent> events = Scenes.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            loaded |= events[i].Type == SceneEventType.Loaded;
+        }
+
+        if (!loaded)
+        {
+            return;
+        }
+
+        _collectIn = 2;
+        if (_stopped == 0)
+        {
+            return;
+        }
+
+        _stopped = 0;
+        for (FramePhaseType phase = FramePhaseType.Logic; phase <= FramePhaseType.Settled; phase++)
+        {
+            ReadOnlySpan<GameSystem> systems = Frame.GetSystems(phase);
+            for (int i = 0; i < systems.Length; i++)
+            {
+                systems[i].IsStopped = false;
+            }
         }
     }
 
@@ -487,9 +640,28 @@ public sealed class Game : IDisposable
 
         RemoveDestroyed();
         Saves.Update();
+        if (Saves.Events.Length > 0)
+        {
+            RuleChanges.Move();
+        }
+
         RemoveDestroyed();
         Scenes.Update();
         RemoveDestroyed();
+    }
+
+    /// <summary>Unloads every scene at once, between frames.</summary>
+    internal void ClearWorld()
+    {
+        Scenes.UnloadAll();
+        RemoveDestroyed();
+        SweepEntities();
+    }
+
+    private void SweepEntities()
+    {
+        Entities.Sweep();
+        _handledDestroyed = 0;
     }
 
     /// <summary>Takes the entities destroyed since the last time out of every table, again while that destroys more, as a building's parts go with it.</summary>
@@ -527,6 +699,7 @@ public sealed class Game : IDisposable
         }
 
         Names.RemoveDestroyed(destroyed);
+        RuleChanges.Move();
     }
 
     /// <summary>Holds the game paused for each reason an open menu holds, and lets a reason go once no open menu holds it.</summary>
@@ -544,6 +717,29 @@ public sealed class Game : IDisposable
         }
     }
 
+    // While a game in a window plays the collector is held off, and it runs where its pause is not seen: after a load or a travel,
+    // and as the game is paused.
+    private void HoldCollector()
+    {
+        bool paused = Pauses.IsPaused;
+        if (paused && !_wasPaused)
+        {
+            _collectIn = 1;
+        }
+
+        _wasPaused = paused;
+        if (_collectIn == 0)
+        {
+            return;
+        }
+
+        _collectIn--;
+        if (_collectIn == 0)
+        {
+            Engine.Memory.HoldCollector();
+        }
+    }
+
     private void Mark(string name)
     {
         long now = TimeManager.GetTimestamp();
@@ -552,6 +748,31 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>Plays the sounds the timelines asked for this frame: Audio does not know Animation, so the game passes them on.</summary>
+    private void TurnEars(AudioManager audio)
+    {
+        CameraSetup picture = default;
+        if (Graphics is not null)
+        {
+            picture = Graphics.MainView.Camera;
+        }
+        else if (Direction is not null)
+        {
+            picture = Direction.Picture;
+        }
+
+        // With no camera shown and nothing drawn the ears stay turned as they were.
+        Vector3 position = audio.ListenerPosition;
+        Quaternion turn = audio.ListenerRotation;
+        if (picture.IsWhole)
+        {
+            position = picture.Position;
+            Quaternion view = Quaternion.CreateFromRotationMatrix(picture.View);
+            turn = Quaternion.Conjugate(view);
+        }
+
+        audio.SetPicture(position, turn);
+    }
+
     private void PlayTimelineSounds(AudioManager audio)
     {
         ReadOnlySpan<AnimationSound> sounds = Animation.Timelines.Sounds;
@@ -573,7 +794,15 @@ public sealed class Game : IDisposable
             ReadOnlySpan<GameModule> modules = Modules.All;
             for (int i = _loadedModules - 1; i >= 0; i--)
             {
-                modules[i].Unload(this);
+                try
+                {
+                    modules[i].Unload(this);
+                }
+                catch (Exception exception)
+                {
+                    // Told and gone past: the parts below still close, and the error a failed start threw stays the one that is seen.
+                    Engine.Log.Category("Game").Write(LogLevel.Error, "Unloading a module failed: " + exception);
+                }
             }
         }
 

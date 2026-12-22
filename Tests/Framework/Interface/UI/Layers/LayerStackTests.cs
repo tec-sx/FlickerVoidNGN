@@ -1,6 +1,4 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 

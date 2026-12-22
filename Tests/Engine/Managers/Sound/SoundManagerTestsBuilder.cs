@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 
+using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
@@ -20,7 +21,9 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
     private MemoryManager? _memory;
     private ResourceManager? _resources;
     private ConfigurationManager? _configuration;
+    private ThreadManager? _threads;
     private SoundManager? _sound;
+    private int _workers;
 
     public SoundManagerTestsBuilder()
     {
@@ -46,6 +49,13 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Worker threads, so clips are made in the background; without any they are made at once.</summary>
+    public SoundManagerTestsBuilder WithWorkers(int workers)
+    {
+        _workers = workers;
+        return this;
+    }
+
     public SoundManagerTestsBuilder WithPanning()
     {
         _options.HeadRelated = false;
@@ -68,7 +78,8 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
         resourceOptions.Sources = new IFileSource[] { _files };
         _resources = new ResourceManager(resourceOptions, _log.Category("Resources"), _memory);
         _configuration = new ConfigurationManager(_log.Category("Configuration"));
-        _sound = new SoundManager(_options, _resources, _configuration, _memory, _log.Category("Sound"));
+        _threads = new ThreadManager(_workers, _log.Category("Threads"));
+        _sound = new SoundManager(_options, _resources, _configuration, _memory, _threads, _log.Category("Sound"));
 
         // The ceiling at full scale, as the tests compare samples to the values played.
         _sound.Settings.LimiterCeiling.Set(0f);
@@ -230,6 +241,11 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
         if (_sound != null)
         {
             _sound.Dispose();
+        }
+
+        if (_threads != null)
+        {
+            _threads.Dispose();
         }
 
         if (_memory != null)

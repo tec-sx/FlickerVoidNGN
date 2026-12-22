@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>RGBA texels, rows from the top, and the edits a texture's settings make to them: crop, shrink and tint.</summary>
 public readonly record struct TextureEdits(byte[] Rgba, int Width, int Height)

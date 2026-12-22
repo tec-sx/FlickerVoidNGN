@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Makes a mesh's normals anew from its triangles, flat or smooth, as a model's import settings ask: the vertices made, their

@@ -1,5 +1,6 @@
 using Straylight.Framework;
 using Straylight.Framework.Events;
+using Straylight.Kits.Inventory.Pickups;
 
 namespace Straylight.Kits.Inventory;
 

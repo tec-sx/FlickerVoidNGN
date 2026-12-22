@@ -1,6 +1,6 @@
 // Draws a texture made on the GPU over the target (TextureOverlay.cs): one triangle covers the target, the scissor keeps it to the
-// texture's place, and each pixel reads the texture's pixel at the same place less the offset, alpha premultiplied in display
-// colours. A texture stored as sRGB is read back to display colours first; on a target that stores linear values the colours are
+// texture's place, and each pixel reads the texture's pixel at the same place less the offset, times the scale when the texture is
+// stretched, alpha premultiplied in display colours. A texture stored as sRGB is read back to display colours first; on a target that stores linear values the colours are
 // made linear, the alpha kept.
 
 Texture2D Textures[] : register(t0, space1);
@@ -10,6 +10,7 @@ struct OverlayConstants
     uint Texture;
     uint LinearOutput;
     int2 Offset;
+    float2 Scale;
     uint SrgbTexture;
 };
 
@@ -37,7 +38,7 @@ float4 VertexMain(uint vertexId : SV_VertexID) : SV_Position
 
 float4 PixelMain(float4 position : SV_Position) : SV_Target
 {
-    int2 pixel = int2(position.xy) - Pass.Offset;
+    int2 pixel = int2((position.xy - Pass.Offset) * Pass.Scale);
     float4 color = Textures[Pass.Texture].Load(int3(pixel, 0));
     if (Pass.SrgbTexture != 0)
     {

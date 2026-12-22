@@ -1,4 +1,3 @@
-using System;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Presentation.Audio.Tests;
 
@@ -20,6 +19,12 @@ internal sealed class ClipPatternSourceTestsBuilder : IDisposable
     public ClipPatternSource Ramp(int frames, in ClipPattern pattern)
     {
         SoundClip clip = _sound.Ramp(frames);
+        return new ClipPatternSource(clip, in pattern, Declick);
+    }
+
+    public ClipPatternSource Over(SlowClip slow, in ClipPattern pattern)
+    {
+        SoundClip clip = slow.Create(_sound);
         return new ClipPatternSource(clip, in pattern, Declick);
     }
 

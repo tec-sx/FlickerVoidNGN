@@ -16,6 +16,9 @@ public enum ResourceState : byte
     DepthRead,
     IndexBuffer,
 
+    /// <summary>Shaders read its vertices and draws its indices.</summary>
+    MeshRead,
+
     /// <summary>Indirect draws read their arguments from it.</summary>
     IndirectArgument,
 

@@ -2,12 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using System.Text.Json.Serialization;
 
-
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Framework.Gameplay.Animation.Clips;
-
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A <c>Name.png.sltexture</c> file beside an image: how the content build makes a texture of it, cropped, shrunk to a size

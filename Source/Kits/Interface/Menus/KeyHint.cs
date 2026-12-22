@@ -1,17 +1,28 @@
+using System;
 using System.ComponentModel;
+using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Menus;
 
-/// <summary>A key hint: the key caps of an action and what it does.</summary>
+/// <summary>A key hint: the key caps of its actions, as the player's bindings and device name them now (<see cref="InterfaceKit.AddHint"/>), and what they do.</summary>
 public sealed class KeyHint : Model
 {
     private static readonly PropertyChangedEventArgs KeysChanged = new PropertyChangedEventArgs(nameof(Keys));
-    private static readonly PropertyChangedEventArgs LabelChanged = new PropertyChangedEventArgs(nameof(Label));
 
-    private string[] _keys = System.Array.Empty<string>();
-    private string _key = string.Empty;
-    private string _label = string.Empty;
+    private readonly Tag[] _actions;
+    private string[] _keys = Array.Empty<string>();
 
+    public KeyHint(LocalizedText label, params Tag[] actions)
+    {
+        Label = label;
+        _actions = actions;
+    }
+
+    public LocalizedText Label { get; }
+
+    /// <summary>A cap for each action bound to a key.</summary>
     public string[] Keys
     {
         get
@@ -20,41 +31,22 @@ public sealed class KeyHint : Model
         }
     }
 
-    public string Label
+    internal void Read(KeyHints hints)
     {
-        get
+        string[] keys = new string[_actions.Length];
+        int bound = 0;
+        for (int i = 0; i < _actions.Length; i++)
         {
-            return _label;
-        }
-    }
-
-    /// <summary>Shows one key cap and the label; a key left empty shows none.</summary>
-    public void Show(string key, string label)
-    {
-        if (!string.Equals(_key, key, System.StringComparison.Ordinal))
-        {
-            _key = key;
-            if (key.Length == 0)
+            string key = hints.Get(_actions[i]);
+            if (key.Length > 0)
             {
-                _keys = System.Array.Empty<string>();
+                keys[bound] = key;
+                bound++;
             }
-            else
-            {
-                _keys = new string[] { key };
-            }
-
-            Notify(KeysChanged);
         }
 
-        Set(ref _label, label, LabelChanged);
-    }
-
-    /// <summary>Shows a key cap for each key, and the label.</summary>
-    public void Show(string[] keys, string label)
-    {
-        _key = string.Join(" ", keys);
+        Array.Resize(ref keys, bound);
         _keys = keys;
         Notify(KeysChanged);
-        Set(ref _label, label, LabelChanged);
     }
 }

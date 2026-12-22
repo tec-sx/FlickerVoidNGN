@@ -1,6 +1,4 @@
-using System;
 using Straylight.Extensions.Gameplay.Biped.Tests;
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework;
 
 namespace Straylight.Extensions.Gameplay.Quadruped.Tests;

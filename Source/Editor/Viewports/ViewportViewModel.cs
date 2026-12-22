@@ -16,7 +16,7 @@ using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Selection;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 using InputEvent = Straylight.Engine.Managers.Input.InputEvent;

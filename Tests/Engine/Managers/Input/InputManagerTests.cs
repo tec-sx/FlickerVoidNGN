@@ -1,8 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-using Straylight.Engine.Managers.Input;
-
 namespace Straylight.Engine.Managers.Input.Tests;
 
 public class InputManagerTests
@@ -36,6 +34,7 @@ public class InputManagerTests
 
         input.WasPressed(Key.W).Should().BeFalse();
         input.IsDown(Key.W).Should().BeTrue();
+        input.FrameEvents.ToArray().Should().Equal(InputEvent.KeyDown(Key.W));
     }
 
     [Fact]
@@ -150,18 +149,32 @@ public class InputManagerTests
     }
 
     [Fact]
-    public void CollectsTheFramesTypedText()
+    public void TellsTheFramesEventsInTheirOrderAndForgetsThemAtItsEnd()
     {
         InputManager input = _builder.Build();
+        InputEvent[] typed = new InputEvent[]
+        {
+            InputEvent.TextTyped('h'),
+            InputEvent.KeyDown(Key.Backspace),
+            InputEvent.TextTyped(0x1F600),
+            InputEvent.ButtonDown(MouseButton.Left, 2),
+        };
+        foreach (InputEvent item in typed)
+        {
+            input.Events.Add(item);
+        }
 
-        input.Events.Add(InputEvent.TextTyped('h'));
-        input.Events.Add(InputEvent.TextTyped('i'));
         input.BeginFrame();
-        string typed = input.TypedText.ToString();
+        input.Events.Add(InputEvent.KeyUp(Key.Backspace));
+        InputEvent[] first = input.FrameEvents.ToArray();
         input.EndFrame();
+        InputEvent[] between = input.FrameEvents.ToArray();
+        input.BeginFrame();
 
-        typed.Should().Be("hi");
-        input.TypedText.Length.Should().Be(0);
+        first.Should().Equal(typed);
+        first[2].Code.Should().Be(0x1F600, "a character past the first 65,536 is one event, not two halves");
+        between.Should().BeEmpty();
+        input.FrameEvents.ToArray().Should().Equal(InputEvent.KeyUp(Key.Backspace));
     }
 
     [Fact]
@@ -184,7 +197,7 @@ public class InputManagerTests
         InputManager input = _builder.Build();
         input.GamepadDeadZone = 0.2f;
 
-        input.Events.ConnectGamepad(1, "Pad");
+        input.Events.ConnectGamepad(1, "Pad", GamepadKind.PlayStation);
         input.Events.Add(InputEvent.GamepadButtonDown(1, GamepadButton.South));
         input.Events.Add(InputEvent.GamepadAxisMoved(1, GamepadAxis.LeftX, 0.6f));
         input.Events.Add(InputEvent.GamepadAxisMoved(1, GamepadAxis.LeftY, -0.1f));
@@ -193,6 +206,7 @@ public class InputManagerTests
         input.Gamepads.Length.Should().Be(1);
         input.Gamepads[0].Index.Should().Be(1);
         input.Gamepads[0].Name.Should().Be("Pad");
+        input.Gamepads[0].Kind.Should().Be(GamepadKind.PlayStation);
         input.WasPressed(GamepadButton.South, 1).Should().BeTrue();
         input.IsDown(GamepadButton.South, 1).Should().BeTrue();
         input.IsDown(GamepadButton.South, 0).Should().BeFalse();
@@ -316,6 +330,22 @@ public class InputManagerTests
     }
 
     [Fact]
+    public void NamesAKeyAsTheKeyboardsLayoutPrintsIt()
+    {
+        InputManager input = _builder.Build();
+        int before = input.KeyNamesVersion;
+
+        input.Events.NameKey(Key.Q, "A");
+        int named = input.KeyNamesVersion;
+        input.Events.NameKey(Key.Q, "A");
+
+        input.GetKeyName(Key.Q).Should().Be("A", "a French keyboard prints A where the American one prints Q");
+        input.GetKeyName(Key.Escape).Should().BeEmpty("the layout prints no character on it");
+        named.Should().NotBe(before);
+        input.KeyNamesVersion.Should().Be(named, "the layout said the same again");
+    }
+
+    [Fact]
     public void ApplyingAFramesEventsAllocatesNothing()
     {
         InputManager input = _builder.Build();
@@ -323,27 +353,28 @@ public class InputManagerTests
         input.BeginFrame();
         input.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 100; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            input.Events.Add(InputEvent.KeyUp(Key.A));
-            input.Events.Add(InputEvent.KeyDown(Key.A));
-            input.Events.Add(InputEvent.MouseMoved(frame, frame));
-            input.Events.Add(InputEvent.TextTyped('a'));
-            input.BeginFrame();
-            input.EndFrame();
-        }
+            for (int frame = 0; frame < 100; frame++)
+            {
+                input.Events.Add(InputEvent.KeyUp(Key.A));
+                input.Events.Add(InputEvent.KeyDown(Key.A));
+                input.Events.Add(InputEvent.MouseMoved(frame, frame));
+                input.Events.Add(InputEvent.TextTyped('a'));
+                input.BeginFrame();
+                input.EndFrame();
+            }
+        });
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.Should().Be(0);
     }
 
     [Fact]
-    public void AnEventIsTwelveBytesAndKeysAndButtonsKeepSdlsNumbers()
+    public void AnEventIsSixteenBytesAndKeysAndButtonsKeepSdlsNumbers()
     {
         int size = Unsafe.SizeOf<InputEvent>();
 
-        size.Should().Be(12);
+        size.Should().Be(16);
         ((int)Key.A).Should().Be(4);
         ((int)Key.Escape).Should().Be(41);
         ((int)Key.SuperRight).Should().Be(231);
@@ -370,14 +401,14 @@ public class InputManagerTests
     public void KeepsAllOfALongTextTypedInOneFrame()
     {
         InputManager input = _builder.Build();
-        for (int index = 0; index < 100; index++)
+        for (int index = 0; index < 300; index++)
         {
             input.Events.Add(InputEvent.TextTyped((char)('a' + (index % 26))));
         }
 
         input.BeginFrame();
 
-        input.TypedText.Length.Should().Be(100, "an input method may commit a long line at once");
-        input.TypedText[99].Should().Be('v');
+        input.FrameEvents.Length.Should().Be(300, "an input method may commit a long text at once");
+        input.FrameEvents[299].Code.Should().Be('n');
     }
 }

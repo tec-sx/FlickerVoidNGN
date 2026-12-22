@@ -32,7 +32,9 @@ public sealed class BlendSpacePlayable : Playable
     {
         Span<float> point = stackalloc float[BlendSpace.MostAxes];
         ReadPoint(context, point);
-        float phase = _binding.Step(point, state.Phase, seconds, _rate, Loop, context.Events, out JointTransform motion, out bool moves);
+        JointTransform motion;
+        bool moves;
+        float phase = _binding.Step(point, state.Phase, seconds, _rate, Loop, context.Events, out motion, out moves);
         if (moves)
         {
             context.AddRootMotion(motion);

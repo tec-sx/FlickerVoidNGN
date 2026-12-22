@@ -1,12 +1,13 @@
 using System;
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
@@ -30,6 +31,21 @@ public sealed class AudioManager : IDisposable
 
     /// <summary>The rays cast a frame at most to find walls.</summary>
     public const int RaysPerFrame = 4;
+
+    /// <summary>
+    /// The voices kept for the Interface and Dialogue buses: with no more than these free, another sound starts only in place of a
+    /// quieter one.
+    /// </summary>
+    public const int ReservedVoices = 4;
+
+    /// <summary>How far beyond its range an emitter's loop keeps its voice, so ears at the edge of it do not start it again and again.</summary>
+    public const float HearingMargin = 2;
+
+    /// <summary>The seconds a voice that gives way to a louder sound fades out over.</summary>
+    private const float GiveWaySeconds = 0.02f;
+
+    /// <summary>How much louder than the quietest a sound must be to take its voice.</summary>
+    private const float LouderBy = 1.25f;
 
     private const float GainEpsilon = 0.001f;
     private const float DirectionEpsilon = 0.00002f;
@@ -56,6 +72,8 @@ public sealed class AudioManager : IDisposable
     private Quaternion _turn = Quaternion.Identity;
     private Quaternion _inverse = Quaternion.Identity;
     private Entity _listener;
+    private float _listenerHeight;
+    private bool _ownEars;
     private double _seconds;
     private Entity _room;
     private AudioRoom _heard;
@@ -65,6 +83,7 @@ public sealed class AudioManager : IDisposable
     private int _nextRay;
     private int _rays;
     private long _started;
+    private long _refused;
     private bool _disposed;
 
     public AudioManager(
@@ -90,7 +109,7 @@ public sealed class AudioManager : IDisposable
         Rooms = new RoomTable();
         Mix = new MixStates(sound, Library, tags);
         kinds.Register(new SoundEmitterKind(Emitters));
-        kinds.Register(new AudioRoomKind(Rooms, tags, Mix.Indoors));
+        kinds.Register(new AudioRoomKind(Rooms, physics.Triggers, tags, RoomKind, Mix.Indoors));
         RegisterEffects(this, rules);
     }
 
@@ -111,7 +130,7 @@ public sealed class AudioManager : IDisposable
         }
     }
 
-    /// <summary>Whose ears they are, which what is heard may be about (the music's layers ask it); none for a camera's.</summary>
+    /// <summary>Whose ears they are, which what is heard may be about (the music's layers ask it); none for the picture's.</summary>
     public Entity Listener
     {
         get
@@ -164,11 +183,6 @@ public sealed class AudioManager : IDisposable
     public VoiceHandle Play(SoundDefinition sound, Entity source, float delay)
     {
         bool placed = !source.IsNone && _transforms.Has(source);
-        if (!placed)
-        {
-            source = Entity.None;
-        }
-
         return Start(sound, Vector3.Zero, source, placed, delay, 1, Entity.None);
     }
 
@@ -190,13 +204,48 @@ public sealed class AudioManager : IDisposable
         return _sound.IsPlaying(voice);
     }
 
-    /// <summary>Puts the ears at a place and turns them (x to the right, -z ahead); the entity is whose ears they are, none for a camera's.</summary>
+    /// <summary>
+    /// The ears are the entity's: they stand that high above it and turn with the picture; with no entity, or once it is gone, they
+    /// are where the picture is seen from.
+    /// </summary>
+    public void SetListener(Entity entity, float height)
+    {
+        if (!Finite.Is(height))
+        {
+            throw new ArgumentException("The ears' height is not a number.", nameof(height));
+        }
+
+        _listener = entity;
+        _listenerHeight = height;
+        _ownEars = false;
+    }
+
+    /// <summary>
+    /// The game's own ears, which the picture no longer moves until <see cref="SetListener(Entity, float)"/>: at a place and turned
+    /// (x to the right, -z ahead); the entity is whose they are.
+    /// </summary>
     public void SetListener(Vector3 position, Quaternion rotation, Entity entity)
     {
-        _ears = position;
-        _turn = Quaternion.Normalize(rotation);
-        _inverse = Quaternion.Conjugate(_turn);
+        PlaceEars(position, rotation);
         _listener = entity;
+        _ownEars = true;
+    }
+
+    /// <summary>Where the picture is seen from and how it is turned, given once a frame before <see cref="Update"/>.</summary>
+    public void SetPicture(Vector3 position, Quaternion rotation)
+    {
+        if (_ownEars)
+        {
+            return;
+        }
+
+        if (!_listener.IsNone && _transforms.Has(_listener))
+        {
+            position = _transforms.GetWorldPosition(_listener);
+            position.Y += _listenerHeight;
+        }
+
+        PlaceEars(position, rotation);
     }
 
     /// <summary>
@@ -256,6 +305,12 @@ public sealed class AudioManager : IDisposable
         statistics.Rays = _rays;
         statistics.Started = _started;
         statistics.Emitters = Emitters.Count;
+        statistics.Quiet = Emitters.CountQuiet();
+        statistics.Refused = _refused;
+        statistics.Voices = _sound.VoicesPlaying;
+        statistics.LateStarts = _sound.LateStarts;
+        statistics.LatestStart = _sound.LatestStart;
+        statistics.Ears = _ears;
     }
 
     /// <summary>Stops every voice it started, at once, and lets go of its files.</summary>
@@ -281,13 +336,7 @@ public sealed class AudioManager : IDisposable
     internal VoiceHandle PlayEmitter(SoundDefinition sound, Entity emitter, float volume)
     {
         bool placed = _transforms.Has(emitter);
-        Entity source = Entity.None;
-        if (placed)
-        {
-            source = emitter;
-        }
-
-        return Start(sound, Vector3.Zero, source, placed, 0, volume, emitter);
+        return Start(sound, Vector3.Zero, emitter, placed, 0, volume, emitter);
     }
 
     /// <summary>An emitter's volume over its play's.</summary>
@@ -349,9 +398,26 @@ public sealed class AudioManager : IDisposable
             point = _transforms.GetWorldPosition(source);
         }
 
-        // A one-shot out of hearing never takes one of the 64 voices; a loop may come within it.
-        if (spatial && !sound.Loops && Vector3.DistanceSquared(point, _ears) >= sound.Range * sound.Range)
+        // A sound out of hearing never takes one of the 64 voices: a one-shot is over by then, and an emitter's loop is started once
+        // the ears come near. A loop played by hand keeps one, as nothing starts it again.
+        float fall = 1;
+        if (spatial)
         {
+            float distance = Vector3.Distance(point, _ears);
+            fall = Fall(distance, sound.Near, sound.Range);
+            if (distance >= sound.Range && (!sound.Loops || !emitter.IsNone))
+            {
+                return VoiceHandle.None;
+            }
+        }
+
+        if (!HasRoom(sound, fall * sound.Volume * scale))
+        {
+            if (emitter.IsNone || !sound.Loops)
+            {
+                _refused++;
+            }
+
             return VoiceHandle.None;
         }
 
@@ -376,6 +442,7 @@ public sealed class AudioManager : IDisposable
         VoiceHandle voice = _sound.Play(sound.Clips[clip], in description);
         if (voice.IsNone)
         {
+            _refused++;
             return voice;
         }
 
@@ -409,6 +476,81 @@ public sealed class AudioManager : IDisposable
 
         Place(slot);
         return voice;
+    }
+
+    /// <summary>
+    /// Whether a sound this loud may take a voice: while more than the reserved ones are free, or as one of the interface or a
+    /// dialogue; when they are short the quietest of this manager's voices gives way to a louder one. Two reserved voices are never
+    /// taken so, as a voice that gives way holds its slot until it has faded.
+    /// </summary>
+    private bool HasRoom(SoundDefinition sound, float gain)
+    {
+        int free = SoundManager.MaxVoices - _sound.VoicesPlaying;
+        if (free > ReservedVoices || IsReserved(sound.Bus))
+        {
+            return true;
+        }
+
+        if (free <= ReservedVoices / 2)
+        {
+            return false;
+        }
+
+        int quietest = -1;
+        float least = gain / LouderBy;
+        for (int slot = 0; slot < SoundManager.MaxVoices; slot++)
+        {
+            if (_voices.Owners[slot] != SoundVoices.Sound || IsReserved(_voices.Sounds[slot]!.Bus))
+            {
+                continue;
+            }
+
+            float loud = _voices.SentGains[slot];
+            if (loud < least)
+            {
+                least = loud;
+                quietest = slot;
+            }
+        }
+
+        if (quietest < 0)
+        {
+            return false;
+        }
+
+        GiveUp(quietest, GiveWaySeconds);
+        return true;
+    }
+
+    private static bool IsReserved(AudioBusType bus)
+    {
+        return bus == AudioBusType.Interface || bus == AudioBusType.Dialogue;
+    }
+
+    /// <summary>Fades a voice out and lets go of its row at once; an emitter that still plays takes another when it may.</summary>
+    private void GiveUp(int slot, float fade)
+    {
+        VoiceHandle voice = _voices.Handles[slot];
+        Entity emitter = _voices.Emitters[slot];
+        if (!emitter.IsNone)
+        {
+            Emitters.LoseVoice(emitter, voice, _voices.Sounds[slot]!.Loops);
+        }
+
+        _sound.Stop(voice, fade);
+        _voices.Release(slot);
+    }
+
+    private void PlaceEars(Vector3 position, Quaternion rotation)
+    {
+        if (!Finite.Is(position) || !Finite.Is(rotation) || rotation.LengthSquared() < 0.5f)
+        {
+            throw new ArgumentException("The ears' place or turn is not a number, or their turn is none.");
+        }
+
+        _ears = position;
+        _turn = Quaternion.Normalize(rotation);
+        _inverse = Quaternion.Conjugate(_turn);
     }
 
     private int PickClip(SoundDefinition sound)
@@ -581,10 +723,32 @@ public sealed class AudioManager : IDisposable
 
         for (int slot = 0; slot < SoundManager.MaxVoices; slot++)
         {
-            if (_voices.Owners[slot] == SoundVoices.Sound && _voices.Placed[slot])
+            if (_voices.Owners[slot] != SoundVoices.Sound)
             {
-                Place(slot);
+                continue;
             }
+
+            SoundDefinition sound = _voices.Sounds[slot]!;
+            Entity source = _voices.Sources[slot];
+            if (sound.Loops && !source.IsNone && !_entities.IsAlive(source))
+            {
+                GiveUp(slot, EmitterTable.FadeSeconds);
+                continue;
+            }
+
+            if (!_voices.Placed[slot])
+            {
+                continue;
+            }
+
+            float hearing = sound.Range + HearingMargin;
+            if (sound.Loops && !_voices.Emitters[slot].IsNone && Vector3.DistanceSquared(PointOf(slot), _ears) > hearing * hearing)
+            {
+                GiveUp(slot, 0);
+                continue;
+            }
+
+            Place(slot);
         }
     }
 
@@ -631,9 +795,9 @@ public sealed class AudioManager : IDisposable
             _audio = audio;
         }
 
-        public PlaySoundEffect ReadPlaySound(JsonElement data)
+        public PlaySoundEffect ReadPlaySound(FieldReader fields)
         {
-            return PlaySoundEffect.Read(_audio, data);
+            return PlaySoundEffect.Read(_audio, fields);
         }
     }
 }

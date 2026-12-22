@@ -1,10 +1,7 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 
@@ -191,6 +188,31 @@ public sealed class RendererTransitionTests : IDisposable
         uint[] ahead = _builder.Render();
         _builder.AddCamera();
         return ahead;
+    }
+
+    [Fact]
+    public void ASmallPictureIsTheLastOneDrawnWithoutItsTransition()
+    {
+        Renderer renderer = BuildFloor();
+        SmallPicture? before = renderer.TakePicture(16);
+        uint[] plain = _builder.Render();
+        renderer.Transition = ScreenTransition.FadeTo(Vector3.Zero, 1);
+        _builder.Render();
+
+        SmallPicture picture = renderer.TakePicture(16)!;
+
+        before.Should().BeNull("nothing was drawn yet");
+        picture.Width.Should().Be(16);
+        picture.Height.Should().Be(16);
+        picture.Pixels.Length.Should().Be(16 * 16 * 3);
+        uint middle = RendererTestsBuilder.Pixel(plain, 34, 34);
+        int at = ((8 * 16) + 8) * 3;
+        ((int)picture.Pixels[at]).Should().BeCloseTo(RendererTestsBuilder.Red(middle), 2);
+        ((int)picture.Pixels[at + 1]).Should().BeCloseTo(RendererTestsBuilder.Green(middle), 2);
+        ((int)picture.Pixels[at + 2]).Should().BeCloseTo(RendererTestsBuilder.Blue(middle), 2);
+        picture.Pixels[at + 1].Should().BeGreaterThan(40);
+        picture.Pixels[1].Should().BeLessThan(picture.Pixels[at + 1], "the floor leaves the corners empty");
+        picture.Pixels[^2].Should().Be(picture.Pixels[1]);
     }
 
     // A green floor filling the middle of the picture under a white sun.

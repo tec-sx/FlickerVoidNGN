@@ -1,6 +1,6 @@
 using Straylight.Framework.Gameplay.Animation.Clips;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A window of a clip file in which a joint is bent to reach a target the game names, such as the right hand to a door's handle,

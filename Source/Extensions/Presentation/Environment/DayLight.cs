@@ -6,17 +6,13 @@ namespace Straylight.Extensions.Presentation.Environment;
 /// <summary>
 /// The hour's light, laid as the mood's lowest layer (<see cref="MoodDirector.WorldPriority"/>): the environment file's values at
 /// the world clock's hour, and with a sun path the sun's and the moon's ways and the stars' pole for that day and hour. It writes
-/// its layer only when the hour, the file or the path changed, and tells the clock to the facts <c>Time.Hour</c> (the whole hour)
-/// and <c>Time.Day</c> when they change.
+/// its layer only when the hour, the file or the path changed.
 /// </summary>
 public sealed class DayLight
 {
     private readonly MoodDirector _mood;
     private readonly WorldClock _clock;
     private readonly EnvironmentLibrary _library;
-    private readonly FactDatabase _facts;
-    private readonly Tag _hourFact;
-    private readonly Tag _dayFact;
     private string _path = "";
     private EnvironmentFile? _file;
     private int _version = -1;
@@ -27,18 +23,13 @@ public sealed class DayLight
     private bool _dirty;
     private float _hour = -1;
     private int _day = -1;
-    private int _toldHour = -1;
-    private int _toldDay = -1;
     private long _writes;
 
-    public DayLight(MoodDirector mood, WorldClock clock, EnvironmentLibrary library, FactDatabase facts, TagRegistry tags)
+    public DayLight(MoodDirector mood, WorldClock clock, EnvironmentLibrary library)
     {
         _mood = mood;
         _clock = clock;
         _library = library;
-        _facts = facts;
-        _hourFact = tags.Declare("Time.Hour");
-        _dayFact = tags.Declare("Time.Day");
     }
 
     /// <summary>The environment the day's light is drawn from; null with none, or one that can't be read.</summary>
@@ -126,7 +117,6 @@ public sealed class DayLight
 
         float hour = _clock.Hour;
         int day = _clock.Day;
-        TellFacts(hour, day);
         if (_layerFile is null)
         {
             return;
@@ -194,21 +184,5 @@ public sealed class DayLight
         _mood.RemoveLayer(_layer, 0);
         _layerFile = null;
         _layer = MoodLayerHandle.None;
-    }
-
-    private void TellFacts(float hour, int day)
-    {
-        int whole = (int)hour;
-        if (whole != _toldHour)
-        {
-            _toldHour = whole;
-            _facts.Set(_hourFact, FactValue.From(whole));
-        }
-
-        if (day != _toldDay)
-        {
-            _toldDay = day;
-            _facts.Set(_dayFact, FactValue.From(day));
-        }
     }
 }

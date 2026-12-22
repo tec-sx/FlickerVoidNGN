@@ -1,13 +1,13 @@
 using System.Reflection;
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Materials;
-using FlickerVoid.Tools.Builder.Caching;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Tools.Builder.Caching;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
 /// Builds <c>Name.slmaster</c> master materials: copies the file, which the renderer reads for the master's parameters, and
@@ -18,7 +18,7 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
 {
     public string Name => "Master";
 
-    public int Version => 4;
+    public int Version => 5;
 
     public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 

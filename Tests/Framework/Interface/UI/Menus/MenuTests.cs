@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;

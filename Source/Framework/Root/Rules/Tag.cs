@@ -42,7 +42,7 @@ public readonly struct Tag : IEquatable<Tag>
 
     public override bool Equals(object? obj)
     {
-        return obj is Tag other && Index == other.Index;
+        return obj is Tag && Equals((Tag)obj);
     }
 
     public override int GetHashCode()

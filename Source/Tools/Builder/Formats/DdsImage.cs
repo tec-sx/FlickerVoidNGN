@@ -1,10 +1,7 @@
 using System.Buffers.Binary;
-
-using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Framework.Gameplay.Animation.Clips;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A 2D texture in a DDS file with the DX10 header: its size, format, and every mip level's tightly packed rows, the full

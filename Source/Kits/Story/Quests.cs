@@ -10,7 +10,7 @@ namespace Straylight.Kits.Story;
 /// The quests of the data read: starts them by their conditions or by effects, does their objectives and completes them as facts
 /// change, fails them, and follows the one the player tracks. Every state lives in facts (a quest's id holds its state, an
 /// objective's id is true once done, <c>Story.Tracked</c> names the tracked quest), so saves keep it all. Conditions are checked for
-/// <see cref="Player"/>, which the game sets. It makes nothing each frame.
+/// <see cref="Game.Player"/>. It makes nothing each frame.
 /// </summary>
 public sealed class Quests
 {
@@ -38,9 +38,6 @@ public sealed class Quests
             return _events;
         }
     }
-
-    /// <summary>Whom the quests' conditions are checked for and their effects applied to, as the instigator.</summary>
-    public Entity Player { get; set; }
 
     public ReadOnlySpan<QuestDefinition> All
     {
@@ -118,10 +115,10 @@ public sealed class Quests
         return End(quest, QuestStateType.Failed);
     }
 
-    /// <summary>Does an objective of a quest that goes on; false when the quest does not go on or the objective was done.</summary>
+    /// <summary>Does an objective of a quest that goes on; false when the quest does not go on, has no such objective or did it before.</summary>
     public bool CompleteObjective(QuestDefinition quest, int objective)
     {
-        if (GetState(quest) != QuestStateType.Active || IsDone(quest.Objectives[objective]))
+        if (objective < 0 || objective >= quest.Objectives.Length || GetState(quest) != QuestStateType.Active || IsDone(quest.Objectives[objective]))
         {
             return false;
         }
@@ -285,7 +282,7 @@ public sealed class Quests
 
     private RuleContext CreateContext()
     {
-        return _game.Flow.CreateContext(Player, Entity.None);
+        return _game.Flow.CreateContext(_game.Player, Entity.None);
     }
 
     private void Tell(QuestEventType type, QuestDefinition? quest, int objective)

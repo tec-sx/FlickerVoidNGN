@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 

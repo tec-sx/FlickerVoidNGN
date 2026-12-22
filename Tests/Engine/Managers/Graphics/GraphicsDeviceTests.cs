@@ -1,9 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-
 using BCnEncoder.Shared;
-using MemoryPropertyFlags = Silk.NET.Vulkan.MemoryPropertyFlags;
-
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
@@ -11,7 +8,7 @@ using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.ShaderCompiler;
+using MemoryPropertyFlags = Silk.NET.Vulkan.MemoryPropertyFlags;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 
@@ -44,22 +41,28 @@ public sealed class GraphicsDeviceTests : IDisposable
     public void ReportsItsMemoryAndWhatItHasAllocated()
     {
         using GraphicsDevice device = CreateDevice();
-        GraphicsInfo before = device.GetInfo();
+        GraphicsInfo info = device.GetInfo();
+        GpuMemoryStatistics before = new GpuMemoryStatistics();
+        GpuMemoryStatistics during = new GpuMemoryStatistics();
+        GpuMemoryStatistics after = new GpuMemoryStatistics();
         BufferDescription description = new BufferDescription(1 << 20, BufferUsage.ShaderRead);
+        device.WaitIdle();
+        device.GetMemory(ref before);
 
         GpuBuffer buffer = device.CreateBuffer(description);
-        GraphicsInfo during = device.GetInfo();
+        device.GetMemory(ref during);
         buffer.Dispose();
         device.WaitIdle();
-        GraphicsInfo after = device.GetInfo();
+        device.GetMemory(ref after);
 
-        before.AdapterName.Should().Be(device.AdapterName);
-        before.ApiVersion.Should().MatchRegex(@"^1\.\d+\.\d+$");
-        before.DeviceMemoryBytes.Should().BeGreaterThan(0);
-        during.AllocatedBytes.Should().BeGreaterThanOrEqualTo(before.AllocatedBytes + (1 << 20));
-        during.Allocations.Should().Be(before.Allocations + 1);
-        after.AllocatedBytes.Should().BeLessThanOrEqualTo(during.AllocatedBytes - (1 << 20));
-        after.Allocations.Should().BeLessThan(during.Allocations);
+        info.AdapterName.Should().Be(device.AdapterName);
+        info.ApiVersion.Should().MatchRegex(@"^1\.\d+\.\d+$");
+        info.DeviceMemoryBytes.Should().BeGreaterThan(0);
+        during.UsedBytes.Should().BeGreaterThanOrEqualTo(before.UsedBytes + (1 << 20));
+        during.Objects.Should().Be(before.Objects + 1);
+        during.Blocks.Should().Be(before.Blocks, "it shares a block with what was there");
+        after.UsedBytes.Should().BeLessThanOrEqualTo(during.UsedBytes - (1 << 20));
+        after.Objects.Should().Be(before.Objects);
     }
 
     [Fact]
@@ -97,7 +100,7 @@ public sealed class GraphicsDeviceTests : IDisposable
         BufferDescription description = new BufferDescription(4096, BufferUsage.CopyDestination, MemoryLocation.Readback);
         using GpuBuffer readback = device.CreateBuffer(description);
 
-        bool offered = device.HasMemoryType(cached);
+        bool offered = device.Memory.HasType(cached);
         bool taken = (readback.MemoryFlags & MemoryPropertyFlags.HostCachedBit) != 0;
 
         taken.Should().Be(offered, "the CPU reads a readback buffer, and uncached memory reads it many times slower");
@@ -578,25 +581,28 @@ public sealed class GraphicsDeviceTests : IDisposable
         last.Should().Equal(green);
     }
 
-    [Fact]
-    public void SamplesABlockCompressedTexture()
+    [Theory]
+    [InlineData(PixelFormat.Bc7UNormSrgb, 55, 255)]
+    [InlineData(PixelFormat.Bc4UNorm, 128, 0)]
+    public void SamplesABlockCompressedTexture(PixelFormat format, int red, int green)
     {
         using GraphicsDevice device = CreateDevice();
         GraphicsDeviceTestsBuilder builder = _builder!;
 
-        // A 4x4 orange texture is one BC7 block; its 2x2 and 1x1 levels are a block each too.
-        BCnEncoder.Encoder.BcEncoder encoder = new BCnEncoder.Encoder.BcEncoder(CompressionFormat.Bc7);
+        // A 4x4 texture is one block; its 2x2 and 1x1 levels are a block each too.
+        CompressionFormat compression = format == PixelFormat.Bc4UNorm ? CompressionFormat.Bc4 : CompressionFormat.Bc7;
+        BCnEncoder.Encoder.BcEncoder encoder = new BCnEncoder.Encoder.BcEncoder(compression);
         encoder.OutputOptions.GenerateMipMaps = true;
-        byte[] orange = new byte[16 * 4];
+        byte[] lime = new byte[16 * 4];
         for (int texel = 0; texel < 16; texel++)
         {
-            orange[texel * 4] = 255;
-            orange[texel * 4 + 1] = 128;
-            orange[texel * 4 + 2] = 0;
-            orange[texel * 4 + 3] = 255;
+            lime[texel * 4] = 128;
+            lime[texel * 4 + 1] = 255;
+            lime[texel * 4 + 2] = 0;
+            lime[texel * 4 + 3] = 255;
         }
 
-        byte[][] levels = encoder.EncodeToRawBytes(orange, 4, 4, BCnEncoder.Encoder.PixelFormat.Rgba32);
+        byte[][] levels = encoder.EncodeToRawBytes(lime, 4, 4, BCnEncoder.Encoder.PixelFormat.Rgba32);
         int size = 0;
         foreach (byte[] level in levels)
         {
@@ -611,7 +617,7 @@ public sealed class GraphicsDeviceTests : IDisposable
             offset += level.Length;
         }
 
-        TextureDescription textureDescription = new TextureDescription(4, 4, PixelFormat.Bc7UNorm, TextureUsage.ShaderRead) { MipLevels = levels.Length };
+        TextureDescription textureDescription = new TextureDescription(4, 4, format, TextureUsage.ShaderRead) { MipLevels = levels.Length };
         SamplerDescription samplerDescription = new SamplerDescription(SamplerFilter.Point, SamplerAddressMode.Clamp);
         using GpuTexture texture = device.CreateTexture(textureDescription, data);
         using GpuSampler sampler = device.CreateSampler(samplerDescription);
@@ -634,9 +640,9 @@ public sealed class GraphicsDeviceTests : IDisposable
         foreach (uint pixel in pixels)
         {
             byte[] channels = BitConverter.GetBytes(pixel);
-            channels[0].Should().BeInRange(253, 255);
-            channels[1].Should().BeInRange(126, 130);
-            channels[2].Should().BeInRange(0, 2);
+            ((int)channels[0]).Should().BeCloseTo(red, 2);
+            ((int)channels[1]).Should().BeCloseTo(green, 2);
+            ((int)channels[2]).Should().BeCloseTo(0, 2);
         }
     }
 
@@ -644,7 +650,7 @@ public sealed class GraphicsDeviceTests : IDisposable
     [InlineData(PixelFormat.Rgba8UNorm, 10, 3, 40, 3)]
     [InlineData(PixelFormat.R8UNorm, 5, 2, 5, 2)]
     [InlineData(PixelFormat.Bc7UNormSrgb, 10, 10, 48, 3)]
-    [InlineData(PixelFormat.Bc7UNorm, 1, 1, 16, 1)]
+    [InlineData(PixelFormat.Bc4UNorm, 1, 1, 8, 1)]
     public void MeasuresRowsInBlocksOfCompressedFormats(PixelFormat format, int width, int height, int rowSize, int rowCount)
     {
         format.GetRowSize(width).Should().Be(rowSize);
@@ -654,7 +660,7 @@ public sealed class GraphicsDeviceTests : IDisposable
     [Fact]
     public void MeasuresTheDataOfEveryLevel()
     {
-        TextureDescription description = new TextureDescription(10, 10, PixelFormat.Bc7UNorm, TextureUsage.ShaderRead) { MipLevels = 4 };
+        TextureDescription description = new TextureDescription(10, 10, PixelFormat.Bc7UNormSrgb, TextureUsage.ShaderRead) { MipLevels = 4 };
 
         // 10x10, 5x5, 2x2 and 1x1 texels are 3x3, 2x2, 1 and 1 blocks of 16 bytes.
         description.GetLevelSize(1).Should().Be(64);

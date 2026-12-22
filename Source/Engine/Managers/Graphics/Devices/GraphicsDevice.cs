@@ -50,6 +50,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private const string WaylandSurfaceExtension = "VK_KHR_wayland_surface";
     private const int MessageCharacters = 2048;
 
+    // How many times longer a processor that draws in a GPU's place is waited for: it is slow, not hung.
+    private const int SoftwarePatience = 12;
+
     /// <summary>The GPU's name.</summary>
     public readonly string AdapterName;
 
@@ -75,6 +78,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
     internal readonly uint QueueFamily;
     internal readonly Queue Queue;
     internal readonly VulkanBindlessTables Bindless;
+    internal readonly VulkanMemory Memory;
 
     /// <summary>The alignment of the scratch memory acceleration structure builds take; 0 without ray queries.</summary>
     internal readonly uint ScratchAlignment;
@@ -85,17 +89,13 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>The bits of a timestamp the queue writes; the rest are undefined.</summary>
     internal readonly ulong TimestampMask;
 
-    private const uint NoMemoryType = uint.MaxValue;
-
     private readonly LogCategory _log;
     private readonly ExtDebugUtils? _debugUtils;
     private readonly DebugUtilsMessengerEXT _messenger;
     private readonly GCHandle _self;
     private readonly VkSemaphore _timeline;
-    private readonly PhysicalDeviceMemoryProperties _memoryProperties;
-    private readonly Dictionary<ulong, ulong> _allocations;
     private readonly VulkanReleases _releases;
-    private readonly CommandList _uploadCommands;
+    private readonly UploadQueue _uploads;
     private readonly KhrAccelerationStructure? _accelerationStructures;
     private readonly GpuTexture _placeholderTexture;
     private readonly GpuBuffer _placeholderBuffer;
@@ -109,9 +109,10 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     /// <summary>The one pipeline cache every pipeline is made with.</summary>
     internal readonly GpuPipelineCache Pipelines;
-    private long _allocatedBytes;
     private ulong _submitted;
-    private ulong _acquireValue;
+
+    // A semaphore the next submission waits for, a back buffer's; none when its handle is 0.
+    private VkSemaphore _awaited;
     private bool _canPresent;
     private bool _canShare;
     private bool _disposed;
@@ -125,7 +126,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         _log = log;
         WaitTimeout = TimeSpan.FromSeconds(Math.Max(1, options.WaitSeconds));
-        _allocations = new Dictionary<ulong, ulong>();
         _releases = new VulkanReleases(256);
         _self = GCHandle.Alloc(this, GCHandleType.Weak);
         Vk = LoadVulkan();
@@ -152,18 +152,25 @@ public sealed unsafe class GraphicsDevice : IDisposable
         Instance = CreateInstance(validation, dlssInstanceExtensions);
         try
         {
-            if (validation && Vk.TryGetInstanceExtension(Instance, out ExtDebugUtils debugUtils))
+            ExtDebugUtils debugUtils;
+            if (validation && Vk.TryGetInstanceExtension(Instance, out debugUtils))
             {
                 _debugUtils = debugUtils;
                 _messenger = CreateMessenger(debugUtils);
             }
 
             PhysicalDevice = SelectPhysicalDevice(options.Adapter, out QueueFamily);
-            Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
+            PhysicalDeviceProperties properties;
+            Vk.GetPhysicalDeviceProperties(PhysicalDevice, out properties);
             AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
-            Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
+            if (properties.DeviceType == PhysicalDeviceType.Cpu)
+            {
+                WaitTimeout *= SoftwarePatience;
+            }
+
             StencilFormat = ChooseStencilFormat(PhysicalDevice);
-            Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+            PhysicalDeviceFeatures has;
+            Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);
             if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
             {
                 MaxAnisotropy = Math.Max(properties.Limits.MaxSamplerAnisotropy, 1);
@@ -216,6 +223,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 Features |= GraphicsFeatures.Dlss;
             }
 
+            Memory = new VulkanMemory(Vk, PhysicalDevice, Handle, rayQueries || deviceExtensions.Length > 0);
             Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
             _timeline = CreateTimeline();
             Pipelines = new GpuPipelineCache(Vk, Handle, properties, options.PipelineCacheFolder, options.StandInPipelineCache, _log);
@@ -224,7 +232,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
             }
 
-            PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits);
+            PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits;
+            PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out rayLimits);
             uint accelerationStructureSlots = 0;
             if (rayQueries)
             {
@@ -234,7 +243,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             }
 
             Bindless = new VulkanBindlessTables(Vk, Handle, limits, accelerationStructureSlots);
-            _uploadCommands = new CommandList(this);
+            _uploads = new UploadQueue(this);
 
             // Slot 0 of each bindless table, so shaders reading a missing resource get zeros.
             TextureDescription textureDescription = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
@@ -283,6 +292,19 @@ public sealed unsafe class GraphicsDevice : IDisposable
         get { return _canShare; }
     }
 
+    /// <summary>The numbers of the command lists begun, by which what is let go waits for the lists that may use it.</summary>
+    internal readonly ListNumbers Lists = new ListNumbers();
+
+    /// <summary>The number up to which every command list has run on the GPU.</summary>
+    internal ulong FinishedLists
+    {
+        get
+        {
+            ulong completed = CompletedValue;
+            return Lists.Finish(completed);
+        }
+    }
+
     /// <summary>The timeline value of the last submission.</summary>
     internal ulong SubmittedValue => _submitted;
 
@@ -291,12 +313,13 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         get
         {
-            VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out ulong completed));
+            ulong completed;
+            VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out completed));
             return completed;
         }
     }
 
-    /// <summary>A buffer, with its first bytes copied in when <paramref name="initialData"/> is given (through a staging buffer for GPU memory, waiting for the copy).</summary>
+    /// <summary>A buffer, with its first bytes copied in when <paramref name="initialData"/> is given; into GPU memory the copy runs ahead of the next submission.</summary>
     public GpuBuffer CreateBuffer(in BufferDescription description, ReadOnlySpan<byte> initialData = default)
     {
         BufferUsageFlags extraUsage = 0;
@@ -323,8 +346,37 @@ public sealed unsafe class GraphicsDevice : IDisposable
             throw new ArgumentException("Readback buffers can't take initial data.", nameof(initialData));
         }
 
-        UploadBuffer(buffer, initialData);
+        Upload(buffer, 0, initialData);
         return buffer;
+    }
+
+    /// <summary>
+    /// Copies data into part of a buffer in GPU memory with <see cref="BufferUsage.CopyDestination"/>, ahead of all that is submitted
+    /// next, and leaves the buffer in the state its usage reads it in. Nothing waits: the data is taken at once.
+    /// </summary>
+    public void Upload(GpuBuffer buffer, long offset, ReadOnlySpan<byte> data)
+    {
+        long from;
+        GpuBuffer page = _uploads.Take(data.Length, out from);
+        page.Write(data, from);
+        CommandList commands = _uploads.Open();
+        commands.Barrier(buffer, ResourceState.CopyDestination);
+        commands.CopyBuffer(page, from, buffer, offset, data.Length);
+        ResourceState final = GetReadState(buffer.Description.Usage);
+        if (final != ResourceState.CopyDestination)
+        {
+            commands.Barrier(buffer, final);
+        }
+    }
+
+    /// <summary>Sends what was uploaded now, without a frame and without waiting, so the GPU copies while a load goes on.</summary>
+    public void FlushUploads()
+    {
+        if (_uploads.IsOpen)
+        {
+            Send(null, default);
+            RunCompletedReleases();
+        }
     }
 
     /// <summary>
@@ -387,6 +439,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         RequireAccelerationStructures();
         return GpuAccelerationStructure.CreateBottomLevel(this, description);
+    }
+
+    /// <summary>A structure of that many bytes a built mesh's is copied into, its least size.</summary>
+    internal GpuAccelerationStructure CreateCompacted(GpuAccelerationStructure whole, long size)
+    {
+        return GpuAccelerationStructure.CreateCompacted(this, whole, size);
     }
 
     /// <summary>A scene's acceleration structure; throws <see cref="NotSupportedException"/> without <see cref="GraphicsFeatures.RayQueries"/>.</summary>
@@ -479,25 +537,19 @@ public sealed unsafe class GraphicsDevice : IDisposable
         _log.Write(LogLevel.Error, _lostReason);
     }
 
-    /// <summary>Submits the command list after the last acquired swapchain image is free, so it may render to it.</summary>
+    /// <summary>
+    /// Submits the command list, after what was uploaded since the last one and once the last acquired back buffer is free, so it may
+    /// draw into it.
+    /// </summary>
     public void Submit(CommandList commandList)
     {
-        _submitted++;
-        CommandBufferSubmitInfo commandInfo = new CommandBufferSubmitInfo();
-        commandInfo.SType = StructureType.CommandBufferSubmitInfo;
-        commandInfo.CommandBuffer = commandList.Handle;
-        SemaphoreSubmitInfo wait = TimelineInfo(_acquireValue);
-        SemaphoreSubmitInfo signal = TimelineInfo(_submitted);
-        SubmitInfo2 submit = new SubmitInfo2();
-        submit.SType = StructureType.SubmitInfo2;
-        submit.WaitSemaphoreInfoCount = 1;
-        submit.PWaitSemaphoreInfos = &wait;
-        submit.CommandBufferInfoCount = 1;
-        submit.PCommandBufferInfos = &commandInfo;
-        submit.SignalSemaphoreInfoCount = 1;
-        submit.PSignalSemaphoreInfos = &signal;
-        Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "submitting a frame");
-        commandList.SubmissionValue = _submitted;
+        Submit(commandList, default);
+    }
+
+    /// <summary>As the other, signalling a binary semaphore as well once the list has run, such as the one a back buffer is shown after.</summary>
+    internal void Submit(CommandList commandList, VkSemaphore done)
+    {
+        Send(commandList, done);
         RunCompletedReleases();
         if (Pipelines.HasNew)
         {
@@ -518,34 +570,18 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
     }
 
-    /// <summary>Blocks until the GPU has finished everything submitted, then lets go of what was waiting for it.</summary>
+    /// <summary>Blocks until the GPU has finished everything uploaded and submitted, then lets go of what was waiting for it.</summary>
     public void WaitIdle()
     {
+        SendWaiting();
         WaitFor(_submitted);
         RunCompletedReleases();
     }
 
     public GraphicsInfo GetInfo()
     {
-        long deviceMemory = 0;
-        for (int index = 0; index < _memoryProperties.MemoryHeapCount; index++)
-        {
-            MemoryHeap heap = _memoryProperties.MemoryHeaps[index];
-            if ((heap.Flags & MemoryHeapFlags.DeviceLocalBit) != 0)
-            {
-                deviceMemory += (long)heap.Size;
-            }
-        }
-
-        long allocated;
-        int count;
-        lock (_allocations)
-        {
-            allocated = _allocatedBytes;
-            count = _allocations.Count;
-        }
-
-        Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
+        PhysicalDeviceProperties properties;
+        Vk.GetPhysicalDeviceProperties(PhysicalDevice, out properties);
         uint packed = properties.ApiVersion;
         Span<char> buffer = stackalloc char[32];
         LogText version = new LogText(buffer);
@@ -555,7 +591,14 @@ public sealed unsafe class GraphicsDevice : IDisposable
         version.Append('.');
         version.Append((int)(packed & 0xFFF));
         string apiVersion = new string(version.AsSpan());
-        return new GraphicsInfo(AdapterName, apiVersion, deviceMemory, allocated, count);
+        long deviceMemory = Memory.GetDeviceBytes();
+        return new GraphicsInfo(AdapterName, apiVersion, deviceMemory);
+    }
+
+    /// <summary>What the GPU's memory holds now, and what the driver lets the program hold.</summary>
+    public void GetMemory(ref GpuMemoryStatistics statistics)
+    {
+        Memory.GetStatistics(ref statistics);
     }
 
     public void Dispose()
@@ -605,9 +648,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
             _placeholderScene.Dispose();
         }
 
-        if (_uploadCommands != null)
+        if (_uploads != null)
         {
-            _uploadCommands.Dispose();
+            _uploads.Dispose();
         }
 
         Result idle = Vk.DeviceWaitIdle(Handle);
@@ -642,6 +685,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
             Vk.DestroySemaphore(Handle, _timeline, null);
         }
 
+        if (Memory != null)
+        {
+            Memory.Dispose();
+        }
+
         Vk.DestroyDevice(Handle, null);
     }
 
@@ -656,55 +704,44 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return _accelerationStructures;
     }
 
-    /// <summary>Lets go of the object or slot once the GPU has finished everything submitted so far.</summary>
+    /// <summary>
+    /// Lets go of the object or slot once the GPU has finished every command list begun so far, sent or still recorded, as any of them
+    /// may use it.
+    /// </summary>
     internal void ReleaseLater(ReleaseKind kind, ulong handle)
     {
-        _releases.Add(_submitted, kind, handle);
-    }
-
-    /// <summary>Lets go of the object or slot once the GPU has also finished the next submission, which commands being recorded now may use.</summary>
-    internal void ReleaseAfterNext(ReleaseKind kind, ulong handle)
-    {
-        _releases.Add(_submitted + 1, kind, handle);
+        _releases.Add(Lists.Last, kind, handle);
     }
 
     /// <summary>
-    /// Makes later submissions wait for the binary semaphore, such as a swapchain's image-acquired semaphore, and returns the
-    /// timeline value after which the semaphore can be used again.
+    /// Has the next submission, and so all after it, wait for the binary semaphore, such as a back buffer's; returns the timeline
+    /// value after which the semaphore can be used again.
     /// </summary>
-    internal ulong WaitOnGpu(VkSemaphore semaphore)
+    internal ulong AwaitWithNext(VkSemaphore semaphore)
     {
-        _submitted++;
-        SemaphoreSubmitInfo wait = BinaryInfo(semaphore);
-        SemaphoreSubmitInfo signal = TimelineInfo(_submitted);
-        SubmitInfo2 submit = new SubmitInfo2();
-        submit.SType = StructureType.SubmitInfo2;
-        submit.WaitSemaphoreInfoCount = 1;
-        submit.PWaitSemaphoreInfos = &wait;
-        submit.SignalSemaphoreInfoCount = 1;
-        submit.PSignalSemaphoreInfos = &signal;
-        Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "waiting for a back buffer");
-        _acquireValue = _submitted;
+        SendWaiting();
+        _awaited = semaphore;
+        return _submitted + 1;
+    }
+
+    /// <summary>As the other, with a submission of its own, whose value then tells when the semaphore was signalled.</summary>
+    internal ulong AwaitNow(VkSemaphore semaphore)
+    {
+        AwaitWithNext(semaphore);
+        Send(null, default);
         return _submitted;
     }
 
-    /// <summary>Signals the binary semaphore, such as a swapchain's ready-to-present semaphore, once the GPU has finished everything submitted so far.</summary>
+    /// <summary>Signals the binary semaphore once the GPU has finished everything submitted so far.</summary>
     internal void SignalOnGpu(VkSemaphore semaphore)
     {
-        SemaphoreSubmitInfo wait = TimelineInfo(_submitted);
-        SemaphoreSubmitInfo signal = BinaryInfo(semaphore);
-        SubmitInfo2 submit = new SubmitInfo2();
-        submit.SType = StructureType.SubmitInfo2;
-        submit.WaitSemaphoreInfoCount = 1;
-        submit.PWaitSemaphoreInfos = &wait;
-        submit.SignalSemaphoreInfoCount = 1;
-        submit.PSignalSemaphoreInfos = &signal;
-        VulkanResult.Check(Vk.QueueSubmit2(Queue, 1, &submit, default));
+        Send(null, semaphore);
     }
 
     /// <summary>Blocks until the queue has finished everything, presentation included, then lets go of what was waiting for it.</summary>
     internal void WaitQueueIdle()
     {
+        SendWaiting();
         if (!_lost)
         {
             Check(Vk.QueueWaitIdle(Queue), "waiting for the queue");
@@ -722,6 +759,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
         if (value == 0 || _lost)
         {
             return;
+        }
+
+        if (value > _submitted)
+        {
+            SendWaiting();
         }
 
         VkSemaphore timeline = _timeline;
@@ -813,53 +855,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
         string? description = SilkMarshal.PtrToString((nint)info.Description);
         ReadOnlySpan<DeviceFaultAddressInfoEXT> reported = new ReadOnlySpan<DeviceFaultAddressInfoEXT>(addresses, 0, addressCount);
         return DeviceFaultText.Describe(description ?? "", reported, vendorTexts, vendorCodes, vendorData);
-    }
-
-    /// <summary>
-    /// Allocates memory with the properties, and with the preferred ones too where a memory type has both; <paramref name="next"/>
-    /// chains allocation structures such as device address flags; <paramref name="taken"/> are the properties the memory has.
-    /// </summary>
-    internal DeviceMemory AllocateMemory(in MemoryRequirements requirements, MemoryPropertyFlags properties, MemoryPropertyFlags preferred, void* next, out MemoryPropertyFlags taken)
-    {
-        uint typeIndex = FindMemoryType(requirements.MemoryTypeBits, properties | preferred);
-        if (typeIndex == NoMemoryType)
-        {
-            typeIndex = FindMemoryType(requirements.MemoryTypeBits, properties);
-        }
-
-        if (typeIndex == NoMemoryType)
-        {
-            throw new InvalidOperationException("No Vulkan memory type has the properties asked for.");
-        }
-
-        taken = _memoryProperties.MemoryTypes[(int)typeIndex].PropertyFlags;
-        MemoryAllocateInfo info = new MemoryAllocateInfo();
-        info.SType = StructureType.MemoryAllocateInfo;
-        info.PNext = next;
-        info.AllocationSize = requirements.Size;
-        info.MemoryTypeIndex = typeIndex;
-        VulkanResult.Check(Vk.AllocateMemory(Handle, &info, null, out DeviceMemory memory));
-        lock (_allocations)
-        {
-            _allocations[memory.Handle] = requirements.Size;
-            _allocatedBytes += (long)requirements.Size;
-        }
-
-        return memory;
-    }
-
-    /// <summary>Frees memory from <see cref="AllocateMemory"/> now; GPU objects free theirs through <see cref="ReleaseLater"/>.</summary>
-    internal void FreeMemory(DeviceMemory memory)
-    {
-        lock (_allocations)
-        {
-            if (_allocations.Remove(memory.Handle, out ulong size))
-            {
-                _allocatedBytes -= (long)size;
-            }
-        }
-
-        Vk.FreeMemory(Handle, memory, null);
     }
 
     internal void SetName(ObjectType type, ulong handle, string? name)
@@ -1030,7 +1025,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 info.PpEnabledLayerNames = (byte**)layerNames;
                 info.EnabledExtensionCount = (uint)extensions.Count;
                 info.PpEnabledExtensionNames = (byte**)extensionNames;
-                Result result = Vk.CreateInstance(&info, null, out Instance instance);
+                Instance instance;
+                Result result = Vk.CreateInstance(&info, null, out instance);
                 if (result != Result.Success)
                 {
                     throw new GraphicsUnavailableException("Vulkan 1.3 instance creation failed: " + VulkanResult.Name(result) + ".");
@@ -1081,7 +1077,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         info.MessageType = DebugUtilsMessageTypeFlagsEXT.GeneralBitExt | DebugUtilsMessageTypeFlagsEXT.ValidationBitExt | DebugUtilsMessageTypeFlagsEXT.PerformanceBitExt;
         info.PfnUserCallback = new PfnDebugUtilsMessengerCallbackEXT(&OnDebugMessage);
         info.PUserData = (void*)GCHandle.ToIntPtr(_self);
-        VulkanResult.Check(debugUtils.CreateDebugUtilsMessenger(Instance, &info, null, out DebugUtilsMessengerEXT messenger));
+        DebugUtilsMessengerEXT messenger;
+        VulkanResult.Check(debugUtils.CreateDebugUtilsMessenger(Instance, &info, null, out messenger));
         return messenger;
     }
 
@@ -1104,12 +1101,14 @@ public sealed unsafe class GraphicsDevice : IDisposable
         for (int index = 0; index < devices.Length; index++)
         {
             PhysicalDevice device = devices[index];
-            if (!IsSuitable(device, out uint family))
+            uint family;
+            if (!IsSuitable(device, out family))
             {
                 continue;
             }
 
-            Vk.GetPhysicalDeviceProperties(device, out PhysicalDeviceProperties properties);
+            PhysicalDeviceProperties properties;
+            Vk.GetPhysicalDeviceProperties(device, out properties);
             int score = GetTypeScore(properties.DeviceType);
             string name = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "";
             if (found.Length > 0)
@@ -1164,7 +1163,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private bool IsSuitable(PhysicalDevice device, out uint queueFamily)
     {
         queueFamily = 0;
-        Vk.GetPhysicalDeviceProperties(device, out PhysicalDeviceProperties properties);
+        PhysicalDeviceProperties properties;
+        Vk.GetPhysicalDeviceProperties(device, out properties);
         if (properties.ApiVersion < Vk.Version13)
         {
             return false;
@@ -1186,7 +1186,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
             && features12.DescriptorBindingStorageImageUpdateAfterBind
             && features12.ShaderSampledImageArrayNonUniformIndexing && features12.ShaderStorageBufferArrayNonUniformIndexing
             && features12.ShaderStorageImageArrayNonUniformIndexing && features.Features.ShaderStorageImageWriteWithoutFormat
-            && features.Features.TextureCompressionBC;
+            && features.Features.TextureCompressionBC
+            && features.Features.MultiDrawIndirect
+            && features.Features.DrawIndirectFirstInstance;
         if (!supported)
         {
             return false;
@@ -1297,8 +1299,13 @@ public sealed unsafe class GraphicsDevice : IDisposable
         features.Features.ShaderStorageImageWriteWithoutFormat = true;
         features.Features.TextureCompressionBC = true;
 
+        // Many meshes go out in one indirect draw, each row naming its draw's record by its first instance.
+        features.Features.MultiDrawIndirect = true;
+        features.Features.DrawIndirectFirstInstance = true;
+
         // Lines as polygons, which UI libraries make wireframe pipelines with, where the GPU has them.
-        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+        PhysicalDeviceFeatures has;
+        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);
         features.Features.FillModeNonSolid = has.FillModeNonSolid;
 
         // Found, not asked for: samplers filter along a slant only where the GPU can.
@@ -1382,7 +1389,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
             info.PQueueCreateInfos = &queue;
             info.EnabledExtensionCount = (uint)extensions.Count;
             info.PpEnabledExtensionNames = (byte**)extensionNames;
-            VulkanResult.Check(Vk.CreateDevice(PhysicalDevice, &info, null, out Device device));
+            Device device;
+            VulkanResult.Check(Vk.CreateDevice(PhysicalDevice, &info, null, out device));
             return device;
         }
         finally
@@ -1416,7 +1424,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         SemaphoreCreateInfo info = new SemaphoreCreateInfo();
         info.SType = StructureType.SemaphoreCreateInfo;
         info.PNext = &type;
-        VulkanResult.Check(Vk.CreateSemaphore(Handle, &info, null, out VkSemaphore semaphore));
+        VkSemaphore semaphore;
+        VulkanResult.Check(Vk.CreateSemaphore(Handle, &info, null, out semaphore));
         return semaphore;
     }
 
@@ -1440,13 +1449,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return properties12;
     }
 
-    /// <summary>Whether any memory type has all the properties.</summary>
-    internal bool HasMemoryType(MemoryPropertyFlags properties)
-    {
-        uint index = FindMemoryType(uint.MaxValue, properties);
-        return index != NoMemoryType;
-    }
-
     /// <summary>
     /// Whether the driver exports a semaphore as the system's handle: a driver may have the extension and still not export that kind
     /// (lavapipe 26.2 exports sync files only).
@@ -1460,21 +1462,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
         properties.SType = StructureType.ExternalSemaphoreProperties;
         Vk.GetPhysicalDeviceExternalSemaphoreProperties(PhysicalDevice, &info, &properties);
         return (properties.ExternalSemaphoreFeatures & ExternalSemaphoreFeatureFlags.ExportableBit) != 0;
-    }
-
-    private uint FindMemoryType(uint typeBits, MemoryPropertyFlags properties)
-    {
-        for (uint index = 0; index < _memoryProperties.MemoryTypeCount; index++)
-        {
-            bool allowed = (typeBits & (1u << (int)index)) != 0;
-            MemoryPropertyFlags flags = _memoryProperties.MemoryTypes[(int)index].PropertyFlags;
-            if (allowed && (flags & properties) == properties)
-            {
-                return index;
-            }
-        }
-
-        return NoMemoryType;
     }
 
     private SemaphoreSubmitInfo TimelineInfo(ulong value)
@@ -1496,6 +1483,78 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return info;
     }
 
+    /// <summary>Sends uploads and a wait that no command list took along yet.</summary>
+    private void SendWaiting()
+    {
+        if (_uploads.IsOpen || _awaited.Handle != 0)
+        {
+            Send(null, default);
+        }
+    }
+
+    // One submission: what was uploaded, then the list, both after the semaphore awaited and before the timeline's next value and the
+    // semaphore given. A semaphore waited for holds back every later submission too, and one signalled follows every earlier one.
+    private void Send(CommandList? list, VkSemaphore done)
+    {
+        ulong value = _submitted + 1;
+        CommandBufferSubmitInfo* commands = stackalloc CommandBufferSubmitInfo[2];
+        uint count = 0;
+        if (_uploads.IsOpen)
+        {
+            CommandList uploads = _uploads.Close();
+            commands[count] = Take(uploads, value);
+            count++;
+        }
+
+        if (list != null)
+        {
+            commands[count] = Take(list, value);
+            count++;
+        }
+
+        // What was let go of before a submission with no list of its own still waits for it.
+        if (count == 0)
+        {
+            ulong number = Lists.Begin();
+            Lists.Send(number, value);
+        }
+
+        SemaphoreSubmitInfo* signals = stackalloc SemaphoreSubmitInfo[2];
+        signals[0] = TimelineInfo(value);
+        signals[1] = BinaryInfo(done);
+        SemaphoreSubmitInfo wait = BinaryInfo(_awaited);
+        SubmitInfo2 submit = new SubmitInfo2();
+        submit.SType = StructureType.SubmitInfo2;
+        submit.CommandBufferInfoCount = count;
+        submit.PCommandBufferInfos = commands;
+        submit.PSignalSemaphoreInfos = signals;
+        submit.SignalSemaphoreInfoCount = 1;
+        if (done.Handle != 0)
+        {
+            submit.SignalSemaphoreInfoCount = 2;
+        }
+
+        if (_awaited.Handle != 0)
+        {
+            submit.WaitSemaphoreInfoCount = 1;
+            submit.PWaitSemaphoreInfos = &wait;
+        }
+
+        _submitted = value;
+        _awaited = default;
+        Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "submitting a frame");
+    }
+
+    private CommandBufferSubmitInfo Take(CommandList list, ulong value)
+    {
+        list.SubmissionValue = value;
+        Lists.Send(list.Number, value);
+        CommandBufferSubmitInfo info = new CommandBufferSubmitInfo();
+        info.SType = StructureType.CommandBufferSubmitInfo;
+        info.CommandBuffer = list.Handle;
+        return info;
+    }
+
     private void RunCompletedReleases()
     {
         if (_releases.Count == 0)
@@ -1510,13 +1569,16 @@ public sealed unsafe class GraphicsDevice : IDisposable
             return;
         }
 
-        VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out ulong completed));
-        RunReleases(completed);
+        ulong completed;
+        VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out completed));
+        ulong finished = Lists.Finish(completed);
+        RunReleases(finished);
     }
 
-    private void RunReleases(ulong completed)
+    private void RunReleases(ulong finished)
     {
-        while (_releases.TryTake(completed, out PendingRelease release))
+        PendingRelease release;
+        while (_releases.TryTake(finished, out release))
         {
             Release(release);
         }
@@ -1524,7 +1586,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     private PixelFormat ChooseStencilFormat(PhysicalDevice device)
     {
-        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out FormatProperties properties);
+        FormatProperties properties;
+        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out properties);
         if ((properties.OptimalTilingFeatures & FormatFeatureFlags.DepthStencilAttachmentBit) != 0)
         {
             return PixelFormat.Depth24UNormStencil8;
@@ -1548,7 +1611,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 Vk.DestroyImageView(Handle, new ImageView(handle), null);
                 break;
             case ReleaseKind.Memory:
-                FreeMemory(new DeviceMemory(handle));
+                Memory.Give((int)handle);
                 break;
             case ReleaseKind.Sampler:
                 Vk.DestroySampler(Handle, new Sampler(handle), null);
@@ -1589,27 +1652,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
     }
 
-    /// <summary>Copies the data through a staging buffer and waits, leaving the buffer in the state its usage reads it in.</summary>
-    private void UploadBuffer(GpuBuffer buffer, ReadOnlySpan<byte> data)
-    {
-        BufferDescription stagingDescription = new BufferDescription(data.Length, BufferUsage.CopySource, MemoryLocation.Upload);
-        using GpuBuffer staging = new GpuBuffer(this, stagingDescription, 0);
-        staging.Write(data);
-
-        _uploadCommands.Begin();
-        _uploadCommands.Barrier(buffer, ResourceState.CopyDestination);
-        _uploadCommands.CopyBuffer(staging, 0, buffer, 0, data.Length);
-        ResourceState final = GetReadState(buffer.Description.Usage);
-        if (final != ResourceState.CopyDestination)
-        {
-            _uploadCommands.Barrier(buffer, final);
-        }
-
-        _uploadCommands.End();
-        Submit(_uploadCommands);
-        WaitIdle();
-    }
-
     /// <summary>
     /// Initial data holds every mip level's tightly packed rows, or only the top level's, from which the device filters the
     /// others; block-compressed textures must give every level. Returns whether the device fills the lower levels.
@@ -1632,8 +1674,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     }
 
     /// <summary>
-    /// Copies each given level's tightly packed rows through a staging buffer with padded rows, filters the other levels
-    /// from the top one when only it was given, and waits, leaving shader-readable textures in ShaderRead.
+    /// Copies each given level's tightly packed rows, padded, ahead of the next submission, filters the other levels from the top one
+    /// when only it was given, and leaves shader-readable textures in ShaderRead.
     /// </summary>
     private void UploadTexture(GpuTexture texture, ReadOnlySpan<byte> data, bool fillsMipLevels)
     {
@@ -1651,12 +1693,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
             stagingSize += (long)description.Format.GetCopyRowPitch(mip.Width) * description.Format.GetRowCount(mip.Height);
         }
 
-        BufferDescription stagingDescription = new BufferDescription(stagingSize, BufferUsage.CopySource, MemoryLocation.Upload);
-        using GpuBuffer staging = new GpuBuffer(this, stagingDescription, 0);
-        _uploadCommands.Begin();
-        _uploadCommands.Barrier(texture, ResourceState.CopyDestination);
+        long stagingOffset;
+        GpuBuffer staging = _uploads.Take(stagingSize, out stagingOffset);
+        CommandList commands = _uploads.Open();
+        commands.Barrier(texture, ResourceState.CopyDestination);
         int dataOffset = 0;
-        long stagingOffset = 0;
         for (int level = 0; level < levels; level++)
         {
             TextureDescription mip = description.GetMipDescription(level);
@@ -1669,28 +1710,30 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 staging.Write(rowData, stagingOffset + (long)row * pitch);
             }
 
-            _uploadCommands.CopyBufferToTexture(staging, stagingOffset, texture, level);
+            commands.CopyBufferToTexture(staging, stagingOffset, texture, level);
             dataOffset += rowSize * rowCount;
             stagingOffset += (long)pitch * rowCount;
         }
 
         if (fillsMipLevels)
         {
-            _uploadCommands.FillMipLevels(texture);
+            commands.FillMipLevels(texture);
         }
 
         if ((description.Usage & TextureUsage.ShaderRead) != 0)
         {
-            _uploadCommands.Barrier(texture, ResourceState.ShaderRead);
+            commands.Barrier(texture, ResourceState.ShaderRead);
         }
-
-        _uploadCommands.End();
-        Submit(_uploadCommands);
-        WaitIdle();
     }
 
     private static ResourceState GetReadState(BufferUsage usage)
     {
+        BufferUsage mesh = BufferUsage.ShaderRead | BufferUsage.Index;
+        if ((usage & mesh) == mesh)
+        {
+            return ResourceState.MeshRead;
+        }
+
         if ((usage & BufferUsage.ShaderRead) != 0)
         {
             return ResourceState.ShaderRead;
@@ -1718,11 +1761,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         TopLevelDescription sceneDescription = new TopLevelDescription(1);
         sceneDescription.Name = "Bindless placeholder";
         GpuAccelerationStructure scene = GpuAccelerationStructure.CreateTopLevel(this, sceneDescription);
-        _uploadCommands.Begin();
-        _uploadCommands.BuildTopLevel(scene, instances, 0);
-        _uploadCommands.End();
-        Submit(_uploadCommands);
-        WaitIdle();
+        CommandList commands = _uploads.Open();
+        commands.BuildTopLevel(scene, instances, 0);
         Bindless.WriteAccelerationStructure(BindlessIndex.None, scene.Handle);
         return scene;
     }

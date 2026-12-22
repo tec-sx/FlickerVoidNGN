@@ -6,7 +6,7 @@ using System.Runtime.Intrinsics;
 using System.Threading;
 
 using Straylight.Engine.Managers.Sound.Spatial;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound.Mixing;
 
@@ -26,6 +26,10 @@ internal sealed unsafe class Mixer
     private const float CutoffFollow = 0.1f;
     private const float WetFollow = 0.02f;
     private const float CutoffSnap = 50;
+
+    // A new pitch is reached by a quarter of the way a block, half of it in some 13 ms, and at once from a hundredth of a semitone off.
+    private const double PitchFollow = 0.25;
+    private const double PitchSnap = 0.0006;
 
     /// <summary>Orders from the main thread.</summary>
     public readonly OneToOneQueue<MixerCommand> Commands = new OneToOneQueue<MixerCommand>(CommandCapacity);
@@ -80,6 +84,8 @@ internal sealed unsafe class Mixer
     private float _targetWet;
 
     /// <summary>The mixer frame the block being mixed starts on.</summary>
+    private long _lateStarts;
+    private long _latestStart;
     private long _blockStart;
 
     /// <summary>The frames of <see cref="_out"/> not handed out yet.</summary>
@@ -105,6 +111,24 @@ internal sealed unsafe class Mixer
         get
         {
             return Volatile.Read(ref _position);
+        }
+    }
+
+    /// <summary>The voices kept on their grid (<see cref="VoiceDescription.CatchUp"/>) that were asked for after their start frame, so far.</summary>
+    public long LateStarts
+    {
+        get
+        {
+            return Volatile.Read(ref _lateStarts);
+        }
+    }
+
+    /// <summary>The most frames one of them missed.</summary>
+    public long LatestStart
+    {
+        get
+        {
+            return Volatile.Read(ref _latestStart);
         }
     }
 
@@ -485,6 +509,11 @@ internal sealed unsafe class Mixer
             }
         }
 
+        if (voices.Step[row] != voices.TargetStep[row])
+        {
+            FollowPitch(row);
+        }
+
         int wanted = AudioFormat.BlockFrames - offset;
         int slot = voices.Slot[row];
         _busWritten[(int)bus] = true;
@@ -590,7 +619,7 @@ internal sealed unsafe class Mixer
     private bool CanMixStraight(int row, long end)
     {
         VoiceTable voices = _voices;
-        if (voices.Spatial[row] || voices.Source[row] != null || voices.Step[row] != 1.0)
+        if (voices.Spatial[row] || voices.Source[row] != null || !IsOnFrames(row))
         {
             return false;
         }
@@ -747,6 +776,26 @@ internal sealed unsafe class Mixer
         return voices.StopAt[row] < 0 || voices.StopAt[row] >= end;
     }
 
+    private void FollowPitch(int row)
+    {
+        double target = _voices.TargetStep[row];
+        double difference = target - _voices.Step[row];
+        if (Math.Abs(difference) <= PitchSnap)
+        {
+            _voices.Step[row] = target;
+            return;
+        }
+
+        _voices.Step[row] += difference * PitchFollow;
+    }
+
+    /// <summary>Whether a clip voice reads its clip frame by frame: at the mixer's own pitch, and not between two frames, where another pitch may leave it.</summary>
+    private bool IsOnFrames(int row)
+    {
+        double position = _voices.Position[row];
+        return _voices.Step[row] == 1.0 && position == Math.Floor(position);
+    }
+
     /// <summary>A voice's next frames as interleaved stereo; fewer than asked when it ended.</summary>
     private int ReadStereo(int row, Span<float> stereo)
     {
@@ -756,7 +805,7 @@ internal sealed unsafe class Mixer
             return ReadSource(source, stereo);
         }
 
-        if (_voices.Step[row] == 1.0)
+        if (IsOnFrames(row))
         {
             return ReadClipStraight(row, stereo);
         }
@@ -782,7 +831,7 @@ internal sealed unsafe class Mixer
             return got;
         }
 
-        if (voices.Step[row] == 1.0)
+        if (IsOnFrames(row))
         {
             return ReadMonoStraight(row, mono);
         }
@@ -1125,6 +1174,9 @@ internal sealed unsafe class Mixer
                 case MixerCommandKind.SetDirection:
                     _spatializer.SetDirection(command.Slot, command.A, command.B, command.C, command.D);
                     break;
+                case MixerCommandKind.SetPitch:
+                    SetPitch(in command);
+                    break;
                 case MixerCommandKind.Stop:
                     Stop(in command);
                     break;
@@ -1178,10 +1230,11 @@ internal sealed unsafe class Mixer
         SoundClip? clip = command.Clip;
         if (clip != null)
         {
-            voices.Samples[row] = clip.Samples.Pointer;
+            voices.Samples[row] = clip.SamplesSoFar.Pointer;
             voices.Channels[row] = clip.Channels;
             voices.Frames[row] = clip.Frames;
             voices.Step[row] = command.D;
+            voices.TargetStep[row] = command.D;
             voices.Source[row] = null;
         }
         else
@@ -1190,6 +1243,7 @@ internal sealed unsafe class Mixer
             voices.Channels[row] = AudioFormat.Channels;
             voices.Frames[row] = 0;
             voices.Step[row] = 1;
+            voices.TargetStep[row] = 1;
             voices.Source[row] = command.Source;
         }
 
@@ -1281,6 +1335,8 @@ internal sealed unsafe class Mixer
             return true;
         }
 
+        Volatile.Write(ref _lateStarts, _lateStarts + 1);
+        Volatile.Write(ref _latestStart, Math.Max(_latestStart, missed));
         ISoundSource? source = voices.Source[row];
         if (source == null)
         {
@@ -1350,6 +1406,16 @@ internal sealed unsafe class Mixer
         _voices.TargetLeft[row] = command.A;
         _voices.TargetRight[row] = command.B;
         _voices.TargetCutoff[row] = command.C;
+    }
+
+    /// <summary>A clip voice's pitch, followed from block to block; a source plays at its own.</summary>
+    private void SetPitch(in MixerCommand command)
+    {
+        int row = _voices.RowOfSlot[command.Slot];
+        if (row >= 0 && _voices.Source[row] == null)
+        {
+            _voices.TargetStep[row] = command.A;
+        }
     }
 
     private void Stop(in MixerCommand command)

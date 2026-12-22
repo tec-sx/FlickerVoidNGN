@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Straylight.Framework.Texts;
-using Straylight.Kits.Map;
 using Straylight.Kits.Interface;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
@@ -29,15 +29,15 @@ public sealed class CompassModel : Model
     private readonly List<CompassSlot> _marks = new List<CompassSlot>();
     private bool _visible;
 
-    public CompassModel(TextManager texts)
+    public CompassModel()
     {
-        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.North)));
-        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.East)));
-        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.South)));
-        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.West)));
+        _marks.Add(new CompassSlot(CourtyardTexts.North));
+        _marks.Add(new CompassSlot(CourtyardTexts.East));
+        _marks.Add(new CompassSlot(CourtyardTexts.South));
+        _marks.Add(new CompassSlot(CourtyardTexts.West));
         for (int i = 0; i < MarkSlots; i++)
         {
-            _marks.Add(new CompassSlot(string.Empty));
+            _marks.Add(new CompassSlot(LocalizedText.Empty));
         }
     }
 

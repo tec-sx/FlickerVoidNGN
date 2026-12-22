@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Services.Logging;
 
@@ -16,23 +17,10 @@ public static class RunLogs
     /// <summary>Days a log written beside the others by a second run at the same time is kept.</summary>
     private const int SideLogDays = 7;
 
-    /// <summary>The folder of a program's logs: <c>Straylight/&lt;program&gt;/Logs</c> in the user's local application data.</summary>
-    public static string GetFolder(string program)
-    {
-        string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (data.Length == 0)
-        {
-            data = Path.GetTempPath();
-        }
-
-        string full = Path.GetFullPath(data);
-        return Path.Combine(full, "Straylight", program, "Logs");
-    }
-
     /// <summary>Opens this run's log for the program in the user's data folder; null where no file can be made there.</summary>
     public static FileLogOutput? TryOpen(string program)
     {
-        string folder = GetFolder(program);
+        string folder = UserFolder.Get(program, "Logs");
         return TryOpen(folder, program);
     }
 

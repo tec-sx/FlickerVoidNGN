@@ -1,5 +1,5 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
 

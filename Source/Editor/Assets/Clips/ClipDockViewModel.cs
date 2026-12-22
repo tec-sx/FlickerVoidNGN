@@ -1,13 +1,11 @@
 using System.ComponentModel;
 using System.Globalization;
-
 using CommunityToolkit.Mvvm.ComponentModel;
-
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Editor.Core.Timelines;
 using Straylight.Editor.Core.Undo;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Clips;
 

@@ -1,24 +1,21 @@
 using System.Text.Json;
-
-using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Formats;
-using Straylight.Engine.Managers.Graphics.Materials;
-using FlickerVoid.Tools.Builder.Importing;
-
 using StbImageSharp;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Makes an image (PNG, JPEG, TGA or BMP) an sRGB texture with its full mip chain, in <c>Name.dds</c>: as its
 /// <c>Name.png.sltexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
-/// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c>, when its settings ask for one.
+/// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c> (BC4, half of BC7's size), when its settings ask for one.
 /// </summary>
 public sealed class TextureImporter : IAssetImporter
 {
     public string Name => "Texture";
 
-    public int Version => 5;
+    public int Version => 6;
 
     public IReadOnlyList<string> Extensions { get; } = [".png", ".jpg", ".jpeg", ".tga", ".bmp"];
 
@@ -51,7 +48,7 @@ public sealed class TextureImporter : IAssetImporter
         if (settings.Relief)
         {
             byte[] heights = RaiseRelief(edited.Rgba);
-            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc7UNorm);
+            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc4UNorm);
             Write(context, relief, ".relief.dds");
         }
     }

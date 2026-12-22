@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Curves;
@@ -28,15 +29,9 @@ public sealed class RailKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its rail is not an object.");
-                continue;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             JsonElement points;
-            if (!row.TryGetProperty("points"u8, out points) || points.ValueKind != JsonValueKind.Array)
+            if (!fields.TryGetList("points"u8, out points))
             {
                 context.Problem(i, "its rail has no list of points.");
                 continue;
@@ -54,13 +49,7 @@ public sealed class RailKind : ComponentKind
                 continue;
             }
 
-            bool closed = false;
-            JsonElement value;
-            if (row.TryGetProperty("closed"u8, out value) && value.ValueKind == JsonValueKind.True)
-            {
-                closed = true;
-            }
-
+            bool closed = fields.Switch("closed"u8, false);
             Vector3[] read = _points.ToArray();
             _rails.Add(entities[i], new Rail(read, closed));
         }
@@ -109,22 +98,15 @@ public sealed class RailKind : ComponentKind
     private bool ReadPoints(JsonElement points)
     {
         _points.Clear();
+        Span<float> numbers = stackalloc float[3];
         foreach (JsonElement point in points.EnumerateArray())
         {
-            if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 3)
+            if (!FieldReader.TryReadNumbers(point, numbers))
             {
                 return false;
             }
 
-            float x;
-            float y;
-            float z;
-            if (!point[0].TryGetSingle(out x) || !point[1].TryGetSingle(out y) || !point[2].TryGetSingle(out z))
-            {
-                return false;
-            }
-
-            _points.Add(new Vector3(x, y, z));
+            _points.Add(new Vector3(numbers[0], numbers[1], numbers[2]));
         }
 
         return true;

@@ -18,7 +18,6 @@ public static class SaveTexts
     public static readonly LocalizedText Numbered = new LocalizedText("Interface.Saves.Numbered", "SLOT {0}", "The chip of a slot saved in by hand, {0} its number in two digits; in capitals.");
     public static readonly LocalizedText Empty = new LocalizedText("Interface.Saves.Empty", "EMPTY", "The title of a slot nothing is saved in; in capitals.");
     public static readonly LocalizedText EmptyLine = new LocalizedText("Interface.Saves.EmptyLine", "Nothing saved here yet.", "Under an empty slot's title.");
-    public static readonly LocalizedText Untitled = new LocalizedText("Interface.Saves.Untitled", "A GAME", "The title of a save that tells nothing of what it is about; in capitals.");
     public static readonly LocalizedText Played = new LocalizedText("Interface.Saves.Played", "PLAYED", "On a save's card, before its time played; in capitals.");
     public static readonly LocalizedText Minutes = new LocalizedText("Interface.Saves.Minutes", "{0} min", "A time played under an hour: {0} minutes.");
     public static readonly LocalizedText HoursMinutes = new LocalizedText("Interface.Saves.HoursMinutes", "{0} h {1} min", "A time played: {0} hours and {1} minutes.");

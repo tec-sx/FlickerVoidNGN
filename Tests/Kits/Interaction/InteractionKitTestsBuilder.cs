@@ -1,16 +1,15 @@
-using System;
-using System.IO;
-using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -41,11 +40,12 @@ public sealed class InteractionKitTestsBuilder : IDisposable
           { "action": "Interaction.Action.Ring", "display": { "key": "Bell.Ring", "text": "Ring" }, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
         """;
 
-    private string _ada = "\"interactor\": { \"definition\": \"Interactor.Person\" }";
+    private string _ada = "\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }";
     private string _bell = "\"interactable\": { \"definition\": \"Interactable.Bell\" }";
     private Vector3 _bellPlace = new Vector3(0, 0, 1);
     private string _more = string.Empty;
     private readonly List<InteractionEvent> _seen = new List<InteractionEvent>();
+    private bool _sound;
     private Game? _game;
 
     public InteractionKitTestsBuilder()
@@ -76,6 +76,13 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         {
             return Kit.Interactions;
         }
+    }
+
+    /// <summary>A game that is heard, through no device.</summary>
+    public InteractionKitTestsBuilder WithSound()
+    {
+        _sound = true;
+        return this;
     }
 
     public InteractionKitTestsBuilder WithData(string path, string json)
@@ -130,7 +137,12 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.Presentation = false;
+        options.Presentation = _sound;
+        if (_sound)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         options.Interface = false;
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";
@@ -250,6 +262,23 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         string problem;
         _game!.Saves.Load("Quick", out problem).Should().BeTrue(problem);
         Run();
+    }
+
+    /// <summary>Whether the condition holds with the entity as its target.</summary>
+    public bool Ask(string json, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Condition condition = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, target);
+        return condition.Evaluate(in context);
+    }
+
+    public void Apply(string json, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Effect effect = _game!.Rules.ReadEffect(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, target);
+        effect.Apply(in context);
     }
 
     public string Write(Entity entity, string kind)

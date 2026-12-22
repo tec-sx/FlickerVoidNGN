@@ -27,8 +27,10 @@ public readonly struct WindowSize : IEquatable<WindowSize>
 
         ReadOnlySpan<char> widthText = text.Slice(0, split).Trim();
         ReadOnlySpan<char> heightText = text.Slice(split + 1).Trim();
-        bool hasWidth = int.TryParse(widthText, NumberStyles.None, CultureInfo.InvariantCulture, out int width);
-        bool hasHeight = int.TryParse(heightText, NumberStyles.None, CultureInfo.InvariantCulture, out int height);
+        int width;
+        bool hasWidth = int.TryParse(widthText, NumberStyles.None, CultureInfo.InvariantCulture, out width);
+        int height;
+        bool hasHeight = int.TryParse(heightText, NumberStyles.None, CultureInfo.InvariantCulture, out height);
         if (!hasWidth || !hasHeight || width <= 0 || height <= 0)
         {
             return false;
@@ -73,10 +75,12 @@ public readonly struct WindowSize : IEquatable<WindowSize>
     {
         // Two numbers of at most 11 characters each and the x always fit.
         Span<char> buffer = stackalloc char[24];
-        Width.TryFormat(buffer, out int widthLength, default, CultureInfo.InvariantCulture);
+        int widthLength;
+        Width.TryFormat(buffer, out widthLength, default, CultureInfo.InvariantCulture);
         buffer[widthLength] = 'x';
         Span<char> rest = buffer.Slice(widthLength + 1);
-        Height.TryFormat(rest, out int heightLength, default, CultureInfo.InvariantCulture);
+        int heightLength;
+        Height.TryFormat(rest, out heightLength, default, CultureInfo.InvariantCulture);
         return new string(buffer.Slice(0, widthLength + 1 + heightLength));
     }
 }

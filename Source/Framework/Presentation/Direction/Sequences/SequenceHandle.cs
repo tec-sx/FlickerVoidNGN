@@ -41,7 +41,7 @@ public readonly struct SequenceHandle : IEquatable<SequenceHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is SequenceHandle other && Equals(other);
+        return obj is SequenceHandle && Equals((SequenceHandle)obj);
     }
 
     public override int GetHashCode()

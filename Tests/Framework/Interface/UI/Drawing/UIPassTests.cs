@@ -1,6 +1,3 @@
-using AwesomeAssertions;
-using Straylight.Framework.Interface.UI.Views;
-
 namespace Straylight.Framework.Interface.UI.Tests.Drawing;
 
 /// <summary>The interface is drawn over the main view, drawn again only when it looks different, and not at all with no layers.</summary>

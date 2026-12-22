@@ -3,5 +3,6 @@
     <ProjectReference Include="../../../../Source/Framework/Interface/Input/Straylight.Framework.Interface.Input.csproj" />
     <!-- Maps, scenes and frames run through a game, the one place the devices, the cameras and the bodies meet. -->
     <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <Compile Include="../../Root/Sweeps/Sweep.cs;../../Root/Sweeps/SweepCase.cs;../../Root/Sweeps/SweepResult.cs" LinkBase="Sweeps" />
   </ItemGroup>
 </Project>

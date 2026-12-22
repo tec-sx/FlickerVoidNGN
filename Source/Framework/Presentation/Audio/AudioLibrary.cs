@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
@@ -23,6 +24,7 @@ public sealed class AudioLibrary : IDisposable
     private readonly TagRegistry _tags;
     private readonly LogCategory _log;
     private readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<string> _problems = new List<string>();
     private readonly Dictionary<string, SoundDefinition?> _sounds = new Dictionary<string, SoundDefinition?>(ResourcePath.Comparer);
     private readonly Dictionary<string, SoundClip?> _clips = new Dictionary<string, SoundClip?>(ResourcePath.Comparer);
     private int _version;
@@ -105,6 +107,23 @@ public sealed class AudioLibrary : IDisposable
         return clip;
     }
 
+    /// <summary>Reads the file when it is one of the library's, for a check of all the content; false for any other.</summary>
+    public bool Check(string path)
+    {
+        switch (Path.GetExtension(path))
+        {
+            case SoundDefinition.Extension:
+                FindSound(path);
+                return true;
+            case MixExtension:
+                List<MixState> states = new List<MixState>();
+                ReadMix(path, states);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The states of a <c>.slmix</c> file, added to <paramref name="into"/>; false, logged once, when it can't be read.</summary>
     internal bool ReadMix(string path, List<MixState> into)
     {
@@ -117,22 +136,28 @@ public sealed class AudioLibrary : IDisposable
         {
             using Stream file = _resources.Open(path);
             using JsonDocument document = AudioReading.Parse(file, path);
+            _problems.Clear();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             JsonElement list;
-            if (!AudioReading.IsArray(document.RootElement, "states"u8, out list))
+            if (!fields.TryGetList("states"u8, out list))
             {
+                WarnProblems();
                 Warn(path + " has no states.");
                 return false;
             }
 
             foreach (JsonElement item in list.EnumerateArray())
             {
-                MixState? state = ReadMixState(item, path);
+                FieldReader stateFields = fields.Over(item, path + "'s state");
+                MixState? state = ReadMixState(stateFields, path);
                 if (state is not null)
                 {
                     into.Add(state);
                 }
             }
 
+            fields.TellUnread();
+            WarnProblems();
             return true;
         }
         catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
@@ -174,27 +199,35 @@ public sealed class AudioLibrary : IDisposable
         {
             using Stream file = _resources.Open(path);
             using JsonDocument document = AudioReading.Parse(file, path);
-            JsonElement root = document.RootElement;
+            _problems.Clear();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             SoundDefinition sound = new SoundDefinition();
             sound.Path = path;
             AudioBusType bus;
-            if (!AudioReading.TryReadBus(root, "bus"u8, AudioBusType.Effects, out bus))
+            if (!AudioReading.TryReadBus(fields, "bus"u8, AudioBusType.Effects, out bus))
             {
                 Warn(path + ": its bus is none of music, ambience, effects, dialogue and interface, so it plays on the effects.");
             }
 
             sound.Bus = bus;
-            sound.Volume = Math.Clamp(AudioReading.ReadNumber(root, "volume"u8, 1), 0, 4);
-            sound.VolumeSpread = Math.Clamp(AudioReading.ReadNumber(root, "volumeSpread"u8, 0), 0, 1);
-            sound.Pitch = Math.Clamp(AudioReading.ReadNumber(root, "pitch"u8, 1), 0.1f, 4);
-            sound.PitchSpread = Math.Clamp(AudioReading.ReadNumber(root, "pitchSpread"u8, 0), 0, 0.9f);
-            sound.Spatial = AudioReading.ReadSwitch(root, "spatial"u8, true);
-            sound.Near = Math.Max(0, AudioReading.ReadNumber(root, "near"u8, 1));
-            sound.Range = Math.Max(sound.Near + 0.01f, AudioReading.ReadNumber(root, "range"u8, 20));
-            sound.Loops = AudioReading.ReadSwitch(root, "loops"u8, false);
-            sound.IsOccluded = AudioReading.ReadSwitch(root, "occluded"u8, false);
-            sound.Throttle = Math.Max(0, AudioReading.ReadNumber(root, "throttle"u8, 0));
-            return ReadClips(root, sound);
+            sound.Volume = fields.Number("volume"u8, 1, 0, 4);
+            sound.VolumeSpread = fields.Number("volumeSpread"u8, 0, 0, 1);
+            sound.Pitch = fields.Number("pitch"u8, 1, 0.1f, 4);
+            sound.PitchSpread = fields.Number("pitchSpread"u8, 0, 0, 0.9f);
+            sound.Spatial = fields.Switch("spatial"u8, true);
+            sound.Near = fields.Number("near"u8, 1, 0, float.PositiveInfinity);
+            float nearest = sound.Near + 0.01f;
+            float range = MathF.Max(20, nearest);
+            sound.Range = fields.Number("range"u8, range, nearest, float.PositiveInfinity);
+            sound.Loops = fields.Switch("loops"u8, false);
+            sound.IsOccluded = fields.Switch("occluded"u8, false);
+            sound.Throttle = fields.Number("throttle"u8, 0, 0, float.PositiveInfinity);
+            List<string> paths = new List<string>();
+            fields.Texts("clips"u8, paths);
+            fields.Skip("group"u8);
+            fields.TellUnread();
+            WarnProblems();
+            return ReadClips(paths, sound);
         }
         catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
         {
@@ -204,10 +237,8 @@ public sealed class AudioLibrary : IDisposable
     }
 
     // A clip that can't be played is told and left out; a sound with no clip left is nothing, told unless a clip was.
-    private SoundDefinition? ReadClips(JsonElement root, SoundDefinition sound)
+    private SoundDefinition? ReadClips(List<string> paths, SoundDefinition sound)
     {
-        List<string> paths = new List<string>();
-        AudioReading.ReadTexts(root, "clips"u8, paths);
         List<SoundClip> clips = new List<SoundClip>(paths.Count);
         for (int i = 0; i < paths.Count; i++)
         {
@@ -241,35 +272,36 @@ public sealed class AudioLibrary : IDisposable
         return sound;
     }
 
-    private MixState? ReadMixState(JsonElement data, string path)
+    private MixState? ReadMixState(FieldReader fields, string path)
     {
-        Tag name = AudioReading.ReadTag(data, "name"u8, _tags);
+        Tag name = fields.Tag("name"u8, _tags);
         if (name.IsNone)
         {
-            Warn(path + ": a state has no name, so it is left out.");
+            fields.TellWhole("has no name, so it is left out.");
             return null;
         }
 
         List<MixDuck> ducks = new List<MixDuck>();
         JsonElement list;
-        if (AudioReading.IsArray(data, "ducks"u8, out list))
+        if (fields.TryGetList("ducks"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
+                FieldReader duck = fields.Over(item, path + "'s duck");
                 AudioBusType bus;
-                if (!AudioReading.TryReadBus(item, "bus"u8, AudioBusType.Master, out bus))
+                if (!AudioReading.TryReadBus(duck, "bus"u8, AudioBusType.Master, out bus))
                 {
-                    Warn(path + ": a duck's bus is none of music, ambience, effects, dialogue and interface, so it is left out.");
+                    duck.Tell("bus"u8, "is none of music, ambience, effects, dialogue and interface, so the duck is left out.");
                     continue;
                 }
 
-                float gain = Math.Clamp(AudioReading.ReadNumber(item, "gain"u8, 1), 0, 4);
-                float cutoff = Math.Clamp(AudioReading.ReadNumber(item, "cutoff"u8, AudioFormat.NoCutoff), 20, AudioFormat.NoCutoff);
+                float gain = duck.Number("gain"u8, 1, 0, 4);
+                float cutoff = duck.Number("cutoff"u8, AudioFormat.NoCutoff, 20, AudioFormat.NoCutoff);
                 ducks.Add(new MixDuck(bus, gain, cutoff));
             }
         }
 
-        float fade = Math.Max(0, AudioReading.ReadNumber(data, "fade"u8, 0.3f));
+        float fade = fields.Number("fade"u8, 0.3f, 0, float.PositiveInfinity);
         return new MixState(name, ducks.ToArray(), fade);
     }
 
@@ -285,6 +317,14 @@ public sealed class AudioLibrary : IDisposable
     }
 
     /// <summary>Logs the text once for as long as the library keeps what it read.</summary>
+    private void WarnProblems()
+    {
+        for (int i = 0; i < _problems.Count; i++)
+        {
+            Warn(_problems[i]);
+        }
+    }
+
     private void Warn(string text)
     {
         if (_warned.Add(text))

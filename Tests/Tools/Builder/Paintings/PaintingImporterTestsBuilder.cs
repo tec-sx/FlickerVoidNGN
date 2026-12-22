@@ -2,12 +2,10 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Paintings;
 
-using FlickerVoid.Tools.Builder.Formats;
-using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Paintings;
-
-namespace FlickerVoid.Tools.Builder.Tests.Paintings;
+namespace Straylight.Tools.Builder.Tests.Paintings;
 
 /// <summary>
 /// Builds an asset builder with the painting importer under test, over new temporary source and output folders that are

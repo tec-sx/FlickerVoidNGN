@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Scenes;
@@ -16,9 +18,14 @@ public sealed class SceneContext
     public readonly ResourceManager Resources;
     public readonly TagRegistry Tags;
 
-    private readonly EntityNames _names;
+    /// <summary>What was asked for of the rows being read.</summary>
+    internal readonly AskedFields Fields = new AskedFields(default);
+
     private readonly LogCategory _log;
+    private readonly List<string> _unread = new List<string>();
     private SceneBuild? _build;
+    private EntityNames _names;
+    private bool _apart;
     private int[] _places = Array.Empty<int>();
 
     internal SceneContext(ResourceManager resources, TagRegistry tags, EntityNames names, LogCategory log)
@@ -35,6 +42,15 @@ public sealed class SceneContext
         get
         {
             return Build.Path;
+        }
+    }
+
+    /// <summary>Whether the scene being read is loaded apart from the game's, so nothing of it may stand in the world.</summary>
+    public bool IsApart
+    {
+        get
+        {
+            return _apart;
         }
     }
 
@@ -67,7 +83,7 @@ public sealed class SceneContext
 
     /// <summary>
     /// The entity a reference in the row names. Inside a placed template, an id names the part of the same copy; an id found nowhere
-    /// there names an entity of any loaded scene. <see cref="Entity.None"/> when nothing loaded has it.
+    /// there names an entity of any loaded scene, or of the scene alone when it is loaded apart. <see cref="Entity.None"/> when nothing loaded has it.
     /// </summary>
     public Entity Resolve(int row, EntityId id)
     {
@@ -92,6 +108,7 @@ public sealed class SceneContext
     /// <summary>Tells of a problem with the row, with the file and the entity's name and id.</summary>
     public void Problem(int row, string text)
     {
+        Fields.Refuse(row);
         SceneBuild build = Build;
         int place = _places[row];
         string? name = build.Names[place];
@@ -119,10 +136,27 @@ public sealed class SceneContext
         return false;
     }
 
-    internal void Begin(SceneBuild build, int[] places)
+    internal void Begin(SceneBuild build, BuildKind rows, EntityNames names, bool apart)
     {
         _build = build;
-        _places = places;
+        _names = names;
+        _apart = apart;
+        _places = rows.Places;
+        Fields.Begin(rows.Data);
+    }
+
+    /// <summary>Tells the fields of the first rows that nothing asked for, as the kind's reader is done with them.</summary>
+    internal void TellUnread(string kind, int count)
+    {
+        for (int row = 0; row < count; row++)
+        {
+            _unread.Clear();
+            Fields.FindUnread(row, _unread);
+            for (int i = 0; i < _unread.Count; i++)
+            {
+                Problem(row, "its " + kind + " has a field '" + _unread[i] + "' that nothing reads.");
+            }
+        }
     }
 
     internal void End()

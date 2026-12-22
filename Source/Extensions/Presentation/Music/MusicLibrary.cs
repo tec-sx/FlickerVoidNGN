@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
 
@@ -81,7 +82,7 @@ public sealed class MusicLibrary : IDisposable
     }
 
     /// <summary>Logs the text once for as long as the library keeps what it read.</summary>
-    private void Warn(string text)
+    internal void Warn(string text)
     {
         if (_warned.Add(text))
         {

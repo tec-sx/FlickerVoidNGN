@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework.Curves;
 
 namespace Straylight.Framework.Tests.Curves;

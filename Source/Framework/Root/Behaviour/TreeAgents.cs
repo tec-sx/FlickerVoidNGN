@@ -6,6 +6,9 @@ internal sealed class TreeAgents
     public readonly StateTree Tree;
     public readonly StateAgents[] States;
 
+    /// <summary>Whether it was told of that a state of it ends at once with no way on.</summary>
+    public bool LoopTold;
+
     public TreeAgents(StateTree tree, int slot)
     {
         Tree = tree;

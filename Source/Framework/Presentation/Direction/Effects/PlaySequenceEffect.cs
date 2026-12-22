@@ -1,8 +1,6 @@
-using System;
-using System.IO;
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Sequences;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Direction.Effects;
@@ -44,21 +42,16 @@ public sealed class PlaySequenceEffect : Effect
         _direction.Sequences.Play(sequence, on);
     }
 
-    internal static PlaySequenceEffect Read(DirectionManager? direction, JsonElement data)
+    internal static PlaySequenceEffect Read(DirectionManager? direction, FieldReader fields)
     {
         PlaySequenceEffect effect = new PlaySequenceEffect(direction);
-        effect.Sequence = DirectionReading.ReadText(data, "sequence"u8, "");
+        effect.Sequence = fields.Text("sequence"u8, "");
         if (effect.Sequence.Length == 0)
         {
-            throw new InvalidDataException("A playSequence effect names its sequence.");
+            fields.Tell("sequence"u8, "is left out.");
         }
 
-        string on = DirectionReading.ReadText(data, "on"u8, "target");
-        if (string.Equals(on, "instigator", StringComparison.OrdinalIgnoreCase))
-        {
-            effect.On = RuleSubjectType.Instigator;
-        }
-
+        effect.On = fields.Subject(RuleSubjectType.Target);
         return effect;
     }
 }

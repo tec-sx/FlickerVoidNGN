@@ -76,13 +76,15 @@ public sealed class ConfigurationManager
             return;
         }
 
-        if (_waitingGame.Remove(variable.Name, out string? game))
+        string? game;
+        if (_waitingGame.Remove(variable.Name, out game))
         {
             SetFromFile(variable, game, null);
             _gameTexts[variable.Name] = variable.Text;
         }
 
-        if (_waitingPlayer.Remove(variable.Name, out string? player))
+        string? player;
+        if (_waitingPlayer.Remove(variable.Name, out player))
         {
             SetFromFile(variable, player, null);
         }
@@ -97,13 +99,15 @@ public sealed class ConfigurationManager
 
     public ConfigVariable? FindVariable(string name)
     {
-        _variablesByName.TryGetValue(name, out ConfigVariable? variable);
+        ConfigVariable? variable;
+        _variablesByName.TryGetValue(name, out variable);
         return variable;
     }
 
     public ConfigCommand? FindCommand(string name)
     {
-        _commandsByName.TryGetValue(name, out ConfigCommand? command);
+        ConfigCommand? command;
+        _commandsByName.TryGetValue(name, out command);
         return command;
     }
 
@@ -126,12 +130,14 @@ public sealed class ConfigurationManager
             arguments = trimmed.Substring(space + 1).Trim();
         }
 
-        if (_variablesByName.TryGetValue(name, out ConfigVariable? variable))
+        ConfigVariable? variable;
+        if (_variablesByName.TryGetValue(name, out variable))
         {
             return variable.Execute(arguments);
         }
 
-        if (_commandsByName.TryGetValue(name, out ConfigCommand? command))
+        ConfigCommand? command;
+        if (_commandsByName.TryGetValue(name, out command))
         {
             return command.Execute(arguments);
         }
@@ -220,7 +226,8 @@ public sealed class ConfigurationManager
             }
 
             string game = variable.DefaultText;
-            if (_gameTexts.TryGetValue(variable.Name, out string? given))
+            string? given;
+            if (_gameTexts.TryGetValue(variable.Name, out given))
             {
                 game = given;
             }
@@ -296,7 +303,8 @@ public sealed class ConfigurationManager
                     continue;
                 }
 
-                if (!_variablesByName.TryGetValue(property.Name, out ConfigVariable? variable))
+                ConfigVariable? variable;
+                if (!_variablesByName.TryGetValue(property.Name, out variable))
                 {
                     waiting[property.Name] = text;
                     continue;

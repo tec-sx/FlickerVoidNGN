@@ -3,7 +3,6 @@
     <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
     <ProjectReference Include="../../../Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
     <ProjectReference Include="../../../Framework/Gameplay/Physics/Straylight.Framework.Gameplay.Physics.csproj" />
-    <ProjectReference Include="../../../Framework/Presentation/Direction/Straylight.Framework.Presentation.Direction.csproj" />
     <ProjectReference Include="../../../Framework/Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />
   </ItemGroup>

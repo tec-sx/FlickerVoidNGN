@@ -2,6 +2,10 @@ using System.Numerics;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -17,10 +21,10 @@ public sealed class PhysicsManagerTestsBuilder : IDisposable
     public PhysicsManagerTestsBuilder()
     {
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         LogOptions options = new LogOptions();
         options.Outputs = new ILogOutput[] { Output };

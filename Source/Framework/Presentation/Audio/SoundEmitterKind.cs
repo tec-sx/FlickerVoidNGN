@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -8,7 +9,7 @@ namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
 /// Emitters in scene files: <c>"soundEmitter": { "sound": "Sounds/Hum.slsound", "playing": true, "volume": 1 }</c>, the last two
-/// left out for their defaults. Saves keep whether an emitter plays and how loud, once either changed since it was read.
+/// left out for their defaults. Saves keep whether an emitter plays, whether it played out and how loud, once any changed since it was read.
 /// </summary>
 internal sealed class SoundEmitterKind : ComponentKind
 {
@@ -19,6 +20,8 @@ internal sealed class SoundEmitterKind : ComponentKind
     public SoundEmitterKind(EmitterTable emitters)
         : base(Key, 50)
     {
+        BelongsToWorld = true;
+        SetRange("volume", 0, 4);
         _emitters = emitters;
     }
 
@@ -34,14 +37,9 @@ internal sealed class SoundEmitterKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its soundEmitter is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
-            string sound = AudioReading.ReadText(row, "sound"u8, "");
+            string sound = fields.Text("sound"u8, "");
             if (sound.Length == 0)
             {
                 context.Problem(i, "its soundEmitter names no sound.");
@@ -49,8 +47,9 @@ internal sealed class SoundEmitterKind : ComponentKind
             }
 
             Entity entity = entities[i];
-            _emitters.Add(entity, sound, AudioReading.ReadSwitch(row, "playing"u8, true));
-            float volume = AudioReading.ReadNumber(row, "volume"u8, 1);
+            bool playing = fields.Switch("playing"u8, true);
+            _emitters.Add(entity, sound, playing);
+            float volume = fields.Number("volume"u8, 1);
             if (volume != 1)
             {
                 _emitters.SetVolume(entity, volume);
@@ -64,7 +63,7 @@ internal sealed class SoundEmitterKind : ComponentKind
     {
         writer.WriteStartObject();
         writer.WriteString("sound", _emitters.GetSound(entity));
-        if (!_emitters.IsPlaying(entity))
+        if (!_emitters.PlaysFromStart(entity))
         {
             writer.WriteBoolean("playing", false);
         }
@@ -104,7 +103,8 @@ internal sealed class SoundEmitterKind : ComponentKind
             }
 
             writer.Write(names.GetId(entity));
-            writer.Write(_emitters.IsPlaying(entity));
+            writer.Write(_emitters.PlaysFromStart(entity));
+            writer.Write(_emitters.HasEnded(entity));
             writer.Write(_emitters.GetVolume(entity));
         }
     }
@@ -115,6 +115,7 @@ internal sealed class SoundEmitterKind : ComponentKind
         {
             EntityId id = reader.ReadId();
             bool playing = reader.ReadBool();
+            bool ended = reader.ReadBool();
             float volume = reader.ReadNumber();
             Entity entity = names.Find(id);
             if (entity.IsNone || !_emitters.Has(entity))
@@ -122,7 +123,7 @@ internal sealed class SoundEmitterKind : ComponentKind
                 continue;
             }
 
-            _emitters.Restore(entity, playing, volume);
+            _emitters.Restore(entity, playing, ended, volume);
         }
     }
 }

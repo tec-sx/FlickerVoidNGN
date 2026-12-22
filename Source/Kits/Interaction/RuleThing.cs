@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Interaction;
@@ -32,21 +32,10 @@ public readonly struct RuleThing
         return context.Get(On);
     }
 
-    public static RuleThing Read(JsonElement data)
+    public static RuleThing Read(FieldReader fields)
     {
-        EntityId id = default;
-        string? text = KindReading.ReadText(data, "entity"u8);
-        if (text is not null && text.Length > 0 && !EntityId.TryParse(text, out id))
-        {
-            throw new JsonException("The entity '" + text + "' is not an id of sixteen hex digits.");
-        }
-
-        RuleSubjectType on = RuleSubjectType.Target;
-        if (KindReading.ReadText(data, "on"u8) == "instigator")
-        {
-            on = RuleSubjectType.Instigator;
-        }
-
+        EntityId id = fields.Id("entity"u8);
+        RuleSubjectType on = fields.Subject(RuleSubjectType.Target);
         return new RuleThing(id, on);
     }
 }

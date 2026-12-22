@@ -1,8 +1,8 @@
-using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Framework.Presentation.Solids.Tests;
 
@@ -95,6 +95,24 @@ public sealed class SolidTableTests : IDisposable
     }
 
     [Fact]
+    public void AnotherShapeOfTheSameTrianglesTakesTheMemoryOfTheOneItReplaces()
+    {
+        Solid low = Solid.Cylinder(0.5f, 1, 500);
+        Solid high = Solid.Cylinder(0.5f, 2, 500);
+        _builder.WithScene(Couch).Build();
+        Entity pillar = _builder.Find(1);
+
+        long allocated = Allocations.Least(() =>
+        {
+            _builder.Solids.Set(pillar, low);
+            _builder.Solids.Set(pillar, high);
+        });
+
+        allocated.Should().BeLessThan(4096, "a dragged corner sets a solid every frame, and its 1,996 triangles are 24 KB of indices alone");
+        _builder.Solids.Get(pillar).Should().BeSameAs(high);
+    }
+
+    [Fact]
     public void ADynamicSolidFallsAsAHullOfItsPoints()
     {
         _builder.WithScene("""{ "id": "0000000000000004", "transform": { "position": [0, 3, 0] }, "solid": { "box": [0.5, 0.5, 0.5], "body": "dynamic", "mass": 10 } }""").Build();
@@ -157,13 +175,21 @@ public sealed class SolidTableTests : IDisposable
     [InlineData("""{ "box": [1, 0, 1] }""", "box is not three sizes above zero")]
     [InlineData("""{ "file": "Solids/None.slsolid" }""", "file Solids/None.slsolid can't be read")]
     [InlineData("""{ "points": [[0, 0, 0]], "faces": [] }""", "can't be read")]
-    [InlineData("""{ "box": [1, 1, 1], "body": "floating" }""", "body is not static")]
     public void TellsWhatIsWrongWithARowItCannotRead(string row, string told)
     {
         _builder.WithScene("{ \"id\": \"0000000000000005\", \"transform\": {}, \"solid\": " + row + " }").Build();
 
         _builder.Solids.Count.Should().Be(0);
         _builder.Warnings().Should().Contain(told);
+    }
+
+    [Fact]
+    public void ABodyThatIsNoneItKnowsIsToldAndStatic()
+    {
+        _builder.WithScene("{ \"id\": \"0000000000000005\", \"transform\": {}, \"solid\": { \"box\": [1, 1, 1], \"body\": \"floating\" } }").Build();
+
+        _builder.Solids.GetDescription(_builder.Find(5)).Body.Should().Be(SolidBodyType.Static);
+        _builder.Warnings().Should().Contain("body 'floating' is none of");
     }
 
     [Fact]

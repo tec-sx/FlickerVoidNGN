@@ -1,4 +1,3 @@
-using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Menus;
 
 namespace Straylight.Framework.Interface.UI.Tests.Menus;

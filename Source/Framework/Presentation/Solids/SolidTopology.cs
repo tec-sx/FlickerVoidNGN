@@ -42,7 +42,7 @@ public sealed class SolidTopology
                 int from = points[corner];
                 int to = points[NextCorner(corner, points.Length)];
                 SolidEdge side = SolidEdge.Of(from, to);
-                met[count] = side.Key;
+                met[count] = ((long)side.A << 32) | (uint)side.B;
                 count++;
             }
         }
@@ -67,7 +67,7 @@ public sealed class SolidTopology
             int a = (int)(keys[i] >> 32);
             int b = (int)(keys[i] & 0xFFFFFFFF);
             _edges[i] = new SolidEdge(a, b);
-            _rows.Add(keys[i], i);
+            _rows.Add(_edges[i].Key, i);
         }
 
         _along = new int[keys.Length];

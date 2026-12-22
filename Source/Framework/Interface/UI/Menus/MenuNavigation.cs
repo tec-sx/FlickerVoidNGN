@@ -11,10 +11,13 @@ namespace Straylight.Framework.Interface.UI.Menus;
 internal sealed class MenuNavigation
 {
     private const float DeadZone = 0.5f;
+    private const float LeastInterval = 0.02f;
 
     private Noesis.Key _held = Noesis.Key.None;
     private float _repeatIn;
     private bool _accepting;
+    private Noesis.Key _ignored = Noesis.Key.None;
+    private bool _open;
 
     public void Send(Noesis.View view, ActionManager actions, MenuActions keys, float seconds)
     {
@@ -25,24 +28,41 @@ internal sealed class MenuNavigation
             direction = ToKey(value);
         }
 
-        SendDirection(view, direction, keys, seconds);
-        bool accepting = !keys.Accept.IsNone && actions.IsDown(keys.Accept);
-        if (accepting && !_accepting)
+        // A direction held as the first menu opened moves nothing until it changes.
+        if (!_open)
+        {
+            _open = true;
+            _ignored = direction;
+        }
+
+        if (direction != _ignored)
+        {
+            _ignored = Noesis.Key.None;
+            SendDirection(view, direction, keys, seconds);
+        }
+
+        if (keys.Accept.IsNone)
+        {
+            return;
+        }
+
+        if (actions.WasPressed(keys.Accept))
         {
             view.KeyDown(Noesis.Key.GamepadAccept);
+            _accepting = true;
         }
 
-        if (!accepting && _accepting)
+        if (_accepting && !actions.IsDown(keys.Accept))
         {
             view.KeyUp(Noesis.Key.GamepadAccept);
+            _accepting = false;
         }
-
-        _accepting = accepting;
     }
 
     /// <summary>Lets go of what is held, as the last menu closes.</summary>
     public void Release(Noesis.View view)
     {
+        _open = false;
         if (_held != Noesis.Key.None)
         {
             view.KeyUp(_held);
@@ -111,7 +131,13 @@ internal sealed class MenuNavigation
         if (_repeatIn <= 0)
         {
             view.KeyDown(direction);
-            _repeatIn += keys.RepeatInterval;
+            float interval = MathF.Max(keys.RepeatInterval, LeastInterval);
+            _repeatIn += interval;
+            if (_repeatIn <= 0)
+            {
+                // A long frame leaves no debt of moves.
+                _repeatIn = interval;
+            }
         }
     }
 }

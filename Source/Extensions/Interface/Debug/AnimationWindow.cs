@@ -1,11 +1,10 @@
-using System.Globalization;
-using Hexa.NET.ImGui;
 using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Interface.Debug;
 
 /// <summary>The animation's last frame: animators, how many were animated and posed, events and timelines, and the time of each phase.</summary>
-public sealed class AnimationWindow : DebugWindow
+public sealed class AnimationWindow : TextWindow
 {
     private readonly AnimationManager _animation;
 
@@ -15,21 +14,16 @@ public sealed class AnimationWindow : DebugWindow
         _animation = animation;
     }
 
-    public override void Draw()
+    protected override void Write(DebugText line)
     {
         AnimationStatistics statistics = _animation.Statistics;
-        ImGui.TextUnformatted("Animators " + statistics.Animators + ", animated " + statistics.Animated + ", posed " + statistics.Posed);
-        ImGui.TextUnformatted("Events " + statistics.Events + ", timelines " + statistics.Timelines);
-        ImGui.Separator();
-        Row("Gather", statistics.GatherMilliseconds);
-        Row("Pose", statistics.PoseMilliseconds);
-        Row("Finish", statistics.FinishMilliseconds);
-        Row("Update", statistics.UpdateMilliseconds);
-    }
-
-    private static void Row(string name, double milliseconds)
-    {
-        string time = (milliseconds * 1000).ToString("0.0", CultureInfo.InvariantCulture);
-        ImGui.TextUnformatted(name.PadRight(8) + time.PadLeft(9) + " µs");
+        line.Add("Animators ").Add(statistics.Animators).Add(", animated ").Add(statistics.Animated).Add(", posed ").Add(statistics.Posed).End();
+        line.Add("Events ").Add(statistics.Events).Add(", timelines ").Add(statistics.Timelines).End();
+        line.Add("Actors made ").Add(statistics.ActorsMade).Add(", files read ").Add(statistics.FilesRead).End();
+        line.End();
+        line.AddTime("Gather", statistics.GatherMilliseconds).End();
+        line.AddTime("Pose", statistics.PoseMilliseconds).End();
+        line.AddTime("Finish", statistics.FinishMilliseconds).End();
+        line.AddTime("Update", statistics.UpdateMilliseconds).End();
     }
 }

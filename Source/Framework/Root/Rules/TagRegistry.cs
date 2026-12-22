@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -25,11 +27,13 @@ public sealed class TagRegistry
     private Tag[] _children = new Tag[64];
     private int _rootCount;
     private bool _laidOut;
+    private readonly NameOrder _order;
 
     public TagRegistry()
     {
         _byChars = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
         _names[0] = string.Empty;
+        _order = new NameOrder(this);
     }
 
     /// <summary>A registry that loads tag files through <paramref name="resources"/>.</summary>
@@ -56,37 +60,47 @@ public sealed class TagRegistry
             throw new InvalidOperationException("This tag registry was made without a resource manager.");
         }
 
-        Read(_resources.ReadText(path));
+        string json = _resources.ReadText(path);
+        try
+        {
+            Read(json);
+        }
+        catch (Exception exception)
+        {
+            throw new ResourceException(path, path + ": " + exception.Message, exception);
+        }
     }
 
     /// <summary>Declares every tag a tags file's text names.</summary>
     public void Read(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
-        if (!document.RootElement.TryGetProperty("tags", out JsonElement tags))
+        FieldReader fields = FieldReader.ForRule(document.RootElement, "the file");
+        List<string> names = new List<string>();
+        fields.Texts("tags"u8, names);
+        fields.TellUnread();
+        for (int i = 0; i < names.Count; i++)
         {
-            return;
+            Declare(names[i]);
         }
+    }
 
-        foreach (JsonElement tag in tags.EnumerateArray())
-        {
-            string? name = tag.GetString();
-            if (name != null)
-            {
-                Declare(name);
-            }
-        }
+    /// <summary>Whether the text can name a tag: words joined by single dots.</summary>
+    public static bool IsName(string name)
+    {
+        return name.Length > 0 && name[0] != '.' && name[name.Length - 1] != '.' && !name.Contains("..", StringComparison.Ordinal);
     }
 
     /// <summary>The tag of this name, declared with every tag above it if it was not yet; a kit declares the branches it reads.</summary>
     public Tag Declare(string name)
     {
-        if (_byName.TryGetValue(name, out Tag known))
+        Tag known;
+        if (_byName.TryGetValue(name, out known))
         {
             return known;
         }
 
-        if (name.Length == 0 || name[0] == '.' || name[name.Length - 1] == '.' || name.Contains("..", StringComparison.Ordinal))
+        if (!IsName(name))
         {
             throw new ArgumentException("'" + name + "' is not a tag name: words joined by single dots.", nameof(name));
         }
@@ -117,7 +131,8 @@ public sealed class TagRegistry
     /// <summary>Throws when the tag was never declared.</summary>
     public Tag Get(string name)
     {
-        if (!_byName.TryGetValue(name, out Tag tag))
+        Tag tag;
+        if (!_byName.TryGetValue(name, out tag))
         {
             throw new KeyNotFoundException("The tag '" + name + "' was never declared.");
         }
@@ -226,7 +241,7 @@ public sealed class TagRegistry
 
         for (int i = 0; i < count; i++)
         {
-            Array.Sort(_children, _childStart[i], _childCount[i], new NameOrder(_names));
+            Array.Sort(_children, _childStart[i], _childCount[i], _order);
         }
 
         int position = 0;
@@ -262,16 +277,16 @@ public sealed class TagRegistry
 
     private sealed class NameOrder : IComparer<Tag>
     {
-        private readonly string[] _names;
+        private readonly TagRegistry _tags;
 
-        public NameOrder(string[] names)
+        public NameOrder(TagRegistry tags)
         {
-            _names = names;
+            _tags = tags;
         }
 
         public int Compare(Tag x, Tag y)
         {
-            return string.CompareOrdinal(_names[x.Index], _names[y.Index]);
+            return string.CompareOrdinal(_tags.GetName(x), _tags.GetName(y));
         }
     }
 }

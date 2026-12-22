@@ -2,6 +2,7 @@ using System;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
@@ -10,6 +11,7 @@ using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Interface.UI.Stages;
@@ -22,6 +24,9 @@ namespace Straylight.Framework.Interface.UI.Stages;
 /// </summary>
 public sealed class StageList
 {
+    /// <summary>Frames a stage view keeps its new size before the stage's picture is made at it; until then the old one is stretched.</summary>
+    internal const int SettleFrames = 4;
+
     /// <summary>The turntables of every scene, which only a stage turns.</summary>
     public readonly ComponentTable<Turntable> Turntables = new ComponentTable<Turntable>();
 
@@ -87,7 +92,7 @@ public sealed class StageList
     }
 
     /// <summary>
-    /// A stage of the scene file, loaded apart from the game's, its looks, lights and volumes moved to the description's layer and
+    /// A stage of the scene file, loaded apart from the game's, its looks, batches, lights and volumes moved to the description's layer and
     /// its actors set to play by real seconds; held still until a stage view shows it. With drawing, its scene needs a camera. A layer
     /// out of range throws <see cref="ArgumentOutOfRangeException"/>, the world's or another stage's <see cref="ArgumentException"/>.
     /// </summary>
@@ -125,7 +130,10 @@ public sealed class StageList
         for (int i = 0; i < entities.Length; i++)
         {
             Entity entity = entities[i];
-            MoveToLayer(entity, layer);
+            if (_render is not null)
+            {
+                _render.SetLayer(entity, layer);
+            }
             if (_animation.Animators.Has(entity))
             {
                 _animation.Animators.SetRealTime(entity, true);
@@ -234,7 +242,7 @@ public sealed class StageList
             RenderView? view = stage.DrawnBy;
             if (view is not null && view.Enabled)
             {
-                overlay.Draw(commands, target, view.Target!, stage.X, stage.Y);
+                overlay.Draw(commands, target, view.Target!, stage.X, stage.Y, stage.Width, stage.Height);
             }
         }
     }
@@ -324,7 +332,7 @@ public sealed class StageList
         }
     }
 
-    /// <summary>Gives the stage's view its camera's pose of this frame, made again first when its stage view's size changed.</summary>
+    /// <summary>Gives the stage's view its camera's pose of this frame, made again first once its stage view stood at another size for some frames, and the main view's settings.</summary>
     private void Direct(Stage stage)
     {
         if (_render is null)
@@ -333,11 +341,20 @@ public sealed class StageList
         }
 
         RenderView? view = stage.DrawnBy;
-        if (view is null || view.Target!.Description.Width != stage.Width || view.Target.Description.Height != stage.Height)
+        bool fits = view is not null && view.Target!.Description.Width == stage.Width && view.Target.Description.Height == stage.Height;
+        if (view is null || (!fits && stage.StillFrames >= SettleFrames))
         {
             DestroyView(stage);
             view = MakeView(stage);
         }
+
+        Renderer main = _render.MainView.Renderer;
+        view.Renderer.RayTracing = main.RayTracing;
+        view.Renderer.RayReconstruction = main.RayReconstruction;
+        view.Renderer.Probes = main.Probes;
+        view.Renderer.LiveProbes = main.LiveProbes;
+        view.Renderer.LocalLights = main.LocalLights;
+        view.Renderer.FlatLook = main.FlatLook;
 
         view.Enabled = stage.Ready;
         if (_direction is not null && _direction.Cameras.Has(stage.Camera))
@@ -350,13 +367,6 @@ public sealed class StageList
     {
         RenderViewDescription description = new RenderViewDescription(stage.Width, stage.Height, stage.Layer);
         RenderView view = _render!.CreateView(in description);
-        Renderer main = _render.MainView.Renderer;
-        view.Renderer.RayTracing = main.RayTracing;
-        view.Renderer.RayReconstruction = main.RayReconstruction;
-        view.Renderer.Probes = main.Probes;
-        view.Renderer.LiveProbes = main.LiveProbes;
-        view.Renderer.LocalLights = main.LocalLights;
-        view.Renderer.FlatLook = main.FlatLook;
         view.Cut = true;
         if (stage.Mood is not null)
         {
@@ -395,29 +405,6 @@ public sealed class StageList
         }
 
         return Entity.None;
-    }
-
-    private void MoveToLayer(Entity entity, int layer)
-    {
-        if (_render is null)
-        {
-            return;
-        }
-
-        if (_render.Meshes.Has(entity))
-        {
-            _render.Meshes.SetLayer(entity, layer);
-        }
-
-        if (_render.Lights.Has(entity))
-        {
-            _render.Lights.SetLayer(entity, layer);
-        }
-
-        if (_render.Volumes.Has(entity))
-        {
-            _render.Volumes.SetLayer(entity, layer);
-        }
     }
 
     private MoodDirector? MakeMood(string path, Entity camera)

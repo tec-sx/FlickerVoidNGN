@@ -1,7 +1,3 @@
-using System;
-using AwesomeAssertions;
-using Xunit;
-
 namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
 
 public sealed class ClipPatternSourceTests : IDisposable
@@ -82,6 +78,19 @@ public sealed class ClipPatternSourceTests : IDisposable
         float[] heard = ClipPatternSourceTestsBuilder.Read(source, 2, out read);
 
         heard[0].Should().BeApproximately(0.25f, 0.0001f);
+    }
+
+    [Fact]
+    public void HasTheSamplesItStartsWithMade()
+    {
+        SlowClip slow = new SlowClip(100_000);
+        ClipPatternSource source = _builder.Over(slow, new ClipPattern(90_000, 1_000, 90_000, 50_000, 7_000, 24_000));
+        int read;
+        int before = slow.Made;
+        float[] heard = ClipPatternSourceTestsBuilder.Read(source, 1000, out read);
+
+        before.Should().BeInRange(31_000, 40_000, "it starts 23,000 frames into its stretch, 7,000 into the file");
+        heard.Should().OnlyContain(sample => sample == 0.5f);
     }
 
     [Fact]

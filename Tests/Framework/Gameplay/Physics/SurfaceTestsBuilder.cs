@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;
 

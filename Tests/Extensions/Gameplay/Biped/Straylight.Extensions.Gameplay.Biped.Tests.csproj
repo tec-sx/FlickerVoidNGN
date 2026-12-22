@@ -7,5 +7,5 @@
     <Compile Include="../../../Framework/Gameplay/Animation/Approximately.cs" Link="Animation/Approximately.cs" />
   </ItemGroup>
   <!-- Builds the extension's content into Content/Extensions/Biped beside the tests, and the Engine's graphics content the drawing tests need. -->
-  <Import Project="../../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

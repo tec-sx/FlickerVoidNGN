@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using System.IO;
 using System.Text;
-
 using Straylight.Engine.Managers.Graphics.Materials;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Materials;

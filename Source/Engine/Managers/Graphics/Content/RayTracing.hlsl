@@ -15,20 +15,20 @@ float3 CornerWeights(float2 barycentrics)
     return float3(1 - barycentrics.x - barycentrics.y, barycentrics.x, barycentrics.y);
 }
 
-// A triangle's corners' vertex attribute (at that offset in a vertex's attributes), blended by the corners' weights.
-float2 BlendCorners2(ByteAddressBuffer attributes, uint3 corners, uint attribute, float3 weights)
+// A triangle's corners' vertex attribute (the first vertex's at that byte of the buffer), blended by the corners' weights.
+float2 BlendCorners2(ByteAddressBuffer vertices, uint3 corners, uint attribute, float3 weights)
 {
-    float2 first = attributes.Load<float2>(corners.x * AttributeStride + attribute);
-    float2 second = attributes.Load<float2>(corners.y * AttributeStride + attribute);
-    float2 third = attributes.Load<float2>(corners.z * AttributeStride + attribute);
+    float2 first = vertices.Load<float2>(corners.x * AttributeStride + attribute);
+    float2 second = vertices.Load<float2>(corners.y * AttributeStride + attribute);
+    float2 third = vertices.Load<float2>(corners.z * AttributeStride + attribute);
     return first * weights.x + second * weights.y + third * weights.z;
 }
 
-float3 BlendCorners3(ByteAddressBuffer attributes, uint3 corners, uint attribute, float3 weights)
+float3 BlendCorners3(ByteAddressBuffer vertices, uint3 corners, uint attribute, float3 weights)
 {
-    float3 first = attributes.Load<float3>(corners.x * AttributeStride + attribute);
-    float3 second = attributes.Load<float3>(corners.y * AttributeStride + attribute);
-    float3 third = attributes.Load<float3>(corners.z * AttributeStride + attribute);
+    float3 first = vertices.Load<float3>(corners.x * AttributeStride + attribute);
+    float3 second = vertices.Load<float3>(corners.y * AttributeStride + attribute);
+    float3 third = vertices.Load<float3>(corners.z * AttributeStride + attribute);
     return first * weights.x + second * weights.y + third * weights.z;
 }
 
@@ -48,10 +48,10 @@ float4 SamplePaint(Draw draw, Material material, float2 uv)
 bool IsPainted(FrameData frame, uint drawIndex, uint triangleIndex, float2 barycentrics)
 {
     Draw draw = LoadDraw(frame, drawIndex);
-    Material material = LoadMaterial(draw.Material);
+    Material material = LoadMaterial(frame, draw.Material);
     uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3((draw.FirstIndex * 4) + (triangleIndex * 12));
     float3 weights = CornerWeights(barycentrics);
-    float2 uv = BlendCorners2(Buffers[NonUniformResourceIndex(draw.Attributes)], corners, AttributeUv, weights);
+    float2 uv = BlendCorners2(Buffers[NonUniformResourceIndex(draw.Vertices)], corners, draw.Attributes + AttributeUv, weights);
     float4 paint = SamplePaint(draw, material, uv);
     return paint.a >= material.Cutoff;
 }
@@ -147,12 +147,12 @@ struct HitSurface
 HitSurface LoadHitSurface(FrameData frame, RayHit hit, float3 origin, float3 direction)
 {
     Draw draw = LoadDraw(frame, hit.Draw);
-    Material material = LoadMaterial(draw.Material);
+    Material material = LoadMaterial(frame, draw.Material);
     uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3((draw.FirstIndex * 4) + (hit.Triangle * 12));
-    ByteAddressBuffer attributes = Buffers[NonUniformResourceIndex(draw.Attributes)];
+    ByteAddressBuffer vertices = Buffers[NonUniformResourceIndex(draw.Vertices)];
     float3 weights = CornerWeights(hit.Barycentrics);
-    float3 normal = BlendCorners3(attributes, corners, AttributeNormal, weights);
-    float2 uv = BlendCorners2(attributes, corners, AttributeUv, weights);
+    float3 normal = BlendCorners3(vertices, corners, draw.Attributes + AttributeNormal, weights);
+    float2 uv = BlendCorners2(vertices, corners, draw.Attributes + AttributeUv, weights);
     float3x3 basis = hit.Basis;
     float3x3 cofactor = float3x3(cross(basis[1], basis[2]), cross(basis[2], basis[0]), cross(basis[0], basis[1]));
     float mirror = sign(dot(basis[0], cofactor[0]));

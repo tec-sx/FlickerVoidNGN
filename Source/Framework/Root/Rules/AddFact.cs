@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -6,21 +6,26 @@ namespace Straylight.Framework.Rules;
 public sealed class AddFact : Effect
 {
     public Tag Fact;
-    public int Amount;
+    public FactValue Amount;
 
     public override void Apply(in RuleContext context)
     {
         context.Facts.Add(Fact, Amount);
     }
 
-    public static AddFact Read(JsonElement data, TagRegistry tags)
+    public static AddFact Read(FieldReader fields, TagRegistry tags)
     {
         AddFact effect = new AddFact();
-        effect.Fact = RuleReading.ReadTag(data, "fact", tags);
-        effect.Amount = 1;
-        if (data.TryGetProperty("amount", out JsonElement amount))
+        effect.Fact = fields.KnownTag("fact"u8, tags);
+        if (effect.Fact.IsNone)
         {
-            effect.Amount = amount.GetInt32();
+            fields.Tell("fact"u8, "is left out.");
+        }
+
+        effect.Amount = FactValue.Read(fields, "amount"u8, tags, FactValue.From(1));
+        if (effect.Amount.Kind != FactKindType.Int && effect.Amount.Kind != FactKindType.Number)
+        {
+            fields.Tell("amount"u8, "is not a number.");
         }
 
         return effect;

@@ -1,6 +1,4 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
@@ -103,5 +101,36 @@ public sealed class PanZoomTests : IDisposable
         matrix.M11.Should().Be(2);
         matrix.OffsetX.Should().Be(0);
         matrix.OffsetY.Should().Be(-50);
+    }
+
+    [Theory]
+    [InlineData(5, 1, 1)]
+    [InlineData(0, 0, 0)]
+    [InlineData(0.5f, 4, float.NaN)]
+    public void WhateverItsLimitsItsZoomAndCentreAreNumbers(float least, float most, float zoom)
+    {
+        _builder.Map.MinZoom = least;
+        _builder.Map.MaxZoom = most;
+        _builder.Map.Zoom = zoom;
+        _builder.Map.Center = new Noesis.Point(float.NaN, 400);
+        _builder.Frame();
+
+        _builder.Wheel(new Vector2(100, 150), 1);
+
+        _builder.Map.Zoom.Should().BeInRange(0.01f, 5);
+        float.IsFinite(_builder.Map.Center.X).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakesNoPressOutsideItself()
+    {
+        _builder.Map.Center = new Noesis.Point(500, 400);
+        _builder.Frame();
+
+        bool inside = _builder.IsOver(new Vector2(390, 290));
+        bool outside = _builder.IsOver(new Vector2(420, 150));
+
+        inside.Should().BeTrue();
+        outside.Should().BeFalse();
     }
 }

@@ -41,6 +41,12 @@ public sealed class RenderScene
     public bool HasSky;
     public RenderSky Sky;
 
+    /// <summary>
+    /// How many seconds of weather the scene has seen, which wind, rain and drifting fog stand at: whoever draws the scene moves it
+    /// on with the game's time, so they rest while the game does.
+    /// </summary>
+    public double Time;
+
     /// <summary>How many times the first camera has cut to a new view, so effects that build on earlier frames start afresh when it changes.</summary>
     public uint Cuts;
 
@@ -72,6 +78,7 @@ public sealed class RenderScene
         HasFocus = false;
         Focus = Vector3.Zero;
         Cuts = 0;
+        Time = 0;
         HasSky = false;
         Sky = new RenderSky();
     }
@@ -93,6 +100,7 @@ public sealed class RenderScene
         HasFocus = other.HasFocus;
         Focus = other.Focus;
         Cuts = other.Cuts;
+        Time = other.Time;
         HasSky = other.HasSky;
         Sky = other.Sky;
     }

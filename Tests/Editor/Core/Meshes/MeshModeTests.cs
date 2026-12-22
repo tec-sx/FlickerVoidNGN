@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Tests;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Editor.Core.Tests.Meshes;
 

@@ -46,7 +46,7 @@ public class ComponentKind<T> : ComponentKind where T : struct
             catch (JsonException exception)
             {
                 context.Problem(i, Name + ": " + exception.Message);
-                value = default;
+                continue;
             }
 
             _table.Add(entities[i]) = value;

@@ -17,7 +17,7 @@
               <Grid.RenderTransform>
                 <TranslateTransform X="{Binding X}" />
               </Grid.RenderTransform>
-              <TextBlock Style="{StaticResource Index}" Text="{Binding Letter}" HorizontalAlignment="Center" VerticalAlignment="Center"
+              <TextBlock Style="{StaticResource Index}" Text="{Binding Letter, Converter={StaticResource Words}}" HorizontalAlignment="Center" VerticalAlignment="Center"
                          Foreground="{StaticResource HudTintBrush}" Visibility="{Binding Letter, Converter={StaticResource Visible}}" />
               <Path Data="M 20,12 L 28,22 L 20,32 L 12,22 Z" Fill="{StaticResource AccentBrush}"
                     Visibility="{Binding IsTracked, Converter={StaticResource Visible}}" />

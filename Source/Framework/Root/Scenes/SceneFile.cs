@@ -10,7 +10,7 @@ namespace Straylight.Framework.Scenes;
 
 /// <summary>
 /// A scene as read from its file, before any entity exists: one entry per entity, with its id, its name for tools, its parent's
-/// id, the template it was placed from, and each kind's rows grouped by kind. Read once and kept by the Resource Manager.
+/// id, the template it was placed from, and each kind's rows grouped by kind. The Scene Manager lets go of it once its entities are made.
 /// </summary>
 public sealed class SceneFile
 {

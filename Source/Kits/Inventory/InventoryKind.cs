@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 
@@ -67,24 +70,21 @@ public sealed class InventoryKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its inventory is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             Table.Remove(entities[i]);
             Inventory inventory = Add(entities[i]);
-            inventory.Capacity = (int)KindReading.ReadNumber(item, "capacity"u8, 0);
-            inventory.MaxWeight = KindReading.ReadNumber(item, "maxWeight"u8, 0);
-            inventory.Money = (int)KindReading.ReadNumber(item, "money"u8, 0);
+            inventory.Capacity = fields.Int("capacity"u8, 0, 0, int.MaxValue);
+            inventory.MaxWeight = fields.Number("maxWeight"u8, 0, 0, FieldReader.MostNumber);
+            inventory.Money = fields.Int("money"u8, 0, 0, Inventory.MostMoney);
             JsonElement items;
-            if (item.TryGetProperty("items"u8, out items) && items.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("items"u8, out items))
             {
                 foreach (JsonElement stack in items.EnumerateArray())
                 {
-                    ItemDefinition? definition = Find(KindReading.ReadText(stack, "item"u8), context, i);
-                    int count = (int)KindReading.ReadNumber(stack, "count"u8, 1);
+                    FieldReader stackFields = fields.Over(stack, "inventory's stack");
+                    ItemDefinition? definition = stackFields.Definition<ItemDefinition>("item"u8, _definitions, _tags);
+                    int count = stackFields.Int("count"u8, 1, 1, Inventory.MostCount);
                     if (definition is not null)
                     {
                         inventory.Add(definition, count);
@@ -92,26 +92,24 @@ public sealed class InventoryKind : ComponentKind
                 }
             }
 
-            JsonElement worn;
-            if (item.TryGetProperty("worn"u8, out worn) && worn.ValueKind == JsonValueKind.Array)
+            List<string> worn = new List<string>();
+            fields.Texts("worn"u8, worn);
+            for (int w = 0; w < worn.Count; w++)
             {
-                foreach (JsonElement name in worn.EnumerateArray())
+                ItemDefinition? definition = Find(worn[w], context, i);
+                if (definition is not null && inventory.Count(definition) > 0)
                 {
-                    ItemDefinition? definition = Find(name.GetString(), context, i);
-                    if (definition is not null && inventory.Count(definition) > 0)
-                    {
-                        inventory.Equip(definition);
-                    }
+                    inventory.Equip(definition);
                 }
             }
         }
     }
 
-    private ItemDefinition? Find(string? name, SceneContext context, int row)
+    private ItemDefinition? Find(string name, SceneContext context, int row)
     {
         Tag id;
         ItemDefinition? definition = null;
-        if (name is null || !_tags.TryGet(name, out id) || !_definitions.TryGet<ItemDefinition>(id, out definition))
+        if (!_tags.TryGet(name, out id) || !_definitions.TryGet<ItemDefinition>(id, out definition))
         {
             context.Problem(row, "its inventory names the item '" + name + "', which is not among the data read.");
             return null;

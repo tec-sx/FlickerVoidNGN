@@ -1,7 +1,5 @@
 using Microsoft.Extensions.Logging;
-
 using Silk.NET.SDL;
-
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
@@ -9,7 +7,6 @@ using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
-using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Tests;
@@ -108,20 +105,6 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
-    public void EmptiesTheFrameArenaWhenTheFrameEnds()
-    {
-        EngineCore engine = _builder.Build();
-        engine.BeginFrame();
-        engine.Memory.Frame.Allocate<int>(1024);
-        long used = engine.Memory.Frame.Used;
-
-        engine.EndFrame();
-
-        used.Should().BeGreaterThanOrEqualTo(4096);
-        engine.Memory.Frame.Used.Should().Be(0);
-    }
-
-    [Fact]
     public void TellsOfTheVoicesThatEndedWhenTheFrameEnds()
     {
         EngineCore engine = _builder.WithSound().Build();
@@ -153,15 +136,15 @@ public sealed class EngineCoreTests : IDisposable
         engine.BeginFrame();
         engine.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 100; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
-            engine.BeginFrame();
-            engine.EndFrame();
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int frame = 0; frame < 100; frame++)
+            {
+                engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
+                engine.BeginFrame();
+                engine.EndFrame();
+            }
+        });
 
         allocated.Should().Be(0);
     }

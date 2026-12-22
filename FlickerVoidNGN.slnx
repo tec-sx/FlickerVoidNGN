@@ -4,7 +4,7 @@
     <Project Path="Source/Editor/Straylight.Editor.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/">
-    <Project Path="Source/Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.csproj" />
+    <Project Path="Source/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
     <Project Path="Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
     <Project Path="Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <Project Path="Source/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.csproj" />
@@ -46,15 +46,17 @@
     <Project Path="Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </Folder>
   <Folder Name="/Source/Tools/">
-    <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
-    <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
+    <Project Path="Source/Tools/Builder/Straylight.Tools.Builder.csproj" />
+    <Project Path="Source/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Levels/Straylight.Levels.Tests.csproj" />
+  </Folder>
   <Folder Name="/Tests/Editor/">
     <Project Path="Tests/Editor/Straylight.Editor.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Extensions/">
-    <Project Path="Tests/Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.Tests.csproj" />
+    <Project Path="Tests/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.Tests.csproj" />
@@ -96,7 +98,7 @@
     <Project Path="Tests/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Tools/">
-    <Project Path="Tests/Tools/Builder/FlickerVoid.Tools.Builder.Tests.csproj" />
-    <Project Path="Tests/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.Tests.csproj" />
+    <Project Path="Tests/Tools/Builder/Straylight.Tools.Builder.Tests.csproj" />
+    <Project Path="Tests/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.Tests.csproj" />
   </Folder>
 </Solution>

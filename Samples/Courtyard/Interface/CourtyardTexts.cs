@@ -35,4 +35,18 @@ public static class CourtyardTexts
     public static readonly LocalizedText Failed = new LocalizedText("Interface.Journal.Failed", "FAILED", "A quest failed.");
     public static readonly LocalizedText Continue = new LocalizedText("Interface.Talk.Continue", "Continue", "The key hint that goes on from a line.");
     public static readonly LocalizedText Leave = new LocalizedText("Interface.Talk.Leave", "Leave", "The key hint that leaves a conversation.");
+
+    // The words the views name by their keys.
+    private static readonly LocalizedText[] Named = new LocalizedText[]
+    {
+        Weight, Money, Chosen, ItemWeight, Worth, Does, Drop, Use, NoMap, Place, Tracked, Away, Track, North, Quests,
+    };
+
+    public static void Declare(TextManager texts)
+    {
+        for (int i = 0; i < Named.Length; i++)
+        {
+            texts.Declare(in Named[i]);
+        }
+    }
 }

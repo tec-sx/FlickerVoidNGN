@@ -1,0 +1,22 @@
+using Straylight.Framework;
+
+namespace Straylight.Extensions.Presentation.Architect;
+
+/// <summary>Destroys the parts of buildings whose rows were taken away and not read again, in play and while editing.</summary>
+internal sealed class ArchitectSystem : GameSystem
+{
+    private readonly BuildingTable _buildings;
+
+    public ArchitectSystem(BuildingTable buildings)
+        : base("Architect")
+    {
+        _buildings = buildings;
+        RunsWhileEditing = true;
+        RunsWhilePaused = true;
+    }
+
+    public override void Update(in FrameTime time)
+    {
+        _buildings.DestroyReleased();
+    }
+}

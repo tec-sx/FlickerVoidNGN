@@ -75,8 +75,18 @@ public class DefinitionLibraryTests
         Definition? read = library.Read(Quest);
 
         read.Should().BeNull();
-        library.Read("{\"id\":\"Quest.Cellar\"}").Should().BeNull();
         library.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void AFileThatNamesNoKindThrows()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        DefinitionLibrary library = builder.Build();
+
+        Action read = () => library.Read("""{ "id": "Quest.Cellar", "typ": "quest" }""");
+
+        read.Should().Throw<System.Text.Json.JsonException>().WithMessage("*names no kind*");
     }
 
     [Fact]
@@ -260,6 +270,52 @@ public class DefinitionLibraryTests
 
     public sealed class OtherDefinition : Definition
     {
+    }
+
+    [Fact]
+    public void TwoFilesWithOneIdAreBothNamed()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Ale.sldata", Ale)
+            .WithFile("Items/Beer.sldata", Ale);
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+
+        int kept = library.LoadFolder("Items");
+
+        kept.Should().Be(1);
+        library.Problems.Should().ContainSingle().Which.Should().Match("Items/Beer.sldata*Item.Ale*Items/Ale.sldata*");
+    }
+
+    [Fact]
+    public void AKindNoModuleDeclaredIsToldOnce()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Cellar.sldata", Quest)
+            .WithFile("Items/Attic.sldata", Quest);
+        DefinitionLibrary library = builder.Build();
+
+        library.LoadFolder("Items");
+
+        library.Problems.Should().ContainSingle(problem => problem.Contains("'quest'"));
+    }
+
+    [Fact]
+    public void AFileThatCannotBeReadIsLeftOutAndNamedAndTheRestIsRead()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Ale.sldata", Ale)
+            .WithFile("Items/Broken.sldata", "{ \"type\": \"item\", ")
+            .WithFile("Items/Null.sldata", Ale.Replace("\"Item.Ale\"", "null"));
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+
+        int kept = library.LoadFolder("Items");
+
+        kept.Should().Be(1);
+        library.Problems.Should().HaveCount(2);
+        library.Problems.Should().Contain(problem => problem.StartsWith("Items/Broken.sldata is left out: "));
+        library.Problems.Should().Contain(problem => problem.StartsWith("Items/Null.sldata is left out: "));
     }
 }
 

@@ -2,9 +2,11 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Framework;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
 
@@ -19,7 +21,6 @@ namespace Straylight.Kits.Interface.Saves;
 public sealed class SavesContent : MenuContent
 {
     public const int CardsPerPage = 3;
-    public const int MostListed = 64;
 
     /// <summary>The slots the player saves in by hand, in the SAVE section's order.</summary>
     public static readonly string[] HandSlots = new string[] { "Save1", "Save2", "Save3", "Save4", "Save5", "Save6", "Save7" };
@@ -28,15 +29,13 @@ public sealed class SavesContent : MenuContent
 
     private readonly Game _game;
     private readonly InterfaceKit _kit;
-    private readonly SaveInfo[] _listed = new SaveInfo[MostListed];
-    private readonly string[] _slots = new string[MostListed];
-    private readonly SaveInfo[] _saves = new SaveInfo[MostListed];
-    private readonly bool[] _used = new bool[MostListed];
     private readonly UICommand _take;
     private readonly UICommand _delete;
     private readonly UICommand _next;
     private readonly UICommand _previous;
-    private int _count;
+
+    // An empty slot's save has its slot alone, and was never written.
+    private SaveInfo[] _saves = Array.Empty<SaveInfo>();
     private int _page;
     private int _pageCount = 1;
     private string _askedSlot = string.Empty;
@@ -46,25 +45,21 @@ public sealed class SavesContent : MenuContent
         _game = game;
         _kit = kit;
         IsSaving = saving;
-        TextManager texts = game.Texts;
-        string played = texts.Get(in SaveTexts.Played);
         Cards = new SaveCard[CardsPerPage];
         for (int i = 0; i < Cards.Length; i++)
         {
-            Cards[i] = new SaveCard(this, played);
+            Cards[i] = new SaveCard(this);
         }
 
         _take = new UICommand(TakeChosen);
         _delete = new UICommand(DeleteChosen);
         _next = new UICommand(NextPage);
         _previous = new UICommand(PreviousPage);
-        ActionLabel = texts.Get(in SaveTexts.Load);
+        ActionLabel = SaveTexts.Load;
         if (saving)
         {
-            ActionLabel = texts.Get(in SaveTexts.Save);
+            ActionLabel = SaveTexts.Save;
         }
-
-        DeleteLabel = texts.Get(in SaveTexts.Delete);
     }
 
     /// <summary>Whether it is the SAVE section rather than LOAD.</summary>
@@ -73,9 +68,7 @@ public sealed class SavesContent : MenuContent
     /// <summary>The three cards of the page shown.</summary>
     public SaveCard[] Cards { get; }
 
-    public string ActionLabel { get; }
-
-    public string DeleteLabel { get; }
+    public LocalizedText ActionLabel { get; }
 
     /// <summary>The page shown of how many, between the arrows: 1 / 2.</summary>
     public string PageText { get; private set; } = string.Empty;
@@ -197,15 +190,15 @@ public sealed class SavesContent : MenuContent
         }
 
         List();
-        _pageCount = Math.Max(1, (_count + CardsPerPage - 1) / CardsPerPage);
+        _pageCount = Math.Max(1, (_saves.Length + CardsPerPage - 1) / CardsPerPage);
         HasPages = _pageCount > 1;
-        IsEmpty = _count == 0;
+        IsEmpty = _saves.Length == 0;
         Note = DescribeNote();
         int page = Math.Clamp(_page, 0, _pageCount - 1);
         int place = 0;
-        for (int i = 0; i < _count; i++)
+        for (int i = 0; i < _saves.Length; i++)
         {
-            if (string.Equals(_slots[i], chosenSlot, StringComparison.Ordinal))
+            if (string.Equals(_saves[i].Slot, chosenSlot, StringComparison.Ordinal))
             {
                 page = i / CardsPerPage;
                 place = i % CardsPerPage;
@@ -217,37 +210,25 @@ public sealed class SavesContent : MenuContent
 
     private void List()
     {
-        int listed = _game.Saves.List(_listed);
-        _count = 0;
+        SaveInfo[] listed = _game.Saves.List();
         if (!IsSaving)
         {
-            for (int i = 0; i < listed; i++)
-            {
-                _slots[i] = _listed[i].Slot;
-                _saves[i] = _listed[i];
-                _used[i] = true;
-            }
-
-            _count = listed;
+            _saves = listed;
             return;
         }
 
+        _saves = new SaveInfo[HandSlots.Length];
         for (int hand = 0; hand < HandSlots.Length; hand++)
         {
-            _slots[hand] = HandSlots[hand];
-            _saves[hand] = default;
-            _used[hand] = false;
-            for (int i = 0; i < listed; i++)
+            _saves[hand].Slot = HandSlots[hand];
+            for (int i = 0; i < listed.Length; i++)
             {
-                if (string.Equals(_listed[i].Slot, HandSlots[hand], StringComparison.Ordinal))
+                if (string.Equals(listed[i].Slot, HandSlots[hand], StringComparison.Ordinal))
                 {
-                    _saves[hand] = _listed[i];
-                    _used[hand] = true;
+                    _saves[hand] = listed[i];
                 }
             }
         }
-
-        _count = HandSlots.Length;
     }
 
     private void FillPage(int page, int chosenPlace)
@@ -262,29 +243,31 @@ public sealed class SavesContent : MenuContent
         {
             SaveCard card = Cards[place];
             int index = (page * CardsPerPage) + place;
-            if (index >= _count)
+            if (index >= _saves.Length)
             {
                 card.Hide();
                 continue;
             }
 
-            string slot = _slots[index];
             SaveInfo save = _saves[index];
-            string chip = ChipOf(slot, save, _used[index]);
-            if (!_used[index])
+            string slot = save.Slot;
+            bool used = save.Written != default;
+            string chip = ChipOf(slot, save, used);
+            if (!used)
             {
                 string empty = texts.Get(in SaveTexts.Empty);
                 string emptyLine = texts.Get(in SaveTexts.EmptyLine);
-                card.Fill(slot, save, true, chip, string.Empty, empty, emptyLine, string.Empty);
+                card.Fill(slot, save, true, chip, string.Empty, empty, emptyLine, string.Empty, null);
                 continue;
             }
 
             string when = DescribeWhen(save.Written, now);
-            string title = DescribeTitle(save);
-            string line = Path.GetFileNameWithoutExtension(save.Scene ?? string.Empty);
+            string title = DescribePlace(save);
+            string line = save.About;
             string played = DescribePlayed(save.PlaySeconds);
             string whenShown = when.ToUpperInvariant();
-            card.Fill(slot, save, false, chip, whenShown, title, line, played);
+            SmallPicture? picture = PictureSection.Find(_game.Saves, slot);
+            card.Fill(slot, save, false, chip, whenShown, title, line, played, picture);
         }
 
         SaveCard? chosen = null;
@@ -377,14 +360,13 @@ public sealed class SavesContent : MenuContent
         return local.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture);
     }
 
-    private string DescribeTitle(SaveInfo save)
+    // The place's shown name is the text "Scene.<file>.Name"; a scene without one shows its file's name.
+    private string DescribePlace(SaveInfo save)
     {
-        if (string.IsNullOrEmpty(save.About))
-        {
-            return _game.Texts.Get(in SaveTexts.Untitled);
-        }
-
-        return save.About.ToUpperInvariant();
+        string file = Path.GetFileNameWithoutExtension(save.Scene);
+        LocalizedText name = new LocalizedText("Scene." + file + ".Name", file, "The place's name, on a save's card.");
+        string shown = _game.Texts.Get(in name);
+        return shown.ToUpperInvariant();
     }
 
     private string DescribePlayed(double seconds)
@@ -413,7 +395,7 @@ public sealed class SavesContent : MenuContent
             return string.Empty;
         }
 
-        if (_count == 0)
+        if (_saves.Length == 0)
         {
             return _game.Texts.Get(in SaveTexts.NothingSaved);
         }

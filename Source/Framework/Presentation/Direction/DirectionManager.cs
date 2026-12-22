@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -11,6 +10,8 @@ using Straylight.Framework.Presentation.Direction.Effects;
 using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -49,6 +50,7 @@ public sealed class DirectionManager : IDisposable
     private float _weight;
     private float _lensSeconds;
     private bool _between;
+    private bool _hasPicture;
     private RenderView?[] _views = new RenderView?[2];
     private Entity[] _viewCameras = new Entity[2];
     private EntityId[] _viewIds = new EntityId[2];
@@ -114,7 +116,16 @@ public sealed class DirectionManager : IDisposable
         }
     }
 
-    /// <summary>The main picture as it was last given to the view: where it was seen from and through which lens.</summary>
+    /// <summary>Whether <see cref="Picture"/> was seen in the last frame: a camera was shown.</summary>
+    public bool HasPicture
+    {
+        get
+        {
+            return _hasPicture;
+        }
+    }
+
+    /// <summary>The main picture as it was last given to the view, part way between two in a blend: where it was seen from and through which lens.</summary>
     public CameraSetup Picture
     {
         get
@@ -285,7 +296,8 @@ public sealed class DirectionManager : IDisposable
             Show(Entity.None);
         }
 
-        if (!_shown.IsNone)
+        _hasPicture = !_shown.IsNone;
+        if (_hasPicture)
         {
             string path = Cameras.GetLens(_shown);
             Lens? lens = null;
@@ -423,19 +435,19 @@ public sealed class DirectionManager : IDisposable
             _direction = direction;
         }
 
-        public ShakeCameraEffect ReadShake(JsonElement data)
+        public ShakeCameraEffect ReadShake(FieldReader fields)
         {
-            return ShakeCameraEffect.Read(_direction, data);
+            return ShakeCameraEffect.Read(_direction, fields);
         }
 
-        public PunchCameraEffect ReadPunch(JsonElement data)
+        public PunchCameraEffect ReadPunch(FieldReader fields)
         {
-            return PunchCameraEffect.Read(_direction, data);
+            return PunchCameraEffect.Read(_direction, fields);
         }
 
-        public PlaySequenceEffect ReadPlay(JsonElement data)
+        public PlaySequenceEffect ReadPlay(FieldReader fields)
         {
-            return PlaySequenceEffect.Read(_direction, data);
+            return PlaySequenceEffect.Read(_direction, fields);
         }
     }
 }

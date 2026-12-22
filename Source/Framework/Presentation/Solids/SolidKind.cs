@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Solids;
@@ -26,11 +27,14 @@ internal sealed class SolidKind : ComponentKind
     public SolidKind(SolidTable solids, ResourceManager resources)
         : base(Key, 9)
     {
+        Exclude("meshLook");
+        Exclude("rigidBody");
         _solids = solids;
         _resources = resources;
         SetChoices("body", BodyNames);
         SetFiles("file", new string[] { SolidLoader.Extension });
         SetFiles("material", new string[] { ".slmat" });
+        SetRange("mass", 0, 1000000);
         SetStart("{ \"box\": [1, 1, 1] }");
     }
 
@@ -38,28 +42,24 @@ internal sealed class SolidKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its solid is not an object.");
-                continue;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             SolidDescription description;
             string problem;
-            if (!TryReadShape(row, out description, out problem))
+            if (!TryReadShape(fields, out description, out problem))
             {
                 context.Problem(i, problem);
                 continue;
             }
 
-            if (!TryReadBody(row, ref description))
+            description.Body = (SolidBodyType)fields.Word("body"u8, BodyNames, (int)SolidBodyType.Static);
+            description.IsObstacle = fields.Switch("obstacle"u8, description.Body == SolidBodyType.Static);
+            description.Mass = fields.Number("mass"u8, description.Mass);
+            description.Material = fields.Text("material"u8, string.Empty);
+            if (context.IsApart)
             {
-                context.Problem(i, "its solid's body is not static, kinematic, dynamic or none.");
-                continue;
+                description.Body = SolidBodyType.None;
             }
 
-            description.Material = ReadText(row, "material"u8);
             try
             {
                 _solids.Add(entities[i], in description);
@@ -85,11 +85,7 @@ internal sealed class SolidKind : ComponentKind
         }
         else if (description.Box != Vector3.Zero)
         {
-            writer.WriteStartArray("box");
-            writer.WriteNumberValue(description.Box.X);
-            writer.WriteNumberValue(description.Box.Y);
-            writer.WriteNumberValue(description.Box.Z);
-            writer.WriteEndArray();
+            FieldWriter.Vector(writer, "box"u8, description.Box);
         }
         else
         {
@@ -135,19 +131,14 @@ internal sealed class SolidKind : ComponentKind
         _solids.RemoveDestroyed(destroyed);
     }
 
-    private bool TryReadShape(JsonElement row, out SolidDescription description, out string problem)
+    private bool TryReadShape(FieldReader fields, out SolidDescription description, out string problem)
     {
         description = new SolidDescription();
         problem = string.Empty;
         JsonElement value;
-        if (row.TryGetProperty("file"u8, out value))
+        if (fields.TryGet("file"u8, out value))
         {
-            string file = string.Empty;
-            if (value.ValueKind == JsonValueKind.String)
-            {
-                file = value.GetString()!;
-            }
-
+            string file = fields.Text("file"u8, string.Empty);
             Solid? read;
             string? reason;
             if (file.Length == 0 || !_resources.TryLoad<Solid>(file, out read, out reason))
@@ -161,10 +152,10 @@ internal sealed class SolidKind : ComponentKind
             return true;
         }
 
-        if (row.TryGetProperty("box"u8, out value))
+        if (fields.TryGet("box"u8, out value))
         {
-            Vector3 size;
-            if (!SolidJson.TryReadPoint(value, out size) || size.X <= 0 || size.Y <= 0 || size.Z <= 0)
+            Vector3 size = fields.Vector("box"u8, Vector3.Zero);
+            if (size.X <= 0 || size.Y <= 0 || size.Z <= 0)
             {
                 problem = "its solid's box is not three sizes above zero.";
                 return false;
@@ -174,9 +165,11 @@ internal sealed class SolidKind : ComponentKind
             return true;
         }
 
+        fields.Skip("points"u8);
+        fields.Skip("faces"u8);
         Solid? solid;
         string found;
-        if (!SolidJson.TryRead(row, out solid, out found))
+        if (!SolidJson.TryRead(fields.Data, out solid, out found))
         {
             problem = "its solid can't be read: " + found;
             return false;
@@ -184,53 +177,5 @@ internal sealed class SolidKind : ComponentKind
 
         description = SolidDescription.Of(solid!);
         return true;
-    }
-
-    // The body word, then the mass and whether paths go round it; false for a word that is none of the bodies.
-    private static bool TryReadBody(JsonElement row, ref SolidDescription description)
-    {
-        JsonElement value;
-        if (row.TryGetProperty("body"u8, out value))
-        {
-            int found = -1;
-            for (int i = 0; i < BodyNames.Length; i++)
-            {
-                if (value.ValueKind == JsonValueKind.String && value.ValueEquals(BodyNames[i]))
-                {
-                    found = i;
-                }
-            }
-
-            if (found < 0)
-            {
-                return false;
-            }
-
-            description.Body = (SolidBodyType)found;
-        }
-
-        description.IsObstacle = description.Body == SolidBodyType.Static;
-        if (row.TryGetProperty("obstacle"u8, out value) && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False))
-        {
-            description.IsObstacle = value.GetBoolean();
-        }
-
-        if (row.TryGetProperty("mass"u8, out value) && value.ValueKind == JsonValueKind.Number)
-        {
-            description.Mass = value.GetSingle();
-        }
-
-        return true;
-    }
-
-    private static string ReadText(JsonElement row, ReadOnlySpan<byte> name)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString()!;
-        }
-
-        return string.Empty;
     }
 }

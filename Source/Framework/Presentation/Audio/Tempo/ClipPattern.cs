@@ -33,12 +33,7 @@ public readonly struct ClipPattern : IEquatable<ClipPattern>
 
     public override bool Equals(object? obj)
     {
-        if (obj is ClipPattern other)
-        {
-            return Equals(other);
-        }
-
-        return false;
+        return obj is ClipPattern && Equals((ClipPattern)obj);
     }
 
     public override int GetHashCode()

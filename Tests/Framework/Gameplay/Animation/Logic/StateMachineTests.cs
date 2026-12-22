@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Rules;

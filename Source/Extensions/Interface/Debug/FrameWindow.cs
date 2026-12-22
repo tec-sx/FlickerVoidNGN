@@ -1,11 +1,10 @@
-using System.Globalization;
-using Hexa.NET.ImGui;
 using Straylight.Framework;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Interface.Debug;
 
 /// <summary>The frame: frames a second, the frame's milliseconds, and the time of each row of the game's last whole frame in microseconds.</summary>
-public sealed class FrameWindow : DebugWindow
+public sealed class FrameWindow : TextWindow
 {
     private readonly Game _game;
     private readonly DebugInterface _page;
@@ -18,18 +17,14 @@ public sealed class FrameWindow : DebugWindow
         IsOpen = true;
     }
 
-    public override void Draw()
+    protected override void Write(DebugText line)
     {
-        string rate = _page.FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
-        string milliseconds = _page.FrameMilliseconds.ToString("0.00", CultureInfo.InvariantCulture);
-        ImGui.TextUnformatted(rate + " fps, " + milliseconds + " ms a frame");
-        ImGui.Separator();
+        line.Add(_page.FramesPerSecond, "0").Add(" fps, ").Add(_page.FrameMilliseconds, "0.00").Add(" ms a frame").End();
+        line.End();
         FrameProfile profile = _game.Frame.Profile;
         for (int i = 0; i < profile.PreviousCount; i++)
         {
-            double microseconds = profile.GetPreviousMilliseconds(i) * 1000;
-            string time = microseconds.ToString("0.0", CultureInfo.InvariantCulture);
-            ImGui.TextUnformatted(profile.GetPreviousName(i).PadRight(14) + time.PadLeft(9) + " µs");
+            line.AddTime(profile.GetPreviousName(i), profile.GetPreviousMilliseconds(i)).End();
         }
     }
 }

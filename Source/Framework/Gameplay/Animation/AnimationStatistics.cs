@@ -9,6 +9,13 @@ public struct AnimationStatistics
     public int Animators;
     public int Animated;
     public int Posed;
+
+    /// <summary>Actors made since the update before, each from files read or already kept.</summary>
+    public int ActorsMade;
+
+    /// <summary>Files the library read since the update before, on the main thread: a frame that reads is a frame that waits.</summary>
+    public int FilesRead;
+
     public int Events;
     public int Timelines;
     public double GatherMilliseconds;

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Playables;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -45,6 +44,7 @@ public sealed class PoseGraphInstance
     private Vector3 _move;
     private float _moveShare;
     private float _moveTotal;
+    private float _sinceEvaluated;
 
     public PoseGraphInstance(PoseGraph graph)
     {
@@ -94,7 +94,7 @@ public sealed class PoseGraphInstance
     /// </summary>
     public bool HasChanges => _changed;
 
-    /// <summary>The seconds of the last update.</summary>
+    /// <summary>The seconds of the last update; while the pose is worked out, those since it last was.</summary>
     public float DeltaTime { get; private set; }
 
     /// <summary>The pose the last <see cref="Evaluate"/> gave, owned by the instance; the rest pose before the first.</summary>
@@ -145,7 +145,12 @@ public sealed class PoseGraphInstance
     {
         get
         {
-            return _model ??= new ModelPose(_graph.Body.Skeleton);
+            if (_model is null)
+            {
+                _model = new ModelPose(_graph.Body.Skeleton);
+            }
+
+            return _model;
         }
     }
 
@@ -170,7 +175,8 @@ public sealed class PoseGraphInstance
             return;
         }
 
-        _extra.TryGetValue(name, out float held);
+        float held;
+        _extra.TryGetValue(name, out held);
         _extra[name] = value;
         _changed |= held != value;
     }
@@ -372,6 +378,7 @@ public sealed class PoseGraphInstance
     {
         _changed = false;
         DeltaTime = seconds;
+        _sinceEvaluated += seconds;
         _frameLod = _lod;
         _events.Clear();
         _warps.Clear();
@@ -418,6 +425,8 @@ public sealed class PoseGraphInstance
     /// <summary>Works out the pose from the nodes the last update read, inputs first, and gives it.</summary>
     public PoseBuffer Evaluate()
     {
+        DeltaTime = _sinceEvaluated;
+        _sinceEvaluated = 0;
         foreach (GraphStep step in _graph.Steps)
         {
             if (_active[step.Node])
@@ -732,10 +741,20 @@ public sealed class PoseGraphInstance
     /// <summary>Keeps the pose the scope shows now, every joint of it, as the pose its next cross-fade starts from.</summary>
     private void Hold(int index)
     {
-        _held[index] ??= _graph.Body.CreatePose();
-        _holding ??= _graph.Body.CreatePose();
+        PoseBuffer? held = _held[index];
+        if (held is null)
+        {
+            held = _graph.Body.CreatePose();
+            _held[index] = held;
+        }
+
+        if (_holding is null)
+        {
+            _holding = _graph.Body.CreatePose();
+        }
+
         SampleScope(index, _holding, default);
-        _held[index]!.CopyFrom(_holding);
+        held.CopyFrom(_holding);
     }
 
     /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the actor by its share.</summary>
@@ -781,7 +800,8 @@ public sealed class PoseGraphInstance
     internal T GetState<T>(int node)
         where T : class, new()
     {
-        if (_states[node] is not T state)
+        T? state = _states[node] as T;
+        if (state is null)
         {
             state = new T();
             _states[node] = state;

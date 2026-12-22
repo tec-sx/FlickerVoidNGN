@@ -1,4 +1,4 @@
-using Straylight.Framework.Behaviour;
+using System.Text;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -114,6 +114,27 @@ public class GameTests
     }
 
     [Fact]
+    public void TheScenesPlayerIsTheGamesUntilTheyAreGone()
+    {
+        using Game game = new GameTestsBuilder()
+            .WithFile("Scenes/Hall.slscene", "{ \"entities\": [ { \"id\": \"00000000000000a1\", \"name\": \"Ada\", \"player\": { } } ] }")
+            .Build();
+        long before = game.RuleChanges.Number;
+
+        game.Scenes.Load("Scenes/Hall.slscene");
+        Entity ada = game.Player;
+        long after = game.RuleChanges.Number;
+        Entity named = game.Names.Find(new EntityId(0xa1));
+        game.Entities.Destroy(ada);
+        GameTestsBuilder.Step(game, 0.02f);
+
+        ada.IsNone.Should().BeFalse();
+        ada.Should().Be(named);
+        after.Should().BeGreaterThan(before, "rules that ask about the player are asked again");
+        game.Player.IsNone.Should().BeTrue();
+    }
+
+    [Fact]
     public void WhileNotPlayingOnlyTheSystemsThatRunWhileEditingRunAndTimeStands()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().NotPlaying();
@@ -192,9 +213,11 @@ public class GameTests
         game.Behaviour.Add(door, game.Behaviour.LoadTree("Trees/Door.slstates"));
         GameTestsBuilder.Step(game, 0.1f);
 
+        long number = game.RuleChanges.Number;
         game.Entities.Destroy(door);
         GameTestsBuilder.Step(game, 0.1f);
 
+        game.RuleChanges.Number.Should().BeGreaterThan(number, "a condition about the door reads otherwise now");
         game.Entities.IsAlive(door).Should().BeFalse();
         game.Names.Find(new EntityId(1)).IsNone.Should().BeTrue();
         game.Transforms.Has(door).Should().BeFalse();
@@ -289,8 +312,7 @@ public class GameTests
 
         asked.Should().BeTrue();
         builder.CountSaves(game).Should().Be(1);
-        Span<SaveInfo> saves = new SaveInfo[1];
-        game.Saves.List(saves);
+        SaveInfo[] saves = game.Saves.List();
         saves[0].Scene.Should().Be("Scenes/Start.slscene");
         game.Facts.Get(found).AsBool.Should().BeTrue();
         game.Clock.Day.Should().Be(2);
@@ -405,6 +427,206 @@ public class GameTests
 
         options.TagsFile.Should().Be("Tags.sltags");
         options.DataFolder.Should().Be("Data");
+    }
+
+    [Fact]
+    public void ASystemThatThrowsIsStoppedAndToldWhileTheFrameGoesOnUntilASceneIsLoaded()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder();
+        GameTestsBuilder.TestSystem broken = new GameTestsBuilder.TestSystem("broken", builder.Calls);
+        GameTestsBuilder.TestSystem after = new GameTestsBuilder.TestSystem("after", builder.Calls);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Wells", builder.Calls);
+        module.OnLoad = game =>
+        {
+            game.Components.Register(new GameTestsBuilder.MarkerKind(builder.Calls));
+            game.Frame.Add(FramePhaseType.Logic, broken);
+            game.Frame.Add(FramePhaseType.Logic, after);
+        };
+        using Game game = builder.WithModule(module).WithStartScene().Build();
+        GameTestsBuilder.Step(game, 0.1f);
+        GameTestsBuilder.Step(game, 0.1f);
+        broken.OnUpdate = time => throw new InvalidOperationException("The well is dry.");
+        GameTestsBuilder.Step(game, 0.1f);
+        builder.Calls.Clear();
+
+        bool ran = GameTestsBuilder.Step(game, 0.1f) && GameTestsBuilder.Step(game, 0.1f);
+        string[] stopped = builder.Calls.ToArray();
+        bool wasStopped = broken.IsStopped;
+        broken.OnUpdate = null;
+        game.Scenes.Travel("Scenes/Start.slscene", Tag.None);
+        GameTestsBuilder.Step(game, 0.1f);
+        builder.Calls.Clear();
+        GameTestsBuilder.Step(game, 0.1f);
+        game.Engine.Log.Flush();
+
+        ran.Should().BeTrue();
+        wasStopped.Should().BeTrue();
+        stopped.Should().NotContain("broken.Update");
+        stopped.Should().Contain("after.Update");
+        builder.Calls.Should().Contain("broken.Update");
+        broken.IsStopped.Should().BeFalse();
+        int told = 0;
+        for (int i = 0; i < builder.Output.Count; i++)
+        {
+            string line = builder.Output.GetText(i).ToString();
+            if (line.Contains("'broken'") && line.Contains("Scenes/Start.slscene"))
+            {
+                told++;
+            }
+        }
+
+        told.Should().Be(1);
+    }
+
+    [Fact]
+    public void AModuleThatFailsToUnloadDoesNotHideWhyTheStartFailed()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder()
+            .WithModule(new FailingModule("Leaving.", null))
+            .WithModule(new FailingModule(null, "The well is dry."));
+
+        Action start = () => builder.Build();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("The well is dry.");
+    }
+
+    private sealed class FailingModule : GameModule
+    {
+        private readonly string? _unload;
+        private readonly string? _start;
+
+        public FailingModule(string? unload, string? start)
+        {
+            _unload = unload;
+            _start = start;
+        }
+
+        public override string Name
+        {
+            get
+            {
+                return "failing";
+            }
+        }
+
+        public override void Load(Game game)
+        {
+        }
+
+        public override void Start(Game game)
+        {
+            if (_start is not null)
+            {
+                throw new InvalidOperationException(_start);
+            }
+        }
+
+        public override void Unload(Game game)
+        {
+            if (_unload is not null)
+            {
+                throw new InvalidOperationException(_unload);
+            }
+        }
+    }
+
+    [Fact]
+    public void ACheckReadsAllTheContentAndCountsWhatIsWrong()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder();
+        builder.WithFile("Scenes/Good.slscene", """{ "entities": [ { "id": "00000000000000b1", "name": "Well", "transform": {} } ] }""")
+            .WithFile("Templates/Good.slentity", """{ "entities": [ { "id": "0000000000000001", "name": "Barrel", "transform": {} } ] }""");
+        using (Game good = builder.Build())
+        {
+            long none = ContentCheck.Run(good);
+            none.Should().Be(0, Told(builder));
+        }
+
+        builder.WithFile("Scenes/Tags.slscene", """{ "entities": [ { "id": "00000000000000b2", "name": "Well", "tags": [ "Nobody.Declared" ] } ] }""")
+            .WithFile("Scenes/Broken.slscene", "{ \"entities\": 3 }")
+            .WithFile("Templates/Broken.slentity", "{")
+            .WithFile("Flows/Broken.slflow", "{")
+            .WithFile("Trees/Broken.slstates", "{");
+        using Game wrong = builder.Build();
+
+        long problems = ContentCheck.Run(wrong);
+
+        problems.Should().Be(5);
+        string told = Told(builder);
+        told.Should().Contain("Tags.slscene").And.Contain("Scenes/Broken.slscene").And.Contain("Broken.slentity").And.Contain("Broken.slflow").And.Contain("Broken.slstates");
+    }
+
+    [Theory]
+    [InlineData("Sounds/Lost.slsound")]
+    [InlineData("Sounds/Lost.slmix")]
+    [InlineData("Moods/Lost.slmood")]
+    [InlineData("Moods/Lost.sllens")]
+    [InlineData("Moods/Lost.slflare")]
+    [InlineData("Sequences/Lost.slsequence")]
+    [InlineData("Actors/Lost.slactor")]
+    [InlineData("Actors/Lost.slanim")]
+    [InlineData("Actors/Lost.slmotions")]
+    [InlineData("Actors/Lost.slblend")]
+    [InlineData("Actors/Lost.slskeleton")]
+    [InlineData("Actors/Lost.slclip")]
+    [InlineData("Solids/Lost.slsolid")]
+    public void ACheckReadsAFileNoSceneNames(string path)
+    {
+        GameTestsBuilder builder = new GameTestsBuilder().WithSound();
+        builder.WithFile(path, "{");
+        using Game game = builder.Build();
+
+        long problems = ContentCheck.Run(game);
+
+        problems.Should().Be(1, Told(builder));
+        Told(builder).Should().Contain(path);
+    }
+
+    [Fact]
+    public void ACheckAsksTheModulesAboutTheFilesNoPartReads()
+    {
+        CheckingModule module = new CheckingModule();
+        GameTestsBuilder builder = new GameTestsBuilder().WithModule(module);
+        builder.WithFile("Weather/Rain.slrain", "{}").WithFile("Weather/Notes.txt", "").WithFile("Sounds/Bell.slsound", "{}").WithFile("Flows/Good.slflow", "{}");
+        using Game game = builder.Build();
+
+        ContentCheck.Run(game);
+
+        module.Asked.Should().Contain("Weather/Rain.slrain").And.Contain("Weather/Notes.txt").And.NotContain("Flows/Good.slflow");
+    }
+
+    private sealed class CheckingModule : GameModule
+    {
+        public readonly List<string> Asked = new List<string>();
+
+        public override string Name
+        {
+            get
+            {
+                return "Checking";
+            }
+        }
+
+        public override void Load(Game game)
+        {
+        }
+
+        public override bool Check(Game game, string path)
+        {
+            Asked.Add(path);
+            return path.EndsWith(".slrain", StringComparison.Ordinal);
+        }
+    }
+
+    private static string Told(GameTestsBuilder builder)
+    {
+        StringBuilder told = new StringBuilder();
+        for (int i = 0; i < builder.Output.Count; i++)
+        {
+            told.Append(builder.Output.GetText(i)).Append('\n');
+        }
+
+        return told.ToString();
     }
 }
 

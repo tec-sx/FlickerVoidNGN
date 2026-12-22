@@ -26,6 +26,12 @@ namespace Straylight.Engine.Managers.Graphics;
 /// </summary>
 public sealed class GraphicsManager : IDisposable
 {
+    /// <summary>
+    /// The most frames a second while the window is not in front or is minimized: under 20 ms each, as music is put in line only
+    /// some 20 ms ahead of what is heard.
+    /// </summary>
+    public const int BackgroundFrameRate = 60;
+
     /// <summary>Null when drawing off screen.</summary>
     public readonly Window? Window;
 
@@ -145,6 +151,21 @@ public sealed class GraphicsManager : IDisposable
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>
     public event Action<WindowSize>? Resized;
 
+    /// <summary>The most frames to begin a second now, 0 for no limit: <c>r.MaxFps</c>, and no more than <see cref="BackgroundFrameRate"/> while the window is behind.</summary>
+    public int MaxFrameRate
+    {
+        get
+        {
+            int most = Settings.MaxFps.Integer;
+            if (Window == null || Window.IsInFront || (most > 0 && most < BackgroundFrameRate))
+            {
+                return most;
+            }
+
+            return BackgroundFrameRate;
+        }
+    }
+
     /// <summary>
     /// Whether the graphics device is gone (see <see cref="GraphicsDevice.IsLost"/>). No frame begins after that, and the loop above
     /// ends: <c>EngineCore.BeginFrame</c> returns false.
@@ -215,12 +236,7 @@ public sealed class GraphicsManager : IDisposable
     /// </summary>
     public void EndFrame()
     {
-        CommandList? commands = _frame;
-        if (commands == null)
-        {
-            throw new InvalidOperationException("No frame was begun.");
-        }
-
+        CommandList commands = GetFrame();
         if (_target != null)
         {
             commands.Barrier(_target, ResourceState.Present);
@@ -229,19 +245,35 @@ public sealed class GraphicsManager : IDisposable
         try
         {
             commands.End();
-            Device.Submit(commands);
             if (_target != null)
             {
-                Swapchain!.Present();
+                Swapchain!.Present(commands);
+            }
+            else
+            {
+                Device.Submit(commands);
             }
         }
         catch (GraphicsException) when (Device.IsLost)
         {
             // The device recorded and logged its loss; the frame that met it is not shown.
         }
+        finally
+        {
+            _frame = null;
+            _target = null;
+        }
+    }
 
-        _frame = null;
-        _target = null;
+    /// <summary>
+    /// Ends a frame whose recording threw: what it left open is closed and what was recorded is still submitted and shown, so the
+    /// textures and buffers are in the states recorded for them and the next frame begins as any other.
+    /// </summary>
+    public void EndFailedFrame()
+    {
+        CommandList commands = GetFrame();
+        commands.EndOpen();
+        EndFrame();
     }
 
     public void Dispose()
@@ -267,6 +299,16 @@ public sealed class GraphicsManager : IDisposable
         {
             Window.Dispose();
         }
+    }
+
+    private CommandList GetFrame()
+    {
+        if (_frame == null)
+        {
+            throw new InvalidOperationException("No frame was begun.");
+        }
+
+        return _frame;
     }
 
     /// <summary>Says once that the window's surface was lost, until a frame has a back buffer again.</summary>

@@ -1,10 +1,10 @@
 using System.Numerics;
 using System.Text;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Rules;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Saves;
-using Xunit;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;
 
@@ -55,7 +55,7 @@ public sealed class NavigationScenesTests
     }
 
     [Fact]
-    public void EntriesThatCannotBeReadAreToldAndLeftOut()
+    public void EntriesThatCannotBeReadAreTold()
     {
         string scene = """
             {
@@ -70,10 +70,10 @@ public sealed class NavigationScenesTests
 
         string told = builder.Told();
         told.Should().Contain("its mover is not an object.");
-        told.Should().Contain("its perceivable's kind is not a declared tag.");
+        told.Should().Contain("its perceivable's kind 'Nobody.Knows' was never declared.");
         told.Should().Contain("A mover's body is kinematic.");
         game.Navigation.Movers.Count.Should().Be(0);
-        game.Navigation.Perception.PerceivableCount.Should().Be(0);
+        game.Navigation.Perception.PerceivableCount.Should().Be(1);
     }
 
     [Fact]
@@ -173,5 +173,37 @@ public sealed class NavigationScenesTests
         seenAfter.Should().Be(0);
         arrived.Should().BeGreaterThan(0);
         game.Transforms.GetWorldPosition(loaded).X.Should().BeApproximately(5, 0.01f);
+    }
+
+    [Fact]
+    public void ASweepOfWrongValuesInTheNavigationRowsThrowsNothingAndTellsEveryValueOfTheWrongKind()
+    {
+        const string sample = """
+            { "mover": { "speed": 2, "runSpeed": 4, "turnSpeed": 180, "groundOffset": 0.9 },
+              "perceiver": { "sightRange": 12, "sightAngle": 360, "hearingRange": 8, "eyeHeight": 0.7, "interval": 0.1 },
+              "perceivable": { "height": 1.5 } }
+            """;
+
+        SweepResult result = Sweep.Run(sample, ReadKeeper, TimeSpan.FromSeconds(10));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadKeeper(SweepCase item)
+    {
+        string parts = item.Json.Substring(1, item.Json.Length - 2);
+        if (parts.Length > 0)
+        {
+            parts = ", " + parts;
+        }
+
+        string scene = "{ \"entities\": [ { \"id\": \"0000000000000003\", \"name\": \"Keeper\", \"transform\": { \"position\": [0, 0.9, 0] }, "
+            + "\"rigidBody\": { \"kind\": \"kinematic\", \"layer\": \"character\", \"shape\": { \"capsule\": [0.3, 1.8] } }" + parts + " } ] }";
+        NavigationScenesTestsBuilder builder = new NavigationScenesTestsBuilder().WithScene("Scenes/Sweep.slscene", scene);
+        using Game game = builder.Build("Scenes/Sweep.slscene");
+        NavigationScenesTestsBuilder.Run(game, 0.1f);
+        return builder.Told().Contains("no part declared", StringComparison.Ordinal) || builder.Told().Contains("Keeper (", StringComparison.Ordinal);
     }
 }

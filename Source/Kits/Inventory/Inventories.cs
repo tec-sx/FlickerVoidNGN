@@ -3,6 +3,8 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Inventory.Items;
+using Straylight.Kits.Inventory.Pickups;
 
 namespace Straylight.Kits.Inventory;
 
@@ -80,16 +82,7 @@ public sealed class Inventories
 
         bool worn = inventory.IsWearing(item);
         int removed = inventory.Remove(item, count);
-        if (removed > 0)
-        {
-            Tell(InventoryEventType.Removed, owner, item, removed);
-        }
-
-        if (worn && !inventory.IsWearing(item))
-        {
-            Tell(InventoryEventType.Unequipped, owner, item, 1);
-        }
-
+        TellRemoved(owner, inventory, item, removed, worn);
         return removed;
     }
 
@@ -113,18 +106,25 @@ public sealed class Inventories
     public int MoveAll(Entity from, Entity to)
     {
         Inventory? source = Owners.Get(from);
-        if (source is null || Owners.Get(to) is null)
+        if (source is null || Owners.Get(to) is null || from == to)
         {
             return 0;
         }
 
         int moved = 0;
-        int at = source.StackCount - 1;
-        while (at >= 0)
+        for (int i = source.StackCount - 1; i >= 0; i--)
         {
-            ItemStack stack = source.Stacks[at];
-            moved += Move(from, to, stack.Item, stack.Count);
-            at = Math.Min(at - 1, source.StackCount - 1);
+            ItemStack stack = source.Stacks[i];
+            int given = Give(to, stack.Item, stack.Count);
+            if (given == 0)
+            {
+                continue;
+            }
+
+            bool worn = source.IsWearing(stack.Item);
+            source.RemoveAt(i, given);
+            TellRemoved(from, source, stack.Item, given, worn);
+            moved += given;
         }
 
         int money = source.Money;
@@ -148,16 +148,16 @@ public sealed class Inventories
         return inventory.Money;
     }
 
-    /// <summary>Adds money (or takes it, below zero, never past none); false when the owner has no inventory or too little.</summary>
+    /// <summary>Adds money (or takes it, below zero, never past none), up to <see cref="Inventory.MostMoney"/>; false when the owner has no inventory or too little.</summary>
     public bool ChangeMoney(Entity owner, int amount)
     {
         Inventory? inventory = Owners.Get(owner);
-        if (inventory is null || inventory.Money + amount < 0)
+        if (inventory is null || (long)inventory.Money + amount < 0)
         {
             return false;
         }
 
-        inventory.Money += amount;
+        inventory.Money = (int)Math.Min((long)inventory.Money + amount, Inventory.MostMoney);
         Tell(InventoryEventType.MoneyChanged, owner, null, amount);
         return true;
     }
@@ -242,6 +242,19 @@ public sealed class Inventories
         return taken;
     }
 
+    private void TellRemoved(Entity owner, Inventory inventory, ItemDefinition item, int count, bool worn)
+    {
+        if (count > 0)
+        {
+            Tell(InventoryEventType.Removed, owner, item, count);
+        }
+
+        if (worn && !inventory.IsWearing(item))
+        {
+            Tell(InventoryEventType.Unequipped, owner, item, 1);
+        }
+    }
+
     private void Tell(InventoryEventType type, Entity owner, ItemDefinition? item, int count)
     {
         InventoryEvent told = new InventoryEvent();
@@ -250,5 +263,6 @@ public sealed class Inventories
         told.Item = item;
         told.Count = count;
         Events.Add(in told);
+        _game.RuleChanges.Move();
     }
 }

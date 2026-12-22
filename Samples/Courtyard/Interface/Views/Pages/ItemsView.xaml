@@ -46,9 +46,9 @@
       </Grid.ColumnDefinitions>
       <StackPanel Grid.Column="0">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-          <TextBlock Style="{StaticResource Label}" Text="{Binding Labels.Weight}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Weight}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <TextBlock Style="{StaticResource Value}" Text="{Binding Weight}" Margin="0,0,34,0" />
-          <TextBlock Style="{StaticResource Label}" Text="{Binding Labels.Money}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Money}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <TextBlock Style="{StaticResource Value}" Text="{Binding Money}" />
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Cells}" Focusable="False"
@@ -69,7 +69,7 @@
       </StackPanel>
 
       <StackPanel Grid.Column="2" VerticalAlignment="Top" Visibility="{Binding Selected, Converter={StaticResource Visible}}">
-        <TextBlock Style="{StaticResource Label}" Text="{Binding Labels.Chosen}" Margin="0,10,0,12" />
+        <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Chosen}" Margin="0,10,0,12" />
         <controls:HudFrame Padding="24,20" Chamfer="14">
           <Grid>
             <Grid.ColumnDefinitions>
@@ -92,18 +92,18 @@
               <TextBlock Text="{Binding SelectedDescription}" Foreground="{StaticResource HudMutedBrush}" Margin="0,6,0,14"
                          Visibility="{Binding SelectedDescription, Converter={StaticResource Visible}}" />
               <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,8" />
-              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Labels.ItemWeight}" Content="{Binding SelectedWeight}" />
-              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Labels.Worth}" Content="{Binding SelectedWorth}"
+              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.ItemWeight}" Content="{Binding SelectedWeight}" />
+              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Worth}" Content="{Binding SelectedWorth}"
                                       Visibility="{Binding SelectedWorth, Converter={StaticResource Visible}}" />
-              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Labels.Does}" Content="{Binding SelectedDoes}"
+              <HeaderedContentControl Style="{StaticResource ItemFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Does}" Content="{Binding SelectedDoes}"
                                       Visibility="{Binding SelectedDoes, Converter={StaticResource Visible}}" />
               <StackPanel Orientation="Horizontal" Margin="0,20,0,0" Spacing="12">
-                <Button Style="{StaticResource Primary}" Content="{Binding UseLabel}" Command="{Binding UseCommand}" MinWidth="180"
+                <Button Style="{StaticResource Primary}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Use}" Command="{Binding UseCommand}" MinWidth="180"
                         Visibility="{Binding CanUse, Converter={StaticResource Visible}}" />
                 <Button Style="{StaticResource Quiet}" Content="{Binding WearLabel}" Command="{Binding ToggleWornCommand}"
                         Visibility="{Binding CanWear, Converter={StaticResource Visible}}" />
                 <!-- Off until the engine can put an item down in the world. -->
-                <Button Style="{StaticResource Quiet}" Content="{Binding Labels.Drop}" MinWidth="120" IsEnabled="False" />
+                <Button Style="{StaticResource Quiet}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Items.Drop}" MinWidth="120" IsEnabled="False" />
               </StackPanel>
             </StackPanel>
           </Grid>

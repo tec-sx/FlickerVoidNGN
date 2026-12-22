@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using AwesomeAssertions;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
@@ -118,5 +116,20 @@ public sealed class SettingRowTests
         english.Should().Be("Vertical sync");
         row.NameText.Should().Be("Synchro verticale");
         row.AboutText.Should().Be("Waits for the screen to draw each frame");
+    }
+
+    [Fact]
+    public void AnAmountWithItsLimitsTurnedRoundOrGivenNoNumberStaysANumber()
+    {
+        using SettingRowTestsBuilder builder = new SettingRowTestsBuilder();
+        ConfigVariable gain = builder.Add(ConfigVariable.CreateNumber("audio.Test", "A gain", 0.5f));
+        SettingRow row = builder.Row(gain);
+        row.Minimum = 1;
+        row.Maximum = 0;
+
+        row.Increase();
+        row.Amount = float.NaN;
+
+        gain.Number.Should().BeApproximately(0.6f, 0.001f);
     }
 }

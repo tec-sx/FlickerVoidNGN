@@ -6,8 +6,7 @@ namespace Straylight.Framework.Gameplay.Animation.Traits;
 
 /// <summary>
 /// What an extension adds to every actor: its own blocks of the actor file (and maybe a kind of actor file of its own), what it finds on the body from them,
-/// shared by every animator of the file on that body, what each animator keeps of it, and its work on the main thread before an
-/// animator is posed. Registered with <see cref="AnimationTypes.RegisterTrait"/>, which gives it the slot files, rigs and
+/// shared by every animator of the file on that body, what each animator keeps of it, and its work before an animator is posed. Registered with <see cref="AnimationTypes.RegisterTrait"/>, which gives it the slot files, rigs and
 /// animators keep its objects in; its nodes read them by that slot.
 /// </summary>
 public abstract class ActorTrait
@@ -49,8 +48,8 @@ public abstract class ActorTrait
     }
 
     /// <summary>
-    /// Works on the main thread for an animator about to be posed this frame, after it took its place, values and targets, when
-    /// a node of its graph needs the trait (<see cref="GraphNode.NeededTrait"/>) and runs at its level of detail and on or off
+    /// Works for an animator about to be posed this frame, after it took its place, values and targets, on a worker beside those of
+    /// other animators, so it only reads the game and writes what the animator keeps of it; when a node of its graph needs the trait (<see cref="GraphNode.NeededTrait"/>) and runs at its level of detail and on or off
     /// screen as it is; given the rig's part and what the animator keeps of it.
     /// </summary>
     public virtual void Prepare(PoseGraphInstance instance, object rig, object? state)

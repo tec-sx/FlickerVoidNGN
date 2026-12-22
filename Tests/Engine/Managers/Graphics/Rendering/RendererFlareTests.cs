@@ -1,10 +1,7 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lens;
 using Straylight.Engine.Managers.Graphics.Scene;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;

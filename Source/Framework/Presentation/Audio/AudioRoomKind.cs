@@ -1,6 +1,8 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -15,14 +17,22 @@ internal sealed class AudioRoomKind : ComponentKind
     public const string Key = "audioRoom";
 
     private readonly RoomTable _rooms;
+    private readonly TriggerTable _triggers;
     private readonly TagRegistry _tags;
+    private readonly Tag _roomKind;
     private readonly Tag _indoors;
 
-    public AudioRoomKind(RoomTable rooms, TagRegistry tags, Tag indoors)
+    public AudioRoomKind(RoomTable rooms, TriggerTable triggers, TagRegistry tags, Tag roomKind, Tag indoors)
         : base(Key, 51)
     {
+        BelongsToWorld = true;
+        SetRange("wet", 0, 1);
+        SetRange("size", 0, 1);
+        SetRange("damping", 0, 1);
         _rooms = rooms;
+        _triggers = triggers;
         _tags = tags;
+        _roomKind = roomKind;
         _indoors = indoors;
     }
 
@@ -30,20 +40,21 @@ internal sealed class AudioRoomKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its audioRoom is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
-            float wet = Math.Clamp(AudioReading.ReadNumber(row, "wet"u8, 0.3f), 0, 1);
-            float size = Math.Clamp(AudioReading.ReadNumber(row, "size"u8, 0.5f), 0, 1);
-            float damping = Math.Clamp(AudioReading.ReadNumber(row, "damping"u8, 0.5f), 0, 1);
-            Tag mix = AudioReading.ReadTag(row, "mix"u8, _tags);
+            float wet = fields.Number("wet"u8, 0.3f);
+            float size = fields.Number("size"u8, 0.5f);
+            float damping = fields.Number("damping"u8, 0.5f);
+            Tag mix = fields.Tag("mix"u8, _tags);
             if (mix.IsNone)
             {
                 mix = _indoors;
+            }
+
+            // Triggers are read before rooms.
+            if (!_triggers.Has(entities[i]) || !_tags.IsA(_triggers.GetKind(entities[i]), _roomKind))
+            {
+                context.Problem(i, "its audioRoom has no trigger of a kind under Room, so it is never heard.");
             }
 
             AudioRoom room = new AudioRoom(wet, size, damping, mix);

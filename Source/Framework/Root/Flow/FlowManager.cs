@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -25,6 +27,7 @@ public sealed class FlowManager
     private readonly RuleTypes _rules;
     private readonly FactDatabase _facts;
     private readonly TagTable _entityTags;
+    private readonly RuleChanges _ruleChanges;
     private readonly EntityManager _entities;
     private readonly EntityNames _names;
     private readonly ResourceManager _resources;
@@ -34,12 +37,14 @@ public sealed class FlowManager
     private FlowRun[] _done = new FlowRun[8];
     private int _doneCount;
     private double _now;
+    private long _seen;
 
     public FlowManager(
         TagRegistry tags,
         RuleTypes rules,
         FactDatabase facts,
         TagTable entityTags,
+        RuleChanges ruleChanges,
         EntityManager entities,
         EntityNames names,
         ResourceManager resources,
@@ -48,6 +53,7 @@ public sealed class FlowManager
         _rules = rules;
         _facts = facts;
         _entityTags = entityTags;
+        _ruleChanges = ruleChanges;
         _entities = entities;
         _names = names;
         _resources = resources;
@@ -90,6 +96,23 @@ public sealed class FlowManager
         return _resources.Load<FlowGraph>(path);
     }
 
+    /// <summary>The graph of a path as <see cref="Load"/>; false, with what is wrong, for a missing or broken file.</summary>
+    public bool TryLoad(string path, [NotNullWhen(true)] out FlowGraph? graph, out string problem)
+    {
+        problem = string.Empty;
+        try
+        {
+            graph = Load(path);
+            return true;
+        }
+        catch (ResourceException exception)
+        {
+            graph = null;
+            problem = exception.Message;
+            return false;
+        }
+    }
+
     /// <summary>A context about whom a run is, over the root's facts and tags.</summary>
     public RuleContext CreateContext(Entity instigator, Entity target)
     {
@@ -105,10 +128,13 @@ public sealed class FlowManager
         return run;
     }
 
-    /// <summary>Ends the run at once: every live node leaves.</summary>
+    /// <summary>
+    /// Ends the run at once: every live node leaves. Asked in the turn of one of its own nodes, as by an effect, its nodes leave once
+    /// that turn is done.
+    /// </summary>
     public void Stop(FlowRun run)
     {
-        run.Stop();
+        run.Finish();
         _running.Remove(run);
     }
 
@@ -122,7 +148,9 @@ public sealed class FlowManager
         }
 
         _doneCount = 0;
-        bool changed = _facts.Changes.Length > 0 || _entityTags.Changes.Length > 0;
+        long number = _ruleChanges.Number;
+        bool changed = number != _seen;
+        _seen = number;
         int count = _running.Count;
         if (_runs.Length < count)
         {
@@ -224,6 +252,15 @@ public sealed class FlowManager
                 {
                     run.Restore(node.Index, seconds, state, _now + wakeIn, fresh);
                 }
+                else if (run is not null)
+                {
+                    _log.Write(LogLevel.Error, path + ": a save stood at the node '" + id + "', which is gone; list the id in \"was\" of the node that took its place.");
+                }
+            }
+
+            if (run is not null && run.LiveCount == 0)
+            {
+                run.IsLost = true;
             }
         }
     }
@@ -232,41 +269,41 @@ public sealed class FlowManager
     {
         for (int i = 0; i < _running.Count; i++)
         {
-            _running[i].Stop();
+            _running[i].Finish();
         }
 
         _running.Clear();
     }
 
-    private FlowNode ReadStart(JsonElement data)
+    private FlowNode ReadStart(FieldReader fields)
     {
         return new StartNode();
     }
 
-    private FlowNode ReadEnd(JsonElement data)
+    private FlowNode ReadEnd(FieldReader fields)
     {
         return new EndNode();
     }
 
-    private FlowNode ReadWaitFor(JsonElement data)
+    private FlowNode ReadWaitFor(FieldReader fields)
     {
         WaitForNode node = new WaitForNode();
-        node.Conditions = ReadConditions(data);
+        node.Conditions = ReadConditions(fields);
         return node;
     }
 
-    private FlowNode ReadBranch(JsonElement data)
+    private FlowNode ReadBranch(FieldReader fields)
     {
         BranchNode node = new BranchNode();
-        node.Conditions = ReadConditions(data);
+        node.Conditions = ReadConditions(fields);
         return node;
     }
 
-    private FlowNode ReadApplyEffects(JsonElement data)
+    private FlowNode ReadApplyEffects(FieldReader fields)
     {
         ApplyEffectsNode node = new ApplyEffectsNode();
         JsonElement effects;
-        if (data.TryGetProperty("effects", out effects))
+        if (fields.TryGet("effects"u8, out effects))
         {
             node.Effects = _rules.ReadEffects(effects);
         }
@@ -274,10 +311,10 @@ public sealed class FlowManager
         return node;
     }
 
-    private ConditionSet ReadConditions(JsonElement data)
+    private ConditionSet ReadConditions(FieldReader fields)
     {
         JsonElement conditions;
-        if (data.TryGetProperty("conditions", out conditions))
+        if (fields.TryGet("conditions"u8, out conditions))
         {
             return _rules.ReadConditions(conditions);
         }

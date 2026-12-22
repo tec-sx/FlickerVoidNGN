@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Texts;
@@ -30,6 +28,39 @@ public sealed class KeyHintsTests : IDisposable
         hints.Get(_builder.Tag("Input.Interact")).Should().Be("E", "an action with no pad binding shows its key");
         hints.Get(_builder.Tag("Input.Move")).Should().Be("Left stick");
         hints.Get(_builder.Game.Tags.Declare("Input.Other")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NamesAKeyAsThePlayersKeyboardPrintsIt()
+    {
+        _builder.Build();
+        KeyHints hints = _builder.Input.Hints;
+        int before = hints.Version;
+
+        _builder.Game.Engine.Input!.Events.NameKey(Key.E, "É");
+
+        hints.Get(_builder.Tag("Input.Interact")).Should().Be("É");
+        hints.Get(InputBinding.OfKey(Key.E)).Should().Be("É");
+        hints.Get(_builder.Tag("Input.Back")).Should().Be("Esc");
+        hints.Version.Should().BeGreaterThan(before);
+    }
+
+    [Theory]
+    [InlineData(GamepadKind.Unknown, "B", "LT", "D-pad up")]
+    [InlineData(GamepadKind.Xbox, "B", "LT", "D-pad up")]
+    [InlineData(GamepadKind.PlayStation, "Circle", "L2", "D-pad up")]
+    [InlineData(GamepadKind.Nintendo, "A", "ZL", "D-pad up")]
+    public void NamesAGamepadsButtonsAsItsMakerPrintsThem(GamepadKind kind, string east, string leftTrigger, string up)
+    {
+        _builder.Build();
+        _builder.Game.Engine.Input!.Events.ConnectGamepad(0, "Pad", kind);
+        _builder.Press(GamepadButton.East);
+        _builder.Frame();
+        KeyHints hints = _builder.Input.Hints;
+
+        hints.Get(_builder.Tag("Input.Back")).Should().Be(east);
+        hints.Get(InputBinding.OfGamepadAxis(GamepadAxis.LeftTrigger, Vector2.UnitX)).Should().Be(leftTrigger);
+        hints.Get(InputBinding.OfGamepadButton(GamepadButton.DPadUp)).Should().Be(up);
     }
 
     [Fact]

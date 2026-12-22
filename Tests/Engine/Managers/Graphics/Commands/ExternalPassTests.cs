@@ -1,10 +1,7 @@
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Tests.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Tests.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Commands;
@@ -120,18 +117,19 @@ public sealed class ExternalPassTests
     }
 
     [Fact]
-    public void CommandsRecordedNowAreSubmittedWithTheNextSubmission()
+    public void AListIsFinishedOnceTheGpuHasRunIt()
     {
         using ExternalPassTestsBuilder builder = new ExternalPassTestsBuilder();
         using ExternalPass pass = builder.Build();
         using CommandList commands = builder.Device.CreateCommandList();
 
         commands.Begin();
-        ulong next = pass.NextSubmission;
+        ulong number = ExternalPass.GetNumber(commands);
+        ulong finishedBefore = pass.FinishedLists;
         builder.Submit(commands);
 
-        commands.SubmissionValue.Should().Be(next);
-        pass.CompletedSubmission.Should().BeGreaterThanOrEqualTo(next);
+        finishedBefore.Should().BeLessThan(number);
+        pass.FinishedLists.Should().BeGreaterThanOrEqualTo(number);
     }
 
     [Fact]

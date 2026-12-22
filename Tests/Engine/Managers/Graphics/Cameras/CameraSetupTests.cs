@@ -1,7 +1,4 @@
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Cameras;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Cameras;

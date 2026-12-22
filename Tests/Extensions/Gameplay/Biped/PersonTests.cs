@@ -1,13 +1,12 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Extensions.Gameplay.Biped.Tests;
 

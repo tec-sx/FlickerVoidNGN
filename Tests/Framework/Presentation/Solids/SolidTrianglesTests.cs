@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Meshes;
 
@@ -162,5 +161,16 @@ public sealed class SolidTrianglesTests
         }
 
         return true;
+    }
+
+    [Fact]
+    public void FillsAFaceThatCrossesItselfInOnePass()
+    {
+        const int Corners = 1024;
+        Solid crossed = SolidTrianglesTestsBuilder.MakeCrossed(Corners);
+
+        _triangles.Write(crossed);
+
+        _triangles.IndexCount.Should().Be((Corners - 2) * 3);
     }
 }

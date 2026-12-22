@@ -4,7 +4,10 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Presentation.Graphics.Looks;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -15,17 +18,15 @@ using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
-
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Viewports;
-
 using EditorCamera = Straylight.Editor.Core.Cameras.EditorCamera;
 
 namespace Straylight.Editor.Game;

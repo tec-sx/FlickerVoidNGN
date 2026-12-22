@@ -1,9 +1,4 @@
-using System;
-using System.IO;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Scene;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Scene;
@@ -84,6 +79,20 @@ public sealed class IrradianceProbesTests
     }
 
     [Fact]
+    public void RefusesLightThatIsNoNumber()
+    {
+        IrradianceProbes probes = new IrradianceProbes(1, 1, 1);
+        using MemoryStream stream = new MemoryStream();
+        probes.Save(stream);
+        byte[] file = stream.ToArray();
+        BitConverter.TryWriteBytes(new Span<byte>(file, 40, 4), float.NaN);
+
+        Action load = () => IrradianceProbes.Load(file);
+
+        load.Should().Throw<InvalidDataException>("one such probe would spread through every bounce of the light");
+    }
+
+    [Fact]
     public void AsksForABakeAgainOfFilesWithoutDistances()
     {
         IrradianceProbes probes = new IrradianceProbes(1, 1, 1);
@@ -137,5 +146,16 @@ public sealed class IrradianceProbesTests
         Vector3 position = volumes.GetProbePosition(row, 0, 0, 0);
 
         position.Should().Be(Vector3.Zero);
+    }
+
+    [Theory]
+    [InlineData(32, 32, 32, true)]
+    [InlineData(33, 32, 32, false)]
+    [InlineData(0, 1, 1, false)]
+    [InlineData(1025, 1, 1, false)]
+    [InlineData(70000, 70000, 1, false)]
+    public void AVolumeHoldsSoManyProbesAndNoMore(int x, int y, int z, bool holds)
+    {
+        IrradianceProbes.Holds(x, y, z).Should().Be(holds);
     }
 }

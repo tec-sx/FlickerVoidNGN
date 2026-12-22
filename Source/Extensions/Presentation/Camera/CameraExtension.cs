@@ -1,10 +1,11 @@
-using System.Text.Json;
+using Straylight.Extensions.Presentation.Camera.Cues;
+using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Flow;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
-using Straylight.Framework.Rules;
+using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Presentation.Camera;
 
@@ -64,6 +65,30 @@ public sealed class CameraExtension : GameModule
         game.Frame.Add(FramePhaseType.Settled, _system);
     }
 
+    /// <summary>The stack of cameras, the live one first.</summary>
+    public override void Tell(Game game, DebugText line)
+    {
+        if (_director is null)
+        {
+            return;
+        }
+
+        for (int depth = 0; depth < _director.Count; depth++)
+        {
+            Entity camera = _director.GetCamera(depth);
+            string name = game.Names.GetName(camera);
+            line.Add("  ").Add(name).End();
+        }
+
+        line.Add("  switches ").Add(_director.Switches);
+        if (_director.IsTransitioning)
+        {
+            line.Add(", in a transition");
+        }
+
+        line.End();
+    }
+
     /// <summary>The director leaves the frame and nothing is left over the picture.</summary>
     public override void Unload(Game game)
     {
@@ -107,25 +132,25 @@ public sealed class CameraExtension : GameModule
             _names = names;
         }
 
-        public SwitchCameraEffect ReadSwitch(JsonElement data)
+        public SwitchCameraEffect ReadSwitch(FieldReader fields)
         {
-            return SwitchCameraEffect.Read(_director, _names, data);
+            return SwitchCameraEffect.Read(_director, _names, fields);
         }
 
-        public FadeScreenEffect ReadFade(JsonElement data)
+        public FadeScreenEffect ReadFade(FieldReader fields)
         {
-            return FadeScreenEffect.Read(_director, data);
+            return FadeScreenEffect.Read(_director, fields);
         }
 
-        public CameraNode ReadSwitchNode(JsonElement data)
+        public CameraNode ReadSwitchNode(FieldReader fields)
         {
-            SwitchCameraEffect effect = SwitchCameraEffect.Read(_director, _names, data);
+            SwitchCameraEffect effect = SwitchCameraEffect.Read(_director, _names, fields);
             return new CameraNode(_director, effect, null);
         }
 
-        public CameraNode ReadFadeNode(JsonElement data)
+        public CameraNode ReadFadeNode(FieldReader fields)
         {
-            FadeScreenEffect effect = FadeScreenEffect.Read(_director, data);
+            FadeScreenEffect effect = FadeScreenEffect.Read(_director, fields);
             return new CameraNode(_director, null, effect);
         }
     }

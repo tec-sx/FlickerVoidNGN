@@ -4,6 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Inventory.Items;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
 
@@ -26,7 +27,7 @@ public sealed class CourtyardHudTests
         actions.Prompt.Offers[0].Name.Should().Be("Ring");
         actions.Prompt.Offers[0].Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         actions.Prompt.Offers[1].IsShown.Should().BeFalse();
-        builder.Kit.Hud!.HubHint.Label.Should().Be("Hub");
+        builder.Kit.Hud!.HubHint.Label.Text.Should().Be("Hub");
     }
 
     [Fact]
@@ -156,7 +157,7 @@ public sealed class CourtyardHudTests
         flow.ShowsNow.Should().BeTrue();
         flow.Place.Should().Be("Town");
         flow.PlaceLine.Should().Be("Streets");
-        flow.Actions[0].Title.Should().Be("Resume");
+        flow.Actions[0].Title.Text.Should().Be("Resume");
         builder.Kit.HubMenu.Path.Should().Be("GAME");
         builder.Tap(Key.R);
         builder.Kit.HubMenu.Path.Should().Be("ITEMS");
@@ -198,5 +199,18 @@ public sealed class CourtyardHudTests
         builder.Kit.OpenHubAt(builder.Hud.MapNode);
         builder.Frame();
         builder.Hud.Map!.Journal!.Entries.Should().ContainSingle().Which.Name.Should().Be("Ring out");
+    }
+
+    [Fact]
+    public void AFrameThatShowsWhatThePlayerFacesAllocatesNothing()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        builder.Build();
+        builder.Run(1);
+
+        long made = Allocations.Least(() => builder.Run(1));
+
+        builder.Hud.Actions.IsPointing.Should().BeTrue();
+        made.Should().Be(0);
     }
 }

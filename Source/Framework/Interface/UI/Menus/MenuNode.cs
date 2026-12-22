@@ -117,7 +117,7 @@ public sealed class MenuNode : INotifyPropertyChanged
         }
     }
 
-    /// <summary>The child it shows; null with no children.</summary>
+    /// <summary>The child it shows; null with no children, or none that is on.</summary>
     public MenuNode? Selected
     {
         get
@@ -135,7 +135,7 @@ public sealed class MenuNode : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Off, it can't be chosen, such as a section with no rules yet; one chosen steps aside to the next.</summary>
+    /// <summary>Off, it can't be chosen, such as a section with no rules yet; one chosen steps aside to the next that is on, or to none until one is.</summary>
     public bool IsEnabled
     {
         get
@@ -152,9 +152,22 @@ public sealed class MenuNode : INotifyPropertyChanged
             _enabled = value;
             SelectCommand.IsEnabled = value;
             PropertyChanged?.Invoke(this, EnabledChanged);
-            if (!value && _parent is not null && _parent._selected == this)
+            if (_parent is null)
+            {
+                return;
+            }
+
+            if (value && _parent._selected is null)
+            {
+                _parent.Choose(this);
+            }
+            else if (!value && _parent._selected == this)
             {
                 _parent.Step(1);
+                if (_parent._selected == this)
+                {
+                    _parent.Choose(null);
+                }
             }
         }
     }
@@ -186,35 +199,10 @@ public sealed class MenuNode : INotifyPropertyChanged
     /// <summary>Chooses a child that can be chosen, showing it in place of the one before while this node shows.</summary>
     public void Select(MenuNode child)
     {
-        if (child._parent != this || !child._enabled)
+        if (child._parent == this && child._enabled)
         {
-            return;
+            Choose(child);
         }
-
-        MenuNode? before = _selected;
-        if (before == child)
-        {
-            return;
-        }
-
-        if (before is not null)
-        {
-            before.Hide();
-            before._isSelected = false;
-            before.PropertyChanged?.Invoke(before, IsSelectedChanged);
-        }
-
-        _selected = child;
-        child._isSelected = true;
-        child.PropertyChanged?.Invoke(child, IsSelectedChanged);
-        if (_shown)
-        {
-            Menu? menu = FindOwner();
-            child.Show(menu!);
-        }
-
-        PropertyChanged?.Invoke(this, SelectedChanged);
-        TellSelectionChanged();
     }
 
     /// <summary>Chooses the child at the place, if there is one.</summary>
@@ -305,6 +293,7 @@ public sealed class MenuNode : INotifyPropertyChanged
             return;
         }
 
+        _shown = false;
         if (_selected is not null)
         {
             _selected.Hide();
@@ -315,7 +304,6 @@ public sealed class MenuNode : INotifyPropertyChanged
             Content.Close();
         }
 
-        _shown = false;
         PropertyChanged?.Invoke(this, ShownChanged);
     }
 
@@ -338,6 +326,38 @@ public sealed class MenuNode : INotifyPropertyChanged
         {
             _children[i].Localize(texts);
         }
+    }
+
+    /// <summary>Shows a child, or none, in place of the one before while this node shows.</summary>
+    private void Choose(MenuNode? child)
+    {
+        MenuNode? before = _selected;
+        if (before == child)
+        {
+            return;
+        }
+
+        if (before is not null)
+        {
+            before.Hide();
+            before._isSelected = false;
+            before.PropertyChanged?.Invoke(before, IsSelectedChanged);
+        }
+
+        _selected = child;
+        if (child is not null)
+        {
+            child._isSelected = true;
+            child.PropertyChanged?.Invoke(child, IsSelectedChanged);
+            if (_shown)
+            {
+                Menu? menu = FindOwner();
+                child.Show(menu!);
+            }
+        }
+
+        PropertyChanged?.Invoke(this, SelectedChanged);
+        TellSelectionChanged();
     }
 
     private Menu? FindOwner()

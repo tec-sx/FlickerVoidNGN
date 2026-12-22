@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
 using Straylight.Framework.Gameplay.Animation;
 
 namespace Straylight.Extensions.Gameplay.Character;

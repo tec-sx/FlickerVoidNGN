@@ -1,14 +1,11 @@
 using System.Numerics;
-
 using Microsoft.Extensions.Logging;
-
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 
@@ -138,6 +135,29 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
+    public unsafe void LimitsTheFramesAsTheSettingsSayAndToFewerWhileTheWindowIsBehind()
+    {
+        GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
+        int unlimited = graphics.MaxFrameRate;
+        _builder.Configuration.Execute("r.MaxFps 30");
+        int set = graphics.MaxFrameRate;
+        _builder.Configuration.Execute("r.MaxFps 200");
+
+        using Silk.NET.SDL.Sdl sdl = Silk.NET.SDL.Sdl.GetApi();
+        Silk.NET.SDL.Event lost = default;
+        lost.Type = (uint)Silk.NET.SDL.EventType.Windowevent;
+        lost.Window.Event = (byte)Silk.NET.SDL.WindowEventID.FocusLost;
+        sdl.PushEvent(&lost);
+        graphics.Window!.PumpEvents();
+
+        unlimited.Should().Be(0);
+        set.Should().Be(30);
+        graphics.MaxFrameRate.Should().Be(GraphicsManager.BackgroundFrameRate);
+        _builder.Configuration.Execute("r.MaxFps 30");
+        graphics.MaxFrameRate.Should().Be(30);
+    }
+
+    [Fact]
     public void ReadsBakedProbesThroughTheResourceManager()
     {
         IrradianceProbes baked = new IrradianceProbes(2, 1, 1);
@@ -254,10 +274,15 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
-    public void WaitsTenSecondsForTheGpuUnlessToldOtherwise()
+    public void WaitsTenSecondsForTheGpuAndTwoMinutesForAProcessorInItsPlace()
     {
         GraphicsManager graphics = _builder.Build();
+        double seconds = 10;
+        if (graphics.Device.AdapterName.Contains("llvmpipe", StringComparison.Ordinal))
+        {
+            seconds = 120;
+        }
 
-        graphics.Device.WaitTimeout.Should().Be(TimeSpan.FromSeconds(10));
+        graphics.Device.WaitTimeout.TotalSeconds.Should().Be(seconds);
     }
 }

@@ -1,4 +1,3 @@
-using System;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -154,6 +153,14 @@ public sealed class DialogueKitTestsBuilder : IDisposable
     public bool Fact(string name)
     {
         return _game!.Facts.GetBool(_game.Tags.Get(name));
+    }
+
+    public bool Check(string condition)
+    {
+        using JsonDocument document = JsonDocument.Parse(condition);
+        Condition read = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Framework.Entities.Entity.None, Framework.Entities.Entity.None);
+        return read.Evaluate(in context);
     }
 
     public void Frame()

@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Clips;

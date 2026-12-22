@@ -12,16 +12,14 @@ public sealed class DebugExtensionTests : IDisposable
     }
 
     [Fact]
-    public void ListsTheFrameAndTheAnimationUnderTheirMenus()
+    public void ListsItsWindowsUnderTheirMenus()
     {
         _builder.Build();
 
         _builder.Extension.Name.Should().Be("Debug");
-        _builder.Page.Windows.Should().HaveCount(2);
-        _builder.Page.Windows[0].Title.Should().Be("Frame");
-        _builder.Page.Windows[0].Menu.Should().Be("Engine");
-        _builder.Page.Windows[1].Title.Should().Be("Animation");
-        _builder.Page.Windows[1].Menu.Should().Be("Framework");
+        Titles("Engine").Should().Equal("Frame", "Memory");
+        Titles("Framework").Should().Equal("World", "Animation", "Interface", "Input");
+        Titles("Game").Should().Equal("Modules");
     }
 
     [Fact]
@@ -67,6 +65,8 @@ public sealed class DebugExtensionTests : IDisposable
     public void WithGraphicsDrawsTheShownPageOverTheMainView()
     {
         _builder.WithGraphics().Shown().Build();
+        Titles("Framework").Should().Equal("World", "Animation", "Picture", "Sound", "Interface", "Input");
+        OpenAll();
 
         _builder.Run(3);
 
@@ -78,6 +78,17 @@ public sealed class DebugExtensionTests : IDisposable
     }
 
     [Fact]
+    public void AShownPageMakesNothingEachFrame()
+    {
+        _builder.WithGraphics().Shown().Build();
+        OpenAll();
+        _builder.Run(60);
+        long made = Allocations.Least(() => _builder.Run(100));
+
+        made.Should().Be(0);
+    }
+
+    [Fact]
     public void WithGraphicsAHiddenPageIsNotBuilt()
     {
         _builder.WithGraphics().Build();
@@ -86,5 +97,38 @@ public sealed class DebugExtensionTests : IDisposable
 
         _builder.Page.HasDrawData.Should().BeFalse();
         _builder.Extension.Pass!.Textures.Should().Be(0);
+    }
+
+    [Fact]
+    public void AShownPageLeavesTheGameItsKeys()
+    {
+        _builder.WithGraphics().Shown().Build();
+
+        _builder.Run(5);
+
+        _builder.Page.HasDrawData.Should().BeTrue();
+        _builder.Game.Input!.KeyboardCaptured.Should().BeFalse("no text field of the page has the focus");
+    }
+
+    private void OpenAll()
+    {
+        for (int i = 0; i < _builder.Page.Windows.Count; i++)
+        {
+            _builder.Page.Windows[i].IsOpen = true;
+        }
+    }
+
+    private List<string> Titles(string menu)
+    {
+        List<string> titles = new List<string>();
+        for (int i = 0; i < _builder.Page.Windows.Count; i++)
+        {
+            if (_builder.Page.Windows[i].Menu == menu)
+            {
+                titles.Add(_builder.Page.Windows[i].Title);
+            }
+        }
+
+        return titles;
     }
 }

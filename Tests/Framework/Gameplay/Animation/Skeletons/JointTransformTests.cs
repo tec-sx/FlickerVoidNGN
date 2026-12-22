@@ -36,4 +36,15 @@ public class JointTransformTests
 
         read.ToMatrix().Should().BeApproximately(transform.ToMatrix(), 1e-4f);
     }
+
+    [Fact]
+    public void AFlattenedJointsInverseHasNumbers()
+    {
+        JointTransform flat = new JointTransform(Quaternion.Identity, Vector3.UnitY, new Vector3(1, 0, 2));
+
+        JointTransform inverse = flat.Inverse();
+
+        inverse.Scale.Should().Be(new Vector3(1, 0, 0.5f));
+        inverse.Translation.Should().Be(Vector3.Zero);
+    }
 }

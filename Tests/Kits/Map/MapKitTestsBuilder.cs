@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -77,7 +76,7 @@ public sealed class MapKitTestsBuilder : IDisposable
     public Game Build()
     {
         string scene = "{ \"entities\": [ " + _more
-            + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, \"mapNavigator\": { } }, "
+            + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, \"player\": { } }, "
             + "{ \"id\": \"" + Inn + "\", \"name\": \"Inn\", \"transform\": { \"position\": [0, 0, -20] }, \"mapMarker\": { \"definition\": \"Marker.Inn\", \"label\": { \"key\": \"Inn.Lantern\", \"text\": \"The Lantern\" } } }, "
             + "{ \"id\": \"" + Well + "\", \"name\": \"Well\", \"transform\": { \"position\": [10, 0, 0] }, \"mapMarker\": { \"definition\": \"Marker.Well\", \"discoveredFact\": \"Found.Well\" } } ] }";
         Files.Add("Start.slscene", scene);
@@ -127,6 +126,14 @@ public sealed class MapKitTestsBuilder : IDisposable
     public void SetFact(string name)
     {
         _game!.Facts.Set(_game.Tags.Get(name), FactValue.From(true));
+    }
+
+    public bool Check(string condition)
+    {
+        using JsonDocument document = JsonDocument.Parse(condition);
+        Condition read = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, Entity.None);
+        return read.Evaluate(in context);
     }
 
     public void Apply(string json)

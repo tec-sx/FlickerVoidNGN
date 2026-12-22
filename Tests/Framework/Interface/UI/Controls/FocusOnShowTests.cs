@@ -1,6 +1,3 @@
-using System;
-using AwesomeAssertions;
-
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
 /// <summary>A part that comes and goes takes the focus to its first control as it shows and gives it back as it hides.</summary>

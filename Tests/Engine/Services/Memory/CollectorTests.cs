@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Straylight.Engine.Services.Memory;
 
 namespace Straylight.Engine.Services.Tests.Memory;
@@ -34,17 +35,22 @@ public class CollectorTests
     }
 
     [Fact]
-    public void SaysWhenThePlayBudgetRunsLow()
+    public void HoldingAgainCollectsAndStartsTheBudgetAnew()
     {
         using MemoryManager memory = _builder.WithPlayBudget(32L * 1024 * 1024).Build();
         memory.HoldCollector();
+        WeakReference dropped = DropGarbage(20 * 1024 * 1024);
 
-        byte[][] garbage = MakeGarbage(26 * 1024 * 1024);
+        bool held = memory.HoldCollector();
+        byte[][] more = MakeGarbage(20 * 1024 * 1024);
         memory.EndFrame();
-
-        garbage.Length.Should().BeGreaterThan(0);
-        memory.IsBudgetLow.Should().BeTrue();
+        bool stillHeld = memory.IsCollectorHeld;
         memory.ReleaseCollector();
+
+        held.Should().BeTrue();
+        dropped.IsAlive.Should().BeFalse("what was let go is collected");
+        more.Length.Should().BeGreaterThan(0);
+        stillHeld.Should().BeTrue("the two together are more than the budget, each alone is not");
     }
 
     [Fact]
@@ -62,6 +68,12 @@ public class CollectorTests
         memory.IsCollectorHeld.Should().BeFalse();
         statistics.CollectionsWhileHeld.Should().BeGreaterThan(0);
         _builder.Output.Count.Should().BeGreaterThan(0);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference DropGarbage(int bytes)
+    {
+        return new WeakReference(MakeGarbage(bytes));
     }
 
     private static byte[][] MakeGarbage(int bytes)

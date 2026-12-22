@@ -1,7 +1,7 @@
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Characters;
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Characters;
 

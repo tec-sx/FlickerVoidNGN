@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Scenes;
 
@@ -14,9 +14,6 @@ namespace Straylight.Framework.Scenes;
 /// </summary>
 internal sealed class SceneBuild
 {
-    /// <summary>How deep templates may sit inside templates; deeper is taken for a template placed in itself.</summary>
-    private const int MaxDepth = 16;
-
     public string Path = string.Empty;
     public int Count;
     public EntityId[] Ids = new EntityId[64];
@@ -35,11 +32,18 @@ internal sealed class SceneBuild
     public readonly List<BuildKind> Kinds = new List<BuildKind>();
     public readonly List<string> Problems = new List<string>();
 
+    /// <summary>The entries <see cref="LeaveOut"/> took out for a carried entity, then the ids of everything it took out.</summary>
+    public readonly List<LeftOutEntry> LeftOut = new List<LeftOutEntry>();
+    public readonly List<EntityId> LeftOutIds = new List<EntityId>();
+
     private readonly SceneManager _owner;
     private readonly Dictionary<string, BuildKind> _kindByName = new Dictionary<string, BuildKind>(StringComparer.Ordinal);
     private readonly Dictionary<EntityId, int> _placeOf = new Dictionary<EntityId, int>();
     private readonly List<KeyValuePair<string, JsonElement>> _rows = new List<KeyValuePair<string, JsonElement>>();
     private readonly BuildKind _transforms;
+
+    /// <summary>The templates being opened, outermost first, so one placed in itself is seen.</summary>
+    private readonly List<string> _open = new List<string>();
     private int[] _depth = new int[64];
     private int[] _order = new int[64];
     private int[] _newPlace = new int[64];
@@ -69,6 +73,8 @@ internal sealed class SceneBuild
         }
 
         Problems.Clear();
+        LeftOut.Clear();
+        LeftOutIds.Clear();
         _placeOf.Clear();
         AddScope(new BuildScope(EntityId.None, EntityId.None));
     }
@@ -89,7 +95,7 @@ internal sealed class SceneBuild
     {
         for (int entry = 0; entry < file.Count; entry++)
         {
-            AddEntry(file, entry, 0, origin, SceneOriginType.Part, 0);
+            AddEntry(file, entry, 0, origin, SceneOriginType.Part);
         }
     }
 
@@ -100,12 +106,14 @@ internal sealed class SceneBuild
     public int AddCopy(EntityTemplate template, EntityId rootId, Entity outerParent, EntityId parentId, in Transform place, SceneOriginType partOrigin)
     {
         int scope = AddScope(new BuildScope(rootId, template.Root));
-        CollectRows(template.File, template.RootEntry, 1);
+        _open.Add(template.Path);
+        CollectRows(template.File, template.RootEntry);
+        _open.RemoveAt(_open.Count - 1);
         string? name = template.File.Names[template.RootEntry];
         int root = AddEntity(rootId, parentId, outerParent, name, SceneOriginType.Spawned, scope, template.Path);
         HasPlace[root] = true;
         Places[root] = place;
-        AddParts(template, scope, partOrigin, 1);
+        AddParts(template, scope, partOrigin);
         return root;
     }
 
@@ -119,8 +127,55 @@ internal sealed class SceneBuild
         Entities[place] = entity;
     }
 
-    /// <summary>Finds every parent and puts parents before their children; false, with the problem, when two entities share an id.</summary>
-    public bool Finish(EntityNames names, out string? problem)
+    /// <summary>Takes out the entries the carried entities stand in for, with everything under them; before <see cref="Finish"/>.</summary>
+    public void LeaveOut(HashSet<EntityId> carried)
+    {
+        Dictionary<EntityId, int> places = new Dictionary<EntityId, int>(Count);
+        bool any = false;
+        for (int place = 0; place < Count; place++)
+        {
+            if (Origins[place] != SceneOriginType.Carried)
+            {
+                places[Ids[place]] = place;
+                any |= carried.Contains(Ids[place]);
+            }
+        }
+
+        if (!any)
+        {
+            return;
+        }
+
+        int kept = 0;
+        for (int place = 0; place < Count; place++)
+        {
+            if (Origins[place] == SceneOriginType.Carried || !IsUnder(place, carried, places))
+            {
+                _order[kept] = place;
+                kept++;
+                continue;
+            }
+
+            LeftOutIds.Add(Ids[place]);
+            if (carried.Contains(Ids[place]))
+            {
+                LeftOutEntry entry = new LeftOutEntry();
+                entry.Id = Ids[place];
+                entry.Parent = ParentIds[place];
+                FieldReader fields = FieldReader.Silent(_transforms.Data[place]);
+                entry.Place = TransformKind.ReadPlace(in fields);
+                LeftOut.Add(entry);
+            }
+        }
+
+        Reorder(kept);
+    }
+
+    /// <summary>
+    /// Finds every parent and puts parents before their children; false, with the problem, when two entities share an id. Given the
+    /// entities that <paramref name="stay"/>, as a travel does, no other loaded one is taken for a parent.
+    /// </summary>
+    public bool Finish(EntityNames names, List<Entity>? stay, out string? problem)
     {
         problem = null;
         for (int place = 0; place < Count; place++)
@@ -155,6 +210,11 @@ internal sealed class SceneBuild
             }
 
             Entity loaded = names.Find(parentId);
+            if (stay is not null && !stay.Contains(loaded))
+            {
+                loaded = Entity.None;
+            }
+
             if (loaded.IsNone)
             {
                 Problems.Add(Label(place) + ": its parent " + parentId.ToString() + " is not loaded; it is placed at the top.");
@@ -171,7 +231,7 @@ internal sealed class SceneBuild
         return true;
     }
 
-    private void AddEntry(SceneFile file, int entry, int scopeIndex, SceneOriginType origin, SceneOriginType partOrigin, int depth)
+    private void AddEntry(SceneFile file, int entry, int scopeIndex, SceneOriginType origin, SceneOriginType partOrigin)
     {
         BuildScope scope = ScopeList[scopeIndex];
         EntityId id = scope.Map(file.Ids[entry]);
@@ -180,10 +240,10 @@ internal sealed class SceneBuild
         EntityTemplate? template = null;
         if (templatePath is not null)
         {
-            template = FindTemplate(templatePath, depth);
+            template = FindTemplate(templatePath);
         }
 
-        CollectRows(file, entry, depth);
+        CollectRows(file, entry);
         string? name = file.Names[entry];
         int entityScope = scopeIndex;
         if (template is not null)
@@ -199,53 +259,58 @@ internal sealed class SceneBuild
         AddEntity(id, parentId, Entity.None, name, origin, entityScope, templatePath);
         if (template is not null)
         {
-            AddParts(template, entityScope, partOrigin, depth + 1);
+            AddParts(template, entityScope, partOrigin);
         }
     }
 
     // A copy's parts: every entry of its template but the root, and the parts of the template its root was placed from, if any.
-    private void AddParts(EntityTemplate template, int scopeIndex, SceneOriginType partOrigin, int depth)
+    private void AddParts(EntityTemplate template, int scopeIndex, SceneOriginType partOrigin)
     {
+        _open.Add(template.Path);
         SceneFile file = template.File;
         for (int entry = 0; entry < file.Count; entry++)
         {
             if (entry != template.RootEntry)
             {
-                AddEntry(file, entry, scopeIndex, partOrigin, partOrigin, depth);
+                AddEntry(file, entry, scopeIndex, partOrigin, partOrigin);
             }
         }
 
         string? inner = file.Templates[template.RootEntry];
-        if (inner is null)
+        EntityTemplate? under = null;
+        if (inner is not null)
         {
-            return;
+            under = FindTemplate(inner);
         }
 
-        EntityTemplate? under = FindTemplate(inner, depth + 1);
         if (under is not null)
         {
             EntityId rootId = ScopeList[scopeIndex].Base;
             int scope = AddScope(new BuildScope(rootId, under.Root));
-            AddParts(under, scope, partOrigin, depth + 1);
+            AddParts(under, scope, partOrigin);
         }
+
+        _open.RemoveAt(_open.Count - 1);
     }
 
     // The entry's rows, laid over the rows of the template it was placed from, into _rows.
-    private void CollectRows(SceneFile file, int entry, int depth)
+    private void CollectRows(SceneFile file, int entry)
     {
         _rows.Clear();
-        CollectInto(file, entry, depth);
+        CollectInto(file, entry);
     }
 
-    private void CollectInto(SceneFile file, int entry, int depth)
+    private void CollectInto(SceneFile file, int entry)
     {
         string? templatePath = file.Templates[entry];
         if (templatePath is not null)
         {
-            EntityTemplate? template = FindTemplate(templatePath, depth);
+            EntityTemplate? template = FindTemplate(templatePath);
             if (template is not null)
             {
-                CollectInto(template.File, template.RootEntry, depth + 1);
+                _open.Add(template.Path);
+                CollectInto(template.File, template.RootEntry);
+                _open.RemoveAt(_open.Count - 1);
             }
         }
 
@@ -278,22 +343,28 @@ internal sealed class SceneBuild
         }
     }
 
-    private EntityTemplate? FindTemplate(string path, int depth)
+    // The template, or null, told once a load, when it can't be read or is placed in itself.
+    private EntityTemplate? FindTemplate(string path)
     {
-        if (depth > MaxDepth)
-        {
-            Problems.Add(path + ": templates sit more than " + MaxDepth + " deep inside each other; is one placed in itself?");
-            return null;
-        }
-
         EntityTemplate? template;
         string? problem;
         if (_owner.TryGetTemplate(path, out template, out problem))
         {
-            return template;
+            int open = _open.IndexOf(template!.Path);
+            if (open < 0)
+            {
+                return template;
+            }
+
+            List<string> chain = _open.GetRange(open, _open.Count - open);
+            problem = path + ": the template is placed in itself, so it is left out there: " + string.Join(" > ", chain) + " > " + path + ".";
         }
 
-        Problems.Add(problem!);
+        if (!Problems.Contains(problem!))
+        {
+            Problems.Add(problem!);
+        }
+
         return null;
     }
 
@@ -402,14 +473,45 @@ internal sealed class SceneBuild
             starts[level] += starts[level - 1];
         }
 
-        int[] order = _order;
-        int[] newPlace = _newPlace;
         for (int place = 0; place < count; place++)
         {
             int at = starts[depth[place]];
             starts[depth[place]] = at + 1;
-            order[at] = place;
-            newPlace[place] = at;
+            _order[at] = place;
+        }
+
+        Reorder(count);
+    }
+
+    // Whether the entry, or one it stands under in the file, is one of the carried.
+    private bool IsUnder(int place, HashSet<EntityId> carried, Dictionary<EntityId, int> places)
+    {
+        int at = place;
+        for (int steps = 0; steps < Count; steps++)
+        {
+            if (carried.Contains(Ids[at]))
+            {
+                return true;
+            }
+
+            if (!places.TryGetValue(ParentIds[at], out at))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    // The places as _order lists them, the first that many; the others go, with their rows.
+    private void Reorder(int count)
+    {
+        int[] order = _order;
+        int[] newPlace = _newPlace;
+        Array.Fill(newPlace, -1, 0, Count);
+        for (int at = 0; at < count; at++)
+        {
+            newPlace[order[at]] = at;
         }
 
         Permute(Ids, order, count);
@@ -434,13 +536,24 @@ internal sealed class SceneBuild
         for (int i = 0; i < Kinds.Count; i++)
         {
             BuildKind kind = Kinds[i];
+            int rows = 0;
             for (int row = 0; row < kind.Count; row++)
             {
-                kind.Places[row] = newPlace[kind.Places[row]];
+                int at = newPlace[kind.Places[row]];
+                if (at >= 0)
+                {
+                    kind.Places[rows] = at;
+                    kind.Data[rows] = kind.Data[row];
+                    rows++;
+                }
             }
 
-            Array.Sort(kind.Places, kind.Data, 0, kind.Count);
+            Array.Clear(kind.Data, rows, kind.Count - rows);
+            kind.Count = rows;
+            Array.Sort(kind.Places, kind.Data, 0, rows);
         }
+
+        Count = count;
     }
 
     private int DepthOf(int start)

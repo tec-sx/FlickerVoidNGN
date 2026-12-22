@@ -279,7 +279,8 @@ public sealed class ActorRig
             List<RigProxy> collides = new List<RigProxy>();
             foreach (string proxy in chain.Collides)
             {
-                if (proxies.TryGetValue(proxy, out RigProxy? found))
+                RigProxy? found;
+                if (proxies.TryGetValue(proxy, out found))
                 {
                     collides.Add(found);
                 }

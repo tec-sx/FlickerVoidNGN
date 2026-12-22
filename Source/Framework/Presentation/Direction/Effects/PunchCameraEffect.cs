@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Direction.Effects;
@@ -47,11 +47,11 @@ public sealed class PunchCameraEffect : Effect
         _direction.Cameras.Punch(camera, Amount);
     }
 
-    internal static PunchCameraEffect Read(DirectionManager? direction, JsonElement data)
+    internal static PunchCameraEffect Read(DirectionManager? direction, FieldReader fields)
     {
         PunchCameraEffect effect = new PunchCameraEffect(direction);
-        effect.Amount = DirectionReading.ReadNumber(data, "amount"u8, float.NaN);
-        effect.Camera = DirectionReading.ReadId(data, "camera"u8);
+        effect.Amount = fields.Number("amount"u8, float.NaN);
+        effect.Camera = fields.Id("camera"u8);
         return effect;
     }
 }

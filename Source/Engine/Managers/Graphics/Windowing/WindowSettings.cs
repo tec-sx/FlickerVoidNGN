@@ -51,7 +51,8 @@ public sealed class WindowSettings
     private void OnChanged(ConfigVariable variable)
     {
         _mode = (WindowMode)Mode.Integer;
-        if (WindowSize.TryParse(Size.Text, out WindowSize size))
+        WindowSize size;
+        if (WindowSize.TryParse(Size.Text, out size))
         {
             _size = size;
         }

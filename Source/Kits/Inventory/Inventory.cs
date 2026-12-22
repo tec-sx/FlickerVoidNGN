@@ -1,5 +1,6 @@
 using System;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 
@@ -9,6 +10,11 @@ namespace Straylight.Kits.Inventory;
 /// </summary>
 public sealed class Inventory
 {
+    /// <summary>The most of an item one row or rule names.</summary>
+    public const int MostCount = 100000;
+
+    public const int MostMoney = 1000000000;
+
     public int Capacity;
     public float MaxWeight;
     public int Money;
@@ -78,7 +84,7 @@ public sealed class Inventory
         return total;
     }
 
-    /// <summary>Puts in as many of the item as the limits take, topping up its stacks first; returns how many went in.</summary>
+    /// <summary>Puts in as many of the item as the limits take, topping up its last stack first; returns how many went in.</summary>
     public int Add(ItemDefinition item, int count)
     {
         int left = count;
@@ -90,7 +96,9 @@ public sealed class Inventory
         }
 
         int wanted = left;
-        for (int i = 0; i < _count && left > 0; i++)
+
+        // Only its last stack has room, as items are taken from the last one first.
+        for (int i = _count - 1; i >= 0; i--)
         {
             if (_stacks[i].Item != item)
             {
@@ -100,11 +108,12 @@ public sealed class Inventory
             int space = left;
             if (item.MaxStack > 0)
             {
-                space = Math.Min(left, item.MaxStack - _stacks[i].Count);
+                space = Math.Clamp(item.MaxStack - _stacks[i].Count, 0, left);
             }
 
             _stacks[i].Count += space;
             left -= space;
+            break;
         }
 
         while (left > 0)
@@ -145,20 +154,30 @@ public sealed class Inventory
             }
 
             int take = Math.Min(left, _stacks[i].Count);
-            _stacks[i].Count -= take;
+            RemoveAt(i, take);
             left -= take;
-            if (_stacks[i].Count == 0)
-            {
-                RemoveStack(i);
-            }
-        }
-
-        if (Count(item) == 0)
-        {
-            Unequip(item);
         }
 
         return count - left;
+    }
+
+    /// <summary>Takes so many out of one stack; an item worn is taken off as its last one goes.</summary>
+    internal void RemoveAt(int at, int count)
+    {
+        ItemDefinition item = _stacks[at].Item;
+        _stacks[at].Count -= count;
+        if (_stacks[at].Count > 0)
+        {
+            return;
+        }
+
+        Array.Copy(_stacks, at + 1, _stacks, at, _count - at - 1);
+        _count--;
+        _stacks[_count] = default;
+        if (IsWearing(item) && Count(item) == 0)
+        {
+            Unequip(item);
+        }
     }
 
     public void Clear()
@@ -168,13 +187,6 @@ public sealed class Inventory
         Array.Clear(_worn, 0, _wornCount);
         _wornCount = 0;
         Money = 0;
-    }
-
-    private void RemoveStack(int at)
-    {
-        Array.Copy(_stacks, at + 1, _stacks, at, _count - at - 1);
-        _count--;
-        _stacks[_count] = default;
     }
 
     public int WornCount

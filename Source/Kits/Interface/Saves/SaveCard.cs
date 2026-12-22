@@ -1,12 +1,14 @@
 using System.ComponentModel;
+using Noesis;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Saves;
 
 namespace Straylight.Kits.Interface.Saves;
 
 /// <summary>
-/// A card of the SAVES page, kept and filled in place: a save's chip (its slot or kind), when it was written, what it is about and
-/// where, and its time played, or a slot nothing is saved in yet. Checking it, as its radio button does, chooses it; Take loads or
+/// A card of the SAVES page, kept and filled in place: a save's picture, its chip (its slot or kind), when it was written, where and
+/// what it is about, and its time played, or a slot nothing is saved in yet. Checking it, as its radio button does, chooses it; Take loads or
 /// saves, as the page's button does.
 /// </summary>
 public sealed class SaveCard : Model
@@ -17,14 +19,11 @@ public sealed class SaveCard : Model
     private readonly SavesContent _page;
     private bool _chosen;
 
-    public SaveCard(SavesContent page, string playedLabel)
+    public SaveCard(SavesContent page)
     {
         _page = page;
-        PlayedLabel = playedLabel;
         TakeCommand = new UICommand(Take);
     }
-
-    public string PlayedLabel { get; }
 
     public UICommand TakeCommand { get; }
 
@@ -47,6 +46,9 @@ public sealed class SaveCard : Model
 
     public string Played { get; private set; } = string.Empty;
 
+    /// <summary>What the player saw as it was written; null when the save has no picture.</summary>
+    public ImageSource? Picture { get; private set; }
+
     /// <summary>Whether it is the card chosen; checking it, as its radio button does, chooses it.</summary>
     public bool IsChosen
     {
@@ -63,7 +65,7 @@ public sealed class SaveCard : Model
         }
     }
 
-    public void Fill(string slot, SaveInfo save, bool empty, string chip, string when, string title, string line, string played)
+    public void Fill(string slot, SaveInfo save, bool empty, string chip, string when, string title, string line, string played, SmallPicture? picture)
     {
         Slot = slot;
         Save = save;
@@ -73,6 +75,12 @@ public sealed class SaveCard : Model
         Title = title;
         Line = line;
         Played = played;
+        Picture = null;
+        if (picture is not null)
+        {
+            Picture = BitmapSource.Create(picture.Width, picture.Height, 96, 96, picture.Pixels, picture.Width * 3, BitmapSource.Format.RGB8);
+        }
+
         IsShown = true;
         Notify(AllChanged);
     }

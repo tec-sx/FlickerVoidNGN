@@ -15,14 +15,6 @@ public sealed class LocalizedTextJsonConverter : JsonConverter<LocalizedText>
 
     public override void Write(Utf8JsonWriter writer, LocalizedText value, JsonSerializerOptions options)
     {
-        writer.WriteStartObject();
-        writer.WriteString("key", value.Key);
-        writer.WriteString("text", value.Text);
-        if (value.Note != null)
-        {
-            writer.WriteString("note", value.Note);
-        }
-
-        writer.WriteEndObject();
+        value.Write(writer);
     }
 }

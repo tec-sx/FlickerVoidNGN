@@ -6,7 +6,7 @@ using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
@@ -49,19 +49,18 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
     public AnimationManagerTestsBuilder()
     {
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
-        Facts = new FactDatabase(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
+        Facts = new FactDatabase(Tags, new RuleChanges());
         Rules = new RuleTypes(Tags);
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         Tasks = new BehaviourTaskTypes();
         LogOptions logOptions = new LogOptions();
         logOptions.Outputs = new ILogOutput[] { Output };
         Log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, Log.Category("Memory"));
         ResourceOptions resourceOptions = new ResourceOptions();
         resourceOptions.Sources = new IFileSource[] { Files };

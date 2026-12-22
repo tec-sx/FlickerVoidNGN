@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Globalization;
 using Noesis;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Converters;
 
@@ -53,6 +54,11 @@ public sealed class VisibleConverter : IValueConverter
         if (value is float)
         {
             return (float)value != 0;
+        }
+
+        if (value is LocalizedText)
+        {
+            return !((LocalizedText)value).IsEmpty;
         }
 
         string? text = value as string;

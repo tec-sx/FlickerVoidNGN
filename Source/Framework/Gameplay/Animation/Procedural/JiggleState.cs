@@ -10,7 +10,8 @@ internal sealed class JiggleState
 
     public JiggleChainState Get(RigJiggle chain, ModelPose model)
     {
-        if (_chains.TryGetValue(chain, out JiggleChainState? state))
+        JiggleChainState? state;
+        if (_chains.TryGetValue(chain, out state))
         {
             return state;
         }

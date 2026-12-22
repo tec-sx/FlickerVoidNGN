@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
@@ -107,10 +108,14 @@ public sealed class FollowTable
         _descriptions[row].Target = target;
     }
 
+    /// <summary>Follows from another offset; one that is not a number changes nothing.</summary>
     public void SetOffset(Entity entity, Vector3 offset)
     {
         int row = GetRowOf(entity);
-        _descriptions[row].Offset = offset;
+        if (Finite.Is(offset))
+        {
+            _descriptions[row].Offset = offset;
+        }
     }
 
     /// <summary>Puts the follower on its place at the next frame, as after a travel or a cut.</summary>

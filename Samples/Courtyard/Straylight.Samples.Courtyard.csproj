@@ -20,7 +20,7 @@
     <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <FlickerVoidContent Include="Content" />
+    <StraylightContent Include="Content" />
     <EmbeddedResource Include="Interface/Views/**" LogicalName="Views/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Interface/Fonts/**" Exclude="Interface/Fonts/*.txt" LogicalName="Fonts/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The views bind to the sample's view models by reflection: NativeAOT keeps the sample's own types whole. -->

@@ -1,4 +1,3 @@
-using System;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,7 @@ namespace Straylight.Kits.Story.Tests;
 /// A playing game with no presentation and the Story kit, its quests <c>.slquest</c> files in memory: the dry well (starts as
 /// <c>Heard.Well</c> becomes true; ask about it, done by <c>Asked.Well</c>; look down it, done by an effect; an optional rope; sets
 /// <c>Well.Done</c> as it is completed) and the inn (started by an effect, failed as <c>Inn.Closed</c> becomes true, its one
-/// objective done by <c>Inn.Paid</c>). Disposing it fails the test on any warning or error logged.
+/// objective done by <c>Inn.Paid</c>) and the oath (its one objective done by a tag the player carries). Disposing it fails the test on any warning or error logged.
 /// </summary>
 public sealed class StoryKitTestsBuilder : IDisposable
 {
@@ -21,7 +20,7 @@ public sealed class StoryKitTestsBuilder : IDisposable
 
     public const string Tags = """
         { "tags": [ "Quest.Well", "Quest.Well.Ask", "Quest.Well.Look", "Quest.Well.Rope", "Quest.Inn", "Quest.Inn.Pay", "Heard.Well",
-          "Asked.Well", "Well.Done", "Inn.Closed", "Inn.Paid" ] }
+          "Asked.Well", "Well.Done", "Inn.Closed", "Inn.Paid", "Quest.Oath", "Quest.Oath.Swear", "Status.Sworn", "Pause.Page" ] }
         """;
 
     public const string Well = """
@@ -45,12 +44,20 @@ public sealed class StoryKitTestsBuilder : IDisposable
         }
         """;
 
+    public const string Oath = """
+        {
+          "id": "Quest.Oath", "name": { "key": "Quest.Oath.Name", "text": "An oath" },
+          "objectives": [ { "id": "Quest.Oath.Swear", "text": { "key": "Quest.Oath.Swear", "text": "Swear it" }, "doneWhen": [ { "type": "hasTag", "tag": "Status.Sworn", "on": "instigator" } ] } ]
+        }
+        """;
+
     private Game? _game;
 
     public StoryKitTestsBuilder()
     {
         Files.Add("Data/Well.slquest", Well);
         Files.Add("Data/Inn.slquest", Inn);
+        Files.Add("Data/Oath.slquest", Oath);
     }
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
@@ -138,14 +145,9 @@ public sealed class StoryKitTestsBuilder : IDisposable
         Frame();
     }
 
-    public void Dispose()
+    public string Warnings()
     {
-        if (_game is null)
-        {
-            return;
-        }
-
-        _game.Engine.Log.Flush();
+        _game!.Engine.Log.Flush();
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < Output.Count; i++)
         {
@@ -156,10 +158,21 @@ public sealed class StoryKitTestsBuilder : IDisposable
             }
         }
 
-        _game.Dispose();
-        if (text.Length > 0)
+        return text.ToString();
+    }
+
+    public void Dispose()
+    {
+        if (_game is null)
         {
-            Assert.Fail("Something was logged: " + text.ToString());
+            return;
+        }
+
+        string warnings = Warnings();
+        _game.Dispose();
+        if (warnings.Length > 0)
+        {
+            Assert.Fail("Something was logged: " + warnings);
         }
     }
 }

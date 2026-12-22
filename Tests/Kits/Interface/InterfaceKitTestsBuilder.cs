@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -8,7 +7,6 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
-using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
@@ -158,6 +156,30 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         T? shown = content as T;
         shown.Should().NotBeNull("the hub shows a " + typeof(T).Name);
         return shown!;
+    }
+
+    /// <summary>The texts drawn in the view, one a line.</summary>
+    public static string Drawn(Noesis.Visual visual)
+    {
+        StringBuilder drawn = new StringBuilder();
+        AddDrawn(visual, drawn);
+        return drawn.ToString();
+    }
+
+    private static void AddDrawn(Noesis.Visual visual, StringBuilder drawn)
+    {
+        Noesis.TextBlock? text = visual as Noesis.TextBlock;
+        if (text is not null)
+        {
+            drawn.Append(text.Text);
+            drawn.Append('\n');
+        }
+
+        int count = Noesis.VisualTreeHelper.GetChildrenCount(visual);
+        for (int i = 0; i < count; i++)
+        {
+            AddDrawn((Noesis.Visual)Noesis.VisualTreeHelper.GetChild(visual, i), drawn);
+        }
     }
 
     public void Frame()

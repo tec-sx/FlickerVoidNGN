@@ -5,12 +5,15 @@ using Straylight.Engine.Managers.Input;
 namespace Straylight.Framework.Interface.Input;
 
 /// <summary>
-/// What drives an action, in twelve bytes: a key, a mouse button or a gamepad's button adds <see cref="Value"/> while it is down, so
-/// W, A, S and D make a move; the mouse's movement, its wheel, an axis and a stick add what they moved or stand at, scaled by it.
+/// What drives an action, in sixteen bytes: a key, a mouse button or a gamepad's button adds <see cref="Value"/> while it is down, so
+/// W, A, S and D make a move; an axis and a stick add where they stand, scaled by it, and the mouse and its wheel what they moved.
 /// The value of a key or button is also its way, which the player's bindings name to change it.
 /// </summary>
 public readonly struct InputBinding : IEquatable<InputBinding>
 {
+    /// <summary>How far an axis or a stick goes before it counts as down, unless its binding says: half its way.</summary>
+    public const float HalfTravel = 0.5f;
+
     public static readonly InputBinding None;
 
     public readonly BindingKindType Kind;
@@ -19,11 +22,20 @@ public readonly struct InputBinding : IEquatable<InputBinding>
     public readonly byte Code;
     public readonly Vector2 Value;
 
+    /// <summary>How far an axis or a stick goes, from 0 to 1, before it counts as down.</summary>
+    public readonly float Travel;
+
     public InputBinding(BindingKindType kind, int code, Vector2 value)
+        : this(kind, code, value, HalfTravel)
+    {
+    }
+
+    public InputBinding(BindingKindType kind, int code, Vector2 value, float travel)
     {
         Kind = kind;
         Code = (byte)code;
         Value = value;
+        Travel = travel;
     }
 
     public bool IsNone
@@ -48,7 +60,7 @@ public readonly struct InputBinding : IEquatable<InputBinding>
         }
     }
 
-    /// <summary>A key or a button, or an axis past half its travel: what can be pressed, bound by the player and clash with another.</summary>
+    /// <summary>A key or a button, or an axis past its travel: what can be pressed, bound by the player and clash with another.</summary>
     public bool IsPressable
     {
         get
@@ -99,13 +111,13 @@ public readonly struct InputBinding : IEquatable<InputBinding>
         return new InputBinding(BindingKindType.GamepadButton, (int)button, value);
     }
 
-    /// <summary>An axis times the value; down past half its travel the positive way, as a trigger pulled.</summary>
+    /// <summary>An axis times the value; down past its travel the positive way, as a trigger pulled.</summary>
     public static InputBinding OfGamepadAxis(GamepadAxis axis, Vector2 value)
     {
         return new InputBinding(BindingKindType.GamepadAxis, (int)axis, value);
     }
 
-    /// <summary>A stick as a way across and up (pushed away reads up, as W does), times the scale; down past half its travel.</summary>
+    /// <summary>A stick as a way across and up (pushed away reads up, as W does), times the scale; down past its travel.</summary>
     public static InputBinding OfGamepadStick(GamepadStickType stick, Vector2 scale)
     {
         return new InputBinding(BindingKindType.GamepadStick, (int)stick, scale);
@@ -130,12 +142,12 @@ public readonly struct InputBinding : IEquatable<InputBinding>
 
     public bool Equals(InputBinding other)
     {
-        return Kind == other.Kind && Code == other.Code && Value == other.Value;
+        return Kind == other.Kind && Code == other.Code && Value == other.Value && Travel == other.Travel;
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is InputBinding other && Equals(other);
+        return obj is InputBinding && Equals((InputBinding)obj);
     }
 
     public override int GetHashCode()

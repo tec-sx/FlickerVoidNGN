@@ -1,4 +1,4 @@
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Rules;
@@ -69,5 +69,22 @@ public class RandomStreamsTests
         }
 
         return rolls;
+    }
+
+    [Fact]
+    public void AStreamHeldWhileOthersAreAddedStillMovesOn()
+    {
+        TagRegistry tags = new TagRegistry();
+        Tag loot = tags.Declare("Random.Loot");
+        RandomStreams streams = new RandomStreams(tags, 42);
+        ref SeededRandom held = ref streams.Get(loot);
+        for (int i = 0; i < 40; i++)
+        {
+            streams.Get(tags.Declare("Random.Other" + i));
+        }
+
+        held.NextUInt64();
+
+        streams.Get(loot).State.Should().Be(held.State);
     }
 }

@@ -2,18 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
-
 using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Vulkan;
-
-using Viewport = Straylight.Engine.Managers.Graphics.Commands.Viewport;
 
 namespace Straylight.Engine.Managers.Graphics.Commands;
 
@@ -38,8 +34,14 @@ public sealed unsafe class CommandList : IDisposable
     /// <summary>The device timeline value its last submission signals; 0 before the first.</summary>
     internal ulong SubmissionValue;
 
+    /// <summary>Its number among the lists begun, given by <see cref="Begin"/>; 0 before the first.</summary>
+    internal ulong Number;
+
     /// <summary>How many times it was begun, so a reader of <see cref="Timings"/> can tell which recording they are of: the one before.</summary>
     internal int Recordings;
+
+    /// <summary>The bytes of scratch memory structures are built in at once; one that needs more is built alone.</summary>
+    internal ulong ScratchLimit = 16UL << 20;
 
     private readonly GraphicsDevice _device;
     private readonly Vk _vk;
@@ -66,6 +68,7 @@ public sealed unsafe class CommandList : IDisposable
     private readonly bool _timed;
     private int _timerCount;
     private int _openTimerCount;
+    private bool _drawing;
     private int _timingCount;
     private ulong _readSubmission;
     private bool _disposed;
@@ -93,7 +96,8 @@ public sealed unsafe class CommandList : IDisposable
                 QueryType = QueryType.Timestamp,
                 QueryCount = (uint)_timestamps.Length,
             };
-            VulkanResult.Check(_vk.CreateQueryPool(device.Handle, &queryInfo, null, out QueryPool queries));
+            QueryPool queries;
+            VulkanResult.Check(_vk.CreateQueryPool(device.Handle, &queryInfo, null, out queries));
             _queries = queries;
         }
 
@@ -103,7 +107,8 @@ public sealed unsafe class CommandList : IDisposable
             Flags = CommandPoolCreateFlags.TransientBit,
             QueueFamilyIndex = device.QueueFamily,
         };
-        VulkanResult.Check(_vk.CreateCommandPool(device.Handle, &poolInfo, null, out CommandPool pool));
+        CommandPool pool;
+        VulkanResult.Check(_vk.CreateCommandPool(device.Handle, &poolInfo, null, out pool));
         _pool = pool;
 
         CommandBufferAllocateInfo allocateInfo = new CommandBufferAllocateInfo
@@ -113,7 +118,8 @@ public sealed unsafe class CommandList : IDisposable
             Level = CommandBufferLevel.Primary,
             CommandBufferCount = 1,
         };
-        VulkanResult.Check(_vk.AllocateCommandBuffers(device.Handle, &allocateInfo, out CommandBuffer buffer));
+        CommandBuffer buffer;
+        VulkanResult.Check(_vk.AllocateCommandBuffers(device.Handle, &allocateInfo, out buffer));
         Handle = buffer;
     }
 
@@ -135,6 +141,8 @@ public sealed unsafe class CommandList : IDisposable
     public void Begin()
     {
         _device.WaitFor(SubmissionValue);
+        _device.Lists.Drop(Number);
+        Number = _device.Lists.Begin();
         ReadTimings();
         Recordings++;
         ReleaseReplacedScratch();
@@ -145,6 +153,7 @@ public sealed unsafe class CommandList : IDisposable
             Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
         };
         VulkanResult.Check(_vk.BeginCommandBuffer(Handle, &info));
+        _drawing = false;
         _device.Bindless.Bind(Handle, PipelineBindPoint.Graphics);
         _device.Bindless.Bind(Handle, PipelineBindPoint.Compute);
         if (_timed)
@@ -161,6 +170,20 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         VulkanResult.Check(_vk.EndCommandBuffer(Handle));
+    }
+
+    /// <summary>Ends the drawing and the timers a recording that threw left open, so the list can still be ended.</summary>
+    internal void EndOpen()
+    {
+        if (_drawing)
+        {
+            EndRendering();
+        }
+
+        while (_openTimerCount > 0)
+        {
+            EndTimer();
+        }
     }
 
     /// <summary>Starts timing what is recorded until the matching <see cref="EndTimer"/>; timers nest, and those past the capacity time nothing.</summary>
@@ -257,6 +280,31 @@ public sealed unsafe class CommandList : IDisposable
         buffer.State = state;
     }
 
+    /// <summary>
+    /// One wait for every buffer at once, for a pass with many of its own: what was done with any of them as <paramref name="before"/>
+    /// is over before any is used as <paramref name="after"/>. The buffers' own states stay as they were.
+    /// </summary>
+    public void Barrier(ResourceState before, ResourceState after)
+    {
+        VulkanResourceStates from = VulkanResourceStates.For(before);
+        VulkanResourceStates to = VulkanResourceStates.For(after);
+        MemoryBarrier2 barrier = new MemoryBarrier2
+        {
+            SType = StructureType.MemoryBarrier2,
+            SrcStageMask = from.Stages,
+            SrcAccessMask = from.Access,
+            DstStageMask = to.Stages,
+            DstAccessMask = to.Access,
+        };
+        DependencyInfo dependency = new DependencyInfo
+        {
+            SType = StructureType.DependencyInfo,
+            MemoryBarrierCount = 1,
+            PMemoryBarriers = &barrier,
+        };
+        _vk.CmdPipelineBarrier2(Handle, &dependency);
+    }
+
     public void CopyBuffer(GpuBuffer source, long sourceOffset, GpuBuffer destination, long destinationOffset, long size)
     {
         BufferCopy region = new BufferCopy((ulong)sourceOffset, (ulong)destinationOffset, (ulong)size);
@@ -337,6 +385,7 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         _vk.CmdBeginRendering(Handle, &info);
+        _drawing = true;
     }
 
     /// <summary>Starts drawing into the color targets, all one size, with no depth.</summary>
@@ -346,10 +395,12 @@ public sealed unsafe class CommandList : IDisposable
         Extent2D extent = WriteColorAttachments(colorTargets, colors);
         RenderingInfo info = CreateRenderingInfo(extent, colorTargets.Length, colors);
         _vk.CmdBeginRendering(Handle, &info);
+        _drawing = true;
     }
 
     public void EndRendering()
     {
+        _drawing = false;
         _vk.CmdEndRendering(Handle);
     }
 
@@ -446,12 +497,15 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdDrawIndexed(Handle, (uint)indexCount, (uint)instanceCount, (uint)firstIndex, vertexOffset, (uint)firstInstance);
     }
 
-    public void DrawIndexedIndirect(GpuBuffer arguments, long offset = 0)
+    /// <summary>Draws as many rows of arguments as follow one another from the offset on.</summary>
+    public void DrawIndexedIndirect(GpuBuffer arguments, long offset = 0, int count = 1)
     {
-        _vk.CmdDrawIndexedIndirect(Handle, arguments.Handle, (ulong)offset, 1, 20);
+        _vk.CmdDrawIndexedIndirect(Handle, arguments.Handle, (ulong)offset, (uint)count, 20);
     }
 
-    /// <summary>Builds or refits the meshes' structures in one batch, sharing this list's scratch memory.</summary>
+    /// <summary>
+    /// Builds or refits the meshes' structures, as many at once as <see cref="ScratchLimit"/> bytes of this list's scratch memory hold.
+    /// </summary>
     public void BuildBottomLevels(ReadOnlySpan<BottomLevelBuild> builds)
     {
         if (builds.IsEmpty)
@@ -459,11 +513,10 @@ public sealed unsafe class CommandList : IDisposable
             return;
         }
 
-        KhrAccelerationStructure extension = _device.RequireAccelerationStructures();
-        int count = builds.Length;
-        EnsureBuildCapacity(count);
+        EnsureBuildCapacity(builds.Length);
+        int first = 0;
         ulong scratchSize = 0;
-        for (int index = 0; index < count; index++)
+        for (int index = 0; index < builds.Length; index++)
         {
             ref readonly BottomLevelBuild build = ref builds[index];
             CheckBottomLevel(build);
@@ -474,10 +527,24 @@ public sealed unsafe class CommandList : IDisposable
             }
 
             ulong offset = AlignScratch(scratchSize);
-            _buildScratchOffsets[index] = offset;
+            if (index > first && offset + needed > ScratchLimit)
+            {
+                BuildTogether(builds.Slice(first, index - first), scratchSize);
+                first = index;
+                offset = 0;
+            }
+
+            _buildScratchOffsets[index - first] = offset;
             scratchSize = offset + needed;
         }
 
+        BuildTogether(builds.Slice(first), scratchSize);
+    }
+
+    private void BuildTogether(ReadOnlySpan<BottomLevelBuild> builds, ulong scratchSize)
+    {
+        KhrAccelerationStructure extension = _device.RequireAccelerationStructures();
+        int count = builds.Length;
         ulong scratch = EnsureScratch(scratchSize);
         AccelerationStructureBuildRangeInfoKHR** rangePointers = stackalloc AccelerationStructureBuildRangeInfoKHR*[count];
         fixed (AccelerationStructureGeometryKHR* geometries = _buildGeometries)
@@ -489,7 +556,7 @@ public sealed unsafe class CommandList : IDisposable
                 ref readonly BottomLevelBuild build = ref builds[index];
                 GpuAccelerationStructure structure = build.Structure;
                 BottomLevelGeometry geometry = build.Geometry;
-                geometries[index] = GpuAccelerationStructure.DescribeTriangles(geometry.Vertices.DeviceAddress, geometry.VertexCount, geometry.VertexStride, geometry.Indices.DeviceAddress);
+                geometries[index] = GpuAccelerationStructure.DescribeTriangles(geometry.Vertices.DeviceAddress + (ulong)geometry.FirstVertexByte, geometry.VertexCount, geometry.VertexStride, geometry.Indices.DeviceAddress);
                 AccelerationStructureKHR source = default;
                 if (build.Refit)
                 {
@@ -521,6 +588,24 @@ public sealed unsafe class CommandList : IDisposable
         {
             builds[index].Structure.Built = true;
         }
+    }
+
+    /// <summary>Copies a built structure into one of the least size it needs; <see cref="FinishCopies"/> comes after the last.</summary>
+    internal void CopyCompacted(GpuAccelerationStructure whole, GpuAccelerationStructure compact)
+    {
+        CopyAccelerationStructureInfoKHR info = new CopyAccelerationStructureInfoKHR();
+        info.SType = StructureType.CopyAccelerationStructureInfoKhr;
+        info.Src = whole.Handle;
+        info.Dst = compact.Handle;
+        info.Mode = CopyAccelerationStructureModeKHR.CompactKhr;
+        _device.RequireAccelerationStructures().CmdCopyAccelerationStructure(Handle, &info);
+        compact.Built = true;
+    }
+
+    /// <summary>Later builds and rays read the structures copied before.</summary>
+    internal void FinishCopies()
+    {
+        MakeBuildsReadable();
     }
 
     public void BuildTopLevel(GpuAccelerationStructure structure, GpuBuffer instances, int instanceCount)
@@ -605,6 +690,7 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         _disposed = true;
+        _device.Lists.Drop(Number);
         ReleaseReplacedScratch();
         if (_scratch != null)
         {
@@ -690,6 +776,12 @@ public sealed unsafe class CommandList : IDisposable
         if (geometry.FirstIndex < 0 || lastIndex > geometry.Indices.Description.Size)
         {
             throw new ArgumentException("The indices from " + geometry.FirstIndex + " on run past the end of their buffer.", nameof(build));
+        }
+
+        long lastVertex = geometry.FirstVertexByte + ((long)geometry.VertexCount * geometry.VertexStride);
+        if (geometry.FirstVertexByte < 0 || lastVertex > geometry.Vertices.Description.Size)
+        {
+            throw new ArgumentException("The vertices from byte " + geometry.FirstVertexByte + " on run past the end of their buffer.", nameof(build));
         }
 
         if (geometry.Vertices.DeviceAddress == 0 || geometry.Indices.DeviceAddress == 0)

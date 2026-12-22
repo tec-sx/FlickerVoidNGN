@@ -18,7 +18,7 @@ Or with the build script, which builds the solution in Debug unless told otherwi
 Samples are a solution of their own that references the engine:
 
 ```
-dotnet build Samples/FlickerVoid.Samples.slnx
+dotnet build Samples/Straylight.Samples.slnx
 ```
 
 The game, [Bleeders](https://github.com/tec-sx/Bleeders), lives in its own repository and builds against the engine `FLICKERVOID_ENGINE` names.

@@ -129,11 +129,10 @@ public class SaveManagerTests
         saves.PlaySeconds = 90;
         saves.Write("Auto", SaveKindType.Automatic);
         saves.Update();
-        SaveInfo[] list = new SaveInfo[4];
 
-        int count = saves.List(list);
+        SaveInfo[] list = saves.List();
 
-        count.Should().Be(2);
+        list.Length.Should().Be(2);
         list[0].Slot.Should().Be("Auto");
         list[0].Kind.Should().Be(SaveKindType.Automatic);
         list[0].About.Should().Be("Upstairs");
@@ -141,6 +140,31 @@ public class SaveManagerTests
         list[1].Slot.Should().Be("Save1");
         list[1].Scene.Should().Be("Scenes/Inn.slscene");
         list[1].Written.Should().BeBefore(list[0].Written);
+    }
+
+    [Fact]
+    public void ASectionIsReadFromASaveWithoutLoadingIt()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        SaveManagerTestsBuilder.CounterSection first = new SaveManagerTestsBuilder.CounterSection("first", 1);
+        SaveManagerTestsBuilder.CounterSection second = new SaveManagerTestsBuilder.CounterSection("second", 1);
+        first.Value = 1;
+        second.Value = 7;
+        saves.Register(first);
+        saves.Register(second);
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        second.Value = 9;
+
+        byte[] section = saves.ReadSection("Save1", "second").ToArray();
+        int unknown = saves.ReadSection("Save1", "third").Length;
+        int missing = saves.ReadSection("Save2", "second").Length;
+
+        section.Should().Equal(7, 0, 0, 0);
+        unknown.Should().Be(0);
+        missing.Should().Be(0);
+        second.Value.Should().Be(9, "nothing was laid back");
     }
 
     [Fact]
@@ -174,7 +198,7 @@ public class SaveManagerTests
         saves.Delete("Save1");
 
         builder.Folder.Exists("Save1.slsave").Should().BeFalse();
-        saves.List(new SaveInfo[2]).Should().Be(0);
+        saves.List().Should().BeEmpty();
     }
 
     [Fact]
@@ -202,5 +226,132 @@ public class SaveManagerTests
 
         quests.Value.Should().Be(0);
         saves.PlaySeconds.Should().Be(0);
+    }
+
+    [Fact]
+    public void ASaveThatCannotBeWrittenLeavesTheOneThereWas()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.BuildOnDisk();
+        SaveManagerTestsBuilder.CounterSection quests = new SaveManagerTestsBuilder.CounterSection("quests", 1);
+        saves.Register(quests);
+        quests.Value = 7;
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        quests.Value = 8;
+        builder.IsFull = true;
+
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        SaveEventType told = saves.Events[0].Type;
+        saves.Load("Save1", out string problem).Should().BeTrue(problem);
+        saves.Update();
+
+        told.Should().Be(SaveEventType.Failed);
+        quests.Value.Should().Be(7);
+    }
+
+    [Fact]
+    public void ADamagedSaveGivesWayToTheOneItsSlotHeldBefore()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        SaveManagerTestsBuilder.CounterSection quests = new SaveManagerTestsBuilder.CounterSection("quests", 1);
+        saves.Register(quests);
+        quests.Value = 7;
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        quests.Value = 8;
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        builder.Damage("Save1.slsave", -1);
+
+        bool loaded = saves.Load("Save1", out string problem);
+        saves.Update();
+        builder.Damage("Save1.slsave.bak", -1);
+        bool both = saves.Load("Save1", out string broken);
+        saves.Delete("Save1");
+
+        loaded.Should().BeTrue(problem);
+        quests.Value.Should().Be(7);
+        both.Should().BeFalse();
+        broken.Should().Contain("Save1").And.Contain("broken");
+        builder.Folder.Exists("Save1.slsave.bak").Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASaveDamagedAnywhereIsToldOfAndNeverThrows()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        saves.Register(new SaveManagerTestsBuilder.CounterSection("quests", 1));
+        saves.About = "The cellar key";
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        byte[] whole = builder.ReadBytes("Save1.slsave");
+        List<int> loaded = new List<int>();
+
+        for (int at = 0; at < whole.Length; at++)
+        {
+            builder.WriteBytes("Save1.slsave", whole);
+            builder.Damage("Save1.slsave", at);
+            saves.List();
+            if (saves.Load("Save1", out string problem))
+            {
+                loaded.Add(at);
+            }
+        }
+
+        loaded.Should().BeEmpty("every byte is checked");
+    }
+
+    [Fact]
+    public void ASaveThatBreaksHalfwayLeavesTheGameAsItWas()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        SaveManagerTestsBuilder.CounterSection first = new SaveManagerTestsBuilder.CounterSection("first", 1);
+        SaveManagerTestsBuilder.CounterSection second = new SaveManagerTestsBuilder.CounterSection("second", 1);
+        saves.Register(first);
+        saves.Register(second);
+        first.Value = 1;
+        second.Value = 2;
+        saves.PlaySeconds = 10;
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        first.Value = 5;
+        second.Value = 6;
+        saves.PlaySeconds = 20;
+        second.BreaksOn = 2;
+
+        saves.Load("Save1", out string problem);
+        saves.Update();
+
+        saves.Events[0].Type.Should().Be(SaveEventType.Failed);
+        first.Value.Should().Be(5);
+        second.Value.Should().Be(6);
+        saves.PlaySeconds.Should().Be(20);
+    }
+
+    [Fact]
+    public void TheLastThreeAutomaticSavesAreKept()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        SaveManagerTestsBuilder.CounterSection quests = new SaveManagerTestsBuilder.CounterSection("quests", 1);
+        saves.Register(quests);
+        for (int i = 1; i <= 5; i++)
+        {
+            quests.Value = i;
+            saves.Write("Auto", SaveKindType.Automatic);
+            saves.Update();
+        }
+
+        int count = saves.List().Length;
+        saves.Load("Auto-3", out string problem);
+        saves.Update();
+
+        count.Should().Be(3);
+        quests.Value.Should().Be(3);
     }
 }

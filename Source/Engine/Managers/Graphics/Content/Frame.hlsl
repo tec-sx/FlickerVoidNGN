@@ -113,6 +113,9 @@ struct FrameData
     // The frame's joints and those of the frame before (JointBuffers.cs), which instanced skins are posed from, None for none.
     uint Joints;
     uint PreviousJoints;
+    // The buffer every material's parameters lie in (Material.hlsl), and the sampler their paintings are read with.
+    uint Materials;
+    uint MaterialSampler;
 };
 
 static const uint FrameDataSize = 640;
@@ -216,6 +219,8 @@ FrameData LoadFrame(uint index)
     frame.ShadowDarkness = buffer.Load<float>(620);
     frame.Joints = buffer.Load<uint>(624);
     frame.PreviousJoints = buffer.Load<uint>(628);
+    frame.Materials = buffer.Load<uint>(632);
+    frame.MaterialSampler = buffer.Load<uint>(636);
     frame.Buffer = index;
     return frame;
 }

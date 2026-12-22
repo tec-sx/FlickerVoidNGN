@@ -6,8 +6,8 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Kits.Interaction;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 
@@ -26,7 +26,6 @@ public sealed class ItemsContent : MenuContent
 
     private readonly Game _game;
     private readonly Inventories _inventories;
-    private readonly Interactions? _interactions;
     private readonly List<ItemCell> _cells = new List<ItemCell>();
     private readonly UICommand _use;
     private readonly UICommand _wear;
@@ -36,12 +35,10 @@ public sealed class ItemsContent : MenuContent
     private string _weight = string.Empty;
     private string _money = string.Empty;
 
-    public ItemsContent(Game game, Inventories inventories, Interactions? interactions)
+    public ItemsContent(Game game, Inventories inventories)
     {
         _game = game;
         _inventories = inventories;
-        _interactions = interactions;
-        Labels = new ItemsLabels(game.Texts);
         for (int i = 0; i < CellCount; i++)
         {
             _cells.Add(new ItemCell(this));
@@ -64,8 +61,6 @@ public sealed class ItemsContent : MenuContent
             _owner = value;
         }
     }
-
-    public ItemsLabels Labels { get; }
 
     public List<ItemCell> Cells
     {
@@ -218,14 +213,6 @@ public sealed class ItemsContent : MenuContent
         }
     }
 
-    public string UseLabel
-    {
-        get
-        {
-            return _game.Texts.Get(in CourtyardTexts.Use);
-        }
-    }
-
     public UICommand UseCommand
     {
         get
@@ -290,11 +277,7 @@ public sealed class ItemsContent : MenuContent
 
     public override void Show()
     {
-        if (_interactions is not null)
-        {
-            _owner = _interactions.FindPlayer();
-        }
-
+        _owner = _game.Player;
         Fill(_inventories.Get(_owner));
     }
 

@@ -5,7 +5,8 @@
      licences beside the fonts). -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:converters="clr-namespace:Straylight.Kits.Interface.Converters;assembly=Straylight.Kits.Interface">
+                    xmlns:converters="clr-namespace:Straylight.Kits.Interface.Converters;assembly=Straylight.Kits.Interface"
+                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
   <Color x:Key="HudTint">#FFFFFF</Color>
   <SolidColorBrush x:Key="HudTintBrush" Color="{StaticResource HudTint}" />
   <SolidColorBrush x:Key="HudMutedBrush" Color="{StaticResource HudTint}" Opacity="0.62" />
@@ -28,6 +29,7 @@
   <FontFamily x:Key="HeadingFont">/Fonts/#Glitch Goblin</FontFamily>
   <FontFamily x:Key="TextFont">/Fonts/#Rajdhani</FontFamily>
   <converters:VisibleConverter x:Key="Visible" />
+  <ui:WordsConverter x:Key="Words" />
   <converters:NotConverter x:Key="Not" />
   <converters:PictureConverter x:Key="Picture" />
 </ResourceDictionary>

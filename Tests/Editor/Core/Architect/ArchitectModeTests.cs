@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 

@@ -453,7 +453,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    Material material = LoadMaterial(surface.Material);
+    Material material = LoadMaterial(frame, surface.Material);
     Wet(frame, worldPosition, normal, albedo.rgb, material);
     float3 toCamera = ToCamera(frame, worldPosition);
     float2 screenShadows = 1;

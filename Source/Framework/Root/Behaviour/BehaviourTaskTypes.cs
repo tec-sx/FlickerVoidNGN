@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Behaviour;
 
@@ -11,7 +12,7 @@ namespace Straylight.Framework.Behaviour;
 /// </summary>
 public sealed class BehaviourTaskTypes
 {
-    private readonly Dictionary<string, Func<JsonElement, BehaviourTask>> _readers = new Dictionary<string, Func<JsonElement, BehaviourTask>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<FieldReader, BehaviourTask>> _readers = new Dictionary<string, Func<FieldReader, BehaviourTask>>(StringComparer.Ordinal);
 
     public void Register<T>(string name, JsonTypeInfo<T> json) where T : BehaviourTask
     {
@@ -19,7 +20,7 @@ public sealed class BehaviourTaskTypes
         Register(name, reader.Read);
     }
 
-    public void Register(string name, Func<JsonElement, BehaviourTask> read)
+    public void Register(string name, Func<FieldReader, BehaviourTask> read)
     {
         if (!_readers.TryAdd(name, read))
         {
@@ -28,35 +29,14 @@ public sealed class BehaviourTaskTypes
     }
 
     /// <summary>A task as files write it; a kind nobody declared throws, naming it.</summary>
-    public BehaviourTask Read(string type, JsonElement data)
+    public BehaviourTask Read(string type, FieldReader fields)
     {
-        Func<JsonElement, BehaviourTask>? read;
+        Func<FieldReader, BehaviourTask>? read;
         if (!_readers.TryGetValue(type, out read))
         {
             throw new JsonException("No task is named '" + type + "'.");
         }
 
-        return read(data);
-    }
-
-    private sealed class JsonReader<T> where T : BehaviourTask
-    {
-        private readonly JsonTypeInfo<T> _json;
-
-        public JsonReader(JsonTypeInfo<T> json)
-        {
-            _json = json;
-        }
-
-        public BehaviourTask Read(JsonElement data)
-        {
-            T? task = data.Deserialize(_json);
-            if (task is null)
-            {
-                throw new JsonException("A task is an object.");
-            }
-
-            return task;
-        }
+        return read(fields);
     }
 }

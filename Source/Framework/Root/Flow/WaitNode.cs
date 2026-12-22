@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Flow;
 
@@ -33,16 +34,15 @@ public sealed class WaitNode : FlowNode
         return FlowStatusType.Waiting;
     }
 
-    internal static FlowNode Read(JsonElement data)
+    internal static FlowNode Read(FieldReader fields)
     {
         WaitNode node = new WaitNode();
-        JsonElement seconds;
-        if (!data.TryGetProperty("seconds", out seconds) || seconds.ValueKind != JsonValueKind.Number)
+        node.Seconds = fields.Number("seconds"u8, -1, 0, FieldReader.MostNumber);
+        if (node.Seconds < 0)
         {
-            throw new InvalidDataException("A wait node has its seconds.");
+            fields.Tell("seconds"u8, "is left out.");
         }
 
-        node.Seconds = seconds.GetSingle();
         return node;
     }
 }

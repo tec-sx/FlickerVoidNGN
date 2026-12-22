@@ -1,4 +1,4 @@
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 namespace Straylight.Editor.Core.Architect;
 

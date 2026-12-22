@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound.Clips;
 

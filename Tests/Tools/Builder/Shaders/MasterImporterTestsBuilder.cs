@@ -1,8 +1,8 @@
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Shaders;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Shaders;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 /// <summary>
 /// Builds an asset builder with the master importer under test on DXC and the engine's rendering shaders, skipping HLSL sources,

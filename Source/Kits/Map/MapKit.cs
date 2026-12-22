@@ -1,14 +1,14 @@
-using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
-using Straylight.Framework.Rules;
+using Straylight.Framework.Reading;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Kits.Map;
 
 /// <summary>
-/// The map kit, a module a game lists: the data <c>map</c> and <c>marker</c>; the scene kinds <c>mapMarker</c> and
-/// <c>mapNavigator</c>; the condition <c>discovered</c>; the effects <c>discoverMarker</c>, <c>trackMarker</c> and
+/// The map kit, a module a game lists: the data <c>map</c> and <c>marker</c>; the scene kind <c>mapMarker</c>; the
+/// condition <c>discovered</c>; the effects <c>discoverMarker</c>, <c>trackMarker</c> and
 /// <c>clearWaypoint</c>; the event list of <see cref="MapEvent"/>; its share of a save; and the system that runs them.
 /// </summary>
 public sealed class MapKit : GameModule
@@ -41,7 +41,6 @@ public sealed class MapKit : GameModule
         EventList<MapEvent> events = game.Events.Declare<MapEvent>(this);
         _maps = new Maps(game, markers, events);
         game.Components.Register(markers);
-        game.Components.Register(new MapNavigatorKind(_maps));
         game.Tags.Declare("Map");
         game.Tags.Declare("Marker");
         Reader reader = new Reader(_maps, game.Names);
@@ -74,46 +73,39 @@ public sealed class MapKit : GameModule
             _names = names;
         }
 
-        public DiscoveredCondition ReadDiscovered(JsonElement data)
+        public DiscoveredCondition ReadDiscovered(FieldReader fields)
         {
             DiscoveredCondition condition = new DiscoveredCondition(_maps, _names);
-            condition.Marker = ReadMarker(data);
+            condition.Marker = ReadMarker(fields);
             return condition;
         }
 
-        public MapEffect ReadDiscover(JsonElement data)
+        public MapEffect ReadDiscover(FieldReader fields)
         {
-            return Read(data, MapRuleType.Discover);
+            return Read(fields, MapRuleType.Discover);
         }
 
-        public MapEffect ReadTrack(JsonElement data)
+        public MapEffect ReadTrack(FieldReader fields)
         {
-            return Read(data, MapRuleType.Track);
+            return Read(fields, MapRuleType.Track);
         }
 
-        public MapEffect ReadClear(JsonElement data)
+        public MapEffect ReadClear(FieldReader fields)
         {
-            return Read(data, MapRuleType.ClearWaypoint);
+            return Read(fields, MapRuleType.ClearWaypoint);
         }
 
-        private MapEffect Read(JsonElement data, MapRuleType type)
+        private MapEffect Read(FieldReader fields, MapRuleType type)
         {
             MapEffect effect = new MapEffect(_maps, _names);
             effect.Type = type;
-            effect.Marker = ReadMarker(data);
+            effect.Marker = ReadMarker(fields);
             return effect;
         }
 
-        private static EntityId ReadMarker(JsonElement data)
+        private static EntityId ReadMarker(FieldReader fields)
         {
-            string? text = KindReading.ReadText(data, "marker"u8);
-            EntityId id = default;
-            if (text is not null && !EntityId.TryParse(text, out id))
-            {
-                throw new JsonException("The marker '" + text + "' is not an id of sixteen hex digits.");
-            }
-
-            return id;
+            return fields.Id("marker"u8);
         }
     }
 }

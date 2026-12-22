@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation;
@@ -23,6 +25,8 @@ public sealed class AnimationReader
     public readonly AnimationTypes Types;
     public readonly List<string> Problems = new List<string>();
 
+    private AskedFields? _asked;
+
     public AnimationReader(string path, TagRegistry? tags, RuleTypes? rules, AnimationTypes types)
     {
         Path = path;
@@ -38,10 +42,36 @@ public sealed class AnimationReader
         T read = new T();
         using (JsonDocument document = AnimationJson.Parse(file, Path))
         {
-            read.Read(document.RootElement, this);
+            Read(document.RootElement, read);
         }
 
         return read;
+    }
+
+    /// <summary>A whole file's object read into its own class; a field nothing reads is a problem when there is no other.</summary>
+    public void Read(JsonElement root, IAnimationData into)
+    {
+        int before = Problems.Count;
+        _asked = new AskedFields(root);
+        into.Read(root, this);
+        if (Problems.Count == before)
+        {
+            List<string> unread = new List<string>();
+            _asked.FindUnread(0, unread);
+            for (int i = 0; i < unread.Count; i++)
+            {
+                Problem("it has a field '" + unread[i] + "' that nothing reads.");
+            }
+        }
+
+        _asked = null;
+    }
+
+    /// <summary>The field is a tool's own, so it is not told as unread.</summary>
+    public void Skip(JsonElement data, string name)
+    {
+        JsonElement value;
+        TryGet(data, name, out value);
     }
 
     public void Problem(string text)
@@ -55,9 +85,8 @@ public sealed class AnimationReader
     /// </summary>
     public bool Find(JsonElement data, string name, JsonValueKind kind, out JsonElement value)
     {
-        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty(name, out value))
+        if (!TryGet(data, name, out value))
         {
-            value = default;
             return false;
         }
 
@@ -78,12 +107,27 @@ public sealed class AnimationReader
     public float ReadFloat(JsonElement data, string name, float fallback)
     {
         JsonElement value;
-        if (!Find(data, name, JsonValueKind.Number, out value))
+        float number;
+        if (!Find(data, name, JsonValueKind.Number, out value) || !TryReadNumber(name, value, out number))
         {
             return fallback;
         }
 
-        return value.GetSingle();
+        return number;
+    }
+
+    /// <summary>A number held between <paramref name="least"/> and <paramref name="most"/>.</summary>
+    public float ReadFloat(JsonElement data, string name, float fallback, float least, float most)
+    {
+        float number = ReadFloat(data, name, fallback);
+        if (number < least || number > most)
+        {
+            float held = Math.Clamp(number, least, most);
+            Problem(string.Format(CultureInfo.InvariantCulture, "{0} is {1}, outside {2} to {3}, so {4} is used.", name, number, least, most, held));
+            return held;
+        }
+
+        return number;
     }
 
     public int ReadInt(JsonElement data, string name, int fallback)
@@ -151,12 +195,13 @@ public sealed class AnimationReader
         }
 
         JsonElement value;
-        if (!Find(data, name, JsonValueKind.Number, out value))
+        float number;
+        if (!Find(data, name, JsonValueKind.Number, out value) || !TryReadNumber(name, value, out number))
         {
             return fallback;
         }
 
-        return value.GetSingle();
+        return number;
     }
 
     public bool? ReadOptionalBool(JsonElement data, string name, bool? fallback)
@@ -373,13 +418,14 @@ public sealed class AnimationReader
         List<float?> numbers = new List<float?>(value.GetArrayLength());
         foreach (JsonElement item in value.EnumerateArray())
         {
-            if (item.ValueKind == JsonValueKind.Number)
+            float number;
+            if (item.ValueKind == JsonValueKind.Number && TryReadNumber(name, item, out number))
             {
-                numbers.Add(item.GetSingle());
+                numbers.Add(number);
                 continue;
             }
 
-            if (item.ValueKind != JsonValueKind.Null)
+            if (item.ValueKind != JsonValueKind.Null && item.ValueKind != JsonValueKind.Number)
             {
                 Problem(name + " holds " + Describe(item.ValueKind) + " among its numbers.");
             }
@@ -449,7 +495,7 @@ public sealed class AnimationReader
         Span<float> numbers = stackalloc float[2];
         foreach (JsonElement item in value.EnumerateArray())
         {
-            if (AnimationJson.ReadNumbers(item, numbers))
+            if (FieldReader.TryReadNumbers(item, numbers))
             {
                 points.Add(new Vector2(numbers[0], numbers[1]));
             }
@@ -498,9 +544,13 @@ public sealed class AnimationReader
         Dictionary<string, float> map = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (JsonProperty property in value.EnumerateObject())
         {
+            float number;
             if (property.Value.ValueKind == JsonValueKind.Number)
             {
-                map[property.Name] = property.Value.GetSingle();
+                if (TryReadNumber(property.Name, property.Value, out number))
+                {
+                    map[property.Name] = number;
+                }
             }
             else
             {
@@ -570,15 +620,15 @@ public sealed class AnimationReader
     public T? ReadOptionalObject<T>(JsonElement data, string name, T? fallback)
         where T : class, IAnimationData, new()
     {
-        JsonElement value;
-        if (!data.TryGetProperty(name, out value))
-        {
-            return fallback;
-        }
-
-        if (value.ValueKind != JsonValueKind.Object)
+        if (IsNull(data, name))
         {
             return null;
+        }
+
+        JsonElement value;
+        if (!Find(data, name, JsonValueKind.Object, out value))
+        {
+            return fallback;
         }
 
         T part = new T();
@@ -631,9 +681,10 @@ public sealed class AnimationReader
         foreach (JsonProperty property in value.EnumerateObject())
         {
             T part = new T();
-            if (property.Value.ValueKind == JsonValueKind.Object)
+            JsonElement item;
+            if (Find(value, property.Name, JsonValueKind.Object, out item))
             {
-                part.Read(property.Value, this);
+                part.Read(item, this);
             }
 
             map[property.Name] = part;
@@ -654,9 +705,10 @@ public sealed class AnimationReader
         Dictionary<string, List<T>> map = new Dictionary<string, List<T>>(StringComparer.Ordinal);
         foreach (JsonProperty property in value.EnumerateObject())
         {
-            if (property.Value.ValueKind == JsonValueKind.Array)
+            JsonElement items;
+            if (Find(value, property.Name, JsonValueKind.Array, out items))
             {
-                map[property.Name] = ReadObjects<T>(property.Value);
+                map[property.Name] = ReadObjects<T>(items);
             }
         }
 
@@ -675,7 +727,7 @@ public sealed class AnimationReader
         List<GraphNode> nodes = new List<GraphNode>();
         foreach (JsonElement item in value.EnumerateArray())
         {
-            string type = AnimationJson.ReadString(item, "type", string.Empty);
+            string type = ReadString(item, "type", string.Empty);
             GraphNode? node = Types.CreateNode(type);
             if (node is null)
             {
@@ -701,7 +753,7 @@ public sealed class AnimationReader
         List<TimelineClip> clips = new List<TimelineClip>();
         foreach (JsonElement item in value.EnumerateArray())
         {
-            string type = AnimationJson.ReadString(item, "type", string.Empty);
+            string type = ReadString(item, "type", string.Empty);
             TimelineClip? clip = Types.CreateTimelineClip(type);
             if (clip is null)
             {
@@ -735,6 +787,7 @@ public sealed class AnimationReader
             AnimationCondition? condition = Types.CreateCondition(type);
             if (condition is not null)
             {
+                Skip(item, "type");
                 condition.Read(item, this);
                 conditions.Add(condition);
                 continue;
@@ -751,7 +804,7 @@ public sealed class AnimationReader
                 Condition rule = Rules.ReadCondition(item);
                 conditions.Add(new RuleCondition(rule));
             }
-            catch (Exception exception) when (exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException || exception is ArgumentException)
+            catch (Exception exception) when (RuleTypes.IsDataFault(exception))
             {
                 Problem(exception.Message);
             }
@@ -781,7 +834,7 @@ public sealed class AnimationReader
             {
                 effects.Add(Rules.ReadEffect(item));
             }
-            catch (Exception exception) when (exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException || exception is ArgumentException)
+            catch (Exception exception) when (RuleTypes.IsDataFault(exception))
             {
                 Problem(exception.Message);
             }
@@ -812,6 +865,18 @@ public sealed class AnimationReader
         return numbers;
     }
 
+    // A number beyond what is taken for one is told, and false.
+    private bool TryReadNumber(string name, JsonElement value, out float number)
+    {
+        if (FieldReader.TryReadNumber(value, out number))
+        {
+            return true;
+        }
+
+        Problem(name + " is " + value.GetRawText() + ", beyond what it holds, so it is left out.");
+        return false;
+    }
+
     private float[] ToFloats(string name, JsonElement array)
     {
         float[] numbers = new float[array.GetArrayLength()];
@@ -820,7 +885,7 @@ public sealed class AnimationReader
         {
             if (item.ValueKind == JsonValueKind.Number)
             {
-                numbers[at] = item.GetSingle();
+                TryReadNumber(name, item, out numbers[at]);
             }
             else
             {
@@ -842,7 +907,7 @@ public sealed class AnimationReader
             return false;
         }
 
-        if (!AnimationJson.ReadNumbers(value, numbers))
+        if (!FieldReader.TryReadNumbers(value, numbers))
         {
             Problem(name + " is not " + numbers.Length + " numbers.");
             return false;
@@ -851,10 +916,31 @@ public sealed class AnimationReader
         return true;
     }
 
-    private static bool IsNull(JsonElement data, string name)
+    private bool IsNull(JsonElement data, string name)
     {
         JsonElement value;
-        return data.ValueKind == JsonValueKind.Object && data.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Null;
+        return TryGet(data, name, out value) && value.ValueKind == JsonValueKind.Null;
+    }
+
+    private bool TryGet(JsonElement data, string name, out JsonElement value)
+    {
+        value = default;
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        bool found = data.TryGetProperty(name, out value);
+        if (_asked is not null && found)
+        {
+            _asked.Add(0, value);
+        }
+        else if (_asked is not null)
+        {
+            _asked.Open(0, data);
+        }
+
+        return found;
     }
 
     private static string Describe(JsonValueKind kind)

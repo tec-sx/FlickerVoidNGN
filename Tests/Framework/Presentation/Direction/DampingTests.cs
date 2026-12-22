@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 
 namespace Straylight.Framework.Presentation.Direction.Tests;

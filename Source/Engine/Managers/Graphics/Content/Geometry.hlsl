@@ -19,14 +19,14 @@ struct GeometryOutput
 GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
 {
     FrameData frame = LoadFrame(Scene.Frame);
-    Draw draw = LoadDraw(frame, Scene.Draw);
+    Draw draw = LoadDraw(frame, input.Draw);
     if (IsCut(frame, draw, input.WorldPosition))
     {
         discard;
     }
 
-    Material material = LoadMaterial(draw.Material);
-    Surface surface = SurfaceAt(input, draw, material);
+    Material material = LoadMaterial(frame, draw.Material);
+    Surface surface = SurfaceAt(frame, input, draw, material);
     if (surface.Albedo.a < material.Cutoff)
     {
         discard;

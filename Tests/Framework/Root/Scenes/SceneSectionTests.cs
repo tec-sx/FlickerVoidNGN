@@ -193,4 +193,67 @@ public class SceneSectionTests
         saves.Update();
         builder.EndFrame(scenes);
     }
+
+    [Fact]
+    public void ATravellerBackInTheSceneThatHoldsItIsSavedAndLoadedOnce()
+    {
+        using SceneManagerTestsBuilder builder = NewBuilder();
+        SceneManager scenes = builder.Build();
+        SaveManager saves = NewSaves(builder, scenes);
+        scenes.Load("Scenes/Inn.slscene");
+        Entity fox = builder.Find(0xa4);
+        scenes.SetTraveller(fox, true);
+        scenes.Travel("Scenes/Cellar.slscene", Tag.None);
+        EndFrame(builder, scenes, saves);
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        EndFrame(builder, scenes, saves);
+        builder.Swings.Get(fox).Angle = 45;
+        saves.Write("With", SaveKindType.Manual);
+        EndFrame(builder, scenes, saves);
+        builder.Entities.Destroy(fox);
+        EndFrame(builder, scenes, saves);
+        saves.Write("Without", SaveKindType.Manual);
+        EndFrame(builder, scenes, saves);
+
+        saves.Load("With", out string problem);
+        EndFrame(builder, scenes, saves);
+        int with = scenes.Main!.Entities.Length;
+        float angle = builder.Swings.Get(builder.Find(0xa4)).Angle;
+        saves.Load("Without", out problem);
+        EndFrame(builder, scenes, saves);
+
+        with.Should().Be(4);
+        angle.Should().Be(45);
+        scenes.Main!.Entities.Length.Should().Be(3);
+        builder.Find(0xa4).IsNone.Should().BeTrue("it was destroyed after it came back");
+    }
+
+    [Fact]
+    public void ASaveOfASceneOrTemplateTheGameNoLongerHasIsRefusedWithTheWorldAsItIs()
+    {
+        using SceneManagerTestsBuilder builder = NewBuilder();
+        SceneManager scenes = builder.Build();
+        SaveManager saves = NewSaves(builder, scenes);
+        scenes.Load("Scenes/Inn.slscene");
+        EntityTemplate template = scenes.GetTemplate("Door.slentity");
+        scenes.Spawn(template, Transform.Identity, Entity.None);
+        saves.Write("Save1", SaveKindType.Manual);
+        EndFrame(builder, scenes, saves);
+        scenes.UnloadAll();
+        EndFrame(builder, scenes, saves);
+        Scene cellar = scenes.Load("Scenes/Cellar.slscene");
+        builder.Resources.Files.Delete("Door.slentity");
+        builder.Resources.Resources.Unload("Door.slentity");
+        bool withoutTemplate = saves.Load("Save1", out string templateProblem);
+        builder.Resources.Files.Delete("Scenes/Inn.slscene");
+        builder.Resources.Resources.Unload("Scenes/Inn.slscene");
+        bool withoutScene = saves.Load("Save1", out string sceneProblem);
+        EndFrame(builder, scenes, saves);
+
+        withoutTemplate.Should().BeFalse();
+        templateProblem.Should().Contain("Door.slentity");
+        withoutScene.Should().BeFalse();
+        sceneProblem.Should().Contain("Scenes/Inn.slscene");
+        scenes.Main.Should().BeSameAs(cellar);
+    }
 }

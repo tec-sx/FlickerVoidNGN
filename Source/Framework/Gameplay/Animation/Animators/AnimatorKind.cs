@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -51,13 +53,8 @@ internal sealed class AnimatorKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its animator is not an object.");
-                continue;
-            }
-
-            AnimatorDescription description = ReadDescription(row);
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            AnimatorDescription description = ReadDescription(fields);
             if (description.Actor.Length == 0 && description.Model.Length == 0)
             {
                 context.Problem(i, "its animator names no actor and no model.");
@@ -65,15 +62,14 @@ internal sealed class AnimatorKind : ComponentKind
             }
 
             _animators.Add(entities[i], description);
-            JsonElement parameters;
-            if (row.TryGetProperty("parameters"u8, out parameters) && parameters.ValueKind == JsonValueKind.Object)
+            FieldReader parameters = fields.Inside("parameters"u8);
+            if (parameters.IsObject)
             {
-                foreach (JsonProperty parameter in parameters.EnumerateObject())
+                foreach (JsonProperty parameter in parameters.Data.EnumerateObject())
                 {
-                    if (parameter.Value.ValueKind == JsonValueKind.Number)
-                    {
-                        _animators.SetParameter(entities[i], parameter.Name, parameter.Value.GetSingle());
-                    }
+                    ReadOnlySpan<byte> name = JsonMarshal.GetRawUtf8PropertyName(parameter);
+                    float value = parameters.Number(name, 0);
+                    _animators.SetParameter(entities[i], parameter.Name, value);
                 }
             }
         }
@@ -144,15 +140,12 @@ internal sealed class AnimatorKind : ComponentKind
             Dictionary<string, AnimationTarget> targets = _animators.GetTargets(entity);
             SavedAnimation? saved = _animators.Save(entity);
             SavedTimeline? timeline = _timelines.Save(entity);
-            if (saved is null && timeline is null && parameters.Count == 0 && targets.Count == 0)
-            {
-                continue;
-            }
-
             writer.Write(names.GetId(entity));
             int block = writer.BeginBlock();
             WriteParameters(writer, parameters);
             WriteTargets(writer, targets);
+            AnimatorDescription description = _animators.GetDescription(entity);
+            WritePlays(writer, description);
             WriteAnimation(writer, saved);
             WriteTimeline(writer, timeline);
             writer.EndBlock(block);
@@ -188,6 +181,8 @@ internal sealed class AnimatorKind : ComponentKind
                 _animators.SetTarget(entity, name, in target);
             }
 
+            AnimatorDescription description = _animators.GetDescription(entity);
+            ReadPlays(ref block, description);
             SavedAnimation? saved = ReadAnimation(ref block);
             SavedTimeline? timeline = ReadTimeline(ref block);
             if (saved is not null)
@@ -202,39 +197,31 @@ internal sealed class AnimatorKind : ComponentKind
         }
     }
 
-    private static AnimatorDescription ReadDescription(JsonElement row)
+    private static AnimatorDescription ReadDescription(FieldReader fields)
     {
         AnimatorDescription description = new AnimatorDescription();
-        description.Actor = AnimationScenes.ReadText(row, "actor"u8, "");
-        description.Setup = AnimationScenes.ReadText(row, "setup"u8, "");
-        description.Skeleton = AnimationScenes.ReadText(row, "skeleton"u8, "");
-        description.Model = AnimationScenes.ReadText(row, "model"u8, "");
-        description.Fade = AnimationScenes.ReadNumber(row, "fade"u8, description.Fade);
-        description.Speed = AnimationScenes.ReadNumber(row, "speed"u8, description.Speed);
-        description.MeasureMotion = AnimationScenes.ReadSwitch(row, "measureMotion"u8, description.MeasureMotion);
-        JsonElement plays;
-        if (row.TryGetProperty("plays"u8, out plays) && plays.ValueKind == JsonValueKind.Object)
+        description.Actor = fields.Text("actor"u8, "");
+        description.Setup = fields.Text("setup"u8, "");
+        description.Skeleton = fields.Text("skeleton"u8, "");
+        description.Model = fields.Text("model"u8, "");
+        description.Fade = fields.Number("fade"u8, description.Fade);
+        description.Speed = fields.Number("speed"u8, description.Speed);
+        description.MeasureMotion = fields.Switch("measureMotion"u8, description.MeasureMotion);
+        FieldReader plays = fields.Inside("plays"u8);
+        if (plays.IsObject)
         {
-            foreach (JsonProperty play in plays.EnumerateObject())
+            foreach (JsonProperty play in plays.Data.EnumerateObject())
             {
-                if (play.Value.ValueKind == JsonValueKind.String)
+                ReadOnlySpan<byte> scope = JsonMarshal.GetRawUtf8PropertyName(play);
+                string? path = plays.Text(scope);
+                if (path is not null)
                 {
-                    description.Plays[play.Name] = play.Value.GetString()!;
+                    description.Plays[play.Name] = path;
                 }
             }
         }
 
-        JsonElement motions;
-        if (row.TryGetProperty("motions"u8, out motions) && motions.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement motion in motions.EnumerateArray())
-            {
-                if (motion.ValueKind == JsonValueKind.String)
-                {
-                    description.Motions.Add(motion.GetString()!);
-                }
-            }
-        }
+        fields.Texts("motions"u8, description.Motions);
 
         return description;
     }
@@ -265,6 +252,43 @@ internal sealed class AnimatorKind : ComponentKind
             writer.Write(target.Rotation.W);
             writer.Write(target.HasRotation);
             writer.Write(target.Weight);
+        }
+    }
+
+    // What a game changes as it plays; the files an animator names are the scene's.
+    private static void WritePlays(SaveWriter writer, AnimatorDescription description)
+    {
+        writer.Write(description.Speed);
+        writer.Write(description.Plays.Count);
+        foreach (KeyValuePair<string, string> pair in description.Plays)
+        {
+            writer.Write(pair.Key);
+            writer.Write(pair.Value);
+        }
+
+        writer.Write(description.Motions.Count);
+        for (int i = 0; i < description.Motions.Count; i++)
+        {
+            writer.Write(description.Motions[i]);
+        }
+    }
+
+    private static void ReadPlays(ref SaveReader reader, AnimatorDescription description)
+    {
+        description.Speed = reader.ReadNumber();
+        description.Plays.Clear();
+        int plays = reader.ReadInt();
+        for (int i = 0; i < plays; i++)
+        {
+            string scope = reader.ReadText();
+            description.Plays[scope] = reader.ReadText();
+        }
+
+        description.Motions.Clear();
+        int motions = reader.ReadInt();
+        for (int i = 0; i < motions; i++)
+        {
+            description.Motions.Add(reader.ReadText());
         }
     }
 
@@ -360,7 +384,7 @@ internal sealed class AnimatorKind : ComponentKind
             string name = reader.ReadText();
             string state = reader.ReadText();
             float time = reader.ReadNumber();
-            float[] held = new float[reader.ReadInt()];
+            float[] held = new float[reader.ReadCount(sizeof(float))];
             for (int h = 0; h < held.Length; h++)
             {
                 held[h] = reader.ReadNumber();

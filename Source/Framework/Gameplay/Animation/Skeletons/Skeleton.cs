@@ -207,7 +207,8 @@ public sealed class Skeleton
             return -1;
         }
 
-        if (!indices.TryGetValue(entry.Parent, out int parent) || parent == joint)
+        int parent;
+        if (!indices.TryGetValue(entry.Parent, out parent) || parent == joint)
         {
             throw new InvalidDataException("The joint " + entry.Name + " names the parent " + entry.Parent + ", which isn't a joint listed before it.");
         }

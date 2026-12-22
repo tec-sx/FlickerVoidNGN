@@ -12,18 +12,20 @@ public sealed class InputEvents
     /// <summary>Gamepads the engine follows at once.</summary>
     public const int MaxGamepads = 4;
 
-    private readonly string[] _gamepadNames;
+    private readonly GamepadInfo[] _gamepads;
+    private readonly string[] _keyNames;
+    private int _keyNamesVersion;
     private InputEvent[] _items;
+    private InputEvent[] _taken;
     private int _count;
 
     public InputEvents()
     {
         _items = new InputEvent[256];
-        _gamepadNames = new string[MaxGamepads];
-        for (int index = 0; index < MaxGamepads; index++)
-        {
-            _gamepadNames[index] = "";
-        }
+        _taken = new InputEvent[256];
+        _gamepads = new GamepadInfo[MaxGamepads];
+        _keyNames = new string[256];
+        Array.Fill(_keyNames, "");
     }
 
     public int Count => _count;
@@ -40,18 +42,37 @@ public sealed class InputEvents
         _count++;
     }
 
-    /// <summary>A gamepad plugged in; its name travels beside the events, which hold numbers only. Gamepads past the fourth are ignored.</summary>
-    public void ConnectGamepad(int gamepad, string name)
+    /// <summary>A gamepad plugged in; what it is travels beside the events, which hold numbers only. Gamepads past the fourth are ignored.</summary>
+    public void ConnectGamepad(int gamepad, string name, GamepadKind kind = GamepadKind.Unknown)
     {
         if ((uint)gamepad >= MaxGamepads)
         {
             return;
         }
 
-        _gamepadNames[gamepad] = name;
+        _gamepads[gamepad] = new GamepadInfo(gamepad, name, kind);
         InputEvent connected = new InputEvent(InputEventType.GamepadConnected, gamepad, 0, 0, 0);
         Add(connected);
     }
+
+    /// <summary>What the player's keyboard prints on the key; the window says it as it opens and again as the layout changes.</summary>
+    public void NameKey(Key key, string name)
+    {
+        if (_keyNames[(int)key] != name)
+        {
+            _keyNames[(int)key] = name;
+            _keyNamesVersion++;
+        }
+    }
+
+    /// <summary>The character the player's keyboard prints on the key; empty for a key without one, and where no window told the layout.</summary>
+    public string GetKeyName(Key key)
+    {
+        return _keyNames[(int)key];
+    }
+
+    /// <summary>Goes up whenever a key's name changes.</summary>
+    public int KeyNamesVersion => _keyNamesVersion;
 
     public ReadOnlySpan<InputEvent> AsSpan()
     {
@@ -63,9 +84,25 @@ public sealed class InputEvents
         _count = 0;
     }
 
-    internal string GetGamepadName(int gamepad)
+    /// <summary>Puts what was collected aside for <see cref="GetTaken"/>, until the next call, and collects anew; says how many.</summary>
+    internal int Take()
     {
-        return _gamepadNames[gamepad];
+        InputEvent[] taken = _items;
+        _items = _taken;
+        _taken = taken;
+        int count = _count;
+        _count = 0;
+        return count;
+    }
+
+    internal ReadOnlySpan<InputEvent> GetTaken(int count)
+    {
+        return new ReadOnlySpan<InputEvent>(_taken, 0, count);
+    }
+
+    internal GamepadInfo GetGamepad(int gamepad)
+    {
+        return _gamepads[gamepad];
     }
 
     // Rare: a frame with more events than ever before. The array then stays at its new size.

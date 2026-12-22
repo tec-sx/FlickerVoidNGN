@@ -23,6 +23,8 @@ struct ProbeRayConstants
     uint RayCount;
     uint Number;
     float Hysteresis;
+    // The first of the probes this frame traces.
+    uint First;
 };
 
 [[vk::push_constant]] ConstantBuffer<ProbeRayConstants> Pass : register(b0, space0);
@@ -136,7 +138,7 @@ float3 ShadeHit(FrameData frame, RayHit hit, float3 origin, float3 direction)
         return 0;
     }
 
-    Material material = LoadMaterial(surface.Material);
+    Material material = LoadMaterial(frame, surface.Material);
     float3 lightOrigin = surface.Position + surface.Normal * HitOffset;
     float3 indoorPoint = IndoorPoint(surface.Position, surface.Normal);
     float3 light = frame.Ambient * IndoorAmbient(frame, indoorPoint);
@@ -151,7 +153,7 @@ float3 ShadeHit(FrameData frame, RayHit hit, float3 origin, float3 direction)
 void TraceMain(uint3 id : SV_DispatchThreadID)
 {
     uint ray = id.x;
-    uint probe = id.y;
+    uint probe = Pass.First + id.y;
     if (ray >= Pass.RayCount)
     {
         return;
@@ -174,7 +176,7 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
     }
 
     RWByteAddressBuffer rays = RWBuffers[Pass.Rays];
-    uint offset = (probe * Pass.RayCount + ray) * RaySize;
+    uint offset = (id.y * Pass.RayCount + ray) * RaySize;
     rays.Store<float3>(offset, direction);
     rays.Store<float>(offset + 12, distance);
     rays.Store<float3>(offset + 16, radiance);
@@ -246,10 +248,10 @@ void UpdateDistance(FrameData frame, RWByteAddressBuffer probes, ByteAddressBuff
 void UpdateMain(uint3 group : SV_GroupID, uint3 thread : SV_GroupThreadID)
 {
     FrameData frame = LoadFrame(Pass.Frame);
-    uint probe = group.x;
+    uint probe = Pass.First + group.x;
     ByteAddressBuffer rays = Buffers[Pass.Rays];
     RWByteAddressBuffer probes = RWBuffers[Pass.Probes];
-    uint first = probe * Pass.RayCount * RaySize;
+    uint first = group.x * Pass.RayCount * RaySize;
     if (all(thread.xy == 0))
     {
         UpdateLight(probes, rays, probe, first);

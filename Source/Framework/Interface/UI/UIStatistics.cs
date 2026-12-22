@@ -27,6 +27,12 @@ public struct UIStatistics
     /// <summary>Frames since the start in which the interface was laid over the main view.</summary>
     public int Drawn;
 
+    /// <summary>The time on the CPU of the last drawing of the views, the pipelines it had to make included.</summary>
+    public double DrawMilliseconds;
+
+    /// <summary>Exceptions of commands, bindings and pages told since the program started: each is a mistake in a view's code.</summary>
+    public int Errors;
+
     /// <summary>The update's time on the CPU: files made again, bindings, layout and animations.</summary>
     public double UpdateMilliseconds;
 }

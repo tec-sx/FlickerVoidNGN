@@ -1,12 +1,20 @@
-using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Stances;
+using Straylight.Extensions.Gameplay.Character.Styles;
+using Straylight.Extensions.Gameplay.Character.Warps;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Tests;
 using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Presentation.Direction.Cameras;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests;
 
@@ -76,12 +84,21 @@ public sealed class CharacterExtensionTests : IDisposable
         Vector3 set = new(9, 9, 9);
         extension.Trait!.ViewFromPicture = fromPicture;
         extension.Trait.Viewpoint = set;
+        Entity camera = game.Entities.Create();
+        Transform place = Transform.Identity;
+        place.Position = new Vector3(1, 2, 3);
+        game.Transforms.Add(camera, in place, Entity.None);
+        CameraDescription description = CameraDescription.Of(new CameraProjection());
+        game.Direction!.Cameras.Add(camera, in description);
+        game.Direction.Show(camera);
+        game.RunFrame();
 
         game.RunFrame();
 
         Vector3 expected = fromPicture ? game.Direction!.Picture.Position : set;
         extension.Trait.Viewpoint.Should().Be(expected);
         game.Direction!.Picture.Position.Should().NotBe(set);
+        extension.Trait.ViewDirection.Length().Should().BeApproximately(fromPicture ? 1 : 0, 1e-4f);
     }
 
     [Fact]
@@ -285,25 +302,40 @@ public sealed class CharacterExtensionTests : IDisposable
     }
 
     [Fact]
-    public void KeepsTheFeetOfACharacterToldToKeepThemAtAnyDistance()
+    public void CountsACharacterInTheMiddleOfAPictureTakenFromFarBackAsNear()
     {
-        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Right", "distance": 10 }"""));
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
         _builder.Build();
         _builder.Floor(0);
-        _builder.Trait.Viewpoint = Vector3.Zero;
-        Entity hero = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(18, 0, 0), Quaternion.Identity));
+        _builder.Trait.Viewpoint = new Vector3(0, 100, 100);
+        _builder.Trait.ViewDirection = Vector3.Normalize(new Vector3(0, -1, -1));
+        Entity hero = _builder.Character();
+        Entity far = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(18, 0, -40), Quaternion.Identity));
 
-        _builder.Trait.KeepFeet(hero, true);
         _builder.Frame(0.1f);
 
-        _builder.Trait.KeepsFeet(hero).Should().BeTrue();
-        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeTrue("the protagonist's feet stay on the ground however far the camera is");
+        _builder.Feet(hero)!.Off.Should().BeFalse("the picture's middle is at its feet");
+        _builder.Feet(far)!.Off.Should().BeTrue("the default is 30 metres");
+    }
+
+    [Theory]
+    [InlineData("""{ "left": "Leg.Left", "right": "Leg.Left" }""", "one limb")]
+    [InlineData("""{ "left": "Leg.Left", "right": "Leg.Right", "frontLeft": "Leg.Left", "frontRight": "Leg.Right" }""", "one of the other legs")]
+    public void TellsOfTwoFeetOnOneLeg(string feet, string told)
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: feet));
+        _builder.Build();
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        string.Join(' ', _builder.Animation.Animators.GetRig(hero)!.Problems).Should().Contain(told);
     }
 
     [Fact]
-    public void ReadsNoDistanceAsFeetAtAnyDistance()
+    public void StandsTheFeetAtAnyDistanceWhenTheirsIsNone()
     {
-        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Right", "distance": 0 }"""));
         _builder.Build();
         _builder.Floor(0);
         _builder.Trait.Viewpoint = new Vector3(500, 0, 0);
@@ -312,6 +344,18 @@ public sealed class CharacterExtensionTests : IDisposable
         _builder.Frame(0.1f);
 
         _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AContentCheckReadsACharacterNoSceneNames()
+    {
+        GameOptions options = CharacterExtensionTestsBuilder.CreateOptions(new CharacterExtension());
+        MemoryFileSource files = new MemoryFileSource("content");
+        files.Add("Lost.slcharacter", "{ \"nobodyReads\": 1 }");
+        options.Engine.Resources.Sources = new IFileSource[] { files };
+        using Game game = Game.Create(options);
+
+        ContentCheck.Run(game).Should().Be(1);
     }
 
     [Fact]

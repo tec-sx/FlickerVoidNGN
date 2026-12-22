@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
@@ -8,21 +9,25 @@ namespace Straylight.Framework.Tests.Scenes;
 
 public sealed class SceneManagerTestsBuilder : IDisposable
 {
+    private int _workers;
+
     public SceneManagerTestsBuilder()
     {
         Resources = new TestResources();
         Entities = new EntityManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Transforms = new TransformManager();
         Kinds = new ComponentKinds();
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Swings = new ComponentTable<Swing>();
         Calls = new List<string>();
         Targets = new TargetKind(Calls);
     }
 
     public TestResources Resources { get; }
+
+    public ThreadManager? Threads { get; private set; }
 
     public EntityManager Entities { get; }
 
@@ -49,13 +54,21 @@ public sealed class SceneManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Worker threads, so the scene travelled to is read in the background; without any it is read at once.</summary>
+    public SceneManagerTestsBuilder WithWorkers(int workers)
+    {
+        _workers = workers;
+        return this;
+    }
+
     public SceneManager Build()
     {
+        Threads = new ThreadManager(_workers, Resources.Log.Category("Threads"));
         Kinds.Register(new TransformKind(Transforms));
         Kinds.Register(new TagKind(EntityTags, Tags));
         Kinds.Register(new RecordingKind<Swing>("doorSwing", SceneManagerTestsJson.Default.Swing, Swings, 20, Calls));
         Kinds.Register(Targets);
-        return new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, Resources.Resources, Resources.Log.Category("Scenes"));
+        return new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, new RuleChanges(), Resources.Resources, Threads, Resources.Log.Category("Scenes"));
     }
 
     /// <summary>What a frame's end does: the scenes' turn, then destroyed rows removed and their indices freed.</summary>
@@ -96,6 +109,11 @@ public sealed class SceneManagerTestsBuilder : IDisposable
 
     public void Dispose()
     {
+        if (Threads is not null)
+        {
+            Threads.Dispose();
+        }
+
         Resources.Dispose();
     }
 

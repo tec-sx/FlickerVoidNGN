@@ -1,4 +1,3 @@
-using AwesomeAssertions;
 using Silk.NET.Vulkan;
 using Straylight.Framework.Interface.UI.Drawing;
 

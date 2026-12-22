@@ -15,6 +15,9 @@ public abstract class GameSystem
     /// <summary>Runs while something holds the game paused, as a menu does.</summary>
     public bool RunsWhilePaused;
 
+    /// <summary>Whether it threw, and so is left out of the frames until a scene is loaded.</summary>
+    public bool IsStopped { get; internal set; }
+
     protected GameSystem(string name)
     {
         Name = name;

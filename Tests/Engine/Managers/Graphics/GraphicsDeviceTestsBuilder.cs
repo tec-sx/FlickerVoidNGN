@@ -1,13 +1,13 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.ShaderCompiler;
-using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
+using Straylight.Tools.ShaderCompiler;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 
@@ -123,6 +123,14 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
         ShaderCompileResult result = _compiler.Compile(shader);
         result.Succeeded.Should().BeTrue(result.Messages);
         return new ShaderBytecode(result.Bytecode);
+    }
+
+    /// <summary>The buffers and textures that hold memory, for tests of what is let go.</summary>
+    public static int CountObjects(GraphicsDevice device)
+    {
+        GpuMemoryStatistics statistics = new GpuMemoryStatistics();
+        device.GetMemory(ref statistics);
+        return statistics.Objects;
     }
 
     public static GpuTexture CreateTarget(GraphicsDevice device)

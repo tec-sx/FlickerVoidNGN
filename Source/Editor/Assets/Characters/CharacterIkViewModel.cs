@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
-using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework.Gameplay.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;

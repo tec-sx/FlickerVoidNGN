@@ -1,5 +1,9 @@
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Stances;
+using Straylight.Extensions.Gameplay.Character.Styles;
+using Straylight.Extensions.Gameplay.Character.Warps;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Rules;

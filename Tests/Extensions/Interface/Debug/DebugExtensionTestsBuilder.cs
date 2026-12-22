@@ -1,13 +1,12 @@
-using System;
-using System.IO;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Microsoft.Extensions.Logging;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Extensions.Interface.Debug.Tests;
 
@@ -58,6 +57,7 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
             graphics.Device.Validation = true;
             graphics.VSync = false;
             options.Engine.Graphics = graphics;
+            options.Engine.Sound = new SoundOptions();
             options.MainView = new RenderViewDescription(96, 64, RenderLayers.World);
         }
         else

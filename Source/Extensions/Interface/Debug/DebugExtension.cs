@@ -7,7 +7,7 @@ namespace Straylight.Extensions.Interface.Debug;
 
 /// <summary>
 /// The debug page, as a Framework extension a game lists among its modules in development and leaves out of a release: Dear
-/// ImGui panels over the main view, shown and hidden by F1, with the frame's rows and the animation's statistics, and the game's
+/// ImGui panels over the main view, shown and hidden by F1, with the frame's rows, each manager's numbers, what the modules tell, and the game's
 /// own panels (<see cref="DebugWindow"/>) added to <see cref="Page"/>. It is drawn at the main view's size, the window's or, with
 /// none, its target's; with no graphics it is not built.
 /// </summary>
@@ -58,7 +58,30 @@ public sealed class DebugExtension : GameModule
         _page = new DebugInterface();
         _page.Visible = _shown;
         _page.Add(new FrameWindow(game, _page));
+        _page.Add(new MemoryWindow(game.Engine));
+        _page.Add(new WorldWindow(game));
         _page.Add(new AnimationWindow(game.Animation));
+        if (game.Graphics is not null)
+        {
+            _page.Add(new PictureWindow(game.Graphics, game.Direction));
+        }
+
+        if (game.Audio is not null)
+        {
+            _page.Add(new SoundWindow(game.Audio));
+        }
+
+        if (game.UI is not null)
+        {
+            _page.Add(new InterfaceWindow(game.UI));
+        }
+
+        if (game.Input is not null)
+        {
+            _page.Add(new InputWindow(game.Input, game.Tags));
+        }
+
+        _page.Add(new ModulesWindow(game));
         _system = new DebugSystem(game, _page);
         game.Frame.Add(FramePhaseType.Settled, _system);
         RenderManager? render = game.Graphics;

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text;
-
+using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Setups.Live;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -17,7 +17,6 @@ using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
-
 using Entity = Straylight.Framework.Entities.Entity;
 using FrameworkGame = Straylight.Framework.Game;
 using SceneEntity = Straylight.Editor.Game.SceneEntity;

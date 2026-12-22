@@ -9,6 +9,7 @@ using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Map;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 
@@ -54,9 +55,6 @@ public sealed class MapContent : MenuContent
     {
         _game = game;
         _maps = maps;
-        Texts = new MapTexts(game.Texts);
-        Note = game.Texts.Get(in CourtyardTexts.NoMap);
-        TrackLabel = game.Texts.Get(in CourtyardTexts.Track);
         WaypointCommand = new UICommand(ToggleWaypoint);
         TrackChosenCommand = new UICommand(TrackChosen);
         ZoomInCommand = new UICommand(ZoomIn);
@@ -64,14 +62,8 @@ public sealed class MapContent : MenuContent
         LocateCommand = new UICommand(Locate);
     }
 
-    public MapTexts Texts { get; }
-
     /// <summary>The quests panel; null in a game with no story.</summary>
     public JournalModel? Journal { get; set; }
-
-    public string Note { get; }
-
-    public string TrackLabel { get; }
 
     public UICommand WaypointCommand { get; }
 
@@ -223,14 +215,6 @@ public sealed class MapContent : MenuContent
         }
     }
 
-    public string CardKind
-    {
-        get
-        {
-            return Texts.Place;
-        }
-    }
-
     public string CardTitle
     {
         get
@@ -261,12 +245,12 @@ public sealed class MapContent : MenuContent
     {
         get
         {
-            if (_chosen is null || _maps.Navigator.IsNone)
+            if (_chosen is null || _game.Player.IsNone)
             {
                 return string.Empty;
             }
 
-            Vector3 from = _game.Transforms.GetWorldPosition(_maps.Navigator);
+            Vector3 from = _game.Transforms.GetWorldPosition(_game.Player);
             Vector3 to = _game.Transforms.GetWorldPosition(_chosen.Marker);
             float metres = Vector3.Distance(from, to);
             return metres.ToString("0", CultureInfo.InvariantCulture) + " m";
@@ -414,16 +398,16 @@ public sealed class MapContent : MenuContent
 
     private void ReadPlayer()
     {
-        Entity navigator = _maps.Navigator;
-        if (_map is null || _storey is null || navigator.IsNone || !_game.Entities.IsAlive(navigator))
+        Entity player = _game.Player;
+        if (_map is null || _storey is null || player.IsNone)
         {
             return;
         }
 
         MapLayer layer = _map.Layers[_storey.Index];
-        Vector3 place = _game.Transforms.GetWorldPosition(navigator);
+        Vector3 place = _game.Transforms.GetWorldPosition(player);
         Vector2 picture = layer.ToPicture(place);
-        Quaternion rotation = _game.Transforms.GetWorldRotation(navigator);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(player);
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, rotation);
         float angle = Maps.GetBearing(forward) * (180 / MathF.PI);
         SetFloat(ref _playerX, picture.X * PlanWidth, PlayerXChanged);

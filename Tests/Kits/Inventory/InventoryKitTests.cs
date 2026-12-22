@@ -1,4 +1,6 @@
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory.Tests;
 
@@ -138,17 +140,70 @@ public sealed class InventoryKitTests : IDisposable
     {
         _builder.WithData("AleInteractable.sldata", """
             { "type": "interactable", "id": "Interactable.Ale", "offers": [ { "effects": [ { "type": "pickUp" } ] } ] }
-            """).WithAda("\"inventory\": { }, \"interactor\": { \"definition\": \"Interactor.Person\" }")
+            """).WithAda("\"inventory\": { }, \"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }")
             .WithChest("\"pickup\": { \"item\": \"Item.Ale\", \"count\": 2 }, \"interactable\": { \"definition\": \"Interactable.Ale\" }").Build();
         _builder.Run();
         Entity chest = _builder.Find(Chest);
 
         _builder.Interaction.Interactions.Press(_builder.Find(Ada), _builder.Game.Tags.Get("Input.Use"));
-        InventoryEvent told = _builder.Inventories.Events.AsSpan()[^1];
         _builder.Run();
+        InventoryEvent told = _builder.Inventories.Events.AsSpan()[^1];
 
         _builder.Count(Ada, "Item.Ale").Should().Be(2);
         told.Type.Should().Be(InventoryEventType.PickedUp);
         _builder.Game.Entities.IsAlive(chest).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhatIsCarriedWornAndPaidMovesTheRulesNumber()
+    {
+        _builder.Build();
+        _builder.Run();
+        Entity ada = _builder.Find(InventoryKitTestsBuilder.Ada);
+        RuleChanges changes = _builder.Game.RuleChanges;
+        long start = changes.Number;
+
+        _builder.Run();
+        long calm = changes.Number;
+        _builder.Inventories.Give(ada, _builder.Item("Item.Ale"), 1);
+        long given = changes.Number;
+        _builder.Inventories.ChangeMoney(ada, 1);
+
+        calm.Should().Be(start);
+        given.Should().BeGreaterThan(calm);
+        changes.Number.Should().BeGreaterThan(given);
+    }
+
+    [Fact]
+    public void NumbersOutOfTheirRangesAreHeldInsideThem()
+    {
+        _builder.WithAda("\"inventory\": { \"money\": -1e30, \"capacity\": -2 }")
+            .WithChest("\"inventory\": { \"money\": 2000000000, \"items\": [ { \"item\": \"Item.Key\", \"count\": -3 }, { \"item\": \"Item.Coat\", \"count\": 1000000 } ] }").Build();
+        Entity ada = _builder.Find(Ada);
+
+        int full = _builder.Count(Chest, "Item.Coat");
+        _builder.Apply("{ \"type\": \"takeAll\" }");
+        _builder.Inventories.ChangeMoney(ada, int.MaxValue);
+
+        full.Should().Be(Inventory.MostCount);
+        _builder.Count(Ada, "Item.Key").Should().Be(1);
+        _builder.Count(Ada, "Item.Coat").Should().Be(Inventory.MostCount);
+        _builder.Inventories.GetMoney(ada).Should().Be(Inventory.MostMoney);
+        _builder.Inventories.GetMoney(_builder.Find(Chest)).Should().Be(0);
+    }
+
+    [Fact]
+    public void TakeAllLeavesWhatDoesNotFitAndTakesOffWhatWasWorn()
+    {
+        _builder.WithAda("\"inventory\": { \"capacity\": 2 }")
+            .WithChest("\"inventory\": { \"items\": [ { \"item\": \"Item.Ale\", \"count\": 12 }, { \"item\": \"Item.Coat\" } ], \"worn\": [ \"Item.Coat\" ] }").Build();
+        Inventory chest = _builder.Inventories.Get(_builder.Find(Chest))!;
+
+        int moved = _builder.Inventories.MoveAll(_builder.Find(Chest), _builder.Find(Ada));
+
+        moved.Should().Be(6);
+        _builder.Count(Ada, "Item.Ale").Should().Be(5);
+        chest.Count(_builder.Item("Item.Ale")).Should().Be(7);
+        chest.WornCount.Should().Be(0);
     }
 }

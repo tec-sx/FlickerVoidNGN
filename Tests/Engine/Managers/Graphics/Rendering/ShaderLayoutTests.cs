@@ -1,8 +1,15 @@
 using System.Runtime.InteropServices;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
+using Straylight.Engine.Managers.Graphics.Rendering.Lens;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
+using Straylight.Engine.Managers.Graphics.Rendering.Sky;
 
-using AwesomeAssertions;
-
-using Straylight.Engine.Managers.Graphics.Rendering;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 
@@ -25,10 +32,10 @@ public sealed class ShaderLayoutTests
     {
         Marshal.SizeOf<GpuDraw>().Should().Be(GpuDraw.Size).And.Be(240);
         Marshal.OffsetOf<GpuDraw>("Vertices").ToInt32().Should().Be(160);
-        Marshal.OffsetOf<GpuDraw>("Center").ToInt32().Should().Be(192);
-        Marshal.OffsetOf<GpuDraw>("Skin").ToInt32().Should().Be(208);
-        Marshal.OffsetOf<GpuDraw>("Morphs").ToInt32().Should().Be(224);
-        Marshal.OffsetOf<GpuDraw>("Attributes").ToInt32().Should().Be(228);
+        Marshal.OffsetOf<GpuDraw>("Center").ToInt32().Should().Be(196);
+        Marshal.OffsetOf<GpuDraw>("Skin").ToInt32().Should().Be(212);
+        Marshal.OffsetOf<GpuDraw>("Morphs").ToInt32().Should().Be(228);
+        Marshal.OffsetOf<GpuDraw>("Attributes").ToInt32().Should().Be(172);
         Marshal.OffsetOf<GpuDraw>("FirstVertex").ToInt32().Should().Be(232);
     }
 
@@ -52,15 +59,15 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<BloomConstants>().Should().Be(32);
         Marshal.SizeOf<SkyConstants>().Should().Be(76);
         Marshal.OffsetOf<SkyConstants>("CanvasTint").ToInt32().Should().Be(48);
-        Marshal.SizeOf<ShadowConstants>().Should().Be(84);
+        Marshal.SizeOf<ShadowConstants>().Should().Be(76);
         Marshal.SizeOf<DepthFadeConstants>().Should().Be(44);
         Marshal.SizeOf<LightCullConstants>().Should().Be(80);
         Marshal.SizeOf<LightBeamConstants>().Should().Be(32);
         Marshal.SizeOf<WeatherConstants>().Should().Be(64);
         Marshal.SizeOf<OutlineConstants>().Should().Be(8);
         Marshal.SizeOf<DebugViewConstants>().Should().Be(16);
-        Marshal.SizeOf<OverlayConstants>().Should().Be(20);
-        Marshal.SizeOf<SkinningConstants>().Should().Be(64);
+        Marshal.SizeOf<OverlayConstants>().Should().Be(28);
+        Marshal.SizeOf<SkinningConstants>().Should().Be(72);
         Marshal.SizeOf<UpscaleMaskConstants>().Should().Be(32);
         Marshal.SizeOf<DenoiseGuideConstants>().Should().Be(16);
         Marshal.SizeOf<FlareConstants>().Should().Be(100);

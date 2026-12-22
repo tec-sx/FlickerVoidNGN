@@ -1,8 +1,7 @@
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Materials;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
 /// A shader asset file, <c>Name.slshader</c>: the entry points of <c>Name.hlsl</c> to compile, with their stages, and the

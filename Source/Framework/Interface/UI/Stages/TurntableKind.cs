@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Interface.UI.Stages;
@@ -18,6 +19,8 @@ internal sealed class TurntableKind : ComponentKind
     public TurntableKind(ComponentTable<Turntable> turntables)
         : base(Key, 90)
     {
+        SetRange("speed", -36000, 36000);
+        SetRange("dragSpeed", -360, 360);
         _turntables = turntables;
     }
 
@@ -25,16 +28,10 @@ internal sealed class TurntableKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its turntable is not an object.");
-                continue;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             ref Turntable turntable = ref _turntables.Add(entities[i]);
-            turntable.Speed = ReadNumber(row, "speed"u8);
-            turntable.DragSpeed = ReadNumber(row, "dragSpeed"u8);
+            turntable.Speed = fields.Number("speed"u8, 0);
+            turntable.DragSpeed = fields.Number("dragSpeed"u8, 0);
         }
     }
 
@@ -71,16 +68,5 @@ internal sealed class TurntableKind : ComponentKind
         {
             _turntables.Remove(destroyed[i]);
         }
-    }
-
-    private static float ReadNumber(JsonElement row, ReadOnlySpan<byte> name)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number)
-        {
-            return value.GetSingle();
-        }
-
-        return 0;
     }
 }

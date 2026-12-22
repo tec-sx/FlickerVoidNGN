@@ -1,9 +1,4 @@
-using System;
 using System.Buffers.Binary;
-using System.IO;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Pipelines;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Pipelines;
@@ -21,16 +16,6 @@ public sealed class PipelineCacheFileTests
         string name = PipelineCacheFile.GetName(Vendor, Model, id);
 
         name.Should().Be("10DE-2D04-A0A1A2A3A4A5A6A7A8A9AAABACADAEAF.cache");
-    }
-
-    [Fact]
-    public void KeepsTheCachesInTheUsersLocalData()
-    {
-        string folder = PipelineCacheFile.GetUserFolder();
-
-        string expected = Path.Combine("Straylight", "Cache", "Pipelines");
-        Path.IsPathRooted(folder).Should().BeTrue();
-        folder.Should().EndWith(expected);
     }
 
     [Fact]

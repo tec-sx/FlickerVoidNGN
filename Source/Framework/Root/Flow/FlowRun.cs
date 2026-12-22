@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Flow;
@@ -28,6 +29,7 @@ public sealed class FlowRun
     private int _current = -1;
     private double _now;
     private bool _finished;
+    private readonly List<FlowLink> _late = new List<FlowLink>();
 
     internal FlowRun(FlowManager owner, FlowGraph graph, in RuleContext context)
     {
@@ -51,6 +53,12 @@ public sealed class FlowRun
             return _finished;
         }
     }
+
+    /// <summary>
+    /// Whether a save laid it back with none of its nodes in the graph any more: it takes no turns and stays among the running, for its
+    /// owner to stop or start again.
+    /// </summary>
+    public bool IsLost { get; internal set; }
 
     /// <summary>How long the node taking its turn has been live.</summary>
     public float TimeInNode
@@ -96,7 +104,8 @@ public sealed class FlowRun
 
     /// <summary>
     /// Follows an output of the node. From the node's own turn it chooses the outputs it leaves by; from outside (a choice made in a
-    /// dialogue) the live node leaves at once, and the nodes it leads to take their turns at the next update.
+    /// dialogue) the live node leaves at once, and the nodes it leads to take their turns at the next update; asked by another node's
+    /// turn, it leaves as the update ends.
     /// </summary>
     public void Continue(FlowNode from, int output)
     {
@@ -112,6 +121,12 @@ public sealed class FlowRun
             return;
         }
 
+        if (_current >= 0)
+        {
+            _late.Add(new FlowLink(from.Index, output, -1));
+            return;
+        }
+
         int slot = FindSlot(from.Index);
         if (slot < 0 || _finished)
         {
@@ -123,7 +138,7 @@ public sealed class FlowRun
         Follow(from.Index, output);
     }
 
-    /// <summary>Ends the run: every live node leaves.</summary>
+    /// <summary>Ends the run: every live node leaves, once the turn being taken is done.</summary>
     public void Finish()
     {
         if (_finished)
@@ -145,7 +160,7 @@ public sealed class FlowRun
 
     internal void Step(float seconds, bool factsChanged, double now)
     {
-        if (_finished)
+        if (_finished || IsLost)
         {
             return;
         }
@@ -182,6 +197,13 @@ public sealed class FlowRun
             }
         }
 
+        for (int i = 0; i < _late.Count; i++)
+        {
+            FlowLink late = _late[i];
+            Continue(Graph.Nodes[late.From], late.Output);
+        }
+
+        _late.Clear();
         if (_finished)
         {
             LeaveAll();
@@ -189,15 +211,6 @@ public sealed class FlowRun
         else if (_liveCount == 0)
         {
             _finished = true;
-        }
-    }
-
-    internal void Stop()
-    {
-        if (!_finished)
-        {
-            _finished = true;
-            LeaveAll();
         }
     }
 

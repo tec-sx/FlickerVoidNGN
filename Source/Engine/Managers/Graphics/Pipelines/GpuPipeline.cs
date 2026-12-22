@@ -25,11 +25,16 @@ public sealed unsafe class GpuPipeline : IDisposable
         _device = device;
         Vk vk = device.Vk;
         ShaderModule vertexModule = CreateModule(description.VertexShader.Code);
-        ShaderModule pixelModule = CreateModule(description.PixelShader.Code);
+        ShaderModule pixelModule = default;
         Span<byte> vertexEntry = stackalloc byte[EntryPointBytes];
         Span<byte> pixelEntry = stackalloc byte[EntryPointBytes];
         WriteEntryPoint(description.VertexShader.EntryPoint, vertexEntry);
-        WriteEntryPoint(description.PixelShader.EntryPoint, pixelEntry);
+        ShaderBytecode? pixelShader = description.PixelShader;
+        if (pixelShader != null)
+        {
+            pixelModule = CreateModule(pixelShader.Code);
+            WriteEntryPoint(pixelShader.EntryPoint, pixelEntry);
+        }
 
         try
         {
@@ -68,7 +73,8 @@ public sealed unsafe class GpuPipeline : IDisposable
                     Stage = CreateStage(ShaderStageFlags.ComputeBit, module, name),
                     Layout = device.Bindless.PipelineLayout,
                 };
-                VulkanResult.Check(device.Vk.CreateComputePipelines(device.Handle, device.Pipelines.Handle, 1, &info, null, out Pipeline pipeline));
+                Pipeline pipeline;
+                VulkanResult.Check(device.Vk.CreateComputePipelines(device.Handle, device.Pipelines.Handle, 1, &info, null, out pipeline));
                 device.Pipelines.CountMade(description.ComputeShader.Code, default);
                 Handle = pipeline;
             }
@@ -127,7 +133,8 @@ public sealed unsafe class GpuPipeline : IDisposable
                 CodeSize = (nuint)code.Length,
                 PCode = (uint*)bytes,
             };
-            VulkanResult.Check(_device.Vk.CreateShaderModule(_device.Handle, &info, null, out ShaderModule module));
+            ShaderModule module;
+            VulkanResult.Check(_device.Vk.CreateShaderModule(_device.Handle, &info, null, out module));
             return module;
         }
     }
@@ -209,11 +216,19 @@ public sealed unsafe class GpuPipeline : IDisposable
             PDynamicStates = dynamicStates,
         };
 
+        uint stageCount = 1;
+        ReadOnlySpan<byte> pixelCode = default;
+        if (description.PixelShader != null)
+        {
+            stageCount = 2;
+            pixelCode = description.PixelShader.Code;
+        }
+
         GraphicsPipelineCreateInfo info = new GraphicsPipelineCreateInfo
         {
             SType = StructureType.GraphicsPipelineCreateInfo,
             PNext = &rendering,
-            StageCount = 2,
+            StageCount = stageCount,
             PStages = stages,
             PVertexInputState = &vertexInput,
             PInputAssemblyState = &inputAssembly,
@@ -225,8 +240,9 @@ public sealed unsafe class GpuPipeline : IDisposable
             PDynamicState = &dynamic,
             Layout = _device.Bindless.PipelineLayout,
         };
-        VulkanResult.Check(_device.Vk.CreateGraphicsPipelines(_device.Handle, _device.Pipelines.Handle, 1, &info, null, out Pipeline pipeline));
-        _device.Pipelines.CountMade(description.VertexShader.Code, description.PixelShader.Code);
+        Pipeline pipeline;
+        VulkanResult.Check(_device.Vk.CreateGraphicsPipelines(_device.Handle, _device.Pipelines.Handle, 1, &info, null, out pipeline));
+        _device.Pipelines.CountMade(description.VertexShader.Code, pixelCode);
         return pipeline;
     }
 }

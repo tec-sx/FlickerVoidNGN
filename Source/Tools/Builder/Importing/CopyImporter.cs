@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Importing;
+namespace Straylight.Tools.Builder.Importing;
 
 /// <summary>Copies a file to the same path in the output; the builder uses it for files no other importer takes.</summary>
 public sealed class CopyImporter : IAssetImporter

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;

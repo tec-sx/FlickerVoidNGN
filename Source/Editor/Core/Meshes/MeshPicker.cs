@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Presentation.Solids;
 
 namespace Straylight.Editor.Core.Meshes;

@@ -17,6 +17,8 @@ static const uint SkinMixed = 2;
 
 struct SkinInput
 {
+    // Where the part's skin starts in the buffer.
+    uint Start;
     uint Influences;
     uint MaxWeights;
     uint Method;
@@ -35,10 +37,10 @@ float3 SkinTranslation(float4 real, float4 dual)
     return 2 * ((real.w * dual.xyz) - (dual.w * real.xyz) + cross(real.xyz, dual.xyz));
 }
 
-void SkinRead(ByteAddressBuffer skins, uint vertex, uint influences, out uint joints[8], out float weights[8])
+void SkinRead(ByteAddressBuffer skins, uint start, uint vertex, uint influences, out uint joints[8], out float weights[8])
 {
     uint stride = influences * 3;
-    uint offset = vertex * stride;
+    uint offset = start + vertex * stride;
     uint packedJoints[4];
     uint packedWeights[2];
     if (influences == 8)
@@ -120,7 +122,7 @@ void SkinVertex(ByteAddressBuffer joints, ByteAddressBuffer skins, uint vertex, 
 {
     uint indices[8];
     float weights[8];
-    SkinRead(skins, vertex, input.Influences, indices, weights);
+    SkinRead(skins, input.Start, vertex, input.Influences, indices, weights);
     uint count = min(input.Influences, input.MaxWeights);
     float total = 0;
     for (uint slot = 0; slot < count; slot++)

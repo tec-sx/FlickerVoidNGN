@@ -1,10 +1,9 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction;
 
 namespace Straylight.Extensions.Presentation.Camera.Tests;
 
@@ -241,11 +240,9 @@ public sealed class CameraDirectorTests : IDisposable
         _builder.Director.Switch(close, CameraTransition.Blend(2));
         _builder.Run(0.2f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        _builder.Director.Update(0.02f);
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        long allocated = Allocations.Least(() => _builder.Director.Update(0.02f));
 
-        (after - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 
     [Fact]
@@ -260,5 +257,19 @@ public sealed class CameraDirectorTests : IDisposable
 
         Renderer renderer = _builder.Game.Graphics!.MainView.Renderer;
         renderer.Transition.Fade.Should().BeInRange(0.4f, 0.6f);
+    }
+
+    [Fact]
+    public void PushingTheLiveCameraAgainDoesNothing()
+    {
+        _builder.WithScene(Yard).Build();
+        _builder.Run();
+        Entity close = _builder.Find("00000000000000c2");
+
+        _builder.Director.Push(close, CameraTransition.Cut());
+        int again = _builder.Director.Push(close, CameraTransition.Cut());
+
+        again.Should().Be(0);
+        _builder.Director.Count.Should().Be(2);
     }
 }

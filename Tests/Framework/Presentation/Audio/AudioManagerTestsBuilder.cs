@@ -1,13 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Framework.Presentation.Audio.Tests;
 

@@ -2,9 +2,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Caching;
+namespace Straylight.Tools.Builder.Caching;
 
 /// <summary>Remembers how each source file was built, in a file in the output folder, so unchanged files are skipped.</summary>
 public sealed class BuildCache

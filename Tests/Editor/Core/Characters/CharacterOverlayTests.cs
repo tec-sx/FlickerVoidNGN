@@ -1,11 +1,10 @@
 using System.Numerics;
-
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using FlickerVoid.Tools.Builder.Formats;
-using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 

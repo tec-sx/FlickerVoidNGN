@@ -16,7 +16,6 @@ public sealed class TestResources : IDisposable
         logOptions.Outputs = new ILogOutput[] { Output };
         Log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, Log.Category("Memory"));
         ResourceOptions options = new ResourceOptions();
         options.Sources = new IFileSource[] { Files };
@@ -33,6 +32,21 @@ public sealed class TestResources : IDisposable
     public ResourceManager Resources { get; }
 
     public ConfigurationManager Configuration { get; }
+
+    /// <summary>What was logged, line by line.</summary>
+    public List<string> Lines
+    {
+        get
+        {
+            List<string> lines = new List<string>();
+            for (int i = 0; i < Output.Count; i++)
+            {
+                lines.Add(Output.GetText(i).ToString());
+            }
+
+            return lines;
+        }
+    }
 
     public void Dispose()
     {

@@ -22,7 +22,7 @@ public readonly struct ActionEvent : IEquatable<ActionEvent>
 
     public override bool Equals(object? obj)
     {
-        return obj is ActionEvent other && Equals(other);
+        return obj is ActionEvent && Equals((ActionEvent)obj);
     }
 
     public override int GetHashCode()

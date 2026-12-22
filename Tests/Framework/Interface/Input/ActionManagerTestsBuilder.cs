@@ -1,4 +1,3 @@
-using System;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Input;
@@ -140,7 +139,12 @@ public sealed class ActionManagerTestsBuilder : IDisposable
     /// <summary>One frame, after the events given since the last.</summary>
     public void Frame()
     {
-        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        Frame(FrameSeconds);
+    }
+
+    public void Frame(float seconds)
+    {
+        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(seconds));
         _game.RunFrame();
     }
 
@@ -187,6 +191,22 @@ public sealed class ActionManagerTestsBuilder : IDisposable
     public void Move(GamepadAxis axis, float value)
     {
         _game!.Engine.Input!.Events.Add(InputEvent.GamepadAxisMoved(0, axis, value));
+    }
+
+    /// <summary>A gamepad plugged in at the number.</summary>
+    public void Connect(int gamepad)
+    {
+        _game!.Engine.Input!.Events.ConnectGamepad(gamepad, "Pad " + gamepad);
+    }
+
+    public void Press(GamepadButton button, int gamepad)
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.GamepadButtonDown(gamepad, button));
+    }
+
+    public void Release(GamepadButton button, int gamepad)
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.GamepadButtonUp(gamepad, button));
     }
 
     /// <summary>The pointer to a place in pixels from the window's top left.</summary>

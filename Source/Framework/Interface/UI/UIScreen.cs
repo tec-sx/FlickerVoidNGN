@@ -6,21 +6,22 @@ namespace Straylight.Framework.Interface.UI;
 
 /// <summary>
 /// The interface's one NoesisGUI view over the screen, the layers in its root, laid out for the layout size scaled to fit the
-/// screen: it hands its controls the mouse, and the keys and typed text while a text box has the focus, moves their time on and
-/// finds whether the pointer is over one that takes hits.
+/// screen: it hands its controls what the mouse did, and the keys and typed text while a text box has the focus, in the order it
+/// happened, moves their time on and finds whether the pointer is over one that takes hits.
 /// </summary>
 internal sealed class UIScreen : IDisposable
 {
-    private static readonly MouseButton[] Buttons = new MouseButton[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle };
-
     public readonly Noesis.Grid Root;
     public readonly Noesis.View View;
 
-    private Vector2 _pointer = new Vector2(float.NaN, float.NaN);
+    private static readonly Vector2 Outside = new Vector2(-1, -1);
+
+    private Vector2 _pointer = Outside;
     private double _time;
     private int _width;
     private int _height;
     private float _scale = 1;
+    private float _wheel;
     private int _layers = -1;
 
     public UIScreen(int width, int height)
@@ -112,46 +113,59 @@ internal sealed class UIScreen : IDisposable
         View.SetScale(scale);
     }
 
-    /// <summary>Hands the frame's mouse to the controls, and to a text box in focus the keys and the typed text.</summary>
+    /// <summary>Plays the frame's events to the controls, the keys and the typed text only to a text box in focus.</summary>
     public void ReadDevices(InputManager input)
     {
-        Vector2 position = input.MousePosition;
-        int x = (int)position.X;
-        int y = (int)position.Y;
-        if (position != _pointer)
+        bool typing = HasTextFocus();
+        Vector2 pointer = _pointer;
+        ReadOnlySpan<InputEvent> events = input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
         {
-            _pointer = position;
-            View.MouseMove(x, y);
-        }
-
-        for (int i = 0; i < Buttons.Length; i++)
-        {
-            MouseButton button = Buttons[i];
-            Noesis.MouseButton noesisButton = ToNoesis(button);
-            if (input.WasPressed(button))
+            ref readonly InputEvent item = ref events[i];
+            switch (item.Type)
             {
-                View.MouseButtonDown(x, y, noesisButton);
+                case InputEventType.MouseMoved:
+                    pointer = new Vector2(item.X, item.Y);
+                    break;
+                case InputEventType.ButtonDown:
+                    MovePointer(pointer);
+                    PressButton((MouseButton)item.Code, item.X == 2);
+                    typing |= HasTextFocus();
+                    break;
+                case InputEventType.ButtonUp:
+                    MovePointer(pointer);
+                    View.MouseButtonUp((int)pointer.X, (int)pointer.Y, ToNoesis((MouseButton)item.Code));
+                    break;
+                case InputEventType.Scrolled:
+                    MovePointer(pointer);
+                    Scroll(item.X);
+                    break;
+                case InputEventType.KeyDown:
+                case InputEventType.KeyUp:
+                    if (typing)
+                    {
+                        SendKey((Key)item.Code, item.Type == InputEventType.KeyDown);
+                    }
+
+                    break;
+                case InputEventType.TextTyped:
+                    if (typing)
+                    {
+                        View.Char((uint)item.Code);
+                    }
+
+                    break;
+                case InputEventType.FocusLost:
+                    LetGo(input, typing);
+                    break;
             }
-
-            if (input.WasReleased(button))
-            {
-                View.MouseButtonUp(x, y, noesisButton);
-            }
         }
 
-        float scroll = input.ScrollDelta;
-        if (scroll != 0)
-        {
-            View.MouseWheel(x, y, (int)(scroll * 120));
-        }
+        MovePointer(input.MousePosition);
+        IsPointerOver = IsOverControl((int)_pointer.X, (int)_pointer.Y);
 
-        if (CapturesKeyboard)
-        {
-            SendKeys(input);
-        }
-
-        IsPointerOver = IsOverControl(x, y);
-        CapturesKeyboard = HasTextFocus();
+        // The keys of a frame go to one: a text box that gave its focus back on one of them had them all.
+        CapturesKeyboard = typing || HasTextFocus();
     }
 
     /// <summary>Moves the controls' time on: bindings, layout, animations; a screen that had no layers and has none does nothing.</summary>
@@ -190,6 +204,10 @@ internal sealed class UIScreen : IDisposable
                 return Noesis.MouseButton.Right;
             case MouseButton.Middle:
                 return Noesis.MouseButton.Middle;
+            case MouseButton.Back:
+                return Noesis.MouseButton.XButton1;
+            case MouseButton.Forward:
+                return Noesis.MouseButton.XButton2;
             default:
                 return Noesis.MouseButton.Left;
         }
@@ -206,27 +224,86 @@ internal sealed class UIScreen : IDisposable
         return keyboard.FocusedElement is Noesis.TextBox;
     }
 
-    private void SendKeys(InputManager input)
+    // The mouse is told only where it was when something happened there, and where the frame left it: a fast mouse moves many times a frame.
+    private void MovePointer(Vector2 pointer)
     {
-        ReadOnlySpan<UIKeys.Pair> keys = UIKeys.Pairs;
-        for (int i = 0; i < keys.Length; i++)
+        if (pointer != _pointer)
         {
-            UIKeys.Pair pair = keys[i];
-            if (input.WasPressed(pair.Key))
-            {
-                View.KeyDown(pair.NoesisKey);
-            }
+            _pointer = pointer;
+            View.MouseMove((int)pointer.X, (int)pointer.Y);
+        }
+    }
 
-            if (input.WasReleased(pair.Key))
+    private void PressButton(MouseButton button, bool again)
+    {
+        int x = (int)_pointer.X;
+        int y = (int)_pointer.Y;
+        Noesis.MouseButton noesisButton = ToNoesis(button);
+        if (again)
+        {
+            View.MouseDoubleClick(x, y, noesisButton);
+        }
+        else
+        {
+            View.MouseButtonDown(x, y, noesisButton);
+        }
+    }
+
+    // Whole parts of a notch (120) go to the views; what is less waits for the next turn, as a touchpad scrolls by little.
+    private void Scroll(float notches)
+    {
+        _wheel += notches * 120;
+        int turned = (int)_wheel;
+        _wheel -= turned;
+        if (turned != 0)
+        {
+            View.MouseWheel((int)_pointer.X, (int)_pointer.Y, turned);
+        }
+    }
+
+    private void SendKey(Key key, bool down)
+    {
+        Noesis.Key noesisKey = UIKeys.Find(key);
+        if (noesisKey == Noesis.Key.None)
+        {
+            return;
+        }
+
+        if (down)
+        {
+            View.KeyDown(noesisKey);
+        }
+        else
+        {
+            View.KeyUp(noesisKey);
+        }
+    }
+
+    // The window lost the keyboard: what was held is let go away from every control, so no button is pressed by it.
+    private void LetGo(InputManager input, bool typing)
+    {
+        MovePointer(Outside);
+        for (int code = (int)MouseButton.Left; code <= (int)MouseButton.Forward; code++)
+        {
+            MouseButton button = (MouseButton)code;
+            if (input.WasReleased(button))
             {
-                View.KeyUp(pair.NoesisKey);
+                View.MouseButtonUp((int)Outside.X, (int)Outside.Y, ToNoesis(button));
             }
         }
 
-        ReadOnlySpan<char> typed = input.TypedText;
-        for (int i = 0; i < typed.Length; i++)
+        if (!typing)
         {
-            View.Char(typed[i]);
+            return;
+        }
+
+        ReadOnlySpan<UIKeys.Pair> keys = UIKeys.Pairs;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            if (input.WasReleased(keys[i].Key))
+            {
+                View.KeyUp(keys[i].NoesisKey);
+            }
         }
     }
 }

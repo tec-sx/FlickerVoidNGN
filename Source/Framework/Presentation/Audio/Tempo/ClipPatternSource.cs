@@ -28,7 +28,9 @@ public sealed class ClipPatternSource : ISoundSource
         Set(clip, in pattern, declickFrames);
     }
 
-    /// <summary>Plays another clip from the start of its pattern.</summary>
+    public SoundClip? Clip => _clip;
+
+    /// <summary>Plays another clip from the start of its pattern, where its samples are made at once if they are not yet.</summary>
     public void Set(SoundClip clip, in ClipPattern pattern, int declickFrames)
     {
         if (pattern.Period < 1)
@@ -43,12 +45,15 @@ public sealed class ClipPatternSource : ISoundSource
         bool continuous = pattern.Length > 0 && pattern.From <= 0.5 && pattern.To >= pattern.Length - 0.5 && IsWhole(pattern.Length / pattern.Period);
         _fadesOut = !continuous;
         _fadesIn = !continuous && !IsWhole(pattern.Offset / pattern.Period);
+        double into = Math.Max(pattern.Start - pattern.From, 0);
+        double first = (pattern.Offset + into) % pattern.Period;
+        clip.PrepareFrom((int)Math.Clamp(first, 0, clip.Frames));
     }
 
     public int Read(Span<float> stereo)
     {
         SoundClip clip = _clip!;
-        ReadOnlySpan<float> samples = clip.Samples.AsSpan();
+        ReadOnlySpan<float> samples = clip.SamplesSoFar.AsSpan();
         int channels = clip.Channels;
         int last = clip.Frames - 1;
         int frames = stereo.Length / AudioFormat.Channels;

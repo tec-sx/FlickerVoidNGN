@@ -1,9 +1,10 @@
-using System;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Time;
 using Straylight.Framework.Interface.UI.Stages;
 
 namespace Straylight.Framework.Interface.UI.Drawing;
@@ -39,6 +40,9 @@ internal sealed class UIPass : IRenderPass
     /// <summary>Frames the views were drawn again in.</summary>
     public int Redrawn { get; private set; }
 
+    /// <summary>The time on the CPU of the last drawing of the views.</summary>
+    public double DrawMilliseconds { get; private set; }
+
     /// <summary>Frames the pass laid the interface over the frame in.</summary>
     public int Drawn { get; private set; }
 
@@ -64,10 +68,12 @@ internal sealed class UIPass : IRenderPass
 
         CommandList commands = context.Commands;
         commands.BeginTimer("UI");
+        long start = TimeManager.GetTimestamp();
         GpuTexture drawing = _surface.Draw(commands, _screen.Width, _screen.Height);
         if (_surface.Redrew)
         {
             Redrawn++;
+            DrawMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
         }
 
         _overlay.Draw(commands, context.ColorTarget, drawing, 0, 0);

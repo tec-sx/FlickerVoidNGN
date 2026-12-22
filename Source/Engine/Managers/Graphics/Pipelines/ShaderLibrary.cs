@@ -1,5 +1,3 @@
-using System;
-
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Pipelines;
@@ -29,7 +27,7 @@ public sealed class ShaderLibrary
         string path = GetPath(shader, entryPoint);
         if (!_resources.Exists(path))
         {
-            throw new ResourceException(path, path + " doesn't exist. Shaders are compiled by the content build (FlickerVoidContent).", null);
+            throw new ResourceException(path, path + " doesn't exist. Shaders are compiled by the content build (StraylightContent).", null);
         }
 
         byte[] code = _resources.ReadBytes(path);

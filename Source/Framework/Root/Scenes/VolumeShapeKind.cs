@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Scenes;
 
@@ -31,38 +32,26 @@ public sealed class VolumeShapeKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its volume is not an object.");
-                continue;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             VolumeShape shape = new VolumeShape(VolumeShapeType.Box, DefaultSize);
-            JsonElement value;
-            if (row.TryGetProperty("shape"u8, out value))
+            string name = fields.Text("shape"u8, "box");
+            if (string.Equals(name, "ball", StringComparison.Ordinal))
             {
-                string? name = value.GetString();
-                if (string.Equals(name, "ball", StringComparison.Ordinal))
-                {
-                    shape.Type = VolumeShapeType.Ball;
-                }
-                else if (!string.Equals(name, "box", StringComparison.Ordinal))
-                {
-                    context.Problem(i, "its volume's shape " + name + " is neither box nor ball; it is a box.");
-                }
+                shape.Type = VolumeShapeType.Ball;
+            }
+            else if (!string.Equals(name, "box", StringComparison.Ordinal))
+            {
+                context.Problem(i, "its volume's shape " + name + " is neither box nor ball; it is a box.");
             }
 
-            if (row.TryGetProperty("size"u8, out value))
+            Vector3 size = fields.Vector("size"u8, DefaultSize);
+            if (size.X > 0 && size.Y > 0 && size.Z > 0)
             {
-                Vector3 size;
-                if (!TryReadSize(value, out size))
-                {
-                    context.Problem(i, "its volume's size is not three numbers above zero.");
-                    continue;
-                }
-
                 shape.Size = size;
+            }
+            else
+            {
+                fields.Tell("size"u8, "is not above zero, so its default is used.");
             }
 
             _shapes.Set(entities[i], in shape);
@@ -81,11 +70,7 @@ public sealed class VolumeShapeKind : ComponentKind
         }
 
         writer.WriteString("shape", name);
-        writer.WriteStartArray("size");
-        writer.WriteNumberValue(shape.Size.X);
-        writer.WriteNumberValue(shape.Size.Y);
-        writer.WriteNumberValue(shape.Size.Z);
-        writer.WriteEndArray();
+        FieldWriter.Vector(writer, "size"u8, shape.Size);
         writer.WriteEndObject();
     }
 
@@ -102,31 +87,5 @@ public sealed class VolumeShapeKind : ComponentKind
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         _shapes.RemoveDestroyed(destroyed);
-    }
-
-    private static bool TryReadSize(JsonElement value, out Vector3 size)
-    {
-        size = Vector3.Zero;
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
-        {
-            return false;
-        }
-
-        Span<float> numbers = stackalloc float[3];
-        int at = 0;
-        foreach (JsonElement item in value.EnumerateArray())
-        {
-            float number;
-            if (item.ValueKind != JsonValueKind.Number || !item.TryGetSingle(out number) || number <= 0)
-            {
-                return false;
-            }
-
-            numbers[at] = number;
-            at++;
-        }
-
-        size = new Vector3(numbers[0], numbers[1], numbers[2]);
-        return true;
     }
 }

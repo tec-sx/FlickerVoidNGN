@@ -9,14 +9,16 @@ public sealed class Scene
 {
     public readonly string Path;
 
-    /// <summary>Loaded apart from the game's scenes (a menu's stage): no travel, save or new game takes it, and spawned copies never join it.</summary>
+    /// <summary>Loaded apart from the game's scenes (a menu's stage): no travel, save or new game takes it, spawned copies never join it, and its ids are its own.</summary>
     public readonly bool IsApart;
 
     internal readonly List<EntityId> Destroyed = new List<EntityId>();
     internal readonly List<SpawnRecord> Spawned = new List<SpawnRecord>();
-    internal readonly List<UnknownRow> Unknown = new List<UnknownRow>();
+    internal readonly List<KeptRow> Kept = new List<KeptRow>();
 
-    private readonly EntityNames _names;
+    /// <summary>The game's names, or a scene apart's own: its ids never meet the world's.</summary>
+    internal readonly EntityNames Names;
+
     private readonly EntityMap _map;
     private SceneOriginType[] _origins;
     private string?[] _templates;
@@ -27,7 +29,7 @@ public sealed class Scene
     {
         Path = path;
         IsApart = apart;
-        _names = names;
+        Names = names;
         _map = new EntityMap(Math.Max(capacity, 16));
         _origins = new SceneOriginType[_map.Capacity];
         _templates = new string?[_map.Capacity];
@@ -67,7 +69,7 @@ public sealed class Scene
     /// <summary><see cref="Entity.None"/> when no entity of this scene has the id.</summary>
     public Entity Find(EntityId id)
     {
-        Entity entity = _names.Find(id);
+        Entity entity = Names.Find(id);
         if (_map.Has(entity))
         {
             return entity;
@@ -97,7 +99,9 @@ public sealed class Scene
             return;
         }
 
-        _map.Remove(entity, out int gap, out int last);
+        int gap;
+        int last;
+        _map.Remove(entity, out gap, out last);
         _origins[gap] = _origins[last];
         _templates[gap] = _templates[last];
         _templates[last] = null;
@@ -117,6 +121,18 @@ public sealed class Scene
     internal int GetRow(Entity entity)
     {
         return _map.GetRow(entity);
+    }
+
+    /// <summary>The row kept of the kind for the entity goes, as its kind takes the entity's row again or another is kept in its place.</summary>
+    internal void ForgetKept(EntityId entity, string kind)
+    {
+        for (int i = Kept.Count - 1; i >= 0; i--)
+        {
+            if (Kept[i].Entity == entity && string.Equals(Kept[i].Kind, kind, StringComparison.Ordinal))
+            {
+                Kept.RemoveAt(i);
+            }
+        }
     }
 
     internal void SetUnknownKinds(string[] kinds)

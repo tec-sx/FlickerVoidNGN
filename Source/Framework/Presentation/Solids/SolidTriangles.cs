@@ -143,11 +143,11 @@ public sealed class SolidTriangles
             _left[i] = i;
         }
 
-        int guard = count * count;
+        int tried = 0;
         int at = 0;
-        while (count > 3 && guard > 0)
+        while (count > 3 && tried < count)
         {
-            guard--;
+            tried++;
             int previous = _left[(at + count - 1) % count];
             int corner = _left[at % count];
             int next = _left[(at + 1) % count];
@@ -156,6 +156,7 @@ public sealed class SolidTriangles
                 AddTriangle(points, first, previous, corner, next);
                 RemoveLeft(at % count, count);
                 count--;
+                tried = 0;
                 continue;
             }
 

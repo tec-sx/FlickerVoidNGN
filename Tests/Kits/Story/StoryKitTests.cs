@@ -1,4 +1,5 @@
 using Straylight.Framework;
+using Straylight.Framework.Entities;
 
 namespace Straylight.Kits.Story.Tests;
 
@@ -122,5 +123,108 @@ public sealed class StoryKitTests
         {
             _quests.Start(_inn);
         }
+    }
+
+    [Fact]
+    public void AFactSetWhileTheGameIsPausedStartsItsQuestAsTheGameGoesOn()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.Settle();
+
+        builder.Game.Pauses.Set(builder.Game.Tags.Get("Pause.Page"), true);
+        builder.Frame();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+        QuestStateType paused = builder.Quests.GetState(builder.Quest("Quest.Well"));
+        builder.Game.Pauses.Set(builder.Game.Tags.Get("Pause.Page"), false);
+        builder.Settle();
+
+        paused.Should().Be(QuestStateType.NotStarted);
+        builder.Quests.GetState(builder.Quest("Quest.Well")).Should().Be(QuestStateType.Active);
+    }
+
+    [Fact]
+    public void AnObjectiveOnSomethingThatIsNoFactIsDoneAsItComesTrue()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        Entity player = builder.Game.Entities.Create();
+        builder.Game.Player = player;
+        builder.Quests.Start(builder.Quest("Quest.Oath"));
+        builder.Settle();
+
+        builder.Game.EntityTags.Grant(player, builder.Game.Tags.Get("Status.Sworn"));
+        builder.Settle();
+
+        builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);
+    }
+
+    [Fact]
+    public void AnotherPlayerIsAskedAboutAtOnce()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        Entity sworn = builder.Game.Entities.Create();
+        builder.Game.EntityTags.Grant(sworn, builder.Game.Tags.Get("Status.Sworn"));
+        builder.Quests.Start(builder.Quest("Quest.Oath"));
+        builder.Settle();
+
+        builder.Game.Player = sworn;
+        builder.Settle();
+
+        builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(99)]
+    public void AnObjectiveTheQuestDoesNotHaveIsNotDone(int objective)
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+
+        bool done = builder.Quests.CompleteObjective(builder.Quest("Quest.Well"), objective);
+
+        done.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnEffectCompletesAQuestWithItsObjectivesOpenAndAppliesWhatFollows()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+
+        builder.Apply("{ \"type\": \"completeQuest\", \"quest\": \"Quest.Well\" }");
+        builder.Settle();
+
+        QuestDefinition well = builder.Quest("Quest.Well");
+        builder.Quests.GetState(well).Should().Be(QuestStateType.Completed);
+        builder.Quests.IsDone(well.Objectives[0]).Should().BeFalse();
+        builder.Fact("Well.Done").Should().BeTrue();
+        builder.Quests.Tracked.Should().BeNull("no other quest goes on");
+    }
+
+    [Fact]
+    public void AnObjectiveWithNoIdIsLeftOutAndTheRestIsPlayed()
+    {
+        StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        string quest = StoryKitTestsBuilder.Inn.Replace("\"objectives\": [", "\"objectives\": [ { \"text\": { \"key\": \"Lost\", \"text\": \"Lost\" } },", StringComparison.Ordinal);
+        builder.Files.Add("Data/Inn.slquest", quest);
+        builder.Build();
+        builder.Apply("{ \"type\": \"startQuest\", \"quest\": \"Quest.Inn\" }");
+
+        builder.SetFact("Inn.Paid");
+        builder.Settle();
+
+        QuestDefinition inn = builder.Quest("Quest.Inn");
+        inn.Objectives.Should().ContainSingle();
+        builder.Quests.GetState(inn).Should().Be(QuestStateType.Completed);
+        builder.Warnings().Should().Contain("Data/Inn.slquest").And.Contain("'Lost' is left out, as it has no id");
+        builder.Game.Dispose();
     }
 }

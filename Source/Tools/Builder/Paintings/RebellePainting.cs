@@ -6,7 +6,7 @@ using System.Xml.Linq;
 
 using StbImageSharp;
 
-namespace FlickerVoid.Tools.Builder.Paintings;
+namespace Straylight.Tools.Builder.Paintings;
 
 /// <summary>
 /// Reads a Rebelle painting (<c>.reb</c>): a zip of <c>artwork.xml</c>, which gives the canvas size and lists the layers

@@ -168,7 +168,7 @@ public sealed class TwistNode : PoseNode
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
         Joints = reader.ReadObjects(data, "joints", Joints);
     }
 }

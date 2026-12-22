@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Importing;
+namespace Straylight.Tools.Builder.Importing;
 
 /// <summary>Turns one kind of source file into the files the game loads.</summary>
 public interface IAssetImporter

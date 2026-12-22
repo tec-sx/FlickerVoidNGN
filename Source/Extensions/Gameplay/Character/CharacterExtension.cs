@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
@@ -73,7 +76,7 @@ public sealed class CharacterExtension : GameModule
 
         if (game.Direction is not null && _trait is not null)
         {
-            _viewpoint = new ViewpointSystem(_trait, game.Direction);
+            _viewpoint = new ViewpointSystem(_trait, game);
             game.Frame.Add(FramePhaseType.Logic, _viewpoint);
         }
     }
@@ -97,6 +100,17 @@ public sealed class CharacterExtension : GameModule
         _stances = new StanceFinder(animation, transforms, entities);
         animation.Timelines.AddFinder(_stances);
         _animation = animation;
+    }
+
+    public override bool Check(Game game, string path)
+    {
+        if (Path.GetExtension(path) != CharacterTrait.Extension)
+        {
+            return false;
+        }
+
+        game.Animation.Library.FindActor(path);
+        return true;
     }
 
     /// <summary>The timelines stop asking where characters stand; the kinds stay with the animation, which is left with the game.</summary>

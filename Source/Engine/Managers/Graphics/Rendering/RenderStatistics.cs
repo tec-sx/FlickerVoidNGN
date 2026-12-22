@@ -22,16 +22,20 @@ public sealed class RenderStatistics
     /// <summary>The parts drawn into shadow tiles, once per tile.</summary>
     public int ShadowDrawn;
 
+    /// <summary>The draw calls the single meshes among those parts took: one a pass, shadow view and pipeline for each buffer they lie in.</summary>
+    public int MeshCalls;
+
     /// <summary>Shadow tiles drawn anew, scrolled with their view, and kept as they were.</summary>
     public int ShadowTilesDrawn;
     public int ShadowTilesScrolled;
     public int ShadowTilesKept;
 
     /// <summary>
-    /// While rays are traced: the mesh parts' ray structures built anew this frame, and those no draw used that are kept for the
-    /// mesh's return, with their bytes.
+    /// While rays are traced: the mesh parts' ray structures built anew this frame, those that wait for a later one, and those no
+    /// draw used that are kept for the mesh's return, with their bytes.
     /// </summary>
     public int RayStructuresBuilt;
+    public int RayStructuresWaiting;
     public int RayStructuresUnused;
     public long RayStructureBytesUnused;
 
@@ -64,6 +68,7 @@ public sealed class RenderStatistics
         Skinned = 0;
         InstancedSkins = 0;
         ShadowDrawn = 0;
+        MeshCalls = 0;
         ShadowTilesDrawn = 0;
         ShadowTilesScrolled = 0;
         ShadowTilesKept = 0;
@@ -71,6 +76,7 @@ public sealed class RenderStatistics
         BatchesCulled = 0;
         CopiesSubmitted = 0;
         RayStructuresBuilt = 0;
+        RayStructuresWaiting = 0;
         RayStructuresUnused = 0;
         RayStructureBytesUnused = 0;
     }

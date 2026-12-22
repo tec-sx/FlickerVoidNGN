@@ -2,8 +2,13 @@ using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Interactors;
+using Straylight.Kits.Interaction.Locks;
+using Straylight.Kits.Interaction.Toggles;
 
 namespace Straylight.Kits.Interaction;
 
@@ -53,8 +58,8 @@ public sealed class InteractionKit : GameModule
         game.Definitions.RegisterKind("interactor", json.InteractorDefinition);
         InteractableKind interactables = new InteractableKind(game.Definitions, game.Tags);
         InteractorKind interactors = new InteractorKind(game.Definitions, game.Tags, game.EntityTags);
-        LockKind locks = new LockKind();
-        ToggleKind toggles = new ToggleKind(game.Rules);
+        LockKind locks = new LockKind(game.RuleChanges);
+        ToggleKind toggles = new ToggleKind(game.Rules, game.RuleChanges);
         game.Components.Register(interactables);
         game.Components.Register(interactors);
         game.Components.Register(locks);
@@ -76,7 +81,7 @@ public sealed class InteractionKit : GameModule
         game.Rules.SetEntity(SetLockedEffect.LockName, RuleThing.EntityKey);
         game.Rules.SetEntity(SetLockedEffect.UnlockName, RuleThing.EntityKey);
         game.Rules.SetEntity(ToggleEffect.Name, RuleThing.EntityKey);
-        _system = new InteractionSystem(_interactions);
+        _system = new InteractionSystem(game, _interactions);
         game.Frame.Add(FramePhaseType.Logic, _system);
     }
 
@@ -116,40 +121,34 @@ public sealed class InteractionKit : GameModule
             _names = names;
         }
 
-        public LockedCondition ReadLocked(JsonElement data)
+        public LockedCondition ReadLocked(FieldReader fields)
         {
-            return LockedCondition.Read(_locks, _names, data);
+            return LockedCondition.Read(_locks, _names, fields);
         }
 
-        public ToggledCondition ReadToggled(JsonElement data)
+        public ToggledCondition ReadToggled(FieldReader fields)
         {
-            return ToggledCondition.Read(_toggles, _names, data);
+            return ToggledCondition.Read(_toggles, _names, fields);
         }
 
-        public SetLockedEffect ReadLock(JsonElement data)
+        public SetLockedEffect ReadLock(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
+            RuleThing thing = RuleThing.Read(fields);
             return new SetLockedEffect(_locks, _names, thing, true);
         }
 
-        public SetLockedEffect ReadUnlock(JsonElement data)
+        public SetLockedEffect ReadUnlock(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
+            RuleThing thing = RuleThing.Read(fields);
             return new SetLockedEffect(_locks, _names, thing, false);
         }
 
-        public ToggleEffect ReadToggle(JsonElement data)
+        public ToggleEffect ReadToggle(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
-            bool flips = true;
-            bool to = false;
+            RuleThing thing = RuleThing.Read(fields);
             JsonElement value;
-            if (data.TryGetProperty("to"u8, out value))
-            {
-                flips = false;
-                to = value.ValueKind == JsonValueKind.True;
-            }
-
+            bool flips = !fields.TryGet("to"u8, out value);
+            bool to = fields.Switch("to"u8, false);
             return new ToggleEffect(_toggles, _names, thing, flips, to);
         }
     }

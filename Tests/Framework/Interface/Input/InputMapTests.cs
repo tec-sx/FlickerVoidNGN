@@ -1,6 +1,7 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Interface.Input.Tests;
 
@@ -121,27 +122,6 @@ public sealed class InputMapTests
     }
 
     [Fact]
-    public void WritesWhatItReads()
-    {
-        InputMap map = _builder.Read(ActionManagerTestsBuilder.Map);
-
-        string written = map.Write(_builder.Tags);
-        InputMap again = _builder.Read(written);
-
-        again.Actions.Count.Should().Be(map.Actions.Count);
-        for (int i = 0; i < map.Actions.Count; i++)
-        {
-            again.Actions[i].Action.Should().Be(map.Actions[i].Action);
-            again.Actions[i].Hold.Should().Be(map.Actions[i].Hold);
-            again.Actions[i].Bindings.Should().Equal(map.Actions[i].Bindings);
-        }
-
-        again.Contexts.Count.Should().Be(3);
-        again.World.Should().Be(map.World);
-        written.Should().Contain("\"key\": \"W\"").And.NotContain("\"value\": [1, 0]", "a value left as it is by default is not written");
-    }
-
-    [Fact]
     public void ACopyChangesApartFromTheOriginal()
     {
         InputMap map = _builder.Read(Map);
@@ -151,5 +131,83 @@ public sealed class InputMapTests
 
         map.Actions[1].Bindings[0].Should().Be(InputBinding.OfKey(Key.E));
         copy.Contexts.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void ReadsHowFarAnAxisGoesBeforeItIsDown()
+    {
+        InputMap map = _builder.Read("""
+            { "actions": [ { "id": "Input.Aim", "bindings": [ { "axis": "LeftTrigger", "travel": 0.2 }, { "axis": "RightTrigger" }, { "stick": "Left", "travel": 3 } ] } ] }
+            """);
+
+        map.Actions[0].Bindings[0].Travel.Should().Be(0.2f);
+        map.Actions[0].Bindings[1].Travel.Should().Be(InputBinding.HalfTravel);
+        map.Actions[0].Bindings[2].Travel.Should().Be(0.95f);
+        _builder.Problems.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void AWorldThatIsNoContextIsToldAndEveryActionIsRead()
+    {
+        InputMap map = _builder.Read(Map.Replace("\"world\": \"Input.Context.World\"", "\"world\": \"Input.Context.Wrold\"", StringComparison.Ordinal));
+
+        map.World.IsNone.Should().BeTrue();
+        _builder.Problems.Should().ContainSingle().Which.Should().Contain("Input.Context.Wrold");
+    }
+
+    [Fact]
+    public void AContextGivenTwiceAndIdsThatAreNoNamesAreToldAndLeftOut()
+    {
+        InputMap map = _builder.Read("""
+            {
+              "actions": [ { "id": "Input.Use", "bindings": [ { "key": "E" } ] }, { "id": "" }, { "id": "Input..Use" } ],
+              "contexts": [ { "id": "Input.Context.World", "actions": [ "Input.Use" ] }, { "id": "Input.Context.World" }, { "id": "Input.Context.Hub", "actions": [ "", "Input..Use" ] } ]
+            }
+            """);
+
+        map.Actions.Should().ContainSingle();
+        map.Contexts.Should().HaveCount(2);
+        map.Contexts[0].Actions.Should().ContainSingle();
+        map.Contexts[1].Actions.Should().BeEmpty();
+        _builder.Problems.Should().Contain("Controls.slinput: Input.Context.World is a context twice, so the second is left out.");
+        _builder.Problems.Should().HaveCountGreaterThanOrEqualTo(4);
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("[]")]
+    public void ATextThatIsNoObjectIsNoMap(string json)
+    {
+        _builder.TryRead(json).Should().BeNull();
+        _builder.Problems.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void NoWrongValueThrowsHangsOrPassesUntold()
+    {
+        SweepResult result = Sweep.Run(ActionManagerTestsBuilder.Map, ReadCase, TimeSpan.FromSeconds(5));
+
+        result.Cases.Should().BeGreaterThan(150);
+        result.Thrown.Should().BeEmpty();
+        result.Hung.Should().BeEmpty();
+        result.SilentWrongKinds.Should().BeEmpty();
+    }
+
+    // A new reader for each case; the numbers it leaves are held in their ranges.
+    private static bool ReadCase(SweepCase item)
+    {
+        InputMapTestsBuilder builder = new InputMapTestsBuilder();
+        InputMap map = builder.Read(item.Json);
+        foreach (ActionBindings action in map.Actions)
+        {
+            action.Hold.Should().BeInRange(0, InputMap.MostHold);
+            foreach (InputBinding binding in action.Bindings)
+            {
+                binding.Value.X.Should().BeInRange(-InputMap.MostValue, InputMap.MostValue);
+                binding.Value.Y.Should().BeInRange(-InputMap.MostValue, InputMap.MostValue);
+            }
+        }
+
+        return builder.Problems.Count > 0;
     }
 }

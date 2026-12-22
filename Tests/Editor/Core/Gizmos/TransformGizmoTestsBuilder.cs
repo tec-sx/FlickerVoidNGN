@@ -2,7 +2,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Gizmos;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Tests.Gizmos;

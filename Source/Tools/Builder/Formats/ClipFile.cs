@@ -1,11 +1,7 @@
 using System.Text.Json.Serialization;
-
-
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A <c>Name.slclip</c> file: the take a clip is built from, whether it loops, what its root motion does, the speed to use for

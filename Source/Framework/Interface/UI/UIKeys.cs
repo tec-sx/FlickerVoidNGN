@@ -39,6 +39,20 @@ internal static class UIKeys
         }
     }
 
+    /// <summary>Noesis's key for the Engine's; none for a key a text box does not edit with.</summary>
+    public static Noesis.Key Find(Key key)
+    {
+        for (int i = 0; i < All.Length; i++)
+        {
+            if (All[i].Key == key)
+            {
+                return All[i].NoesisKey;
+            }
+        }
+
+        return Noesis.Key.None;
+    }
+
     public readonly struct Pair
     {
         public readonly Key Key;

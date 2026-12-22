@@ -44,7 +44,8 @@ public ref struct LogText
     public void Append(int value)
     {
         Span<char> free = _buffer.Slice(_length);
-        if (value.TryFormat(free, out int written, default, CultureInfo.InvariantCulture))
+        int written;
+        if (value.TryFormat(free, out written, default, CultureInfo.InvariantCulture))
         {
             _length += written;
             return;
@@ -58,7 +59,8 @@ public ref struct LogText
     public void Append(long value)
     {
         Span<char> free = _buffer.Slice(_length);
-        if (value.TryFormat(free, out int written, default, CultureInfo.InvariantCulture))
+        int written;
+        if (value.TryFormat(free, out written, default, CultureInfo.InvariantCulture))
         {
             _length += written;
             return;
@@ -72,7 +74,8 @@ public ref struct LogText
     public void Append(float value)
     {
         Span<char> free = _buffer.Slice(_length);
-        if (value.TryFormat(free, out int written, default, CultureInfo.InvariantCulture))
+        int written;
+        if (value.TryFormat(free, out written, default, CultureInfo.InvariantCulture))
         {
             _length += written;
             return;
@@ -86,7 +89,8 @@ public ref struct LogText
     public void Append(double value)
     {
         Span<char> free = _buffer.Slice(_length);
-        if (value.TryFormat(free, out int written, default, CultureInfo.InvariantCulture))
+        int written;
+        if (value.TryFormat(free, out written, default, CultureInfo.InvariantCulture))
         {
             _length += written;
             return;

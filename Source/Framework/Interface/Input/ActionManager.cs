@@ -4,6 +4,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -23,23 +24,27 @@ namespace Straylight.Framework.Interface.Input;
 /// </summary>
 public sealed class ActionManager : IDisposable
 {
-    /// <summary>How far an axis or a stick goes before it counts as down.</summary>
-    public const float PressTravel = 0.5f;
-
     public readonly Pointer Pointer;
     public readonly KeyHints Hints;
     public readonly UserBindings Bindings;
 
-    /// <summary>Set by whatever has the keyboard, such as a text field: keys then drive no action.</summary>
-    public bool KeyboardCaptured;
-
     private const int KeyWords = 4;
+    private const int PadButtons = 16;
+    private const int PadAxes = 6;
+    private const int LeftAxes = (1 << (int)GamepadAxis.LeftX) | (1 << (int)GamepadAxis.LeftY);
+    private const int RightAxes = (1 << (int)GamepadAxis.RightX) | (1 << (int)GamepadAxis.RightY);
+
+    /// <summary>Pixels the mouse travels before it is the device used, and how many a second are forgotten, so a nudge or a drift is not a use.</summary>
+    private const float MouseTravel = 8;
+    private const float MouseForgotten = 20;
+
 
     private readonly InputManager _input;
     private readonly TagRegistry _tags;
     private readonly ResourceManager _resources;
     private readonly LogCategory _log;
     private readonly List<string> _problems;
+    private readonly List<Tag> _missing;
     private readonly Action<string> _changed;
     private InputMap _map;
     private string? _mapPath;
@@ -73,6 +78,8 @@ public sealed class ActionManager : IDisposable
     private ulong[] _down;
     private ulong[] _pressed;
     private Vector2[] _values;
+    private Vector2[] _moved;
+    private float _seconds;
     private ActionState[] _states;
     private int[] _rowsByTag;
     private int _words;
@@ -83,6 +90,9 @@ public sealed class ActionManager : IDisposable
     private Tag[] _held;
     private int _heldCount;
     private ulong[] _read;
+    private ulong[] _fresh;
+    private int _captures;
+    private bool _wasCaptured;
     private ActionEvent[] _events;
     private int _eventCount;
     private bool _listening;
@@ -90,8 +100,11 @@ public sealed class ActionManager : IDisposable
     private readonly ulong[] _waitingKeys;
     private int _waitingButtons;
     private int _waitingPad;
+    private int _waitingAxes;
     private bool _waiting;
     private InputDeviceType _device;
+    private int _pad;
+    private float _mouseTravel;
     private bool _disposed;
 
     public ActionManager(
@@ -109,6 +122,7 @@ public sealed class ActionManager : IDisposable
         _resources = resources;
         _log = log;
         _problems = new List<string>();
+        _missing = new List<Tag>();
         _map = new InputMap();
         _actions = Array.Empty<Tag>();
         _holds = Array.Empty<float>();
@@ -128,6 +142,7 @@ public sealed class ActionManager : IDisposable
         _down = Array.Empty<ulong>();
         _pressed = Array.Empty<ulong>();
         _values = Array.Empty<Vector2>();
+        _moved = Array.Empty<Vector2>();
         _states = Array.Empty<ActionState>();
         _rowsByTag = Array.Empty<int>();
         _contexts = Array.Empty<Tag>();
@@ -135,11 +150,12 @@ public sealed class ActionManager : IDisposable
         _world = -1;
         _held = new Tag[8];
         _read = Array.Empty<ulong>();
+        _fresh = Array.Empty<ulong>();
         _events = new ActionEvent[32];
         _waitingKeys = new ulong[KeyWords];
         Pointer = new Pointer(input, physics, direction);
         Bindings = new UserBindings(this, tags, resources, userBindingsFile);
-        Hints = new KeyHints(this, texts);
+        Hints = new KeyHints(this, input, texts);
         InputNames.Declare(texts);
         _changed = HandleChanged;
         _resources.Changed += _changed;
@@ -169,6 +185,43 @@ public sealed class ActionManager : IDisposable
         get
         {
             return _device;
+        }
+    }
+
+    /// <summary>How the pointer looks now: as the control under it asks, as the game asks over the world, and hidden while a gamepad is used.</summary>
+    public CursorShape Cursor
+    {
+        get
+        {
+            if (_device == InputDeviceType.Gamepad)
+            {
+                return CursorShape.Hidden;
+            }
+
+            if (Pointer.IsOverInterface)
+            {
+                return Pointer.InterfaceShape;
+            }
+
+            return Pointer.Shape;
+        }
+    }
+
+    /// <summary>Whose buttons the gamepad that drives the actions has.</summary>
+    internal GamepadKind PadKind
+    {
+        get
+        {
+            ReadOnlySpan<GamepadInfo> pads = _input.Gamepads;
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if (pads[i].Index == _pad)
+                {
+                    return pads[i].Kind;
+                }
+            }
+
+            return GamepadKind.Unknown;
         }
     }
 
@@ -204,6 +257,15 @@ public sealed class ActionManager : IDisposable
         }
     }
 
+    /// <summary>Something has the keyboard, such as a text field: keys then drive no action.</summary>
+    public bool KeyboardCaptured
+    {
+        get
+        {
+            return _captures > 0;
+        }
+    }
+
     public bool IsListening
     {
         get
@@ -212,7 +274,7 @@ public sealed class ActionManager : IDisposable
         }
     }
 
-    /// <summary>The first key or button pressed since <see cref="Listen"/>; none until one is.</summary>
+    /// <summary>What was used first since <see cref="Listen"/>; none until something is.</summary>
     public InputBinding Heard
     {
         get
@@ -221,11 +283,20 @@ public sealed class ActionManager : IDisposable
         }
     }
 
-    /// <summary>The project's map, an <c>.slinput</c> path for the Resource Manager, with the player's bindings over it; read again when the file changes.</summary>
+    /// <summary>
+    /// The project's map, an <c>.slinput</c> path for the Resource Manager, with the player's bindings over it. One that can't be read
+    /// throws <see cref="ResourceException"/>; the file is read again when it changes, and the map kept when it can't be read then.
+    /// </summary>
     public void LoadMap(string path)
     {
         _mapPath = ResourcePath.Normalize(path);
-        Reload();
+        InputMap? project = ReadMap(_mapPath);
+        if (project is null)
+        {
+            throw new ResourceException(_mapPath, "The game can't be played without its input map: " + _problems[0], null);
+        }
+
+        Apply(project);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -283,7 +354,7 @@ public sealed class ActionManager : IDisposable
         return _states[row].Value.X;
     }
 
-    /// <summary>What its bindings add up to this frame: a way to move, a turn of the mouse, a stick.</summary>
+    /// <summary>How far it is held now, its keys, buttons and sticks added up: a way to walk. The mouse and the wheel are moved, not held: <see cref="GetMovement"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector2 GetVector(Tag action)
     {
@@ -294,6 +365,21 @@ public sealed class ActionManager : IDisposable
         }
 
         return _states[row].Value;
+    }
+
+    /// <summary>
+    /// How far it goes this frame, as a camera is turned by: what is held times the frame's seconds, so a binding's value is a
+    /// second's way, and what the mouse and the wheel moved, whose value is a pixel's or a notch's. The same at every frame rate.
+    /// </summary>
+    public Vector2 GetMovement(Tag action)
+    {
+        int row = FindRow(action);
+        if (row < 0)
+        {
+            return Vector2.Zero;
+        }
+
+        return (_values[row] * _seconds) + _moved[row];
     }
 
     /// <summary>Whether the action is read now: in the innermost context held, or outside them all in the world.</summary>
@@ -308,9 +394,23 @@ public sealed class ActionManager : IDisposable
         return FindHeld(context) >= 0;
     }
 
+    /// <summary>Told true once by whatever takes the keyboard and false once as it gives it back, so several may have it at a time.</summary>
+    public void CaptureKeyboard(bool captured)
+    {
+        if (captured)
+        {
+            _captures++;
+        }
+        else
+        {
+            _captures--;
+        }
+    }
+
     /// <summary>
     /// Holds a context innermost from now until it is popped or another is pushed; pushing one already held makes it innermost. Only
-    /// its actions are read from now (none for a context the map lacks); a held action it does not read is released next frame.
+    /// its actions are read from now (none for a context the map lacks); a held action it does not read is released next frame, and one it begins to read with its
+    /// key down is down, but not pressed until the key was let go. This frame's presses are spent on what pushed it.
     /// </summary>
     public void PushContext(Tag context)
     {
@@ -327,7 +427,14 @@ public sealed class ActionManager : IDisposable
 
         _held[_heldCount] = context;
         _heldCount++;
+        if (_actionCount > 0 && FindContextIndex(context) < 0 && !_missing.Contains(context))
+        {
+            _missing.Add(context);
+            _log.Write(LogLevel.Warning, "The input map has no context " + _tags.GetName(context) + ", so no action is read while it is held.");
+        }
+
         LayOutRead();
+        SpendPresses();
     }
 
     /// <summary>Lets the context go, wherever it is among those held.</summary>
@@ -341,19 +448,22 @@ public sealed class ActionManager : IDisposable
 
         RemoveHeld(found);
         LayOutRead();
+        SpendPresses();
     }
 
     /// <summary>
-    /// Listens for the next key, mouse button or gamepad button pressed, from the next frame on and whatever has the keyboard or the
-    /// pointer, reading no action meanwhile; listening again forgets what was heard.
+    /// Listens for the next key, mouse button or gamepad button pressed, trigger pulled or stick pushed half its way, or turn of the
+    /// wheel, from the next frame on and whatever has the keyboard or the pointer, reading no action meanwhile; listening again forgets
+    /// what was heard.
     /// </summary>
     public void Listen()
     {
         _listening = true;
         _heard = InputBinding.None;
+        _waitingAxes = FindPushed();
     }
 
-    /// <summary>Reads the actions again from the next frame, but not by the keys and buttons down now, such as the one heard, until they are let go.</summary>
+    /// <summary>Reads the actions again from the next frame, but not by the keys, buttons and axes down now, such as the one heard, until they are let go.</summary>
     public void StopListening()
     {
         _listening = false;
@@ -376,14 +486,17 @@ public sealed class ActionManager : IDisposable
             }
         }
 
-        for (int code = 0; code < 16; code++)
+        for (int code = 0; code < PadButtons; code++)
         {
-            if (_input.IsDown((GamepadButton)code))
+            if (_input.IsDown((GamepadButton)code, _pad))
             {
                 _waitingPad |= 1 << code;
                 _waiting = true;
             }
         }
+
+        _waitingAxes = FindPushed();
+        _waiting |= _waitingAxes != 0;
     }
 
     /// <summary>
@@ -400,14 +513,15 @@ public sealed class ActionManager : IDisposable
             Reload();
         }
 
-        if (_input.MouseDelta != Vector2.Zero)
+        ChoosePad();
+        ReadMouseTravel(seconds);
+        if (_listening)
         {
-            _device = InputDeviceType.Keyboard;
-        }
-
-        if (_listening && _heard.IsNone)
-        {
-            _heard = FindPressed();
+            _waitingAxes &= FindPushed();
+            if (_heard.IsNone)
+            {
+                _heard = FindUsed();
+            }
         }
 
         if (_waiting)
@@ -415,21 +529,26 @@ public sealed class ActionManager : IDisposable
             ForgetLetGo();
         }
 
+        bool captured = KeyboardCaptured;
+        if (_wasCaptured && !captured)
+        {
+            Array.Fill(_fresh, ulong.MaxValue);
+        }
+
+        _wasCaptured = captured;
         Array.Clear(_down);
         Array.Clear(_pressed);
         Array.Clear(_values);
+        Array.Clear(_moved);
+        _seconds = seconds;
         if (!_listening)
         {
-            if (!KeyboardCaptured)
+            if (!captured)
             {
                 ReadKeys();
             }
 
-            if (!Pointer.IsOverInterface)
-            {
-                ReadButtons();
-            }
-
+            ReadButtons();
             ReadPads();
             ReadAnalogs(Pointer.IsOverInterface);
         }
@@ -452,8 +571,10 @@ public sealed class ActionManager : IDisposable
                 continue;
             }
 
-            Advance(ref state, row, down, pressed, seconds);
+            Advance(ref state, row, down, pressed, (_fresh[word] & bit) != 0, seconds);
         }
+
+        Array.Clear(_fresh);
     }
 
     public void GetStatistics(ref InputStatistics statistics)
@@ -663,6 +784,7 @@ public sealed class ActionManager : IDisposable
         _down = new ulong[words];
         _pressed = new ulong[words];
         _values = new Vector2[count];
+        _moved = new Vector2[count];
         _states = states;
         _rowsByTag = rows;
         _words = words;
@@ -676,6 +798,7 @@ public sealed class ActionManager : IDisposable
         }
 
         _read = new ulong[words];
+        _fresh = new ulong[words];
         LayOutRead();
         _mapVersion++;
     }
@@ -684,6 +807,11 @@ public sealed class ActionManager : IDisposable
     // A context the map lacks, or a world it names but does not list, reads nothing.
     private void LayOutRead()
     {
+        for (int word = 0; word < _words; word++)
+        {
+            _fresh[word] |= ~_read[word];
+        }
+
         int context = _world;
         if (_heldCount > 0)
         {
@@ -822,7 +950,7 @@ public sealed class ActionManager : IDisposable
             int row = binding.Row;
             ulong bit = 1UL << row;
             int word = row >> 6;
-            if ((_waitingButtons & (1 << binding.Code)) != 0)
+            if (((_waitingButtons | Pointer.InterfaceButtons) & (1 << binding.Code)) != 0)
             {
                 continue;
             }
@@ -864,13 +992,13 @@ public sealed class ActionManager : IDisposable
             }
 
             GamepadButton button = (GamepadButton)binding.Code;
-            if (input.IsDown(button, 0))
+            if (input.IsDown(button, _pad))
             {
                 _down[word] |= bit;
                 _values[row] += binding.Value;
             }
 
-            if (input.WasPressed(button, 0))
+            if (input.WasPressed(button, _pad))
             {
                 _pressed[word] |= bit;
                 pressedAny = true;
@@ -883,7 +1011,87 @@ public sealed class ActionManager : IDisposable
         }
     }
 
-    // The mouse's movement and wheel, the axes and the sticks: few, so one loop by kind; an axis or a stick past half its travel is down.
+    // The gamepad used last drives the actions: another takes its place as something on it is pressed or pushed.
+    private void ChoosePad()
+    {
+        ReadOnlySpan<GamepadInfo> pads = _input.Gamepads;
+        for (int i = 0; i < pads.Length; i++)
+        {
+            int pad = pads[i].Index;
+            if (pad == _pad)
+            {
+                continue;
+            }
+
+            bool used = false;
+            for (int code = 0; code < PadButtons; code++)
+            {
+                used |= _input.WasPressed((GamepadButton)code, pad);
+            }
+
+            for (int code = 0; code < PadAxes; code++)
+            {
+                used |= MathF.Abs(_input.GetAxis((GamepadAxis)code, pad)) > InputBinding.HalfTravel;
+            }
+
+            if (used && !IsPadHeld())
+            {
+                _pad = pad;
+                return;
+            }
+        }
+    }
+
+    private bool IsPadHeld()
+    {
+        for (int code = 0; code < PadButtons; code++)
+        {
+            if (_input.IsDown((GamepadButton)code, _pad))
+            {
+                return true;
+            }
+        }
+
+        return FindPushed() != 0;
+    }
+
+    // The keyboard's side takes over from the gamepad once the mouse was really moved, and never while the gamepad is held.
+    private void ReadMouseTravel(float seconds)
+    {
+        if (_device == InputDeviceType.Keyboard)
+        {
+            return;
+        }
+
+        _mouseTravel = MathF.Max(_mouseTravel - (MouseForgotten * seconds), 0) + _input.MouseDelta.Length();
+        if (_mouseTravel <= MouseTravel)
+        {
+            return;
+        }
+
+        _mouseTravel = 0;
+        if (!IsPadHeld())
+        {
+            _device = InputDeviceType.Keyboard;
+        }
+    }
+
+    /// <summary>A bit for each axis of the gamepad past half its way, either way.</summary>
+    private int FindPushed()
+    {
+        int pushed = 0;
+        for (int code = 0; code < PadAxes; code++)
+        {
+            if (MathF.Abs(_input.GetAxis((GamepadAxis)code, _pad)) > InputBinding.HalfTravel)
+            {
+                pushed |= 1 << code;
+            }
+        }
+
+        return pushed;
+    }
+
+    // The mouse's movement and wheel, the axes and the sticks: few, so one loop by kind; an axis or a stick past its travel is down.
     private void ReadAnalogs(bool pointerTaken)
     {
         InputManager input = _input;
@@ -896,20 +1104,25 @@ public sealed class ActionManager : IDisposable
             switch (binding.Kind)
             {
                 case BindingKindType.MouseMovement:
-                    _values[row] += input.MouseDelta * binding.Value;
+                    _moved[row] += input.MouseDelta * binding.Value;
                     break;
                 case BindingKindType.Scroll:
                     if (!pointerTaken)
                     {
-                        _values[row] += binding.Value * input.ScrollDelta;
+                        _moved[row] += binding.Value * input.ScrollDelta;
                     }
 
                     break;
                 case BindingKindType.GamepadAxis:
                 {
-                    float amount = input.GetAxis((GamepadAxis)binding.Code, 0);
+                    if ((_waitingAxes & (1 << binding.Code)) != 0)
+                    {
+                        break;
+                    }
+
+                    float amount = input.GetAxis((GamepadAxis)binding.Code, _pad);
                     _values[row] += binding.Value * amount;
-                    if (amount > PressTravel)
+                    if (amount > binding.Travel)
                     {
                         _down[word] |= bit;
                         _device = InputDeviceType.Gamepad;
@@ -921,15 +1134,22 @@ public sealed class ActionManager : IDisposable
                 case BindingKindType.GamepadStick:
                 {
                     GamepadStick read = GamepadStick.Left;
+                    int axes = LeftAxes;
                     if (binding.Code == (byte)GamepadStickType.Right)
                     {
                         read = GamepadStick.Right;
+                        axes = RightAxes;
                     }
 
-                    Vector2 pushed = input.GetStick(read, 0);
+                    if ((_waitingAxes & axes) != 0)
+                    {
+                        break;
+                    }
+
+                    Vector2 pushed = input.GetStick(read, _pad);
                     Vector2 stick = new Vector2(pushed.X, -pushed.Y);
                     _values[row] += stick * binding.Value;
-                    if (stick.LengthSquared() > PressTravel * PressTravel)
+                    if (stick.LengthSquared() > binding.Travel * binding.Travel)
                     {
                         _down[word] |= bit;
                         _device = InputDeviceType.Gamepad;
@@ -942,9 +1162,28 @@ public sealed class ActionManager : IDisposable
     }
 
     // A press is a rise, or a press and a release within the frame; a hold is reached by the seconds counted from the frame after.
-    private void Advance(ref ActionState state, int row, bool down, bool pressed, float seconds)
+    // What was down before the action began to be read is quiet: down, and nothing more until it was let go.
+    private void Advance(ref ActionState state, int row, bool down, bool pressed, bool fresh, float seconds)
     {
         bool was = state.Down;
+        if (!was)
+        {
+            state.Quiet = fresh && down && !pressed;
+        }
+
+        if (state.Quiet)
+        {
+            if (!pressed)
+            {
+                state.Down = down;
+                state.Quiet = down;
+                return;
+            }
+
+            state.Quiet = false;
+            was = false;
+        }
+
         bool rose = !was && (down || pressed);
         bool fell = (was && !down) || (rose && !down);
         float hold = _holds[row];
@@ -984,6 +1223,14 @@ public sealed class ActionManager : IDisposable
         state.Down = down;
     }
 
+    private void SpendPresses()
+    {
+        for (int row = 0; row < _actionCount; row++)
+        {
+            _states[row].Pressed = false;
+        }
+    }
+
     private void AddEvent(int row, ActionPhaseType phase)
     {
         if (_eventCount == _events.Length)
@@ -1001,33 +1248,52 @@ public sealed class ActionManager : IDisposable
         Array.Resize(ref _events, _events.Length * 2);
     }
 
-    private InputBinding FindPressed()
+    private InputBinding FindUsed()
     {
-        for (int code = 1; code < 256; code++)
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
         {
-            Key key = (Key)code;
-            if (_input.WasPressed(key))
+            ref readonly InputEvent item = ref events[i];
+            if (item.Type == InputEventType.KeyDown && item.Code != 0 && _input.WasPressed((Key)item.Code))
             {
-                return InputBinding.OfKey(key);
+                return InputBinding.OfKey((Key)item.Code);
+            }
+
+            if (item.Type == InputEventType.ButtonDown)
+            {
+                return InputBinding.OfMouseButton((MouseButton)item.Code);
+            }
+
+            if (item.Type == InputEventType.GamepadButtonDown && item.Device == _pad)
+            {
+                return InputBinding.OfGamepadButton((GamepadButton)item.Code);
+            }
+
+            if (item.Type == InputEventType.Scrolled && item.X != 0)
+            {
+                return InputBinding.OfScroll(Vector2.UnitX);
             }
         }
 
-        for (int code = 1; code < 8; code++)
+        int pushed = FindPushed() & ~_waitingAxes;
+        if ((pushed & (1 << (int)GamepadAxis.LeftTrigger)) != 0)
         {
-            MouseButton button = (MouseButton)code;
-            if (_input.WasPressed(button))
-            {
-                return InputBinding.OfMouseButton(button);
-            }
+            return InputBinding.OfGamepadAxis(GamepadAxis.LeftTrigger, Vector2.UnitX);
         }
 
-        for (int code = 0; code < 16; code++)
+        if ((pushed & (1 << (int)GamepadAxis.RightTrigger)) != 0)
         {
-            GamepadButton button = (GamepadButton)code;
-            if (_input.WasPressed(button, 0))
-            {
-                return InputBinding.OfGamepadButton(button);
-            }
+            return InputBinding.OfGamepadAxis(GamepadAxis.RightTrigger, Vector2.UnitX);
+        }
+
+        if ((pushed & LeftAxes) != 0)
+        {
+            return InputBinding.OfGamepadStick(GamepadStickType.Left, Vector2.One);
+        }
+
+        if (pushed != 0)
+        {
+            return InputBinding.OfGamepadStick(GamepadStickType.Right, Vector2.One);
         }
 
         return InputBinding.None;
@@ -1061,41 +1327,56 @@ public sealed class ActionManager : IDisposable
             }
         }
 
-        for (int code = 0; code < 16; code++)
+        for (int code = 0; code < PadButtons; code++)
         {
-            if ((_waitingPad & (1 << code)) != 0 && !_input.IsDown((GamepadButton)code))
+            if ((_waitingPad & (1 << code)) != 0 && !_input.IsDown((GamepadButton)code, _pad))
             {
                 _waitingPad &= ~(1 << code);
             }
         }
 
-        _waiting = waiting || _waitingButtons != 0 || _waitingPad != 0;
+        _waitingAxes &= FindPushed();
+        _waiting = waiting || _waitingButtons != 0 || _waitingPad != 0 || _waitingAxes != 0;
     }
 
     private void Reload()
     {
-        _problems.Clear();
-        InputMap project = new InputMap();
-        if (_mapPath is not null)
+        InputMap? project = ReadMap(_mapPath!);
+        if (project is null || project.Actions.Count == 0)
         {
-            try
-            {
-                string json = _resources.ReadText(_mapPath);
-                project = InputMap.Read(json, _mapPath, _tags, _problems);
-            }
-            catch (Exception exception) when (exception is IOException || exception is ResourceException || exception is UnauthorizedAccessException)
-            {
-                _problems.Add(_mapPath + " could not be read, so no action is bound: " + exception.Message);
-            }
+            _log.Write(LogLevel.Warning, _mapPath + " reads no action now, so the actions stay as they were.");
+            return;
         }
 
-        InputMap current = Bindings.Load(project, _problems);
+        Apply(project);
+    }
+
+    /// <summary>The project's map with the player's bindings in place, its problems told; null when the project's can't be read.</summary>
+    private InputMap? ReadMap(string path)
+    {
+        _problems.Clear();
+        InputMap? map = null;
+        try
+        {
+            string json = _resources.ReadText(path);
+            map = InputMap.Read(json, path, _tags, _problems);
+        }
+        catch (Exception exception) when (exception is IOException || exception is ResourceException || exception is UnauthorizedAccessException)
+        {
+            _problems.Add(path + " could not be read: " + exception.Message);
+        }
+
+        if (map is not null)
+        {
+            map = Bindings.Load(map, _problems);
+        }
+
         for (int i = 0; i < _problems.Count; i++)
         {
             _log.Write(LogLevel.Warning, _problems[i]);
         }
 
-        Apply(current);
+        return map;
     }
 
     private void HandleChanged(string path)
@@ -1129,5 +1410,6 @@ public sealed class ActionManager : IDisposable
         public bool Pressed;
         public bool Released;
         public bool Held;
+        public bool Quiet;
     }
 }

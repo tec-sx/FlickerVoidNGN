@@ -13,6 +13,7 @@ namespace Straylight.Framework.Rules;
 public sealed class FactDatabase
 {
     private readonly TagRegistry _registry;
+    private readonly RuleChanges _ruleChanges;
     private int[] _slotOf = new int[64];
     private FactValue[] _values = new FactValue[64];
     private FactValue[] _starts = new FactValue[64];
@@ -24,9 +25,10 @@ public sealed class FactDatabase
     private FactChange[] _changes = new FactChange[64];
     private int _changeCount;
 
-    public FactDatabase(TagRegistry registry)
+    public FactDatabase(TagRegistry registry, RuleChanges ruleChanges)
     {
         _registry = registry;
+        _ruleChanges = ruleChanges;
         Array.Fill(_slotOf, -1);
     }
 
@@ -66,6 +68,7 @@ public sealed class FactDatabase
         {
             slot = AddSlot(fact);
             _values[slot] = start;
+            _ruleChanges.Move();
         }
 
         _starts[slot] = start;
@@ -118,18 +121,25 @@ public sealed class FactDatabase
         AddChange(new FactChange(fact, EntityId.None, before, value));
     }
 
-    /// <summary>Adds to a whole-number fact.</summary>
-    public void Add(Tag fact, int amount)
+    /// <summary>Adds to a number: a whole one stays whole while what is added is whole too.</summary>
+    public void Add(Tag fact, FactValue amount)
     {
-        int now = Get(fact).AsInt;
-        Set(fact, FactValue.From(now + amount));
+        FactValue now = Get(fact);
+        if (now.Kind == FactKindType.Number || amount.Kind == FactKindType.Number)
+        {
+            Set(fact, FactValue.From(now.AsNumber + amount.AsNumber));
+            return;
+        }
+
+        Set(fact, FactValue.From(now.AsInt + amount.AsInt));
     }
 
     /// <summary>A fact about one entity, by its file id; none when it was never set.</summary>
     public FactValue Get(Tag fact, EntityId subject)
     {
         Dictionary<EntityId, FactValue>? table = TableOf(fact);
-        if (table != null && table.TryGetValue(subject, out FactValue value))
+        FactValue value;
+        if (table != null && table.TryGetValue(subject, out value))
         {
             return value;
         }
@@ -153,7 +163,8 @@ public sealed class FactDatabase
             _subjects[index] = table;
         }
 
-        table.TryGetValue(subject, out FactValue before);
+        FactValue before;
+        table.TryGetValue(subject, out before);
         if (before == value)
         {
             return;
@@ -340,6 +351,7 @@ public sealed class FactDatabase
 
         _pending[count] = change;
         _pendingCount = count + 1;
+        _ruleChanges.Move();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

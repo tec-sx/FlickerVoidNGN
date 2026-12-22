@@ -3,7 +3,7 @@
              xmlns:shell="using:Straylight.Editor"
              xmlns:characters="using:Straylight.Editor.Assets.Characters"
              xmlns:animationCharacters="using:Straylight.Framework.Gameplay.Animation.Actors"
-             xmlns:meshes="using:FlickerVoid.Tools.Builder.Formats"
+             xmlns:meshes="using:Straylight.Tools.Builder.Formats"
              xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:lists="using:Straylight.Editor.Controls.Lists"
              xmlns:inspector="using:Straylight.Editor.Inspector"

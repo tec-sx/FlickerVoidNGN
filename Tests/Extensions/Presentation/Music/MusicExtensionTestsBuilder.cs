@@ -1,13 +1,14 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music.Tests;
 
@@ -22,6 +23,9 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
 
     public const float FrameSeconds = 0.01f;
 
+    /// <summary>The frames ahead anything is scheduled in these tests, buffer included: short, so what is asked is heard soon.</summary>
+    public const int Lookahead = 1024;
+
     /// <summary>A bar at 480 beats a minute.</summary>
     public const int BarFrames = 24000;
 
@@ -30,7 +34,8 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         """;
 
     private readonly List<float> _heard = new List<float>();
-    private readonly float[] _frame = new float[FrameSamples * AudioFormat.Channels];
+    private int _frameSamples = FrameSamples;
+    private bool _ownLookahead;
     private string? _scene;
     private bool _presentation = true;
     private bool _sound = true;
@@ -165,6 +170,19 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>The lookahead a game has, in place of the tests' short one.</summary>
+    public MusicExtensionTestsBuilder WithTheGamesLookahead()
+    {
+        _ownLookahead = true;
+        return this;
+    }
+
+    /// <summary>How long the frames from now on last, in samples: 1,600 at 30 frames a second.</summary>
+    public void SetFrame(int samples)
+    {
+        _frameSamples = samples;
+    }
+
     public MusicExtensionTestsBuilder Editing()
     {
         _playing = false;
@@ -195,6 +213,11 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         options.StartScene = _scene;
         options.StartPlaying = _playing;
         _game = Game.Create(options);
+        if (Extension.Player is not null && !_ownLookahead)
+        {
+            Extension.Player.Lookahead = Lookahead - (AudioFormat.BlockFrames * 2);
+        }
+
         return _game;
     }
 
@@ -206,6 +229,21 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         {
             Frame();
         }
+    }
+
+    /// <summary>Frames of which the first steps physics and then pauses the game, as a menu opened by what happened in it does; unpaused again after them.</summary>
+    public void RunPausedFromTheNextStep(int frames)
+    {
+        Tag reason = _game!.Tags.Declare("Pause.Test");
+        PauseSystem system = new PauseSystem(_game, reason);
+        _game.Frame.Add(FramePhaseType.Simulated, system);
+        for (int i = 0; i < frames; i++)
+        {
+            Run();
+        }
+
+        _game.Frame.Remove(system);
+        _game.Pauses.Set(reason, false);
     }
 
     /// <summary>Frames, each followed by its sound, until the mixer has played up to a frame.</summary>
@@ -277,7 +315,7 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
 
     private void Frame()
     {
-        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(_frameSamples / (double)AudioFormat.SampleRate));
         _game.RunFrame();
         SoundManager? sound = _game.Engine.Sound;
         if (sound is null)
@@ -285,10 +323,29 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
             return;
         }
 
-        sound.Render(_frame);
-        for (int i = 0; i < _frame.Length; i += AudioFormat.Channels)
+        float[] frame = new float[_frameSamples * AudioFormat.Channels];
+        sound.Render(frame);
+        for (int i = 0; i < frame.Length; i += AudioFormat.Channels)
         {
-            _heard.Add(_frame[i]);
+            _heard.Add(frame[i]);
+        }
+    }
+
+    private sealed class PauseSystem : GameSystem
+    {
+        private readonly Game _game;
+        private readonly Tag _reason;
+
+        public PauseSystem(Game game, Tag reason)
+            : base("Pause")
+        {
+            _game = game;
+            _reason = reason;
+        }
+
+        public override void Update(in FrameTime time)
+        {
+            _game.Pauses.Set(_reason, true);
         }
     }
 }

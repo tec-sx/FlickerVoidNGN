@@ -1,6 +1,4 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Framework.Presentation.Direction.Cameras;
 

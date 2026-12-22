@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../Engine/Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../../Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </ItemGroup>
 </Project>

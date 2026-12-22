@@ -36,7 +36,10 @@ public readonly struct JointTransform
     /// <summary>Reads a matrix made of a scale, a rotation and a translation; a matrix it can't split gives the translation alone.</summary>
     public static JointTransform FromMatrix(Matrix4x4 matrix)
     {
-        if (Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 translation))
+        Vector3 scale;
+        Quaternion rotation;
+        Vector3 translation;
+        if (Matrix4x4.Decompose(matrix, out scale, out rotation, out translation))
         {
             Quaternion normalized = Quaternion.Normalize(rotation);
             return new JointTransform(normalized, translation, scale);
@@ -49,7 +52,9 @@ public readonly struct JointTransform
     public JointTransform Inverse()
     {
         Quaternion rotation = Quaternion.Conjugate(Rotation);
-        Vector3 scale = Vector3.One / Scale;
+        Vector3 flat = Vector3.Equals(Scale, Vector3.Zero);
+        Vector3 divided = Vector3.One / Scale;
+        Vector3 scale = Vector3.ConditionalSelect(flat, Vector3.Zero, divided);
         Vector3 scaled = scale * -Translation;
         Vector3 translation = Vector3.Transform(scaled, rotation);
         return new JointTransform(rotation, translation, scale);

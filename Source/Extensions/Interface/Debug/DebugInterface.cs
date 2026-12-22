@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
 using Hexa.NET.ImGui;
 using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Interface.Debug;
 
@@ -24,6 +24,7 @@ public sealed unsafe class DebugInterface : IDisposable
 
     private readonly ImGuiContextPtr _context;
     private readonly List<DebugWindow> _windows = new List<DebugWindow>();
+    private readonly DebugText _summary = new DebugText();
     private readonly List<string> _menus = new List<string>();
     private readonly float[] _frames = new float[AveragedFrames];
     private ImDrawDataPtr _drawData;
@@ -39,7 +40,6 @@ public sealed unsafe class DebugInterface : IDisposable
         ImGui.SetCurrentContext(_context);
         ImGuiIOPtr io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
-        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.IniFilename = null;
         ImGui.StyleColorsDark();
         ImGui.SetCurrentContext(previous);
@@ -166,7 +166,7 @@ public sealed unsafe class DebugInterface : IDisposable
         _drawData = ImGui.GetDrawData();
         _hasDrawData = true;
         WantsMouse = io.WantCaptureMouse;
-        WantsKeyboard = io.WantCaptureKeyboard;
+        WantsKeyboard = io.WantTextInput;
         ImGui.SetCurrentContext(previous);
     }
 
@@ -182,57 +182,70 @@ public sealed unsafe class DebugInterface : IDisposable
         ImGui.DestroyContext(_context);
     }
 
+    // In the order things happened, which ImGui spreads over the next frames where a field needs it.
     private static void Feed(ImGuiIOPtr io, InputManager input)
     {
-        Vector2 mouse = input.MousePosition;
-        io.AddMousePosEvent(mouse.X, mouse.Y);
-        FeedButton(io, input, MouseButton.Left, 0);
-        FeedButton(io, input, MouseButton.Right, 1);
-        FeedButton(io, input, MouseButton.Middle, 2);
-        float scroll = input.ScrollDelta;
-        if (scroll != 0)
-        {
-            io.AddMouseWheelEvent(0, scroll);
-        }
-
         bool control = input.IsDown(Key.ControlLeft) || input.IsDown(Key.ControlRight);
         bool shift = input.IsDown(Key.ShiftLeft) || input.IsDown(Key.ShiftRight);
         bool alt = input.IsDown(Key.AltLeft) || input.IsDown(Key.AltRight);
         io.AddKeyEvent(ImGuiKey.ModCtrl, control);
         io.AddKeyEvent(ImGuiKey.ModShift, shift);
         io.AddKeyEvent(ImGuiKey.ModAlt, alt);
-        Key[] keys = DebugKeys.Keys;
-        ImGuiKey[] imGuiKeys = DebugKeys.ImGuiKeys;
-        for (int i = 0; i < keys.Length; i++)
+        ReadOnlySpan<InputEvent> events = input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
         {
-            if (input.WasPressed(keys[i]))
+            ref readonly InputEvent item = ref events[i];
+            switch (item.Type)
             {
-                io.AddKeyEvent(imGuiKeys[i], true);
-            }
+                case InputEventType.KeyDown:
+                case InputEventType.KeyUp:
+                    int row = Array.IndexOf(DebugKeys.Keys, (Key)item.Code);
+                    if (row >= 0)
+                    {
+                        io.AddKeyEvent(DebugKeys.ImGuiKeys[row], item.Type == InputEventType.KeyDown);
+                    }
 
-            if (input.WasReleased(keys[i]))
-            {
-                io.AddKeyEvent(imGuiKeys[i], false);
+                    break;
+                case InputEventType.ButtonDown:
+                case InputEventType.ButtonUp:
+                    int button = ToImGui((MouseButton)item.Code);
+                    io.AddMouseButtonEvent(button, item.Type == InputEventType.ButtonDown);
+                    break;
+                case InputEventType.MouseMoved:
+                    io.AddMousePosEvent(item.X, item.Y);
+                    break;
+                case InputEventType.Scrolled:
+                    io.AddMouseWheelEvent(0, item.X);
+                    break;
+                case InputEventType.TextTyped:
+                    io.AddInputCharacter((uint)item.Code);
+                    break;
+                case InputEventType.FocusLost:
+                    io.ClearInputKeys();
+                    io.ClearInputMouse();
+                    break;
             }
         }
 
-        ReadOnlySpan<char> typed = input.TypedText;
-        for (int i = 0; i < typed.Length; i++)
-        {
-            io.AddInputCharacter(typed[i]);
-        }
+        // Where it is, for a page shown before the mouse moved.
+        Vector2 mouse = input.MousePosition;
+        io.AddMousePosEvent(mouse.X, mouse.Y);
     }
 
-    private static void FeedButton(ImGuiIOPtr io, InputManager input, MouseButton button, int imGuiButton)
+    private static int ToImGui(MouseButton button)
     {
-        if (input.WasPressed(button))
+        switch (button)
         {
-            io.AddMouseButtonEvent(imGuiButton, true);
-        }
-
-        if (input.WasReleased(button))
-        {
-            io.AddMouseButtonEvent(imGuiButton, false);
+            case MouseButton.Right:
+                return 1;
+            case MouseButton.Middle:
+                return 2;
+            case MouseButton.Back:
+                return 3;
+            case MouseButton.Forward:
+                return 4;
+            default:
+                return 0;
         }
     }
 
@@ -269,13 +282,12 @@ public sealed unsafe class DebugInterface : IDisposable
             ImGui.EndMenu();
         }
 
-        string rate = FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
-        string milliseconds = FrameMilliseconds.ToString("0.0", CultureInfo.InvariantCulture);
-        string summary = rate + " fps  " + milliseconds + " ms";
-        Vector2 size = ImGui.CalcTextSize(summary);
+        _summary.CutTo();
+        _summary.Add(FramesPerSecond, "0").Add(" fps  ").Add(FrameMilliseconds, "0.0").Add(" ms");
+        Vector2 size = ImGui.CalcTextSize(_summary.Bytes);
         float width = ImGui.GetWindowWidth();
         ImGui.SameLine(width - size.X - 16);
-        ImGui.TextUnformatted(summary);
+        ImGui.TextUnformatted(_summary.Bytes);
         ImGui.EndMainMenuBar();
     }
 

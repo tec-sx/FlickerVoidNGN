@@ -57,7 +57,8 @@ public sealed class LookNode : ProceduralNode
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, fromRest);
         Vector3 up = Vector3.Transform(Vector3.UnitY, fromRest);
         Vector3 left = Vector3.Cross(up, forward);
-        bool aims = context.Inputs.TryGetTarget(Target, out RigTarget target);
+        RigTarget target;
+        bool aims = context.Inputs.TryGetTarget(Target, out target);
         Span<float> memory = context.Memory;
         Ease(context, look, model.GetPosition(head), forward, up, left, aims, target, memory);
         float amount = memory[AmountSlot] * weight;
@@ -147,7 +148,7 @@ public sealed class LookNode : ProceduralNode
     {
         base.ReadFields(data, reader);
         Target = reader.ReadString(data, "target", Target);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
         LetGo = reader.ReadFloat(data, "letGo", LetGo);
     }
 }

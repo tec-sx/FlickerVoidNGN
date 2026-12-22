@@ -1,15 +1,13 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Navigation;
+using Straylight.Framework.Gameplay.Navigation.Movers;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
 
@@ -159,10 +157,15 @@ public sealed class AnimationManagerTests : IDisposable
         standing.Speed = 0;
         _builder.Actor(standing);
         _builder.Frame(0.1f);
+        AnimationStatistics first = animation.Statistics;
 
         _builder.Frame(0.1f);
 
         AnimationStatistics statistics = animation.Statistics;
+        first.ActorsMade.Should().Be(2);
+        first.FilesRead.Should().Be(1, "both are of one model");
+        statistics.ActorsMade.Should().Be(0);
+        statistics.FilesRead.Should().Be(0);
         statistics.Animators.Should().Be(2);
         statistics.Animated.Should().Be(2);
         statistics.Posed.Should().Be(1, "the stopped animator's time does not move");
@@ -680,6 +683,45 @@ public sealed class AnimationManagerTests : IDisposable
         threaded.Should().Equal(posed);
     }
 
+    [Fact]
+    public void StepsMachinesTheSameOnOneThreadAndOnMany()
+    {
+        float[] stepped = StepCrowd(0);
+        float[] threaded = StepCrowd(3);
+
+        threaded.Should().Equal(stepped);
+    }
+
+    [Fact]
+    public void AnActorNothingDrawsPlaysOnButIsPosedEveryEighthFrameUntilItIsDrawn()
+    {
+        _builder.WithClip(Walk, Walking(RootMotionMode.Animation));
+        AnimationManager animation = _builder.Build();
+        Entity seen = _builder.Actor(Plays(Body, Walk));
+        Entity unseen = _builder.Actor(Plays(Body, Walk));
+        _builder.Frame(0.01f);
+        animation.Animators.SetDrawn(unseen, false);
+        int before = animation.Animators.GetPoseVersion(unseen);
+        int steps = 0;
+        for (int frame = 0; frame < 16; frame++)
+        {
+            _builder.Frame(0.01f);
+            foreach (AnimationEvent passed in animation.Events)
+            {
+                steps += passed.Actor == unseen ? 1 : 0;
+            }
+        }
+
+        int posed = animation.Animators.GetPoseVersion(unseen) - before;
+        animation.Animators.SetDrawn(unseen, true);
+        _builder.Frame(0.01f);
+
+        posed.Should().Be(2);
+        steps.Should().Be(1, "the step 0.1 s into the walk is told all the same");
+        _builder.Skin(unseen, 4, LeftHand).Should().BeApproximately(_builder.Skin(seen, 4, LeftHand), 1e-5f, "it played on by the same time");
+        _builder.Transforms.GetWorldPosition(unseen).Z.Should().Be(_builder.Transforms.GetWorldPosition(seen).Z);
+    }
+
     private static AnimatorDescription Plays(string model, string path)
     {
         return AnimationManagerTestsBuilder.Plays(model, path);
@@ -758,5 +800,77 @@ public sealed class AnimationManagerTests : IDisposable
         }
 
         return results.ToArray();
+    }
+
+    /// <summary>Forty actors whose machines go from a wave to a walk to a run as their speeds pass, each clip first played on a frame of the crowd's: their skins.</summary>
+    private static float[] StepCrowd(int workers)
+    {
+        const string machines = """
+            , "parameters": { "Speed": { "default": 0 }, "Pace": { "default": 0, "binding": { "from": "Crowd.Pace" } } },
+              "machines": { "Body": { "scope": "FullBody", "entry": "Idle",
+                "states": { "Idle": { "plays": "Wave.slclip" }, "Walk": { "plays": "Walk.slclip" }, "Run": { "plays": "Run.slclip" } },
+                "transitions": [
+                  { "from": "Idle", "to": "Walk", "blend": 0.1, "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 1 } ] },
+                  { "from": "Walk", "to": "Run", "blend": 0.1, "conditions": [ { "type": "parameter", "parameter": "Pace", "compare": "greater", "value": 20 } ] } ] } }
+            """;
+        using AnimationManagerTestsBuilder builder = new AnimationManagerTestsBuilder();
+        builder.WithWorkers(workers).WithFile("Crowd.slanim", AnimationManagerTestsBuilder.LayeredSetupJson(extra: machines));
+        builder.WithClip(Wave, Waving).WithClip(Walk, Walking(RootMotionMode.Animation)).WithClip(Run, Running(RootMotionMode.Animation));
+        AnimationManager animation = builder.Build();
+        animation.Bindings.Add("Crowd.Pace", static entity => entity.Index);
+        List<Entity> actors = new List<Entity>();
+        for (int index = 0; index < 40; index++)
+        {
+            AnimatorDescription description = new AnimatorDescription();
+            description.Model = Body;
+            description.Setup = "Crowd.slanim";
+            actors.Add(builder.Actor(description, AnimationManagerTestsBuilder.At(new Vector3(index, 0, 0), Quaternion.Identity)));
+        }
+
+        for (int frame = 0; frame < 6; frame++)
+        {
+            foreach (Entity actor in actors)
+            {
+                animation.Animators.SetParameter(actor, "Speed", frame * (actor.Index % 3));
+            }
+
+            builder.Frame(0.05f);
+        }
+
+        List<float> results = new List<float>();
+        int running = 0;
+        foreach (Entity actor in actors)
+        {
+            running += animation.Animators.GetState(actor, "Body") == "Run" ? 1 : 0;
+            foreach (Vector4 joint in animation.Animators.GetPose(actor))
+            {
+                results.AddRange(new float[] { joint.X, joint.Y, joint.Z, joint.W });
+            }
+        }
+
+        running.Should().BeInRange(5, 35, "some of the crowd ran and some did not");
+        return results.ToArray();
+    }
+
+    [Fact]
+    public void ASaveKeepsWhatTheGameChangedOfAnAnimator()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Actor(Plays(Slider, "Slider.glb#Slide"), null, 1);
+        AnimatorDescription description = animation.Animators.GetDescription(hero);
+        description.Plays[AnimatorDescription.FullBody] = "Slider.glb#Stand";
+        description.Speed = 0.5f;
+        description.Motions.Add("Motions/Drunk.slmotions");
+        _builder.Frame(0.1f);
+        byte[] save = _builder.Save();
+        description.Plays[AnimatorDescription.FullBody] = "Slider.glb#Slide";
+        description.Speed = 1;
+        description.Motions.Clear();
+
+        _builder.Load(save);
+
+        description.Plays[AnimatorDescription.FullBody].Should().Be("Slider.glb#Stand", "the frame after the load would play the scene's again");
+        description.Speed.Should().Be(0.5f);
+        description.Motions.Should().Equal("Motions/Drunk.slmotions");
     }
 }

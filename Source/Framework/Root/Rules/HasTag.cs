@@ -1,5 +1,4 @@
-using System.Text.Json;
-using Straylight.Framework.Texts;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -14,12 +13,12 @@ public sealed class HasTag : Condition
         return context.Tags.Has(context.Get(On), Tag);
     }
 
-    public static HasTag Read(JsonElement data, TagRegistry tags)
+    public static HasTag Read(FieldReader fields, TagRegistry tags)
     {
         HasTag condition = new HasTag();
-        condition.Tag = RuleReading.ReadTag(data, "tag", tags);
-        condition.On = RuleReading.ReadSubject(data);
-        condition.FailureText = RuleReading.ReadText(data, "failureText");
+        condition.Tag = fields.KnownTag("tag"u8, tags);
+        condition.On = fields.Subject(RuleSubjectType.Target);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

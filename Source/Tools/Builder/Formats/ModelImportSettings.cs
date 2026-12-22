@@ -1,12 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Framework.Gameplay.Animation.Clips;
-
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A <c>Name.glb.slimport</c> file beside a model: how the content build imports it (its normals, its size, the skeleton a

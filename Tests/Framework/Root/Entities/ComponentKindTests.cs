@@ -27,6 +27,31 @@ public class ComponentKindTests
     }
 
     [Fact]
+    public void FindsAFieldsRangeByItsNameInUtf8WithoutAllocating()
+    {
+        ComponentTable<Swing> table = new ComponentTable<Swing>();
+        ComponentKind<Swing> kind = new ComponentKind<Swing>("doorSwing", ComponentKindTestsJson.Default.Swing, table);
+        kind.SetRange("angle", -180, 180);
+        kind.TryGetRange("angle"u8, out double warm, out double _);
+
+        bool found = false;
+        bool other = true;
+        double least = 0;
+        double most = 0;
+        long allocated = Allocations.Least(() =>
+        {
+            found = kind.TryGetRange("angle"u8, out least, out most);
+            other = kind.TryGetRange("locked"u8, out double _, out double _);
+        });
+
+        found.Should().BeTrue();
+        least.Should().Be(-180);
+        most.Should().Be(180);
+        other.Should().BeFalse();
+        allocated.Should().Be(0);
+    }
+
+    [Fact]
     public void WritesARowBack()
     {
         ComponentTable<Swing> table = new ComponentTable<Swing>();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Story;
@@ -21,15 +22,27 @@ public sealed class QuestDefinition : Definition
     [System.Text.Json.Serialization.JsonIgnore]
     public int Needed;
 
+    /// <summary>Keeps the objectives with an id, the fact that says it is done, and counts those needed; one without is told.</summary>
     public override void OnLoaded(DefinitionLibrary library)
     {
         Needed = 0;
+        List<QuestObjective> good = new List<QuestObjective>();
         for (int i = 0; i < Objectives.Length; i++)
         {
-            if (!Objectives[i].Optional)
+            QuestObjective objective = Objectives[i];
+            if (objective.Id.IsNone)
+            {
+                library.Tell(this, "the objective '" + objective.Text.Text + "' is left out, as it has no id.");
+                continue;
+            }
+
+            good.Add(objective);
+            if (!objective.Optional)
             {
                 Needed++;
             }
         }
+
+        Objectives = good.ToArray();
     }
 }

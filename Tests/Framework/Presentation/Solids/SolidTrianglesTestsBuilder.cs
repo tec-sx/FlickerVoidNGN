@@ -54,4 +54,20 @@ public static class SolidTrianglesTestsBuilder
         sizes[sides + 1] = sides;
         return Solid.Create(points, corners, sizes);
     }
+
+    /// <summary>One open face whose outline is a figure of eight.</summary>
+    public static Solid MakeCrossed(int count)
+    {
+        Vector3[] points = new Vector3[count];
+        int[] corners = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (i + 0.5f) * 2 * MathF.PI / count;
+            points[i] = new Vector3(MathF.Cos(angle) * 2, 0, MathF.Sin(angle * 2) + (0.2f * MathF.Cos(angle)));
+            corners[i] = i;
+        }
+
+        int[] sizes = new int[] { count };
+        return Solid.CreateOpen(points, corners, sizes);
+    }
 }

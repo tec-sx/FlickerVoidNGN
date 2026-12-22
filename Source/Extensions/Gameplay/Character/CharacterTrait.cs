@@ -2,14 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Services.SLMath;
-using Straylight.Framework.Entities;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Traits;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 
 namespace Straylight.Extensions.Gameplay.Character;
 
@@ -32,15 +34,20 @@ public sealed class CharacterTrait : ActorTrait
     private static readonly LayerMask GroundLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
 
     private readonly PhysicsManager? _physics;
-    private readonly HashSet<Entity> _kept = new HashSet<Entity>();
 
     /// <summary>
-    /// Where the feet's distances are measured from, in the world: the picture shown last frame while <see cref="ViewFromPicture"/>
-    /// holds and the game has direction, else where the game puts it.
+    /// Where the feet's distances are measured from, in the world: the camera of the picture shown last frame while
+    /// <see cref="ViewFromPicture"/> holds and the game has direction, else where the game puts it.
     /// </summary>
     public Vector3 Viewpoint;
 
-    /// <summary>Whether the extension moves <see cref="Viewpoint"/> to the picture shown each frame; true until the game says otherwise.</summary>
+    /// <summary>
+    /// The way the picture looks from there. A character is as far as the nearer of the camera and the place where the picture's middle
+    /// meets the level the character stands on, so an orthographic camera far back still counts who is in its picture as near.
+    /// </summary>
+    public Vector3 ViewDirection;
+
+    /// <summary>Whether the extension moves <see cref="Viewpoint"/> and <see cref="ViewDirection"/> to the picture shown each frame; true until the game says otherwise.</summary>
     public bool ViewFromPicture = true;
 
     /// <summary>A trait finding the ground in <paramref name="physics"/>; with none, the ground is left as the game sets it.</summary>
@@ -110,8 +117,8 @@ public sealed class CharacterTrait : ActorTrait
         if (feet.Distance > 0)
         {
             Vector3 place = instance.Inputs.Place.Translation;
-            float distance = Vector3.DistanceSquared(place, Viewpoint);
-            found.Off = distance > feet.Distance * feet.Distance && !_kept.Contains(instance.Owner);
+            float distance = GetViewDistanceSquared(place);
+            found.Off = distance > feet.Distance * feet.Distance;
         }
 
         if (_physics is null || found.Off)
@@ -154,28 +161,23 @@ public sealed class CharacterTrait : ActorTrait
         return rig.GetTrait(Slot) as CharacterRigging;
     }
 
-    /// <summary>Keeps (or lets go of) <paramref name="entity"/>'s feet on the ground at any distance, as a protagonist's, from its next frame.</summary>
-    public void KeepFeet(Entity entity, bool keep)
-    {
-        if (keep)
-        {
-            _kept.Add(entity);
-        }
-        else
-        {
-            _kept.Remove(entity);
-        }
-    }
-
-    public bool KeepsFeet(Entity entity)
-    {
-        return _kept.Contains(entity);
-    }
-
     /// <summary>Where the animator's feet stand; null for an animator without feet.</summary>
     public FeetState? FindFeet(ProceduralInputs inputs)
     {
         return inputs.GetTrait(Slot) as FeetState;
+    }
+
+    private float GetViewDistanceSquared(Vector3 place)
+    {
+        float distance = Vector3.DistanceSquared(place, Viewpoint);
+        float along = (place.Y - Viewpoint.Y) / ViewDirection.Y;
+        if (along > 0 && float.IsFinite(along))
+        {
+            Vector3 looked = Viewpoint + (ViewDirection * along);
+            distance = MathF.Min(distance, Vector3.DistanceSquared(place, looked));
+        }
+
+        return distance;
     }
 
     /// <summary>The legs of the file's feet found among the rig's limbs, with a four-legged character's forelegs; null when it names none or the rig lacks them.</summary>
@@ -195,6 +197,12 @@ public sealed class CharacterTrait : ActorTrait
             return null;
         }
 
+        if (left == right)
+        {
+            rig.AddProblem("Feet: left and right are the one limb " + feet.Left + ".");
+            return null;
+        }
+
         Skeleton skeleton = rig.Body.Skeleton;
         int pelvis = FindCommonAncestor(skeleton, left.Root, right.Root);
         RigFeet legs = new RigFeet(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
@@ -210,6 +218,12 @@ public sealed class CharacterTrait : ActorTrait
         if (!limbs.TryGetValue(feet.FrontLeft, out frontLeft) || !limbs.TryGetValue(feet.FrontRight, out frontRight))
         {
             rig.AddProblem("Feet: no limb " + feet.FrontLeft + " or " + feet.FrontRight + ".");
+            return legs;
+        }
+
+        if (frontLeft == frontRight || frontLeft == left || frontLeft == right || frontRight == left || frontRight == right)
+        {
+            rig.AddProblem("Feet: a foreleg is one of the other legs, so the character stands on two.");
             return legs;
         }
 

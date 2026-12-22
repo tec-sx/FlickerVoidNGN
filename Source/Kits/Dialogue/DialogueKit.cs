@@ -2,6 +2,7 @@ using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Dialogue;
@@ -54,7 +55,7 @@ public sealed class DialogueKit : GameModule
             game.Tags.Declare(ChooseActions[i]);
         }
 
-        DialogueKind kind = new DialogueKind(game.Definitions, game.Tags);
+        DialogueKind kind = new DialogueKind(game.Definitions, game.Tags, game.Flow);
         game.Components.Register(kind);
         EventList<DialogueEvent> events = game.Events.Declare<DialogueEvent>(this);
         _conversations = new Conversations(game, kind, events);
@@ -76,44 +77,29 @@ public sealed class DialogueKit : GameModule
         }
     }
 
-    private FlowNode ReadLine(JsonElement data)
+    private FlowNode ReadLine(FieldReader fields)
     {
-        LineNode? node = data.Deserialize(_json!.LineNode);
-        if (node is null)
-        {
-            throw new JsonException("A line node holds nothing.");
-        }
-
+        LineNode node = fields.Read(_json!.LineNode);
         node.Conversations = _conversations;
         return node;
     }
 
-    private FlowNode ReadChoice(JsonElement data)
+    private FlowNode ReadChoice(FieldReader fields)
     {
-        ChoiceNode? node = data.Deserialize(_json!.ChoiceNode);
-        if (node is null)
-        {
-            throw new JsonException("A choice node holds nothing.");
-        }
-
+        ChoiceNode node = fields.Read(_json!.ChoiceNode);
         node.Conversations = _conversations;
         return node;
     }
 
-    private Effect ReadTalk(JsonElement data)
+    private Effect ReadTalk(FieldReader fields)
     {
         return new TalkEffect(_conversations!);
     }
 
-    private Condition ReadInConversation(JsonElement data)
+    private Condition ReadInConversation(FieldReader fields)
     {
         InConversationCondition condition = new InConversationCondition(_conversations!);
-        JsonElement value;
-        if (data.TryGetProperty("withTarget"u8, out value) && value.ValueKind == JsonValueKind.True)
-        {
-            condition.WithTarget = true;
-        }
-
+        condition.WithTarget = fields.Switch("withTarget"u8, false);
         return condition;
     }
 }

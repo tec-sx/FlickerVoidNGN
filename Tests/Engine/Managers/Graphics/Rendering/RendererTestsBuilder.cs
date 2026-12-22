@@ -1,17 +1,15 @@
-using System;
 using System.Numerics;
-
 using Microsoft.Extensions.Logging;
-
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 
@@ -145,6 +143,14 @@ internal sealed class RendererTestsBuilder : IDisposable
 
     private MeshHandle AddFloorMesh(string name, bool twoLevels, Vector4 baseColor)
     {
+        MeshData data = MakeFloor(twoLevels, baseColor);
+        Mesh mesh = Graphics.Meshes.Add(name, data);
+        return mesh.Handle;
+    }
+
+    /// <summary>The data of <see cref="AddFloorMesh(string, Vector4)"/>'s mesh.</summary>
+    public static MeshData MakeFloor(bool twoLevels, Vector4 baseColor)
+    {
         VertexAttributes[] attributes = new VertexAttributes[8];
         Vector3[] positions = new Vector3[8];
         uint[] indices = new uint[12];
@@ -184,8 +190,7 @@ internal sealed class RendererTestsBuilder : IDisposable
             data.Parts = new MeshPart[] { parts[0] };
         }
 
-        Mesh mesh = Graphics.Meshes.Add(name, data);
-        return mesh.Handle;
+        return data;
     }
 
     /// <summary>Adds the 2 unit floor, facing up, to the model as a part of its own, and returns the part.</summary>
@@ -305,18 +310,24 @@ internal sealed class RendererTestsBuilder : IDisposable
         return thrown;
     }
 
-    /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it.</summary>
+    /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it: the least of a few frames, as <see cref="Allocations"/> says why.</summary>
     public long MeasureRender()
     {
         CommandList commands = _commands!;
-        commands.Begin();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        _renderer!.Render(commands, Scene, _target!);
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        commands.End();
-        Graphics.Device.Submit(commands);
-        Graphics.Device.WaitIdle();
-        return after - before;
+        long least = long.MaxValue;
+        for (int i = 0; i < 4 && least > 0; i++)
+        {
+            commands.Begin();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            _renderer!.Render(commands, Scene, _target!);
+            long made = GC.GetAllocatedBytesForCurrentThread() - before;
+            least = Math.Min(least, made);
+            commands.End();
+            Graphics.Device.Submit(commands);
+            Graphics.Device.WaitIdle();
+        }
+
+        return least;
     }
 
     public static uint Pixel(uint[] pixels, int x, int y)

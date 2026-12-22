@@ -6,7 +6,7 @@ using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 using Entity = Straylight.Editor.Game.SceneEntity;

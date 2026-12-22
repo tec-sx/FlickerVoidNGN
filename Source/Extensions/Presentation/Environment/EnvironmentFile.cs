@@ -1,8 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Presentation.Environment;
 
@@ -62,10 +62,11 @@ public sealed class EnvironmentFile
         List<int> values = new List<int>();
         List<int> offsets = new List<int>();
         List<Curve> curves = new List<Curve>();
-        JsonElement list;
-        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("values"u8, out list) && list.ValueKind == JsonValueKind.Object)
+        FieldReader fields = FieldReader.ForFile(root, path, problems);
+        FieldReader all = fields.Inside("values"u8);
+        if (all.IsObject)
         {
-            foreach (JsonProperty property in list.EnumerateObject())
+            foreach (JsonProperty property in all.Data.EnumerateObject())
             {
                 string name = property.Name;
                 int value = MoodValues.Find(name);
@@ -91,7 +92,8 @@ public sealed class EnvironmentFile
 
                 int width = MoodValues.GetWidth(value);
                 Curve[] read = new Curve[width];
-                MoodCurves.Read(property.Value, Hours, read, where, problems);
+                FieldReader curve = all.Over(property.Value, where);
+                MoodCurves.Read(curve, value, Hours, read);
                 int offset = MoodValues.GetOffset(value);
                 values.Add(value);
                 for (int i = 0; i < width; i++)
@@ -105,6 +107,8 @@ public sealed class EnvironmentFile
         {
             problems.Add(path + " has no values.");
         }
+
+        fields.TellUnread();
 
         return new EnvironmentFile(path, values.ToArray(), offsets.ToArray(), curves.ToArray());
     }

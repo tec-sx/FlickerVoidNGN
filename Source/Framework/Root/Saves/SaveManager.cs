@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -18,7 +19,16 @@ public sealed class SaveManager
 {
     public const string Extension = ".slsave";
 
-    private const int FormatVersion = 1;
+    /// <summary>How many automatic saves are kept: the newest in its slot, the ones before it in <c>slot-2</c> and <c>slot-3</c>.</summary>
+    public const int AutomaticKept = 3;
+
+    private const string NewEnd = ".new";
+    private const string BackupEnd = ".bak";
+    private const int FormatVersion = 2;
+
+    /// <summary>Where the checksum stands, and where what it covers begins: after the mark, the format and itself.</summary>
+    private const int ChecksumStart = 8;
+    private const int ChecksumEnd = 16;
     private static readonly byte[] Magic = new byte[] { (byte)'F', (byte)'V', (byte)'S', (byte)'V' };
 
     private readonly IFileSource _folder;
@@ -99,45 +109,21 @@ public sealed class SaveManager
         return true;
     }
 
-    /// <summary>Reads the save now and lays it back at the frame's end; false with the problem when it is missing, broken or newer than this game.</summary>
+    /// <summary>
+    /// Reads the save now and lays it back at the frame's end; false with the problem when it is missing, broken, newer than this game or
+    /// needs a file the game no longer has. A broken one gives way to the save its slot held before, with a warning.
+    /// </summary>
     public bool Load(string slot, out string problem)
     {
         CheckSlot(slot);
-        string path = slot + Extension;
-        if (!_folder.Exists(path))
+        byte[]? bytes = ReadSave(slot, out problem);
+        if (bytes is null || !CheckSections(bytes, slot, out problem))
         {
-            problem = "There is no save " + slot + ".";
-            return false;
-        }
-
-        byte[] bytes = ReadAll(path);
-        try
-        {
-            SaveReader reader = new SaveReader(bytes, _tags);
-            ReadHeader(ref reader, slot);
-            int count = reader.ReadInt();
-            for (int i = 0; i < count; i++)
-            {
-                string name = reader.ReadText();
-                int version = reader.ReadInt();
-                reader.ReadBlock();
-                SaveSection? section = Find(name);
-                if (section is not null && version > section.Version)
-                {
-                    problem = "The save " + slot + " was made by a newer game: its section '" + name + "' is version " + version + ".";
-                    return false;
-                }
-            }
-        }
-        catch (InvalidDataException exception)
-        {
-            problem = "The save " + slot + " is broken: " + exception.Message;
             return false;
         }
 
         _loadSlot = slot;
         _loadBytes = bytes;
-        problem = string.Empty;
         return true;
     }
 
@@ -145,14 +131,12 @@ public sealed class SaveManager
     {
         CheckSlot(slot);
         string path = slot + Extension;
-        if (_folder.Exists(path))
-        {
-            _folder.Delete(path);
-        }
+        DeleteFile(path);
+        DeleteFile(path + BackupEnd);
     }
 
-    /// <summary>The saves there are, newest first, as many as fit; returns how many were given. Broken saves are left out.</summary>
-    public int List(Span<SaveInfo> saves)
+    /// <summary>The saves there are, newest first, each read from its header. Broken saves are left out.</summary>
+    public SaveInfo[] List()
     {
         _paths.Clear();
         _folder.List(string.Empty, "*" + Extension, _paths);
@@ -162,20 +146,42 @@ public sealed class SaveManager
             string path = _paths[i];
             string slot = path.Substring(0, path.Length - Extension.Length);
             SaveInfo info;
-            if (TryReadInfo(path, slot, out info))
+            if (TryReadInfo(path, slot, out info) || TryReadInfo(path + BackupEnd, slot, out info))
             {
                 found.Add(info);
             }
         }
 
         found.Sort(CompareNewestFirst);
-        int count = Math.Min(found.Count, saves.Length);
-        for (int i = 0; i < count; i++)
+        return found.ToArray();
+    }
+
+    /// <summary>What the section wrote in the save, for a list to show without loading it; empty when the save can't be read or hasn't the section.</summary>
+    public ReadOnlySpan<byte> ReadSection(string slot, string section)
+    {
+        CheckSlot(slot);
+        string problem;
+        byte[]? bytes = ReadSave(slot, out problem);
+        if (bytes is null)
         {
-            saves[i] = found[i];
+            return default;
         }
 
-        return count;
+        SaveReader reader = new SaveReader(bytes, _tags);
+        ReadHeader(ref reader, slot);
+        int count = reader.ReadInt();
+        for (int i = 0; i < count; i++)
+        {
+            string name = reader.ReadText();
+            reader.ReadInt();
+            ReadOnlySpan<byte> block = reader.ReadBytes();
+            if (string.Equals(name, section, StringComparison.Ordinal))
+            {
+                return block;
+            }
+        }
+
+        return default;
     }
 
     /// <summary>Who holds saving off, by tag (a cutscene, a conversation); saving is on again when no one does.</summary>
@@ -226,9 +232,57 @@ public sealed class SaveManager
 
     private void WriteNow(string slot, SaveKindType kind)
     {
+        WriteGame(kind);
+        string path = slot + Extension;
+        string made = path + NewEnd;
+        try
+        {
+            // Written whole beside the slot first, so a write that fails leaves the save there was.
+            Stream file = _folder.OpenWrite(made);
+            bool whole = false;
+            try
+            {
+                file.Write(_writer.Written);
+                whole = true;
+            }
+            finally
+            {
+                _folder.CloseWrite(file, whole);
+            }
+
+            if (kind == SaveKindType.Automatic)
+            {
+                for (int age = AutomaticKept; age > 2; age--)
+                {
+                    MoveOver(slot + "-" + (age - 1) + Extension, slot + "-" + age + Extension);
+                }
+
+                MoveOver(path, slot + "-2" + Extension);
+            }
+            else
+            {
+                MoveOver(path, path + BackupEnd);
+            }
+
+            MoveOver(made, path);
+        }
+        catch (Exception exception) when (IsFilesProblem(exception))
+        {
+            _log.Write(LogLevel.Error, "The save " + slot + " was not written: " + exception.Message);
+            AddEvent(SaveEventType.Failed, slot);
+            return;
+        }
+
+        AddEvent(SaveEventType.Written, slot);
+    }
+
+    // The running game as a save's bytes, into the writer.
+    private void WriteGame(SaveKindType kind)
+    {
         _writer.Reset();
         _writer.WriteRaw(Magic);
         _writer.Write(FormatVersion);
+        _writer.Write(0UL);
         int header = _writer.BeginBlock();
         _writer.Write((byte)kind);
         _writer.Write((ulong)DateTime.UtcNow.Ticks);
@@ -247,86 +301,192 @@ public sealed class SaveManager
             _writer.EndBlock(block);
         }
 
-        string path = slot + Extension;
-        try
-        {
-            Stream file = _folder.OpenWrite(path);
-            bool whole = false;
-            try
-            {
-                file.Write(_writer.Written);
-                whole = true;
-            }
-            finally
-            {
-                _folder.CloseWrite(file, whole);
-            }
-        }
-        catch (IOException exception)
-        {
-            _log.Write(LogLevel.Error, "The save " + slot + " was not written: " + exception.Message);
-            AddEvent(SaveEventType.Failed, slot);
-            return;
-        }
-
-        AddEvent(SaveEventType.Written, slot);
+        ulong checksum = Sum(_writer.Written);
+        _writer.WriteAt(ChecksumStart, checksum);
     }
 
     private void LoadNow(string slot, byte[] bytes)
     {
+        // The running game is kept, to be laid back should a section break halfway.
+        WriteGame(SaveKindType.Automatic);
+        byte[] running = _writer.Written.ToArray();
         try
         {
-            SaveReader reader = new SaveReader(bytes, _tags);
-            SaveInfo info = ReadHeader(ref reader, slot);
-            int count = reader.ReadInt();
-            string[] names = new string[count];
-            int[] versions = new int[count];
-            int[] starts = new int[count];
-            int[] lengths = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                names[i] = reader.ReadText();
-                versions[i] = reader.ReadInt();
-                int rest = reader.Rest.Length;
-                SaveReader block = reader.ReadBlock();
-                starts[i] = bytes.Length - rest + 4;
-                lengths[i] = block.Rest.Length;
-            }
-
-            for (int s = 0; s < _sections.Count; s++)
-            {
-                SaveSection section = _sections[s];
-                int at = Array.IndexOf(names, section.Name);
-                if (at < 0)
-                {
-                    section.Reset();
-                    continue;
-                }
-
-                SaveReader block = new SaveReader(new ReadOnlySpan<byte>(bytes, starts[at], lengths[at]), _tags);
-                section.Read(ref block, versions[at]);
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                if (Find(names[i]) is null)
-                {
-                    _log.Write(LogLevel.Warning, "The save " + slot + " has a section '" + names[i] + "' that no part registered; it was skipped.");
-                }
-            }
-
-            PlaySeconds = info.PlaySeconds;
-            About = info.About;
-            Scene = info.Scene;
+            LayBack(slot, bytes);
         }
-        catch (InvalidDataException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _log.Write(LogLevel.Error, "The save " + slot + " broke while it was laid back: " + exception.Message);
+            _log.Write(LogLevel.Error, "The save " + slot + " broke while it was laid back, so the game goes on as it was.", exception);
             AddEvent(SaveEventType.Failed, slot);
+            LayBack(slot, running);
             return;
         }
 
         AddEvent(SaveEventType.Loaded, slot);
+    }
+
+    private void LayBack(string slot, byte[] bytes)
+    {
+        SaveReader reader = new SaveReader(bytes, _tags);
+        SaveInfo info = ReadHeader(ref reader, slot);
+        int count = reader.ReadInt();
+        string[] names = new string[count];
+        int[] versions = new int[count];
+        int[] starts = new int[count];
+        int[] lengths = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            names[i] = reader.ReadText();
+            versions[i] = reader.ReadInt();
+            int rest = reader.Rest.Length;
+            SaveReader block = reader.ReadBlock();
+            starts[i] = bytes.Length - rest + 4;
+            lengths[i] = block.Rest.Length;
+        }
+
+        for (int s = 0; s < _sections.Count; s++)
+        {
+            SaveSection section = _sections[s];
+            int at = Array.IndexOf(names, section.Name);
+            if (at < 0)
+            {
+                section.Reset();
+                continue;
+            }
+
+            SaveReader block = new SaveReader(new ReadOnlySpan<byte>(bytes, starts[at], lengths[at]), _tags);
+            section.Read(ref block, versions[at]);
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            if (Find(names[i]) is null)
+            {
+                _log.Write(LogLevel.Warning, "The save " + slot + " has a section '" + names[i] + "' that no part registered; it was skipped.");
+            }
+        }
+
+        PlaySeconds = info.PlaySeconds;
+        About = info.About;
+        Scene = info.Scene;
+    }
+
+    // Whether this game has all the save names, asked of each section before anything is laid back.
+    private bool CheckSections(byte[] bytes, string slot, out string problem)
+    {
+        try
+        {
+            SaveReader reader = new SaveReader(bytes, _tags);
+            ReadHeader(ref reader, slot);
+            int count = reader.ReadInt();
+            for (int i = 0; i < count; i++)
+            {
+                string name = reader.ReadText();
+                int version = reader.ReadInt();
+                SaveReader block = reader.ReadBlock();
+                SaveSection? section = Find(name);
+                if (section is null)
+                {
+                    continue;
+                }
+
+                if (version > section.Version)
+                {
+                    problem = "The save " + slot + " was made by a newer game: its section '" + name + "' is version " + version + ".";
+                    return false;
+                }
+
+                if (!section.Check(ref block, version, out problem))
+                {
+                    problem = "The save " + slot + " can't be loaded: " + problem;
+                    return false;
+                }
+            }
+        }
+        catch (InvalidDataException exception)
+        {
+            problem = "The save " + slot + " is broken: " + exception.Message;
+            return false;
+        }
+
+        problem = string.Empty;
+        return true;
+    }
+
+    // The save's bytes, or those of the one its slot held before when it is missing or broken; null with the problem when neither is whole.
+    private byte[]? ReadSave(string slot, out string problem)
+    {
+        string path = slot + Extension;
+        byte[]? bytes = ReadWhole(path, slot, out problem);
+        if (bytes is null)
+        {
+            string backupProblem;
+            bytes = ReadWhole(path + BackupEnd, slot, out backupProblem);
+            if (bytes is not null)
+            {
+                _log.Write(LogLevel.Warning, problem + " The save before it is read instead.");
+            }
+        }
+
+        return bytes;
+    }
+
+    // The file's bytes, or null with the problem when it can't be read or isn't what was written.
+    private byte[]? ReadWhole(string path, string slot, out string problem)
+    {
+        problem = "The save " + slot + " is missing.";
+        if (!_folder.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            byte[] bytes = ReadAll(path);
+            SaveReader reader = new SaveReader(bytes, _tags);
+            ReadHeader(ref reader, slot);
+            ulong written = BinaryPrimitives.ReadUInt64LittleEndian(new ReadOnlySpan<byte>(bytes, ChecksumStart, 8));
+            if (written != Sum(bytes))
+            {
+                throw new InvalidDataException("it was changed since it was written.");
+            }
+
+            return bytes;
+        }
+        catch (Exception exception) when (exception is InvalidDataException || IsFilesProblem(exception))
+        {
+            problem = "The save " + slot + " is broken: " + exception.Message;
+            return null;
+        }
+    }
+
+    private static ulong Sum(ReadOnlySpan<byte> save)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(save.Slice(ChecksumEnd), hash);
+        return BinaryPrimitives.ReadUInt64LittleEndian(hash);
+    }
+
+    private void MoveOver(string path, string newPath)
+    {
+        if (_folder.Exists(path))
+        {
+            DeleteFile(newPath);
+            _folder.Move(path, newPath);
+        }
+    }
+
+    private void DeleteFile(string path)
+    {
+        if (_folder.Exists(path))
+        {
+            _folder.Delete(path);
+        }
+    }
+
+    private static bool IsFilesProblem(Exception exception)
+    {
+        return exception is IOException || exception is UnauthorizedAccessException;
     }
 
     private static SaveInfo ReadHeader(ref SaveReader reader, string slot)
@@ -343,59 +503,60 @@ public sealed class SaveManager
             throw new InvalidDataException("its format " + format + " is not known.");
         }
 
+        reader.ReadLong();
         SaveReader header = reader.ReadBlock();
         SaveInfo info = new SaveInfo();
         info.Slot = slot;
         info.Kind = (SaveKindType)header.ReadByte();
-        long ticks = (long)header.ReadLong();
-        info.Written = new DateTime(ticks, DateTimeKind.Utc);
+        ulong ticks = header.ReadLong();
+        if (ticks > (ulong)DateTime.MaxValue.Ticks)
+        {
+            throw new InvalidDataException("its time is no time.");
+        }
+
+        info.Written = new DateTime((long)ticks, DateTimeKind.Utc);
         info.PlaySeconds = header.ReadDouble();
         info.About = header.ReadText();
         info.Scene = header.ReadText();
         return info;
     }
 
+    // The file's header alone; false when it can't be read.
     private bool TryReadInfo(string path, string slot, out SaveInfo info)
     {
-        byte[] start = new byte[12];
-        Stream file = _folder.OpenRead(path);
+        const int Start = ChecksumEnd + 4;
+        info = default;
+        if (!_folder.Exists(path))
+        {
+            return false;
+        }
+
         try
         {
-            int read = file.ReadAtLeast(start, start.Length, false);
-            if (read < start.Length)
-            {
-                info = default;
-                return false;
-            }
-
-            int length = BinaryPrimitives.ReadInt32LittleEndian(new ReadOnlySpan<byte>(start, 8, 4));
+            using Stream file = _folder.OpenRead(path);
+            byte[] start = new byte[Start];
+            file.ReadExactly(start);
+            int length = BinaryPrimitives.ReadInt32LittleEndian(new ReadOnlySpan<byte>(start, ChecksumEnd, 4));
             if (length < 0 || length > 1 << 20)
             {
-                info = default;
                 return false;
             }
 
-            byte[] bytes = new byte[12 + length];
-            Array.Copy(start, bytes, 12);
-            read = file.ReadAtLeast(new Span<byte>(bytes, 12, length), length, false);
-            if (read < length)
+            if (length < 0 || length > file.Length - Start)
             {
-                info = default;
                 return false;
             }
 
+            byte[] bytes = new byte[Start + length];
+            Array.Copy(start, bytes, Start);
+            file.ReadExactly(new Span<byte>(bytes, Start, length));
             SaveReader reader = new SaveReader(bytes, _tags);
             info = ReadHeader(ref reader, slot);
             return true;
         }
-        catch (InvalidDataException)
+        catch (Exception exception) when (exception is InvalidDataException || IsFilesProblem(exception))
         {
-            info = default;
             return false;
-        }
-        finally
-        {
-            file.Dispose();
         }
     }
 
@@ -412,17 +573,8 @@ public sealed class SaveManager
 
     private byte[] ReadAll(string path)
     {
-        Stream file = _folder.OpenRead(path);
-        try
-        {
-            MemoryStream copy = new MemoryStream();
-            file.CopyTo(copy);
-            return copy.ToArray();
-        }
-        finally
-        {
-            file.Dispose();
-        }
+        using Stream file = _folder.OpenRead(path);
+        return BuiltReader.ReadAll(file);
     }
 
     private SaveSection? Find(string name)

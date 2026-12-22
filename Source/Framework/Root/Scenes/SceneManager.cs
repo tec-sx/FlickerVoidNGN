@@ -1,9 +1,11 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
@@ -27,10 +29,13 @@ public sealed class SceneManager
     private readonly TransformManager _transforms;
     private readonly ComponentKinds _kinds;
     private readonly TagTable _entityTags;
+    private readonly RuleChanges _ruleChanges;
     private readonly ResourceManager _resources;
+    private readonly ThreadManager _threads;
     private readonly LogCategory _log;
     private readonly SceneBuild _build;
     private readonly SceneContext _context;
+    private readonly SceneReadJob _reading;
     private readonly List<Entity> _travellers = new List<Entity>();
     private Scene[] _loaded = new Scene[4];
     private int _loadedCount;
@@ -53,7 +58,9 @@ public sealed class SceneManager
         ComponentKinds kinds,
         TagRegistry tags,
         TagTable entityTags,
+        RuleChanges ruleChanges,
         ResourceManager resources,
+        ThreadManager threads,
         LogCategory log)
     {
         _entities = entities;
@@ -61,10 +68,13 @@ public sealed class SceneManager
         _transforms = transforms;
         _kinds = kinds;
         _entityTags = entityTags;
+        _ruleChanges = ruleChanges;
         _resources = resources;
+        _threads = threads;
         _log = log;
         _build = new SceneBuild(this);
         _context = new SceneContext(resources, tags, names, log);
+        _reading = new SceneReadJob(resources);
         SceneFileLoader sceneLoader = new SceneFileLoader();
         EntityTemplateLoader templateLoader = new EntityTemplateLoader();
         resources.Register(ResourceType.Binary<SceneFile>("scene", sceneLoader, new string[] { ".slscene" }));
@@ -120,7 +130,7 @@ public sealed class SceneManager
         }
     }
 
-    /// <summary>Whether a travel waits for the frame's end.</summary>
+    /// <summary>Whether a travel was asked for and has not come yet: its scene is being read, or the frame has not ended.</summary>
     public bool IsTravelling
     {
         get
@@ -149,8 +159,9 @@ public sealed class SceneManager
 
     /// <summary>
     /// Loads a scene apart from the game's, such as a menu's stage: it is no <see cref="Main"/> and not among the <see cref="Loaded"/>,
-    /// no travel, save or new game takes it, spawned copies never join it, and only <see cref="Unload"/> takes it away. Its rows are
-    /// activated with play like any. A missing or broken file, or one whose ids are loaded already, throws <see cref="ResourceException"/>.
+    /// no travel, save or new game takes it, spawned copies never join it, and only <see cref="Unload"/> takes it away. Its ids are its
+    /// own (<see cref="Scene.Find"/>), and it takes no row of a kind that <see cref="ComponentKind.BelongsToWorld"/>. Its rows are
+    /// activated with play like any. A missing or broken file throws <see cref="ResourceException"/>.
     /// </summary>
     public Scene LoadApart(string path)
     {
@@ -176,7 +187,6 @@ public sealed class SceneManager
         for (int i = 0; i < entities.Length; i++)
         {
             _entities.Destroy(entities[i]);
-            _names.Remove(entities[i]);
         }
 
         if (scene.IsApart)
@@ -193,13 +203,17 @@ public sealed class SceneManager
     }
 
     /// <summary>
-    /// At the frame's end every loaded scene goes and the scene of the path comes; travellers and everything under them are carried
-    /// over and stand where the first entity of the new scene carrying <paramref name="arrival"/> stands (where they were, with none).
+    /// Reads the scene of the path in the background, while the game goes on; at the end of the frame it is read in, every loaded scene
+    /// goes and it comes. A travel asked for before that takes this one's place. Travellers and everything under them are carried
+    /// over and stand where the first entity of the new scene carrying <paramref name="arrival"/> stands. One the new scene's file holds
+    /// itself takes that entry's place, and stands there when no arrival is given; any other stays where it was. A scene that can't
+    /// be loaded leaves the game where it is.
     /// </summary>
     public void Travel(string path, Tag arrival)
     {
         _travelPath = path;
         _travelArrival = arrival;
+        ReadAhead(path);
     }
 
     /// <summary>A traveller is carried over by a travel, with everything under it.</summary>
@@ -315,15 +329,33 @@ public sealed class SceneManager
     {
         _eventCount = 0;
         Publish();
-        if (_travelPath is not null)
+        if (_travelPath is null || !ReadAhead(_travelPath))
         {
-            string path = _travelPath;
-            Tag arrival = _travelArrival;
-            _travelPath = null;
-            _travelArrival = Tag.None;
-            DoTravel(path, arrival);
-            Publish();
+            return;
         }
+
+        Tag arrival = _travelArrival;
+        _travelPath = null;
+        _travelArrival = Tag.None;
+        DoTravel(arrival);
+        Publish();
+    }
+
+    /// <summary>Whether the scene to travel to is read; if it is not being read yet, that begins once the one before is done.</summary>
+    private bool ReadAhead(string path)
+    {
+        if (!string.Equals(_reading.Path, path, StringComparison.Ordinal))
+        {
+            if (_reading.IsBusy)
+            {
+                return false;
+            }
+
+            _reading.Path = path;
+            _threads.Start(_reading);
+        }
+
+        return _reading.IsDone;
     }
 
     /// <summary>At the frame's end, before the tables remove their rows: the scenes forget the destroyed and remember the authored ones among them.</summary>
@@ -337,6 +369,7 @@ public sealed class SceneManager
         for (int s = 0; s < _apartCount; s++)
         {
             Forget(_apart[s], destroyed);
+            _apart[s].Names.RemoveDestroyed(destroyed);
         }
 
         for (int i = _travellers.Count - 1; i >= 0; i--)
@@ -357,7 +390,7 @@ public sealed class SceneManager
     {
         ComponentKind? kind = _kinds.Find(kindName);
         Scene? scene = FindScene(entity);
-        if (kind is null || scene is null)
+        if (kind is null || scene is null || (scene.IsApart && kind.BelongsToWorld))
         {
             return false;
         }
@@ -367,8 +400,8 @@ public sealed class SceneManager
             kind.Remove(entity);
         }
 
-        EntityId id = _names.GetId(entity);
-        string name = _names.GetName(entity);
+        EntityId id = scene.Names.GetId(entity);
+        string name = scene.Names.GetName(entity);
         Entity parent = _transforms.GetParent(entity);
         _build.Begin(scene.Path);
         _build.AddMade(entity, id, name, parent, kindName, row);
@@ -378,24 +411,80 @@ public sealed class SceneManager
             return false;
         }
 
-        ReadOnlySpan<Entity> entities = new ReadOnlySpan<Entity>(_build.Entities, 0, 1);
-        ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, 1);
-        _context.Begin(_build, rows.Places);
+        ReadRows(kind, rows, scene.Names, scene.IsApart);
+        _ruleChanges.Move();
+        scene.ForgetKept(id, kindName);
+        if (!kind.Has(entity))
+        {
+            scene.Kept.Add(new KeptRow(id, kindName, row.Clone()));
+        }
+        else if (_playing || kind.ActivatesWhileEditing)
+        {
+            kind.Activate(new ReadOnlySpan<Entity>(_build.Entities, 0, 1));
+        }
+
+        return true;
+    }
+
+    // The kind's rows; one that is no object or can't share its entity with a row already read is told and left out, and so are those not read yet when reading throws: the entities
+    // are made and a travel has no scene to go back to, so the scene goes on.
+    private void ReadRows(ComponentKind kind, BuildKind rows, EntityNames names, bool apart)
+    {
+        _context.Begin(_build, rows, names, apart);
         try
         {
+            int count = rows.Count;
+            int row = 0;
+            while (row < count && !kind.ReadsAnyValue)
+            {
+                if (rows.Data[row].ValueKind != JsonValueKind.Object)
+                {
+                    _context.Problem(row, "its " + kind.Name + " is not an object.");
+                }
+                else
+                {
+                    string? other = FindExcluded(kind, _build.Entities[rows.Places[row]]);
+                    if (other is null)
+                    {
+                        row++;
+                        continue;
+                    }
+
+                    _context.Problem(row, "its " + kind.Name + " can't share an entity with its " + other + ", so it is left out.");
+                }
+
+                count--;
+                rows.Swap(row, count);
+            }
+
+            ReadOnlySpan<Entity> entities = Gather(rows, null).Slice(0, count);
+            ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, count);
             kind.Read(entities, data, _context);
+            _context.TellUnread(kind.Name, count);
+        }
+        catch (Exception exception)
+        {
+            _log.Write(LogLevel.Error, _build.Path + ": reading its " + kind.Name + " rows failed, so those not read yet were left out.", exception);
         }
         finally
         {
             _context.End();
         }
+    }
 
-        if ((_playing || kind.ActivatesWhileEditing) && kind.Has(entity))
+    private string? FindExcluded(ComponentKind kind, Entity entity)
+    {
+        IReadOnlyList<string> excluded = kind.Excluded;
+        for (int i = 0; i < excluded.Count; i++)
         {
-            kind.Activate(entities);
+            ComponentKind? other = _kinds.Find(excluded[i]);
+            if (other is not null && other.Has(entity))
+            {
+                return other.Name;
+            }
         }
 
-        return true;
+        return null;
     }
 
     private Scene? FindScene(Entity entity)
@@ -421,7 +510,8 @@ public sealed class SceneManager
 
     /// <summary>
     /// Writes the scene's file entries as they are now, for the editor: a placed copy writes only what differs from its template, and
-    /// the rows of kinds nobody declared are written back as they were read. Parts, spawned copies and travellers are not written.
+    /// the rows of kinds nobody declared and those their kinds refused are written back as they were read. Parts, spawned copies and
+    /// travellers are not written.
     /// </summary>
     public void Save(Scene scene, string path)
     {
@@ -504,6 +594,52 @@ public sealed class SceneManager
         }
     }
 
+    /// <summary>Whether the game has every scene and template the save names; false with the first it lacks.</summary>
+    internal bool CheckState(ref SaveReader reader, out string problem)
+    {
+        reader.ReadLong();
+        int travellerCount = reader.ReadInt();
+        for (int i = 0; i < travellerCount; i++)
+        {
+            reader.ReadId();
+        }
+
+        int sceneCount = reader.ReadInt();
+        for (int s = 0; s < sceneCount; s++)
+        {
+            SaveReader block = reader.ReadBlock();
+            string path = block.ReadText();
+            SceneFile? file;
+            string? fileProblem;
+            if (!_resources.TryLoad(path, out file, out fileProblem))
+            {
+                problem = "it needs " + path + ": " + fileProblem;
+                return false;
+            }
+
+            int destroyedCount = block.ReadInt();
+            for (int i = 0; i < destroyedCount; i++)
+            {
+                block.ReadId();
+            }
+
+            int spawnedCount = block.ReadInt();
+            for (int i = 0; i < spawnedCount; i++)
+            {
+                SpawnRecord spawned = ReadSpawned(ref block);
+                EntityTemplate? template;
+                if (!TryGetTemplate(spawned.Template, out template, out fileProblem))
+                {
+                    problem = "it needs " + spawned.Template + ": " + fileProblem;
+                    return false;
+                }
+            }
+        }
+
+        problem = string.Empty;
+        return true;
+    }
+
     /// <summary>Every loaded scene goes, and each saved one is loaded as authored with what the save kept laid over it.</summary>
     internal void LoadState(ref SaveReader reader)
     {
@@ -564,10 +700,7 @@ public sealed class SceneManager
         SpawnRecord[] spawned = new SpawnRecord[spawnedCount];
         for (int i = 0; i < spawnedCount; i++)
         {
-            spawned[i].Template = reader.ReadText();
-            spawned[i].Root = reader.ReadId();
-            spawned[i].Parent = reader.ReadId();
-            spawned[i].Place = TransformKind.ReadPlace(ref reader);
+            spawned[i] = ReadSpawned(ref reader);
         }
 
         ReadOnlySpan<byte> carried = reader.ReadBytes();
@@ -575,17 +708,21 @@ public sealed class SceneManager
         string? problem;
         if (!_resources.TryLoad(path, out file, out problem))
         {
-            _log.Write(LogLevel.Error, "A saved scene was not loaded: " + problem);
-            return;
+            throw new InvalidDataException("A saved scene was not loaded: " + problem);
         }
 
         _build.Begin(path);
         _build.AddFile(file!, SceneOriginType.Authored);
+        HashSet<EntityId> carriedIds = new HashSet<EntityId>();
         if (!carried.IsEmpty)
         {
             byte[] travellersText = carried.ToArray();
             SceneFile travellers = SceneFile.Read(travellersText, path);
             _build.AddFile(travellers, SceneOriginType.Carried);
+            for (int i = 0; i < travellers.Count; i++)
+            {
+                carriedIds.Add(travellers.Ids[i]);
+            }
         }
 
         List<SpawnRecord> kept = new List<SpawnRecord>(spawnedCount);
@@ -602,10 +739,10 @@ public sealed class SceneManager
             kept.Add(spawned[i]);
         }
 
-        if (!_build.Finish(_names, out problem) || !IdsAreFree(out problem))
+        _build.LeaveOut(carriedIds);
+        if (!_build.Finish(_names, null, out problem) || !IdsAreFree(_names, false, out problem))
         {
-            _log.Write(LogLevel.Error, path + ": the saved scene was not loaded: " + problem);
-            return;
+            throw new InvalidDataException(path + ": the saved scene was not loaded: " + problem);
         }
 
         Scene scene = new Scene(path, _names, _build.Count, false);
@@ -614,7 +751,7 @@ public sealed class SceneManager
         for (int i = 0; i < destroyed.Length; i++)
         {
             Entity entity = scene.Find(destroyed[i]);
-            if (!entity.IsNone)
+            if (!entity.IsNone && !carriedIds.Contains(destroyed[i]))
             {
                 _entities.Destroy(entity);
                 scene.Remove(entity);
@@ -642,6 +779,17 @@ public sealed class SceneManager
         ActivateScene(scene);
 
         AddEvent(SceneEventType.Loaded, scene, Tag.None);
+        LetGo(file!);
+    }
+
+    private static SpawnRecord ReadSpawned(ref SaveReader reader)
+    {
+        SpawnRecord record = new SpawnRecord();
+        record.Template = reader.ReadText();
+        record.Root = reader.ReadId();
+        record.Parent = reader.ReadId();
+        record.Place = TransformKind.ReadPlace(ref reader);
+        return record;
     }
 
     // The entries of the scene's entities that came in one way, as a scene file writes them.
@@ -755,16 +903,31 @@ public sealed class SceneManager
 
     private Scene? LoadFile(SceneFile file, bool apart, out string problem)
     {
+        EntityNames names = _names;
+        if (apart)
+        {
+            names = new EntityNames(_entities, file.Count);
+        }
+
         _build.Begin(file.Path);
         _build.AddFile(file, SceneOriginType.Authored);
         string? buildProblem;
-        if (!_build.Finish(_names, out buildProblem) || !IdsAreFree(out buildProblem))
+        if (!_build.Finish(names, null, out buildProblem) || !IdsAreFree(names, false, out buildProblem))
         {
             problem = file.Path + ": " + buildProblem;
             return null;
         }
 
-        Scene scene = new Scene(file.Path, _names, _build.Count, apart);
+        problem = string.Empty;
+        Scene scene = MakeScene(names, apart);
+        LetGo(file);
+        return scene;
+    }
+
+    // The scene of the build, finished and free of clashes.
+    private Scene MakeScene(EntityNames names, bool apart)
+    {
+        Scene scene = new Scene(_build.Path, names, _build.Count, apart);
         Make(scene);
         if (apart)
         {
@@ -778,14 +941,13 @@ public sealed class SceneManager
         Activate();
 
         AddEvent(SceneEventType.Loaded, scene, Tag.None);
-        problem = string.Empty;
         return scene;
     }
 
     private void MakeSpawned(EntityTemplate template)
     {
         string? problem;
-        if (!_build.Finish(_names, out problem))
+        if (!_build.Finish(_names, null, out problem))
         {
             throw new InvalidOperationException(template.Path + ": " + problem);
         }
@@ -819,9 +981,17 @@ public sealed class SceneManager
         int count = _build.Count;
         Span<Entity> made = new Span<Entity>(_build.Entities, 0, count);
         _entities.Create(made);
+        EntityNames names = _names;
+        bool apart = false;
+        if (scene is not null)
+        {
+            names = scene.Names;
+            apart = scene.IsApart;
+        }
+
         for (int place = 0; place < count; place++)
         {
-            _names.Set(made[place], _build.Ids[place], _build.Names[place]);
+            names.Set(made[place], _build.Ids[place], _build.Names[place]);
             if (scene is not null)
             {
                 SceneOriginType origin = _build.Origins[place];
@@ -845,46 +1015,48 @@ public sealed class SceneManager
                 continue;
             }
 
-            ReadOnlySpan<Entity> entities = Gather(rows);
-            ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, rows.Count);
-            _context.Begin(_build, rows.Places);
-            try
+            if (apart && kind.BelongsToWorld)
             {
-                kind.Read(entities, data, _context);
+                _log.Write(LogLevel.Warning, _build.Path + ": a scene loaded apart takes no " + kind.Name + ", which belongs to the world; its rows were left out.");
+                continue;
             }
-            finally
-            {
-                _context.End();
-            }
+
+            ReadRows(kind, rows, names, apart);
         }
 
-        KeepUnknownKinds(scene);
+        KeepRows(scene);
+        _ruleChanges.Move();
         for (int i = 0; i < _build.Problems.Count; i++)
         {
             _log.Write(LogLevel.Warning, _build.Path + ": " + _build.Problems[i]);
         }
     }
 
-    private void KeepUnknownKinds(Scene? scene)
+    // The rows no table holds once every kind has read: of kinds nobody declared, and those their kinds refused.
+    private void KeepRows(Scene? scene)
     {
         List<string>? unknown = null;
         for (int i = 0; i < _build.Kinds.Count; i++)
         {
             BuildKind rows = _build.Kinds[i];
-            if (rows.Count == 0 || _kinds.Find(rows.Name) is not null)
+            if (rows.Count == 0)
             {
                 continue;
             }
 
-            if (unknown is null)
+            ComponentKind? kind = _kinds.Find(rows.Name);
+            if (kind is null)
             {
-                unknown = new List<string>();
-            }
+                if (unknown is null)
+                {
+                    unknown = new List<string>();
+                }
 
-            unknown.Add(rows.Name);
-            if (!_kinds.IsLeftOut(rows.Name))
-            {
-                _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+                unknown.Add(rows.Name);
+                if (!_kinds.IsLeftOut(rows.Name))
+                {
+                    _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+                }
             }
 
             if (scene is null)
@@ -895,9 +1067,14 @@ public sealed class SceneManager
             for (int row = 0; row < rows.Count; row++)
             {
                 int place = rows.Places[row];
-                if (_build.Origins[place] == SceneOriginType.Authored)
+                if (_build.Origins[place] != SceneOriginType.Authored)
                 {
-                    scene.Unknown.Add(new UnknownRow(_build.Ids[place], rows.Name, rows.Data[row]));
+                    continue;
+                }
+
+                if (kind is null || !kind.Has(_build.Entities[place]))
+                {
+                    scene.Kept.Add(new KeptRow(_build.Ids[place], rows.Name, rows.Data[row]));
                 }
             }
         }
@@ -922,25 +1099,32 @@ public sealed class SceneManager
             BuildKind? rows = _build.FindKind(kinds[k].Name);
             if (rows is not null)
             {
-                ReadOnlySpan<Entity> entities = Gather(rows);
+                ReadOnlySpan<Entity> entities = Gather(rows, kinds[k]);
                 kinds[k].Activate(entities);
             }
         }
     }
 
-    private ReadOnlySpan<Entity> Gather(BuildKind rows)
+    // The rows' entities; given the kind, only those whose rows it took.
+    private ReadOnlySpan<Entity> Gather(BuildKind rows, ComponentKind? taker)
     {
         if (_scratch.Length < rows.Count)
         {
             Array.Resize(ref _scratch, Math.Max(rows.Count, _scratch.Length * 2));
         }
 
+        int count = 0;
         for (int i = 0; i < rows.Count; i++)
         {
-            _scratch[i] = _build.Entities[rows.Places[i]];
+            Entity entity = _build.Entities[rows.Places[i]];
+            if (taker is null || taker.Has(entity))
+            {
+                _scratch[count] = entity;
+                count++;
+            }
         }
 
-        return new ReadOnlySpan<Entity>(_scratch, 0, rows.Count);
+        return new ReadOnlySpan<Entity>(_scratch, 0, count);
     }
 
     // The entities of every loaded scene with a row of the kind, into _scratch.
@@ -984,7 +1168,7 @@ public sealed class SceneManager
     }
 
     /// <summary>The scene forgets the destroyed and remembers the authored ones among them.</summary>
-    private void Forget(Scene scene, ReadOnlySpan<Entity> destroyed)
+    private static void Forget(Scene scene, ReadOnlySpan<Entity> destroyed)
     {
         for (int i = 0; i < destroyed.Length; i++)
         {
@@ -996,7 +1180,7 @@ public sealed class SceneManager
             }
 
             SceneOriginType origin = scene.GetOrigin(row);
-            EntityId id = _names.GetId(entity);
+            EntityId id = scene.Names.GetId(entity);
             if (origin == SceneOriginType.Authored || origin == SceneOriginType.Part)
             {
                 scene.Destroyed.Add(id);
@@ -1010,11 +1194,13 @@ public sealed class SceneManager
         }
     }
 
-    private bool IdsAreFree(out string? problem)
+    // Whether no living entity has an id of the build; for a travel, those of the loaded scenes, which go, don't count.
+    private bool IdsAreFree(EntityNames names, bool travelling, out string? problem)
     {
         for (int place = 0; place < _build.Count; place++)
         {
-            if (!_names.Find(_build.Ids[place]).IsNone)
+            Entity holder = names.Find(_build.Ids[place]);
+            if (!holder.IsNone && !(travelling && FindScene(holder) is not null))
             {
                 problem = "an entity with the id " + _build.Ids[place].ToString() + " is loaded already.";
                 return false;
@@ -1025,17 +1211,21 @@ public sealed class SceneManager
         return true;
     }
 
-    private void DoTravel(string path, Tag arrival)
+    // To the scene the job read.
+    private void DoTravel(Tag arrival)
     {
-        SceneFile? file;
-        string? problem;
-        if (!_resources.TryLoad(path, out file, out problem))
+        string path = _reading.Path;
+        SceneFile? file = _reading.File;
+        string? problem = _reading.Problem;
+        _reading.Clear();
+        if (file is null)
         {
             _log.Write(LogLevel.Error, "No travel: " + problem);
             return;
         }
 
         List<Entity> carried = new List<Entity>();
+        HashSet<EntityId> carriedIds = new HashSet<EntityId>();
         for (int i = 0; i < _travellers.Count; i++)
         {
             Entity traveller = _travellers[i];
@@ -1047,16 +1237,31 @@ public sealed class SceneManager
 
         for (int i = 0; i < carried.Count; i++)
         {
+            EntityId id = _names.GetId(carried[i]);
+            if (!id.IsNone)
+            {
+                carriedIds.Add(id);
+            }
+        }
+
+        _build.Begin(path);
+        _build.AddFile(file, SceneOriginType.Authored);
+        _build.LeaveOut(carriedIds);
+        if (!_build.Finish(_names, carried, out problem) || !IdsAreFree(_names, true, out problem))
+        {
+            _log.Write(LogLevel.Error, "No travel: " + path + ": " + problem);
+            return;
+        }
+
+        for (int i = 0; i < carried.Count; i++)
+        {
             Entity entity = carried[i];
             if (_transforms.Has(entity))
             {
                 Entity parent = _transforms.GetParent(entity);
                 if (!parent.IsNone && !carried.Contains(parent))
                 {
-                    Vector3 position = _transforms.GetWorldPosition(entity);
-                    Quaternion rotation = _transforms.GetWorldRotation(entity);
-                    _transforms.SetParent(entity, Entity.None);
-                    _transforms.SetWorld(entity, position, rotation);
+                    MoveToTop(entity);
                 }
             }
 
@@ -1066,22 +1271,18 @@ public sealed class SceneManager
             }
         }
 
-        while (_loadedCount > 0)
-        {
-            Unload(_loaded[_loadedCount - 1]);
-        }
-
-        string loadProblem;
-        Scene? scene = LoadFile(file!, false, out loadProblem);
-        if (scene is null)
-        {
-            _log.Write(LogLevel.Error, "The travel left no scene loaded: " + loadProblem);
-            return;
-        }
-
+        UnloadAll();
+        Scene scene = MakeScene(_names, false);
         for (int i = 0; i < carried.Count; i++)
         {
             scene.Add(carried[i], SceneOriginType.Carried, null);
+        }
+
+        scene.Destroyed.AddRange(_build.LeftOutIds);
+        for (int i = 0; i < _build.LeftOut.Count; i++)
+        {
+            LeftOutEntry entry = _build.LeftOut[i];
+            PlaceAsAuthored(in entry);
         }
 
         if (!arrival.IsNone)
@@ -1090,6 +1291,47 @@ public sealed class SceneManager
         }
 
         AddEvent(SceneEventType.Travelled, scene, arrival);
+        LetGo(file);
+    }
+
+    // A scene's file is read again when it is asked for again, so its text and rows are not kept beside the entities made of them.
+    private void LetGo(SceneFile file)
+    {
+        _build.Begin(string.Empty);
+        _resources.Forget(file.Path, file);
+    }
+
+    // The entity let go of its parent, standing where it stood.
+    private void MoveToTop(Entity entity)
+    {
+        Vector3 position = _transforms.GetWorldPosition(entity);
+        Quaternion rotation = _transforms.GetWorldRotation(entity);
+        _transforms.SetParent(entity, Entity.None);
+        _transforms.SetWorld(entity, position, rotation);
+    }
+
+    // The carried entity put where the file's entry it stands in for would have stood; one under another carried stays there.
+    private void PlaceAsAuthored(in LeftOutEntry entry)
+    {
+        Entity entity = _names.Find(entry.Id);
+        if (!_transforms.Has(entity) || !_transforms.GetParent(entity).IsNone)
+        {
+            return;
+        }
+
+        Transform place = _transforms.GetLocal(entity);
+        place.Position = entry.Place.Position;
+        place.Rotation = entry.Place.Rotation;
+        Entity parent = _names.Find(entry.Parent);
+        if (!_transforms.Has(parent))
+        {
+            _transforms.SetLocal(entity, in place);
+            return;
+        }
+
+        _transforms.SetParent(entity, parent);
+        _transforms.SetLocal(entity, in place);
+        MoveToTop(entity);
     }
 
     // The entity and everything under it, parents before children.
@@ -1190,36 +1432,48 @@ public sealed class SceneManager
             rowWriter.Flush();
             Utf8JsonReader reader = new Utf8JsonReader(rowBuffer.WrittenSpan);
             JsonElement value = JsonElement.ParseValue(ref reader);
-            if (template is not null)
-            {
-                JsonElement under = TemplateRootRow(template, kind.Name, 0);
-                if (under.ValueKind != JsonValueKind.Undefined)
-                {
-                    JsonElement? changed = JsonFiles.Diff(under, value);
-                    if (!changed.HasValue)
-                    {
-                        continue;
-                    }
-
-                    value = changed.Value;
-                }
-            }
-
-            entry.WritePropertyName(kind.Name);
-            value.WriteTo(entry);
+            WriteRow(entry, kind.Name, value, template);
         }
 
-        for (int i = 0; i < scene.Unknown.Count; i++)
+        for (int i = 0; i < scene.Kept.Count; i++)
         {
-            UnknownRow unknown = scene.Unknown[i];
-            if (unknown.Entity == id)
+            KeptRow kept = scene.Kept[i];
+            if (kept.Entity != id)
             {
-                entry.WritePropertyName(unknown.Kind);
-                unknown.Data.WriteTo(entry);
+                continue;
+            }
+
+            // A row given since by code is written already, in place of the one refused.
+            ComponentKind? kind = _kinds.Find(kept.Kind);
+            if (kind is null || !kind.Has(entity))
+            {
+                WriteRow(entry, kept.Kind, kept.Data, template);
             }
         }
 
         entry.WriteEndObject();
+    }
+
+    // A placed copy's row is written as what differs from its template's, and not at all when nothing does.
+    private void WriteRow(Utf8JsonWriter entry, string kind, JsonElement value, EntityTemplate? template)
+    {
+        if (template is not null)
+        {
+            JsonElement under = TemplateRootRow(template, kind, 0);
+            if (under.ValueKind != JsonValueKind.Undefined)
+            {
+                JsonElement? changed = JsonFiles.Diff(under, value);
+                if (!changed.HasValue)
+                {
+                    return;
+                }
+
+                value = changed.Value;
+            }
+        }
+
+        entry.WritePropertyName(kind);
+        value.WriteTo(entry);
     }
 
     // A template root's row of the kind, laid over the row of the template it was placed from; undefined when it has none.

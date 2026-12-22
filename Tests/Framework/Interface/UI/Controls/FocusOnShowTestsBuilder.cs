@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework.Interface.UI.Controls;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;

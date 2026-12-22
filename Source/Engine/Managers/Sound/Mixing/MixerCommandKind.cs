@@ -6,6 +6,7 @@ internal enum MixerCommandKind : byte
     Play,
     SetVoice,
     SetDirection,
+    SetPitch,
     Stop,
     StopAt,
     SetBus,

@@ -18,7 +18,7 @@
             <Rectangle x:Name="Bar" Width="3" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Hidden" />
             <Rectangle x:Name="Slab" Fill="{StaticResource AccentBrush}" Visibility="Hidden" />
             <Rectangle Height="1" Fill="{StaticResource LineBrush}" VerticalAlignment="Bottom" />
-            <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="18" Foreground="{StaticResource HudMutedBrush}" VerticalAlignment="Center"
+            <TextBlock x:Name="Name" Text="{Binding Name, Converter={StaticResource Words}}" FontSize="18" Foreground="{StaticResource HudMutedBrush}" VerticalAlignment="Center"
                        Margin="18,0,0,0" TextWrapping="NoWrap" />
             <ItemsControl x:Name="Keys" ItemsSource="{Binding Keys}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0"
                           Focusable="False">
@@ -73,7 +73,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <StackPanel Margin="22,0,22,30" VerticalAlignment="Top">
-            <TextBlock Style="{StaticResource Label}" Text="{Binding Title}" Margin="0,0,0,6" />
+            <TextBlock Style="{StaticResource Label}" Text="{Binding Title, Converter={StaticResource Words}}" Margin="0,0,0,6" />
             <Rectangle Height="1" Fill="{StaticResource HudFaintBrush}" />
             <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
               <ItemsControl.ItemTemplate>

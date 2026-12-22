@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -443,6 +442,65 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void ReadsTheSceneTravelledToWhileTheOneBeforeGoesOn()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door)
+            .WithWorkers(1);
+        SceneManager scenes = builder.Build();
+        Scene street = scenes.Load("Scenes/Street.slscene");
+        builder.EndFrame(scenes);
+        using GateJob gate = new GateJob();
+        builder.Threads!.Start(gate);
+
+        scenes.Travel("Scenes/Cellar.slscene", Tag.None);
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+        builder.EndFrame(scenes);
+        bool travelling = scenes.IsTravelling;
+        bool stillThere = street.IsLoaded;
+        gate.Open();
+        bool travelled = SpinWait.SpinUntil(
+            () =>
+            {
+                builder.EndFrame(scenes);
+                return !scenes.IsTravelling;
+            },
+            TimeSpan.FromSeconds(20));
+
+        travelling.Should().BeTrue();
+        stillThere.Should().BeTrue();
+        travelled.Should().BeTrue();
+        street.IsLoaded.Should().BeFalse();
+        scenes.Main!.Path.Should().Be("Scenes/Inn.slscene", "the travel asked for last counts");
+        builder.Resources.Lines.Should().NotContain(line => line.Contains("Cellar.slscene", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void KeepsNoSceneFileOnceItsEntitiesAreMade()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door);
+        SceneManager scenes = builder.Build();
+
+        scenes.Load("Scenes/Street.slscene");
+        builder.EndFrame(scenes);
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        bool street = builder.Resources.Resources.Unload("Scenes/Street.slscene");
+        bool inn = builder.Resources.Resources.Unload("Scenes/Inn.slscene");
+        bool door = builder.Resources.Resources.Unload("Door.slentity");
+        street.Should().BeFalse();
+        inn.Should().BeFalse();
+        door.Should().BeTrue("a template is spawned again and again");
+    }
+
+    [Fact]
     public void SavingASceneWritesWhatLoadsTheSameAgain()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
@@ -649,9 +707,316 @@ public class SceneManagerTests
         builder.CountWarnings("Scenes/Inn.slscene: Lamp (00000000000000a3): its target is not loaded").Should().Be(1);
     }
 
+    [Fact]
+    public void ARowItsKindRefusedIsWrittenBackAsItWasRead()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\", \"locked\": true }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+
+        scenes.Save(scene, "Scenes/InnCopy.slscene");
+
+        builder.Swings.Has(builder.Find(0xa2)).Should().BeFalse();
+        SceneFile copy = ReadWritten(builder, "Scenes/InnCopy.slscene");
+        int door = copy.Find(new EntityId(0xa2));
+        copy.GetRow(door, "doorSwing").GetRawText().Should().Be("{\"angle\":\"wide\",\"locked\":true}");
+    }
+
+    [Fact]
+    public void ARefusedRowIsNotActivatedAsItsSceneComesWhilePlaying()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Play();
+
+        scenes.Load("Scenes/Inn.slscene");
+
+        builder.Calls.Should().Equal("doorSwing.Read 2", "target.Read 1", "doorSwing.Activate 1", "target.Activate 1");
+    }
+
+    [Fact]
+    public void ARefusedRowOfAPlacedCopyIsWrittenBackAsWhatDiffersFromItsTemplate()
+    {
+        string street = Street.Replace("{ \"locked\": true }", "{ \"locked\": \"yes\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Door.slentity", Door)
+            .WithFile("Scenes/Street.slscene", street);
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Street.slscene");
+
+        scenes.Save(scene, "Scenes/StreetCopy.slscene");
+
+        SceneFile copy = ReadWritten(builder, "Scenes/StreetCopy.slscene");
+        int door = copy.Find(new EntityId(0xb1));
+        copy.GetRow(door, "doorSwing").GetRawText().Should().Be("{\"locked\":\"yes\"}");
+    }
+
+    [Fact]
+    public void ARefusedRowReadAgainRightIsWrittenOnceAsItIsNow()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        Entity door = builder.Find(0xa2);
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 45, \"locked\": false }");
+
+        scenes.ReadAgain(door, "doorSwing", row.RootElement);
+        scenes.Save(scene, "Scenes/Right.slscene");
+        builder.Swings.Remove(door);
+        scenes.Save(scene, "Scenes/Removed.slscene");
+
+        SceneFile right = ReadWritten(builder, "Scenes/Right.slscene");
+        int at = right.Find(new EntityId(0xa2));
+        right.GetRow(at, "doorSwing").GetProperty("angle").GetSingle().Should().Be(45);
+        SceneFile removed = ReadWritten(builder, "Scenes/Removed.slscene");
+        at = removed.Find(new EntityId(0xa2));
+        removed.GetRow(at, "doorSwing").ValueKind.Should().Be(JsonValueKind.Undefined, "a row taken off on purpose does not come back");
+    }
+
+    [Fact]
+    public void ARowReadAgainWrongIsKeptInPlaceOfTheOneItHad()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        Entity door = builder.Find(0xa2);
+        using (JsonDocument first = JsonDocument.Parse("{ \"angle\": \"wide\" }"))
+        {
+            scenes.ReadAgain(door, "doorSwing", first.RootElement);
+        }
+
+        using (JsonDocument second = JsonDocument.Parse("{ \"angle\": \"narrow\" }"))
+        {
+            scenes.ReadAgain(door, "doorSwing", second.RootElement);
+        }
+
+        scenes.Save(scene, "Scenes/InnCopy.slscene");
+
+        SceneFile copy = ReadWritten(builder, "Scenes/InnCopy.slscene");
+        int at = copy.Find(new EntityId(0xa2));
+        copy.GetRow(at, "doorSwing").GetRawText().Should().Be("{\"angle\":\"narrow\"}");
+    }
+
     private static SceneFile ReadWritten(SceneManagerTestsBuilder builder, string path)
     {
         byte[] bytes = builder.Resources.Resources.ReadBytes(path);
         return SceneFile.Read(bytes, path);
+    }
+
+    [Fact]
+    public void ASceneApartNamesItsOwnEntitiesWhateverTheWorldsAreCalled()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn).WithFile("Scenes/Stage.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene apart = scenes.LoadApart("Scenes/Stage.slscene");
+        bool unknownToTheWorld = builder.Find(0xa2).IsNone;
+
+        Scene inn = scenes.Load("Scenes/Inn.slscene");
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        unknownToTheWorld.Should().BeTrue();
+        inn.IsLoaded.Should().BeFalse();
+        Entity door = scenes.Main!.Find(new EntityId(0xa2));
+        Entity stageDoor = apart.Find(new EntityId(0xa2));
+        door.IsNone.Should().BeFalse();
+        stageDoor.IsNone.Should().BeFalse();
+        stageDoor.Should().NotBe(door);
+        builder.Find(0xa2).Should().Be(door);
+        builder.Targets.GetTarget(apart.Find(new EntityId(0xa3))).Should().Be(stageDoor);
+        builder.Targets.GetTarget(scenes.Main.Find(new EntityId(0xa3))).Should().Be(door);
+    }
+
+    [Fact]
+    public void ASceneApartTakesNoRowThatBelongsToTheWorldAndSaysSoOnce()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        ComponentKind swing = builder.Kinds.Find("doorSwing")!;
+        swing.BelongsToWorld = true;
+
+        Scene apart = scenes.LoadApart("Scenes/Inn.slscene");
+        Entity door = apart.Find(new EntityId(0xa2));
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 5 }");
+        bool readAgain = scenes.ReadAgain(door, "doorSwing", row.RootElement);
+
+        builder.Swings.Count.Should().Be(0);
+        readAgain.Should().BeFalse();
+        builder.CountWarnings("a scene loaded apart takes no doorSwing").Should().Be(1);
+        builder.Targets.Has(apart.Find(new EntityId(0xa3))).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ATravellerTakesThePlaceOfTheEntryWithItsIdAndEverythingUnderIt()
+    {
+        string inn = """
+            {
+              "entities": [
+                { "id": "00000000000000a9", "name": "Lantern", "parent": "00000000000000a4", "doorSwing": { "angle": 1 } },
+                { "id": "00000000000000a4", "name": "Fox", "parent": "00000000000000a1", "transform": { "position": [1, 0, 0] }, "doorSwing": { "angle": 2 } },
+                { "id": "00000000000000a1", "name": "Inn", "transform": { "position": [10, 0, 0] } },
+                { "id": "00000000000000a5", "name": "Dog", "target": { "entity": "00000000000000a4" } }
+              ]
+            }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Inn.slscene", inn)
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity fox = builder.Find(0xa4);
+        builder.Swings.Get(fox).Angle = 45;
+        builder.Entities.Destroy(builder.Find(0xa9));
+        builder.EndFrame(scenes);
+        scenes.SetTraveller(fox, true);
+        scenes.Travel("Scenes/Street.slscene", Tag.None);
+        builder.EndFrame(scenes);
+        Vector3 onTheStreet = builder.Transforms.GetWorldPosition(fox);
+
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        onTheStreet.Should().Be(new Vector3(11, 0, 0), "the street holds no fox, so it stays where it stood");
+        Scene now = scenes.Main!;
+        now.Path.Should().Be("Scenes/Inn.slscene");
+        now.Find(new EntityId(0xa4)).Should().Be(fox);
+        now.Entities.Length.Should().Be(3);
+        builder.Entities.Count.Should().Be(3);
+        builder.Swings.Get(fox).Angle.Should().Be(45);
+        builder.Swings.Count.Should().Be(1);
+        builder.Transforms.GetWorldPosition(fox).Should().Be(new Vector3(11, 0, 0));
+        builder.Transforms.GetParent(fox).IsNone.Should().BeTrue();
+        builder.Targets.GetTarget(now.Find(new EntityId(0xa5))).Should().Be(fox);
+    }
+
+    [Fact]
+    public void ATravelThatCannotBeDoneLeavesTheWorldAsItIs()
+    {
+        string broken = """
+            { "entities": [ { "id": "00000000000000d1" }, { "id": "00000000000000d1" } ] }
+            """;
+        string taken = """
+            { "entities": [ { "id": "00000000000000e1" } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Scenes/Broken.slscene", broken)
+            .WithFile("Scenes/Taken.slscene", taken);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene inn = scenes.Load("Scenes/Inn.slscene");
+        Entity madeByCode = builder.Entities.Create();
+        builder.Names.Set(madeByCode, new EntityId(0xe1), null);
+        Entity lamp = builder.Find(0xa3);
+        scenes.SetTraveller(lamp, true);
+
+        scenes.Travel("Scenes/Broken.slscene", Tag.None);
+        builder.EndFrame(scenes);
+        scenes.Travel("Scenes/Taken.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        scenes.Main.Should().BeSameAs(inn);
+        inn.Entities.Length.Should().Be(4);
+        builder.Transforms.GetParent(lamp).Should().Be(builder.Find(0xa1));
+        builder.CountWarnings("No travel: ").Should().Be(2);
+    }
+
+    [Fact]
+    public void AParentThatDoesNotTravelIsNotLoadedForTheNewScene()
+    {
+        string yard = """
+            { "entities": [ { "id": "00000000000000d1", "parent": "00000000000000a1", "transform": { "position": [1, 0, 0] } } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn).WithFile("Scenes/Yard.slscene", yard);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+
+        scenes.Travel("Scenes/Yard.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        Entity post = builder.Find(0xd1);
+        builder.Transforms.GetParent(post).IsNone.Should().BeTrue();
+        builder.Transforms.GetWorldPosition(post).Should().Be(new Vector3(1, 0, 0));
+        builder.CountWarnings("its parent 00000000000000a1 is not loaded").Should().Be(1);
+    }
+
+    [Fact]
+    public void AKindThatFailsLeavesTheSceneWithoutItsRows()
+    {
+        const string broken = """
+            { "entities": [ { "id": "00000000000000a1", "name": "Lamp", "target": { } }, { "id": "00000000000000a2", "name": "Crate" } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", broken);
+        SceneManager scenes = builder.Build();
+
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        scenes.Unload(scene);
+        builder.EndFrame(scenes);
+        Scene again = scenes.Load("Scenes/Inn.slscene");
+
+        again.Entities.Length.Should().Be(2);
+        builder.Targets.Has(builder.Find(0xa1)).Should().BeFalse();
+        builder.CountWarnings("Scenes/Inn.slscene: reading its target rows failed").Should().Be(2);
+    }
+
+    [Fact]
+    public void ATemplatePlacedInItselfIsLeftOutThereAndTold()
+    {
+        const string nest = """
+            { "entities": [ { "id": "0000000000000001", "name": "Nest" },
+              { "id": "0000000000000002", "parent": "0000000000000001", "template": "Egg.slentity" },
+              { "id": "0000000000000003", "parent": "0000000000000001", "template": "Egg.slentity" } ] }
+            """;
+        const string egg = """
+            { "entities": [ { "id": "0000000000000004", "name": "Egg" },
+              { "id": "0000000000000005", "parent": "0000000000000004", "template": "Nest.slentity" } ] }
+            """;
+        const string yard = """
+            { "entities": [ { "id": "00000000000000a1", "template": "Nest.slentity" } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Nest.slentity", nest).WithFile("Egg.slentity", egg).WithFile("Yard.slscene", yard);
+        SceneManager scenes = builder.Build();
+
+        Scene scene = scenes.Load("Yard.slscene");
+
+        scene.Entities.Length.Should().Be(5);
+        builder.CountWarnings("Nest.slentity > Egg.slentity > Nest.slentity").Should().Be(1);
+    }
+
+    [Fact]
+    public void APlaceIsFiniteAndItsTurnAUnitLong()
+    {
+        const string yard = """
+            { "entities": [
+              { "id": "00000000000000a1", "transform": { "position": [1e60, 0, 0], "rotation": [0, 3, 0, 4] } },
+              { "id": "00000000000000a2", "transform": { "rotation": [0, 0, 0, 0], "scale": 2 } },
+              { "id": "00000000000000a3", "transform": 5 } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Yard.slscene", yard);
+        SceneManager scenes = builder.Build();
+
+        scenes.Load("Yard.slscene");
+
+        Transform first = builder.Transforms.GetLocal(builder.Find(0xa1));
+        first.Position.Should().Be(Vector3.Zero);
+        first.Rotation.Length().Should().BeApproximately(1, 1e-6f);
+        first.Rotation.Y.Should().BeApproximately(0.6f, 1e-6f);
+        Transform second = builder.Transforms.GetLocal(builder.Find(0xa2));
+        second.Rotation.Should().Be(Quaternion.Identity);
+        second.Scale.Should().Be(new Vector3(2, 2, 2));
+        builder.Transforms.GetLocal(builder.Find(0xa3)).Should().Be(Transform.Identity);
+        builder.CountWarnings("Yard.slscene").Should().Be(3);
     }
 }

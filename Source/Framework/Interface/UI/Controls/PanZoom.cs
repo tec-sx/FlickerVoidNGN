@@ -7,12 +7,14 @@ namespace Straylight.Framework.Interface.UI.Controls;
 /// pointer, between <see cref="MinZoom"/> and <see cref="MaxZoom"/>. <see cref="Center"/> is the point of the content at the
 /// middle, kept on the content, and with <see cref="Zoom"/> it binds both ways, so a view model can centre on the player. Both are
 /// held within their limits at each layout, so a centre given before the content is laid out, or with its new size, stays. The
-/// content keeps its own size and is moved by a render transform; clip the decorator to hide what lies outside it.
+/// content keeps its own size, is moved by a render transform and is clipped to the decorator.
 /// </summary>
 public sealed class PanZoom : Noesis.Decorator
 {
     /// <summary>How much one notch of the wheel (120) scales the content.</summary>
     public const float WheelStep = 1.2f;
+
+    private const float LeastZoom = 0.01f;
 
     public static readonly Noesis.DependencyProperty ZoomProperty = Noesis.DependencyProperty.Register(
         nameof(Zoom),
@@ -55,6 +57,7 @@ public sealed class PanZoom : Noesis.Decorator
         MouseLeftButtonUp += HandleReleased;
         MouseWheel += HandleWheel;
         LostMouseCapture += HandleLostCapture;
+        ClipToBounds = true;
     }
 
     /// <summary>A brush under the content that takes the drags where the content has none; transparent by default.</summary>
@@ -122,7 +125,7 @@ public sealed class PanZoom : Noesis.Decorator
     /// <summary>Where a point of the content shows on the decorator, in its units.</summary>
     public Noesis.Point ToView(Noesis.Point content)
     {
-        float zoom = Zoom;
+        float zoom = Hold(Zoom);
         Noesis.Point center = Center;
         float x = (ActualWidth / 2) + ((content.X - center.X) * zoom);
         float y = (ActualHeight / 2) + ((content.Y - center.Y) * zoom);
@@ -132,7 +135,7 @@ public sealed class PanZoom : Noesis.Decorator
     /// <summary>Which point of the content shows at a point of the decorator.</summary>
     public Noesis.Point ToContent(Noesis.Point view)
     {
-        float zoom = Zoom;
+        float zoom = Hold(Zoom);
         Noesis.Point center = Center;
         float x = center.X + ((view.X - (ActualWidth / 2)) / zoom);
         float y = center.Y + ((view.Y - (ActualHeight / 2)) / zoom);
@@ -190,10 +193,35 @@ public sealed class PanZoom : Noesis.Decorator
         panZoom.InvalidateArrange();
     }
 
+    /// <summary>The zoom between the limits, whichever of them is the smaller, and above nothing; one for what is no number.</summary>
+    private float Hold(float zoom)
+    {
+        float first = MinZoom;
+        float second = MaxZoom;
+        float least = float.MaxNumber(float.MinNumber(first, second), LeastZoom);
+        float most = float.MaxNumber(float.MaxNumber(first, second), least);
+        if (!float.IsFinite(zoom))
+        {
+            zoom = 1;
+        }
+
+        return Math.Clamp(zoom, least, most);
+    }
+
+    private static float HoldPoint(float place, float most)
+    {
+        if (!float.IsFinite(place))
+        {
+            return 0;
+        }
+
+        return Math.Clamp(place, 0, most);
+    }
+
     /// <summary>Holds the zoom within its limits and the centre on the content as last measured, and moves the content to match.</summary>
     private void Apply(Noesis.Size size)
     {
-        float zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
+        float zoom = Hold(Zoom);
         if (zoom != Zoom)
         {
             Zoom = zoom;
@@ -207,8 +235,8 @@ public sealed class PanZoom : Noesis.Decorator
             content = child.DesiredSize;
         }
 
-        float x = Math.Clamp(center.X, 0, content.Width);
-        float y = Math.Clamp(center.Y, 0, content.Height);
+        float x = HoldPoint(center.X, content.Width);
+        float y = HoldPoint(center.Y, content.Height);
         if (x != center.X || y != center.Y)
         {
             Center = new Noesis.Point(x, y);
@@ -235,7 +263,7 @@ public sealed class PanZoom : Noesis.Decorator
         }
 
         Noesis.Point to = e.GetPosition(this);
-        float zoom = Zoom;
+        float zoom = Hold(Zoom);
         Noesis.Point center = Center;
         Center = new Noesis.Point(center.X - ((to.X - _dragFrom.X) / zoom), center.Y - ((to.Y - _dragFrom.Y) / zoom));
         _dragFrom = to;
@@ -258,8 +286,8 @@ public sealed class PanZoom : Noesis.Decorator
         Noesis.Point pointer = e.GetPosition(this);
         Noesis.Point held = ToContent(pointer);
         float notches = e.Delta / 120f;
-        float scaled = Zoom * MathF.Pow(WheelStep, notches);
-        float zoom = Math.Clamp(scaled, MinZoom, MaxZoom);
+        float scaled = Hold(Zoom) * MathF.Pow(WheelStep, notches);
+        float zoom = Hold(scaled);
         float x = held.X - ((pointer.X - (ActualWidth / 2)) / zoom);
         float y = held.Y - ((pointer.Y - (ActualHeight / 2)) / zoom);
         Zoom = zoom;

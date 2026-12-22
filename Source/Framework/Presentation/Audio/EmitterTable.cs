@@ -6,13 +6,17 @@ namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
 /// Entities that make a lasting sound, a lantern's hum: the sound by path, whether it plays and how loud. An emitter sounds only
-/// while the game plays and its entity is active, from where its entity is; a stop fades it out. A sound that does not loop plays
-/// once each time it starts: as it is started, as play begins, or as its entity turns active. Pattern: data-oriented table.
+/// while the game plays and its entity is active, from where its entity is; a stop fades it out. A sound that loops holds a voice
+/// only within hearing of the ears, and one that got none is tried again in turn. A sound that does not loop plays once each time it
+/// starts: as it is started, as play begins, or as its entity turns active. Pattern: data-oriented table.
 /// </summary>
 public sealed class EmitterTable
 {
     /// <summary>The seconds an emitter fades out over when play stops or its entity goes.</summary>
     public const float FadeSeconds = 0.1f;
+
+    /// <summary>The emitters looked at a frame, in turn, for one that plays and has no voice.</summary>
+    public const int TriesPerFrame = 64;
 
     private readonly EntityMap _map = new EntityMap(16);
     private readonly AudioManager _audio;
@@ -21,8 +25,10 @@ public sealed class EmitterTable
     private bool[] _playing;
     private float[] _volumes;
     private bool[] _changed;
+    private bool[] _ended;
     private VoiceHandle[] _voices;
     private bool _heard;
+    private int _next;
 
     internal EmitterTable(AudioManager audio, EntityManager entities)
     {
@@ -33,6 +39,7 @@ public sealed class EmitterTable
         _playing = new bool[capacity];
         _volumes = new float[capacity];
         _changed = new bool[capacity];
+        _ended = new bool[capacity];
         _voices = new VoiceHandle[capacity];
     }
 
@@ -73,6 +80,7 @@ public sealed class EmitterTable
         _playing[row] = playing;
         _volumes[row] = 1;
         _changed[row] = false;
+        _ended[row] = false;
         _voices[row] = VoiceHandle.None;
         if (playing && CanSound(entity))
         {
@@ -95,6 +103,7 @@ public sealed class EmitterTable
         _playing[row] = _playing[moved];
         _volumes[row] = _volumes[moved];
         _changed[row] = _changed[moved];
+        _ended[row] = _ended[moved];
         _voices[row] = _voices[moved];
         _sounds[moved] = null!;
         return true;
@@ -118,10 +127,11 @@ public sealed class EmitterTable
         return _sounds[RowOf(entity)];
     }
 
-    /// <summary>Whether it plays while the game does: set by its scene, <see cref="Start"/> and <see cref="Stop"/>.</summary>
+    /// <summary>Whether it plays while the game does: set by its scene, <see cref="Start"/> and <see cref="Stop"/>; no longer once a sound that does not loop has played out.</summary>
     public bool IsPlaying(Entity entity)
     {
-        return _playing[RowOf(entity)];
+        int row = RowOf(entity);
+        return _playing[row] && !_ended[row];
     }
 
     public float GetVolume(Entity entity)
@@ -141,6 +151,7 @@ public sealed class EmitterTable
         int row = RowOf(entity);
         _playing[row] = true;
         _changed[row] = true;
+        _ended[row] = false;
         if (_voices[row].IsNone && CanSound(entity))
         {
             StartVoice(row);
@@ -172,6 +183,33 @@ public sealed class EmitterTable
         }
     }
 
+    /// <summary>Whether it starts as play begins, whatever has played out since.</summary>
+    internal bool PlaysFromStart(Entity entity)
+    {
+        return _playing[RowOf(entity)];
+    }
+
+    /// <summary>Whether a sound that does not loop has played out since it was started.</summary>
+    internal bool HasEnded(Entity entity)
+    {
+        return _ended[RowOf(entity)];
+    }
+
+    internal int CountQuiet()
+    {
+        int quiet = 0;
+        int count = _map.Count;
+        for (int row = 0; row < count && _heard; row++)
+        {
+            if (_playing[row] && !_ended[row] && _voices[row].IsNone)
+            {
+                quiet++;
+            }
+        }
+
+        return quiet;
+    }
+
     internal bool WasChanged(Entity entity)
     {
         return _changed[RowOf(entity)];
@@ -183,7 +221,7 @@ public sealed class EmitterTable
     }
 
     /// <summary>Lays a saved state over the row: whether it plays and how loud, started or stopped as the game is.</summary>
-    internal void Restore(Entity entity, bool playing, float volume)
+    internal void Restore(Entity entity, bool playing, bool ended, float volume)
     {
         int row = RowOf(entity);
         _volumes[row] = volume;
@@ -194,7 +232,8 @@ public sealed class EmitterTable
         }
 
         _playing[row] = playing;
-        if (!playing)
+        _ended[row] = ended;
+        if (!playing || ended)
         {
             StopVoice(row, 0);
         }
@@ -206,7 +245,8 @@ public sealed class EmitterTable
 
     /// <summary>
     /// Follows the game: as play begins the emitters that play start, as it stops they fade out; an emitter's entity turned active
-    /// starts it, turned inactive fades it out.
+    /// starts it, turned inactive fades it out; and some of those that play and have no voice, as the ears were too far or none was
+    /// free, are tried again.
     /// </summary>
     internal void Update(bool heard)
     {
@@ -216,6 +256,7 @@ public sealed class EmitterTable
             int count = _map.Count;
             for (int row = 0; row < count; row++)
             {
+                _ended[row] &= !heard;
                 if (!heard)
                 {
                     StopVoice(row, FadeSeconds);
@@ -243,8 +284,14 @@ public sealed class EmitterTable
             }
             else if (_playing[row] && _voices[row].IsNone && _heard)
             {
+                _ended[row] = false;
                 StartVoice(row);
             }
+        }
+
+        if (_heard)
+        {
+            StartQuiet();
         }
     }
 
@@ -255,9 +302,51 @@ public sealed class EmitterTable
         if (row >= 0 && _voices[row] == voice)
         {
             _voices[row] = VoiceHandle.None;
+            End(row);
         }
     }
 
+    /// <summary>The voice of an emitter was taken from it; one that loops is given another in turn.</summary>
+    internal void LoseVoice(Entity entity, VoiceHandle voice, bool loops)
+    {
+        int row = _map.GetRow(entity);
+        if (row >= 0 && _voices[row] == voice)
+        {
+            _voices[row] = VoiceHandle.None;
+            if (!loops)
+            {
+                End(row);
+            }
+        }
+    }
+
+    private void End(int row)
+    {
+        _ended[row] = true;
+        _changed[row] = true;
+    }
+
+    private void StartQuiet()
+    {
+        int count = _map.Count;
+        int tries = Math.Min(count, TriesPerFrame);
+        for (int i = 0; i < tries; i++)
+        {
+            if (_next >= count)
+            {
+                _next = 0;
+            }
+
+            int row = _next;
+            _next++;
+            if (_playing[row] && !_ended[row] && _voices[row].IsNone && _entities.IsActive(_map.GetEntity(row)))
+            {
+                StartVoice(row);
+            }
+        }
+    }
+
+    // A sound that does not loop and could not be heard as it started is over.
     private void StartVoice(int row)
     {
         SoundDefinition? sound = _audio.Library.FindSound(_sounds[row]);
@@ -268,6 +357,10 @@ public sealed class EmitterTable
 
         Entity entity = _map.GetEntity(row);
         _voices[row] = _audio.PlayEmitter(sound, entity, _volumes[row]);
+        if (_voices[row].IsNone && !sound.Loops)
+        {
+            End(row);
+        }
     }
 
     private bool CanSound(Entity entity)
@@ -305,6 +398,7 @@ public sealed class EmitterTable
         Array.Resize(ref _playing, size);
         Array.Resize(ref _volumes, size);
         Array.Resize(ref _changed, size);
+        Array.Resize(ref _ended, size);
         Array.Resize(ref _voices, size);
     }
 }

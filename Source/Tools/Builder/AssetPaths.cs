@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder;
+namespace Straylight.Tools.Builder;
 
 /// <summary>Converts between full paths and the forward-slash paths under a folder that the build cache and reports use.</summary>
 public static class AssetPaths

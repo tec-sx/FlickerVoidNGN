@@ -1,9 +1,6 @@
 using System;
-
 using Silk.NET.Vulkan;
-
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Managers.Graphics.Vulkan;
@@ -160,7 +157,8 @@ internal sealed unsafe class VulkanBindlessTables : IDisposable
     private DescriptorSetLayout CreateEmptyLayout()
     {
         DescriptorSetLayoutCreateInfo info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo };
-        VulkanResult.Check(_vk.CreateDescriptorSetLayout(_device, &info, null, out DescriptorSetLayout layout));
+        DescriptorSetLayout layout;
+        VulkanResult.Check(_vk.CreateDescriptorSetLayout(_device, &info, null, out layout));
         return layout;
     }
 
@@ -190,7 +188,8 @@ internal sealed unsafe class VulkanBindlessTables : IDisposable
             BindingCount = 1,
             PBindings = &binding,
         };
-        VulkanResult.Check(_vk.CreateDescriptorSetLayout(_device, &info, null, out DescriptorSetLayout layout));
+        DescriptorSetLayout layout;
+        VulkanResult.Check(_vk.CreateDescriptorSetLayout(_device, &info, null, out layout));
         return layout;
     }
 
@@ -216,7 +215,8 @@ internal sealed unsafe class VulkanBindlessTables : IDisposable
             PoolSizeCount = sizeCount,
             PPoolSizes = sizes,
         };
-        VulkanResult.Check(_vk.CreateDescriptorPool(_device, &info, null, out DescriptorPool pool));
+        DescriptorPool pool;
+        VulkanResult.Check(_vk.CreateDescriptorPool(_device, &info, null, out pool));
         return pool;
     }
 
@@ -249,7 +249,8 @@ internal sealed unsafe class VulkanBindlessTables : IDisposable
                 PushConstantRangeCount = 1,
                 PPushConstantRanges = &pushConstants,
             };
-            VulkanResult.Check(_vk.CreatePipelineLayout(_device, &info, null, out PipelineLayout layout));
+            PipelineLayout layout;
+            VulkanResult.Check(_vk.CreatePipelineLayout(_device, &info, null, out layout));
             return layout;
         }
     }

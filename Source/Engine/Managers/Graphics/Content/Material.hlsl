@@ -1,4 +1,4 @@
-// The material buffer's parameters, as Scene.slshader declares them and MaterialLayout packs them, and the master's shading model: the geometry pass reads a
+// A material's parameters in the one buffer all share (FrameData.Materials), as Scene.slshader declares them and MaterialLayout packs them, and the master's shading model: the geometry pass reads a
 // surface's texture, tint, relief and cutoff, the lighting pass and the probes' rays its shading controls, and shadows its
 // cutoff.
 
@@ -37,32 +37,35 @@ struct Material
     float4 ModelValues;
 };
 
-// The material's parameters, packed tightly in declared order by MaterialLayout; neighbouring pixels and rays may read different
-// materials, so the index is marked as varying.
-Material LoadMaterial(uint index)
+// A material is named by its place in the buffer, counted in these bytes, so sixteen bits hold it in the G-buffer (MaterialTable.cs).
+static const uint MaterialUnit = 32;
+
+// The material's parameters, packed tightly in declared order by MaterialLayout.
+Material LoadMaterial(FrameData frame, uint place)
 {
-    ByteAddressBuffer buffer = Buffers[NonUniformResourceIndex(index)];
+    ByteAddressBuffer buffer = Buffers[frame.Materials];
+    uint at = place * MaterialUnit;
     Material material;
-    material.Tint = buffer.Load<float3>(0);
-    material.RampSoftness = buffer.Load<float>(12);
-    material.Wrap = buffer.Load<float>(16);
-    material.ShadowTint = buffer.Load<float3>(20);
-    material.RimColor = buffer.Load<float3>(32);
-    material.RimStrength = buffer.Load<float>(44);
-    material.RimPower = buffer.Load<float>(48);
-    material.Specular = buffer.Load<float>(52);
-    material.Glossiness = buffer.Load<float>(56);
-    material.Emissive = buffer.Load<float3>(60);
-    material.EmissiveIntensity = buffer.Load<float>(72);
-    material.Texture = buffer.Load<uint>(76);
-    material.Relief = buffer.Load<uint>(80);
-    material.TextureScale = buffer.Load<float>(84);
-    material.ReliefDepth = buffer.Load<float>(88);
-    material.Cutoff = buffer.Load<float>(92);
-    material.Palette = buffer.Load<uint>(96);
-    material.PaletteRow = buffer.Load<float>(104);
-    material.ShadingModel = buffer.Load<uint>(108);
-    material.ModelValues = buffer.Load<float4>(112);
+    material.Tint = buffer.Load<float3>(at);
+    material.RampSoftness = buffer.Load<float>(at + 12);
+    material.Wrap = buffer.Load<float>(at + 16);
+    material.ShadowTint = buffer.Load<float3>(at + 20);
+    material.RimColor = buffer.Load<float3>(at + 32);
+    material.RimStrength = buffer.Load<float>(at + 44);
+    material.RimPower = buffer.Load<float>(at + 48);
+    material.Specular = buffer.Load<float>(at + 52);
+    material.Glossiness = buffer.Load<float>(at + 56);
+    material.Emissive = buffer.Load<float3>(at + 60);
+    material.EmissiveIntensity = buffer.Load<float>(at + 72);
+    material.Texture = buffer.Load<uint>(at + 76);
+    material.Relief = buffer.Load<uint>(at + 80);
+    material.TextureScale = buffer.Load<float>(at + 84);
+    material.ReliefDepth = buffer.Load<float>(at + 88);
+    material.Cutoff = buffer.Load<float>(at + 92);
+    material.Palette = buffer.Load<uint>(at + 96);
+    material.PaletteRow = buffer.Load<float>(at + 104);
+    material.ShadingModel = buffer.Load<uint>(at + 108);
+    material.ModelValues = buffer.Load<float4>(at + 112);
     return material;
 }
 

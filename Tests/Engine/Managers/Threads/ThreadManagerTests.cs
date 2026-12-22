@@ -1,4 +1,3 @@
-using Straylight.Engine.Managers.Threads;
 
 namespace Straylight.Engine.Managers.Threads.Tests;
 
@@ -124,13 +123,14 @@ public sealed class ThreadManagerTests : IDisposable
         CountingJob job = new CountingJob(1000);
         threads.For(ref job, 1000, 10);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int run = 0; run < 100; run++)
+        long allocated = Allocations.Least(() =>
         {
-            threads.For(ref job, 1000, 10);
-        }
+            for (int run = 0; run < 100; run++)
+            {
+                threads.For(ref job, 1000, 10);
+            }
+        });
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.Should().Be(0);
     }
 

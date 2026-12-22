@@ -1,11 +1,14 @@
-using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Saves;
 
 namespace Straylight.Framework.Presentation.Graphics.Tests;
 
@@ -51,6 +54,23 @@ public sealed class RenderManagerTests : IDisposable
         uint[] pixels = _builder.ReadPixels(target);
         int middle = (RenderManagerTestsBuilder.Size / 2 * Wider) + (Wider / 2);
         pixels[middle].Should().NotBe(pixels[0], "the floor is drawn across the wider picture");
+    }
+
+    [Fact]
+    public void ASaveKeepsASmallPictureOfTheMainView()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+        _builder.Run(1);
+
+        game.Saves.Write("Save1", SaveKindType.Manual);
+        _builder.Run(1);
+
+        SmallPicture picture = PictureSection.Find(game.Saves, "Save1")!;
+        picture.Width.Should().Be(PictureSection.Height, "the view is square");
+        int middle = ((PictureSection.Height / 2 * picture.Width) + (picture.Width / 2)) * 3;
+        picture.Pixels.AsSpan(middle, 3).ToArray().Should().NotEqual(picture.Pixels.AsSpan(0, 3).ToArray(), "the floor covers the middle and not the corner");
+        PictureSection.Find(game.Saves, "Save2").Should().BeNull();
     }
 
     [Fact]
@@ -187,6 +207,25 @@ public sealed class RenderManagerTests : IDisposable
         _builder.Run(1);
     }
 
+    [Fact]
+    public void AFrameWhosePassThrewIsEndedAndTheNextOneDraws()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+        CountingPass pass = new CountingPass();
+        game.Graphics!.AddOverlay(pass);
+        game.Graphics.MainView.Renderer.Profiling = true;
+        _builder.Run(2);
+        pass.Throws = true;
+
+        Action failed = () => _builder.Run(1);
+        failed.Should().Throw<NotSupportedException>();
+        pass.Throws = false;
+        _builder.Run(3);
+
+        pass.Executed.Should().Be(5);
+    }
+
     private void AddFloor(Game game)
     {
         Entity floor = _builder.AddEntity(Vector3.Zero);
@@ -201,6 +240,7 @@ public sealed class RenderManagerTests : IDisposable
     private sealed class CountingPass : IRenderPass
     {
         public int Executed;
+        public bool Throws;
 
         public string Name
         {
@@ -216,6 +256,16 @@ public sealed class RenderManagerTests : IDisposable
 
         public void Execute(RenderContext context)
         {
+            if (Throws)
+            {
+                // In the middle of its drawing, with its timer open.
+                ColorTarget[] colors = new ColorTarget[] { new ColorTarget(context.ColorTarget, LoadAction.Load, Vector4.Zero) };
+                context.Commands.Barrier(context.ColorTarget, ResourceState.RenderTarget);
+                context.Commands.BeginTimer("Half");
+                context.Commands.BeginRendering(colors);
+                throw new NotSupportedException("The pass fails.");
+            }
+
             Executed++;
         }
 

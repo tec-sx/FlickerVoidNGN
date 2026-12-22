@@ -41,7 +41,7 @@ public readonly struct MoodLayerHandle : IEquatable<MoodLayerHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is MoodLayerHandle other && Equals(other);
+        return obj is MoodLayerHandle && Equals((MoodLayerHandle)obj);
     }
 
     public override int GetHashCode()

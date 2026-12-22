@@ -1,8 +1,8 @@
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 public sealed class TextureCacheTests : IDisposable
 {
@@ -33,7 +33,7 @@ public sealed class TextureCacheTests : IDisposable
 
         cache.Compress(red, 4, 4, PixelFormat.Bc7UNormSrgb);
         cache.Compress(blue, 4, 4, PixelFormat.Bc7UNormSrgb);
-        cache.Compress(red, 4, 4, PixelFormat.Bc7UNorm);
+        cache.Compress(red, 4, 4, PixelFormat.Bc4UNorm);
 
         cache.Hits.Should().Be(0);
         _builder.CountEntries().Should().Be(3);

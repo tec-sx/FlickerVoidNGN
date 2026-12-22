@@ -32,5 +32,8 @@
     <Using Include="AwesomeAssertions" />
     <Using Include="NSubstitute" />
     <Using Include="Xunit" />
+    <!-- What a stretch of code allocates, measured in one way by every test that asks. -->
+    <Compile Include="$(MSBuildThisFileDirectory)Tests/Allocations.cs" Link="Allocations.cs" />
+    <Using Include="Straylight.Tests" />
   </ItemGroup>
 </Project>

@@ -1,13 +1,12 @@
 using System;
 using System.Buffers.Binary;
 using System.Globalization;
-using System.IO;
 using System.Text;
 
 namespace Straylight.Engine.Managers.Graphics.Pipelines;
 
 /// <summary>
-/// The file a driver's compiled pipelines are kept in between runs: where it lies, its name, made of the GPU's vendor, its model and
+/// The file a driver's compiled pipelines are kept in between runs: its name, made of the GPU's vendor, its model and
 /// the driver's cache id, so another GPU or a new driver starts a file of its own, and the check that a file's bytes begin as this
 /// driver's cache does.
 /// </summary>
@@ -23,19 +22,6 @@ internal static class PipelineCacheFile
     public const long MaxBytes = 64L << 20;
 
     private const uint HeaderVersionOne = 1;
-
-    /// <summary>The folder of the caches: <c>Straylight/Cache/Pipelines</c> in the user's local application data.</summary>
-    public static string GetUserFolder()
-    {
-        string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (data.Length == 0)
-        {
-            data = Path.GetTempPath();
-        }
-
-        string full = Path.GetFullPath(data);
-        return Path.Combine(full, "Straylight", "Cache", "Pipelines");
-    }
 
     /// <summary>The file's name for a GPU and its driver, such as <c>10DE-2D04-0123456789ABCDEF0123456789ABCDEF.cache</c>.</summary>
     public static string GetName(uint vendor, uint device, ReadOnlySpan<byte> id)

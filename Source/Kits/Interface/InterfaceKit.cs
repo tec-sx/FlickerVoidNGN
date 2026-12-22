@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Straylight.Framework;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Menus;
@@ -44,6 +45,8 @@ public sealed class InterfaceKit : GameModule
     private readonly bool _showTitle;
     private readonly string _version;
     private readonly List<MenuNode> _pages = new List<MenuNode>();
+    private readonly List<KeyHint> _hints = new List<KeyHint>();
+    private int _hintsVersion = -1;
     private Game? _game;
     private InterfaceSystem? _system;
     private MenuShell? _hub;
@@ -53,7 +56,6 @@ public sealed class InterfaceKit : GameModule
     private SavesContent? _save;
     private TitleAction? _continue;
     private FlowContent? _pauseFlow;
-    private readonly SaveInfo[] _newest = new SaveInfo[1];
     private readonly BindingLayout _bindingLayout = new BindingLayout();
     private SettingsParts? _settings;
     private MenuNode? _gamePage;
@@ -216,6 +218,26 @@ public sealed class InterfaceKit : GameModule
 
         game.Tags.Declare(MenuContext);
         game.Tags.Declare(PauseReason);
+        DeclareLabels(game.Texts);
+    }
+
+    /// <summary>The fixed labels the views name by their keys.</summary>
+    private static void DeclareLabels(TextManager texts)
+    {
+        texts.Declare(in InterfaceTexts.Yes);
+        texts.Declare(in InterfaceTexts.No);
+        texts.Declare(in InterfaceTexts.Now);
+        texts.Declare(in InterfaceTexts.Time);
+        texts.Declare(in InterfaceTexts.Tracked);
+        texts.Declare(in InterfaceTexts.Played);
+        texts.Declare(in SaveTexts.Played);
+        texts.Declare(in SaveTexts.Delete);
+        texts.Declare(in SettingTexts.Setting);
+        texts.Declare(in SettingTexts.Cost);
+        texts.Declare(in SettingTexts.Needs);
+        texts.Declare(in SettingTexts.Without);
+        texts.Declare(in SettingTexts.On);
+        texts.Declare(in SettingTexts.Off);
     }
 
     public override void Start(Game game)
@@ -231,22 +253,15 @@ public sealed class InterfaceKit : GameModule
         ui.Views.AddSource(assembly, folder);
         ui.Views.SetTheme("Themes/GameTheme.xaml");
         SetActions(game, ui.Menus.Actions);
-        _hud = new HudShell(ui.Hud.Notes);
-        string hubKey = string.Empty;
-        if (game.Input is not null)
-        {
-            hubKey = game.Input.Hints.Get(_hubAction);
-        }
-
-        _hud.HubHint.Show(hubKey, game.Texts.Get(in InterfaceTexts.Hub));
+        KeyHint hubHint = new KeyHint(InterfaceTexts.Hub, _hubAction);
+        AddHint(hubHint);
+        _hud = new HudShell(ui.Hud.Notes, hubHint);
         _hudView = ui.Views.Load("Hud/HudView.xaml", _hud);
         ui.Layers.Add(_hudView, LayerStack.HudOrder);
-        TextManager texts = game.Texts;
         TitleAction[] actions = new TitleAction[2];
-        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.Resume), texts.Get(in InterfaceTexts.ResumeLine), new UICommand(CloseHub));
-        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
-        FlowLabels labels = MakeFlowLabels(texts);
-        _flow = new FlowContent(game, actions, labels, false, _version);
+        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(CloseHub));
+        actions[1] = new TitleAction("02", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
+        _flow = new FlowContent(game, actions, false, _version);
         _gamePage = new MenuNode(InterfaceTexts.GamePage, _flow, Array.Empty<MenuNode>());
         _pages.Add(_gamePage);
         _load = new SavesContent(game, this, false);
@@ -350,6 +365,28 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
+    /// <summary>Keeps the hint's keys as the player's bindings, device and language name them, from the next frame on.</summary>
+    public void AddHint(KeyHint hint)
+    {
+        _hints.Add(hint);
+        _hintsVersion = -1;
+    }
+
+    internal void UpdateHints(KeyHints hints)
+    {
+        int version = hints.Version;
+        if (version == _hintsVersion)
+        {
+            return;
+        }
+
+        _hintsVersion = version;
+        for (int i = 0; i < _hints.Count; i++)
+        {
+            _hints[i].Read(hints);
+        }
+    }
+
     public override void Unload(Game game)
     {
         if (_system is not null)
@@ -377,8 +414,7 @@ public sealed class InterfaceKit : GameModule
 
         if (_continue is not null)
         {
-            int saves = _game.Saves.List(_newest);
-            _continue.TakeCommand.IsEnabled = saves > 0;
+            _continue.TakeCommand.IsEnabled = _game.Saves.List().Length > 0;
         }
 
         _title.Menu.Go(_title.Menu.Root.Children[0]);
@@ -485,11 +521,9 @@ public sealed class InterfaceKit : GameModule
 
     private MenuShell MakeHub(Game game, UIManager ui)
     {
-        TextManager texts = game.Texts;
         MenuNode[] pages = _pages.ToArray();
         MenuNode root = new MenuNode(InterfaceTexts.HubRoot, null, pages);
-        AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
-        MenuShell shell = MenuShell.Create(ui, root, texts.Get(in InterfaceTexts.Paused), answers);
+        MenuShell shell = MenuShell.Create(ui, root, InterfaceTexts.Paused);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         AddHints(game, shell);
@@ -498,21 +532,18 @@ public sealed class InterfaceKit : GameModule
 
     private MenuShell MakeTitle(Game game, UIManager ui)
     {
-        TextManager texts = game.Texts;
         TitleAction[] actions = new TitleAction[3];
-        _continue = new TitleAction("01", texts.Get(in InterfaceTexts.Continue), texts.Get(in InterfaceTexts.ContinueLine), new UICommand(Continue));
+        _continue = new TitleAction("01", InterfaceTexts.Continue, InterfaceTexts.ContinueLine, new UICommand(Continue));
         actions[0] = _continue;
-        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.NewGame), texts.Get(in InterfaceTexts.NewGameLine), new UICommand(StartGame));
-        actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(Quit));
-        FlowLabels labels = MakeFlowLabels(texts);
-        FlowContent flow = new FlowContent(game, actions, labels, true, _version);
+        actions[1] = new TitleAction("02", InterfaceTexts.NewGame, InterfaceTexts.NewGameLine, new UICommand(StartGame));
+        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(Quit));
+        FlowContent flow = new FlowContent(game, actions, true, _version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();
         pages[2] = MakeSavesPage(false);
         MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, pages);
-        AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
-        MenuShell shell = MenuShell.Create(ui, root, string.Empty, answers);
+        MenuShell shell = MenuShell.Create(ui, root, LocalizedText.Empty);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         shell.Menu.CanClose = false;
@@ -523,20 +554,17 @@ public sealed class InterfaceKit : GameModule
 
     private MenuShell MakePause(Game game, UIManager ui)
     {
-        TextManager texts = game.Texts;
         TitleAction[] actions = new TitleAction[3];
-        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.Resume), texts.Get(in InterfaceTexts.ResumeLine), new UICommand(ClosePause));
-        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.MainMenu), texts.Get(in InterfaceTexts.MainMenuLine), new UICommand(AskMainMenu));
-        actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
-        FlowLabels labels = MakeFlowLabels(texts);
-        _pauseFlow = new FlowContent(game, actions, labels, false, _version);
+        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(ClosePause));
+        actions[1] = new TitleAction("02", InterfaceTexts.MainMenu, InterfaceTexts.MainMenuLine, new UICommand(AskMainMenu));
+        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
+        _pauseFlow = new FlowContent(game, actions, false, _version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, _pauseFlow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();
         pages[2] = MakeSavesPage(true);
         MenuNode root = new MenuNode(InterfaceTexts.PauseRoot, null, pages);
-        AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
-        MenuShell shell = MenuShell.Create(ui, root, texts.Get(in InterfaceTexts.Paused), answers);
+        MenuShell shell = MenuShell.Create(ui, root, InterfaceTexts.Paused);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         AddHints(game, shell);
@@ -563,44 +591,22 @@ public sealed class InterfaceKit : GameModule
         return new MenuNode(SaveTexts.SavesPage, null, sections);
     }
 
-    private static FlowLabels MakeFlowLabels(TextManager texts)
+    private void AddHints(Game game, MenuShell shell)
     {
-        return new FlowLabels(texts.Get(in InterfaceTexts.Now), texts.Get(in InterfaceTexts.Time), texts.Get(in InterfaceTexts.Tracked),
-            texts.Get(in InterfaceTexts.Played));
-    }
-
-    private static void AddHints(Game game, MenuShell shell)
-    {
-        if (game.Input is null)
+        Tag[] sections = new Tag[SectionActions.Length];
+        for (int i = 0; i < sections.Length; i++)
         {
-            return;
+            sections[i] = game.Tags.Get(SectionActions[i]);
         }
 
-        string back = game.Input.Hints.Get(game.Tags.Get(BackAction));
-        string accept = game.Input.Hints.Get(game.Tags.Get(AcceptAction));
-        string next = game.Input.Hints.Get(game.Tags.Get(NextPageAction));
-        shell.AddHint(accept, game.Texts.Get(in InterfaceTexts.Choose));
-        string[] sections = new string[SectionActions.Length];
-        int bound = 0;
-        for (int i = 0; i < SectionActions.Length; i++)
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Choose, game.Tags.Get(AcceptAction)));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Section, sections));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Pages, game.Tags.Get(NextPageAction)));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Back, game.Tags.Get(BackAction)));
+        for (int i = 0; i < shell.Hints.Count; i++)
         {
-            Tag section = game.Tags.Get(SectionActions[i]);
-            string key = game.Input.Hints.Get(section);
-            if (key.Length > 0)
-            {
-                sections[bound] = key;
-                bound++;
-            }
+            AddHint(shell.Hints[i]);
         }
-
-        if (bound > 0)
-        {
-            Array.Resize(ref sections, bound);
-            shell.AddHint(sections, game.Texts.Get(in InterfaceTexts.Section));
-        }
-
-        shell.AddHint(next, game.Texts.Get(in InterfaceTexts.Pages));
-        shell.AddHint(back, game.Texts.Get(in InterfaceTexts.Back));
     }
 
     private void CloseHub()
@@ -671,10 +677,10 @@ public sealed class InterfaceKit : GameModule
             return;
         }
 
-        int saves = _game.Saves.List(_newest);
-        if (saves > 0)
+        SaveInfo[] saves = _game.Saves.List();
+        if (saves.Length > 0)
         {
-            LoadSave(_newest[0].Slot);
+            LoadSave(saves[0].Slot);
         }
     }
 

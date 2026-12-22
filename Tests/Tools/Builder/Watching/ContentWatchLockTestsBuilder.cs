@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Watching;
+using Straylight.Tools.Builder.Watching;
 
-namespace FlickerVoid.Tools.Builder.Tests.Watching;
+namespace Straylight.Tools.Builder.Tests.Watching;
 
 /// <summary>Takes watch locks on a manifest in a temporary folder.</summary>
 internal sealed class ContentWatchLockTestsBuilder : IDisposable

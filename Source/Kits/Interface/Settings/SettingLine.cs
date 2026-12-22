@@ -23,15 +23,14 @@ public sealed class SettingLine : Model
     private readonly string _needsNotValue;
     private bool _enabled = true;
 
-    public SettingLine(SettingRow row, TextManager texts, int cost, LocalizedText costLine, LocalizedText needs, LocalizedText without)
-        : this(row, texts, cost, costLine, needs, without, null, null, string.Empty)
+    public SettingLine(SettingRow row, int cost, LocalizedText costLine, LocalizedText needs, LocalizedText without)
+        : this(row, cost, costLine, needs, without, null, null, string.Empty)
     {
     }
 
     /// <summary>A row that is off unless <paramref name="needsOn"/> is on and <paramref name="needsNot"/> is not <paramref name="needsNotValue"/>.</summary>
     public SettingLine(
         SettingRow row,
-        TextManager texts,
         int cost,
         LocalizedText costLine,
         LocalizedText needs,
@@ -50,11 +49,9 @@ public sealed class SettingLine : Model
             CostPips[i] = i < cost;
         }
 
-        CostLine = Read(texts, in costLine);
-        Needs = Read(texts, in needs);
-        Without = Read(texts, in without);
-        On = texts.Get(in SettingTexts.On);
-        Off = texts.Get(in SettingTexts.Off);
+        CostLine = costLine;
+        Needs = needs;
+        Without = without;
         row.PropertyChanged += OnRowChanged;
         _enabled = ReadEnabled();
     }
@@ -121,17 +118,13 @@ public sealed class SettingLine : Model
         }
     }
 
-    public string On { get; }
-
-    public string Off { get; }
-
     public bool[] CostPips { get; }
 
-    public string CostLine { get; }
+    public LocalizedText CostLine { get; }
 
-    public string Needs { get; }
+    public LocalizedText Needs { get; }
 
-    public string Without { get; }
+    public LocalizedText Without { get; }
 
     public bool IsEnabled
     {
@@ -259,15 +252,5 @@ public sealed class SettingLine : Model
     private void OnRowChanged(object? sender, PropertyChangedEventArgs changed)
     {
         Notify(AllChanged);
-    }
-
-    private static string Read(TextManager texts, in LocalizedText text)
-    {
-        if (text.IsEmpty)
-        {
-            return string.Empty;
-        }
-
-        return texts.Get(in text);
     }
 }

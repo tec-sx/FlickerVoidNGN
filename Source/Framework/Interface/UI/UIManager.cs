@@ -9,6 +9,7 @@ using Straylight.Engine.Services.Time;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Interface.UI.Drawing;
 using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Layers;
@@ -54,6 +55,8 @@ public sealed class UIManager : IDisposable
     private readonly RenderManager? _render;
     private readonly UIPass? _pass;
     private readonly LogCategory _log;
+    private readonly TextManager _texts;
+    private string _culture;
     private bool _toldOver;
     private bool _toldCaptures;
     private bool _disposed;
@@ -81,6 +84,11 @@ public sealed class UIManager : IDisposable
         _input = input;
         _log = log;
         NoesisHost.Start(log);
+        if (graphics is not null)
+        {
+            NoesisHost.Window = graphics.Window;
+        }
+
         ConfigVariable? size = configuration.FindVariable(SizeVariable);
         if (size is null)
         {
@@ -89,6 +97,9 @@ public sealed class UIManager : IDisposable
         }
 
         _size = size;
+        _texts = texts;
+        _culture = texts.Culture;
+        WordsConverter.Texts = texts;
         Views = new ViewLibrary();
         _screen = new UIScreen(actions.Pointer.ScreenWidth, actions.Pointer.ScreenHeight);
         Layers = new LayerStack(_screen.Root);
@@ -166,24 +177,26 @@ public sealed class UIManager : IDisposable
         UpdateScale();
         _screen.ReadDevices(_input);
 
+        pointer.InterfaceShape = NoesisHost.Cursor;
+
         // Told as they change, so another interface over the game (a debug page) can tell the actions its own.
         bool over = _screen.IsPointerOver;
         if (over != _toldOver)
         {
-            pointer.IsOverInterface = over;
+            pointer.TellOver(over);
             _toldOver = over;
         }
 
         bool captures = _screen.CapturesKeyboard;
         if (captures != _toldCaptures)
         {
-            _actions.KeyboardCaptured = captures;
+            _actions.CaptureKeyboard(captures);
             _toldCaptures = captures;
         }
     }
 
     /// <summary>
-    /// Remakes the views whose files were saved, lets the top menu read its actions, lets the notes' time go by, places the markers
+    /// Remakes the views whose files were saved, lets the views read their texts again after the language changed, lets the top menu read its actions, lets the notes' time go by, places the markers
     /// where the camera sees their things this frame, then moves the views' time on: bindings, layout, animations; last the stages
     /// are shown or hidden where their stage views now stand. The seconds are real ones: menus, notes and stages run on while the
     /// game is paused.
@@ -193,6 +206,13 @@ public sealed class UIManager : IDisposable
         long start = TimeManager.GetTimestamp();
         Statistics.Reloaded = ViewSources.ReloadSaved();
         Layers.RemoveDisposed();
+        if (!ReferenceEquals(_texts.Culture, _culture))
+        {
+            _culture = _texts.Culture;
+            Views.Rebind();
+            Menus.FocusAgain();
+        }
+
         UpdateScale();
         float scale = _screen.Scale;
         Menus.Update(seconds);
@@ -210,7 +230,10 @@ public sealed class UIManager : IDisposable
         {
             Statistics.Redrawn = _pass.Redrawn;
             Statistics.Drawn = _pass.Drawn;
+            Statistics.DrawMilliseconds = _pass.DrawMilliseconds;
         }
+
+        Statistics.Errors = NoesisHost.Errors;
 
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
@@ -286,6 +309,7 @@ public sealed class UIManager : IDisposable
         Hud.Dispose();
         _screen.Dispose();
         Views.RemoveSources();
+        WordsConverter.Texts = null;
     }
 
     private void UpdateScale()

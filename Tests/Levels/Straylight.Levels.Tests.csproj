@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What holds for every level at once, tested over a game with every extension and kit. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Gameplay/Volant/Straylight.Extensions.Gameplay.Volant.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
+    <ProjectReference Include="../../Source/Kits/Dialogue/Straylight.Kits.Dialogue.csproj" />
+    <ProjectReference Include="../../Source/Kits/Interaction/Straylight.Kits.Interaction.csproj" />
+    <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
+    <ProjectReference Include="../../Source/Kits/Inventory/Straylight.Kits.Inventory.csproj" />
+    <ProjectReference Include="../../Source/Kits/Map/Straylight.Kits.Map.csproj" />
+    <ProjectReference Include="../../Source/Kits/Story/Straylight.Kits.Story.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Framework/Root/Sweeps/Sweep.cs" Link="Sweeps/Sweep.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepCase.cs" Link="Sweeps/SweepCase.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepResult.cs" Link="Sweeps/SweepResult.cs" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content and the extensions' into Content beside the tests. -->
+  <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

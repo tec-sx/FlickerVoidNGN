@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
@@ -14,6 +15,8 @@ internal sealed class FollowKind : ComponentKind
 {
     public const string Key = "follow";
 
+    private static readonly string[] LookNames = new string[] { "none", "target", "withTarget" };
+
     private readonly FollowTable _follows;
     private readonly EntityNames _names;
 
@@ -22,7 +25,10 @@ internal sealed class FollowKind : ComponentKind
     {
         SetEntity("target");
         SetDefaults("{ \"target\": \"\", \"offset\": [0, 0, 0], \"inTargetSpace\": false, \"settle\": 0, \"maxLag\": 0, \"look\": \"none\", \"lookOffset\": [0, 0, 0], \"turnSettle\": 0 }");
-        SetChoices("look", new string[] { "none", "target", "withTarget" });
+        SetChoices("look", LookNames);
+        SetMinimum("settle", 0);
+        SetMinimum("maxLag", 0);
+        SetMinimum("turnSettle", 0);
         _follows = follows;
         _names = names;
     }
@@ -31,41 +37,23 @@ internal sealed class FollowKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its follow is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             bool missing;
-            Entity target = DirectionReading.ReadEntity(row, "target"u8, context, i, Key, out missing);
+            Entity target = fields.Reference("target"u8, out missing);
             if (missing)
             {
                 continue;
             }
 
             FollowDescription description = FollowDescription.Of(target);
-            description.Offset = DirectionReading.ReadVector(row, "offset"u8, description.Offset);
-            description.InTargetSpace = DirectionReading.ReadSwitch(row, "inTargetSpace"u8, false);
-            description.Settle = DirectionReading.ReadNumber(row, "settle"u8, 0, 0, float.MaxValue);
-            description.MaxLag = DirectionReading.ReadNumber(row, "maxLag"u8, 0, 0, float.MaxValue);
-            description.LookOffset = DirectionReading.ReadVector(row, "lookOffset"u8, description.LookOffset);
-            description.TurnSettle = DirectionReading.ReadNumber(row, "turnSettle"u8, 0, 0, float.MaxValue);
-            string look = DirectionReading.ReadText(row, "look"u8, "none");
-            if (string.Equals(look, "target", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = FollowLookType.AtTarget;
-            }
-            else if (string.Equals(look, "withTarget", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = FollowLookType.WithTarget;
-            }
-            else if (!string.Equals(look, "none", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Problem(i, "its follow looks " + look + ", not none, target or withTarget, so it keeps its turn.");
-            }
-
+            description.Offset = fields.Vector("offset"u8, description.Offset);
+            description.InTargetSpace = fields.Switch("inTargetSpace"u8, false);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.MaxLag = fields.Number("maxLag"u8, 0);
+            description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.Look = (FollowLookType)fields.Word("look"u8, LookNames, (int)FollowLookType.None);
             _follows.Add(entities[i], in description);
         }
     }
@@ -77,7 +65,7 @@ internal sealed class FollowKind : ComponentKind
         DirectionReading.WriteEntity(writer, "target", description.Target, _names);
         if (description.Offset != default)
         {
-            DirectionReading.WriteVector(writer, "offset", description.Offset);
+            FieldWriter.Vector(writer, "offset"u8, description.Offset);
         }
 
         if (description.InTargetSpace)
@@ -106,7 +94,7 @@ internal sealed class FollowKind : ComponentKind
 
         if (description.LookOffset != default)
         {
-            DirectionReading.WriteVector(writer, "lookOffset", description.LookOffset);
+            FieldWriter.Vector(writer, "lookOffset"u8, description.LookOffset);
         }
 
         if (description.TurnSettle != 0)

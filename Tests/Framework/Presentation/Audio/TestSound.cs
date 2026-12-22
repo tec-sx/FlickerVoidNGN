@@ -1,4 +1,3 @@
-using System;
 using Straylight.Engine;
 using Straylight.Engine.Managers.Sound;
 

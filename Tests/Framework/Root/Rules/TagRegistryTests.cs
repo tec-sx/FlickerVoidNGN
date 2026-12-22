@@ -1,3 +1,4 @@
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Rules;
@@ -154,5 +155,38 @@ public class TagRegistryTests
                 tags.IsA(tag, ancestor).Should().Be(expected, tagName + " under " + ancestorName);
             }
         }
+    }
+
+    [Fact]
+    public void ATagsFileWithSomethingElseInItsListIsNamed()
+    {
+        using TestResources resources = new TestResources();
+        resources.Files.Add("Tags.sltags", "{ \"tags\": [ \"Kind.Door\", 5 ] }");
+        TagRegistry tags = new TagRegistry(resources.Resources);
+
+        Action load = () => tags.Load("Tags.sltags");
+
+        load.Should().Throw<ResourceException>().WithMessage("Tags.sltags*tags has an item that is not a text*");
+    }
+
+    [Fact]
+    public void TagsDeclaredAfterTheTreeIsLaidOutAreFoundUnderTheirAncestors()
+    {
+        TagRegistry tags = new TagRegistry();
+        Tag kind = tags.Declare("Kind");
+        tags.Seal();
+        tags.IsA(kind, kind);
+        tags.Declare("Kind.Door");
+        long allocated = Allocations.Least(() =>
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                tags.Declare("Kind.Door");
+            }
+        });
+        Tag late = tags.Declare("Kind.Late");
+
+        tags.IsA(late, kind).Should().BeTrue();
+        allocated.Should().BeLessThan(200);
     }
 }

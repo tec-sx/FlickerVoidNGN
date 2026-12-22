@@ -29,6 +29,7 @@
         <Grid Height="328" ClipToBounds="True" Background="{StaticResource WellBrush}">
           <ContentControl Style="{StaticResource LineIcon}" Width="40" Height="40" Content="{StaticResource Line.Image}"
                           Foreground="{StaticResource HudFaintBrush}" />
+          <Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
         <StackPanel Margin="22,16,22,18">
           <Grid>
@@ -39,7 +40,7 @@
           <TextBlock Style="{StaticResource Muted}" Text="{Binding Line}" TextTrimming="CharacterEllipsis" />
           <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,14,0,8" />
           <Grid Height="22">
-            <HeaderedContentControl Style="{StaticResource SaveFact}" Header="{Binding PlayedLabel}" Content="{Binding Played}"
+            <HeaderedContentControl Style="{StaticResource SaveFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Saves.Played}" Content="{Binding Played}"
                                     Visibility="{Binding IsEmpty, Converter={StaticResource Visible}, ConverterParameter=Not}" />
           </Grid>
         </StackPanel>
@@ -72,8 +73,8 @@
                         Command="{Binding NextPageCommand}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-          <Button Style="{StaticResource Quiet}" Content="{Binding DeleteLabel}" Command="{Binding DeleteChosenCommand}" />
-          <Button Style="{StaticResource Primary}" Content="{Binding ActionLabel}" Width="220" Command="{Binding TakeChosenCommand}" />
+          <Button Style="{StaticResource Quiet}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Saves.Delete}" Command="{Binding DeleteChosenCommand}" />
+          <Button Style="{StaticResource Primary}" Content="{Binding ActionLabel, Converter={StaticResource Words}}" Width="220" Command="{Binding TakeChosenCommand}" />
         </StackPanel>
       </Grid>
     </StackPanel>

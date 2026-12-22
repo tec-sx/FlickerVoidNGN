@@ -46,13 +46,13 @@ public sealed class LocalSolutionTests : IDisposable
     {
         _builder
             .WithSolution("Source/Launcher/Hollow.Launcher.csproj")
-            .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", """<Import Project="$(FlickerVoidEngine)Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />""")
-            .WithEngineProject("Source/Tools/Builder/FlickerVoid.Tools.Builder.targets", """<ProjectReference Include="$(MSBuildThisFileDirectory)FlickerVoid.Tools.Builder.csproj" />""")
-            .WithEngineProject("Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj");
+            .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", """<Import Project="$(FlickerVoidEngine)Source/Tools/Builder/Straylight.Tools.Builder.targets" />""")
+            .WithEngineProject("Source/Tools/Builder/Straylight.Tools.Builder.targets", """<ProjectReference Include="$(MSBuildThisFileDirectory)Straylight.Tools.Builder.csproj" />""")
+            .WithEngineProject("Source/Tools/Builder/Straylight.Tools.Builder.csproj");
 
         string local = _builder.Write();
 
-        _builder.EngineProjects(local).Should().Equal("../Engine/Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj");
+        _builder.EngineProjects(local).Should().Equal("../Engine/Source/Tools/Builder/Straylight.Tools.Builder.csproj");
     }
 
     [Fact]

@@ -1,4 +1,3 @@
-using System;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Presentation.Audio.Tests;
 
@@ -12,6 +11,20 @@ internal sealed class TimeStretchTestsBuilder : IDisposable
     public SoundClip Sine(double hertz, double seconds)
     {
         return _sound.Sine(hertz, seconds);
+    }
+
+    /// <summary>A sine for the left ear and a steady level for the right one.</summary>
+    public SoundClip SineAndLevel(double hertz, float level, double seconds)
+    {
+        int frames = (int)(seconds * AudioFormat.SampleRate);
+        float[] samples = new float[frames * 2];
+        for (int frame = 0; frame < frames; frame++)
+        {
+            samples[frame * 2] = (float)(0.5 * Math.Sin(2 * Math.PI * hertz * frame / AudioFormat.SampleRate));
+            samples[(frame * 2) + 1] = level;
+        }
+
+        return _sound.Sound.CreateClip(samples, 2, AudioFormat.SampleRate);
     }
 
     public SoundClip Stretch(SoundClip clip, double ratio)

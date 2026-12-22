@@ -1,12 +1,12 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Caching;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Caching;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Materials;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
 /// Compiles <c>Name.slshader</c> assets: each listed entry point of <c>Name.hlsl</c> becomes <c>Name.EntryPoint.spv</c>.

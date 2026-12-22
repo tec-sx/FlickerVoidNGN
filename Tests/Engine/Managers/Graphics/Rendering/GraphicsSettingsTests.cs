@@ -1,8 +1,5 @@
-using System;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Configuration;
 
@@ -30,7 +27,8 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         names.Should().Equal(
             "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.Upscaling", "r.ViewportUpscaling",
-            "r.RayReconstruction", "r.DepthFades", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync", "r.DebugView");
+            "r.RayReconstruction", "r.DepthFades", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
+            "r.MaxFps", "r.DebugView");
         _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(settings.RayTracing);
         settings.DebugView.Saved.Should().BeFalse("a debug view is for the session it was turned on in");
         settings.VSync.Saved.Should().BeTrue();

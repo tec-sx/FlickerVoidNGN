@@ -1,4 +1,3 @@
-using System;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
@@ -8,6 +7,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Kits.Interaction;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory.Tests;
 

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Rules;
@@ -13,7 +13,9 @@ public sealed class RandomStreams
 {
     private readonly TagRegistry _tags;
     private readonly Dictionary<Tag, int> _slotOf = new Dictionary<Tag, int>();
-    private SeededRandom[] _streams = new SeededRandom[8];
+
+    /// <summary>Each stream in an array of its own, so a reference held to one is good while others are added.</summary>
+    private SeededRandom[][] _streams = new SeededRandom[8][];
     private Tag[] _streamTags = new Tag[8];
     private int _count;
     private ulong _seed;
@@ -35,7 +37,8 @@ public sealed class RandomStreams
     /// <summary>The stream, started on first use; roll from the reference so the stream moves on.</summary>
     public ref SeededRandom Get(Tag stream)
     {
-        if (!_slotOf.TryGetValue(stream, out int slot))
+        int slot;
+        if (!_slotOf.TryGetValue(stream, out slot))
         {
             if (_count == _streams.Length)
             {
@@ -47,10 +50,10 @@ public sealed class RandomStreams
             _count++;
             _slotOf.Add(stream, slot);
             _streamTags[slot] = stream;
-            _streams[slot] = new SeededRandom(SeedOf(stream));
+            _streams[slot] = new SeededRandom[] { new SeededRandom(SeedOf(stream)) };
         }
 
-        return ref _streams[slot];
+        return ref _streams[slot][0];
     }
 
     /// <summary>A new game's seed: every stream starts again from it.</summary>
@@ -59,7 +62,7 @@ public sealed class RandomStreams
         _seed = seed;
         for (int i = 0; i < _count; i++)
         {
-            _streams[i] = new SeededRandom(SeedOf(_streamTags[i]));
+            _streams[i][0] = new SeededRandom(SeedOf(_streamTags[i]));
         }
     }
 
@@ -78,7 +81,7 @@ public sealed class RandomStreams
 
     internal ulong GetState(int slot)
     {
-        return _streams[slot].State;
+        return _streams[slot][0].State;
     }
 
     // FNV-1a over the name's characters, mixed with the game's seed.

@@ -4,13 +4,13 @@ using Straylight.Engine.Managers.Graphics.Textures;
 
 using StbImageSharp;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Reads an image as a mask: every channel as 16 bits (an 8-bit image widened), kept linear in half floats, one level. A grey
-/// image (with or without alpha) fills only red; the rest are 0 but alpha.
+/// image holds red alone, a quarter of the memory, which a shader reads with green and blue 0 and alpha 1.
 /// </summary>
 internal static class MaskDecoder
 {
@@ -32,25 +32,27 @@ internal static class MaskDecoder
 
         try
         {
-            int count = width * height * Channels;
-            Half[] halves = new Half[count];
-            bool grey = components <= GreyChannels;
-            for (int texel = 0; texel < count; texel += Channels)
+            int kept = Channels;
+            PixelFormat format = PixelFormat.Rgba16Float;
+            if (components <= GreyChannels)
             {
-                for (int channel = 0; channel < Channels; channel++)
-                {
-                    float value = texels[texel + channel] / (float)ushort.MaxValue;
-                    if (grey && channel is 1 or 2)
-                    {
-                        value = 0;
-                    }
+                kept = 1;
+                format = PixelFormat.R16Float;
+            }
 
-                    halves[texel + channel] = (Half)value;
+            int count = width * height;
+            Half[] halves = new Half[count * kept];
+            for (int texel = 0; texel < count; texel++)
+            {
+                for (int channel = 0; channel < kept; channel++)
+                {
+                    float value = texels[(texel * Channels) + channel] / (float)ushort.MaxValue;
+                    halves[(texel * kept) + channel] = (Half)value;
                 }
             }
 
             byte[] data = MemoryMarshal.AsBytes(halves.AsSpan()).ToArray();
-            return new DdsImage(width, height, PixelFormat.Rgba16Float, 1, data);
+            return new DdsImage(width, height, format, 1, data);
         }
         finally
         {

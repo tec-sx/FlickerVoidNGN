@@ -18,4 +18,22 @@
   <ItemGroup>
     <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
   </ItemGroup>
+  <!-- A level uses only the levels below it (CLAUDE.md, Levels). -->
+  <PropertyGroup>
+    <LevelsAbove>Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Extensions.'))">Kits|Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Framework'))">Extensions|Kits|Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Engine'))">Framework|Extensions|Kits|Editor</LevelsAbove>
+    <!-- An extension's branch is the highest Framework branch it uses (Docs/Extensions.md, Rules), as the Framework's own branches use only those below. -->
+    <BranchesAbove Condition="$(MSBuildProjectName.Contains('.Gameplay.'))">Presentation|Interface</BranchesAbove>
+    <BranchesAbove Condition="$(MSBuildProjectName.Contains('.Presentation.'))">Interface</BranchesAbove>
+    <LevelsAbove Condition="'$(BranchesAbove)' != ''">$(LevelsAbove)|(Framework|Extensions)\.($(BranchesAbove))</LevelsAbove>
+  </PropertyGroup>
+  <!-- Before the references of the references are added: the game object brings the whole Framework to every extension. -->
+  <Target Name="CheckLevels" BeforeTargets="IncludeTransitiveProjectReferences">
+    <ItemGroup>
+      <LevelTooHigh Include="@(ProjectReference->'%(Filename)')" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ProjectReference.Filename)', '^Straylight\.($(LevelsAbove))(\.|$)'))" />
+    </ItemGroup>
+    <Error Condition="'@(LevelTooHigh)' != ''" Text="$(MSBuildProjectName) references @(LevelTooHigh, ', '), of a level or branch above its own; each uses only those below it (CLAUDE.md, Levels; Docs/Extensions.md, Rules)." />
+  </Target>
 </Project>

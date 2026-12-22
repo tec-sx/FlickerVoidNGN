@@ -8,11 +8,14 @@ using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
+using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Hud;
+using Straylight.Kits.Interface.Menus;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
+using Straylight.Kits.Map.Markers;
 using Straylight.Kits.Story;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
@@ -38,11 +41,12 @@ public sealed class CourtyardHud : GameSystem
     private readonly Maps? _maps;
     private readonly Conversations? _conversations;
     private readonly Kits.Story.Quests? _quests;
-    private readonly string[] _choiceKeys = new string[ChoiceNode.MaxOptions];
+    private readonly Tag[] _choose = new Tag[ChoiceNode.MaxOptions];
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
     private bool _compassShown;
     private bool _talking;
-    private bool _questsRead;
+    private InteractableDefinition? _pointed;
+    private string _pointedKind = string.Empty;
 
     public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps, Conversations? conversations,
         Kits.Story.Quests? quests)
@@ -60,17 +64,22 @@ public sealed class CourtyardHud : GameSystem
             game.UI.Views.AddSource(typeof(CourtyardHud).Assembly, null);
         }
 
-        Compass = new CompassModel(game.Texts);
-        Waypoint = new WaypointPanel(game.Texts.Get(in CourtyardTexts.Tracked));
+        CourtyardTexts.Declare(game.Texts);
+        Compass = new CompassModel();
+        Waypoint = new WaypointPanel();
         Actions = new ActionsModel();
-        Conversation = new ConversationPanel();
-        SetHints(game);
+        Conversation = MakeConversation(game, kit);
+        for (int i = 0; i < _choose.Length; i++)
+        {
+            _choose[i] = game.Tags.Declare(DialogueKit.ChooseActions[i]);
+        }
+
         kit.AddTemplates("Views/CourtyardTemplates.xaml");
         kit.SetHudPart(HudPartType.TopRight, Waypoint);
         kit.SetHudPart(HudPartType.Bottom, Actions);
         if (inventories is not null)
         {
-            Items = new ItemsContent(game, inventories, interactions);
+            Items = new ItemsContent(game, inventories);
             ItemsNode = kit.AddHubPage(ItemsPage, Items);
             kit.HubKeyPage = ItemsNode;
         }
@@ -129,28 +138,24 @@ public sealed class CourtyardHud : GameSystem
         UpdateQuest();
     }
 
-    private void SetHints(Game game)
+    private static ConversationPanel MakeConversation(Game game, InterfaceKit kit)
     {
-        for (int i = 0; i < _choiceKeys.Length; i++)
+        KeyHint goOn = new KeyHint(CourtyardTexts.Continue, game.Tags.Declare(DialogueKit.AcceptAction));
+        KeyHint leave = new KeyHint(CourtyardTexts.Leave, game.Tags.Declare(DialogueKit.BackAction));
+        kit.AddHint(goOn);
+        kit.AddHint(leave);
+        return new ConversationPanel(goOn, leave);
+    }
+
+    /// <summary>The key of the action, as the player's device and bindings name it now; empty in a game without input.</summary>
+    private string GetKey(Tag action)
+    {
+        if (_game.Input is null)
         {
-            _choiceKeys[i] = string.Empty;
+            return string.Empty;
         }
 
-        if (game.Input is null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < _choiceKeys.Length; i++)
-        {
-            Tag choose = game.Tags.Declare(DialogueKit.ChooseActions[i]);
-            _choiceKeys[i] = game.Input.Hints.Get(choose);
-        }
-
-        Tag accept = game.Tags.Declare(DialogueKit.AcceptAction);
-        Tag back = game.Tags.Declare(DialogueKit.BackAction);
-        Conversation.ContinueHint.Show(game.Input.Hints.Get(accept), game.Texts.Get(in CourtyardTexts.Continue));
-        Conversation.LeaveHint.Show(game.Input.Hints.Get(back), game.Texts.Get(in CourtyardTexts.Leave));
+        return _game.Input.Hints.Get(action);
     }
 
     private void UpdateTalk()
@@ -201,19 +206,20 @@ public sealed class CourtyardHud : GameSystem
             }
 
             ref readonly ChoiceView choice = ref choices[i];
+            string key = GetKey(_choose[i]);
             string reason = string.Empty;
             if (!choice.IsAvailable && !choice.Reason.IsEmpty)
             {
                 reason = _game.Texts.Get(in choice.Reason);
             }
 
-            slot.Show(_choiceKeys[i], _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
+            slot.Show(key, _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
         }
 
         Conversation.SetHasChoices(choices.Length > 0);
     }
 
-    /// <summary>The tracked quest's next step, read again at the start and as facts change.</summary>
+    /// <summary>The tracked quest's next step.</summary>
     private void UpdateQuest()
     {
         if (_quests is null)
@@ -221,17 +227,6 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        if (_interactions is not null)
-        {
-            _quests.Player = _interactions.FindPlayer();
-        }
-
-        if (_questsRead && _game.Facts.Changes.Length == 0)
-        {
-            return;
-        }
-
-        _questsRead = true;
         QuestDefinition? quest = _quests.Tracked;
         if (quest is null)
         {
@@ -293,7 +288,7 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        Entity player = _interactions.FindPlayer();
+        Entity player = _game.Player;
         Entity focus = _interactions.GetFocus(player);
         Entity thing = _interactions.FindInteractable(focus);
         int at;
@@ -304,16 +299,14 @@ public sealed class CourtyardHud : GameSystem
         }
 
         InteractableDefinition definition = _interactions.Interactables.Table.Rows[at].Definition;
-        string kind = string.Empty;
-        if (!definition.Kind.IsNone)
+        if (definition != _pointed)
         {
-            string name = _game.Tags.GetName(definition.Kind);
-            int dot = name.LastIndexOf('.');
-            kind = name.Substring(dot + 1).ToUpperInvariant();
+            _pointed = definition;
+            _pointedKind = GetKindName(definition.Kind);
         }
 
         PromptModel prompt = Actions.Prompt;
-        prompt.Show(_game.Texts.Get(in definition.Name), kind);
+        prompt.Show(_game.Texts.Get(in definition.Name), _pointedKind);
         ReadOnlySpan<OfferView> offers = _interactions.GetOffers(player);
         for (int i = 0; i < prompt.Offers.Count; i++)
         {
@@ -325,12 +318,7 @@ public sealed class CourtyardHud : GameSystem
             }
 
             ref readonly OfferView offer = ref offers[i];
-            string key = string.Empty;
-            if (_game.Input is not null)
-            {
-                key = _game.Input.Hints.Get(offer.Input);
-            }
-
+            string key = GetKey(offer.Input);
             string reason = string.Empty;
             if (!offer.CanDo)
             {
@@ -343,15 +331,23 @@ public sealed class CourtyardHud : GameSystem
         Actions.SetPointing(true);
     }
 
-    private void UpdateWays()
+    /// <summary>The last name of the kind's tag in capitals: <c>BELL</c> for <c>Thing.Bell</c>.</summary>
+    private string GetKindName(Tag kind)
     {
-        Entity navigator = Entity.None;
-        if (_maps is not null)
+        if (kind.IsNone)
         {
-            navigator = _maps.Navigator;
+            return string.Empty;
         }
 
-        if (navigator.IsNone || !_game.Entities.IsAlive(navigator))
+        string name = _game.Tags.GetName(kind);
+        int dot = name.LastIndexOf('.');
+        return name.Substring(dot + 1).ToUpperInvariant();
+    }
+
+    private void UpdateWays()
+    {
+        Entity player = _game.Player;
+        if (_maps is null || player.IsNone)
         {
             Span<CompassMark> none = Span<CompassMark>.Empty;
             Compass.Update(false, 0, none);
@@ -361,12 +357,12 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        Vector3 place = _game.Transforms.GetWorldPosition(navigator);
-        Quaternion rotation = _game.Transforms.GetWorldRotation(navigator);
+        Vector3 place = _game.Transforms.GetWorldPosition(player);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(player);
         Vector3 facing = Vector3.Transform(Vector3.UnitZ, rotation);
         float heading = Maps.GetBearing(facing);
         Span<CompassMark> marks = _marks;
-        int count = _maps!.GetCompass(marks, facing);
+        int count = _maps.GetCompass(marks, facing);
         ReadOnlySpan<CompassMark> read = marks.Slice(0, count);
         Compass.Update(true, heading, read);
         ShowCompass(true);

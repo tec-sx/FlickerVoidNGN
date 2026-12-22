@@ -2,19 +2,16 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
-
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Game;
-
 using EditorCamera = Straylight.Editor.Core.Cameras.EditorCamera;
 
 namespace Straylight.Editor.Materials;

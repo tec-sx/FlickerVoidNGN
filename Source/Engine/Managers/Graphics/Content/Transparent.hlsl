@@ -60,14 +60,14 @@ float4 SeeThrough(FrameData frame, VertexOutput input, float3 normal, float bend
 float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Target0
 {
     FrameData frame = LoadFrame(Scene.Frame);
-    Draw draw = LoadDraw(frame, Scene.Draw);
+    Draw draw = LoadDraw(frame, input.Draw);
     if (IsCut(frame, draw, input.WorldPosition))
     {
         discard;
     }
 
-    Material material = LoadMaterial(draw.Material);
-    Surface surface = SurfaceAt(input, draw, material);
+    Material material = LoadMaterial(frame, draw.Material);
+    Surface surface = SurfaceAt(frame, input, draw, material);
     float3 normal = normalize(surface.Normal);
     if (!front)
     {

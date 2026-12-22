@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Logic;
@@ -30,6 +30,7 @@ public sealed class AnimatorTable
     private SavedAnimation?[] _restores;
     private int[] _failed;
     private bool[] _offScreen;
+    private bool[] _undrawn;
     private int[] _lods;
     private bool[] _realTime;
 
@@ -45,6 +46,7 @@ public sealed class AnimatorTable
         _restores = new SavedAnimation?[capacity];
         _failed = new int[capacity];
         _offScreen = new bool[capacity];
+        _undrawn = new bool[capacity];
         _lods = new int[capacity];
         _realTime = new bool[capacity];
     }
@@ -98,6 +100,7 @@ public sealed class AnimatorTable
         _restores[row] = null;
         _failed[row] = -1;
         _offScreen[row] = false;
+        _undrawn[row] = false;
         _lods[row] = 0;
         _realTime[row] = false;
     }
@@ -121,6 +124,7 @@ public sealed class AnimatorTable
             _restores[row] = _restores[moved];
             _failed[row] = _failed[moved];
             _offScreen[row] = _offScreen[moved];
+            _undrawn[row] = _undrawn[moved];
             _lods[row] = _lods[moved];
             _realTime[row] = _realTime[moved];
         }
@@ -431,6 +435,20 @@ public sealed class AnimatorTable
         return !_offScreen[RowOf(entity)];
     }
 
+    /// <summary>
+    /// Whether anything drew it last frame, a view, a shadow or the rays; one nothing drew plays on but is posed only now and then.
+    /// True until told.
+    /// </summary>
+    public void SetDrawn(Entity entity, bool drawn)
+    {
+        _undrawn[RowOf(entity)] = !drawn;
+    }
+
+    public bool IsDrawn(Entity entity)
+    {
+        return !_undrawn[RowOf(entity)];
+    }
+
     /// <summary>Whether its skins need their scales (<see cref="GetScales"/>): its rig, its body, a clip it played or its machines scale a joint.</summary>
     public bool IsScaled(Entity entity)
     {
@@ -572,6 +590,13 @@ public sealed class AnimatorTable
         _failed[row] = failedVersion;
     }
 
+    /// <summary>Whether the entity has an animator whose actor is still to be made, rather than one its files could not make.</summary>
+    internal bool AwaitsActor(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        return row >= 0 && _actors[row] is null && _failed[row] < 0;
+    }
+
     internal int GetFailedAt(int row)
     {
         return _failed[row];
@@ -603,6 +628,11 @@ public sealed class AnimatorTable
     internal bool IsOnScreenAt(int row)
     {
         return !_offScreen[row];
+    }
+
+    internal bool IsDrawnAt(int row)
+    {
+        return !_undrawn[row];
     }
 
     internal int GetLodAt(int row)
@@ -654,6 +684,7 @@ public sealed class AnimatorTable
         Array.Resize(ref _restores, size);
         Array.Resize(ref _failed, size);
         Array.Resize(ref _offScreen, size);
+        Array.Resize(ref _undrawn, size);
         Array.Resize(ref _lods, size);
         Array.Resize(ref _realTime, size);
     }

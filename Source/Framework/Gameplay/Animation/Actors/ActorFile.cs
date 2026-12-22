@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Actors;
 
@@ -100,6 +99,7 @@ public sealed class ActorFile : IAnimationData
     {
         Format = reader.ReadInt(data, FormatProperty, Format);
         Extends = reader.ReadString(data, "extends", Extends);
+        reader.Skip(data, "prototype");
         Skeleton = reader.ReadString(data, "skeleton", Skeleton);
         Setup = reader.ReadString(data, "setup", Setup);
         Motions = reader.ReadStringList(data, "motions", Motions);

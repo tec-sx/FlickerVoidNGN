@@ -56,7 +56,7 @@
       <Rectangle Grid.Column="2" Width="50" Fill="{StaticResource AccentBrush}"
                  Visibility="{Binding CanClose, Converter={StaticResource Visible}, ConverterParameter=Not}" />
     </Grid>
-    <TextBlock Grid.Row="0" Style="{StaticResource Title}" Text="{Binding BarLabel}" Margin="48,24,0,0" HorizontalAlignment="Left"
+    <TextBlock Grid.Row="0" Style="{StaticResource Title}" Text="{Binding BarLabel, Converter={StaticResource Words}}" Margin="48,24,0,0" HorizontalAlignment="Left"
                Visibility="{Binding BarLabel, Converter={StaticResource Visible}}" />
 
     <Grid Grid.Row="2" Margin="48,0">
@@ -74,6 +74,6 @@
   </Grid>
   <!-- While the content shown takes every key, as the key bindings do while they listen, a click is heard as a key and acts on nothing. -->
   <Rectangle Fill="Transparent" Visibility="{Binding TakesKeys, Converter={StaticResource Visible}}" />
-  <ContentControl Content="{Binding Question}" Tag="{Binding Texts}" ContentTemplate="{StaticResource Question}" Focusable="False"
+  <ContentControl Content="{Binding Question}" ContentTemplate="{StaticResource Question}" Focusable="False"
                   Visibility="{Binding Question, Converter={StaticResource Visible}}" />
 </Grid>

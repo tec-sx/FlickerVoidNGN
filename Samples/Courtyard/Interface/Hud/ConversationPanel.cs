@@ -24,8 +24,10 @@ public sealed class ConversationPanel : Model
     private bool _waits;
     private bool _hasChoices;
 
-    public ConversationPanel()
+    public ConversationPanel(KeyHint continueHint, KeyHint leaveHint)
     {
+        ContinueHint = continueHint;
+        LeaveHint = leaveHint;
         for (int i = 0; i < 3; i++)
         {
             _choices.Add(new ChoiceSlot());
@@ -81,9 +83,9 @@ public sealed class ConversationPanel : Model
         }
     }
 
-    public KeyHint ContinueHint { get; } = new KeyHint();
+    public KeyHint ContinueHint { get; }
 
-    public KeyHint LeaveHint { get; } = new KeyHint();
+    public KeyHint LeaveHint { get; }
 
     internal void ShowLine(string speaker, string line, bool waits)
     {

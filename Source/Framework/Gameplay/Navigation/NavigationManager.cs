@@ -1,11 +1,14 @@
 using System;
-using System.Text.Json;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Ground;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation;
@@ -65,9 +68,11 @@ public sealed class NavigationManager
         _statistics.Tiles = Paths.TileCount;
         _statistics.Polygons = Paths.PolygonCount;
         _statistics.TilesBuilt = Paths.BuiltLastUpdate;
+        _statistics.TilesWaiting = Paths.WaitingTiles;
         _statistics.BuildMilliseconds = Paths.BuildMilliseconds;
         _statistics.Paths = Paths.Searches;
         _statistics.PathMilliseconds = Paths.SearchMilliseconds;
+        _statistics.PathsWaiting = Movers.Waiting;
         _statistics.Movers = Movers.Count;
         _statistics.Moving = Movers.Moving;
         _statistics.Perceivers = Perception.PerceiverCount;
@@ -83,17 +88,17 @@ public sealed class NavigationManager
         Proximity.RemoveDestroyed(destroyed);
     }
 
-    private BehaviourTask ReadMoveTo(JsonElement data)
+    private BehaviourTask ReadMoveTo(FieldReader fields)
     {
-        return MoveToTask.Read(this, _tags, data);
+        return MoveToTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadFace(JsonElement data)
+    private BehaviourTask ReadFace(FieldReader fields)
     {
-        return FaceTask.Read(this, _tags, data);
+        return FaceTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadStop(JsonElement data)
+    private BehaviourTask ReadStop(FieldReader fields)
     {
         return new StopTask(this);
     }

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Texts;
@@ -77,7 +76,7 @@ public sealed class InputNamesTests
 
         keys.Should().OnlyHaveUniqueItems();
         keys.Should().Contain("Key.Escape").And.Contain("Mouse.Left").And.Contain("Pad.North").And.Contain("Pad.Stick.Right");
-        keys.Count.Should().Be(119 + 5 + 2 + 15 + 6 + 2);
+        keys.Count.Should().Be(119 + 5 + 2 + 15 + 6 + 2 + 12 + 11, "the last two for what PlayStation and Nintendo print otherwise");
     }
 
     private static string Shown(InputBinding binding)

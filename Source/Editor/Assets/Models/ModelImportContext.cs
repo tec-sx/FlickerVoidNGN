@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 

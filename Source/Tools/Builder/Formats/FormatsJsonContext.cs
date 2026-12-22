@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 using Straylight.Engine.Managers.Graphics.Materials;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>Source-generated JSON for the content files the builder reads and writes, with the same rules as the game's files.</summary>
 [JsonSourceGenerationOptions(

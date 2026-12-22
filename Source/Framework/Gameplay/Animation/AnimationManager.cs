@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
@@ -9,8 +8,8 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -18,14 +17,16 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tasks;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Gameplay.Navigation;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation;
 
 /// <summary>
-/// Everything that is animated. Each frame it steps the timelines and gathers what each animated actor needs on the main
-/// thread (its place, the values and targets the game gave it, its machines' steps, what its traits prepare), poses every
-/// actor whose pose changed on the Engine's workers, then, on the main thread again, moves the actors by their clips'
+/// Everything that is animated. Each frame it steps the timelines and gathers the actors on the main thread; on the Engine's
+/// workers each actor takes its place and the values and targets the game gave it, steps its machines, lets its traits prepare
+/// and is posed when its pose changed (one whose motions may play timelines is stepped on the main thread first); then, on the main thread again, moves the actors by their clips'
 /// root motion (or hands it to their movers), lists the events they passed, applies the timelines' effects and puts what hangs
 /// on their joints in place. It declares the scene kinds <c>animator</c>, <c>socket</c> and <c>reach</c>, the state tree tasks
 /// <c>playTimeline</c> and <c>setParameter</c>, and the effect <c>playTimeline</c>.
@@ -58,6 +59,8 @@ public sealed class AnimationManager : IDisposable
     private readonly List<int> _unclaimedFrames = new List<int>();
     private AnimatedActor[] _gathered = new AnimatedActor[64];
     private int _gatheredCount;
+    private int _madeCount;
+    private int _filesRead;
     private Entity[] _posed = new Entity[64];
     private int _posedCount;
     private AnimationEvent[] _events = new AnimationEvent[64];
@@ -86,7 +89,7 @@ public sealed class AnimationManager : IDisposable
         Animators = new AnimatorTable(transforms);
         Sockets = new SocketTable(transforms);
         Reaches = new ReachTable(transforms);
-        Timelines = new TimelinePlayer(entities, transforms, names, Reaches, tags, log, Animators.Find);
+        Timelines = new TimelinePlayer(entities, transforms, names, Reaches, tags, log, Animators);
         _sources = new LogicSources(entities, facts, entityTags, Bindings, Timelines);
         kinds.Register(new AnimatorKind(Animators, Timelines));
         kinds.Register(new SocketKind(Sockets, names));
@@ -146,7 +149,7 @@ public sealed class AnimationManager : IDisposable
         ReleaseUnclaimed();
         Gather(seconds, unscaled);
         long gathered = TimeManager.GetTimestamp();
-        PoseJob job = new PoseJob(_gathered);
+        PoseJob job = new PoseJob(_gathered, _transforms);
         _threads.For(ref job, _gatheredCount, Batch);
         long posed = TimeManager.GetTimestamp();
         Finish();
@@ -154,6 +157,10 @@ public sealed class AnimationManager : IDisposable
         long end = TimeManager.GetTimestamp();
         _statistics.Animators = Animators.Count;
         _statistics.Animated = _gatheredCount;
+        _statistics.ActorsMade = _madeCount;
+        _statistics.FilesRead = Library.FilesRead - _filesRead;
+        _madeCount = 0;
+        _filesRead = Library.FilesRead;
         _statistics.Posed = _posedCount;
         _statistics.Events = _eventCount;
         _statistics.Timelines = Timelines.Plays.Count;
@@ -199,7 +206,7 @@ public sealed class AnimationManager : IDisposable
         }
     }
 
-    /// <summary>The first phase, on the main thread: each active animator's actor, made when needed, takes the frame's place and asks.</summary>
+    /// <summary>The first phase, on the main thread: each active animator's actor, made when needed, with its motions, view and seconds.</summary>
     private void Gather(float seconds, float unscaled)
     {
         _gatheredCount = 0;
@@ -224,21 +231,16 @@ public sealed class AnimationManager : IDisposable
             actor.StackMotions(description.Motions, Library);
             LayBack(row, actor);
             SetView(actor, row);
-            ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
-            Vector3 scale = PlaceMath.GetScale(in world);
-            Quaternion rotation = _transforms.GetWorldRotation(entity);
             float step = seconds;
             if (Animators.IsRealTimeAt(row))
             {
                 step = unscaled;
             }
 
-            actor.Prepare(description, world.Translation, rotation, scale, step);
-            actor.Frame = _frame;
-            if (actor.Changed)
+            actor.Begin(description, step, _frame);
+            if (actor.Logic is not null && actor.Logic.UsesTimelines)
             {
-                actor.StartImpulses();
-                actor.PrepareTraits();
+                actor.Prepare(_transforms);
             }
 
             if (_gatheredCount == _gathered.Length)
@@ -303,6 +305,7 @@ public sealed class AnimationManager : IDisposable
     private void SetView(AnimatedActor actor, int row)
     {
         actor.Instance.OnScreen = Animators.IsOnScreenAt(row);
+        actor.IsDrawn = Animators.IsDrawnAt(row);
         actor.Instance.Lod = Animators.GetLodAt(row);
     }
 
@@ -325,6 +328,11 @@ public sealed class AnimationManager : IDisposable
         }
 
         AnimatedActor? made = Make(row, entity, description, version);
+        if (made is not null)
+        {
+            _madeCount++;
+        }
+
         if (made is not null && actor is not null)
         {
             SavedAnimation playing = actor.Save();
@@ -652,37 +660,39 @@ public sealed class AnimationManager : IDisposable
         _posedCount++;
     }
 
-    /// <summary>The second phase, on the workers: each gathered actor works out its pose, skins and box; each keeps to its own memory.</summary>
+    /// <summary>The second phase, on the workers: each gathered actor takes its frame and works out its pose, skins and box; each writes only its own memory.</summary>
     private struct PoseJob : IRangeJob
     {
         private readonly AnimatedActor[] _actors;
+        private readonly TransformManager _transforms;
 
-        public PoseJob(AnimatedActor[] actors)
+        public PoseJob(AnimatedActor[] actors, TransformManager transforms)
         {
             _actors = actors;
+            _transforms = transforms;
         }
 
         public void Execute(int start, int end)
         {
             for (int i = start; i < end; i++)
             {
-                _actors[i].Update();
+                _actors[i].Update(_transforms);
             }
         }
     }
 
-    private BehaviourTask ReadPlayTimelineTask(JsonElement data)
+    private BehaviourTask ReadPlayTimelineTask(FieldReader fields)
     {
-        return PlayTimelineTask.Read(this, _tags, data);
+        return PlayTimelineTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadSetParameterTask(JsonElement data)
+    private BehaviourTask ReadSetParameterTask(FieldReader fields)
     {
-        return SetParameterTask.Read(this, data);
+        return SetParameterTask.Read(this, fields);
     }
 
-    private Effect ReadPlayTimelineEffect(JsonElement data)
+    private Effect ReadPlayTimelineEffect(FieldReader fields)
     {
-        return PlayTimelineEffect.Read(this, data);
+        return PlayTimelineEffect.Read(this, fields);
     }
 }

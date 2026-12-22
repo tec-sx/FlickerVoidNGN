@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;

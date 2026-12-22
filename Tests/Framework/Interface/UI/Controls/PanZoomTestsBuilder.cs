@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
@@ -53,6 +52,13 @@ public sealed class PanZoomTestsBuilder : IDisposable
         _view.MoveTo(at);
         _view.Game.Scroll(notches);
         _view.Frame();
+    }
+
+    /// <summary>Whether a press at the place is the interface's.</summary>
+    public bool IsOver(Vector2 at)
+    {
+        Build();
+        return _view.Game.UI.IsOverView(at);
     }
 
     public void Frame()

@@ -1,8 +1,4 @@
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Framework.Gameplay.Animation.Clips;
-
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A skinned part's morph targets as sparse moves by vertex, which skinning adds before the joints move the vertex: each vertex's

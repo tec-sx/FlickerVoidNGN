@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Globalization;
 using System.Numerics;
-using System.Text;
 using System.Text.Json;
 using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Interface.Input;
@@ -15,12 +15,18 @@ namespace Straylight.Framework.Interface.Input;
 /// <c>{ "actions": [ { "id": "Input.Move", "bindings": [ { "key": "W", "value": [0, 1] }, { "stick": "Left" } ] }, { "id": "Input.Skip",
 /// "hold": 0.6, "bindings": [ { "key": "Space" }, { "gamepad": "South" } ] } ], "contexts": [ { "id": "Input.Context.World",
 /// "actions": [ "Input.Move" ] } ], "world": "Input.Context.World" }</c>; a binding names a <c>key</c>, a mouse <c>button</c>,
-/// <c>mouseMovement</c>, <c>scroll</c>, a <c>gamepad</c> button, an <c>axis</c> or a <c>stick</c>. The player's bindings are a map of
-/// the same kind holding only actions.
+/// <c>mouseMovement</c>, <c>scroll</c>, a <c>gamepad</c> button, an <c>axis</c> or a <c>stick</c>, and how far those go before
+/// they count as down (<c>"travel": 0.3</c>, half when left out).
 /// </summary>
 public sealed class InputMap
 {
     public const string Extension = ".slinput";
+
+    /// <summary>The most a binding's value scales what drives it by, either way.</summary>
+    public const float MostValue = 1000;
+
+    /// <summary>The longest an action is held before it counts as held, in seconds.</summary>
+    public const float MostHold = 60;
 
     private static readonly JsonDocumentOptions Options = CreateOptions();
 
@@ -35,110 +41,47 @@ public sealed class InputMap
     }
 
     /// <summary>
-    /// The map a file's text holds, its tags declared; what it can't read is told in <paramref name="problems"/> and left out, and a
-    /// text that is not JSON gives an empty map.
+    /// The map a file's text holds, its tags declared; what it can't read is told in <paramref name="problems"/> and left out. Null,
+    /// and told, for a text that is no JSON object.
     /// </summary>
-    public static InputMap Read(string json, string path, TagRegistry tags, List<string> problems)
+    public static InputMap? Read(string json, string path, TagRegistry tags, List<string> problems)
     {
+        JsonDocument? document = Parse(json, path, problems);
+        if (document is null)
+        {
+            return null;
+        }
+
         InputMap map = new InputMap();
-        JsonDocument document;
-        try
+        FieldReader fields = FieldReader.ForFile(document.RootElement, path, problems);
+        JsonElement list;
+        if (fields.TryGetList("actions"u8, out list))
         {
-            document = JsonDocument.Parse(json, Options);
-        }
-        catch (JsonException exception)
-        {
-            problems.Add(path + " is not valid JSON, so it was not read: " + exception.Message);
-            return map;
-        }
-
-        try
-        {
-            JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            foreach (JsonElement item in list.EnumerateArray())
             {
-                problems.Add(path + " is not an object, so it was not read.");
-                return map;
-            }
-
-            JsonElement actions;
-            if (root.TryGetProperty("actions"u8, out actions) && actions.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement action in actions.EnumerateArray())
-                {
-                    map.ReadAction(action, path, tags, problems);
-                }
-            }
-
-            JsonElement contexts;
-            if (root.TryGetProperty("contexts"u8, out contexts) && contexts.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement context in contexts.EnumerateArray())
-                {
-                    map.ReadContext(context, path, tags, problems);
-                }
-            }
-
-            JsonElement world;
-            if (root.TryGetProperty("world"u8, out world) && world.ValueKind == JsonValueKind.String)
-            {
-                map.World = tags.Declare(world.GetString()!);
+                map.ReadAction(in fields, item, path, tags);
             }
         }
-        finally
+
+        if (fields.TryGetList("contexts"u8, out list))
         {
-            document.Dispose();
+            foreach (JsonElement item in list.EnumerateArray())
+            {
+                map.ReadContext(in fields, item, path, tags);
+            }
         }
 
+        Tag world = fields.Tag("world"u8, tags);
+        if (!world.IsNone && map.FindContext(world) is null)
+        {
+            fields.Tell("world"u8, "'" + tags.GetName(world) + "' is not a context of the map, so every action is read outside the contexts.");
+            world = Tag.None;
+        }
+
+        map.World = world;
+        fields.TellUnread();
+        document.Dispose();
         return map;
-    }
-
-    /// <summary>The map as a file writes it; a binding's value is written only where it is not the one its kind takes by default.</summary>
-    public string Write(TagRegistry tags)
-    {
-        JsonWriterOptions options = new JsonWriterOptions();
-        options.Indented = true;
-        MemoryStream stream = new MemoryStream();
-        Utf8JsonWriter writer = new Utf8JsonWriter(stream, options);
-        writer.WriteStartObject();
-        writer.WriteStartArray("actions"u8);
-        for (int i = 0; i < Actions.Count; i++)
-        {
-            WriteAction(writer, Actions[i], tags);
-        }
-
-        writer.WriteEndArray();
-        if (Contexts.Count > 0)
-        {
-            writer.WriteStartArray("contexts"u8);
-            for (int i = 0; i < Contexts.Count; i++)
-            {
-                InputContext context = Contexts[i];
-                writer.WriteStartObject();
-                writer.WriteString("id"u8, tags.GetName(context.Context));
-                writer.WriteStartArray("actions"u8);
-                for (int j = 0; j < context.Actions.Count; j++)
-                {
-                    writer.WriteStringValue(tags.GetName(context.Actions[j]));
-                }
-
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
-        }
-
-        if (!World.IsNone)
-        {
-            writer.WriteString("world"u8, tags.GetName(World));
-        }
-
-        writer.WriteEndObject();
-        writer.Flush();
-        writer.Dispose();
-        byte[] bytes = stream.ToArray();
-        return Encoding.UTF8.GetString(bytes);
     }
 
     public ActionBindings? FindAction(Tag action)
@@ -247,220 +190,132 @@ public sealed class InputMap
         return false;
     }
 
-    private void ReadAction(JsonElement data, string path, TagRegistry tags, List<string> problems)
+    /// <summary>The JSON object of a file, comments and trailing commas let be; null, and told, for any other text.</summary>
+    internal static JsonDocument? Parse(string json, string path, List<string> problems)
     {
-        JsonElement id;
-        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("id"u8, out id) || id.ValueKind != JsonValueKind.String)
+        JsonDocument document;
+        try
         {
-            problems.Add(path + ": an action has no id, so it was left out.");
-            return;
+            document = JsonDocument.Parse(json, Options);
+        }
+        catch (JsonException exception)
+        {
+            problems.Add(path + " is not valid JSON, so it was not read: " + exception.Message);
+            return null;
         }
 
-        string name = id.GetString()!;
-        Tag action = tags.Declare(name);
-        if (FindAction(action) is not null)
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
         {
-            problems.Add(path + ": " + name + " is bound twice; the second was left out.");
-            return;
+            document.Dispose();
+            problems.Add(path + " is not an object, so it was not read.");
+            return null;
         }
 
-        float hold = 0;
-        JsonElement holdValue;
-        if (data.TryGetProperty("hold"u8, out holdValue) && holdValue.ValueKind == JsonValueKind.Number)
-        {
-            hold = Math.Max(holdValue.GetSingle(), 0);
-        }
-
-        ActionBindings read = new ActionBindings(action, hold);
-        JsonElement bindings;
-        if (data.TryGetProperty("bindings"u8, out bindings) && bindings.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement binding in bindings.EnumerateArray())
-            {
-                InputBinding parsed;
-                string? problem = ReadBinding(binding, out parsed);
-                if (problem is not null)
-                {
-                    problems.Add(path + ": a binding of " + name + " " + problem + ", so it was left out.");
-                    continue;
-                }
-
-                read.Bindings.Add(parsed);
-            }
-        }
-
-        Actions.Add(read);
+        return document;
     }
 
-    private void ReadContext(JsonElement data, string path, TagRegistry tags, List<string> problems)
+    /// <summary>The input an object names and the value it adds; none, and told, when it names none there is.</summary>
+    internal static InputBinding ReadBinding(in FieldReader fields)
     {
-        JsonElement id;
-        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("id"u8, out id) || id.ValueKind != JsonValueKind.String)
+        if (!fields.IsObject)
         {
-            problems.Add(path + ": a context has no id, so it was left out.");
-            return;
-        }
-
-        string name = id.GetString()!;
-        InputContext context = new InputContext(tags.Declare(name));
-        JsonElement actions;
-        if (data.TryGetProperty("actions"u8, out actions) && actions.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement action in actions.EnumerateArray())
-            {
-                if (action.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string actionName = action.GetString()!;
-                Tag tag = tags.Declare(actionName);
-                if (FindAction(tag) is null)
-                {
-                    problems.Add(path + ": " + name + " reads " + actionName + ", which the map does not bind, so it was left out.");
-                    continue;
-                }
-
-                context.Actions.Add(tag);
-            }
-        }
-
-        Contexts.Add(context);
-    }
-
-    /// <summary>The binding an object names; a problem, said to follow "a binding of Input.Use", when it names none it knows.</summary>
-    private static string? ReadBinding(JsonElement data, out InputBinding binding)
-    {
-        binding = InputBinding.None;
-        if (data.ValueKind != JsonValueKind.Object)
-        {
-            return "is not an object";
+            return InputBinding.None;
         }
 
         BindingKindType kind = BindingKindType.None;
         int code = 0;
-        JsonElement part;
-        if (data.TryGetProperty("key"u8, out part))
+        string? key = fields.Text("key"u8);
+        string? button = fields.Text("button"u8);
+        string? pad = fields.Text("gamepad"u8);
+        string? axis = fields.Text("axis"u8);
+        string? stick = fields.Text("stick"u8);
+        if (key is not null)
         {
-            Key key;
-            if (part.ValueKind != JsonValueKind.String || !InputNames.TryParseKey(part.GetString()!, out key))
+            Key named;
+            if (!InputNames.TryParseKey(key, out named))
             {
-                return "names '" + Describe(part) + "', which is not a key";
+                return TellUnknown(in fields, "key"u8, key, "a key");
             }
 
             kind = BindingKindType.Key;
-            code = (int)key;
+            code = (int)named;
         }
-        else if (data.TryGetProperty("button"u8, out part))
+        else if (button is not null)
         {
-            MouseButton button;
-            if (part.ValueKind != JsonValueKind.String || !InputNames.TryParseMouseButton(part.GetString()!, out button))
+            MouseButton named;
+            if (!InputNames.TryParseMouseButton(button, out named))
             {
-                return "names '" + Describe(part) + "', which is not a mouse button";
+                return TellUnknown(in fields, "button"u8, button, "a mouse button");
             }
 
             kind = BindingKindType.MouseButton;
-            code = (int)button;
+            code = (int)named;
         }
-        else if (data.TryGetProperty("gamepad"u8, out part))
+        else if (pad is not null)
         {
-            GamepadButton button;
-            if (part.ValueKind != JsonValueKind.String || !InputNames.TryParseGamepadButton(part.GetString()!, out button))
+            GamepadButton named;
+            if (!InputNames.TryParseGamepadButton(pad, out named))
             {
-                return "names '" + Describe(part) + "', which is not a gamepad's button";
+                return TellUnknown(in fields, "gamepad"u8, pad, "a gamepad's button");
             }
 
             kind = BindingKindType.GamepadButton;
-            code = (int)button;
+            code = (int)named;
         }
-        else if (data.TryGetProperty("axis"u8, out part))
+        else if (axis is not null)
         {
-            GamepadAxis axis;
-            if (part.ValueKind != JsonValueKind.String || !InputNames.TryParseGamepadAxis(part.GetString()!, out axis))
+            GamepadAxis named;
+            if (!InputNames.TryParseGamepadAxis(axis, out named))
             {
-                return "names '" + Describe(part) + "', which is not a gamepad's axis";
+                return TellUnknown(in fields, "axis"u8, axis, "a gamepad's axis");
             }
 
             kind = BindingKindType.GamepadAxis;
-            code = (int)axis;
+            code = (int)named;
         }
-        else if (data.TryGetProperty("stick"u8, out part))
+        else if (stick is not null)
         {
-            GamepadStickType stick;
-            if (part.ValueKind != JsonValueKind.String || !InputNames.TryParseGamepadStick(part.GetString()!, out stick))
+            GamepadStickType named;
+            if (!InputNames.TryParseGamepadStick(stick, out named))
             {
-                return "names '" + Describe(part) + "', which is not a stick (Left or Right)";
+                return TellUnknown(in fields, "stick"u8, stick, "a stick (Left or Right)");
             }
 
             kind = BindingKindType.GamepadStick;
-            code = (int)stick;
+            code = (int)named;
         }
-        else if (data.TryGetProperty("mouseMovement"u8, out part) && part.ValueKind == JsonValueKind.True)
+        else if (fields.Switch("mouseMovement"u8, false))
         {
             kind = BindingKindType.MouseMovement;
         }
-        else if (data.TryGetProperty("scroll"u8, out part) && part.ValueKind == JsonValueKind.True)
+        else if (fields.Switch("scroll"u8, false))
         {
             kind = BindingKindType.Scroll;
         }
         else
         {
-            return "names no key, button, axis or stick";
+            fields.TellWhole("names no key, button, axis or stick, so it is left out.");
+            return InputBinding.None;
         }
 
         Vector2 value = InputBinding.GetDefaultValue(kind);
-        JsonElement read;
-        if (data.TryGetProperty("value"u8, out read))
+        Span<float> numbers = stackalloc float[2];
+        if (fields.Numbers("value"u8, numbers))
         {
-            if (read.ValueKind != JsonValueKind.Array || read.GetArrayLength() != 2)
+            Vector2 read = new Vector2(numbers[0], numbers[1]);
+            value = Vector2.Clamp(read, new Vector2(-MostValue), new Vector2(MostValue));
+            if (value != read)
             {
-                return "has a value that is not two numbers";
+                fields.Tell("value"u8, "is beyond " + MostValue.ToString(CultureInfo.InvariantCulture) + " either way, so it is held there.");
             }
-
-            JsonElement x = read[0];
-            JsonElement y = read[1];
-            if (x.ValueKind != JsonValueKind.Number || y.ValueKind != JsonValueKind.Number)
-            {
-                return "has a value that is not two numbers";
-            }
-
-            value = new Vector2(x.GetSingle(), y.GetSingle());
         }
 
-        binding = new InputBinding(kind, code, value);
-        return null;
+        float travel = fields.Number("travel"u8, InputBinding.HalfTravel, 0.05f, 0.95f);
+        return new InputBinding(kind, code, value, travel);
     }
 
-    private static string Describe(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString()!;
-        }
-
-        return value.GetRawText();
-    }
-
-    private static void WriteAction(Utf8JsonWriter writer, ActionBindings action, TagRegistry tags)
-    {
-        writer.WriteStartObject();
-        writer.WriteString("id"u8, tags.GetName(action.Action));
-        if (action.Hold > 0)
-        {
-            writer.WriteNumber("hold"u8, action.Hold);
-        }
-
-        writer.WriteStartArray("bindings"u8);
-        for (int i = 0; i < action.Bindings.Count; i++)
-        {
-            WriteBinding(writer, action.Bindings[i]);
-        }
-
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-    }
-
-    private static void WriteBinding(Utf8JsonWriter writer, in InputBinding binding)
+    /// <summary>The binding as a file writes it; its value and travel only where they are not what is read when they are left out.</summary>
+    internal static void WriteBinding(Utf8JsonWriter writer, in InputBinding binding)
     {
         writer.WriteStartObject();
         switch (binding.Kind)
@@ -497,7 +352,89 @@ public sealed class InputMap
             writer.WriteEndArray();
         }
 
+        if (binding.Travel != InputBinding.HalfTravel)
+        {
+            writer.WriteNumber("travel"u8, binding.Travel);
+        }
+
         writer.WriteEndObject();
+    }
+
+    private static InputBinding TellUnknown(in FieldReader fields, ReadOnlySpan<byte> name, string text, string expected)
+    {
+        fields.Tell(name, "'" + text + "' is not " + expected + ", so the binding is left out.");
+        return InputBinding.None;
+    }
+
+    private void ReadAction(in FieldReader file, JsonElement data, string path, TagRegistry tags)
+    {
+        FieldReader fields = file.Over(data, path + ": an action");
+        Tag action = fields.Tag("id"u8, tags);
+        if (action.IsNone)
+        {
+            fields.Tell("id"u8, "names no action, so the action is left out.");
+            return;
+        }
+
+        string where = path + ": " + tags.GetName(action);
+        fields = file.Over(data, where);
+        if (FindAction(action) is not null)
+        {
+            fields.TellWhole("is bound twice, so the second is left out.");
+            return;
+        }
+
+        float hold = fields.Number("hold"u8, 0, 0, MostHold);
+        ActionBindings read = new ActionBindings(action, hold);
+        JsonElement list;
+        if (fields.TryGetList("bindings"u8, out list))
+        {
+            foreach (JsonElement item in list.EnumerateArray())
+            {
+                FieldReader part = file.Over(item, where + "'s binding");
+                InputBinding binding = ReadBinding(in part);
+                if (!binding.IsNone)
+                {
+                    read.Bindings.Add(binding);
+                }
+            }
+        }
+
+        Actions.Add(read);
+    }
+
+    private void ReadContext(in FieldReader file, JsonElement data, string path, TagRegistry tags)
+    {
+        FieldReader fields = file.Over(data, path + ": a context");
+        Tag id = fields.Tag("id"u8, tags);
+        if (id.IsNone)
+        {
+            fields.Tell("id"u8, "names no context, so the context is left out.");
+            return;
+        }
+
+        fields = file.Over(data, path + ": " + tags.GetName(id));
+        if (FindContext(id) is not null)
+        {
+            fields.TellWhole("is a context twice, so the second is left out.");
+            return;
+        }
+
+        InputContext context = new InputContext(id);
+        List<Tag> named = new List<Tag>();
+        fields.Tags("actions"u8, tags, named);
+        for (int i = 0; i < named.Count; i++)
+        {
+            if (FindAction(named[i]) is null)
+            {
+                fields.Tell("actions"u8, "reads " + tags.GetName(named[i]) + ", which the map does not bind, so it is left out.");
+                continue;
+            }
+
+            context.Actions.Add(named[i]);
+        }
+
+        Contexts.Add(context);
     }
 
     private static JsonDocumentOptions CreateOptions()

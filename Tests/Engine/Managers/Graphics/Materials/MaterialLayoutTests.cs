@@ -1,7 +1,3 @@
-using System;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Materials;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Materials;

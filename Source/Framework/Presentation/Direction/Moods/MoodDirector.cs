@@ -1,5 +1,5 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 
 namespace Straylight.Framework.Presentation.Direction.Moods;
 

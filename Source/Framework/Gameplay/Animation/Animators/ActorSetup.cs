@@ -49,22 +49,30 @@ internal sealed class ActorSetup
     /// <summary>Whether the rig, the body or the graph's own clips scale a joint, so the actors' skins need their scales.</summary>
     public readonly bool Scaled;
 
-    /// <summary>The clip, model take or blend space at the path bound to the body; null when the path names nothing to play.</summary>
+    /// <summary>
+    /// The clip, model take or blend space at the path bound to the body; null when the path names nothing to play. Actors ask from
+    /// several threads as they start to play, so one at a time looks and, the first time, reads the file.
+    /// </summary>
     public BoundPlayable? FindPlayable(string path)
     {
-        if (!_playables.TryGetValue(path, out BoundPlayable? playable))
+        lock (_assets)
         {
-            playable = Bind(path);
-            _playables.Add(path, playable);
-        }
+            BoundPlayable? playable;
+            if (!_playables.TryGetValue(path, out playable))
+            {
+                playable = Bind(path);
+                _playables.Add(path, playable);
+            }
 
-        return playable;
+            return playable;
+        }
     }
 
     /// <summary>The actor file's procedural set-up on the body with the traits', found the first time the file at <paramref name="path"/> is played on it.</summary>
     public ActorRig FindRig(string path, ActorFile file, IReadOnlyList<ActorTrait> traits, out bool made)
     {
-        made = !_rigs.TryGetValue(path, out ActorRig? rig);
+        ActorRig? rig;
+        made = !_rigs.TryGetValue(path, out rig);
         if (rig is null)
         {
             rig = ActorRig.Build(file, Body, traits);

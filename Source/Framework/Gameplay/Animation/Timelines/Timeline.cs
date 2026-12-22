@@ -241,7 +241,8 @@ public sealed class Timeline
     {
         foreach (GraphNode node in nodes)
         {
-            if (node is LimbIkNode ik && ik.Limb == limb && (ik.Target.Length == 0 || ik.Target == limb))
+            LimbIkNode? ik = node as LimbIkNode;
+            if (ik is not null && ik.Limb == limb && (ik.Target.Length == 0 || ik.Target == limb))
             {
                 return true;
             }
@@ -254,7 +255,8 @@ public sealed class Timeline
     {
         foreach (GraphNode node in nodes)
         {
-            if (node is LookNode look && look.Target == AnimationTargets.Look)
+            LookNode? look = node as LookNode;
+            if (look is not null && look.Target == AnimationTargets.Look)
             {
                 return true;
             }

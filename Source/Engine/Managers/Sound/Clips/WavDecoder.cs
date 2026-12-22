@@ -65,9 +65,9 @@ internal static class WavDecoder
     {
         bool knownPcm = format == Pcm && (bits == 8 || bits == 16 || bits == 24 || bits == 32);
         bool knownFloat = format == Float && bits == 32;
-        if ((!knownPcm && !knownFloat) || channels < 1 || sampleRate <= 0)
+        if ((!knownPcm && !knownFloat) || channels < 1 || !Resampler.IsRate(sampleRate))
         {
-            string problem = string.Format(CultureInfo.InvariantCulture, "Unsupported WAV format: format {0}, {1} bits, {2} channels.", format, bits, channels);
+            string problem = string.Format(CultureInfo.InvariantCulture, "Unsupported WAV format: format {0}, {1} bits, {2} channels, {3} frames a second.", format, bits, channels, sampleRate);
             throw new InvalidDataException(problem);
         }
 

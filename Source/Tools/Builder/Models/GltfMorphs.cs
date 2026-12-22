@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Names the morph targets of a model's skinned meshes: a mesh's <c>targetNames</c>, as Blender writes its shape keys', else the

@@ -1,7 +1,4 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Sound;
-using Xunit;
 
 namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
 
@@ -33,6 +30,21 @@ public sealed class TimeStretchTests : IDisposable
         SoundClip stretched = _builder.Stretch(sine, 1.1);
 
         TimeStretchTestsBuilder.Peak(stretched, 30000, 20000).Should().BeInRange(0.45f, 0.55f);
+    }
+
+    [Fact]
+    public void KeepsEachEarToItself()
+    {
+        SoundClip clip = _builder.SineAndLevel(440, 0.25f, 1);
+        SoundClip stretched = _builder.Stretch(clip, 1.3);
+
+        ReadOnlySpan<float> samples = stretched.Samples.AsSpan();
+        stretched.Channels.Should().Be(2);
+        stretched.Frames.Should().Be(62_400);
+        for (int frame = 0; frame < 60_000; frame += 10)
+        {
+            samples[(frame * 2) + 1].Should().BeApproximately(0.25f, 0.001f);
+        }
     }
 
     [Fact]

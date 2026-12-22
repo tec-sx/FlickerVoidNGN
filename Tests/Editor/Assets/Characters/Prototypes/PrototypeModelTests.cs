@@ -2,7 +2,7 @@ using System.Numerics;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 

@@ -2,7 +2,8 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -27,6 +28,14 @@ internal sealed class BoomKind : ComponentKind
         : base(Key, 62)
     {
         _booms = booms;
+        SetMinimum("length", 0);
+        SetRange("minPitch", -90, 90);
+        SetRange("maxPitch", -90, 90);
+        SetRange("pitch", -90, 90);
+        SetMinimum("radius", 0);
+        SetMinimum("settle", 0);
+        SetMinimum("turnSettle", 0);
+        SetMinimum("returnSettle", 0);
     }
 
     public override bool IsSaved
@@ -41,26 +50,21 @@ internal sealed class BoomKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its boom is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             BoomDescription description = BoomDescription.Of();
-            description.Length = DirectionReading.ReadNumber(row, "length"u8, description.Length, 0, float.MaxValue);
-            description.CameraRotation = DirectionReading.ReadRotation(row, "cameraRotation"u8, description.CameraRotation);
-            description.Yaw = DirectionReading.ReadNumber(row, "yaw"u8, description.Yaw);
-            description.MinPitch = DirectionReading.ReadNumber(row, "minPitch"u8, description.MinPitch, -90, 90);
-            description.MaxPitch = DirectionReading.ReadNumber(row, "maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
-            description.Pitch = DirectionReading.ReadNumber(row, "pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
-            description.Radius = DirectionReading.ReadNumber(row, "radius"u8, description.Radius, 0, float.MaxValue);
-            description.Settle = DirectionReading.ReadNumber(row, "settle"u8, 0, 0, float.MaxValue);
-            description.TurnSettle = DirectionReading.ReadNumber(row, "turnSettle"u8, 0, 0, float.MaxValue);
-            description.ReturnSettle = DirectionReading.ReadNumber(row, "returnSettle"u8, description.ReturnSettle, 0, float.MaxValue);
+            description.Length = fields.Number("length"u8, description.Length);
+            description.CameraRotation = fields.Rotation("cameraRotation"u8, description.CameraRotation);
+            description.Yaw = fields.Number("yaw"u8, description.Yaw);
+            description.MinPitch = fields.Number("minPitch"u8, description.MinPitch);
+            description.MaxPitch = fields.Number("maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
+            description.Pitch = fields.Number("pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
+            description.Radius = fields.Number("radius"u8, description.Radius);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle);
             JsonElement layers;
-            if (DirectionReading.IsArray(row, "layers"u8, out layers))
+            if (fields.TryGetList("layers"u8, out layers))
             {
                 description.Layers = ReadLayers(layers, context, i);
             }
@@ -78,12 +82,7 @@ internal sealed class BoomKind : ComponentKind
         Quaternion turn = description.CameraRotation;
         if (turn != defaults.CameraRotation)
         {
-            writer.WriteStartArray("cameraRotation");
-            writer.WriteNumberValue(turn.X);
-            writer.WriteNumberValue(turn.Y);
-            writer.WriteNumberValue(turn.Z);
-            writer.WriteNumberValue(turn.W);
-            writer.WriteEndArray();
+            FieldWriter.Rotation(writer, "cameraRotation"u8, turn);
         }
 
         WriteNumber(writer, "yaw", description.Yaw, defaults.Yaw);

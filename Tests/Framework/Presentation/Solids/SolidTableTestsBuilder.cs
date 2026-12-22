@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -12,12 +9,12 @@ using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Graphics;
-using Straylight.Framework.Scenes;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Framework.Presentation.Solids.Tests;
 

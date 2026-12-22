@@ -63,7 +63,9 @@ public sealed class ComponentTable<T> where T : struct
 
     public bool Remove(Entity entity)
     {
-        if (!_map.Remove(entity, out int row, out int movedRow))
+        int row;
+        int movedRow;
+        if (!_map.Remove(entity, out row, out movedRow))
         {
             return false;
         }

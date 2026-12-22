@@ -1,9 +1,6 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
-using Straylight.Framework.Presentation.Direction.Moods;
 
 namespace Straylight.Framework.Presentation.Direction.Tests;
 
@@ -311,6 +308,60 @@ public sealed class DirectionManagerTests : IDisposable
 
         _builder.Direction.TopMood.Should().Be("Moods/View.slmood");
         _builder.Direction.Mood.Current.Exposure.Should().Be(3);
+    }
+
+    [Fact]
+    public void AMoodValueOutsideWhatItTakesIsToldAndHeldAtItsEdge()
+    {
+        _builder.WithScene(Yard)
+            .WithFile("Moods/View.slmood", "{ \"exposure\": -2, \"shadowDarkness\": 4, \"fogAnisotropy\": \"strong\" }")
+            .WithMood("Moods/View.slmood")
+            .Build();
+
+        _builder.Run();
+
+        _builder.Direction.Mood.Current.Exposure.Should().Be(0);
+        _builder.Direction.Mood.Current.ShadowDarkness.Should().Be(1);
+        string log = _builder.LogText();
+        log.Should().Contain("Moods/View.slmood: exposure -2 is outside what it takes (at least 0), so 0 is used.");
+        log.Should().Contain("Moods/View.slmood: shadowDarkness 4 is outside what it takes (from 0 to 1), so 1 is used.");
+        log.Should().Contain("Moods/View.slmood: fogAnisotropy is not a number, so it is left out.");
+    }
+
+    [Fact]
+    public void AKindsFieldOfTheWrongKindIsToldWithTheEntityAndItsDefaultStands()
+    {
+        _builder.WithScene("""
+            {
+              "entities": [
+                { "id": "00000000000000c1", "name": "Wide", "transform": { "position": [0, 5, 10] }, "camera": { "fieldOfView": "wide", "near": -1 } }
+              ]
+            }
+            """)
+            .Build();
+
+        _builder.Run();
+
+        string log = _builder.LogText();
+        log.Should().Contain("Wide (00000000000000c1): its camera's fieldOfView is a text, not a number, so 50 is used.");
+        log.Should().Contain("Wide (00000000000000c1): its camera's near -1 is outside what it takes (from 0.001 to 10000), so 0.001 is used.");
+    }
+
+    [Fact]
+    public void AListOfAKindThatIsNotOneIsTold()
+    {
+        _builder.WithScene("""
+            {
+              "entities": [
+                { "id": "00000000000000c1", "name": "Wide", "camera": { }, "boom": { "layers": "world" } }
+              ]
+            }
+            """)
+            .Build();
+
+        _builder.Run();
+
+        _builder.LogText().Should().Contain("Wide (00000000000000c1): its boom's layers is a text, not a list, so it is left out.");
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>The calls of meshoptimizer's C interface the builder makes, as built by <c>Source/Native/MeshOptimizer</c>.</summary>
 internal static partial class MeshOptimizerNative

@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Straylight.Engine.Services.Time;
 
@@ -15,6 +16,9 @@ public sealed class TimeManager
 
     /// <summary>Where the frame's time went, for the debug pages.</summary>
     public readonly FrameTimes Times;
+
+    /// <summary>The most frames begun a second, 0 for no limit: <see cref="BeginFrame"/> waits until the last lasted long enough.</summary>
+    public int MaxFrameRate;
 
     private readonly bool _manual;
     private long _lastTimestamp;
@@ -70,7 +74,7 @@ public sealed class TimeManager
         return (end - start) * TickMilliseconds;
     }
 
-    /// <summary>Reads the clock: the time since the last frame began becomes this frame's.</summary>
+    /// <summary>Waits as <see cref="MaxFrameRate"/> says, then reads the clock: the time since the last frame began becomes this frame's.</summary>
     public void BeginFrame()
     {
         _frameCount++;
@@ -83,6 +87,11 @@ public sealed class TimeManager
         }
         else
         {
+            if (MaxFrameRate > 0)
+            {
+                WaitUntil(_lastTimestamp + (Stopwatch.Frequency / MaxFrameRate));
+            }
+
             long now = Stopwatch.GetTimestamp();
             TimeSpan measured = Stopwatch.GetElapsedTime(_lastTimestamp, now);
             _lastTimestamp = now;
@@ -114,6 +123,25 @@ public sealed class TimeManager
         }
 
         _pendingTicks += time.Ticks;
+    }
+
+    // Asleep while more than two milliseconds are left, as a sleep of one may last nearly two, then watching the clock.
+    private static void WaitUntil(long timestamp)
+    {
+        double left = GetMilliseconds(Stopwatch.GetTimestamp(), timestamp);
+        while (left > 0)
+        {
+            if (left > 2)
+            {
+                Thread.Sleep(1);
+            }
+            else
+            {
+                Thread.SpinWait(50);
+            }
+
+            left = GetMilliseconds(Stopwatch.GetTimestamp(), timestamp);
+        }
     }
 
     private const double SecondsPerTick = 1.0 / TimeSpan.TicksPerSecond;

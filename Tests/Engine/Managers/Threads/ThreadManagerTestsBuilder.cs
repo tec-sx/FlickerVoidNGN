@@ -1,6 +1,4 @@
 using System.Diagnostics;
-
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Threads.Tests;
@@ -188,6 +186,47 @@ internal struct MainThreadJob : IRangeJob
         if (onMain)
         {
             Interlocked.Increment(ref Counts[2]);
+        }
+    }
+}
+
+/// <summary>A background job that says when it has begun and ends when the test opens its gate.</summary>
+internal sealed class GatedJob : BackgroundJob
+{
+    public readonly ManualResetEventSlim Begun = new ManualResetEventSlim();
+    public readonly ManualResetEventSlim Gate = new ManualResetEventSlim();
+    public bool Fails;
+    public int WaitBeforeEnd;
+    public int Runs;
+    public int Thread;
+
+    /// <summary>What the threads that ran it allocated from each of their runs to their next.</summary>
+    public long Allocated;
+
+    [ThreadStatic]
+    private static long _allocatedBefore;
+
+    protected override void Execute()
+    {
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        if (Thread != 0)
+        {
+            Allocated += allocated - _allocatedBefore;
+        }
+
+        _allocatedBefore = allocated;
+        Thread = Environment.CurrentManagedThreadId;
+        Runs++;
+        Begun.Set();
+        Gate.Wait();
+        if (WaitBeforeEnd > 0)
+        {
+            System.Threading.Thread.Sleep(WaitBeforeEnd);
+        }
+
+        if (Fails)
+        {
+            throw new InvalidOperationException("The job failed.");
         }
     }
 }

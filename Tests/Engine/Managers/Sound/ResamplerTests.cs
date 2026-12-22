@@ -125,11 +125,36 @@ public sealed class ResamplerTests
         heard.Should().OnlyContain(sample => Math.Abs(sample - 0.5f) < 0.0001f);
     }
 
+    [Theory]
+    [InlineData(44100, 2)]
+    [InlineData(47999, 1)]
+    [InlineData(96000, 1)]
+    public void GivesTheSameInStepsOfWhatIsThereSoFar(int fromRate, int channels)
+    {
+        float[] source = Tone(6000 * channels, fromRate, 900, 0);
+        float[] whole = Resample(source, channels, fromRate);
+        Resampler resampler = new Resampler(channels, fromRate, 48000);
+        float[] steps = new float[whole.Length];
+        float[] there = new float[source.Length];
+
+        int frames = whole.Length / channels;
+        for (int first = 0; first < frames; first += 500)
+        {
+            int count = Math.Min(500, frames - first);
+            int reach = Math.Min(resampler.GetReach(first + count - 1), 6000);
+            Array.Copy(source, there, reach * channels);
+            resampler.Resample(there, first, steps.AsSpan(first * channels, count * channels));
+        }
+
+        steps.Should().Equal(whole);
+    }
+
     private static float[] Resample(float[] source, int channels, int fromRate)
     {
         int frames = Resampler.GetFrames(source.Length / channels, fromRate, 48000);
         float[] into = new float[frames * channels];
-        Resampler.Resample(source, channels, fromRate, into, 48000);
+        Resampler resampler = new Resampler(channels, fromRate, 48000);
+        resampler.Resample(source, 0, into);
         return into;
     }
 

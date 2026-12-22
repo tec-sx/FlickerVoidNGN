@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -21,11 +21,16 @@ public sealed class GrantTag : Effect
         }
     }
 
-    public static GrantTag Read(JsonElement data, TagRegistry tags, bool revoke)
+    public static GrantTag Read(FieldReader fields, TagRegistry tags, bool revoke)
     {
         GrantTag effect = new GrantTag();
-        effect.Tag = RuleReading.ReadTag(data, "tag", tags);
-        effect.On = RuleReading.ReadSubject(data);
+        effect.Tag = fields.KnownTag("tag"u8, tags);
+        if (effect.Tag.IsNone)
+        {
+            fields.Tell("tag"u8, "is left out.");
+        }
+
+        effect.On = fields.Subject(RuleSubjectType.Target);
         effect.Revoke = revoke;
         return effect;
     }

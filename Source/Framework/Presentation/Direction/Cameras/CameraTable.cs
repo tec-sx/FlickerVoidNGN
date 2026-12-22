@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
@@ -13,7 +14,14 @@ namespace Straylight.Framework.Presentation.Direction.Cameras;
 /// </summary>
 public sealed class CameraTable
 {
+    /// <summary>The least and most a camera zooms; a zoom outside them is held at them.</summary>
+    public const float LeastZoom = 0.01f;
+    public const float MostZoom = 100;
+
     private const float Degrees = MathF.PI / 180;
+
+    // The shake's fast wave turns 2.3 times as its slow one turns once, so both are where they began after 10 turns of the slow one.
+    private const float ShakeTurns = 10;
 
     // Each channel's two waves start apart by these phases (its number times 1.7 and 4.1 radians), kept as sines and cosines so a
     // frame takes the sine and cosine of the two waves once for every channel.
@@ -196,11 +204,16 @@ public sealed class CameraTable
         return _zooms[row];
     }
 
-    /// <summary>Shows the picture larger by the zoom (above 0), from the next frame; saved once set.</summary>
+    /// <summary>Shows the picture larger by the zoom, from the next frame; saved once set. One that is not a number changes nothing.</summary>
     public void SetZoom(Entity entity, float zoom)
     {
         int row = GetRowOf(entity);
-        _zooms[row] = MathF.Max(0.01f, zoom);
+        if (!Finite.Is(zoom))
+        {
+            return;
+        }
+
+        _zooms[row] = Math.Clamp(zoom, LeastZoom, MostZoom);
         _zoomed[row] = true;
     }
 
@@ -320,12 +333,12 @@ public sealed class CameraTable
             }
 
             _shakeAges[row] += seconds;
-            _shakeClocks[row] += seconds;
+            _shakeClocks[row] = (_shakeClocks[row] + (seconds * description.ShakeFrequency)) % ShakeTurns;
             float strength = GetShakeOf(row);
             if (strength > 0)
             {
                 float amount = strength * strength;
-                float slow = _shakeClocks[row] * description.ShakeFrequency * 2 * MathF.PI;
+                float slow = _shakeClocks[row] * 2 * MathF.PI;
                 float fast = slow * 2.3f;
                 float slowSine = MathF.Sin(slow);
                 float slowCosine = MathF.Cos(slow);

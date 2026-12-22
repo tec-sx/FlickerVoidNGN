@@ -9,12 +9,13 @@ using Straylight.Engine.Managers.Sound.Devices;
 using Straylight.Engine.Managers.Sound.Mixing;
 using Straylight.Engine.Managers.Sound.Spatial;
 using Straylight.Engine.Managers.Sound.Voices;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound;
 
@@ -56,12 +57,14 @@ public sealed class SoundManager : IDisposable
     private int _waitingCount;
     private int _waited;
 
-    // The latest volumes and direction of each voice that found the queue full, a bit for each slot that has one: sent at the next
+    // The latest volumes, direction and pitch of each voice that found the queue full, a bit for each slot that has one: sent at the next
     // Update, so a sender that sends only changes is not left with a voice where it was.
     private readonly MixerCommand[] _lateVoice = new MixerCommand[MaxVoices];
     private readonly MixerCommand[] _lateDirection = new MixerCommand[MaxVoices];
     private ulong _lateVoices;
     private ulong _lateDirections;
+    private readonly MixerCommand[] _latePitch = new MixerCommand[MaxVoices];
+    private ulong _latePitches;
     private int _odd;
     private string _oddCall = "";
     private bool _refusedTold;
@@ -70,6 +73,7 @@ public sealed class SoundManager : IDisposable
     private bool _clearedTold;
     private bool _mixerFailureTold;
     private bool _lateTold;
+    private bool _muted;
     private long _lateSeen;
     private bool _disposed;
     private readonly MainThread _thread = MainThread.Here();
@@ -78,7 +82,7 @@ public sealed class SoundManager : IDisposable
     /// Declares the <c>audio.</c> variables (taking what the settings files gave) and the <c>.wav</c> and <c>.ogg</c> files, and opens
     /// the device when the options ask. Where no device opens, SDL's dummy driver keeps the pace instead, so voices still end.
     /// </summary>
-    public SoundManager(SoundOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, LogCategory log)
+    public SoundManager(SoundOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, ThreadManager threads, LogCategory log)
     {
         _log = log;
         for (int bus = 0; bus < BusCount; bus++)
@@ -87,7 +91,7 @@ public sealed class SoundManager : IDisposable
             _busCutoff[bus] = AudioFormat.NoCutoff;
         }
 
-        _clips = new ClipStore(memory, resources);
+        _clips = new ClipStore(memory, resources, threads, log);
         SoundClipLoader loader = new SoundClipLoader(_clips, resources, memory);
         string[] extensions = new string[] { ".wav", ".ogg" };
         ResourceType<SoundClip> clipType = ResourceType.Binary("Sound", loader, extensions);
@@ -148,6 +152,38 @@ public sealed class SoundManager : IDisposable
         }
     }
 
+    /// <summary>The frames the device takes at a time; a block without one.</summary>
+    public int BufferFrames
+    {
+        get
+        {
+            if (_device is null)
+            {
+                return AudioFormat.BlockFrames;
+            }
+
+            return _device.BufferFrames;
+        }
+    }
+
+    /// <summary>The voices kept on a grid (<see cref="VoiceDescription.CatchUp"/>) that were asked for after their start frame and lost their beginning, so far.</summary>
+    public long LateStarts
+    {
+        get
+        {
+            return _mixer.LateStarts;
+        }
+    }
+
+    /// <summary>The most frames one of them missed.</summary>
+    public long LatestStart
+    {
+        get
+        {
+            return _mixer.LatestStart;
+        }
+    }
+
     /// <summary>The voices started and not yet told as ended.</summary>
     public int VoicesPlaying
     {
@@ -172,41 +208,40 @@ public sealed class SoundManager : IDisposable
         return _clips.Create(samples, channels, sampleRate);
     }
 
+    /// <summary>A clip of that many frames at the mixer's rate, one channel or two interleaved, whose samples the filler, now the clip's, makes in the background.</summary>
+    public SoundClip CreateClip(ClipFiller filler, int channels, int frames)
+    {
+        if (channels != 1 && channels != 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channels), "A clip has one channel or two.");
+        }
+
+        return _clips.Create(filler, channels, AudioFormat.SampleRate, frames);
+    }
+
     /// <summary>
     /// Plays a clip, which the mixer reads itself; <see cref="VoiceHandle.None"/> when all 64 voices are taken, the clip is disposed, or
     /// the voice holds a number the mix cannot take: one that is not finite, a cutoff below 0 or a pitch of 0 or less.
     /// </summary>
     public VoiceHandle Play(SoundClip clip, in VoiceDescription voice)
     {
-        if (clip.IsDisposed)
-        {
-            Refuse("Play, given a disposed clip");
-            return VoiceHandle.None;
-        }
-
-        if (!Finite.Is(voice.Pitch) || voice.Pitch <= 0)
+        if (!IsPitch(voice.Pitch))
         {
             Refuse("Play, given a pitch that is not finite or not above 0");
             return VoiceHandle.None;
         }
 
-        VoiceHandle handle = Start(clip, null, in voice);
-        if (!handle.IsNone)
-        {
-            _slots.SetClip(handle.Slot, clip);
-            clip.AddVoice();
-        }
-
-        return handle;
+        return Start(clip, clip, null, in voice);
     }
 
     /// <summary>
-    /// Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken or the
-    /// voice holds a number that is not finite or a cutoff below 0.
+    /// Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken, the clip
+    /// it reads is disposed, or the voice holds a number that is not finite or a cutoff below 0.
     /// </summary>
     public VoiceHandle Play(ISoundSource source, in VoiceDescription voice)
     {
-        return Start(null, source, in voice);
+        SoundClip? read = source.Clip;
+        return Start(read, null, source, in voice);
     }
 
     /// <summary>Moves a voice's gains and cutoff to new ones over the next block; numbers the mix cannot take leave it as it is.</summary>
@@ -259,6 +294,30 @@ public sealed class SoundManager : IDisposable
         Send(in command);
     }
 
+    /// <summary>
+    /// How fast a clip's voice plays from now, as <see cref="VoiceDescription.Pitch"/>, reached over a few blocks so it glides: an engine
+    /// that follows its speed, a sound that passes by. A sound source plays at its own rate.
+    /// </summary>
+    public void SetPitch(VoiceHandle voice, float pitch)
+    {
+        if (!_slots.IsCurrent(voice))
+        {
+            return;
+        }
+
+        if (!IsPitch(pitch))
+        {
+            Refuse("SetPitch, given a pitch that is not finite or not above 0");
+            return;
+        }
+
+        MixerCommand command = new MixerCommand();
+        command.Kind = MixerCommandKind.SetPitch;
+        command.Slot = voice.Slot;
+        command.A = pitch;
+        Send(in command);
+    }
+
     /// <summary>Fades a voice out over the seconds and ends it; a voice not started yet ends at once, and so does one given a fade that is no time.</summary>
     public void Stop(VoiceHandle voice, float fadeSeconds = 0.05f)
     {
@@ -305,6 +364,24 @@ public sealed class SoundManager : IDisposable
     public bool IsPlaying(VoiceHandle voice)
     {
         return _slots.IsCurrent(voice);
+    }
+
+    /// <summary>Everything silent, the volumes kept, as while the player has another window in front.</summary>
+    public bool IsMuted
+    {
+        get
+        {
+            return _muted;
+        }
+
+        set
+        {
+            if (value != _muted)
+            {
+                _muted = value;
+                SendBus(AudioBusType.Master);
+            }
+        }
     }
 
     /// <summary>A bus's gain and low-pass cutoff, under its <c>audio.</c> volume, reached over the next block.</summary>
@@ -370,9 +447,11 @@ public sealed class SoundManager : IDisposable
     /// <summary>Once a frame on the main thread: takes the voices that ended into <see cref="Finished"/> and frees their slots.</summary>
     public void Update()
     {
+        _clips.Fill();
         SendWaiting();
         SendLate(_lateVoice, ref _lateVoices);
         SendLate(_lateDirection, ref _lateDirections);
+        SendLate(_latePitch, ref _latePitches);
         _finishedCount = 0;
         int slot;
         while (_mixer.Ended.TryTake(out slot))
@@ -505,8 +584,15 @@ public sealed class SoundManager : IDisposable
         return device;
     }
 
-    private VoiceHandle Start(SoundClip? clip, ISoundSource? source, in VoiceDescription voice)
+    // What is heard is a clip or a source; the clip kept while it is heard is that clip, or the one the source reads.
+    private VoiceHandle Start(SoundClip? kept, SoundClip? clip, ISoundSource? source, in VoiceDescription voice)
     {
+        if (kept != null && kept.IsDisposed)
+        {
+            Refuse("Play, given a disposed clip");
+            return VoiceHandle.None;
+        }
+
         if (!IsGain(voice.Left) || !IsGain(voice.Right) || !IsCutoff(voice.Cutoff))
         {
             Refuse("Play, " + OddNumber);
@@ -521,6 +607,10 @@ public sealed class SoundManager : IDisposable
         }
 
         ForgetLate(handle.Slot);
+        if (kept != null)
+        {
+            kept.PrepareFrom(0);
+        }
 
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.Play;
@@ -555,6 +645,12 @@ public sealed class SoundManager : IDisposable
             return VoiceHandle.None;
         }
 
+        if (kept != null)
+        {
+            _slots.SetClip(handle.Slot, kept);
+            kept.AddVoice();
+        }
+
         return handle;
     }
 
@@ -562,6 +658,11 @@ public sealed class SoundManager : IDisposable
     private static bool IsGain(float value)
     {
         return Finite.Is(value);
+    }
+
+    private static bool IsPitch(float value)
+    {
+        return Finite.Is(value) && value > 0;
     }
 
     /// <summary>A low-pass cutoff in hertz: finite and not below 0, where the filter would grow without end.</summary>
@@ -583,7 +684,7 @@ public sealed class SoundManager : IDisposable
 
     /// <summary>
     /// Puts a command in the queue to the sound thread. While the queue is full (the sound thread took none for a moment: a
-    /// device that opened again, a breakpoint), a voice's volumes and direction are let go, as they come again, and so is a voice
+    /// device that opened again, a breakpoint), a voice's volumes, direction and pitch are let go, as they come again, and so is a voice
     /// to start, which the caller is told of; a command that changes the mix for good (a stop, a bus, the room, the limiter) waits
     /// in <see cref="_waiting"/>, and so does every such command after it, so they arrive in their order.
     /// </summary>
@@ -600,6 +701,12 @@ public sealed class SoundManager : IDisposable
         if (kind == MixerCommandKind.SetDirection)
         {
             SendOrKeepLate(in command, _lateDirection, ref _lateDirections);
+            return true;
+        }
+
+        if (kind == MixerCommandKind.SetPitch)
+        {
+            SendOrKeepLate(in command, _latePitch, ref _latePitches);
             return true;
         }
 
@@ -666,6 +773,7 @@ public sealed class SoundManager : IDisposable
         ulong bit = 1UL << slot;
         _lateVoices &= ~bit;
         _lateDirections &= ~bit;
+        _latePitches &= ~bit;
     }
 
     /// <summary>
@@ -730,6 +838,11 @@ public sealed class SoundManager : IDisposable
     private void SendBus(AudioBusType bus)
     {
         float volume = Settings.GetVolume(bus);
+        if (bus == AudioBusType.Master && _muted)
+        {
+            volume = 0;
+        }
+
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.SetBus;
         command.Bus = bus;
@@ -861,7 +974,7 @@ public sealed class SoundManager : IDisposable
         {
             string message = string.Format(
                 CultureInfo.InvariantCulture,
-                "The sound thread took none of {0} sound commands, so the queue was full: {1} voices to start were let go, and {2} commands wait and are sent again each frame (of a voice's volumes and direction, only the latest).",
+                "The sound thread took none of {0} sound commands, so the queue was full: {1} voices to start were let go, and {2} commands wait and are sent again each frame (of a voice's volumes, direction and pitch, only the latest).",
                 Mixer.CommandCapacity,
                 _dropped,
                 _waited);

@@ -1,12 +1,14 @@
-using System.Text.Json;
+using System;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Story;
 
 /// <summary>Reads the kit's conditions and effects by their names.</summary>
 internal sealed class StoryRuleReader
 {
+    private static readonly string[] StateNames = new string[] { "notStarted", "active", "completed", "failed" };
+
     private readonly Quests _quests;
     private readonly DefinitionLibrary _definitions;
     private readonly TagRegistry _tags;
@@ -28,94 +30,56 @@ internal sealed class StoryRuleReader
         rules.RegisterEffect("completeObjective", ReadCompleteObjective);
     }
 
-    private Condition ReadQuestIs(JsonElement data)
+    private Condition ReadQuestIs(FieldReader fields)
     {
         QuestIsCondition condition = new QuestIsCondition(_quests, _definitions);
-        condition.Id = ReadTag(data, "quest"u8);
-        condition.State = ReadState(data);
-        JsonElement text;
-        if (data.TryGetProperty("failureText"u8, out text))
-        {
-            condition.FailureText = LocalizedText.Read(text);
-        }
-
+        condition.Id = ReadTag(fields, "quest"u8);
+        condition.State = (QuestStateType)fields.Word("state"u8, StateNames, (int)QuestStateType.Active);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
-    private Effect ReadStart(JsonElement data)
+    private Effect ReadStart(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Start, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Start, "quest"u8);
     }
 
-    private Effect ReadComplete(JsonElement data)
+    private Effect ReadComplete(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Complete, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Complete, "quest"u8);
     }
 
-    private Effect ReadFail(JsonElement data)
+    private Effect ReadFail(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Fail, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Fail, "quest"u8);
     }
 
-    private Effect ReadTrack(JsonElement data)
+    private Effect ReadTrack(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Track, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Track, "quest"u8);
     }
 
-    private Effect ReadCompleteObjective(JsonElement data)
+    private Effect ReadCompleteObjective(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.CompleteObjective, "objective"u8);
+        return ReadEffect(fields, QuestRuleType.CompleteObjective, "objective"u8);
     }
 
-    private QuestEffect ReadEffect(JsonElement data, QuestRuleType type, System.ReadOnlySpan<byte> key)
+    private QuestEffect ReadEffect(FieldReader fields, QuestRuleType type, ReadOnlySpan<byte> key)
     {
         QuestEffect effect = new QuestEffect(_quests, _definitions);
         effect.Type = type;
-        effect.Id = ReadTag(data, key);
+        effect.Id = ReadTag(fields, key);
         return effect;
     }
 
-    private Tag ReadTag(JsonElement data, System.ReadOnlySpan<byte> key)
+    private Tag ReadTag(FieldReader fields, ReadOnlySpan<byte> key)
     {
-        JsonElement value;
-        if (!data.TryGetProperty(key, out value) || value.ValueKind != JsonValueKind.String)
+        Tag tag = fields.KnownTag(key, _tags);
+        if (tag.IsNone)
         {
-            throw new JsonException("A quest rule names no " + System.Text.Encoding.UTF8.GetString(key) + ".");
+            fields.Tell(key, "is left out.");
         }
 
-        string name = value.GetString() ?? string.Empty;
-        return _tags.Get(name);
-    }
-
-    private static QuestStateType ReadState(JsonElement data)
-    {
-        JsonElement value;
-        if (!data.TryGetProperty("state"u8, out value))
-        {
-            return QuestStateType.Active;
-        }
-
-        string? name = value.GetString();
-        if (name == "notStarted")
-        {
-            return QuestStateType.NotStarted;
-        }
-
-        if (name == "completed")
-        {
-            return QuestStateType.Completed;
-        }
-
-        if (name == "failed")
-        {
-            return QuestStateType.Failed;
-        }
-
-        if (name == "active")
-        {
-            return QuestStateType.Active;
-        }
-
-        throw new JsonException("A questIs condition's state is notStarted, active, completed or failed, not '" + name + "'.");
+        return tag;
     }
 }

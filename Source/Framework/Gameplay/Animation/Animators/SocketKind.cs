@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
@@ -30,14 +31,9 @@ internal sealed class SocketKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its socket is not an object.");
-                continue;
-            }
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
-            string joint = AnimationScenes.ReadText(row, "joint"u8, "");
+            string joint = fields.Text("joint"u8, "");
             if (joint.Length == 0)
             {
                 context.Problem(i, "its socket names no joint.");
@@ -45,7 +41,7 @@ internal sealed class SocketKind : ComponentKind
             }
 
             Entity carrier = Entity.None;
-            EntityId id = AnimationScenes.ReadId(row, "carrier"u8);
+            EntityId id = fields.Id("carrier"u8);
             if (!id.IsNone)
             {
                 carrier = context.Resolve(i, id);
@@ -56,8 +52,8 @@ internal sealed class SocketKind : ComponentKind
                 }
             }
 
-            Vector3 offset = AnimationScenes.ReadVector(row, "offset"u8, Vector3.Zero);
-            Quaternion turn = AnimationScenes.ReadRotation(row, "rotation"u8);
+            Vector3 offset = fields.Vector("offset"u8, Vector3.Zero);
+            Quaternion turn = fields.Rotation("rotation"u8, Quaternion.Identity);
             _sockets.Add(entities[i], carrier, joint, offset, turn);
         }
     }
@@ -73,8 +69,8 @@ internal sealed class SocketKind : ComponentKind
             writer.WriteString("carrier", id.ToString());
         }
 
-        AnimationScenes.WriteVector(writer, "offset", _sockets.GetOffset(entity));
-        AnimationScenes.WriteRotation(writer, "rotation", _sockets.GetTurn(entity));
+        FieldWriter.Vector(writer, "offset"u8, _sockets.GetOffset(entity));
+        FieldWriter.Rotation(writer, "rotation"u8, _sockets.GetTurn(entity));
         writer.WriteEndObject();
     }
 

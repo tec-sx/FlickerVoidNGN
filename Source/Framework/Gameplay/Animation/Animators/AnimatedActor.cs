@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Logic;
@@ -18,7 +18,8 @@ namespace Straylight.Framework.Gameplay.Animation.Animators;
 /// One actor playing a setup: its play of the setup's graph, its logic when the setup has parameters or machines, what it last
 /// played in each scope game code fills, and how it has been moving and turning, which it measures into its Speed and Direction
 /// parameters, its bindings and its procedural nodes' inputs, with its place, the targets the game names, the impulses started
-/// and what it keeps of each trait, prepared before it is posed. It ends each frame it is posed with its
+/// and what it keeps of each trait, prepared before it is posed. Its whole frame runs on a worker, as it reads the game and
+/// writes only itself. It ends each frame it is posed with its
 /// pose in the skeleton's space and its skins as dual quaternions in its rig's order, with their scales, its morphs' weights and
 /// the box the skin stays in.
 /// </summary>
@@ -32,6 +33,9 @@ internal sealed class AnimatedActor
 
     /// <summary>A move longer than this in one frame is a jump, such as a load, and not measured as motion, in metres.</summary>
     private const float MaxStepDistance = 5;
+
+    /// <summary>How many frames an actor nothing draws goes between poses, so its box, and what hangs on its joints, follow it.</summary>
+    private const int UndrawnFrames = 8;
 
     /// <summary>Seconds a look or a reach the timelines stop cueing takes to ease out from its whole weight.</summary>
     private const float ReleaseSeconds = 0.2f;
@@ -88,8 +92,11 @@ internal sealed class AnimatedActor
     /// <summary>The frame it was last gathered in.</summary>
     public int Frame;
 
-    /// <summary>Whether the pose is worked out again this frame.</summary>
+    /// <summary>Whether it plays on this frame, so its pose changes.</summary>
     public bool Changed;
+
+    /// <summary>Whether anything drew it last frame; one nothing drew is posed only every so often.</summary>
+    public bool IsDrawn = true;
 
     /// <summary>Whether a load left scopes held for timelines that have not come back to claim them.</summary>
     public bool HasUnclaimed;
@@ -111,9 +118,13 @@ internal sealed class AnimatedActor
     private readonly List<AnimationTarget> _easing = new List<AnimationTarget>();
     private readonly List<string> _releasing = new List<string>();
     private string[]? _pushedMotions;
+    private AnimatorDescription _description;
+    private float _frameSeconds;
+    private bool _isPrepared;
+    private bool _isPoseDue;
+    private bool _poses;
     private float _seconds;
     private bool _posed;
-    private bool _skinned;
     private bool _playedScales;
     private bool _measured;
     private Vector3 _last;
@@ -126,6 +137,7 @@ internal sealed class AnimatedActor
     public AnimatedActor(Entity entity, AnimatorDescription description, string setupPath, ActorSetup setup, ActorRig? rig, IReadOnlyList<ActorTrait> traits, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
     {
         Entity = entity;
+        _description = description;
         GameParameters = parameters;
         GameTargets = targets;
         ActorPath = description.Actor;
@@ -306,20 +318,54 @@ internal sealed class AnimatedActor
         _posed = false;
     }
 
-    /// <summary>
-    /// Takes the frame's animator, place and targets, on the main thread: a frame of no time holds the pose, else motion is
-    /// measured, the bound parameters filled and then those the game sets, the procedural inputs set, the machines stepped and what
-    /// plays in each other scope changes as the animator asks, and the pose changes unless the animator's speed stops its time and
-    /// nothing it reads changed.
-    /// </summary>
-    public void Prepare(AnimatorDescription description, Vector3 position, Quaternion rotation, Vector3 scale, float seconds)
+    /// <summary>The frame's animator, seconds and number, which <see cref="Prepare"/> and <see cref="Update"/> go by.</summary>
+    public void Begin(AnimatorDescription description, float seconds, int frame)
     {
-        if (seconds <= 0 && _posed)
+        Frame = frame;
+        _description = description;
+        _frameSeconds = seconds;
+        _isPrepared = false;
+    }
+
+    /// <summary>
+    /// Takes the frame, which a frame of no time leaves as it was, then makes the impulses sent and the traits ready when the actor is
+    /// posed. <see cref="Update"/> does it on its worker unless it was done before.
+    /// </summary>
+    public void Prepare(TransformManager transforms)
+    {
+        _isPrepared = true;
+        Changed = false;
+        if (_frameSeconds > 0 || !_posed)
         {
-            Changed = false;
-            return;
+            Take(transforms, _frameSeconds);
         }
 
+        _poses = (Changed || _isPoseDue) && IsPoseRead();
+        if (_poses)
+        {
+            StartImpulses();
+            PrepareTraits();
+        }
+    }
+
+    /// <summary>Whether its pose is read this frame: while something draws it or a timeline holds it, on its first, and in its turn.</summary>
+    private bool IsPoseRead()
+    {
+        return IsDrawn || !_posed || _held.Count > 0 || (Frame + Entity.Index) % UndrawnFrames == 0;
+    }
+
+    /// <summary>
+    /// Takes the frame's place and targets: motion is measured, the bound parameters filled and then those the game sets, the
+    /// procedural inputs set, the machines stepped and what plays in each other scope changes as the animator asks, and the pose
+    /// changes unless the animator's speed stops its time and nothing it reads changed.
+    /// </summary>
+    private void Take(TransformManager transforms, float seconds)
+    {
+        AnimatorDescription description = _description;
+        ref readonly Matrix4x4 world = ref transforms.GetWorld(Entity);
+        Vector3 position = world.Translation;
+        Vector3 scale = PlaceMath.GetScale(in world);
+        Quaternion rotation = transforms.GetWorldRotation(Entity);
         Speed = description.Speed;
         _seconds = seconds * description.Speed;
         ProceduralInputs inputs = Instance.Inputs;
@@ -428,7 +474,7 @@ internal sealed class AnimatedActor
     }
 
     /// <summary>Starts the impulses sent since its last pose, for this pose alone, their world directions turned into skeleton space.</summary>
-    public void StartImpulses()
+    private void StartImpulses()
     {
         ProceduralInputs inputs = Instance.Inputs;
         List<StartedImpulse> started = inputs.Impulses;
@@ -444,10 +490,10 @@ internal sealed class AnimatedActor
     }
 
     /// <summary>
-    /// Prepares, on the main thread before the pose is worked out, each trait a node of its graph needs where such a node runs at
-    /// its level of detail, on or off screen as it is.
+    /// Prepares, before the pose is worked out, each trait a node of its graph needs where such a node runs at its level of detail,
+    /// on or off screen as it is.
     /// </summary>
-    public void PrepareTraits()
+    private void PrepareTraits()
     {
         PoseGraph graph = Instance.Graph;
         int lod = Instance.Lod;
@@ -463,23 +509,30 @@ internal sealed class AnimatedActor
     }
 
     /// <summary>
-    /// Works out the frame's pose when it changed, then its pose in model space, its skins and the box the skin stays in; on any
-    /// thread, as each actor keeps to its own memory.
+    /// Prepares the frame unless that was done, plays on, and, when the pose changed and is read, works out the pose, the pose in
+    /// model space, the skins and the box the skin stays in; on any thread, as each actor writes only its own memory.
     /// </summary>
-    public void Update()
+    public void Update(TransformManager transforms)
     {
-        if (!Changed && _skinned)
+        if (!_isPrepared)
         {
-            return;
+            Prepare(transforms);
         }
 
         if (Changed)
         {
             Instance.Update(_seconds);
-            Instance.Evaluate();
             _posed = true;
+            _isPoseDue = true;
         }
 
+        if (!_poses)
+        {
+            return;
+        }
+
+        _isPoseDue = false;
+        Instance.Evaluate();
         PoseBuffer pose = Instance.Pose;
         RigBinding binding = Setup.Binding;
         PoseMath.ToModel(pose, binding.Skeleton.Parents, Model);
@@ -494,7 +547,6 @@ internal sealed class AnimatedActor
         ReadOnlySpan<float> channels = pose.Channels;
         int weighed = Math.Min(Morphs.Length, pose.ChannelCount);
         channels.Slice(0, weighed).CopyTo(Morphs);
-        _skinned = true;
         PoseVersion++;
     }
 

@@ -1,11 +1,12 @@
 using System.Numerics;
 using System.Text;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Rules;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Joints;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
-using Xunit;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;
 
@@ -56,7 +57,7 @@ public sealed class PhysicsScenesTests
     }
 
     [Fact]
-    public void ABodyWithAnUnknownKindOrNoShapeIsToldAndLeftOut()
+    public void ABodyOfAnUnknownKindIsStaticAndOneWithNoShapeIsLeftOut()
     {
         _builder.WithScene("Scenes/Bad.slscene", """
             {
@@ -70,10 +71,10 @@ public sealed class PhysicsScenesTests
 
         using Game game = _builder.Build("Scenes/Bad.slscene");
 
-        game.Physics.BodyCount.Should().Be(0);
+        game.Physics.BodyCount.Should().Be(1);
         game.Physics.Triggers.Count.Should().Be(0);
         string told = _builder.Told();
-        told.Should().Contain("Floating").And.Contain("Shapeless").And.Contain("Nowhere");
+        told.Should().Contain("'floating' is none of static, kinematic, dynamic, so static is used").And.Contain("Shapeless").And.Contain("Nowhere");
     }
 
     [Fact]
@@ -206,5 +207,25 @@ public sealed class PhysicsScenesTests
         using Stream stream = _builder.Files.OpenRead(path);
         using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    [Theory]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": 4 }", "kind is a number, not a text")]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": \"Area.Yard\", \"activatedBy\": [] }", "needs a declared tag as its kind, and as its activatedBy")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 }, \"restitution\": 1e30 }", "restitution")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1e30 } }", "10 km")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"type\": {} }", "type")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"axis\": [0, 0, 0] }", "axis")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"parent\": \"0000000000000009\" }", "not on itself")]
+    public void AWrongRowIsToldAndTheSceneGoesOn(string rows, string told)
+    {
+        string scene = "{ \"entities\": [ { \"id\": \"0000000000000009\", \"transform\": { \"position\": [0, 5, 0] }, " + rows + " }, { \"id\": \"000000000000000a\", \"transform\": { \"position\": [9, 5, 0] }, \"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } } } ] }";
+        using Game game = _builder.WithScene("Scenes/Wrong.slscene", scene).Build("Scenes/Wrong.slscene");
+
+        PhysicsScenesTestsBuilder.Run(game, 0.5f);
+
+        _builder.Told().Should().Contain(told).And.NotContain("threw");
+        Entity other = PhysicsScenesTestsBuilder.Find(game, 10);
+        game.Transforms.GetWorldPosition(other).Y.Should().BeLessThan(5);
     }
 }

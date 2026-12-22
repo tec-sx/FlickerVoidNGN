@@ -1,11 +1,8 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Interface.UI.Views;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Framework.Interface.UI.Tests.Stages;
 
@@ -172,5 +169,25 @@ public sealed class StageListTests : IDisposable
         taken.Should().Throw<ArgumentException>();
         none.Should().Throw<ArgumentOutOfRangeException>();
         _builder.Stages.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void AStagesFloorStandsInNobodysWay()
+    {
+        _builder.Game.ExpectingProblems();
+        _builder.WithFile("Stages/Floor.slscene", """
+            { "entities": [
+              { "id": "0000000000000001", "name": "Floor", "transform": { "position": [5, 4, 5] }, "rigidBody": { "shape": { "box": [2, 0.1, 2] } } },
+              { "id": "0000000000000002", "name": "Plinth", "transform": { "position": [5, 3, 5] }, "solid": { "box": [2, 1, 2] } } ] }
+            """);
+        _builder.Game.WithScene("""
+            { "entities": [ { "id": "0000000000000001", "name": "Ground", "transform": { "position": [0, -0.1, 0] }, "rigidBody": { "shape": { "box": [20, 0.1, 20] } } } ] }
+            """);
+        _builder.Start();
+
+        _builder.Stages.Create("Stages/Floor.slscene", new StageDescription(StageListTestsBuilder.Layer));
+        _builder.Game.Frame();
+
+        _builder.Game.Game.Physics.BodyCount.Should().Be(1, "the world's ground alone has a body");
     }
 }

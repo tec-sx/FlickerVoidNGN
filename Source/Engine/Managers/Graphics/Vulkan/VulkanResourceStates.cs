@@ -44,6 +44,7 @@ internal readonly struct VulkanResourceStates
         table[(int)ResourceState.DepthWrite] = new VulkanResourceStates(ImageLayout.DepthStencilAttachmentOptimal, DepthStages, AccessFlags2.DepthStencilAttachmentReadBit | AccessFlags2.DepthStencilAttachmentWriteBit);
         table[(int)ResourceState.DepthRead] = new VulkanResourceStates(ImageLayout.DepthStencilReadOnlyOptimal, DepthStages | ShaderStages, AccessFlags2.DepthStencilAttachmentReadBit | AccessFlags2.ShaderReadBit);
         table[(int)ResourceState.IndexBuffer] = new VulkanResourceStates(ImageLayout.Undefined, PipelineStageFlags2.IndexInputBit, AccessFlags2.IndexReadBit);
+        table[(int)ResourceState.MeshRead] = new VulkanResourceStates(ImageLayout.Undefined, ShaderStages | PipelineStageFlags2.IndexInputBit, AccessFlags2.ShaderReadBit | AccessFlags2.IndexReadBit);
         table[(int)ResourceState.IndirectArgument] = new VulkanResourceStates(ImageLayout.Undefined, PipelineStageFlags2.DrawIndirectBit, AccessFlags2.IndirectCommandReadBit);
         table[(int)ResourceState.Present] = new VulkanResourceStates(ImageLayout.PresentSrcKhr, PipelineStageFlags2.None, AccessFlags2.None);
         return table;

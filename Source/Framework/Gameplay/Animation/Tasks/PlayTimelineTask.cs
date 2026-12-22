@@ -1,9 +1,8 @@
 using System;
-using System.IO;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Tasks;
@@ -114,22 +113,17 @@ public sealed class PlayTimelineTask : BehaviourTask
         }
     }
 
-    internal static PlayTimelineTask Read(AnimationManager animation, TagRegistry tags, JsonElement data)
+    internal static PlayTimelineTask Read(AnimationManager animation, TagRegistry tags, FieldReader fields)
     {
         PlayTimelineTask task = new PlayTimelineTask(animation);
-        task.Timeline = AnimationScenes.ReadText(data, "timeline"u8, "");
+        task.Timeline = fields.Text("timeline"u8, "");
         if (task.Timeline.Length == 0)
         {
-            throw new InvalidDataException("A playTimeline task names its timeline.");
+            fields.Tell("timeline"u8, "is left out.");
         }
 
-        string toward = AnimationScenes.ReadText(data, "toward"u8, "");
-        if (toward.Length > 0)
-        {
-            task.Toward = tags.Declare(toward);
-        }
-
-        task.Wait = AnimationScenes.ReadSwitch(data, "wait"u8, true);
+        task.Toward = fields.Tag("toward"u8, tags);
+        task.Wait = fields.Switch("wait"u8, true);
         return task;
     }
 }

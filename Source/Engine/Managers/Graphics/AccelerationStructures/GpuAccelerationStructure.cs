@@ -1,11 +1,8 @@
 using System;
-
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
-
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Vulkan;
 
 namespace Straylight.Engine.Managers.Graphics.AccelerationStructures;
@@ -74,7 +71,8 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
         info.Offset = 0;
         info.Size = sizes.AccelerationStructureSize;
         info.Type = type;
-        VulkanResult.Check(extension.CreateAccelerationStructure(device.Handle, &info, null, out AccelerationStructureKHR handle));
+        AccelerationStructureKHR handle;
+        VulkanResult.Check(extension.CreateAccelerationStructure(device.Handle, &info, null, out handle));
         Handle = handle;
         AccelerationStructureDeviceAddressInfoKHR addressInfo = new AccelerationStructureDeviceAddressInfoKHR();
         addressInfo.SType = StructureType.AccelerationStructureDeviceAddressInfoKhr;
@@ -111,6 +109,14 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
         return new GpuAccelerationStructure(device, AccelerationStructureTypeKHR.BottomLevelKhr, sizes, description.Name, description.VertexCount, description.IndexCount, 0, description.Refittable);
     }
 
+    /// <summary>A structure of that many bytes for a copy of one that was built, whose least size it is.</summary>
+    internal static GpuAccelerationStructure CreateCompacted(GraphicsDevice device, GpuAccelerationStructure whole, long size)
+    {
+        AccelerationStructureBuildSizesInfoKHR sizes = new AccelerationStructureBuildSizesInfoKHR();
+        sizes.AccelerationStructureSize = (ulong)size;
+        return new GpuAccelerationStructure(device, AccelerationStructureTypeKHR.BottomLevelKhr, sizes, "Compacted mesh part", whole.VertexCount, whole.IndexCount, 0, false);
+    }
+
     internal static GpuAccelerationStructure CreateTopLevel(GraphicsDevice device, in TopLevelDescription description)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(description.InstanceCapacity);
@@ -135,7 +141,7 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
             return BuildAccelerationStructureFlagsKHR.PreferFastTraceBitKhr | BuildAccelerationStructureFlagsKHR.AllowUpdateBitKhr;
         }
 
-        return BuildAccelerationStructureFlagsKHR.PreferFastTraceBitKhr;
+        return BuildAccelerationStructureFlagsKHR.PreferFastTraceBitKhr | BuildAccelerationStructureFlagsKHR.AllowCompactionBitKhr;
     }
 
     /// <summary>Opaque triangles: float3 positions at the start of each vertex and 32-bit indices, at those addresses.</summary>

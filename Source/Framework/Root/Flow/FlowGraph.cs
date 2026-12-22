@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Flow;
 
@@ -23,9 +24,11 @@ public sealed class FlowGraph
     public readonly int Start;
 
     private readonly int[] _firstLink;
+    private readonly Dictionary<string, int> _placeOf;
 
-    private FlowGraph(string path, FlowNode[] nodes, FlowLink[] links, int start)
+    private FlowGraph(string path, FlowNode[] nodes, Dictionary<string, int> placeOf, FlowLink[] links, int start)
     {
+        _placeOf = placeOf;
         Path = path;
         Nodes = nodes;
         Links = links;
@@ -50,15 +53,13 @@ public sealed class FlowGraph
         return new ReadOnlySpan<FlowLink>(Links, first, end - first);
     }
 
-    /// <summary>The node with the id, or null.</summary>
+    /// <summary>The node with the id, or that had it once; or null.</summary>
     public FlowNode? Find(string id)
     {
-        for (int i = 0; i < Nodes.Length; i++)
+        int place;
+        if (_placeOf.TryGetValue(id, out place))
         {
-            if (string.Equals(Nodes[i].Id, id, StringComparison.Ordinal))
-            {
-                return Nodes[i];
-            }
+            return Nodes[place];
         }
 
         return null;
@@ -81,8 +82,9 @@ public sealed class FlowGraph
 
     private static FlowGraph Read(JsonElement root, string path, FlowNodeTypes types)
     {
+        FieldReader graph = FieldReader.ForRule(root, "A flow graph");
         JsonElement list;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("nodes", out list) || list.ValueKind != JsonValueKind.Array)
+        if (!graph.TryGetList("nodes"u8, out list))
         {
             throw new InvalidDataException("A flow graph has a list of nodes.");
         }
@@ -100,14 +102,18 @@ public sealed class FlowGraph
         int place = 0;
         foreach (JsonElement data in list.EnumerateArray())
         {
-            string type = ReadText(data, "type", place);
-            string id = ReadText(data, "id", place);
+            FieldReader fields = graph.Over(data, "Node " + place);
+            string type = ReadText(fields, "type"u8);
+            string id = ReadText(fields, "id"u8);
             if (!placeOf.TryAdd(id, place))
             {
                 throw new InvalidDataException("Two nodes have the id '" + id + "'.");
             }
 
-            FlowNode node = types.Read(type, data);
+            fields.Skip("x"u8);
+            fields.Skip("y"u8);
+            fields = graph.Over(data, "The " + type + " node '" + id + "'");
+            FlowNode node = types.Read(type, fields);
             node.Index = place;
             node.Id = id;
             nodes[place] = node;
@@ -120,10 +126,10 @@ public sealed class FlowGraph
             place++;
         }
 
-        JsonElement startId;
-        if (root.TryGetProperty("start", out startId) && startId.ValueKind == JsonValueKind.String)
+        string? startId = graph.Text("start"u8);
+        if (startId is not null)
         {
-            start = FindPlace(placeOf, startId.GetString()!);
+            start = FindPlace(placeOf, startId);
         }
 
         if (start < 0)
@@ -133,12 +139,15 @@ public sealed class FlowGraph
 
         List<FlowLink> links = new List<FlowLink>();
         JsonElement linkList;
-        if (root.TryGetProperty("links", out linkList) && linkList.ValueKind == JsonValueKind.Array)
+        if (graph.TryGetList("links"u8, out linkList))
         {
-            foreach (JsonElement link in linkList.EnumerateArray())
+            foreach (JsonElement data in linkList.EnumerateArray())
             {
-                int from = FindPlace(placeOf, ReadText(link, "from", links.Count));
-                int to = FindPlace(placeOf, ReadText(link, "to", links.Count));
+                FieldReader link = graph.Over(data, "Link " + links.Count);
+                string fromId = ReadText(link, "from"u8);
+                string toId = ReadText(link, "to"u8);
+                int from = FindPlace(placeOf, fromId);
+                int to = FindPlace(placeOf, toId);
                 int output = ReadOutput(link, typeOf[from], types);
                 links.Add(new FlowLink(from, output, to));
             }
@@ -146,23 +155,47 @@ public sealed class FlowGraph
 
         FlowLink[] sorted = links.ToArray();
         Array.Sort(sorted, CompareLinks);
-        return new FlowGraph(path, nodes, sorted, start);
+        AddFormerIds(graph, list, placeOf);
+        graph.TellUnread();
+        return new FlowGraph(path, nodes, placeOf, sorted, start);
     }
 
-    private static int ReadOutput(JsonElement link, string type, FlowNodeTypes types)
+    // "was": ["found"] keeps the saves made before a node was renamed.
+    private static void AddFormerIds(FieldReader graph, JsonElement list, Dictionary<string, int> placeOf)
+    {
+        int place = 0;
+        List<string> was = new List<string>();
+        foreach (JsonElement data in list.EnumerateArray())
+        {
+            FieldReader fields = graph.Over(data, "Node " + place);
+            was.Clear();
+            fields.Texts("was"u8, was);
+            for (int i = 0; i < was.Count; i++)
+            {
+                if (!placeOf.TryAdd(was[i], place))
+                {
+                    fields.Tell("was"u8, "names '" + was[i] + "', which another node has.");
+                }
+            }
+
+            place++;
+        }
+    }
+
+    private static int ReadOutput(FieldReader link, string type, FlowNodeTypes types)
     {
         JsonElement output;
-        if (!link.TryGetProperty("output", out output))
+        if (!link.TryGet("output"u8, out output))
         {
             return 0;
         }
 
         if (output.ValueKind == JsonValueKind.Number)
         {
-            return output.GetInt32();
+            return link.Int("output"u8, 0, 0, int.MaxValue);
         }
 
-        string name = output.GetString() ?? string.Empty;
+        string name = link.Text("output"u8, string.Empty);
         int found = types.FindOutput(type, name);
         if (found < 0)
         {
@@ -194,15 +227,16 @@ public sealed class FlowGraph
         return place;
     }
 
-    private static string ReadText(JsonElement data, string key, int place)
+    private static string ReadText(FieldReader fields, ReadOnlySpan<byte> name)
     {
-        JsonElement value;
-        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty(key, out value) || value.ValueKind != JsonValueKind.String)
+        string? text = fields.Text(name);
+        if (text is null)
         {
-            throw new InvalidDataException("Entry " + place + " has no " + key + ".");
+            fields.Tell(name, "is left out.");
+            return string.Empty;
         }
 
-        return value.GetString()!;
+        return text;
     }
 
     private static JsonReaderOptions CreateReaderOptions()

@@ -8,7 +8,6 @@ namespace Straylight.Engine.Managers.Graphics.Textures;
 public static class PixelFormatExtensions
 {
     private const int BlockSize = 4;
-    private const int BytesPerBlock = 16;
 
     /// <summary>Bytes per texel of an uncompressed format; block-compressed formats throw.</summary>
     public static int GetBytesPerPixel(this PixelFormat format)
@@ -42,7 +41,7 @@ public static class PixelFormatExtensions
     /// <summary>Whether the format stores 4x4 blocks of texels rather than single texels.</summary>
     public static bool IsBlockCompressed(this PixelFormat format)
     {
-        return format == PixelFormat.Bc7UNorm || format == PixelFormat.Bc7UNormSrgb;
+        return format == PixelFormat.Bc4UNorm || format == PixelFormat.Bc7UNormSrgb;
     }
 
     /// <summary>Bytes in one tightly packed row of texels, or of blocks for a block-compressed format.</summary>
@@ -51,7 +50,13 @@ public static class PixelFormatExtensions
         if (format.IsBlockCompressed())
         {
             int blocks = (width + BlockSize - 1) / BlockSize;
-            return blocks * BytesPerBlock;
+            int blockBytes = 16;
+            if (format == PixelFormat.Bc4UNorm)
+            {
+                blockBytes = 8;
+            }
+
+            return blocks * blockBytes;
         }
 
         return format.GetBytesPerPixel() * width;

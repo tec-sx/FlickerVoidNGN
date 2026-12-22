@@ -1,10 +1,10 @@
-using Straylight.Editor.Core.Setups.Files;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Straylight.Editor.Core.Setups.Files;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using Straylight.Editor.Core.Inspector;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;

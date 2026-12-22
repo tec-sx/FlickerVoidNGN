@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -25,6 +26,15 @@ public abstract class ComponentKind
     public bool ActivatesWhileEditing;
 
     /// <summary>
+    /// Whether its rows act on the world the game plays in, such as a body, an area or a sound; a scene loaded apart, a menu's stage,
+    /// takes none of them.
+    /// </summary>
+    public bool BelongsToWorld;
+
+    /// <summary>Whether its rows may be any value, such as a list; a row of any other kind that is no object is told and never reaches it.</summary>
+    public bool ReadsAnyValue;
+
+    /// <summary>
     /// Whether its system sets the place of the entities with its rows, such as a fitting its building stands in its opening; tools
     /// show such an entity where the game puts it and never move it.
     /// </summary>
@@ -32,8 +42,10 @@ public abstract class ComponentKind
 
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private const int MaxKeyLength = 64;
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<string> _excluded = new List<string>();
     private string _start = string.Empty;
     private string _defaults = string.Empty;
 
@@ -110,6 +122,48 @@ public abstract class ComponentKind
         minimum = double.NegativeInfinity;
         maximum = double.PositiveInfinity;
         return false;
+    }
+
+    /// <summary>The range of the number field with the key, written in UTF-8 as the rows' fields are read; nothing is allocated.</summary>
+    public bool TryGetRange(ReadOnlySpan<byte> key, out double minimum, out double maximum)
+    {
+        minimum = double.NegativeInfinity;
+        maximum = double.PositiveInfinity;
+        if (_ranges.Count == 0 || key.Length > MaxKeyLength)
+        {
+            return false;
+        }
+
+        Span<char> name = stackalloc char[MaxKeyLength];
+        int length = Encoding.UTF8.GetChars(key, name);
+        Dictionary<string, double[]>.AlternateLookup<ReadOnlySpan<char>> lookup = _ranges.GetAlternateLookup<ReadOnlySpan<char>>();
+        double[]? range;
+        if (!lookup.TryGetValue(name.Slice(0, length), out range))
+        {
+            return false;
+        }
+
+        minimum = range[0];
+        maximum = range[1];
+        return true;
+    }
+
+    /// <summary>
+    /// Names a kind whose rows can't share an entity with this one's, as a point light's and a spot light's; each names the other.
+    /// The row read second is told and left out, and tools don't offer it.
+    /// </summary>
+    public void Exclude(string kind)
+    {
+        _excluded.Add(kind);
+    }
+
+    /// <summary>The kinds <see cref="Exclude"/> named.</summary>
+    public IReadOnlyList<string> Excluded
+    {
+        get
+        {
+            return _excluded;
+        }
     }
 
     /// <summary>Names a text field of the kind's rows that names an entity by its id, by the field's key; tools pick the entity.</summary>

@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 
@@ -185,10 +185,15 @@ public sealed class BoomTable
         return _shownLengths[row];
     }
 
-    /// <summary>Turns the boom to the yaw and pitch in degrees, the pitch held inside its limits; eased by its turn settle.</summary>
+    /// <summary>Turns the boom to the yaw and pitch in degrees, the pitch held inside its limits; eased by its turn settle; a turn that is not a number changes nothing.</summary>
     public void SetTurn(Entity entity, float yaw, float pitch)
     {
         int row = GetRowOf(entity);
+        if (!Finite.Is(yaw) || !Finite.Is(pitch))
+        {
+            return;
+        }
+
         ref BoomDescription description = ref _descriptions[row];
         description.Yaw = yaw;
         description.Pitch = Math.Clamp(pitch, description.MinPitch, description.MaxPitch);
@@ -203,9 +208,15 @@ public sealed class BoomTable
         SetTurn(entity, description.Yaw + yaw, description.Pitch + pitch);
     }
 
+    /// <summary>Gives the arm another length, at least 0; one that is not a number changes nothing.</summary>
     public void SetLength(Entity entity, float length)
     {
         int row = GetRowOf(entity);
+        if (!Finite.Is(length))
+        {
+            return;
+        }
+
         _descriptions[row].Length = MathF.Max(0, length);
         _changed[row] = true;
     }

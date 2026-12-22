@@ -1,30 +1,42 @@
 using System;
 using System.Numerics;
-
 using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Upscaling;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>What the passes of one frame share: the scene, the view, the targets and what earlier passes worked out. Everyone reads it; only the renderer and its passes set it.</summary>
 public sealed class RenderContext
 {
-    private int[] _visibleMeshes = new int[256];
+    /// <summary>What a row is drawn for: the view, a shadow, or rays that may meet it.</summary>
+    internal const byte InView = 1;
+    internal const byte InShadow = 2;
+    internal const byte InRays = 4;
+
+    private int[] _visibleMeshes = Array.Empty<int>();
     private GpuLight[] _lights = new GpuLight[64];
     private BoundingSphere[] _lightSpheres = new BoundingSphere[64];
-    private Matrix4x4[] _previousWorlds = new Matrix4x4[256];
-    private byte[] _rowUse = new byte[256];
-    private int[] _rowFirstDraw = new int[256];
-    private int[] _rowDrawCount = new int[256];
+    private Matrix4x4[] _previousWorlds = Array.Empty<Matrix4x4>();
+    private byte[] _rowUse = Array.Empty<byte>();
+    private int[] _rowFirstDraw = Array.Empty<int>();
+    private int[] _rowDrawCount = Array.Empty<int>();
+    private sbyte[] _rowLevel = Array.Empty<sbyte>();
     private ShadowView[] _shadowViews = new ShadowView[16];
     private GpuShadow[] _shadows = new GpuShadow[16];
     private BatchDraw[] _batches = new BatchDraw[16];
@@ -107,6 +119,9 @@ public sealed class RenderContext
 
     /// <summary>The draws of the visible meshes' parts, in the order of the frame buffer's draw records.</summary>
     public DrawList Draws { get; } = new DrawList();
+
+    /// <summary>Where a pass gathers its draws of single meshes and sends them together.</summary>
+    internal DrawRuns Runs = null!;
 
     /// <summary>Whether point and spot lights light the scene.</summary>
     public bool LocalLights { get; internal set; } = true;
@@ -233,8 +248,8 @@ public sealed class RenderContext
     /// <summary>The bindless index of the shadow atlas, or <see cref="GpuLight.None"/> without shadows.</summary>
     public uint ShadowAtlas { get; internal set; } = GpuLight.None;
 
-    /// <summary>The rows of the scene's meshes in each shadow view, the run each view's <see cref="ShadowView.FirstCaster"/> names.</summary>
-    public ReadOnlySpan<int> CasterRows
+    /// <summary>The rows of the scene's meshes in each shadow view that draws any, one run a view.</summary>
+    internal ReadOnlySpan<int> CasterRows
     {
         get { return new ReadOnlySpan<int>(_casterRows, 0, CasterRowCount); }
     }
@@ -290,11 +305,6 @@ public sealed class RenderContext
         return (uint)(ShadowCount - 1);
     }
 
-    internal ref ShadowView GetShadowView(int view)
-    {
-        return ref _shadowViews[view];
-    }
-
     /// <summary>Room for this many more caster rows after those found so far.</summary>
     internal Span<int> GetCasterRoom(int rows)
     {
@@ -308,10 +318,16 @@ public sealed class RenderContext
         return new Span<int>(_casterRows, CasterRowCount, rows);
     }
 
-    /// <summary>What each row is drawn for this frame: 1 in the view, 2 in a shadow, both or none.</summary>
+    /// <summary>What each row is drawn for this frame, any of <see cref="InView"/>, <see cref="InShadow"/> and <see cref="InRays"/> together, or 0.</summary>
     internal byte[] RowUse
     {
         get { return _rowUse; }
+    }
+
+    /// <summary>The level of detail each row draws at this frame, and until it is picked the frame before's; -1 for a mesh with nothing to draw.</summary>
+    internal sbyte[] RowLevel
+    {
+        get { return _rowLevel; }
     }
 
     /// <summary>The first of each drawn row's draws and how many it has, by row.</summary>
@@ -342,6 +358,8 @@ public sealed class RenderContext
             _rowUse = new byte[size];
             _rowFirstDraw = new int[size];
             _rowDrawCount = new int[size];
+            _rowLevel = new sbyte[size];
+            Array.Fill(_rowLevel, (sbyte)-1);
         }
 
         return new Span<int>(_visibleMeshes, 0, meshes);

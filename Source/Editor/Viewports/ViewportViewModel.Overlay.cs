@@ -5,7 +5,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Viewports;
