@@ -37,6 +37,39 @@ public sealed class MoverTableTests
     }
 
     [Fact]
+    public void MoversToldToGoBeforeTheirGroundIsBuiltStandUntilItIs()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        NavigationManager navigation = builder.WithWorkers(3).Build();
+        MoverTable movers = navigation.Movers;
+        builder.Floor(40, 40);
+        Entity walker = builder.Walker(new Vector3(-1, 0, 0), 2);
+        Entity steered = builder.Walker(new Vector3(0, 0, 5), 2);
+
+        movers.MoveTo(walker, new Vector3(1, 0, 0), false);
+        movers.Steer(steered, new Vector2(1, 0), false);
+        builder.Frame();
+        bool ready = navigation.Paths.IsReady;
+        Vector3 stood = builder.Transforms.GetWorldPosition(walker);
+        int frames = 0;
+        while (!navigation.Paths.IsReady && frames < 5000)
+        {
+            Thread.Sleep(1);
+            builder.Frame();
+            movers.Blocked.Length.Should().Be(0);
+            frames++;
+        }
+
+        builder.Run(1.2f);
+
+        ready.Should().BeFalse();
+        stood.X.Should().Be(-1);
+        movers.GetState(walker).Should().Be(MoverStateType.Idle);
+        builder.Transforms.GetWorldPosition(walker).X.Should().BeApproximately(1, 0.01f);
+        builder.Transforms.GetWorldPosition(steered).X.Should().BeGreaterThan(2);
+    }
+
+    [Fact]
     public void AMoverRunsAtItsRunSpeedAndTellsItsVelocity()
     {
         using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();

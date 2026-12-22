@@ -189,3 +189,31 @@ internal struct MainThreadJob : IRangeJob
         }
     }
 }
+
+/// <summary>A background job that says when it has begun and ends when the test opens its gate.</summary>
+internal sealed class GatedJob : BackgroundJob
+{
+    public readonly ManualResetEventSlim Begun = new ManualResetEventSlim();
+    public readonly ManualResetEventSlim Gate = new ManualResetEventSlim();
+    public bool Fails;
+    public int WaitBeforeEnd;
+    public int Runs;
+    public int Thread;
+
+    protected override void Execute()
+    {
+        Thread = Environment.CurrentManagedThreadId;
+        Runs++;
+        Begun.Set();
+        Gate.Wait();
+        if (WaitBeforeEnd > 0)
+        {
+            System.Threading.Thread.Sleep(WaitBeforeEnd);
+        }
+
+        if (Fails)
+        {
+            throw new InvalidOperationException("The job failed.");
+        }
+    }
+}

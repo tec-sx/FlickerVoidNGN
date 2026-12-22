@@ -895,9 +895,10 @@ public sealed class PhysicsManager : IDisposable
     }
 
     /// <summary>
-    /// Adds the triangles of every surface whose box meets <paramref name="area"/>, where it stands: what paths are built over.
+    /// Adds to each area's list the triangles of every surface whose box meets it, where it stands: what paths are built over. The
+    /// bodies are walked once however many areas are asked for.
     /// </summary>
-    public void GetSurfaces(in Bounds area, TriangleList into)
+    public void GetSurfaces(ReadOnlySpan<Bounds> areas, ReadOnlySpan<TriangleList> into)
     {
         for (int row = 0; row < _table.Count; row++)
         {
@@ -907,14 +908,15 @@ public sealed class PhysicsManager : IDisposable
             }
 
             Bounds box = BoundsAt(row, _table.Positions[row], _table.Rotations[row]);
-            if (!box.Intersects(area))
-            {
-                continue;
-            }
-
             Matrix4x4 world = Matrix4x4.CreateFromQuaternion(_table.Rotations[row]);
             world.Translation = _table.Positions[row];
-            Shapes.WriteTriangles(_table.Shapes[row], in world, into);
+            for (int i = 0; i < areas.Length; i++)
+            {
+                if (box.Intersects(areas[i]))
+                {
+                    Shapes.WriteTriangles(_table.Shapes[row], in world, into[i]);
+                }
+            }
         }
     }
 

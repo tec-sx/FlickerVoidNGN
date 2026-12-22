@@ -20,7 +20,7 @@ public sealed class SurfaceTests
         builder.Box(new Vector3(3, 1, 0), BodyKindType.Static, new Vector3(1, 1, 2), PhysicsLayerType.Static, 0);
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(Everywhere, triangles);
+        physics.GetSurfaces([Everywhere], [triangles]);
 
         triangles.TriangleCount.Should().Be(12);
         for (int i = 0; i < triangles.PointCount; i++)
@@ -41,7 +41,7 @@ public sealed class SurfaceTests
         builder.Box(middle, BodyKindType.Static, new Vector3(1, 2, 3), PhysicsLayerType.Static, 0);
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(Everywhere, triangles);
+        physics.GetSurfaces([Everywhere], [triangles]);
 
         SurfaceTestsBuilder.FacesTurnOutward(triangles, middle).Should().BeTrue();
     }
@@ -56,7 +56,7 @@ public sealed class SurfaceTests
         physics.AddBody(post, description);
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(Everywhere, triangles);
+        physics.GetSurfaces([Everywhere], [triangles]);
 
         SurfaceTestsBuilder.FacesTurnOutward(triangles, new Vector3(0, 1, 0)).Should().BeTrue();
         SurfaceTestsBuilder.HighestPoint(triangles).Y.Should().BeApproximately(2, 0.001f);
@@ -80,7 +80,7 @@ public sealed class SurfaceTests
         physics.AddBody(door, leaf);
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(Everywhere, triangles);
+        physics.GetSurfaces([Everywhere], [triangles]);
 
         triangles.TriangleCount.Should().Be(12);
         SurfaceTestsBuilder.HighestPoint(triangles).X.Should().BeInRange(-3.5f, -2.5f);
@@ -95,7 +95,7 @@ public sealed class SurfaceTests
         builder.Box(new Vector3(20, 0.5f, 0), BodyKindType.Static, new Vector3(0.5f), PhysicsLayerType.Static, 0);
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(new Bounds(new Vector3(15, -1, -5), new Vector3(25, 5, 5)), triangles);
+        physics.GetSurfaces([new Bounds(new Vector3(15, -1, -5), new Vector3(25, 5, 5))], [triangles]);
 
         triangles.TriangleCount.Should().Be(12);
         triangles.GetPoint(0).X.Should().BeGreaterThan(19);
@@ -119,7 +119,7 @@ public sealed class SurfaceTests
         physics.AddBody(builder.Place(new Vector3(0, 10, 0)), BodyDescription.Of(BodyKindType.Static, pair));
         TriangleList triangles = new TriangleList();
 
-        physics.GetSurfaces(Everywhere, triangles);
+        physics.GetSurfaces([Everywhere], [triangles]);
 
         triangles.TriangleCount.Should().Be(2 + 24);
         triangles.GetPoint(0).Should().Be(new Vector3(-1, 3, -1));

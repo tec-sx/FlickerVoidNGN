@@ -17,8 +17,9 @@ namespace Straylight.Framework.Gameplay.Navigation.Ground;
 
 /// <summary>
 /// Finds ways over the walkable ground, round the bodies marked as obstacles. The ground is tiles on one grid over the world, each
-/// built from the physics world's surfaces where they are: tiles never built are built at once, on the workers; a tile whose ground
-/// changed is built again once it has stayed still a while, a few a frame. A path is a search over the polygons, then the shortest
+/// built from the physics world's surfaces where they are, on background jobs while frames go by: ground that came, went or was put
+/// elsewhere at once, ground that moves once it has stayed still a while; what was there is walked until the new tile is taken. A
+/// tile whose last surface went is given up. A path is a search over the polygons, then the shortest
 /// line through their openings, with a point wherever it crosses from one polygon into the next, so each stretch lies on one
 /// polygon and its heights are true. Not safe to call from more than one thread.
 /// </summary>
@@ -32,6 +33,9 @@ public sealed class PathFinder
     private const float Touching = 0.01f;
     private const int MaxMoveVisits = 16;
     private const int MaxTiles = 1 << (31 - PolygonBits);
+
+    // About what a background thread builds in a frame of 60 Hz.
+    private const int JobsPerThread = 24;
 
     private readonly PhysicsManager _physics;
     private readonly ThreadManager _threads;
@@ -47,14 +51,18 @@ public sealed class PathFinder
     private int _waitingCount;
     private int[] _dirty = new int[64];
     private int _dirtyCount;
-    private int[] _building = new int[16];
-    private TriangleList[] _inputs = Array.Empty<TriangleList>();
-    private NavigationTileData[] _outputs = Array.Empty<NavigationTileData>();
-    private Exception?[] _failed = Array.Empty<Exception?>();
+    private readonly Stack<int> _freeSlots = new Stack<int>();
+    private readonly Stack<TileJob> _freeJobs = new Stack<TileJob>();
+    private readonly List<TileJob> _jobs = new List<TileJob>();
+    private Bounds[] _gathered = new Bounds[16];
+    private TriangleList[] _inputs = new TriangleList[16];
+    private int _started;
+    private int _unbuilt;
     private bool _full;
     private int[] _changed = new int[16];
     private int _changedCount;
     private int[] _relinked = new int[64];
+    private int _relinkCount;
     private int _relinkStamp;
     private int _search;
     private HeapEntry[] _heap = new HeapEntry[256];
@@ -84,7 +92,16 @@ public sealed class PathFinder
     {
         get
         {
-            return _tileCount;
+            return _tileCount - _freeSlots.Count;
+        }
+    }
+
+    /// <summary>False while ground that came waits for its first build, as after a travel: movers look for no way until it is there.</summary>
+    public bool IsReady
+    {
+        get
+        {
+            return _unbuilt == 0;
         }
     }
 
@@ -96,12 +113,12 @@ public sealed class PathFinder
         }
     }
 
-    /// <summary>True while a tile waits to be built for the first time or again.</summary>
+    /// <summary>True while a tile waits to be built for the first time or again, or is being built.</summary>
     public bool IsBuilding
     {
         get
         {
-            return _waitingCount > 0 || _dirtyCount > 0;
+            return WaitingTiles > 0;
         }
     }
 
@@ -109,7 +126,7 @@ public sealed class PathFinder
     {
         get
         {
-            return _waitingCount + _dirtyCount;
+            return _waitingCount + _dirtyCount + _jobs.Count;
         }
     }
 
@@ -239,16 +256,20 @@ public sealed class PathFinder
             MarkTiles(in changes[i], i >= placed);
         }
 
-        if (_waitingCount == 0 && _dirtyCount == 0)
+        if (!IsBuilding)
         {
             return;
         }
 
         long start = TimeManager.GetTimestamp();
-        int count = TakeBuilds();
-        if (count > 0)
+        _relinkStamp++;
+        _relinkCount = 0;
+        TakeBuilt();
+        StartBuilds();
+        TakeBuilt();
+        for (int i = 0; i < _relinkCount; i++)
         {
-            BuildTiles(count);
+            Link(_tiles[_relinked[i]]);
         }
 
         _buildMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
@@ -489,7 +510,7 @@ public sealed class PathFinder
                     continue;
                 }
 
-                if (tile.Stamp == 0 || !settle)
+                if (!tile.IsBuilt || !settle)
                 {
                     tile.IsQueued = true;
                     Append(ref _waiting, ref _waitingCount, slot);
@@ -517,31 +538,57 @@ public sealed class PathFinder
 
     private int AddTile(int x, int z)
     {
-        if (_tileCount == _tiles.Length)
+        int slot;
+        if (!_freeSlots.TryPop(out slot))
         {
-            Array.Resize(ref _tiles, _tiles.Length * 2);
+            if (_tileCount == _tiles.Length)
+            {
+                Array.Resize(ref _tiles, _tiles.Length * 2);
+            }
+
+            slot = _tileCount;
+            _tiles[slot] = new NavigationTile(slot);
+            _tileCount++;
         }
 
-        int slot = _tileCount;
-        _tiles[slot] = new NavigationTile(x, z, slot);
-        _tileCount++;
+        NavigationTile tile = _tiles[slot];
+        tile.X = x;
+        tile.Z = z;
+        tile.IsBuilt = false;
+        _unbuilt++;
         return slot;
     }
 
-    // Every tile never built, and the changed ones that settled, as many as a frame allows.
-    private int TakeBuilds()
+    // Starts a job for each tile that came, went or was put elsewhere, then for the changed ones that settled, as many as there is
+    // room for; the rest, and those a job is building already, wait for the next update.
+    private void StartBuilds()
     {
-        int count = 0;
+        int room = int.MaxValue;
+        if (_threads.BackgroundCount > 0)
+        {
+            room = (_threads.BackgroundCount * JobsPerThread) - _jobs.Count;
+        }
+
+        _started = 0;
+        int kept = 0;
         for (int i = 0; i < _waitingCount; i++)
         {
             int slot = _waiting[i];
-            _tiles[slot].IsDirty = false;
-            Append(ref _building, ref count, slot);
+            NavigationTile tile = _tiles[slot];
+            if (_started == room || tile.Job is not null)
+            {
+                _waiting[kept] = slot;
+                kept++;
+                continue;
+            }
+
+            tile.IsQueued = false;
+            tile.IsDirty = false;
+            Gather(tile);
         }
 
-        _waitingCount = 0;
-        int rebuilds = 0;
-        int kept = 0;
+        _waitingCount = kept;
+        kept = 0;
         double settle = _options.SettleSeconds;
         for (int i = 0; i < _dirtyCount; i++)
         {
@@ -552,118 +599,133 @@ public sealed class PathFinder
                 continue;
             }
 
-            if (rebuilds < _options.RebuildsPerFrame && _time - tile.ChangedAt >= settle)
-            {
-                tile.IsDirty = false;
-                tile.IsQueued = true;
-                Append(ref _building, ref count, slot);
-                rebuilds++;
-            }
-            else
+            if (_started == room || tile.Job is not null || _time - tile.ChangedAt < settle)
             {
                 _dirty[kept] = slot;
                 kept++;
+                continue;
             }
+
+            tile.IsDirty = false;
+            Gather(tile);
         }
 
         _dirtyCount = kept;
-        return count;
+        if (_started == 0)
+        {
+            return;
+        }
+
+        ReadOnlySpan<Bounds> areas = new ReadOnlySpan<Bounds>(_gathered, 0, _started);
+        ReadOnlySpan<TriangleList> inputs = new ReadOnlySpan<TriangleList>(_inputs, 0, _started);
+        _physics.GetSurfaces(areas, inputs);
+        for (int i = _jobs.Count - _started; i < _jobs.Count; i++)
+        {
+            _threads.Start(_jobs[i]);
+        }
     }
 
-    private void BuildTiles(int count)
+    // Gives the tile a job and notes the area its ground is read over, a little past its sides.
+    private void Gather(NavigationTile tile)
     {
-        if (_inputs.Length < count)
+        TileJob? job;
+        if (!_freeJobs.TryPop(out job))
         {
-            int size = Math.Max(count, _inputs.Length * 2);
-            int old = _inputs.Length;
-            Array.Resize(ref _inputs, size);
-            Array.Resize(ref _outputs, size);
-            Array.Resize(ref _failed, size);
-            for (int i = old; i < size; i++)
-            {
-                _inputs[i] = new TriangleList();
-                _outputs[i] = new NavigationTileData();
-            }
+            job = new TileJob(_builder);
+        }
+
+        job.Tile = tile;
+        job.Input.Clear();
+        tile.Job = job;
+        _jobs.Add(job);
+        if (_started == _gathered.Length)
+        {
+            Array.Resize(ref _gathered, _started * 2);
+            Array.Resize(ref _inputs, _started * 2);
         }
 
         float margin = _builder.Margin;
-        for (int i = 0; i < count; i++)
-        {
-            NavigationTile tile = _tiles[_building[i]];
-            Vector3 min = new Vector3(tile.X * _tileSize - margin, float.MinValue, tile.Z * _tileSize - margin);
-            Vector3 max = new Vector3((tile.X + 1) * _tileSize + margin, float.MaxValue, (tile.Z + 1) * _tileSize + margin);
-            Bounds area = new Bounds(min, max);
-            _inputs[i].Clear();
-            _physics.GetSurfaces(in area, _inputs[i]);
-            _failed[i] = null;
-        }
-
-        BuildJob job = new BuildJob(_builder, _tiles, _building, _inputs, _outputs, _failed);
-        _threads.For(ref job, count, 1);
-        _relinkStamp++;
-        int relinkCount = 0;
-        for (int i = 0; i < count; i++)
-        {
-            NavigationTile tile = _tiles[_building[i]];
-            Exception? failure = _failed[i];
-            if (failure is not null)
-            {
-                string place = string.Format(CultureInfo.InvariantCulture, "x {0:0.#}, z {1:0.#}", (tile.X + 0.5f) * _tileSize, (tile.Z + 0.5f) * _tileSize);
-                _log.Write(LogLevel.Warning, "The walkable ground round " + place + " could not be built; it is left without polygons.", failure);
-                _failed[i] = null;
-                _outputs[i].PolygonCount = 0;
-                _outputs[i].PointCount = 0;
-            }
-
-            if (_outputs[i].PolygonCount > MaxPolygons)
-            {
-                _log.Write(LogLevel.Warning, "A tile of the walkable ground has more polygons than a path can name; it is left without them.");
-                _outputs[i].PolygonCount = 0;
-                _outputs[i].PointCount = 0;
-            }
-
-            _polygonCount -= tile.PolygonCount;
-            tile.Take(_outputs[i]);
-            tile.IsQueued = false;
-            _polygonCount += tile.PolygonCount;
-            Append(ref _changed, ref _changedCount, tile.Slot);
-            relinkCount = AddRelink(tile.Slot, relinkCount);
-            relinkCount = AddRelink(tile.X - 1, tile.Z, relinkCount);
-            relinkCount = AddRelink(tile.X + 1, tile.Z, relinkCount);
-            relinkCount = AddRelink(tile.X, tile.Z - 1, relinkCount);
-            relinkCount = AddRelink(tile.X, tile.Z + 1, relinkCount);
-        }
-
-        for (int i = 0; i < relinkCount; i++)
-        {
-            Link(_tiles[_relinked[i]]);
-        }
-
-        _builtLastUpdate = count;
+        Vector3 min = new Vector3((tile.X * _tileSize) - margin, float.MinValue, (tile.Z * _tileSize) - margin);
+        Vector3 max = new Vector3(((tile.X + 1) * _tileSize) + margin, float.MaxValue, ((tile.Z + 1) * _tileSize) + margin);
+        _gathered[_started] = new Bounds(min, max);
+        _inputs[_started] = job.Input;
+        _started++;
     }
 
-    private int AddRelink(int x, int z, int count)
+    // Takes the polygons of every job that is done, and notes the tiles to be linked anew.
+    private void TakeBuilt()
     {
-        int slot;
-        if (!_slots.TryGetValue(PairKey.Of(x, z), out slot))
+        int kept = 0;
+        for (int i = 0; i < _jobs.Count; i++)
         {
-            return count;
+            TileJob job = _jobs[i];
+            if (!job.IsDone)
+            {
+                _jobs[kept] = job;
+                kept++;
+                continue;
+            }
+
+            Take(job);
+            _freeJobs.Push(job);
+            _builtLastUpdate++;
         }
 
-        return AddRelink(slot, count);
+        _jobs.RemoveRange(kept, _jobs.Count - kept);
     }
 
-    private int AddRelink(int slot, int count)
+    private void Take(TileJob job)
     {
-        NavigationTile tile = _tiles[slot];
-        if (tile.Stamp == 0 || tile.RelinkStamp == _relinkStamp)
+        NavigationTile tile = job.Tile!;
+        NavigationTileData output = job.Output;
+        if (job.Failure is not null)
         {
-            return count;
+            string place = string.Format(CultureInfo.InvariantCulture, "x {0:0.#}, z {1:0.#}", (tile.X + 0.5f) * _tileSize, (tile.Z + 0.5f) * _tileSize);
+            _log.Write(LogLevel.Warning, "The walkable ground round " + place + " could not be built; it is left without polygons.", job.Failure);
+            output.PolygonCount = 0;
+            output.PointCount = 0;
+        }
+
+        if (output.PolygonCount > MaxPolygons)
+        {
+            _log.Write(LogLevel.Warning, "A tile of the walkable ground has more polygons than a path can name; it is left without them.");
+            output.PolygonCount = 0;
+            output.PointCount = 0;
+        }
+
+        if (!tile.IsBuilt)
+        {
+            _unbuilt--;
+        }
+
+        _polygonCount -= tile.PolygonCount;
+        tile.Take(output);
+        _polygonCount += tile.PolygonCount;
+        tile.Job = null;
+        job.Tile = null;
+        Append(ref _changed, ref _changedCount, tile.Slot);
+        AddRelink(tile);
+        AddRelink(TileAt(tile.X - 1, tile.Z));
+        AddRelink(TileAt(tile.X + 1, tile.Z));
+        AddRelink(TileAt(tile.X, tile.Z - 1));
+        AddRelink(TileAt(tile.X, tile.Z + 1));
+        if (job.Input.TriangleCount == 0 && !tile.IsQueued && !tile.IsDirty)
+        {
+            long key = PairKey.Of(tile.X, tile.Z);
+            _slots.Remove(key);
+            _freeSlots.Push(tile.Slot);
+        }
+    }
+
+    private void AddRelink(NavigationTile? tile)
+    {
+        if (tile is null || !tile.IsBuilt || tile.RelinkStamp == _relinkStamp)
+        {
+            return;
         }
 
         tile.RelinkStamp = _relinkStamp;
-        Append(ref _relinked, ref count, slot);
-        return count;
+        Append(ref _relinked, ref _relinkCount, tile.Slot);
     }
 
     // The links of every polygon of the tile: across its inner edges, and across its openings onto the tiles beside it.
@@ -1283,7 +1345,8 @@ public sealed class PathFinder
         return DistanceSquaredAcross(closest, point);
     }
 
-    // Along the opening from left to right, 0 to 1, where the line from a to b crosses it, seen from above.
+    // Along the opening from left to right, 0 to 1, where the line from a to b crosses it, seen from above; for a line along the
+    // opening, as between two points on the seam of two tiles, where it comes nearest to a.
     private static float CrossingOf(Vector3 a, Vector3 b, Vector3 left, Vector3 right)
     {
         float ux = b.X - a.X;
@@ -1293,7 +1356,7 @@ public sealed class PathFinder
         float denominator = ux * vz - uz * vx;
         if (MathF.Abs(denominator) < 1e-9f)
         {
-            return 0.5f;
+            return ClosestOnSegment(a, left, right);
         }
 
         float wx = left.X - a.X;
@@ -1306,41 +1369,5 @@ public sealed class PathFinder
     {
         public float Total;
         public int Polygon;
-    }
-
-    private struct BuildJob : IRangeJob
-    {
-        private readonly TileBuilder _builder;
-        private readonly NavigationTile[] _tiles;
-        private readonly int[] _slots;
-        private readonly TriangleList[] _inputs;
-        private readonly NavigationTileData[] _outputs;
-        private readonly Exception?[] _failed;
-
-        public BuildJob(TileBuilder builder, NavigationTile[] tiles, int[] slots, TriangleList[] inputs, NavigationTileData[] outputs, Exception?[] failed)
-        {
-            _builder = builder;
-            _tiles = tiles;
-            _slots = slots;
-            _inputs = inputs;
-            _outputs = outputs;
-            _failed = failed;
-        }
-
-        public void Execute(int start, int end)
-        {
-            for (int i = start; i < end; i++)
-            {
-                NavigationTile tile = _tiles[_slots[i]];
-                try
-                {
-                    _builder.Build(tile.X, tile.Z, _inputs[i], _outputs[i]);
-                }
-                catch (Exception exception)
-                {
-                    _failed[i] = exception;
-                }
-            }
-        }
     }
 }

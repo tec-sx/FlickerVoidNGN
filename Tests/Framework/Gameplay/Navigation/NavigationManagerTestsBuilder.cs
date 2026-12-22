@@ -16,6 +16,7 @@ namespace Straylight.Framework.Gameplay.Navigation.Tests;
 /// <summary>A Navigation Manager over its own physics world, with floors, boxes, walkers and watchers on demand, stepped as a game steps them.</summary>
 public sealed class NavigationManagerTestsBuilder : IDisposable
 {
+    private int _workers;
     private ThreadManager? _threads;
     private PhysicsManager? _physics;
     private NavigationManager? _navigation;
@@ -82,9 +83,15 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
         }
     }
 
+    public NavigationManagerTestsBuilder WithWorkers(int workers)
+    {
+        _workers = workers;
+        return this;
+    }
+
     public NavigationManager Build()
     {
-        _threads = new ThreadManager(0, Log.Category("Threads"));
+        _threads = new ThreadManager(_workers, Log.Category("Threads"));
         _physics = new PhysicsManager(Transforms, Names, Kinds, new VolumeShapes(), Tags, EntityTags, _threads, Log.Category("Physics"));
         _navigation = new NavigationManager(Transforms, Kinds, Tasks, Tags, _physics, _threads, Options, Log.Category("Navigation"));
         return _navigation;

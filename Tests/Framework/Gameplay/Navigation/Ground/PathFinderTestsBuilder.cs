@@ -155,6 +155,21 @@ public sealed class PathFinderTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>Frames until no tile waits or is being built, with a little time between for the threads that build them.</summary>
+    public void RunUntilBuilt()
+    {
+        Frame();
+        int frames = 0;
+        while (Paths.IsBuilding && frames < 5000)
+        {
+            Thread.Sleep(1);
+            Frame();
+            frames++;
+        }
+
+        Paths.IsBuilding.Should().BeFalse();
+    }
+
     public Vector3[] FindPath(Vector3 from, Vector3 to)
     {
         Vector3[] points = new Vector3[512];

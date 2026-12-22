@@ -49,6 +49,23 @@ public sealed class PathFinderTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4.8f)]
+    public void AWayAlongTheSeamOfTwoTilesIsStraight(float z)
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        builder.Build();
+        builder.Floor(0, 0, 10, 10, 0);
+        builder.Frame();
+
+        Vector3[] along = builder.FindPath(new Vector3(-1, 0, z), new Vector3(1, 0, z));
+        Vector3[] across = builder.FindPath(new Vector3(z, 0, 7), new Vector3(z, 0, -7));
+
+        PathFinderTestsBuilder.LengthAcross(along).Should().BeApproximately(2, 0.01f);
+        PathFinderTestsBuilder.LengthAcross(across).Should().BeApproximately(14, 0.01f);
+    }
+
     [Fact]
     public void TheGroundLiesOnTheFloorItWasBuiltFromWhateverTheFloorsHeight()
     {
@@ -224,32 +241,81 @@ public sealed class PathFinderTests
     }
 
     [Fact]
-    public void GroundNeverBuiltIsBuiltAtOnceOnTheWorkersAndChangedGroundAFewTilesAFrame()
+    public void GroundIsBuiltOnBackgroundJobsAndReadyOnceAllOfItIsThere()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        PathFinder paths = builder.WithWorkers(3).Build();
+        builder.Floor(0, 0, 40, 40, 0);
+
+        builder.Frame();
+        bool readyAtOnce = paths.IsReady;
+        builder.RunUntilBuilt();
+        Vector3[] way = builder.FindPath(new Vector3(-35, 0, -35), new Vector3(35, 0, 35));
+
+        readyAtOnce.Should().BeFalse("289 tiles take some 100 ms");
+        paths.IsReady.Should().BeTrue();
+        way[^1].X.Should().BeApproximately(35, 0.01f);
+    }
+
+    [Fact]
+    public void TheOldGroundIsWalkedWhileTheNewIsBuilt()
     {
         using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
         PathFinder paths = builder.WithWorkers(3).Build();
         builder.Floor(0, 0, 20, 20, 0);
+        builder.RunUntilBuilt();
+
+        builder.Box(new Vector3(0, 1, 0), new Vector3(0.5f, 1, 20));
         builder.Frame();
-        int first = paths.BuiltLastUpdate;
+        bool building = paths.IsBuilding;
+        bool ready = paths.IsReady;
+        builder.RunUntilBuilt();
+        Vector3[] closed = builder.FindPath(new Vector3(-5, 0, 0), new Vector3(5, 0, 0));
+
+        building.Should().BeTrue();
+        ready.Should().BeTrue("the ground that was there still is");
+        closed[^1].X.Should().BeLessThan(0);
+    }
+
+    [Fact]
+    public void AChangeWhileATileIsBeingBuiltBuildsItAgain()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        builder.WithWorkers(3).Build();
+        builder.Floor(0, 0, 20, 20, 0);
+        builder.Frame();
+
+        builder.Box(new Vector3(0, 1, 0), new Vector3(0.5f, 1, 20));
+        builder.RunUntilBuilt();
+        Vector3[] closed = builder.FindPath(new Vector3(-5, 0, 0), new Vector3(5, 0, 0));
+
+        closed[^1].X.Should().BeLessThan(0);
+    }
+
+    [Fact]
+    public void ATileWhoseGroundWentIsGivenUpAndItsPlaceUsedAgain()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        PathFinder paths = builder.Build();
+        Entity floor = builder.Floor(0, 0, 10, 10, 0);
+        builder.Frame();
         int tiles = paths.TileCount;
+        paths.FindPolygon(Vector3.Zero, 1, out int polygon, out _).Should().BeTrue();
+        int stamp = paths.GetStamp(polygon);
 
-        Entity wall = builder.Cart(new Vector3(0, 10, 0), new Vector3(15, 1, 0.5f));
+        builder.Physics.RemoveBody(floor);
         builder.Frame();
-        builder.Physics.MoveKinematic(wall, new Vector3(0, 1, 0), Quaternion.Identity);
-        builder.Run(builder.Options.SettleSeconds + 0.05f);
-        int most = 0;
-        int frames = 0;
-        while (paths.IsBuilding && frames < 100)
-        {
-            builder.Frame();
-            most = Math.Max(most, paths.BuiltLastUpdate);
-            frames++;
-        }
+        int left = paths.TileCount;
+        int polygons = paths.PolygonCount;
+        builder.Floor(100, 0, 10, 10, 0);
+        builder.Frame();
 
-        first.Should().Be(tiles);
-        most.Should().Be(builder.Options.RebuildsPerFrame);
-        paths.IsBuilding.Should().BeFalse();
-        builder.Physics.HasBody(wall).Should().BeTrue();
+        left.Should().Be(0);
+        polygons.Should().Be(0);
+        paths.TileCount.Should().Be(tiles);
+        paths.GetStamp(polygon).Should().NotBe(stamp, "a mover that stood on it must look for its ground anew");
+        builder.FindPath(new Vector3(95, 0, 0), new Vector3(105, 0, 0))[^1].X.Should().BeApproximately(105, 0.01f);
+        paths.IsWalkable(Vector3.Zero).Should().BeFalse();
     }
 
     [Fact]

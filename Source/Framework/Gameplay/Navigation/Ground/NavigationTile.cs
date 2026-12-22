@@ -18,9 +18,15 @@ internal sealed class NavigationTile
     // An edge's neighbour that opens onto the next tile is -2 - side: 0 toward -x, 1 toward +z, 2 toward +x, 3 toward -z.
     public const int FirstOpening = -2;
 
-    public readonly int X;
-    public readonly int Z;
+    public int X;
+    public int Z;
     public readonly int Slot;
+
+    /// <summary>Whether its ground was built since it was put here; one never built is asked for ahead of those that changed.</summary>
+    public bool IsBuilt;
+
+    /// <summary>The job building it, null when none is; a change meanwhile waits until that one is done.</summary>
+    public TileJob? Job;
 
     /// <summary>Raised each time the tile is built again, so a polygon kept from before is known to be gone.</summary>
     public int Stamp;
@@ -61,10 +67,8 @@ internal sealed class NavigationTile
     public Vector3[] Entries = Array.Empty<Vector3>();
     public bool[] Closed = Array.Empty<bool>();
 
-    public NavigationTile(int x, int z, int slot)
+    public NavigationTile(int slot)
     {
-        X = x;
-        Z = z;
         Slot = slot;
     }
 
@@ -113,6 +117,7 @@ internal sealed class NavigationTile
         }
 
         LinkCount = 0;
+        IsBuilt = true;
         Stamp++;
     }
 }

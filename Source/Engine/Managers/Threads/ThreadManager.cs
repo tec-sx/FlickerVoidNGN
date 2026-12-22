@@ -11,7 +11,8 @@ namespace Straylight.Engine.Managers.Threads;
 /// <summary>
 /// The engine's worker threads: they sleep between calls and take ranges of a job from one counter, the calling thread with them.
 /// A job is a struct, so the compiler makes one copy of the loop for each kind of job with the job's own code inside it, and running
-/// one allocates nothing. Nothing else in the engine starts a thread but the sound device.
+/// one allocates nothing. Work that lasts over frames is a <see cref="BackgroundJob"/> on threads of its own. Nothing else in the
+/// engine starts a thread but the sound device.
 /// </summary>
 public sealed unsafe class ThreadManager : IDisposable
 {
@@ -22,6 +23,7 @@ public sealed unsafe class ThreadManager : IDisposable
     private readonly SemaphoreSlim _start;
     private readonly SemaphoreSlim _finished;
     private readonly MainThread _mainThread;
+    private readonly BackgroundThreads _background;
 
     // The call being shared: 1 while one runs, so a call made inside a job, or from a second thread, runs on its own thread.
     private int _busy;
@@ -54,12 +56,15 @@ public sealed unsafe class ThreadManager : IDisposable
             thread.Start();
         }
 
+        _background = new BackgroundThreads((WorkerCount + 1) / 2);
         if (_log.IsOn(LogLevel.Information))
         {
-            Span<char> buffer = stackalloc char[64];
+            Span<char> buffer = stackalloc char[96];
             LogText text = new LogText(buffer);
             text.Append(WorkerCount);
-            text.Append(" worker threads.");
+            text.Append(" worker threads and ");
+            text.Append(_background.Count);
+            text.Append(" for background jobs.");
             _log.Write(LogLevel.Information, text.AsSpan());
         }
     }
@@ -70,6 +75,15 @@ public sealed unsafe class ThreadManager : IDisposable
         get
         {
             return _mainThread.IsCurrent;
+        }
+    }
+
+    /// <summary>The threads background jobs run on: one for every two workers, none when there are no workers.</summary>
+    public int BackgroundCount
+    {
+        get
+        {
+            return _background.Count;
         }
     }
 
@@ -118,9 +132,24 @@ public sealed unsafe class ThreadManager : IDisposable
         job = shared;
     }
 
+    /// <summary>
+    /// Has the job run on a background thread, after those started before it; it is done when <see cref="BackgroundJob.IsDone"/> says
+    /// so. With no workers it runs here and now. A job already started and not done is refused.
+    /// </summary>
+    public void Start(BackgroundJob job)
+    {
+        _background.Start(job);
+    }
+
     public void Dispose()
     {
+        if (_stopping)
+        {
+            return;
+        }
+
         _stopping = true;
+        _background.Stop();
         if (_threads.Length > 0)
         {
             _start.Release(_threads.Length);

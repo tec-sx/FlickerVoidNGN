@@ -510,7 +510,7 @@ public sealed class MoverTable
             _planned[row] = true;
         }
 
-        if (_planned[row] && _ways >= _options.WaysPerFrame)
+        if (_planned[row] && (_ways >= _options.WaysPerFrame || !_paths.IsReady))
         {
             if (_waiting == 0)
             {
@@ -648,6 +648,11 @@ public sealed class MoverTable
             Vector3 nearest;
             if (!_paths.FindPolygon(position, _options.SearchRange, out polygon, out nearest))
             {
+                if (!_paths.IsReady)
+                {
+                    return;
+                }
+
                 _states[row] = MoverStateType.Blocked;
                 _polygons[row] = PathFinder.None;
                 _velocities[row] = Vector3.Zero;
