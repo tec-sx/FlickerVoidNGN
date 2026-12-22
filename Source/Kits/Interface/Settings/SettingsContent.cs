@@ -4,7 +4,7 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// A part of the main menu's SETTINGS page, as the old game had it: its groups of rows at the left and, at the right, the card of the
+/// A part of the main menu's SETTINGS page: its groups of rows at the left and, at the right, the card of the
 /// row in focus. The rows read their variables back each frame while it shows. A change of a row that asks to be kept, as the window's
 /// do, asks whether to keep it, and goes back unless kept within fifteen seconds.
 /// </summary>

@@ -7,7 +7,7 @@ using Straylight.Framework.Graphics.Solids;
 namespace Straylight.Extensions.Architect.Making;
 
 /// <summary>
-/// Makes what stands in an opening, as the old building creator did, with no Booleans: a door's leaves (each in the space of its
+/// Makes what stands in an opening, with no Booleans: a door's leaves (each in the space of its
 /// pivot, the window in it left open by building the leaf round it, a pane of glass in that window), the frame round the hole (a band
 /// along each edge but the foot, standing a little out of both faces), and a window's pane. Everything is in the opening's space, as
 /// <see cref="DoorLeaf"/> tells.

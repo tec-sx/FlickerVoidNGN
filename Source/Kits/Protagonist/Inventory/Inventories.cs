@@ -9,7 +9,7 @@ using Straylight.Kits.Inventory.Pickups;
 namespace Straylight.Kits.Inventory;
 
 /// <summary>
-/// The inventories of a game, ported from the old engine's: items given, taken, moved between owners (a chest looted, a trade),
+/// The inventories of a game: items given, taken, moved between owners (a chest looted, a trade),
 /// used (their effects applied with the owner as instigator, one used up when it is consumed), worn in their slots, picked up from
 /// the world, and money. Every change is told in the kit's event list.
 /// </summary>

@@ -7,7 +7,7 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// A row of a settings part, as the old game drew it, over the Framework's <see cref="SettingRow"/>: a switch, a choice or an amount,
+/// A row of a settings part, over the Framework's <see cref="SettingRow"/>: a switch, a choice or an amount,
 /// each a slider whose value is the row's, and the card of the row chosen (what it does, what it costs, what it needs, the game
 /// without it). A row that needs another setting on is off while that one is off.
 /// </summary>

@@ -9,7 +9,6 @@ namespace Straylight.Extensions.Architect.Making;
 /// <summary>
 /// The shapes a storey's plan makes across the floor, without Booleans: each wall's centre line (straight, or an arc's pieces) and its
 /// two sides, mitred where two walls meet, and polygons' areas, offsets and insides. Points across the floor are X and Z, written as a Vector2's X and Y.
-/// Ported from the old building tool's plan geometry.
 /// </summary>
 public static class PlanGeometry
 {

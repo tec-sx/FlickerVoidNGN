@@ -1,7 +1,7 @@
 namespace Straylight.Extensions.Architect.Plans;
 
 /// <summary>
-/// The door in an opening, as the old building creator had it: one leaf or two that meet in the middle, swinging on a hinge (left,
+/// The door in an opening: one leaf or two that meet in the middle, swinging on a hinge (left,
 /// right or along the top) by up to <see cref="Angle"/> degrees or sliding (left, right or up), out of the wall's outer side or in, how
 /// thick a leaf is and how much smaller than the hole (<see cref="Margin"/>), where its handle is (up from the foot, in from the free
 /// edge), and the window in each leaf with its glass. The Architect makes the leaves from it, sized to the hole.

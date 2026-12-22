@@ -2,7 +2,7 @@ using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Saves;
 
-/// <summary>The SAVES page's words, as the old game had them. Texts with {0} are formats, filled in order.</summary>
+/// <summary>The SAVES page's words. Texts with {0} are formats, filled in order.</summary>
 public static class SaveTexts
 {
     public static readonly LocalizedText SavesPage = new LocalizedText("Interface.Page.Saves", "SAVES", "The main menu's page of saves.");

@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../../Source/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../../Source/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
-  </ItemGroup>
-</Project>

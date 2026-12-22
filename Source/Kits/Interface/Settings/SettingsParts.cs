@@ -11,7 +11,7 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// The parts of the main menu's SETTINGS page, as the old game had them: SYSTEM (GRAPHICS, SOUND, LANGUAGE) over the Engine's
+/// The parts of the main menu's SETTINGS page: SYSTEM (GRAPHICS, SOUND, LANGUAGE) over the Engine's
 /// variables, and CONTROL (KEY BINDINGS) over the player's bindings. Rows whose variables the game lacks, such as the window's in a
 /// game without one, are left out, and a part left with none can't be opened. The title's menu and the pause menu share the parts.
 /// </summary>

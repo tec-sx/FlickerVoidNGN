@@ -10,7 +10,7 @@ using Straylight.Kits.Map.Markers;
 namespace Straylight.Kits.Map;
 
 /// <summary>
-/// The maps of a game, ported from the old engine's: the map and layer in use where the navigator stands, points of interest found
+/// The maps of a game: the map and layer in use where the navigator stands, points of interest found
 /// by coming near (their fact set) or by an effect, shown while their conditions hold, a waypoint (a marker tracked or a point), and
 /// what a map, a minimap and a compass show of them. Each change is told in the kit's event list.
 /// </summary>

@@ -6,7 +6,7 @@ public sealed class ContentFileFinder(IContentManager content)
 {
     /// <summary>
     /// The visible files ending in one of the extensions, ignoring case, owned ones too, sorted; the folders are read on every call.
-    /// With a data type, <c>.fvdata</c> files are listed only when they hold it; with a kind, only files of the asset type of that
+    /// With a data type, <c>.sldata</c> files are listed only when they hold it; with a kind, only files of the asset type of that
     /// name (<c>Music</c> or <c>Ambience</c>).
     /// </summary>
     public IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType = null, string? kind = null)

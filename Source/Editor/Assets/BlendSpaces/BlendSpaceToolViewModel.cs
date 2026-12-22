@@ -15,7 +15,7 @@ using Straylight.Framework.Animation.Clips;
 namespace Straylight.Editor.Assets.BlendSpaces;
 
 /// <summary>
-/// The blend space view (board 6) over a <c>.fvblend</c> file: its axes with their parameters and ranges, the examples as the build
+/// The blend space view (board 6) over a <c>.slblend</c> file: its axes with their parameters and ranges, the examples as the build
 /// places them with their rates, the faces joining them, the one played beyond the fastest, a cursor weighing them, how it blends
 /// (grid, sync, phases, root motion), the Phases dock, and the edits of the graph (move, add and remove an example, measure them,
 /// faces by hand or by triangulation), each one undo step of the file kept unsaved.

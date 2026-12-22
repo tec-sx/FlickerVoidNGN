@@ -33,13 +33,13 @@ public class SeededRandomTests
     }
 
     [Fact]
-    public void RollsTheSameNumbersAsTheGamesRandomBefore()
+    public void ASeedAlwaysRollsTheSameNumbers()
     {
         SeededRandom random = _builder.WithSeed(42).Build();
 
         int[] rolls = SeededRandomTestsBuilder.Roll(ref random, 4);
 
-        rolls.Should().Equal(LegacyRolls(42, 4), "saves made with the old engine roll on as they would have");
+        rolls.Should().Equal(new int[] { 741, 159, 278, 344 }, "a save rolls on as it would have, whatever version made it");
     }
 
     [Fact]
@@ -78,40 +78,5 @@ public class SeededRandomTests
         int roll = random.Next(4, 4);
 
         roll.Should().Be(4);
-    }
-
-    /// <summary>The old engine's GameRandom (SplitMix64 with Lemire's unbiased range), written out here as the record of what it rolled.</summary>
-    private static int[] LegacyRolls(ulong seed, int count)
-    {
-        ulong state = seed;
-        int[] rolls = new int[count];
-        for (int index = 0; index < count; index++)
-        {
-            ulong range = 1000;
-            ulong next = Mix(ref state);
-            ulong high = Math.BigMul(next, range, out ulong low);
-            if (low < range)
-            {
-                ulong threshold = (0 - range) % range;
-                while (low < threshold)
-                {
-                    next = Mix(ref state);
-                    high = Math.BigMul(next, range, out low);
-                }
-            }
-
-            rolls[index] = (int)high;
-        }
-
-        return rolls;
-    }
-
-    private static ulong Mix(ref ulong state)
-    {
-        state += 0x9E3779B97F4A7C15;
-        ulong value = state;
-        value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9;
-        value = (value ^ (value >> 27)) * 0x94D049BB133111EB;
-        return value ^ (value >> 31);
     }
 }

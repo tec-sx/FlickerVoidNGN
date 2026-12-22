@@ -16,7 +16,7 @@ using Straylight.Kits.Interaction.Toggles;
 namespace Straylight.Kits.Interaction;
 
 /// <summary>
-/// The interactions of a game, ported from the old engine's interaction system (itself the Unreal FVInteractionSystem): each
+/// The interactions of a game, ported from the Unreal FVInteractionSystem: each
 /// interactor finds its focus (what the pointer is over, the nearest thing in front of it, or what a script names), shows that
 /// thing's offers with what each needs, and does one when its input comes and its gesture ends: a press, a hold, a mash, resting
 /// the focus on it, or at once. An offer asked for out of reach waits until the interactor comes near (point and click), and tells

@@ -17,7 +17,7 @@ public sealed record LiveMachine(string Name, string State, string Playing, floa
     {
         get
         {
-            bool file = Playing.Contains('/', StringComparison.Ordinal) || Path.GetExtension(Playing).StartsWith(".fv", StringComparison.OrdinalIgnoreCase);
+            bool file = Playing.Contains('/', StringComparison.Ordinal) || Path.GetExtension(Playing).StartsWith(".sl", StringComparison.OrdinalIgnoreCase);
             return file ? Path.GetFileNameWithoutExtension(Playing) : Playing;
         }
     }

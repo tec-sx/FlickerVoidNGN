@@ -17,8 +17,6 @@ The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` th
 
 The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
 
-`Source/EngineLegacy`, `Source/EditorLegacy`, their tests and `Docs/Modules` are not built: read them only as a reference for the kits and the editor.
-
 ## Stack
 
 - .NET 10, C#. Release builds are NativeAOT for x86-64-v3 (AVX2, nothing older than 2016), so avoid reflection and use source-generated JSON.

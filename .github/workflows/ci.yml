@@ -55,11 +55,6 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/SteamAudio/build.ps1; else bash Source/Native/SteamAudio/build.sh; fi
-      # The editor's mesh Booleans.
-      - name: Build Manifold, the mesh Boolean library
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/Manifold/build.ps1; else bash Source/Native/Manifold/build.sh; fi
       # The builder's simplified levels of detail: its tests need the library.
       - name: Build meshoptimizer, the mesh simplifier
         shell: bash
@@ -88,7 +83,6 @@ jobs:
         env:
           # llvmpipe's linear rasterizer reads push constants past the first 16 bytes as zero on full-rectangle draws.
           LP_PERF: no_rast_linear
-          FLICKERVOID_REQUIRE_MANIFOLD: "1"
           # The editor's tests start dotnet for a project, which builds against the engine this names.
           FLICKERVOID_ENGINE: ${{ github.workspace }}
       - name: Report a stalled test run

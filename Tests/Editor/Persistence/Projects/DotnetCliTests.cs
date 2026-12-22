@@ -6,7 +6,7 @@ public sealed class DotnetCliTests : IDisposable
 {
     private const string EngineFolder = "Engine";
 
-    private static readonly string EditorBinFolder = Path.Combine(EngineFolder, "Source", "EditorLegacy", "bin");
+    private static readonly string EditorBinFolder = Path.Combine(EngineFolder, "Source", "Editor", "bin");
 
     private readonly DotnetCliTestsBuilder _builder = new();
 
@@ -23,10 +23,10 @@ public sealed class DotnetCliTests : IDisposable
     }
 
     [Fact]
-    public void WithoutTheVariableTheEngineIsTheFolderAboveWithTheProjectTemplate()
+    public void WithoutTheVariableTheEngineIsTheFolderAboveWithItsSolution()
     {
         string engine = _builder.WithFolder(EngineFolder);
-        _builder.WithFolder(EngineFolder, DotnetCli.TemplateFolder);
+        _builder.WithFile(EngineFolder, DotnetCli.EngineSolution);
         string start = _builder.WithFolder(EditorBinFolder);
 
         string? found = DotnetCli.FindEngine("", start);
@@ -35,7 +35,7 @@ public sealed class DotnetCliTests : IDisposable
     }
 
     [Fact]
-    public void WithoutTheVariableOrATemplateThereIsNoEngine()
+    public void WithoutTheVariableOrTheSolutionThereIsNoEngine()
     {
         string start = _builder.WithFolder("Elsewhere", "bin");
 

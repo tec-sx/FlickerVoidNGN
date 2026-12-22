@@ -1,12 +1,11 @@
 # Editor
 
-`Source/Editor` (`Straylight.Editor`) is the old editor (`Source/EditorLegacy`) moved onto the Straylight Framework: the same window, layout, styles, XAML views, gizmo, grid, icons and keys, with only its bindings to the game rewritten. The kits' editor UI builds on it. The old editor's panels come back in steps (below); `Source/EditorLegacy` stays as the reference for them.
+`Source/Editor` (`Straylight.Editor`) opens a game's project on the Straylight Framework. The kits' editor UI builds on it.
 
 ## Projects
 
 - A project is a `.slproject` JSON file: `name`, `game` (the game's C# project), `content` (its source content folder, `Content` by default), `startScene` and `splash`. Paths are relative to the file. `EditorProject` reads it; `SourceContent` is where scenes are saved, `ContentFolder` the built content beside the game.
 - Opening a project builds the game (`DotnetProjectBuilder`, `-p:UseAppHost=false`, needs `FLICKERVOID_ENGINE`), then `GameCode` loads the built assembly apart (a collectible `GameLoadContext`, native libraries of its packages loaded first) and finds its `GameSetup`. Each game the editor starts gets a new setup from it. The compile button builds again and replaces the code (`GameCompiler`); edits stay.
-- The project picker and the recent list are the old editor's.
 
 ## Saving, discarding and undoing
 
@@ -131,7 +130,7 @@ The Preview card shares the main image and its controls: drag the shape to rotat
 ## Steps still to come
 
 1. Nothing of the editor's own is left (the Day dock, the material, flow, setup, music and data editors, References, the texture editor, model import, New Character and the character tool are done). The old shots lane edited keyed camera shots, which the Framework does not have (cameras switch by cues, and rails are curves), so it is not ported.
-- The building, foliage, vehicle, prop and creator panels return with their kits. The Architect (in place of the old building creator) is built on the Greybox base; storeys, stairs, roofs and the rest come later. The mesh mode's Cut and Hollow tools are not ported.
+- The building, foliage, vehicle, prop and creator panels return with their kits. The Architect is built on the Greybox base; storeys, stairs, roofs and the rest come later. The mesh mode's Cut and Hollow tools are not ported.
 
 ## Build and test
 

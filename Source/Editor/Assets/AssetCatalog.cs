@@ -379,7 +379,7 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return name.StartsWith('.');
     }
 
-    /// <summary>The file name without its extensions: Room for Room.fvscene.</summary>
+    /// <summary>The file name without its extensions: Room for Room.slscene.</summary>
     private static string GetName(string fileName)
     {
         string name = Path.GetFileName(fileName);

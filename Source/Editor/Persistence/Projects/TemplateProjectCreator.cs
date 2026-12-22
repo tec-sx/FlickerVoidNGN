@@ -9,7 +9,7 @@ public sealed class TemplateProjectCreator : IProjectCreator
     public string Create(string name, string folder)
     {
         string engine = DotnetCli.Engine;
-        string template = Path.Combine(engine, DotnetCli.TemplateFolder);
+        string template = Path.Combine(engine, "Templates", "Project");
         DotnetCli.Run("new", "install", template, "--force");
         string output = Path.Combine(folder, name);
         DotnetCli.Run("new", "flickervoid", "-n", name, "--engine", engine, "-o", output);

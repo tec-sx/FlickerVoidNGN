@@ -13,7 +13,7 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Saves;
 
 /// <summary>
-/// A section of the main menu's SAVES page, LOAD or SAVE, as the old game had it: three cards to a page, kept and filled in place.
+/// A section of the main menu's SAVES page, LOAD or SAVE: three cards to a page, kept and filled in place.
 /// LOAD lists the saves there are, newest first, and SAVE the seven slots by hand, used or not. The card in focus is the one chosen,
 /// which DELETE and LOAD or SAVE act on, as a click or Enter on a card does; deleting, saving over a save and loading in a game ask
 /// first. Filled as it shows, and again when the saves write, load or fail.

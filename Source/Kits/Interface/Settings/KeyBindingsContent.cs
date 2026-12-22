@@ -11,7 +11,7 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// The settings' KEY BINDINGS, as the old game had them: the actions the player may bind in up to three columns, each row with its
+/// The settings' KEY BINDINGS: the actions the player may bind in up to three columns, each row with its
 /// keys. Choosing a row listens for a key for each of its ways in turn while the game reads no action: Back's key keeps the old one, a
 /// key another action takes where this one is read too names that action and waits on, and any other is bound at once. The default
 /// action puts the row in focus back to the game's keys, and the player's bindings are saved as it hides.

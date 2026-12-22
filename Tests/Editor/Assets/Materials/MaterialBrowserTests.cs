@@ -11,7 +11,7 @@ public sealed class MaterialBrowserTests : IDisposable
     [Fact]
     public void ListsTheMaterialFilesInTheContentFolderByPath()
     {
-        _builder.WithFile("Walls/Plaster.slmat").WithFile("Brick.slmat").WithFile("Room.fvscene");
+        _builder.WithFile("Walls/Plaster.slmat").WithFile("Brick.slmat").WithFile("Room.slscene");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<string> materials = browser.Find("");

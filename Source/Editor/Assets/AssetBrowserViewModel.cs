@@ -778,7 +778,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
     /// <summary>
     /// Moves or copies a group to the name in the folder, each file keeping what follows the group's name (Van.blend goes as
-    /// Truck.blend with Van.fvvehicle as Truck.fvvehicle); refused, with nothing moved, when any new path is taken. Returns the
+    /// Truck.blend with Van.slvehicle as Truck.slvehicle); refused, with nothing moved, when any new path is taken. Returns the
     /// group's new path.
     /// </summary>
     private string? MoveGroup(AssetEntry group, string folder, string name, bool copy)

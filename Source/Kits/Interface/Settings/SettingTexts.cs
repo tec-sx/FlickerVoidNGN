@@ -2,7 +2,7 @@ using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Settings;
 
-/// <summary>The SETTINGS page's words, as the old game had them. Texts with {0} are formats, filled in order.</summary>
+/// <summary>The SETTINGS page's words. Texts with {0} are formats, filled in order.</summary>
 public static class SettingTexts
 {
     public static readonly LocalizedText SettingsPage = new LocalizedText("Interface.Page.Settings", "SETTINGS", "The main menu's page of settings.");

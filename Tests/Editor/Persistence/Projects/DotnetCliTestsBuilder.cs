@@ -20,6 +20,12 @@ internal sealed class DotnetCliTestsBuilder : IDisposable
         return path;
     }
 
+    public void WithFile(string folder, string name)
+    {
+        string path = Path.Combine(Folder, folder, name);
+        File.WriteAllText(path, "");
+    }
+
     public void Dispose()
     {
         Directory.Delete(Folder, recursive: true);

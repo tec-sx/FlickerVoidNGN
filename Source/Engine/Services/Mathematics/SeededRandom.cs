@@ -5,7 +5,7 @@ namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>
 /// Chance that can be repeated (SplitMix64): a seed, and a state that can be saved and set back, so the same numbers follow. A struct
-/// that lives inside its owner and is handed on by reference. It rolls what the old engine's GameRandom rolled.
+/// that lives inside its owner and is handed on by reference.
 /// </summary>
 public struct SeededRandom
 {
