@@ -18,6 +18,9 @@ namespace Straylight.Engine.Services.Memory;
 /// </summary>
 public sealed unsafe class MemoryManager : IDisposable
 {
+    /// <summary>Every native buffer starts on a cache line.</summary>
+    private const nuint Alignment = 64;
+
     private readonly LogCategory _log;
     private readonly long _playBudget;
     private TagLongs _nativeBytes;
@@ -44,30 +47,22 @@ public sealed unsafe class MemoryManager : IDisposable
     /// <summary>Managed bytes the main thread allocated in the last frame.</summary>
     public long FrameAllocatedBytes => _frameAllocated;
 
-    /// <summary>A cleared native buffer, counted under its tag until it is freed.</summary>
+    /// <summary>A cleared native buffer, counted under its tag until it is freed. The system clears a large one a page at a time as it is first touched, so taking it costs nothing yet.</summary>
     public NativeBuffer<T> Allocate<T>(int count, MemoryTagType tag)
         where T : unmanaged
     {
-        NativeBuffer<T> buffer = AllocateUncleared<T>(count, tag);
-        NativeMemory.Clear(buffer.Pointer, (nuint)buffer.ByteLength);
-        return buffer;
+        nuint size = SizeOf<T>(count);
+        void* block = NativeMemory.AllocZeroed(size);
+        return Track<T>(block, count, tag);
     }
 
     /// <summary>A native buffer holding whatever was there, for memory that is filled at once, such as from a file.</summary>
     public NativeBuffer<T> AllocateUncleared<T>(int count, MemoryTagType tag)
         where T : unmanaged
     {
-        long bytes = (long)count * sizeof(T);
-        T* pointer = (T*)NativeMemory.AlignedAlloc((nuint)Math.Max(bytes, 1), 64);
-        Interlocked.Add(ref _nativeBytes[(int)tag], bytes);
-        Interlocked.Increment(ref _nativeCounts[(int)tag]);
-#if DEBUG
-        lock (_live)
-        {
-            _live.Add((nint)pointer);
-        }
-#endif
-        return new NativeBuffer<T>(pointer, count, tag);
+        nuint size = SizeOf<T>(count);
+        void* block = NativeMemory.Alloc(size);
+        return Track<T>(block, count, tag);
     }
 
     /// <summary>
@@ -97,7 +92,8 @@ public sealed unsafe class MemoryManager : IDisposable
 
         Interlocked.Add(ref _nativeBytes[(int)buffer.Tag], -buffer.ByteLength);
         Interlocked.Decrement(ref _nativeCounts[(int)buffer.Tag]);
-        NativeMemory.AlignedFree(buffer.Pointer);
+        void* block = ((void**)buffer.Pointer)[-1];
+        NativeMemory.Free(block);
         buffer = default;
     }
 
@@ -193,6 +189,32 @@ public sealed unsafe class MemoryManager : IDisposable
             string message = string.Format(CultureInfo.InvariantCulture, "{0} native buffers of {1} were never given back ({2} bytes).", count, GetTagName(type), _nativeBytes[tag]);
             _log.Write(LogLevel.Warning, message);
         }
+    }
+
+    /// <summary>The block a buffer is taken from: its items, and room to start them on a cache line with the block's own address before them.</summary>
+    private static nuint SizeOf<T>(int count)
+        where T : unmanaged
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        return ((nuint)count * (nuint)sizeof(T)) + Alignment;
+    }
+
+    /// <summary>The buffer within a block: at the next cache line that leaves room for the block's address, which <see cref="Free"/> reads back.</summary>
+    private NativeBuffer<T> Track<T>(void* block, int count, MemoryTagType tag)
+        where T : unmanaged
+    {
+        nuint aligned = ((nuint)block + Alignment) & ~(Alignment - 1);
+        void** items = (void**)aligned;
+        items[-1] = block;
+        Interlocked.Add(ref _nativeBytes[(int)tag], (long)count * sizeof(T));
+        Interlocked.Increment(ref _nativeCounts[(int)tag]);
+#if DEBUG
+        lock (_live)
+        {
+            _live.Add((nint)items);
+        }
+#endif
+        return new NativeBuffer<T>((T*)items, count, tag);
     }
 
     private bool StartHold()

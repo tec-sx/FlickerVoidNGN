@@ -1198,7 +1198,7 @@ internal sealed unsafe class Mixer
         SoundClip? clip = command.Clip;
         if (clip != null)
         {
-            voices.Samples[row] = clip.Samples.Pointer;
+            voices.Samples[row] = clip.SamplesSoFar.Pointer;
             voices.Channels[row] = clip.Channels;
             voices.Frames[row] = clip.Frames;
             voices.Step[row] = command.D;

@@ -73,7 +73,7 @@ public sealed class EngineCore : IDisposable
 
             if (options.Sound != null)
             {
-                Sound = new SoundManager(options.Sound, Resources, Configuration, Memory, Log.Category("Sound"));
+                Sound = new SoundManager(options.Sound, Resources, Configuration, Memory, Threads, Log.Category("Sound"));
             }
         }
         catch (Exception exception)

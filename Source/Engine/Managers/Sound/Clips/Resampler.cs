@@ -1,23 +1,64 @@
 using System;
-using System.Buffers;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Straylight.Engine.Managers.Sound.Clips;
 
 /// <summary>
-/// Brings a clip of another rate to the mixer's once, as it is made: each new sample is a sum of the old ones around its place,
+/// Brings samples of another rate to the mixer's: each new sample is a sum of the old ones around its place,
 /// weighed by a sinc under a Kaiser window, sixteen crossings to each side, which keeps what the old rate could hold (0.1 dB at
 /// 15 kHz from 44.1 kHz, where blending two neighbours loses 3.4 dB) and leaves out what the new one cannot. The weights are worked
-/// out once for each place between two old samples the rates' ratio comes to (160 for 44.1 to 48 kHz), or for 512 places blended in
-/// pairs when it comes to more. Past its ends a clip counts as holding its first and last sample, so a steady level stays to the
-/// very ends and a loop that met itself still does.
+/// out once for a rate, for each place between two old samples the rates' ratio comes to (160 for 44.1 to 48 kHz), or for 512
+/// places blended in pairs when it comes to more. Past its ends a clip counts as holding its first and last sample, so a steady
+/// level stays to the very ends and a loop that met itself still does.
 /// </summary>
-internal static class Resampler
+internal sealed class Resampler
 {
+    /// <summary>The rates a clip may have: the weights grow with a higher one, and the samples with a lower one.</summary>
+    public const int MinRate = 1000;
+    public const int MaxRate = 768000;
+
     private const int Crossings = 16;
     private const int MostPhases = 512;
     private const double KaiserBeta = 9.0;
+
+    public readonly int Channels;
+    public readonly int FromRate;
+
+    private readonly int _toRate;
+    private readonly long _divisor;
+    private readonly int _halfTaps;
+    private readonly int _phases;
+    private readonly bool _exact;
+
+    // A row of weights for each place, each weight once for every channel so a row lies over the samples as they are kept.
+    private readonly float[] _table;
+
+    public Resampler(int channels, int fromRate, int toRate)
+    {
+        Channels = channels;
+        FromRate = fromRate;
+        _toRate = toRate;
+        double scale = Math.Min(1.0, toRate / (double)fromRate);
+        _halfTaps = (int)Math.Ceiling(Crossings / scale);
+        _divisor = GreatestCommonDivisor(fromRate, toRate);
+        long exactPhases = toRate / _divisor;
+        _exact = exactPhases <= MostPhases;
+        _phases = MostPhases;
+        if (_exact)
+        {
+            _phases = (int)exactPhases;
+        }
+
+        int taps = _halfTaps * 2;
+        _table = new float[(_phases + 1) * taps * channels];
+        FillTable(_table, _phases, taps, _halfTaps, channels, scale);
+    }
+
+    public static bool IsRate(int sampleRate)
+    {
+        return sampleRate >= MinRate && sampleRate <= MaxRate;
+    }
 
     /// <summary>The frames a clip of that many has at the new rate, to the nearest.</summary>
     public static int GetFrames(int frames, int fromRate, int toRate)
@@ -37,103 +78,93 @@ internal static class Resampler
         return (int)count;
     }
 
-    /// <summary>Fills <paramref name="into"/>, sized by <see cref="GetFrames"/>, from the samples at the old rate, interleaved by channel.</summary>
-    public static void Resample(ReadOnlySpan<float> source, int channels, int fromRate, Span<float> into, int toRate)
+    /// <summary>How many of the old frames, from the first on, the new frame <paramref name="frame"/> is made of; the clip may have fewer.</summary>
+    public int GetReach(int frame)
     {
-        int frames = source.Length / channels;
-        int outFrames = into.Length / channels;
-        if (frames == 0)
-        {
-            into.Clear();
-            return;
-        }
+        long whole = (long)frame * FromRate / _toRate;
+        long reach = whole + _halfTaps + 1;
+        return (int)Math.Min(reach, int.MaxValue);
+    }
 
-        double scale = Math.Min(1.0, toRate / (double)fromRate);
-        int halfTaps = (int)Math.Ceiling(Crossings / scale);
-        int taps = halfTaps * 2;
-        int row = taps * channels;
-        long divisor = GreatestCommonDivisor(fromRate, toRate);
-        long exactPhases = toRate / divisor;
-        bool exact = exactPhases <= MostPhases;
-        int phases = MostPhases;
-        if (exact)
+    /// <summary>
+    /// Fills <paramref name="into"/> with the new frames from <paramref name="first"/> on, from all the samples at the old rate,
+    /// interleaved by channel, of which only those up to the last frame's <see cref="GetReach"/> are read.
+    /// </summary>
+    public void Resample(ReadOnlySpan<float> source, int first, Span<float> into)
+    {
+        int channels = Channels;
+        int count = into.Length / channels;
+        int row = _halfTaps * 2 * channels;
+        for (int index = 0; index < count; index++)
         {
-            phases = (int)exactPhases;
-        }
-
-        // A row of weights for each place, each weight once for every channel so a row lies over the samples as they are kept,
-        // and one row more at the end to blend two rows into.
-        float[] table = ArrayPool<float>.Shared.Rent((phases + 2) * row);
-        try
-        {
-            FillTable(table, phases, taps, halfTaps, channels, scale);
-            Span<float> blended = new Span<float>(table, (phases + 1) * row, row);
-            int lastFrame = frames - 1;
-            for (int frame = 0; frame < outFrames; frame++)
+            long place = (long)(first + index) * FromRate;
+            long whole = place / _toRate;
+            long rest = place % _toRate;
+            long start = whole - _halfTaps + 1;
+            float left = 0;
+            float right = 0;
+            if (_exact)
             {
-                long place = (long)frame * fromRate;
-                long whole = place / toRate;
-                long rest = place % toRate;
-                ReadOnlySpan<float> weights;
-                if (exact)
-                {
-                    int phase = (int)(rest / divisor);
-                    weights = new ReadOnlySpan<float>(table, phase * row, row);
-                }
-                else
-                {
-                    double between = rest * (double)phases / toRate;
-                    int phase = (int)between;
-                    float blend = (float)(between - phase);
-                    ReadOnlySpan<float> lower = new ReadOnlySpan<float>(table, phase * row, row);
-                    ReadOnlySpan<float> upper = new ReadOnlySpan<float>(table, (phase + 1) * row, row);
-                    for (int index = 0; index < row; index++)
-                    {
-                        blended[index] = lower[index] + ((upper[index] - lower[index]) * blend);
-                    }
+                int phase = (int)(rest / _divisor);
+                ReadOnlySpan<float> weights = new ReadOnlySpan<float>(_table, phase * row, row);
+                Weigh(source, channels, start, weights, ref left, ref right);
+            }
+            else
+            {
+                double between = rest * (double)_phases / _toRate;
+                int phase = (int)between;
+                float blend = (float)(between - phase);
+                ReadOnlySpan<float> lower = new ReadOnlySpan<float>(_table, phase * row, row);
+                ReadOnlySpan<float> upper = new ReadOnlySpan<float>(_table, (phase + 1) * row, row);
+                float upperLeft = 0;
+                float upperRight = 0;
+                Weigh(source, channels, start, lower, ref left, ref right);
+                Weigh(source, channels, start, upper, ref upperLeft, ref upperRight);
+                left += (upperLeft - left) * blend;
+                right += (upperRight - right) * blend;
+            }
 
-                    weights = blended;
-                }
-
-                long first = whole - halfTaps + 1;
-                int from = (int)Math.Max(first, 0);
-                int to = (int)Math.Min(first + taps, frames);
-                int skipped = (int)(from - first);
-                float left = 0;
-                float right = 0;
-                if (to > from)
-                {
-                    ReadOnlySpan<float> samples = source.Slice(from * channels, (to - from) * channels);
-                    ReadOnlySpan<float> over = weights.Slice(skipped * channels, samples.Length);
-                    Sum(samples, over, channels, ref left, ref right);
-                }
-
-                // The weights that fall before the clip's start and past its end weigh its first and its last frame.
-                float before = 0;
-                for (int tap = 0; tap < skipped && tap < taps; tap++)
-                {
-                    before += weights[tap * channels];
-                }
-
-                float after = 0;
-                int reached = (int)Math.Max(to - first, 0);
-                for (int tap = reached; tap < taps; tap++)
-                {
-                    after += weights[tap * channels];
-                }
-
-                left += (source[0] * before) + (source[lastFrame * channels] * after);
-                into[frame * channels] = left;
-                if (channels == 2)
-                {
-                    right += (source[1] * before) + (source[(lastFrame * 2) + 1] * after);
-                    into[(frame * 2) + 1] = right;
-                }
+            into[index * channels] = left;
+            if (channels == 2)
+            {
+                into[(index * 2) + 1] = right;
             }
         }
-        finally
+    }
+
+    /// <summary>Adds a row of weights laid over the samples from the frame <paramref name="start"/> on; those before the clip's start and past its end weigh its first and its last frame.</summary>
+    private static void Weigh(ReadOnlySpan<float> source, int channels, long start, ReadOnlySpan<float> weights, ref float left, ref float right)
+    {
+        int frames = source.Length / channels;
+        int taps = weights.Length / channels;
+        int from = (int)Math.Max(start, 0);
+        int to = (int)Math.Min(start + taps, frames);
+        int skipped = (int)(from - start);
+        if (to > from)
         {
-            ArrayPool<float>.Shared.Return(table);
+            ReadOnlySpan<float> samples = source.Slice(from * channels, (to - from) * channels);
+            ReadOnlySpan<float> over = weights.Slice(skipped * channels, samples.Length);
+            Sum(samples, over, channels, ref left, ref right);
+        }
+
+        float before = 0;
+        for (int tap = 0; tap < skipped && tap < taps; tap++)
+        {
+            before += weights[tap * channels];
+        }
+
+        float after = 0;
+        int reached = (int)Math.Max(to - start, 0);
+        for (int tap = reached; tap < taps; tap++)
+        {
+            after += weights[tap * channels];
+        }
+
+        int last = (frames - 1) * channels;
+        left += (source[0] * before) + (source[last] * after);
+        if (channels == 2)
+        {
+            right += (source[1] * before) + (source[last + 1] * after);
         }
     }
 
@@ -189,8 +220,7 @@ internal static class Resampler
     private static void FillTable(float[] table, int phases, int taps, int halfTaps, int channels, double scale)
     {
         double window = BesselZero(KaiserBeta);
-        double[] rented = ArrayPool<double>.Shared.Rent(taps);
-        Span<double> weights = new Span<double>(rented, 0, taps);
+        double[] weights = new double[taps];
         for (int phase = 0; phase <= phases; phase++)
         {
             double fraction = phase / (double)phases;
@@ -221,8 +251,6 @@ internal static class Resampler
                 }
             }
         }
-
-        ArrayPool<double>.Shared.Return(rented);
     }
 
     private static double Sinc(double value)

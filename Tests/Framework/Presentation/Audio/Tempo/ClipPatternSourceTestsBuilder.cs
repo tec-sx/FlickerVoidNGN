@@ -22,6 +22,12 @@ internal sealed class ClipPatternSourceTestsBuilder : IDisposable
         return new ClipPatternSource(clip, in pattern, Declick);
     }
 
+    public ClipPatternSource Over(SlowClip slow, in ClipPattern pattern)
+    {
+        SoundClip clip = slow.Create(_sound);
+        return new ClipPatternSource(clip, in pattern, Declick);
+    }
+
     /// <summary>The left side of the frames read.</summary>
     public static float[] Read(ClipPatternSource source, int frames, out int read)
     {

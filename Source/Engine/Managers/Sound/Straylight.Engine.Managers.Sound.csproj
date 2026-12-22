@@ -5,6 +5,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../Threads/Straylight.Engine.Managers.Threads.csproj" />
   </ItemGroup>
   <!-- Valve's Steam Audio library, fetched on the first build (Source/Native/SteamAudio) and copied beside every program that plays sound. -->
   <PropertyGroup>

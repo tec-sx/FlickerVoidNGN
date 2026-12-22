@@ -9,6 +9,7 @@ using Straylight.Engine.Managers.Sound.Devices;
 using Straylight.Engine.Managers.Sound.Mixing;
 using Straylight.Engine.Managers.Sound.Spatial;
 using Straylight.Engine.Managers.Sound.Voices;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
@@ -78,7 +79,7 @@ public sealed class SoundManager : IDisposable
     /// Declares the <c>audio.</c> variables (taking what the settings files gave) and the <c>.wav</c> and <c>.ogg</c> files, and opens
     /// the device when the options ask. Where no device opens, SDL's dummy driver keeps the pace instead, so voices still end.
     /// </summary>
-    public SoundManager(SoundOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, LogCategory log)
+    public SoundManager(SoundOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, ThreadManager threads, LogCategory log)
     {
         _log = log;
         for (int bus = 0; bus < BusCount; bus++)
@@ -87,7 +88,7 @@ public sealed class SoundManager : IDisposable
             _busCutoff[bus] = AudioFormat.NoCutoff;
         }
 
-        _clips = new ClipStore(memory, resources);
+        _clips = new ClipStore(memory, resources, threads, log);
         SoundClipLoader loader = new SoundClipLoader(_clips, resources, memory);
         string[] extensions = new string[] { ".wav", ".ogg" };
         ResourceType<SoundClip> clipType = ResourceType.Binary("Sound", loader, extensions);
@@ -202,6 +203,17 @@ public sealed class SoundManager : IDisposable
     public SoundClip CreateClip(ReadOnlySpan<float> samples, int channels, int sampleRate)
     {
         return _clips.Create(samples, channels, sampleRate);
+    }
+
+    /// <summary>A clip of that many frames at the mixer's rate, one channel or two interleaved, whose samples the filler, now the clip's, makes in the background.</summary>
+    public SoundClip CreateClip(ClipFiller filler, int channels, int frames)
+    {
+        if (channels != 1 && channels != 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channels), "A clip has one channel or two.");
+        }
+
+        return _clips.Create(filler, channels, AudioFormat.SampleRate, frames);
     }
 
     /// <summary>
@@ -390,6 +402,7 @@ public sealed class SoundManager : IDisposable
     /// <summary>Once a frame on the main thread: takes the voices that ended into <see cref="Finished"/> and frees their slots.</summary>
     public void Update()
     {
+        _clips.Fill();
         SendWaiting();
         SendLate(_lateVoice, ref _lateVoices);
         SendLate(_lateDirection, ref _lateDirections);
@@ -548,6 +561,10 @@ public sealed class SoundManager : IDisposable
         }
 
         ForgetLate(handle.Slot);
+        if (kept != null)
+        {
+            kept.PrepareFrom(0);
+        }
 
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.Play;

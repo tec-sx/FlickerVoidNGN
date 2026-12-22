@@ -33,6 +33,21 @@ public sealed class TimeStretchTests : IDisposable
     }
 
     [Fact]
+    public void KeepsEachEarToItself()
+    {
+        SoundClip clip = _builder.SineAndLevel(440, 0.25f, 1);
+        SoundClip stretched = _builder.Stretch(clip, 1.3);
+
+        ReadOnlySpan<float> samples = stretched.Samples.AsSpan();
+        stretched.Channels.Should().Be(2);
+        stretched.Frames.Should().Be(62_400);
+        for (int frame = 0; frame < 60_000; frame += 10)
+        {
+            samples[(frame * 2) + 1].Should().BeApproximately(0.25f, 0.001f);
+        }
+    }
+
+    [Fact]
     public void ReturnsTheSameClipForARatioOfOne()
     {
         SoundClip clip = _builder.Sine(440, 1);

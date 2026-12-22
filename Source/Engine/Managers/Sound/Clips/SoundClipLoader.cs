@@ -37,7 +37,7 @@ internal sealed class SoundClipLoader : IResourceLoader<SoundClip>
         }
         else
         {
-            clip = OggDecoder.Decode(file, _store);
+            clip = LoadOgg(file, path);
         }
 
         clip.ReadFrom(path);
@@ -47,6 +47,29 @@ internal sealed class SoundClipLoader : IResourceLoader<SoundClip>
     public void Save(SoundClip resource, Stream file)
     {
         throw new NotSupportedException("Sound clips are read, never written.");
+    }
+
+    /// <summary>Reads the whole file into native memory, where the clip's filler decodes it from in the background.</summary>
+    private SoundClip LoadOgg(Stream file, string path)
+    {
+        NativeBuffer<byte> bytes = _resources.ReadNative(file, path, MemoryTagType.Sound);
+        OggFiller decoder;
+        try
+        {
+            decoder = new OggFiller(bytes, _memory);
+        }
+        catch (Exception exception)
+        {
+            _memory.Free(ref bytes);
+            if (exception is OutOfMemoryException || exception is InvalidDataException)
+            {
+                throw;
+            }
+
+            throw new InvalidDataException("Not an Ogg Vorbis file that can be decoded: " + exception.Message, exception);
+        }
+
+        return _store.Create(decoder, decoder.Channels, decoder.SampleRate, decoder.Frames);
     }
 
     /// <summary>Reads the whole file into native memory, decodes it and gives the bytes back.</summary>
