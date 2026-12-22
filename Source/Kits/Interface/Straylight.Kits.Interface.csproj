@@ -4,8 +4,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Framework/Game/Straylight.Framework.Game.csproj" />
-    <ProjectReference Include="../../Framework/Interface/UI/Straylight.Framework.Interface.UI.csproj" />
-    <ProjectReference Include="../../Framework/Interface/Input/Straylight.Framework.Interface.Input.csproj" />
+    <ProjectReference Include="../../Framework/Interface/UI/Straylight.Framework.UI.csproj" />
+    <ProjectReference Include="../../Framework/Interface/Input/Straylight.Framework.Input.csproj" />
     <ProjectReference Include="../../Framework/Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../../Engine/Services/Straylight.Engine.Services.csproj" />
   </ItemGroup>

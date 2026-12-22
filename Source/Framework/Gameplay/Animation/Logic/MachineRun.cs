@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// One actor's play of a machine: the state it is in (none before its first step), the seconds since it entered, how long each

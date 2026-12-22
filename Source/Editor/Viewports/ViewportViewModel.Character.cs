@@ -5,7 +5,7 @@ using Straylight.Editor.Core.Buildings;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Framework.Entities;
 

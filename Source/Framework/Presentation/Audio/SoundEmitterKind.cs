@@ -5,7 +5,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// Emitters in scene files: <c>"soundEmitter": { "sound": "Sounds/Hum.slsound", "playing": true, "volume": 1 }</c>, the last two

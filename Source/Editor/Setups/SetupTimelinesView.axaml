@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setuptimelines="using:Straylight.Editor.Core.Setups.Timelines"
-             xmlns:animation="using:Straylight.Framework.Gameplay.Animation.Timelines"
+             xmlns:animation="using:Straylight.Framework.Animation.Timelines"
              xmlns:kit="using:Straylight.Editor.Core.Timelines"
              xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
              xmlns:controls="using:Straylight.Editor.Controls"

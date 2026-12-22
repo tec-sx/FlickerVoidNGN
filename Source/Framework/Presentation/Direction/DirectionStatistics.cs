@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>What Direction holds and did in the last frame, for a debug panel and the measurements.</summary>
 public struct DirectionStatistics

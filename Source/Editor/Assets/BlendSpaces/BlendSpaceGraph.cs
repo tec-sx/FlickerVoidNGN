@@ -13,7 +13,7 @@ using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Controls;
 using Straylight.Editor.Music;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor.Assets.BlendSpaces;
 

@@ -1,7 +1,7 @@
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// An animator's last pose as its skin is drawn, read in one look-up: its joints, scales and morph weights in the actor's own

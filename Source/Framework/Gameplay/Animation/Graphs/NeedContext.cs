@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// What a node sees while its graph is compiled, level of detail by level: the joints its own pose is needed at, which it passes

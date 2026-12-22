@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>A curve of straight lines between keys, each at an input above the one before, held at its ends.</summary>
 public static class KeyedCurve

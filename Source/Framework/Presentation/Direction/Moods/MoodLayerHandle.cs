@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>A layer laid over the mood: its slot and the generation that slot had, so a handle to a removed layer is stale.</summary>
 public readonly struct MoodLayerHandle : IEquatable<MoodLayerHandle>

@@ -1,10 +1,10 @@
 using System;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Framework.Gameplay.Animation.Tasks;
+namespace Straylight.Framework.Animation.Tasks;
 
 /// <summary>
 /// Sets a parameter of each agent's animator as it enters, which wins over the setup's bindings until cleared, and succeeds:

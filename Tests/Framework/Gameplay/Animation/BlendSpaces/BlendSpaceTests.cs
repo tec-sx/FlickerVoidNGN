@@ -1,15 +1,15 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Playables;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using static Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces.BlendSpaceTestsBuilder;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using static Straylight.Framework.Gameplay.Animation.Tests.Graphs.PoseGraphTestsBuilder;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Playables;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
+using static Straylight.Framework.Animation.Tests.BlendSpaces.BlendSpaceTestsBuilder;
+using Straylight.Framework.Animation.Tests.Clips;
+using static Straylight.Framework.Animation.Tests.Graphs.PoseGraphTestsBuilder;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;
+namespace Straylight.Framework.Animation.Tests.BlendSpaces;
 
 public class BlendSpaceTests
 {

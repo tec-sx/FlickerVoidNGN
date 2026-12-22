@@ -1,7 +1,7 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Music.Arrangement;
 using Straylight.Framework.Tests.Sweeps;
 
-namespace Straylight.Extensions.Presentation.Music.Tests;
+namespace Straylight.Extensions.Music.Tests;
 
 public sealed class MusicReadingTests
 {

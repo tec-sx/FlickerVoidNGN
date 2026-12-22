@@ -2,10 +2,10 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
 using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Assets.Characters;

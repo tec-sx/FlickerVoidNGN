@@ -2,18 +2,18 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Direction.Tests;
+namespace Straylight.Framework.Direction.Tests;
 
 /// <summary>
 /// A playing game with presentation and, by default, no GPU, run in frames of a fiftieth of a second. Content is files in memory;

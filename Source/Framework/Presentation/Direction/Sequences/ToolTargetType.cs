@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>The values of Direction's own tools a track can drive.</summary>
 internal enum ToolTargetType : byte

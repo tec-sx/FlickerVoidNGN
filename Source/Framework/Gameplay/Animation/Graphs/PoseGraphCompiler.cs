@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// Compiles a pose graph file for a body: checks its nodes and links, fuses chains of blends, orders the nodes inputs first,

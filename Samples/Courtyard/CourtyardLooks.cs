@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Samples.Courtyard;
 

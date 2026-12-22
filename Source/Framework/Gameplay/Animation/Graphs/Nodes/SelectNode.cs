@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// The value of the input at its index, rounded to the nearest and held within its inputs; its inputs are numbered from 0, one per

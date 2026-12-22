@@ -7,7 +7,7 @@ public static class LayerHours
 {
     public const double DayHours = 24;
 
-    /// <summary>The fact the day's hour is told to, by the Environment extension.</summary>
+    /// <summary>The fact the day's hour is told to, by the Atmosphere extension.</summary>
     public const string HourFact = "Time.Hour";
 
     /// <summary>The spans of whole hours the conditions hold through; the whole day when they don't read the hour.</summary>

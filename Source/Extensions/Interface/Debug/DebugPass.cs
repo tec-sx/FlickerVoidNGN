@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Hexa.NET.ImGui;
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Pipelines;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Samplers;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Pipelines;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Samplers;
+using Straylight.Engine.Graphics.Textures;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>
 /// Draws Dear ImGui's draw data over the main view, after its own passes and the interface: its textures (the font atlas) kept as

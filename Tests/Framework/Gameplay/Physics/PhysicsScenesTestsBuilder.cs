@@ -2,7 +2,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests;
+namespace Straylight.Framework.Physics.Tests;
 
 /// <summary>A game in memory that loads a yard with ground, crates, a keeper, an area and a door on a hinge.</summary>
 public sealed class PhysicsScenesTestsBuilder

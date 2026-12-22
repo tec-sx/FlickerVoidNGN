@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Characters;

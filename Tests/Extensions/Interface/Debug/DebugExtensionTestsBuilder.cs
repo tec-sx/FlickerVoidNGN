@@ -1,14 +1,14 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Extensions.Interface.Debug.Tests;
+namespace Straylight.Extensions.Debug.Tests;
 
 /// <summary>A game with the debug extension, its devices played by hand, and with graphics drawing a small main view when asked.</summary>
 public sealed class DebugExtensionTestsBuilder : IDisposable

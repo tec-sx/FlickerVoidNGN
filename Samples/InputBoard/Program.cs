@@ -1,9 +1,9 @@
 using System;
 
 using Straylight.Engine;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Samples.InputBoard;

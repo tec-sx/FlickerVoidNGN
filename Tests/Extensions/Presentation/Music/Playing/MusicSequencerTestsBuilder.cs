@@ -1,9 +1,9 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Tests.Playing;
+namespace Straylight.Extensions.Music.Tests.Playing;
 
 /// <summary>
 /// Builds a sequencer over an arrangement at 480 beats a minute (a bar of 24,000 frames) with sounds of whole bars, starts it a

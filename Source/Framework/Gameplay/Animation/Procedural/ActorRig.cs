@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>
 /// An actor file's procedural set-up found on the body it is posed on, joints and channels by index: its limbs and their

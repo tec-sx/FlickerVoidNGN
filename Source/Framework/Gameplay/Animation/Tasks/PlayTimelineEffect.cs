@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tasks;
+namespace Straylight.Framework.Animation.Tasks;
 
 /// <summary>
 /// The effect "playTimeline": the instigator plays a timeline of its setup toward the target, <c>{ "type": "playTimeline",

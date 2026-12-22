@@ -2,13 +2,13 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Rendering.Post;
 using Straylight.Framework;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Saves;
 

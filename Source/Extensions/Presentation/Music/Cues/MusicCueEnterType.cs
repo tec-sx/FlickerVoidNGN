@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Presentation.Music.Cues;
+namespace Straylight.Extensions.Music.Cues;
 
 /// <summary>Where a cue is entered when the music changes to it.</summary>
 public enum MusicCueEnterType : byte

@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Physics.Layers;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// A spring arm, as Unreal's: its entity's place is the arm's origin and its entity's turn the arm's, the camera held at the arm's

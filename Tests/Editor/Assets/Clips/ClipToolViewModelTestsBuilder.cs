@@ -1,7 +1,7 @@
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Clips;
-using Straylight.Extensions.Gameplay.Character.Tests.Feet;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Extensions.Character.Tests.Feet;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Tests.Clips;
 

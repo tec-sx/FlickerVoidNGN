@@ -6,7 +6,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 

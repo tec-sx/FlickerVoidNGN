@@ -1,5 +1,5 @@
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Setups.Timelines;
 

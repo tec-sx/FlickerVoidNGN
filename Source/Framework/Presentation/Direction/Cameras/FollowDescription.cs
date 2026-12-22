@@ -1,7 +1,7 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// How an entity follows another: where it wants to be from its target (in the world's axes, or turning with the target), how long

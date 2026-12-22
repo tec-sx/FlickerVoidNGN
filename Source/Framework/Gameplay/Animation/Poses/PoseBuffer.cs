@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Poses;
+namespace Straylight.Framework.Animation.Poses;
 
 /// <summary>
 /// A pose of a skeleton's joints, each in its parent's space, laid out as runs of one value per joint so blends run many

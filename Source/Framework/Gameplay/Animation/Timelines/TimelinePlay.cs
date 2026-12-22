@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A timeline playing: the entities its bindings found (null where none was), how far it has played, and whether it holds at its

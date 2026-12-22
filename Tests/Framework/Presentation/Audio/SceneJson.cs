@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 /// <summary>Writes one row of a kind as its scene file holds it.</summary>
 internal static class SceneJson

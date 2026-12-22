@@ -12,11 +12,11 @@
   </ItemGroup>
   <!-- Masters include the engine's rendering shaders, from the engine the builder was built in. -->
   <ItemGroup>
-    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" />
+    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../Engine/Graphics/Content" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
-    <ProjectReference Include="../../Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
+    <ProjectReference Include="../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+    <ProjectReference Include="../../Framework/Gameplay/Animation/Straylight.Framework.Animation.csproj" />
     <ProjectReference Include="../ShaderCompiler/Straylight.Tools.ShaderCompiler.csproj" />
   </ItemGroup>
   <!-- meshoptimizer, whose simplifier makes levels of detail, built on the first build; MeshOptimizerNative finds it in artifacts/native. -->

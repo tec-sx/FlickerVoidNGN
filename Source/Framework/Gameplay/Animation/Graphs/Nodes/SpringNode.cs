@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// Follows its input as a critically damped spring that settles in about its time without overshooting, as Game Programming Gems

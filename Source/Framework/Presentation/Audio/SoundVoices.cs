@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// The Audio Manager's row for each of the Engine's 64 voice slots: whether a sound of its own holds it, and where that sound is

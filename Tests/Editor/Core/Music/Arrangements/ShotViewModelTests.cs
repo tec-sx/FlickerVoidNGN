@@ -1,6 +1,6 @@
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Music.Arrangements;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Editor.Music.Files;
 
 namespace Straylight.Editor.Core.Tests.Music.Arrangements;

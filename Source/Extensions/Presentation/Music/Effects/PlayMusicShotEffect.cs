@@ -1,8 +1,8 @@
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Effects;
+namespace Straylight.Extensions.Music.Effects;
 
 /// <summary>
 /// The effect "playMusicShot": <c>{ "type": "playMusicShot", "shot": "Music.Shot.KeyFound" }</c> fires the shots under a tag of the

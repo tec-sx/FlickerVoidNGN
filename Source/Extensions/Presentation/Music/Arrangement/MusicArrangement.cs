@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Cues;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Cues;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>
 /// Music or ambience as layers on a timeline, read from a <c>.slmusic</c> file: a tempo and meter that make its grid of beats, bars

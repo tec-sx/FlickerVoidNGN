@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A timeline of a setup, Mannequin's fragment: clips on lanes bound to the actors and objects it plays on, procedural clips

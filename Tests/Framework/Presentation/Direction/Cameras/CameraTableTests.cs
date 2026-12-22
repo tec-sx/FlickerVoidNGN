@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Framework.Direction.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Cameras;
+namespace Straylight.Framework.Direction.Tests.Cameras;
 
 public sealed class CameraTableTests : IDisposable
 {

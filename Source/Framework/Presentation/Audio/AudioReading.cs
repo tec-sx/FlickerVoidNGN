@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>What Audio's files and the extensions that read the same way share beyond <see cref="FieldReader"/>: parsing and buses.</summary>
 public static class AudioReading

@@ -1,7 +1,7 @@
 using System;
 using System.ComponentModel;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// A long list shown a page at a time, the pages going round: the page shown, of how many, and where it starts in the list. A

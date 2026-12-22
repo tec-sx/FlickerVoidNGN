@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music;
+namespace Straylight.Extensions.Music;
 
 /// <summary>
 /// Reads a <c>.slmusic</c> file: <c>{ "tempo": 96, "beatsPerBar": 4, "phraseBars": 4, "bus": "music", "gain": 1, "tempoFromBelow":

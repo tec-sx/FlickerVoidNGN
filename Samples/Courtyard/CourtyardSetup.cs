@@ -2,16 +2,14 @@ using System;
 using System.IO;
 
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Gameplay.Biped;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Extensions.Gameplay.Quadruped;
-using Straylight.Extensions.Gameplay.Volant;
-using Straylight.Extensions.Interface.Debug;
-using Straylight.Extensions.Presentation.Camera;
-using Straylight.Extensions.Presentation.Environment;
-using Straylight.Extensions.Presentation.Music;
+using Straylight.Extensions.Atmosphere;
+using Straylight.Extensions.Camera;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Debug;
+using Straylight.Extensions.Music;
 using Straylight.Framework;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
@@ -38,7 +36,7 @@ public sealed class CourtyardSetup : GameSetup
         KeeperBody.Add(keeper, reach, made);
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(), new VolantExtension(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
+        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
         options.DataFolder = "Data";
         options.Seed = 1;
     }

@@ -1,13 +1,13 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics.Volumes;
+namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
 /// What a volume means to graphics, one kind each, on an entity with a <c>volume</c> whose shape and size it takes: <c>"fog":

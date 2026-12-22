@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Controls;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// A tree of up to three levels shown as one view: pages, their sections, a section's parts, each level as tabs with one chosen, down

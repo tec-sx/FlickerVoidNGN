@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Poses;
+namespace Straylight.Framework.Animation.Tests.Poses;
 
 /// <summary>Makes poses of a small body: its rest pose, poses with every joint turned and moved at random, and empty outputs.</summary>
 public sealed class PoseMathTestsBuilder

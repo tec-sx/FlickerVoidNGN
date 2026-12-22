@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// Whether what a read clip says of itself belongs together: its joints after their parents, its lists as long as its joints,

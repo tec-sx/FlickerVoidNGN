@@ -1,8 +1,8 @@
 using System;
 using System.ComponentModel;
 using Straylight.Engine.Services.Configuration;
-using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Settings;
 

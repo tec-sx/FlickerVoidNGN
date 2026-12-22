@@ -1,6 +1,6 @@
-using Straylight.Framework.Interface.UI.Stages;
+using Straylight.Framework.UI.Stages;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Shows a <see cref="Stages.Stage"/> at its place and size while it is on screen, followed as it moves (a page sliding in), and turns

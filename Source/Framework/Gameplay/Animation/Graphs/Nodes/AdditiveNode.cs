@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>Adds pose Add's difference from its reference on top of pose Base by its weight, over the joints of an optional mask.</summary>
 public sealed class AdditiveNode : PoseNode

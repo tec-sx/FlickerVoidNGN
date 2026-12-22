@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Tools;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Editor.Core.Meshes;
 

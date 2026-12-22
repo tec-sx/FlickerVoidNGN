@@ -41,7 +41,7 @@ Stride's `ServiceRegistry` carries a further notice from SharpDX (Copyright (c) 
 
 https://polyhaven.com (`quarry_01`, `moonless_golf` and `venice_sunset`, the 1k HDRIs as mirrored in three.js's examples)
 
-Used in: `Source/Engine/Managers/Graphics/Content/Reflections/*.jpg` (Quarry, Moonless Golf, Venice Sunset), tonemapped to 1024 by 512 JPEGs, which moods name as the world glossy surfaces reflect (`LightingMood.Reflection`).
+Used in: `Source/Engine/Graphics/Content/Reflections/*.jpg` (Quarry, Moonless Golf, Venice Sunset), tonemapped to 1024 by 512 JPEGs, which moods name as the world glossy surfaces reflect (`LightingMood.Reflection`).
 
 Released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) (public domain).
 
@@ -97,7 +97,7 @@ Used in: `Source/Native/MeshOptimizer` and `Source/Tools/Builder/Models` (the bu
 
 ## NVorbis
 
-`Source/Engine/Managers/Sound` decodes Ogg Vorbis files through the NVorbis package.
+`Source/Engine/Sound` decodes Ogg Vorbis files through the NVorbis package.
 
 - Source: https://github.com/NVorbis/NVorbis
 - Licence: MIT
@@ -108,7 +108,7 @@ Used in: `Source/Native/MeshOptimizer` and `Source/Tools/Builder/Models` (the bu
 
 https://github.com/ValveSoftware/steam-audio (v4.6.1), Copyright (c) Valve Corporation
 
-Used in: `Source/Engine/Managers/Sound` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
+Used in: `Source/Engine/Sound` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
 
 
 ## NoesisGUI

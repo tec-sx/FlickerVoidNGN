@@ -5,7 +5,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// Sockets in scene files: <c>"socket": { "joint": "hand_r", "carrier": "00000000000000a1", "offset": [0, 0.05, 0], "rotation": [0, 0, 0, 1] }</c>,

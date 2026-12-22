@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Tools.Builder.Shaders;
 

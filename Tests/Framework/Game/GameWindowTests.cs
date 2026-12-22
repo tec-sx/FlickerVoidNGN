@@ -1,11 +1,11 @@
 using Silk.NET.SDL;
 
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Framework.Graphics.Views;
 
 using SdlEvent = Silk.NET.SDL.Event;
-using Window = Straylight.Engine.Managers.Graphics.Windowing.Window;
+using Window = Straylight.Engine.Graphics.Windowing.Window;
 
 namespace Straylight.Framework.Tests;
 

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// A pose graph file (<c>.slanim</c>): the skeleton its poses are of, the scopes game code plays clips and blend spaces into, the

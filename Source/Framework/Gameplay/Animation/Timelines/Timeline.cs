@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A setup's timeline, checked and ready to play: its bindings by index (the player's and the target's among them), its lanes with

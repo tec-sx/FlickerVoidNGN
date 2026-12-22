@@ -2,13 +2,13 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics.Bodies;
+namespace Straylight.Framework.Physics.Bodies;
 
 /// <summary>
 /// Bodies in scene files: <c>"rigidBody": { "kind": "dynamic", "shape": { "box": [0.4, 0.4, 0.4] }, "mass": 20, "friction":

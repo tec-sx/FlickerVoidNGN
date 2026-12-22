@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace Straylight.Framework.Gameplay.Physics;
+namespace Straylight.Framework.Physics;
 
 /// <summary>
 /// Calls into Jolt's C API that the binding has no method for, or makes in two calls: short reads that neither block nor call

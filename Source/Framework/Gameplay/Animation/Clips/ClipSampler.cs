@@ -1,9 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// Unpacks a compressed clip at a time into a pose of the body it is bound to. Frames are evenly spaced, so the two frames

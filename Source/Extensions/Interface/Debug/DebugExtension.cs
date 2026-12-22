@@ -1,9 +1,9 @@
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Graphics;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>
 /// The debug page, as a Framework extension a game lists among its modules in development and leaves out of a release: Dear

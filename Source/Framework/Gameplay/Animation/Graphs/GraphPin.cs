@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>An input pin of a pose graph node: its name, as links name it, what it takes, and the value it gives while unlinked.</summary>
 public readonly struct GraphPin

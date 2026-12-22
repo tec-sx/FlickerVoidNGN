@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Animation;
 
 /// <summary>Reading the animation files' JSON by hand: the text of a file and the few fields that say how the rest is read.</summary>
 internal static class AnimationJson

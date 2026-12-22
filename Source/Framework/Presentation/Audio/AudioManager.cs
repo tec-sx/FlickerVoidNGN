@@ -1,16 +1,16 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// Everything that is heard, turned into voices of the Engine's Sound Manager (named apart from it, as it feeds it): sounds played

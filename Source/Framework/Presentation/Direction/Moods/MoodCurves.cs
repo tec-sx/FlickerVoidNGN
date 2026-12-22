@@ -3,7 +3,7 @@ using System.Text.Json;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>Reading mood values drawn over time, for whoever lays them in a layer: a file's JSON and a value's curves.</summary>
 public static class MoodCurves

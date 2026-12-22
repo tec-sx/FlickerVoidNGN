@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Engine.Input;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>
 /// A view of the controls under test shown over a game's screen, laid out at the screen's size so a unit is a pixel; the controls
@@ -12,7 +12,7 @@ public sealed class ControlView : IDisposable
 {
     public const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
         + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
-        + "xmlns:ui=\"clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI\"";
+        + "xmlns:ui=\"clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI\"";
 
     private View? _view;
 

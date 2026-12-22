@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>
 /// The interface's one NoesisGUI view over the screen, the layers in its root, laid out for the layout size scaled to fit the

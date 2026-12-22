@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>A state machine of a setup: the scope it plays into, the state it starts in, its states, groups of them and the transitions between them.</summary>
 public sealed class SetupMachine : IAnimationData

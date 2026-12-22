@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Engine/Sound/Straylight.Engine.Sound.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- A quarter second of a 440 Hz tone, stereo at 44.1 kHz, for the Ogg decoder. -->
+    <None Include="Clips/Tone.ogg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

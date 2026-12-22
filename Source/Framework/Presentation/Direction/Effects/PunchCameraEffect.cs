@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Effects;
+namespace Straylight.Framework.Direction.Effects;
 
 /// <summary>
 /// The effect "punchCamera": <c>{ "type": "punchCamera", "amount": 0.12 }</c> zooms the camera shown in and back, or the one named

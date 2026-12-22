@@ -1,21 +1,21 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Direction.Cameras;
+using Straylight.Framework.Direction.Effects;
+using Straylight.Framework.Direction.Moods;
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Direction.Cameras;
-using Straylight.Framework.Presentation.Direction.Effects;
-using Straylight.Framework.Presentation.Direction.Moods;
-using Straylight.Framework.Presentation.Direction.Sequences;
-using Straylight.Framework.Presentation.Graphics;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Physics;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>
 /// The tools of the picture: cameras and what moves them (following with lag, booms, rails), sequences of values over time, and the

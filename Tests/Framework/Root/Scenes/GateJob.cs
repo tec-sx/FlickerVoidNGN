@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Framework.Tests.Scenes;
 

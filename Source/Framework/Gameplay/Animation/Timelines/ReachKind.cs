@@ -6,7 +6,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// Where things are reached from, in scene files, in the thing's own space: <c>"reach": { "point": [0, 1, 0.05], "span": 0.2,

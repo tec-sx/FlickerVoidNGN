@@ -1,9 +1,9 @@
 using System;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>Who has the mouse and the keys, the contexts held from the outermost in, and what the actions did in the last frame.</summary>
 public sealed class InputWindow : TextWindow

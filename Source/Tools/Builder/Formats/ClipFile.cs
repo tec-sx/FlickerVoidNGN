@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Tools.Builder.Formats;
 

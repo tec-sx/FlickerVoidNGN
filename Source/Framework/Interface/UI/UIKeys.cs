@@ -1,7 +1,7 @@
 using System;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>The keys a text box in focus edits with, from the Engine's keys to Noesis's; typed text arrives apart from them.</summary>
 internal static class UIKeys

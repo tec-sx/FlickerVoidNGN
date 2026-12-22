@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Navigation;
 
 /// <summary>
 /// How the walkable ground is built: the size of its cells and tiles, the walker it is built for, and how soon it is built

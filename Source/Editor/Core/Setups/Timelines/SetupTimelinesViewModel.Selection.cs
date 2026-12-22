@@ -4,13 +4,13 @@ using Straylight.Editor.Core.Setups.Files;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Timelines;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Rules;
-using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
 namespace Straylight.Editor.Core.Setups.Timelines;
 

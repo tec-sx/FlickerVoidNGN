@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using Straylight.Engine.Services.Resources;
 
-namespace Straylight.Framework.Interface.UI.Views;
+namespace Straylight.Framework.UI.Views;
 
 /// <summary>
 /// One assembly's embedded files by their path with forward slashes (MSBuild names them with the build machine's separator), and

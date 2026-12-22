@@ -1,8 +1,8 @@
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Editor.Core.Setups.Motions;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Tests.Setups.Motions;

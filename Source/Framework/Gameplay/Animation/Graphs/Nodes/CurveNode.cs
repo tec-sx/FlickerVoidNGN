@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>Reads its input through a curve of keys, each an input (X) and its value (Y): straight between keys, level beyond the ends.</summary>
 public sealed class CurveNode : ValueNode

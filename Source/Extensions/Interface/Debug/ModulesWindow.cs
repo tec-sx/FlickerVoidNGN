@@ -2,7 +2,7 @@ using System;
 using Straylight.Framework;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What the game's modules tell of themselves (<see cref="GameModule.Tell"/>), such as the music's voices and the camera's stack.</summary>
 public sealed class ModulesWindow : TextWindow

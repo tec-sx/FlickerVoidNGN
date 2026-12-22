@@ -2,26 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
+using Straylight.Engine.Threads;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tasks;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tasks;
-using Straylight.Framework.Gameplay.Animation.Timelines;
-using Straylight.Framework.Gameplay.Navigation;
-using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Navigation;
+using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Animation;
 
 /// <summary>
 /// Everything that is animated. Each frame it steps the timelines and gathers the actors on the main thread; on the Engine's

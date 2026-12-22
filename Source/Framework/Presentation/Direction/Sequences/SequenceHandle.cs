@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>A play of a sequence: its slot and the generation that slot had, so a handle to a play that ended is stale.</summary>
 public readonly struct SequenceHandle : IEquatable<SequenceHandle>

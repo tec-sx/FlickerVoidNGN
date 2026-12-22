@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Direction.Tests;
+namespace Straylight.Framework.Direction.Tests;
 
 public sealed class DampingTests
 {

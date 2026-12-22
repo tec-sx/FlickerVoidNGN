@@ -1,11 +1,11 @@
 using System;
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.Input;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Markers;
+namespace Straylight.Framework.UI.Markers;
 
 /// <summary>
 /// Views that sit over things in the world, a bark, a prompt, an arrow to something off screen: each at the point of a thing, a

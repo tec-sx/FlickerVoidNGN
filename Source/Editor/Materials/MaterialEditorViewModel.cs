@@ -8,7 +8,7 @@ using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Undo;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Materials;
 

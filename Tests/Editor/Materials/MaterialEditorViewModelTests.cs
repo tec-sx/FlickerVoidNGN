@@ -10,7 +10,7 @@ using Straylight.Editor.Assets.Tests.Materials;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Inspector;
 using Straylight.Editor.Materials;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 using NSubstitute;
 

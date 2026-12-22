@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// What befell an action: pressed, released, held for its hold, or let go before it (a tap); held and tapped are told only for an

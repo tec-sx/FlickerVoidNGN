@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Straylight.Editor.Assets.Characters.Prototypes;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Extensions.Gameplay.Character.Styles;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Character.Styles;
+using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;
 

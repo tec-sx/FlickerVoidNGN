@@ -1,6 +1,6 @@
-using Straylight.Framework.Interface.UI.Controls;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A meter bar fills its share of its length over its background, whole or in segments, lying or standing.</summary>
 public sealed class MeterBarTests

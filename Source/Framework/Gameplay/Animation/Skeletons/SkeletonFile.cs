@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// A <c>Name.slskeleton</c> file: the joints in parent-first order with their rest pose, the named masks that pick parts of

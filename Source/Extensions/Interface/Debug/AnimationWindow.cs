@@ -1,7 +1,7 @@
-using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Animation;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>The animation's last frame: animators, how many were animated and posed, events and timelines, and the time of each phase.</summary>
 public sealed class AnimationWindow : TextWindow

@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>A panel of the debug page: listed under its menu on the page's bar, drawn with Dear ImGui while open.</summary>
 public abstract class DebugWindow

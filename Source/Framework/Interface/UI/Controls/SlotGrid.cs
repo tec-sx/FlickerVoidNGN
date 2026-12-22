@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Lays its children in slots of one size, row after row of <see cref="Columns"/>, with <see cref="Spacing"/> between them, such as

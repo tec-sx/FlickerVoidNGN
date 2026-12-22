@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// Moves a clip's play time on, wrapping when it loops and holding at its end when it doesn't, and finds the events passed: an

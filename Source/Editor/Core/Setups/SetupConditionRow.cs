@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Framework.Rules;
 

@@ -1,9 +1,9 @@
 using System.Numerics;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Character.Feet;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Core.Tests.Characters;

@@ -1,14 +1,14 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Clips;
+using Straylight.Framework.Animation.Tests.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;
+namespace Straylight.Framework.Animation.Tests.BlendSpaces;
 
 /// <summary>
 /// Builds a blend space file over clips of the small test body, as the content finds them by path: a still pose for any clip

@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>
 /// Easing toward a goal by the frame's seconds, the same at any frame rate: a settle is the seconds it takes to come 95% of the way,

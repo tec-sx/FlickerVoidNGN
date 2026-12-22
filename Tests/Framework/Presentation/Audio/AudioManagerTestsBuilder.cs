@@ -1,13 +1,13 @@
 using System.Numerics;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 /// <summary>
 /// A playing game with sound and no device, heard by pulling the mixer as a device would: each frame lasts a hundredth of a second

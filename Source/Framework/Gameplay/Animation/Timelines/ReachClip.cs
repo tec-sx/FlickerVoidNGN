@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>Reaches a limb of the actor's rig for a place while it lasts, by its IK, turning its end too when it says so.</summary>
 public sealed class ReachClip : TimelineClip

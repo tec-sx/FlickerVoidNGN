@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>Where an animation-driven target's weight is read from.</summary>
 public enum DrivenWeight

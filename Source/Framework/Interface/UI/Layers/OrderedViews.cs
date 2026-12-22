@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Layers;
+namespace Straylight.Framework.UI.Layers;
 
 /// <summary>Views in an element, kept in the order they were given, the later of two equal orders after the earlier.</summary>
 internal sealed class OrderedViews

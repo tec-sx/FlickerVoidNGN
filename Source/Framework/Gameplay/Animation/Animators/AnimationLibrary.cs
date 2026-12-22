@@ -5,18 +5,18 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// Every animation file read so far, by path, through the Engine's Resource Manager: rigs, skeletons, built clips and models' takes,

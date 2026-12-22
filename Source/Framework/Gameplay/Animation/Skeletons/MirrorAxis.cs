@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>The axis that crosses a skeleton's mirror plane.</summary>
 public enum MirrorAxis

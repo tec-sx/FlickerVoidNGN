@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics.Batches;
+namespace Straylight.Framework.Graphics.Batches;
 
 /// <summary>
 /// Batches standing on entities in scene files: <c>"instanceBatch": { "mesh": "Models/Tuft.glb", "materials": [ ... ], "minScale": 0.8,

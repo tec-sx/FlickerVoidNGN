@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Straylight.Framework.Interface.UI.Hud;
+namespace Straylight.Framework.UI.Hud;
 
 /// <summary>
 /// One slot of the notes on show, which a kit's view binds to: its text in the chosen language, its icon as the kit names it, and

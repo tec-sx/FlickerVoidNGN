@@ -2,7 +2,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests;
+namespace Straylight.Framework.Navigation.Tests;
 
 /// <summary>A game in memory that loads a yard split by a wall with a gap, a keeper who walks and watches, a visitor, and the keeper's state tree.</summary>
 public sealed class NavigationScenesTestsBuilder

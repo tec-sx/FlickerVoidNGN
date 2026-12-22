@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Navigation.Ground;
+namespace Straylight.Framework.Navigation.Ground;
 
 /// <summary>The polygons a tile build made, in the tile's own form, handed from the worker that built them to the tile on the main thread.</summary>
 internal sealed class NavigationTileData

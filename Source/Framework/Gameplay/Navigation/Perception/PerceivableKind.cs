@@ -5,7 +5,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Navigation.Perception;
+namespace Straylight.Framework.Navigation.Perception;
 
 /// <summary>
 /// What perceivers may see, in scene files: <c>"perceivable": { "height": 1.6, "kind": "Perceivable.Person" }</c>, the height of

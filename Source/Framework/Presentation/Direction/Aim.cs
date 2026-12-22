@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>The turns a camera takes to look: -Z toward a way with +Y kept up, as the Engine's cameras look.</summary>
 public static class Aim

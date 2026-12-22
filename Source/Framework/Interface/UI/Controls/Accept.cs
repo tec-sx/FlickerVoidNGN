@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Runs a command when a control in focus takes the menu's Accept (the gamepad's accept key the menus send), in place of what the

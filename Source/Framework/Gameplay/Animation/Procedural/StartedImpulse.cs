@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>An impulse the game started this frame: the actor file's impulse by name, the way it pushes in skeleton space, and how hard.</summary>
 public readonly struct StartedImpulse

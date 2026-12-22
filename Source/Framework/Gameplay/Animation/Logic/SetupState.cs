@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// A state of a setup's machine, naming what the actor does: the motion it plays, which the actor's motion maps resolve

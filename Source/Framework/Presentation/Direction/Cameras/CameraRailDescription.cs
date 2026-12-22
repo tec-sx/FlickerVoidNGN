@@ -1,7 +1,7 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// How an entity rides a rail laid on another, a camera on a dolly track most often: what drives it along, how far ahead of its

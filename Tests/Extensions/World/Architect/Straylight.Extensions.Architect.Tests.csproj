@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
+  </ItemGroup>
+  <!-- Builds the extension's plain pack into Content/Extensions/Architect beside the tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

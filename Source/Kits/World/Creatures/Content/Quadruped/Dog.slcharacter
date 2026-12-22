@@ -1,0 +1,22 @@
+// The Creatures kit's dog, a character to start from: a box on each main bone of the Quadruped skeleton, in one part
+// painted from a palette; its hind legs and forelegs are limbs and stand it on the ground, it looks with its neck and head,
+// and its tail swings. It has no setup: it stands at rest until a kit or a game gives it one.
+{
+  "skeleton": "Kits/Creatures/Quadruped/Quadruped.slskeleton",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Kits/Creatures/Quadruped/Dog.glb" }
+  },
+  "ik": {
+    "limbs": {
+      "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
+      "Leg.Right": { "root": "thigh_r", "end": "foot_r" },
+      "Foreleg.Left": { "root": "upperarm_l", "end": "hand_l" },
+      "Foreleg.Right": { "root": "upperarm_r", "end": "hand_r" }
+    },
+    "look": { "yaw": 70, "pitch": 40, "joints": { "neck_01": 0.25, "neck_02": 0.25, "head": 0.5 } }
+  },
+  "jiggle": {
+    "Tail": { "joints": [ "tail_01", "tail_02", "tail_03", "tail_04" ], "kind": "cone", "coneAngle": 35, "damping": 2, "stiffness": 40 }
+  },
+  "feet": { "left": "Leg.Left", "right": "Leg.Right", "frontLeft": "Foreleg.Left", "frontRight": "Foreleg.Right" }
+}

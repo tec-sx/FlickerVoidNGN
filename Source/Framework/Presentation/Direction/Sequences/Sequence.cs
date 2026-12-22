@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>
 /// Things arranged in time, as a cutscene is, read from a <c>.slsequence</c> file: tracks, each aimed at a named value of some

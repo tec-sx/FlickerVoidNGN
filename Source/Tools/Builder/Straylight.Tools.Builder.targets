@@ -4,7 +4,7 @@
     obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
     Example: <StraylightContent Include="Content" />, or <StraylightContent Include="../Shared" OutputFolder="Shared" />.
     The shaders and content of the engine modules the project references are added as Content/Engine/<module>, and the content of
-    the Framework extensions it references as Content/Extensions/<name>.
+    the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>.
     The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
     so the running game keeps them built (ContentBuildProcess); publish folders get neither.
   -->
@@ -20,13 +20,11 @@
   <ItemGroup>
     <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
          keeps its paths; a program references one engine or the other. -->
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" Assembly="Straylight.Engine.Managers.Graphics" OutputFolder="Engine/Rendering" />
-    <!-- The Framework extensions' content goes to Extensions/<Name>, for a program that references the extension. -->
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Interface.Debug" OutputFolder="Extensions/Debug" />
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Presentation/Architect/Content" Assembly="Straylight.Extensions.Presentation.Architect" OutputFolder="Extensions/Architect" />
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Biped/Content" Assembly="Straylight.Extensions.Gameplay.Biped" OutputFolder="Extensions/Biped" />
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Quadruped/Content" Assembly="Straylight.Extensions.Gameplay.Quadruped" OutputFolder="Extensions/Quadruped" />
-    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Volant/Content" Assembly="Straylight.Extensions.Gameplay.Volant" OutputFolder="Extensions/Volant" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Graphics/Content" Assembly="Straylight.Engine.Graphics" OutputFolder="Engine/Rendering" />
+    <!-- An extension's content goes to Extensions/<Name> and a kit's to Kits/<Name>, for a program that references it. -->
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Debug" OutputFolder="Extensions/Debug" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Architect/Content" Assembly="Straylight.Extensions.Architect" OutputFolder="Extensions/Architect" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/World/Creatures/Content" Assembly="Straylight.Kits.Creatures" OutputFolder="Kits/Creatures" />
   </ItemGroup>
 
   <Target Name="BuildStraylightContent" AfterTargets="ResolveReferences">

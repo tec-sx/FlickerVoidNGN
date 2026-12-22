@@ -1,8 +1,8 @@
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.UI.Stages;
 
-namespace Straylight.Framework.Interface.UI.Tests.Stages;
+namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>A shown stage is drawn by a view of its own at its view's place over the interface, clear where it holds nothing.</summary>
 public sealed class StageDrawingTests : IDisposable

@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Engine.Services.Mathematics;
 
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Framework.Entities;
 
 using CameraProjection = Straylight.Editor.Core.Cameras.CameraProjection;

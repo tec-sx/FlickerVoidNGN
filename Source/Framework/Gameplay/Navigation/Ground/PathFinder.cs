@@ -4,16 +4,16 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Engine.Threads;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Physics.Triggers;
 
-namespace Straylight.Framework.Gameplay.Navigation.Ground;
+namespace Straylight.Framework.Navigation.Ground;
 
 /// <summary>
 /// Finds ways over the walkable ground, round the bodies marked as obstacles. The ground is tiles on one grid over the world, each

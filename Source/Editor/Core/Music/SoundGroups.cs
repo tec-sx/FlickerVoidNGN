@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Music.Files;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Audio;
 
 namespace Straylight.Editor.Core.Music;
 

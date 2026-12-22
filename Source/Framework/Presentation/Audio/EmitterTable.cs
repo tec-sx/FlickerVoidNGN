@@ -1,8 +1,8 @@
 using System;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// Entities that make a lasting sound, a lantern's hum: the sound by path, whether it plays and how loud. An emitter sounds only

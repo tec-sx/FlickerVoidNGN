@@ -1,8 +1,8 @@
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Setups.Timelines;
 using Straylight.Editor.Core.Tests.Scenes;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 

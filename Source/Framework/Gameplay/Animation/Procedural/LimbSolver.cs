@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>
 /// Brings a limb's end to a target in the skeleton's space by turning its joints: two joints exactly by the triangle they make with

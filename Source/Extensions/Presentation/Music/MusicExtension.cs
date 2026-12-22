@@ -1,16 +1,16 @@
 using System.IO;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
-using Straylight.Extensions.Presentation.Music.Effects;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Extensions.Music.Effects;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Presentation.Music;
+namespace Straylight.Extensions.Music;
 
 /// <summary>
 /// Layered music and ambience on a grid of bars, as a Framework extension a game lists among its modules: arrangements read from

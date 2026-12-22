@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Assets.Materials;
 

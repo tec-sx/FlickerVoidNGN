@@ -1,9 +1,9 @@
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music;
+namespace Straylight.Extensions.Music;
 
 /// <summary>
 /// The music's frame, after the frame's end and before Audio, so a scene a travel brought plays from that frame: the music areas

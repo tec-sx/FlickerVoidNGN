@@ -7,7 +7,7 @@ using Avalonia.Media;
 
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Setups.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Setups;
 

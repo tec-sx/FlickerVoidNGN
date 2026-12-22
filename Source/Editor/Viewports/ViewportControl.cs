@@ -22,10 +22,10 @@ using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 using ChordModifiers = Straylight.Editor.Core.Input.ChordModifiers;
 using ViewportBindings = Straylight.Editor.Core.Input.ViewportBindings;
-using InputEvent = Straylight.Engine.Managers.Input.InputEvent;
+using InputEvent = Straylight.Engine.Input.InputEvent;
 
 using AvaloniaPixelFormat = Avalonia.Platform.PixelFormat;
 

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// An actor's body on a skeleton: the rest pose of its own proportions, which clips keep the bone lengths of, its height

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.Materials;

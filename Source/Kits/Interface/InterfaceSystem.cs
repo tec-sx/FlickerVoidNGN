@@ -1,7 +1,7 @@
 using Straylight.Framework;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
+using Straylight.Framework.UI;
 using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Kits.Interface;

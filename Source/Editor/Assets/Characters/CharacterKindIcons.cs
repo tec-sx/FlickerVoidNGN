@@ -2,7 +2,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;
 

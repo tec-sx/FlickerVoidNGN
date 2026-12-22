@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Procedural;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Procedural;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// A pose graph node that changes its pose by the actor's procedural set-up (<see cref="NodeContext.Rig"/>), as much as its

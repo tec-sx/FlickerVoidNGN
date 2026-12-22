@@ -1,9 +1,9 @@
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Camera.Cues;
+namespace Straylight.Extensions.Camera.Cues;
 
 /// <summary>
 /// The effect "switchCamera": <c>{ "type": "switchCamera", "camera": "&lt;id&gt;", "switch": "push", "transition": { "type":

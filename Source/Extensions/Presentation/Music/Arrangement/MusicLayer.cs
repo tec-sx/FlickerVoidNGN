@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>
 /// One row of an arrangement: clips of its sounds on the bars, and fills it plays when a cue it sounds in starts or ends; or, when it

@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 
-namespace Straylight.Framework.Presentation.Graphics.Volumes;
+namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>An irradiance volume: an unturned box around its entity filled with a grid of probes, and the probes baked for it, if any.</summary>
 public struct ProbeDescription

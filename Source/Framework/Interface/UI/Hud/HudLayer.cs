@@ -1,9 +1,9 @@
 using System;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Hud;
+namespace Straylight.Framework.UI.Hud;
 
 /// <summary>
 /// The heads-up layer: nine places a panel can sit in, at the corners, the middles of the sides and the middle, the panels of a

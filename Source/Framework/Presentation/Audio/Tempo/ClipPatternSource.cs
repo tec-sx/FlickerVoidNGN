@@ -1,7 +1,7 @@
 using System;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo;
+namespace Straylight.Framework.Audio.Tempo;
 
 /// <summary>
 /// Plays a clip on a <see cref="ClipPattern"/>: silent outside its stretch of the region, its file starting over every period

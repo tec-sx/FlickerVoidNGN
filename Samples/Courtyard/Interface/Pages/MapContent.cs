@@ -5,9 +5,9 @@ using System.Globalization;
 using System.Numerics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Map;
 using Straylight.Kits.Map.Markers;
 

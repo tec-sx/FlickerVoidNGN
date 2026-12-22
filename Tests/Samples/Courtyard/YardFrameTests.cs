@@ -1,5 +1,5 @@
 using System.IO;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework;
 
 namespace Straylight.Samples.Courtyard.Tests;

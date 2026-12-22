@@ -1,7 +1,7 @@
 using System.Numerics;
 
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
 using SharpGLTF.Animations;
 using SharpGLTF.Schema2;

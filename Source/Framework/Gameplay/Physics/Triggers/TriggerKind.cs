@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics.Triggers;
+namespace Straylight.Framework.Physics.Triggers;
 
 /// <summary>
 /// Areas in scene files: <c>"trigger": { "kind": "Area.BellYard", "activatedBy": "Role.Keeper" }</c> on an entity with a

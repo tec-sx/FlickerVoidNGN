@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;

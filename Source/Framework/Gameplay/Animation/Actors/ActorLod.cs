@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>One level of detail: when it is used, the joints it drops or keeps, its weights, its parts' meshes and what of the pose graph it turns off.</summary>
 public sealed class ActorLod : IAnimationData

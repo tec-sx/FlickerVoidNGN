@@ -1,10 +1,10 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
-using Straylight.Framework.Presentation.Graphics.Volumes;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Graphics.Volumes;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests.Volumes;
+namespace Straylight.Framework.Graphics.Tests.Volumes;
 
 public sealed class VolumeTableTests : IDisposable
 {

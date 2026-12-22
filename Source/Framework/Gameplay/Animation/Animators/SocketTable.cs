@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// Things hung on an actor's joint, by entity: a sword in a hand, a hat on a head. Each frame the actor is posed, the thing

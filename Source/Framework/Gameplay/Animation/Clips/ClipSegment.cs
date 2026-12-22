@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// Up to <see cref="Clip.SegmentFrames"/> frames of a compressed clip: the bits each animated track takes per value, each

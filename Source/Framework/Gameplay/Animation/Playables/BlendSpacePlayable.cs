@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Playables;
+namespace Straylight.Framework.Animation.Playables;
 
 /// <summary>
 /// A blend space played on a body at a rate, its point read from the parameters named after its axes, looping as its clips do

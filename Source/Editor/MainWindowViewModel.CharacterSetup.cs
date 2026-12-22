@@ -7,9 +7,9 @@ using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Setups;
 using Straylight.Editor.Core.Setups.Graphs;
 using Straylight.Editor.Core.Setups.Live;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
 namespace Straylight.Editor;
 

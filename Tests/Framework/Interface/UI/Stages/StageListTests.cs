@@ -1,10 +1,10 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Interface.UI.Views;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.UI.Stages;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Stages;
+namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>A stage stands apart from the game, holds still while no view shows it, and turns by real time and by drags while one does.</summary>
 public sealed class StageListTests : IDisposable

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>One part of an actor: a skin, a mesh on a joint or a proxy, CRYENGINE's attachment.</summary>
 public sealed class ActorPart : IAnimationData

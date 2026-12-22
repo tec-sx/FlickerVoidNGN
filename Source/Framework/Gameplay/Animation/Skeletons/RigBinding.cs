@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// A model's rig matched to the skeleton its actor is posed on, by joint names, which turns a pose in model space into the

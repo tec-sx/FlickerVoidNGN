@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Tools.ShaderCompiler;
 
 namespace Straylight.Tools.Builder.Shaders;

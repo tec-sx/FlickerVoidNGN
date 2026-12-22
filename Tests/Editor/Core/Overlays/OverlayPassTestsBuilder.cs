@@ -6,7 +6,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Game;
 using Straylight.Editor.Tests;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Editor.Core.Tests.Overlays;

@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests;
+namespace Straylight.Framework.Physics.Tests;
 
 /// <summary>Reads triangle lists the surface tests get: which way faces turn, the highest point, the area facing up.</summary>
 public static class SurfaceTestsBuilder

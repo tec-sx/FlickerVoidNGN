@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>How a room rings and what it does to the mix while the ears are in it: the reverb's wet mix, size and damping (0 to 1) and the mix state it holds.</summary>
 public struct AudioRoom

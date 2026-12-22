@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>Packs values of any number of bits, up to 32, one after another, lowest bit first.</summary>
 internal sealed class BitWriter

@@ -1,8 +1,8 @@
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Interface.UI.Tests.Drawing;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Controls;
+using Straylight.Framework.UI.Tests.Drawing;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>
 /// Meter bars drawn over a game's main view of 64 by 64 on the GPU, each 64 wide: a whole one at the top and one in four segments

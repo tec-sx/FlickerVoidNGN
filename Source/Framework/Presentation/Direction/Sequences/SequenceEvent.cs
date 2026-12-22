@@ -1,7 +1,7 @@
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>One thing that befell a play: whose sequence, on whom, and for a mark which one and on whom its track was aimed.</summary>
 public readonly struct SequenceEvent

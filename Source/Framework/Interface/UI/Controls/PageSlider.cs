@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Shows one page of several and slides between them. When <see cref="SelectedItem"/> changes, the page arriving comes in from the

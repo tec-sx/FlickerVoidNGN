@@ -1,10 +1,10 @@
 using System;
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Physics.Bodies;
+namespace Straylight.Framework.Physics.Bodies;
 
 /// <summary>
 /// The bodies, one array per field by row: Jolt's id, kind, layer, shape, the place before and after the last step that moved

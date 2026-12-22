@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// A yes or no a menu asks over itself before a step that loses something (leaving a game, writing over a save) or that may need

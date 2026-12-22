@@ -1,9 +1,9 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests.Shapes;
+namespace Straylight.Framework.Physics.Tests.Shapes;
 
 /// <summary>The shapes of a physics world with a floor, and dynamic bodies made of them.</summary>
 public sealed class ShapeTableTestsBuilder : IDisposable

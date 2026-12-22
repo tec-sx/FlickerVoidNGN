@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input.Tests;
+namespace Straylight.Framework.Input.Tests;
 
 /// <summary>Reads maps as files give them, over one tag registry, and keeps what was told.</summary>
 public sealed class InputMapTestsBuilder

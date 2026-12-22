@@ -1,12 +1,12 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Batches;
+namespace Straylight.Framework.Graphics.Batches;
 
 /// <summary>
 /// Many copies of one mesh drawn as one row: grass, scattered plants, a crowd's props. A batch is a slot reached by a

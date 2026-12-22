@@ -3,7 +3,7 @@ using System.Text.Json;
 
 using Straylight.Editor.Materials;
 using Straylight.Editor.Tests;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Tests.Materials;
 

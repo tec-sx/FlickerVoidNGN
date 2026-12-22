@@ -4,12 +4,12 @@ using System.Numerics;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics.Joints;
+namespace Straylight.Framework.Physics.Joints;
 
 /// <summary>
 /// Hinges and sliders between a dynamic body and its parent's body (or the world), driven to a target at a speed: a door's angle,

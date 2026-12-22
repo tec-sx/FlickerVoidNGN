@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// A place in a menu's tree: the menu itself, a page, a page's section or a section's part. It holds up to three children, one of

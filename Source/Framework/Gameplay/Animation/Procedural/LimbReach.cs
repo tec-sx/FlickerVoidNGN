@@ -1,9 +1,9 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>Brings a rig's limb toward a target in the skeleton's space by its solver, bending as the limb bends now or at rest.</summary>
 public static class LimbReach

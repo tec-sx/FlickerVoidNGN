@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 public enum MenuEventType : byte
 {

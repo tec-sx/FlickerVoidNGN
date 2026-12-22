@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Interface.Debug.Tests;
+namespace Straylight.Extensions.Debug.Tests;
 
 public sealed class DebugKeysTests
 {

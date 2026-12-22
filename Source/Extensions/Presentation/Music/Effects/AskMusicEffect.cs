@@ -1,8 +1,8 @@
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Effects;
+namespace Straylight.Extensions.Music.Effects;
 
 /// <summary>
 /// The effects "askMusic" and "releaseMusic": <c>{ "type": "askMusic", "tag": "Music.Street.Inn" }</c> asks the music for the cues,

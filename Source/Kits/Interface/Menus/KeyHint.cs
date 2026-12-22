@@ -1,6 +1,6 @@
 using System;
 using System.ComponentModel;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 

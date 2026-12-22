@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>An animation-driven target found on a skeleton: the joint the limb reaches and the joint or channel its weight is read from (-1 for none).</summary>
 public sealed class RigDrivenTarget

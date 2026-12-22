@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>What befell a play: a mark passed, the end reached, a stop asked for, or a skip to the end.</summary>
 public enum SequenceEventType : byte

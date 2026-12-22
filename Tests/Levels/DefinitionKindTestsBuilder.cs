@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;

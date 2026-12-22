@@ -1,12 +1,12 @@
 using System;
 using System.Text.Json;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Extensions.Presentation.Music.Cues;
+namespace Straylight.Extensions.Music.Cues;
 
 /// <summary>
 /// A scene's music in its file: <c>"sceneMusic": { "music": "Music/Street.slmusic", "ambience": "Music/StreetAmbience.slmusic" }</c>,

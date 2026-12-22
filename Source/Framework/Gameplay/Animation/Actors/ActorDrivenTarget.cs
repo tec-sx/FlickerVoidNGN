@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>An animation-driven IK target: a joint keyed in the clips that a limb's end must reach, and where its weight comes from.</summary>
 public sealed class ActorDrivenTarget : IAnimationData

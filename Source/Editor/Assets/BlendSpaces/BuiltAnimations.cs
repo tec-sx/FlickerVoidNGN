@@ -4,10 +4,10 @@ using System.IO;
 using System.Text.Json;
 
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Assets.BlendSpaces;
 

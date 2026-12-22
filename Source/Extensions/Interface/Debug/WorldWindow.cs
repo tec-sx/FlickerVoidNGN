@@ -1,10 +1,10 @@
 using Straylight.Framework;
 using Straylight.Framework.Behaviour;
-using Straylight.Framework.Gameplay.Navigation;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Navigation;
+using Straylight.Framework.Physics;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What moves and decides in the world: the bodies and areas, the ground and the ways over it, and the state trees.</summary>
 public sealed class WorldWindow : TextWindow

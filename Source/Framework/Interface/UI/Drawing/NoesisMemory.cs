@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Silk.NET.Vulkan;
 
-namespace Straylight.Framework.Interface.UI.Drawing;
+namespace Straylight.Framework.UI.Drawing;
 
 /// <summary>
 /// Hands Noesis Vulkan's entry point with the small window of GPU memory the CPU writes to shown as system memory. Noesis puts its

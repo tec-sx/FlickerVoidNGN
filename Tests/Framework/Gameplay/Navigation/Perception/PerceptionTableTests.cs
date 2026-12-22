@@ -1,8 +1,8 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Perception;
+using Straylight.Framework.Navigation.Perception;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests.Perception;
+namespace Straylight.Framework.Navigation.Tests.Perception;
 
 /// <summary>Who sees whom within range, view and line of sight, losing sight, and hearing noises.</summary>
 public sealed class PerceptionTableTests

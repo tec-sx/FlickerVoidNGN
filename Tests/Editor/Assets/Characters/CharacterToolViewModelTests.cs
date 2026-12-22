@@ -1,6 +1,6 @@
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Characters;
@@ -65,7 +65,7 @@ public sealed class CharacterToolViewModelTests : IDisposable
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
 
         tool.Files.Extends.Should().Be("Characters/Humanoid.slcharacter");
-        tool.Files.Skeleton.Should().Be("Extensions/Biped/Humanoid.slskeleton");
+        tool.Files.Skeleton.Should().Be("Kits/Creatures/Biped/Humanoid.slskeleton");
         tool.Files.ChangesHeading.Should().Be("Changed from Humanoid");
         CharacterChangeRow coat = tool.Files.Changes.Single();
         coat.Name.Should().Be("parts · Coat");
@@ -127,7 +127,7 @@ public sealed class CharacterToolViewModelTests : IDisposable
         tool.JointPicker.Rows.Select(static row => row.Name).Should().Equal("b_Root", "b_Hip", "b_Tail");
         tool.JointPicker.Rows[2].Note.Should().Be("b_Hip");
 
-        _builder.WithRig("Characters/Fox.glb", ["b_Root"], [-1], "Extensions/Biped/Humanoid.slskeleton");
+        _builder.WithRig("Characters/Fox.glb", ["b_Root"], [-1], "Kits/Creatures/Biped/Humanoid.slskeleton");
         CharacterToolViewModel posed = _builder.OpenTool("Characters/Fox.slcharacter");
 
         posed.JointNames.Should().Contain("pelvis");

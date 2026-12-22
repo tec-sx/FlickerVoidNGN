@@ -1,11 +1,11 @@
 using Straylight.Editor.Core.Setups.Files;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Extensions.Gameplay.Character.Stances;
-using Straylight.Extensions.Gameplay.Character.Styles;
-using Straylight.Extensions.Gameplay.Character.Warps;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Extensions.Character.Stances;
+using Straylight.Extensions.Character.Styles;
+using Straylight.Extensions.Character.Warps;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Graphs;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Tests.Setups;

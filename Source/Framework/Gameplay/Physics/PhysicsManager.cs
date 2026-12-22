@@ -5,21 +5,21 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Joints;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Joints;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics;
+namespace Straylight.Framework.Physics;
 
 /// <summary>
 /// The physics world: bodies, shapes, trigger areas, joints and traces on Jolt, behind the manager's own methods; nothing public

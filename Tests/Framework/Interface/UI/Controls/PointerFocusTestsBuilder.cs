@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>Three buttons 200 by 60 stacked at the top left, under a panel with pointer focus on, or off.</summary>
 public sealed class PointerFocusTestsBuilder : IDisposable

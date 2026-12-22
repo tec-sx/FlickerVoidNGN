@@ -2,8 +2,8 @@ using System;
 using System.Globalization;
 using Straylight.Engine;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Navigation;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Navigation;
 
 namespace Straylight.Framework;
 

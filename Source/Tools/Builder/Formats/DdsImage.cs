@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 
 namespace Straylight.Tools.Builder.Formats;
 

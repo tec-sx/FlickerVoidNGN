@@ -1,10 +1,10 @@
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Framework;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>
 /// Builds the debug page's frame once the frame has settled, by real seconds, paused or not, and tells the actions whether it took

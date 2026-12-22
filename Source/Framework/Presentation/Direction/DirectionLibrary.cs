@@ -5,19 +5,19 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics.Rendering.Lens;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Rendering.Lens;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Direction.Moods;
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Moods;
-using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>
 /// Every mood, lens, flare and sequence file read so far, by path, through the Engine's Resource Manager.

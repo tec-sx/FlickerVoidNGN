@@ -1,15 +1,15 @@
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Clips;
+using Straylight.Framework.Animation.Tests.Skeletons;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Navigation.Movers;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
+namespace Straylight.Framework.Animation.Tests.Frames;
 
 public sealed class AnimationManagerTests : IDisposable
 {

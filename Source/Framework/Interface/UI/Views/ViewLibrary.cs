@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 
-namespace Straylight.Framework.Interface.UI.Views;
+namespace Straylight.Framework.UI.Views;
 
 /// <summary>
 /// Where views come from: XAML by path from the assemblies added, the newest first, with the theme as their shared resources. An

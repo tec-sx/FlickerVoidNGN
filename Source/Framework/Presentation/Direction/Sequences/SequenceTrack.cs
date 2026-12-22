@@ -3,7 +3,7 @@ using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>
 /// One value changing over a sequence: whose (<see cref="Subject"/>, none for the sequence's own subject or for a target that needs

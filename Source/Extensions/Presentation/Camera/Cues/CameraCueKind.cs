@@ -1,15 +1,15 @@
 using System;
 using System.Text.Json;
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Extensions.Presentation.Camera.Cues;
+namespace Straylight.Extensions.Camera.Cues;
 
 /// <summary>
 /// An area that switches cameras, on an entity with a <c>trigger</c>: <c>"cameraCue": { "camera": "&lt;id&gt;", "switch": "push",

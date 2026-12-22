@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Engine.Sound;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What is heard: the voices playing, the sounds refused one, the emitters without one, the rays cast and where the ears are.</summary>
 public sealed class SoundWindow : TextWindow

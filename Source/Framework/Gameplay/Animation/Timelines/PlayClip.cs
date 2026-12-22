@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>Plays a clip, model take or blend space into the lane's scope, cross-fading in from what played there.</summary>
 public sealed class PlayClip : TimelineClip

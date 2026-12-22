@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>What game code plays into one of the graph's scopes, cross-faded from what played before; the rest pose while nothing plays.</summary>
 public sealed class ScopeNode : PoseNode

@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo;
+namespace Straylight.Framework.Audio.Tempo;
 
 /// <summary>
 /// Where a clip sounds on a stretch of music, in mixer frames: a region of <see cref="Length"/> frames that starts over when it ends

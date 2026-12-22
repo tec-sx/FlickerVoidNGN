@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Setups.Files;
 

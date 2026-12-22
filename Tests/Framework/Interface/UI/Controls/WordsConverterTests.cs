@@ -1,8 +1,8 @@
 using System.Globalization;
-using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>The converter turns a bound text and a fixed label's key into the language chosen now.</summary>
 public sealed class WordsConverterTests

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>A simulated joint chain: its joints, how it moves, how stiff and damped, its rate and the proxies it collides with.</summary>
 public sealed class ActorJiggle : IAnimationData

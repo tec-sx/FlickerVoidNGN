@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Presentation.Architect;
+using Straylight.Extensions.Architect;
 using Straylight.Framework;
 
 namespace Straylight.Editor.Tests;

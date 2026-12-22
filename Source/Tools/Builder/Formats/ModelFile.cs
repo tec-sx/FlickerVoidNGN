@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 
 namespace Straylight.Tools.Builder.Formats;
 

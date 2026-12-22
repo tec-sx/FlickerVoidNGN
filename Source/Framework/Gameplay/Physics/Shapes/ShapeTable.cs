@@ -6,7 +6,7 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics.Shapes;
+namespace Straylight.Framework.Physics.Shapes;
 
 /// <summary>
 /// The collision shapes, shared between bodies: a hundred crates of one size are one shape. A released shape goes with

@@ -1,8 +1,8 @@
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Tools.Builder.Tests.Paintings;
 

@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Inspector;
 

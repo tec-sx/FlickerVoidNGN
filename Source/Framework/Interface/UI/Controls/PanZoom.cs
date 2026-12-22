@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Holds content larger than itself, such as a map: dragging with the left button moves it and the wheel scales it about the

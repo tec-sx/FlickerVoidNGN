@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// The names game code gives an actor's procedural nodes places by: a limb's name for its IK (<c>Arm.Right</c>), <see cref="Look"/>

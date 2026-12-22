@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>A sound a layer plays once when a cue it sounds in starts (over the bars before it) or ends (from the line it leaves on).</summary>
 public sealed class MusicFill

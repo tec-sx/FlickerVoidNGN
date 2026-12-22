@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Numerics;
 using Straylight.Framework;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Settings;
 

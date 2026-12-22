@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Timelines;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// A pose graph compiled for a body: its pose nodes in the order they run, chains of blends fused into one, the joints each node's

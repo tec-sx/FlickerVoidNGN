@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 
 using Straylight.Editor.Core.Meshes;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Editor.Core.Tests.Meshes;
 

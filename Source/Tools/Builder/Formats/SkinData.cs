@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 
 namespace Straylight.Tools.Builder.Formats;
 

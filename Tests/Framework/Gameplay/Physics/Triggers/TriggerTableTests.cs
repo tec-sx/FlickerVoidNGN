@@ -1,10 +1,10 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests.Triggers;
+namespace Straylight.Framework.Physics.Tests.Triggers;
 
 public sealed class TriggerTableTests : IDisposable
 {

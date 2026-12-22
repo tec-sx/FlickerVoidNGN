@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// Where things are reached from, by entity: the point a timeline's <c>Reach</c> place stands for and the named places on it, in the

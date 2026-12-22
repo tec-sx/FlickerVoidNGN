@@ -6,7 +6,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Riders in scene files: <c>"cameraRail": { "rail": "&lt;id&gt;", "target": "&lt;id&gt;", "drive": "target", "distance": 0,

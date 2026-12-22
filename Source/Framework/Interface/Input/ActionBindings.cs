@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>An action of an input map: its tag, how long it is held before it counts as held (none: 0), and what drives it.</summary>
 public sealed class ActionBindings

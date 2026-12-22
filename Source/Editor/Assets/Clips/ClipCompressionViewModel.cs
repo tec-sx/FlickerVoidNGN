@@ -6,8 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Tools.Builder.Formats;
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Clips;
 

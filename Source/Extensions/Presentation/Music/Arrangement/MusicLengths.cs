@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>
 /// How many mixer frames each sound of an arrangement lasts as the player loaded it (stretched to the arrangement's tempo): its

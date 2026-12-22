@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Tools.Builder.Formats;
 using Straylight.Tools.Builder.Importing;
 

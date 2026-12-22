@@ -1,23 +1,21 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Gameplay.Biped;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Extensions.Gameplay.Quadruped;
-using Straylight.Extensions.Gameplay.Volant;
-using Straylight.Extensions.Interface.Debug;
-using Straylight.Extensions.Presentation.Architect;
-using Straylight.Extensions.Presentation.Camera;
-using Straylight.Extensions.Presentation.Environment;
-using Straylight.Extensions.Presentation.Music;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Architect;
+using Straylight.Extensions.Atmosphere;
+using Straylight.Extensions.Camera;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Debug;
+using Straylight.Extensions.Music;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
+using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
@@ -93,8 +91,8 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.StartPlaying = false;
         options.Modules = new GameModule[]
         {
-            new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(),
-            new VolantExtension(), new ArchitectExtension(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(),
+            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new ArchitectExtension(),
+            new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };
         try

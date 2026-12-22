@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Traits;
+namespace Straylight.Framework.Animation.Tests.Traits;
 
 /// <summary>
 /// A trait for the tests, as an extension writes one: a joint that sways by an amount, read from the actor file's

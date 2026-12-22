@@ -3,7 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Clips;
 

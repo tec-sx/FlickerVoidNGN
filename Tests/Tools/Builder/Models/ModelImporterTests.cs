@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Tools.Builder.Formats;
 using Straylight.Tools.Builder.Models;
 
@@ -132,7 +132,7 @@ public sealed class ModelImporterTests : IDisposable
     public void ScalesTheModelSkipsTakesAndNamesTheSkeletonAsTheSettingsSay()
     {
         _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1));
-        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Extensions/Biped/Humanoid.slskeleton", "skippedTakes": ["Move"] }""");
+        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Kits/Creatures/Biped/Humanoid.slskeleton", "skippedTakes": ["Move"] }""");
         AssetBuilder builder = _files.Build();
 
         _files.BuildAll(builder);
@@ -142,7 +142,7 @@ public sealed class ModelImporterTests : IDisposable
         widest.Should().BeApproximately(0.5f, 1e-5f, "the quad is 2 wide in the file and half that in the game");
         Rig rig = _files.ReadRig("Worker.slrig");
         rig.Takes.Should().BeEmpty();
-        rig.Skeleton.Should().Be("Extensions/Biped/Humanoid.slskeleton");
+        rig.Skeleton.Should().Be("Kits/Creatures/Biped/Humanoid.slskeleton");
     }
 
     [Fact]

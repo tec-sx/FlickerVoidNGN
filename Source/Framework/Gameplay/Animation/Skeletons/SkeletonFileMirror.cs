@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>How a <see cref="SkeletonFile"/>'s joints mirror: the axis the mirror plane faces, and pairs named by hand.</summary>
 public sealed class SkeletonFileMirror

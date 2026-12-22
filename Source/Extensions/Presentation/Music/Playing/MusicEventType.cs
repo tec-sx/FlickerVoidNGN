@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>What the music did.</summary>
 public enum MusicEventType : byte

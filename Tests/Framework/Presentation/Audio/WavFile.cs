@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 /// <summary>Writes WAV files for the tests.</summary>
 internal static class WavFile

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.ComponentModel;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Views;
 
 namespace Straylight.Kits.Interface.Menus;
 

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>The pointer and the keys light the same control: moving over one hands it the focus where pointer focus is on.</summary>
 public sealed class PointerFocusTests

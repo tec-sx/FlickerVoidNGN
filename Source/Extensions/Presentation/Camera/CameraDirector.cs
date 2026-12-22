@@ -1,15 +1,15 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Camera;
 
 /// <summary>
 /// Which camera is live: a stack of cameras, the top one live, and the transition from the picture shown to it. A switch takes the

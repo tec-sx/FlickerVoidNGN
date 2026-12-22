@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>Its pose With while the actor holds its tag or one below it, and its pose Without otherwise.</summary>
 public sealed class SwitchByTagNode : PoseNode

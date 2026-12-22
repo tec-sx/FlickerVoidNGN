@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>A name a timeline's lanes bind to, where its entity comes from when it is started, and what a target binding accepts.</summary>
 public sealed class TimelineBinding : IAnimationData

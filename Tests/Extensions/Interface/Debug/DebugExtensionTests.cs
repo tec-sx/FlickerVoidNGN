@@ -1,6 +1,6 @@
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
-namespace Straylight.Extensions.Interface.Debug.Tests;
+namespace Straylight.Extensions.Debug.Tests;
 
 public sealed class DebugExtensionTests : IDisposable
 {

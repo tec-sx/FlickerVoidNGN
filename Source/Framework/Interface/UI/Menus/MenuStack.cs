@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Layers;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Layers;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// The open menus, one over another, each a layer from <see cref="LayerStack.MenuOrder"/> up. The top one reads the menu actions and

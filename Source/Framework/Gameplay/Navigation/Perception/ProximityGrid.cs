@@ -2,10 +2,10 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation.Perception;
+namespace Straylight.Framework.Navigation.Perception;
 
 /// <summary>
 /// What is near a point, by kind, without asking physics: tracked entities in square cells over the ground, found by the cells a

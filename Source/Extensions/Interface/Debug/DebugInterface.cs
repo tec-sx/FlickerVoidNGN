@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Hexa.NET.ImGui;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>
 /// The debug page: a Dear ImGui context of its own, a bar of menus listing the windows, the windows open, and the frame's rate. F1

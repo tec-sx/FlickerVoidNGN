@@ -1,7 +1,7 @@
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>The music's share of a save: the music each bus plays with the bar it reached, what was held under it, and the tags scripts asked for.</summary>
 public sealed class MusicSection : SaveSection

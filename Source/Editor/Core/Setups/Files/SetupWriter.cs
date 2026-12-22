@@ -7,8 +7,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Setups.Files;

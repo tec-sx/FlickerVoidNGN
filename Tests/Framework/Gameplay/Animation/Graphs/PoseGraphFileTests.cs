@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Graphs;
+namespace Straylight.Framework.Animation.Tests.Graphs;
 
 public class PoseGraphFileTests
 {

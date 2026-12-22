@@ -1,15 +1,15 @@
 using System.Numerics;
 using System.Text;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Logic;
+namespace Straylight.Framework.Animation.Tests.Logic;
 
 /// <summary>
 /// An Animation Manager playing one actor of the test body whose setup is <see cref="AnimationManagerTestsBuilder.LayeredSetupJson"/>

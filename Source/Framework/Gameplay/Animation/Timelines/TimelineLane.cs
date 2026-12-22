@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>A row of a timeline: clips of one kind, or events, for one bound entity; a play lane plays into one of its scopes.</summary>
 public sealed class TimelineLane : IAnimationData

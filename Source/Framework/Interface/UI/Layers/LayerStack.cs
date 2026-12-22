@@ -1,7 +1,7 @@
 using System;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Layers;
+namespace Straylight.Framework.UI.Layers;
 
 /// <summary>
 /// What is drawn over what: views over the whole screen, each at an order, a higher order over a lower and the later of two equal

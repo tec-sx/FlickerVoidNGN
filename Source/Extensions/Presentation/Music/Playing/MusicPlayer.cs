@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Framework.Audio;
+using Straylight.Framework.Audio.Tempo;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Audio;
-using Straylight.Framework.Presentation.Audio.Tempo;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>
 /// Layered music and ambience on a grid of bars, a change waiting for the bar line. Each bus has a stack of arrangements, the top

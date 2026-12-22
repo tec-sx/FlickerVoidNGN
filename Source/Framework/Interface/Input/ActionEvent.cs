@@ -1,7 +1,7 @@
 using System;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>One thing that befell an action this frame, in a list the Action Manager fills as the frame begins.</summary>
 public readonly struct ActionEvent : IEquatable<ActionEvent>

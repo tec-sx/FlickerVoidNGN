@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>Hangs a bound entity on a joint of the lane's actor while it lasts, as a key held in a hand, and leaves it where it was at its end.</summary>
 public sealed class AttachClip : TimelineClip

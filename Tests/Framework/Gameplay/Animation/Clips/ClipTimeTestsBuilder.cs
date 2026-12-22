@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Clips;
+namespace Straylight.Framework.Animation.Tests.Clips;
 
 /// <summary>Makes a clip of one second with events, and steps its time as a play does, keeping the events passed.</summary>
 public sealed class ClipTimeTestsBuilder

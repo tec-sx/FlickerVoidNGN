@@ -1,7 +1,7 @@
-using Straylight.Engine.Managers.Sound;
-using Straylight.Framework.Presentation.Audio.Tests;
+using Straylight.Engine.Sound;
+using Straylight.Framework.Audio.Tests;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
+namespace Straylight.Framework.Audio.Tempo.Tests;
 
 /// <summary>A clip of halves whose first step uses up the background's turn, so that the rest is made by whoever needs it, counted.</summary>
 internal sealed class SlowClip : ClipFiller

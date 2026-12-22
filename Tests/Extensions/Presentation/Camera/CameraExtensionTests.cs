@@ -2,7 +2,7 @@ using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Camera.Tests;
+namespace Straylight.Extensions.Camera.Tests;
 
 public sealed class CameraExtensionTests : IDisposable
 {

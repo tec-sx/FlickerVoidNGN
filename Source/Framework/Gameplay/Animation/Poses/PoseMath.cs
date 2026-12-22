@@ -1,9 +1,9 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Poses;
+namespace Straylight.Framework.Animation.Poses;
 
 /// <summary>
 /// Blends and combines whole poses run by run, as many joints at once as the SIMD lanes hold. Rotations blend as normalised

@@ -1,11 +1,11 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Procedural;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Procedural;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// Brings one of the actor's limbs to a target: the game's target of that name when it names one this frame, else the limb's

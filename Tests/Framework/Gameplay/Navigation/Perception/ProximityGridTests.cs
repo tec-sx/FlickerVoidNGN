@@ -1,9 +1,9 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Perception;
+using Straylight.Framework.Navigation.Perception;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests.Perception;
+namespace Straylight.Framework.Navigation.Tests.Perception;
 
 /// <summary>What is near a point, by kind, from the grid's cells.</summary>
 public sealed class ProximityGridTests

@@ -1,7 +1,7 @@
 using System;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// How rooms ring, by entity: the room itself is a physics area of a kind under <c>Room</c> on the same entity, and the area the

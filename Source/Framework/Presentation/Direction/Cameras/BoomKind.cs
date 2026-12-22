@@ -2,12 +2,12 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Booms in scene files: <c>"boom": { "length": 4, "cameraRotation": [0, 0, 0, 1], "yaw": 0, "pitch": 0, "minPitch": -80,

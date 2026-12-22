@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>
 /// A shot layer: one sound placed in blocks on the grid. Triggered by its name (or a tag below it), it queues its next block after

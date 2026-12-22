@@ -6,7 +6,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:inventory="clr-namespace:Straylight.Samples.Courtyard.Interface.Pages;assembly=Straylight.Samples.Courtyard"
                     xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <!-- What an item's card tells in a row: its name in small capitals (Header), its value (Content) beside it. -->
   <Style x:Key="ItemFact" TargetType="{x:Type HeaderedContentControl}">
     <Setter Property="Focusable" Value="False" />

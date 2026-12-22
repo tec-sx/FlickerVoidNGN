@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// What the player can mean and how: the actions with their bindings, the contexts that say which actions are read in a situation,

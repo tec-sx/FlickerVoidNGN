@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+  </ItemGroup>
+</Project>

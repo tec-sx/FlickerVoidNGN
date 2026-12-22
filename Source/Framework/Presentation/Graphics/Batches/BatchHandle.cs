@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Graphics.Batches;
+namespace Straylight.Framework.Graphics.Batches;
 
 /// <summary>An instance batch: its slot in the low 20 bits and the slot's generation in the high 12; zero for none.</summary>
 public readonly struct BatchHandle : IEquatable<BatchHandle>

@@ -1,4 +1,4 @@
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Editor.Core.Meshes;
 

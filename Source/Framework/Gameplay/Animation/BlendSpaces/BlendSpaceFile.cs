@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// A blend space file (<c>.slblend</c>): one to three axes, the examples placed on them, and optionally the faces between the

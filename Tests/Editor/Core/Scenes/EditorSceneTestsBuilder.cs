@@ -5,7 +5,7 @@ using Straylight.Editor.Core.Projects;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Tests;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Editor.Core.Tests.Scenes;

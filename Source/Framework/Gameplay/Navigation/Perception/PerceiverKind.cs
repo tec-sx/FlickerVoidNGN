@@ -5,7 +5,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Navigation.Perception;
+namespace Straylight.Framework.Navigation.Perception;
 
 /// <summary>
 /// Perceivers in scene files: <c>"perceiver": { "sightRange": 10, "sightAngle": 120, "hearingRange": 15, "eyeHeight": 1.6,

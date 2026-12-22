@@ -20,7 +20,7 @@ using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Viewports;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 using KeyBinding = Straylight.Editor.Core.Input.KeyBinding;

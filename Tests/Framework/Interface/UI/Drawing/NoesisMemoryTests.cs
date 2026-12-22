@@ -1,7 +1,7 @@
 using Silk.NET.Vulkan;
-using Straylight.Framework.Interface.UI.Drawing;
+using Straylight.Framework.UI.Drawing;
 
-namespace Straylight.Framework.Interface.UI.Tests.Drawing;
+namespace Straylight.Framework.UI.Tests.Drawing;
 
 /// <summary>Noesis is shown the small window of GPU memory the CPU writes to as system memory, so it never fills it.</summary>
 public sealed class NoesisMemoryTests

@@ -1,13 +1,13 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests;
+namespace Straylight.Framework.UI.Tests;
 
 /// <summary>
 /// A playing game with an interface and no window, its screen 1280 by 720, its devices fed by the test, run in frames of a fiftieth

@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>A weight from 0 to 1 for every joint of a skeleton, picking part of the body for a blend; padded with zeros to a pose's stride.</summary>
 public sealed class JointMask

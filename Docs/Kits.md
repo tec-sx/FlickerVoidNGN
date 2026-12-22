@@ -7,6 +7,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 | Kit | Namespace | Holds | Built |
 | --- | --- | --- | --- |
 | Interaction | `Straylight.Kits.Interaction` | `InteractionKit`, `Interactions`, `InteractionSystem`, `InteractionEvent`, `InteractionEventType`, `InteractionEndType`; `Interactables`: `InteractableDefinition`, `InteractionOffer`, `GestureType`, `OfferView`; `Interactors`: `InteractorDefinition`, `FocusModeType`; the data `interactable` and `interactor`; the scene kinds `interactable`, `interactor`, `lock` and `toggle`; the conditions `locked` and `toggledOn`; the effects `lock`, `unlock` and `toggle` | yes |
+| Creatures | `Straylight.Kits.Creatures` | `CreaturesKit`; content: the skeletons `Humanoid` (the UE5 Mannequin's), `Mixamo`, `Quadruped` and `Volant`, and the boxy `Person`, `Dog` and `Bird` | yes |
 | Inventory | `Straylight.Kits.Inventory` | `InventoryKit`, `Inventories`, `Inventory`, `InventoryCondition`, `InventoryEffect`, `InventoryRuleType`, `InventoryEvent`, `InventoryEventType`, `InventorySystem`; `Items`: `ItemStack`, `ItemDefinition`, `ItemReference`; the data `item`; the scene kinds `inventory` and `pickup`; the conditions `carries`, `carriesTagged`, `hasMoney` and `wearing`; the effects `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` and `pickUp` | yes |
 | Interface | `Straylight.Kits.Interface` | `InterfaceKit`, `InterfaceSystem`, `InterfaceTexts`, `Model`; `Menus` (`MenuShell`, `KeyHint`), `Title` (`FlowContent`, `TitleAction`), `Hud` (`HudShell`, `HudPartType`); the views, theme, fonts and pictures under `Views` | yes |
 | Dialogue | `Straylight.Kits.Dialogue` | `DialogueKit`, `Conversations`, `DialogueSystem`, `SpeakerDefinition`, `DialogueKind`, `Participant`, `LineNode`, `ChoiceNode`, `ChoiceOption`, `ChoiceView`, `TalkEffect`, `InConversationCondition`, `DialogueEvent`, `DialogueEventType` | yes |
@@ -22,7 +23,8 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 
 ## Layout
 
-- `Source/Kits/<Name>/Straylight.Kits.<Name>.csproj`, tests under `Tests/Kits/<Name>`.
+- `Source/Kits/<Group>/<Name>/Straylight.Kits.<Name>.csproj`, tests under `Tests/Kits/<Group>/<Name>`. The group only sorts the folders and is in no name: `Protagonist` is what the player's character can do (Interaction, Inventory), `World` who and what it meets (Creatures, Map), `Narrative` what is told (Dialogue, Story). The Interface kit is in `Source/Kits/Interface`.
+- A kit's content goes under `Content/Kits/<Name>` for any program that references it, as an extension's goes under `Content/Extensions/<Name>` (`Source/Tools/Builder/Straylight.Tools.Builder.targets`).
 - **Folders by subject.** A project or folder past about 15 files gets folders named for what a reader looks for, never for a role (no `Systems`, `Kinds` or `Data`); one subject may fill a folder further. The entry type and what every folder uses stay at the root, and namespaces follow folders. The table above gives each kit's.
 
 ## Interaction
@@ -35,6 +37,15 @@ Ported from the old engine's interaction system, itself the Unreal FVInteraction
 - **What a prompt shows**: `GetOffers(interactor)` gives each offer of the focus (`OfferView`: input, action, text, gesture, can it be done, in reach, what it needs, how far along).
 - **Events** (`game.Events.Get<InteractionEvent>()`): focused, unfocused, approach, started, succeeded and ended, with how it ended (`InteractionEndType`).
 - **Locks and toggles**: `"lock": { "locked": true, "needs": { ... } }` with the condition `locked` and the effects `lock` and `unlock`; `"toggle": { "on": false, "onEffects": [ ... ], "offEffects": [ ... ] }` with the condition `toggledOn` and the effect `toggle` (`to` true or false, else the other side); while a toggle's effects are applied nothing turns it again, so two that keep each other in step turn once each. Each names its thing by `entity` (an id), else the target, or `"on": "instigator"`. Saves keep locks, toggles and each interactable's uses, cooldown and whether it is on.
+
+## Creatures
+
+The bodies a game's characters start from: templates the character editor extends, moved by the Character extension (`Docs/Extensions.md`). It is content and a module of a few lines, with no walking code of its own yet. A game lists Character and then the kit (`new CharacterExtension(), new CreaturesKit()`), whose `Load` refuses a game without Character before it. Each kind of body has a folder under `Kits/Creatures`, and `CreaturesKit` names every file in it.
+
+- **Biped**: `Humanoid.slskeleton` (`HumanoidSkeleton`: the UE5 Mannequin's 93 joint names and parenting, in an A-pose of our own), `Mixamo.slskeleton` (`MixamoSkeleton`: Mixamo's 65 joints, for its characters and clips) and `Person.slcharacter` (`Person`): arms (`Arm.Left`, `Arm.Right`, upper arm to hand) and legs (`Leg.Left`, `Leg.Right`, thigh to foot) as limbs, which the Mannequin's IK joints drive (`ik_hand_l`, `ik_foot_l` and the rest, each with its weight leaf), the legs as its feet, and a look through the upper spine, the neck and the head.
+- **Quadruped**: `Quadruped.slskeleton` (`QuadrupedSkeleton`) and `Dog.slcharacter` (`Dog`): legs and forelegs (`Foreleg.Left`, `Foreleg.Right`, upper arm to hand) as limbs and its four feet, a look through the neck and head, and its tail's four joints swinging in a cone (`jiggle`).
+- **Volant**: `Volant.slskeleton` (`VolantSkeleton`) and `Bird.slcharacter` (`Bird`): legs as limbs and its feet, the wings as chains from the shoulder to the tip (`Wing.Left`, `Wing.Right`), and a look through the neck and head.
+- **The boxy models**: each character is a `.glb` of boxes beside its file (`Person.glb`, `Dog.glb`, `Bird.glb`), one box on each main bone of its skeleton and skinned wholly to that bone's joint, bound where the skeleton rests, in one part whose colours are 4 by 4 texel blocks of a 16 by 16 palette painting (one draw a character, about 300 to 400 triangles), with its `.glb.slimport` naming the skeleton. None has a setup: it stands at rest until a kit or a game gives it one, by a character file that extends it (`"extends": "Kits/Creatures/Biped/Person.slcharacter", "setup": "Animations/Person.slanim"`) and keeps its limbs, feet and look.
 
 ## Inventory
 

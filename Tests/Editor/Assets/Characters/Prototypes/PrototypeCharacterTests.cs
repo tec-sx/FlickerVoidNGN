@@ -18,11 +18,11 @@ public sealed class PrototypeCharacterTests : IDisposable
 
         path.Should().Be("Characters/Hound.slcharacter");
         _builder.ReadSettings(path).Height.Should().Be(0.45f);
-        character["extends"]!.GetValue<string>().Should().Be("Extensions/Quadruped/Dog.slcharacter");
-        character["skeleton"]!.GetValue<string>().Should().Be("Extensions/Quadruped/Quadruped.slskeleton");
+        character["extends"]!.GetValue<string>().Should().Be("Kits/Creatures/Quadruped/Dog.slcharacter");
+        character["skeleton"]!.GetValue<string>().Should().Be("Kits/Creatures/Quadruped/Quadruped.slskeleton");
         character["parts"]!["Body"]!["mesh"]!.GetValue<string>().Should().Be("Characters/Hound.glb");
         _builder.Exists("Characters/Hound.glb").Should().BeTrue();
-        _builder.ReadJson("Characters/Hound.glb.slimport")["skeleton"]!.GetValue<string>().Should().Be("Extensions/Quadruped/Quadruped.slskeleton");
+        _builder.ReadJson("Characters/Hound.glb.slimport")["skeleton"]!.GetValue<string>().Should().Be("Kits/Creatures/Quadruped/Quadruped.slskeleton");
         _builder.ReadJson("Animations/Hound/Walk.slclip")["speed"]!.GetValue<float>().Should().BeGreaterThan(0.5f);
         _builder.ReadJson("Animations/Hound/Move.slblend")["examples"]!.AsArray().Should().HaveCount(3);
     }
@@ -70,7 +70,7 @@ public sealed class PrototypeCharacterTests : IDisposable
 
         JsonObject import = _builder.ReadJson("Walker.glb.slimport");
         import["scale"]!.GetValue<float>().Should().Be(2);
-        import["skeleton"]!.GetValue<string>().Should().Be("Extensions/Biped/Humanoid.slskeleton");
+        import["skeleton"]!.GetValue<string>().Should().Be("Kits/Creatures/Biped/Humanoid.slskeleton");
         JsonObject walk = _builder.ReadJson("Animations/Walker/Walk.slclip");
         walk["events"]!.AsArray().Should().HaveCount(1);
         walk["source"]!.GetValue<string>().Should().Be("Walker.glb#Walk");

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>A parameter a setup declares: the value it starts at and, when it has one, the binding that fills it from the world.</summary>
 public sealed class SetupParameter : IAnimationData

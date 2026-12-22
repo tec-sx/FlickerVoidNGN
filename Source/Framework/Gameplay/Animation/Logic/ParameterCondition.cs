@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>A parameter of the actor compared with a value: <c>{ "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.1 }</c>.</summary>
 public sealed class ParameterCondition : AnimationCondition

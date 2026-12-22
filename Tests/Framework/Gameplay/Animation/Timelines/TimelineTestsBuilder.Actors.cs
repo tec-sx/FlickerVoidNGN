@@ -1,8 +1,8 @@
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
+namespace Straylight.Framework.Animation.Tests.Timelines;
 
 /// <summary>The builder's look inside the actors it plays, which only Animation's own tests may take; extensions' tests share the rest.</summary>
 internal sealed partial class TimelineTestsBuilder

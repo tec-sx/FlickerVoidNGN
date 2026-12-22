@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>What a transition out of a state does while what the state plays has not played to its end.</summary>
 public enum WhenBusy

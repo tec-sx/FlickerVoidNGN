@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Playables;
+using Straylight.Framework.Animation.Playables;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// What one scope of an actor plays: the playable now and its play, and while a cross-fade lasts the one before or the pose it

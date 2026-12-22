@@ -2,7 +2,7 @@ using System;
 
 using Straylight.Editor.Assets.Data;
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Assets.Tests.Data;
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Navigation.Perception;
+namespace Straylight.Framework.Navigation.Perception;
 
 /// <summary>A perceiver's senses: how far and how wide it sees, how far it hears, where its eyes are, whether walls hide things, how often it looks.</summary>
 public struct PerceiverDescription

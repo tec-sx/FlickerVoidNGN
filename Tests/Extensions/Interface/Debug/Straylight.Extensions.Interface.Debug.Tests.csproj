@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../../../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
-  </ItemGroup>
-  <!-- Builds the Engine's graphics content and the extension's shaders beside the tests, for the view the page is drawn over. -->
-  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
-</Project>

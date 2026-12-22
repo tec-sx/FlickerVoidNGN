@@ -92,7 +92,7 @@ public static class ComponentChoices
         return [.. choices.OrderBy(choice => choice.Group, StringComparer.Ordinal).ThenBy(choice => choice.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>The module from the namespace of the kind that reads the component: Physics for <c>Straylight.Framework.Gameplay.Physics</c>.</summary>
+    /// <summary>The module from the namespace of the kind that reads the component: Physics for <c>Straylight.Framework.Physics</c>.</summary>
     internal static string GetModule(string? space)
     {
         if (string.IsNullOrEmpty(space))

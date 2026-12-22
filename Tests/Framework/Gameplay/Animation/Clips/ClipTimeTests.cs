@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Clips;
+namespace Straylight.Framework.Animation.Tests.Clips;
 
 public sealed class ClipTimeTests
 {

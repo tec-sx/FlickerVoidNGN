@@ -1,9 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
 
-using Straylight.Tools.Builder.Formats;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Tools.Builder.Caching;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Tools.Builder.Importing;
 using Straylight.Tools.ShaderCompiler;
 

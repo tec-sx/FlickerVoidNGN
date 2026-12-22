@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Navigation;
 
 /// <summary>Turns between the degrees scene files write and the radians the navigation tables keep.</summary>
 internal static class NavigationScenes

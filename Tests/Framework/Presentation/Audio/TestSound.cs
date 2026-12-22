@@ -1,7 +1,7 @@
 using Straylight.Engine;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 /// <summary>An Engine with only a Sound Manager and no device, whose clips tests make from numbers.</summary>
 internal sealed class TestSound : IDisposable

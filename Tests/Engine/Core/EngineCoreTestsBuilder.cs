@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 
 using Silk.NET.SDL;
 

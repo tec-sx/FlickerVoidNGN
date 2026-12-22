@@ -14,7 +14,7 @@ using SkiaSharp;
 
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Core.Environments;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Assets;
 

@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Stages;
+namespace Straylight.Framework.UI.Stages;
 
 /// <summary>Turns its entity about the world's up axis while its stage is shown: by real seconds, and as the pointer drags across the stage.</summary>
 public struct Turntable

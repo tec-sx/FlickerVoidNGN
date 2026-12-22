@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// How closely a compressed clip follows its source: no joint's points (3 cm out from it, or as far as its farthest child

@@ -2,10 +2,10 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Threads;
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics;
+namespace Straylight.Framework.Physics;
 
 /// <summary>
 /// Where Jolt's jobs run, so Jolt starts no thread of its own. Inline, each job runs on the stepping thread the moment Jolt hands it

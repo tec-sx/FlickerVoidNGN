@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Graphics.Tests;
 
 /// <summary>Boxes as the tests draw them: six faces of four corners, each facing out, wound clockwise as seen from outside.</summary>
 public static class Boxes

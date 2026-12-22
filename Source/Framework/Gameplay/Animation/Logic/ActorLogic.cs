@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// One actor's logic over its setup, stepped each frame on a worker, or on the main thread while its motions may play timelines: fills the bound parameters from the world, then steps

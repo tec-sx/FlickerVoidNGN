@@ -8,7 +8,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// The player's bindings: what the player bound in place of the project's bindings, or beside them, kept in the player's file (a path

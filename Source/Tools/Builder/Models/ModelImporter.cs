@@ -1,8 +1,8 @@
 using System.Text.Json;
 
-using Straylight.Tools.Builder.Importing;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
 using SharpGLTF.Schema2;
 

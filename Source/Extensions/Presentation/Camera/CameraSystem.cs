@@ -1,8 +1,8 @@
-using Straylight.Extensions.Presentation.Camera.Cues;
+using Straylight.Extensions.Camera.Cues;
 using Straylight.Framework;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Camera;
 
 /// <summary>
 /// The camera's frame, after the frame's end and before the picture is presented: the cues look who is inside their areas when that

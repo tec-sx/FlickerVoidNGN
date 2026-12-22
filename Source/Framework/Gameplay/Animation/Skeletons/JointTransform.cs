@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// A joint's place in its parent: scaled first, then turned, then moved. Scale is exact when it is uniform; a non-uniform

@@ -1,6 +1,6 @@
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// What a place finder is asked for: the place of the name on the entity, for the user playing the timeline; the user is none and

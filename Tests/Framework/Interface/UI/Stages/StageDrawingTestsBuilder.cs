@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Interface.UI.Tests.Drawing;
-using Straylight.Framework.Interface.UI.Views;
-using Straylight.Framework.Presentation.Graphics.Tests;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Framework.Graphics.Tests;
+using Straylight.Framework.UI.Stages;
+using Straylight.Framework.UI.Tests.Drawing;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Stages;
+namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>
 /// A game drawing a 64 by 64 main view, its interface a red screen with a stage view over its left half (32 by 64 pixels), showing
@@ -30,7 +30,7 @@ public sealed class StageDrawingTestsBuilder : IDisposable
 
     private const string Xaml = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
         + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
-        + "xmlns:ui=\"clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI\" Background=\"Red\">"
+        + "xmlns:ui=\"clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI\" Background=\"Red\">"
         + "<ui:StageView x:Name=\"Stage\" Stage=\"{Binding Stage}\" Width=\"32\" HorizontalAlignment=\"Left\" /></Grid>";
 
     public UIPassTestsBuilder Drawing { get; } = new UIPassTestsBuilder();

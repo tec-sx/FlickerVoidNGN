@@ -2,10 +2,10 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Numerics;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
 
 namespace Straylight.Kits.Interface.Settings;
 

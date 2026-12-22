@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>How the actor was measured to move this frame: its speed along the ground, the degrees from ahead it goes and the degrees a second it turns.</summary>
 internal readonly struct MeasuredMotion

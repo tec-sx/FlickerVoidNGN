@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Controls;
+using Straylight.Engine.Input;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A pan and zoom 400 by 300 at the top left holding a plan 1000 by 800, its pointer driven by the game's mouse.</summary>
 public sealed class PanZoomTestsBuilder : IDisposable

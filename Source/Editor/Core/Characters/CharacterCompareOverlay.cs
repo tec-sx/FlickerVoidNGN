@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Numerics;
 
 using Straylight.Editor.Core.Overlays;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Characters;

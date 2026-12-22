@@ -1,10 +1,10 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Joints;
-using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Joints;
+using Straylight.Framework.Physics.Layers;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests.Joints;
+namespace Straylight.Framework.Physics.Tests.Joints;
 
 /// <summary>A physics world with a floor, a door to hang on a hinge and a platform to lift on a slider.</summary>
 public sealed class JointTableTestsBuilder : IDisposable

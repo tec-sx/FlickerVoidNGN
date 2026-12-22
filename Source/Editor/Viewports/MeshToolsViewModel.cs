@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Menus;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Editor.Viewports;
 

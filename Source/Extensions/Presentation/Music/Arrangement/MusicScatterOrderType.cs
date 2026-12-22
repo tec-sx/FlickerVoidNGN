@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>The order a scatter layer plays its sounds in.</summary>
 public enum MusicScatterOrderType : byte

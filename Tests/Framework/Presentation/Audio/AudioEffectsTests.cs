@@ -3,7 +3,7 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 public sealed class AudioEffectsTests : IDisposable
 {

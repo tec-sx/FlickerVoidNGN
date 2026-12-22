@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Direction.Moods;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Presentation.Direction.Moods;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Stages;
+namespace Straylight.Framework.UI.Stages;
 
 /// <summary>
 /// A small scene shown in the interface, such as the protagonist in a menu or an item turned to be looked at: its scene loaded apart

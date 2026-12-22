@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>Reads actor files laid over the files they extend, object by object: a list or a value replaces the one beneath.</summary>
 public sealed class ActorFiles

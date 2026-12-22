@@ -8,7 +8,7 @@ using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Assets.Tests.Materials;
 using Straylight.Editor.Materials;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Tests.Materials;
 

@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// A blend space matched to a body, its clips bound, played with one phase: a step moves every example's clip on by the same

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Procedural;
+using Straylight.Framework.Animation.Procedural;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// Plays the impulses the game starts on the actor, such as a hit or a flinch: each joint the impulse names tips the way it

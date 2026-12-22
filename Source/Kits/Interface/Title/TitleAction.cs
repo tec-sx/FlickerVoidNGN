@@ -1,5 +1,5 @@
-using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
 
 namespace Straylight.Kits.Interface.Title;
 

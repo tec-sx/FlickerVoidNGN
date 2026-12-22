@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
+namespace Straylight.Framework.Animation.Tests.Procedural;
 
 /// <summary>
 /// Builds a model pose of a chain of joints a metre apart along X from a root at the origin, each the child of the one before,

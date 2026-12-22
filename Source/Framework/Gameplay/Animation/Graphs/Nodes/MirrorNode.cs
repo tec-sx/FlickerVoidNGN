@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>The mirror image of its pose across the skeleton's mirror plane, each joint taking its counterpart's motion.</summary>
 public sealed class MirrorNode : PoseNode

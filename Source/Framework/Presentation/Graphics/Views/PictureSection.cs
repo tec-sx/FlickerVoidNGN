@@ -1,9 +1,9 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Post;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Graphics.Views;
+namespace Straylight.Framework.Graphics.Views;
 
 /// <summary>The save section <c>picture</c>: a small picture of the main view as the save was written, for a list of saves to show. A load leaves it alone.</summary>
 public sealed class PictureSection : SaveSection

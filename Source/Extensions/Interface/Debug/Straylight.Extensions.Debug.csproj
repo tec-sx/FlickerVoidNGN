@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hexa.NET.ImGui" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../../Framework/Interface/Input/Straylight.Framework.Input.csproj" />
+    <ProjectReference Include="../../../Framework/Interface/UI/Straylight.Framework.UI.csproj" />
+    <ProjectReference Include="../../../Framework/Presentation/Audio/Straylight.Framework.Audio.csproj" />
+    <ProjectReference Include="../../../Framework/Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
+    <ProjectReference Include="../../../Framework/Root/Straylight.Framework.csproj" />
+    <ProjectReference Include="../../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+    <ProjectReference Include="../../../Engine/Input/Straylight.Engine.Input.csproj" />
+    <ProjectReference Include="../../../Engine/Sound/Straylight.Engine.Sound.csproj" />
+  </ItemGroup>
+</Project>

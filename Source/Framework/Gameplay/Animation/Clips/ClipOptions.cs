@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>How a clip is built: whether it loops, what its root motion does, its compression and what its file adds.</summary>
 public sealed class ClipOptions

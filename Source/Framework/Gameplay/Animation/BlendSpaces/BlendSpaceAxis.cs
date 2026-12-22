@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// One dimension of a blend space: its name, which is the parameter and the graph pin that set it, what it measures, and how far

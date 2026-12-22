@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>What the frame reads of places in the world: a world matrix's scale, and how far a rotation turns about the up axis.</summary>
 internal static class PlaceMath

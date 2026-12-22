@@ -4,7 +4,7 @@ using Avalonia.Media;
 using Straylight.Editor.Controls.Timelines;
 using Straylight.Editor.Core.Timelines;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Clips;
 

@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Numerics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Samples.Courtyard;
 

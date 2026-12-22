@@ -1,13 +1,13 @@
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Pipelines;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Debug;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Pipelines;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Time;
-using Straylight.Framework.Interface.UI.Stages;
+using Straylight.Framework.UI.Stages;
 
-namespace Straylight.Framework.Interface.UI.Drawing;
+namespace Straylight.Framework.UI.Drawing;
 
 /// <summary>
 /// The interface's pass over the main view: its drawing, made again only when it changed, laid over the frame, then the pictures of

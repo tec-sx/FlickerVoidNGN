@@ -1,7 +1,7 @@
 using Straylight.Editor.Core.Setups.Files;
 using System.Globalization;
 
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Setups.Timelines;
 

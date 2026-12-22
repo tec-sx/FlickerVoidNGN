@@ -1,11 +1,11 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Lights;
+using Straylight.Engine.Graphics.Textures;
 
-namespace Straylight.Framework.Presentation.Graphics.Views;
+namespace Straylight.Framework.Graphics.Views;
 
 /// <summary>
 /// One picture of the world: the game's, a stage in a menu, an editor's viewport. It draws one layer's scene through its camera with

@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Framework.Interface.UI.Hud;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Hud;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Hud;
+namespace Straylight.Framework.UI.Tests.Hud;
 
 /// <summary>The HUD under test in a game's interface laid out at the screen's own size, 1280 by 720, so a unit of the layout is a pixel.</summary>
 public sealed class HudLayerTestsBuilder : IDisposable

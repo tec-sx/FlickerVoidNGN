@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI;
+using Straylight.Framework.UI;
 using Straylight.Kits.Interface;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;

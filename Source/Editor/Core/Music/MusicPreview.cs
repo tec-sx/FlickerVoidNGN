@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Rules;
 using EditorMixDuck = Straylight.Editor.Music.Files.MixDuck;
 using EditorMixState = Straylight.Editor.Music.Files.MixState;
 using FrameworkGame = Straylight.Framework.Game;
-using GameMixDuck = Straylight.Framework.Presentation.Audio.MixDuck;
-using GameMixState = Straylight.Framework.Presentation.Audio.MixState;
+using GameMixDuck = Straylight.Framework.Audio.MixDuck;
+using GameMixState = Straylight.Framework.Audio.MixState;
 using Tag = Straylight.Framework.Rules.Tag;
 
 namespace Straylight.Editor.Core.Music;
@@ -449,7 +449,7 @@ public sealed class MusicPreview : ISoundPreview, IDisposable
                 continue;
             }
 
-            Straylight.Extensions.Presentation.Music.Arrangement.MusicArrangement? current = _music.Player.GetCurrent(played.Bus);
+            Straylight.Extensions.Music.Arrangement.MusicArrangement? current = _music.Player.GetCurrent(played.Bus);
             string arrangement = string.Empty;
             if (current is not null)
             {

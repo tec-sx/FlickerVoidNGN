@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// A compressed clip: tracks that never leave the rest pose are left out, still ones kept as one value, and the rest

@@ -1,9 +1,9 @@
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Ground;
+using Straylight.Framework.Navigation.Ground;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests.Ground;
+namespace Straylight.Framework.Navigation.Tests.Ground;
 
 /// <summary>The walkable ground built from the physics world in tiles, and the ways found over it.</summary>
 public sealed class PathFinderTests

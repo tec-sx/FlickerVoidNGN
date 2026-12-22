@@ -1,6 +1,6 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Music.Arrangement;
 
-namespace Straylight.Extensions.Presentation.Music.Tests.Arrangement;
+namespace Straylight.Extensions.Music.Tests.Arrangement;
 
 public sealed class MusicScatterPickerTests
 {

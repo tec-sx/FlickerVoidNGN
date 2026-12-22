@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Graphics;
 
 /// <summary>
 /// What the graphics kinds share while reading and writing scenes: meshes named by their source (<c>Models/Cart.glb</c>, read from

@@ -9,9 +9,9 @@ using Avalonia.Threading;
 
 using Straylight.Editor.Core.Setups.Timelines;
 using Straylight.Editor.Core.Timelines;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
 namespace Straylight.Editor.Setups;
 

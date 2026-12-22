@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A list of seven cells, each a named block, laid in a slot grid of three columns of 50 by 40 slots with 10 between them.</summary>
 public sealed class SlotGridTestsBuilder : IDisposable

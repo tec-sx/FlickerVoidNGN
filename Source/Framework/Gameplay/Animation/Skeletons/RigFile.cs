@@ -3,9 +3,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>Reads and writes a rig as the content build bakes it (<c>Name.slrig</c>): its joints, their reach, its morphs, its skeleton, then its takes, little-endian.</summary>
 public static class RigFile

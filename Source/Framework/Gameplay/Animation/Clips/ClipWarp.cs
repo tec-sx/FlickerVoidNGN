@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// A window of a clip from and to a time in seconds in which a joint, or the actor's root where it names none, is bent to

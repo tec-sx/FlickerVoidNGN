@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
-using Straylight.Extensions.Presentation.Architect.Plans;
+using Straylight.Extensions.Architect.Plans;
 
 namespace Straylight.Editor.Core.Tests.Architect;
 

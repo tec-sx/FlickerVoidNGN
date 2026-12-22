@@ -1,12 +1,12 @@
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Tests.Procedural;
+using Straylight.Framework.Animation.Traits;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Animation.Tests.Procedural;
-using Straylight.Framework.Gameplay.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Traits;
+namespace Straylight.Framework.Animation.Tests.Traits;
 
 public sealed class ActorTraitTests : IDisposable
 {

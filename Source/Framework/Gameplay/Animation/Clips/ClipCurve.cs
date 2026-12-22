@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// A named value of a clip, written into the pose's channel of the same name: one value per frame, or, reduced, values at the

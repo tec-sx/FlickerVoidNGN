@@ -1,8 +1,8 @@
 using System.Numerics;
 using SharpGLTF.Schema2;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Tools.Builder.Animation;
 using Straylight.Tools.Builder.Tests.Models;
 

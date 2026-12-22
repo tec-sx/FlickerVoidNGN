@@ -1,5 +1,5 @@
 using Straylight.Editor.Core.Music;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Core.Tests.Music;
 

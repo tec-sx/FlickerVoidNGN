@@ -1,17 +1,17 @@
 using System;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Ground;
-using Straylight.Framework.Gameplay.Navigation.Movers;
-using Straylight.Framework.Gameplay.Navigation.Perception;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Navigation.Ground;
+using Straylight.Framework.Navigation.Movers;
+using Straylight.Framework.Navigation.Perception;
+using Straylight.Framework.Physics;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Navigation;
 
 /// <summary>
 /// How things get about and what they notice: the walkable ground and the ways over it, movers that walk them or are steered, a grid

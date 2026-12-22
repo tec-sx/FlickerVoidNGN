@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>What Audio holds now and did in the last update.</summary>
 public struct AudioStatistics

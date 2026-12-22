@@ -1,7 +1,7 @@
 using System;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Graphics;
 
 /// <summary>For one kind of a render scene's rows, in each layer, the table row each scene row is written from.</summary>
 internal sealed class RowOwners

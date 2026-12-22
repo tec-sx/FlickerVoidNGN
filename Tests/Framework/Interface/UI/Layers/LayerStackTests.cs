@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Layers;
+namespace Straylight.Framework.UI.Tests.Layers;
 
 /// <summary>Views are laid over each other by their order, and leave as they are removed or disposed.</summary>
 public sealed class LayerStackTests

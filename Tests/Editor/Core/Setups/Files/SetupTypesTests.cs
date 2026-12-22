@@ -8,9 +8,9 @@ using AwesomeAssertions;
 
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Setups.Files;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
 
 using Xunit;
 

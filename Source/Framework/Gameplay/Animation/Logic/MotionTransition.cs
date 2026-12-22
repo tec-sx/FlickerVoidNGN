@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// What plays at the start of a motion when it follows another (Idle to Move: a start step), before the motion itself, for the

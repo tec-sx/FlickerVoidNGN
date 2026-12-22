@@ -1,12 +1,12 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// How a room rings in scene files: <c>"audioRoom": { "wet": 0.3, "size": 0.5, "damping": 0.5, "mix": "Mix.Indoors" }</c>, beside a

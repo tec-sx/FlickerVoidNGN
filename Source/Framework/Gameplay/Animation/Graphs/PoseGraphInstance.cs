@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Playables;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Playables;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// One actor's play of a pose graph: its parameters, tags and level of detail, what plays in each scope, the nodes' memory and

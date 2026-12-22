@@ -1,10 +1,10 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Traits;
+namespace Straylight.Framework.Animation.Tests.Traits;
 
 /// <summary>The sway trait's node: turns the rig's joint about X by its amount, and tells the animator's state what it saw.</summary>
 internal sealed class SwayNode : ProceduralNode

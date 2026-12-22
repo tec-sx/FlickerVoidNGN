@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>What the interface's last frame cost and showed.</summary>
 public struct UIStatistics

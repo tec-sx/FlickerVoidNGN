@@ -1,9 +1,9 @@
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Effects;
+namespace Straylight.Framework.Direction.Effects;
 
 /// <summary>
 /// The effect "playSequence": <c>{ "type": "playSequence", "sequence": "Sequences/Gate.slsequence" }</c> plays on the target, or on

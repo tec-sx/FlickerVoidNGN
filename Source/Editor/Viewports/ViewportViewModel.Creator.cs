@@ -68,8 +68,8 @@ public sealed partial class ViewportViewModel
 
         System.Numerics.Vector3 low = new System.Numerics.Vector3(-0.5f, 0, -0.5f);
         System.Numerics.Vector3 high = new System.Numerics.Vector3(0.5f, 1.8f, 0.5f);
-        Straylight.Framework.Gameplay.Animation.Skeletons.Skeleton? skeleton;
-        System.ReadOnlySpan<Straylight.Framework.Gameplay.Animation.Skeletons.JointTransform> pose;
+        Straylight.Framework.Animation.Skeletons.Skeleton? skeleton;
+        System.ReadOnlySpan<Straylight.Framework.Animation.Skeletons.JointTransform> pose;
         if (creator.TryGetPose(out skeleton, out pose) && pose.Length > 0)
         {
             low = new System.Numerics.Vector3(float.MaxValue);

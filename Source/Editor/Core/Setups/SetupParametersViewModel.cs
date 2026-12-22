@@ -2,8 +2,8 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 
 namespace Straylight.Editor.Core.Setups;
 

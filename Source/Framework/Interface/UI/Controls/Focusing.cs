@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>Hands the keyboard focus to the first control in a part of a view, as an opening menu, the page slider and focus on show do.</summary>
 internal static class Focusing

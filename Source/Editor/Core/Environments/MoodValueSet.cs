@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Direction.Moods;
 
 namespace Straylight.Editor.Core.Environments;
 

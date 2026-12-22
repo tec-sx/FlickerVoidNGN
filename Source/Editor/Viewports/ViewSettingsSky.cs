@@ -5,7 +5,7 @@ using Avalonia.Media;
 using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Viewports;
-using M = Straylight.Framework.Presentation.Direction.Moods.MoodValues;
+using M = Straylight.Framework.Direction.Moods.MoodValues;
 
 namespace Straylight.Editor.Viewports;
 

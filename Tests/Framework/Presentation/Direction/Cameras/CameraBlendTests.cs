@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Framework.Presentation.Direction.Cameras;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Framework.Direction.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Cameras;
+namespace Straylight.Framework.Direction.Tests.Cameras;
 
 public sealed class CameraBlendTests
 {

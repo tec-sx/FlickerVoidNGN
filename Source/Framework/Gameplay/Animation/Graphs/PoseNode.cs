@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// A pose graph node whose output is a pose. Each frame an actor runs <see cref="Update"/> for the nodes its output reads,

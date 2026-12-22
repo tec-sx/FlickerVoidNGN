@@ -2,25 +2,25 @@ using System;
 using System.IO;
 using System.Numerics;
 using System.Text;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.Mathematics;
+using Straylight.Engine.Threads;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Clips;
+using Straylight.Framework.Animation.Tests.Skeletons;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Navigation;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Navigation;
+using Straylight.Framework.Physics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
-using SkeletonBody = Straylight.Framework.Gameplay.Animation.Skeletons.Body;
+using SkeletonBody = Straylight.Framework.Animation.Skeletons.Body;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
+namespace Straylight.Framework.Animation.Tests.Frames;
 
 /// <summary>
 /// An Animation Manager over entities, a physics world and files of its own in memory, stepped frame by frame as a game steps it.

@@ -1,9 +1,9 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Textures;
 
-namespace Straylight.Framework.Interface.UI.Drawing;
+namespace Straylight.Framework.UI.Drawing;
 
 /// <summary>
 /// Draws the interface's Noesis view on the GPU into a texture of its size that it keeps, transparent where no view lies (alpha

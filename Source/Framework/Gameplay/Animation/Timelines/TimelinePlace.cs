@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A place on a bound entity: where it stands (no place), where it is reached (<c>Reach</c>, its use point turned into its face),

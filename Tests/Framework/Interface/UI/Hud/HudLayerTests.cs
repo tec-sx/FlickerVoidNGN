@@ -1,8 +1,8 @@
-using Straylight.Framework.Interface.UI.Hud;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Hud;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Hud;
+namespace Straylight.Framework.UI.Tests.Hud;
 
 /// <summary>Panels sit in the HUD's nine places, one under another by their order; the HUD is a layer only while it holds one.</summary>
 public sealed class HudLayerTests

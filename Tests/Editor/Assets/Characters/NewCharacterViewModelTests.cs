@@ -117,11 +117,11 @@ public sealed class NewCharacterViewModelTests : IDisposable
     public void AKindWithoutItsSkeletonSaysSoAndCannotBeCreated()
     {
         NewCharacterViewModel popover = Open();
-        File.Delete(_builder.Content.GetFullPath("Extensions/Quadruped/Quadruped.slskeleton"));
+        File.Delete(_builder.Content.GetFullPath("Kits/Creatures/Quadruped/Quadruped.slskeleton"));
 
         popover.ChooseKind(PrototypeKind.Quadruped);
 
-        popover.Problem.Should().Contain("Extensions/Quadruped/Quadruped.slskeleton");
+        popover.Problem.Should().Contain("Kits/Creatures/Quadruped/Quadruped.slskeleton");
         popover.Takes.Should().BeEmpty();
         popover.Sketch.Should().BeEmpty();
         popover.CreateCommand.CanExecute(null).Should().BeFalse();

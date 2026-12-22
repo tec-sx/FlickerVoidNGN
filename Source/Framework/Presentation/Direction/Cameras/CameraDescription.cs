@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// A camera as it is made: how it sees, the lens that finishes its picture, how it shakes and punches when asked, and a box it never

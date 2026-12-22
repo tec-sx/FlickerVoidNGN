@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Music;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Editor.Music.Files;
 
 namespace Straylight.Editor.Core.Tests.Music;

@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Input;
 
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>A command a view's button or key runs: a method of a view model, and whether it can run now.</summary>
 public sealed class UICommand : ICommand

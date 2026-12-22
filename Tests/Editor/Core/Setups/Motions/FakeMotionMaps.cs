@@ -1,5 +1,5 @@
 using Straylight.Editor.Core.Setups.Motions;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
 namespace Straylight.Editor.Core.Tests.Setups.Motions;
 

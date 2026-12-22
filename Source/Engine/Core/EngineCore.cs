@@ -2,16 +2,16 @@ using System;
 
 using Microsoft.Extensions.Logging;
 
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
+using Straylight.Engine.Sound;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Engine;
 

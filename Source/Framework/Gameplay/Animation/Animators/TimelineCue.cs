@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Playables;
+using Straylight.Framework.Animation.Playables;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// What the timelines give an actor for one frame: places for its looks and reaches and for its warps in the world, warp windows

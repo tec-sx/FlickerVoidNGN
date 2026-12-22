@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>What a clip's root joint's own motion does.</summary>
 public enum RootMotionMode

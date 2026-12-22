@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// Every sound and mix file read so far, by path, through the Engine's Resource Manager, which holds each sound file's clip once. A <c>.wav</c> or <c>.ogg</c> named in place of a <c>.slsound</c> is a sound of its own, heard as it is on the interface bus.

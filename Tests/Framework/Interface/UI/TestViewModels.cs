@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Input;
 
-namespace Straylight.Framework.Interface.UI.Tests;
+namespace Straylight.Framework.UI.Tests;
 
 /// <summary>A view model with a title the views bind to, which tells when it changes.</summary>
 public sealed class TitledModel : INotifyPropertyChanged

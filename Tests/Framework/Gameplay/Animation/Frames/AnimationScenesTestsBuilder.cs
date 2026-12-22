@@ -2,15 +2,15 @@ using System.Numerics;
 using System.Text;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Clips;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
+namespace Straylight.Framework.Animation.Tests.Frames;
 
 /// <summary>
 /// A game in memory that loads a room of the Hero (an animator on the small test body playing Idle, its Mood at a half), a Lantern

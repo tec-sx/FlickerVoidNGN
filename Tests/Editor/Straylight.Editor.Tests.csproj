@@ -8,7 +8,7 @@
   </ItemGroup>
   <!-- The animation tests' clip builders, for the clip, dock and overlay tests. -->
   <ItemGroup>
-    <Compile Include="../Extensions/Gameplay/Character/Feet/ClipFootstepsTestsBuilder.cs" Link="Animation/ClipFootstepsTestsBuilder.cs" />
+    <Compile Include="../Extensions/Population/Character/Feet/ClipFootstepsTestsBuilder.cs" Link="Animation/ClipFootstepsTestsBuilder.cs" />
     <Compile Include="../Framework/Gameplay/Animation/Approximately.cs" Link="Animation/Approximately.cs" />
     <Compile Include="../Framework/Gameplay/Animation/AnimationTestFiles.cs" Link="Animation/AnimationTestFiles.cs" />
     <Compile Include="../Framework/Gameplay/Animation/Skeletons/SkeletonTestsBuilder.cs" Link="Animation/SkeletonTestsBuilder.cs" />
@@ -20,11 +20,11 @@
     <StraylightContent Include="../../Source/Editor/Core/Shaders" OutputFolder="Editor" />
     <StraylightContent Include="../../Source/Editor/Core/Icons" OutputFolder="Editor/Icons" />
   </ItemGroup>
-  <!-- The body extensions' skeletons, where a game's content holds them, for the prototype characters' tests. -->
+  <!-- The Creatures kit's skeletons, where a game's content holds them, for the prototype characters' tests. -->
   <ItemGroup>
-    <None Include="../../Source/Extensions/Gameplay/Biped/Content/Humanoid.slskeleton" Link="Content/Extensions/Biped/Humanoid.slskeleton" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../Source/Extensions/Gameplay/Quadruped/Content/Quadruped.slskeleton" Link="Content/Extensions/Quadruped/Quadruped.slskeleton" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../Source/Extensions/Gameplay/Volant/Content/Volant.slskeleton" Link="Content/Extensions/Volant/Volant.slskeleton" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Source/Kits/World/Creatures/Content/Biped/Humanoid.slskeleton" Link="Content/Kits/Creatures/Biped/Humanoid.slskeleton" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Source/Kits/World/Creatures/Content/Quadruped/Quadruped.slskeleton" Link="Content/Kits/Creatures/Quadruped/Quadruped.slskeleton" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Source/Kits/World/Creatures/Content/Volant/Volant.slskeleton" Link="Content/Kits/Creatures/Volant/Volant.slskeleton" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the viewport's tests. -->
   <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />

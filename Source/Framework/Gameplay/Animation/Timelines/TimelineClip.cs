@@ -1,8 +1,8 @@
 using System;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>A clip on a timeline's lane: when it starts and how long it lasts, in seconds, and how it blends in and out.</summary>
 public abstract class TimelineClip

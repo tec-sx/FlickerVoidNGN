@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
-using Straylight.Framework.Presentation.Audio.Tempo;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Framework.Audio.Tempo;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>
 /// Decides what one arrangement plays, frame by frame, without touching sound or entities. Its bars are cut into regions: each cue

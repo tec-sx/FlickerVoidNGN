@@ -1,17 +1,17 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Interface.UI.Views;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Drawing;
+namespace Straylight.Framework.UI.Tests.Drawing;
 
 /// <summary>
 /// A game drawing off screen into a 64 by 64 main view with validation on, its interface laid out at that size, so a unit is a pixel;

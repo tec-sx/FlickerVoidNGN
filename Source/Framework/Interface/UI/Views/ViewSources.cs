@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 
-namespace Straylight.Framework.Interface.UI.Views;
+namespace Straylight.Framework.UI.Views;
 
 /// <summary>
 /// Where Noesis reads XAML, fonts and pictures from, for the whole process as Noesis's readers are: the sources added, the newest

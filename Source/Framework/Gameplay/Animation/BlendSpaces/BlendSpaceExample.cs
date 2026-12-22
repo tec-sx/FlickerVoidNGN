@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// A clip placed in a blend space: its content path, its place on each axis (a missing or null value measured from the clip),

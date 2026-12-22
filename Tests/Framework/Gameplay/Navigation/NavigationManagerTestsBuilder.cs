@@ -1,17 +1,17 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Movers;
-using Straylight.Framework.Gameplay.Navigation.Perception;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Navigation.Movers;
+using Straylight.Framework.Navigation.Perception;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests;
+namespace Straylight.Framework.Navigation.Tests;
 
 /// <summary>A Navigation Manager over its own physics world, with floors, boxes, walkers and watchers on demand, stepped as a game steps them.</summary>
 public sealed class NavigationManagerTestsBuilder : IDisposable

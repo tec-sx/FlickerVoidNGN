@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Cues;
+namespace Straylight.Extensions.Music.Cues;
 
 /// <summary>
 /// A named region of an arrangement's bars that loops until another cue is asked for, as a part of a song: the street, the inn.

@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Poses;
+namespace Straylight.Framework.Animation.Tests.Poses;
 
 public class PoseMathTests
 {

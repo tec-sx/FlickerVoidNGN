@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Editor.Assets.Clips;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Viewports;
@@ -45,7 +45,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        Straylight.Framework.Gameplay.Animation.Clips.Clip? left = compare.LeftClip;
+        Straylight.Framework.Animation.Clips.Clip? left = compare.LeftClip;
         if (compare.RightClip is not { } right)
         {
             creator.HideCompare();
@@ -62,8 +62,8 @@ public sealed partial class ViewportViewModel
         creator.Hold(time);
     }
 
-    private Straylight.Framework.Gameplay.Animation.Clips.Clip? _shownLeft;
-    private Straylight.Framework.Gameplay.Animation.Clips.Clip? _shownRight;
+    private Straylight.Framework.Animation.Clips.Clip? _shownLeft;
+    private Straylight.Framework.Animation.Clips.Clip? _shownRight;
 
     private void DrawCompare(OverlayBuilder overlay, CharacterStage creator, double time)
     {

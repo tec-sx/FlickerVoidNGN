@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>
 /// A <c>Name.slactor</c> file: one actor's skeleton, setup, motion maps, parts, sockets, levels of detail, IK, jiggle,

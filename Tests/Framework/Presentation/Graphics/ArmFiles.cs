@@ -1,12 +1,12 @@
 using System.Numerics;
 using System.Text;
-using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Graphics.Tests;
 
 /// <summary>
 /// The arm the skinned tests draw, written as the content build would write it: a skeleton of a root and an arm a metre above

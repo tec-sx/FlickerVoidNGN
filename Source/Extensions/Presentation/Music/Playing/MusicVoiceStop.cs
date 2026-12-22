@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>A voice the sequencer ends: from a mixer frame, fading over a number of frames; one that starts no sooner never sounds.</summary>
 public readonly struct MusicVoiceStop : IEquatable<MusicVoiceStop>

@@ -1,6 +1,6 @@
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
+namespace Straylight.Framework.Audio.Tempo.Tests;
 
 public sealed class TimeStretchTests : IDisposable
 {

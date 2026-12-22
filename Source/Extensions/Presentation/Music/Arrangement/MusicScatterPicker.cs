@@ -1,6 +1,6 @@
 using Straylight.Engine.Services.Mathematics;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>Picks which of a scatter layer's sounds plays next, in the layer's order, rolling the layer's own random when at random.</summary>
 public struct MusicScatterPicker

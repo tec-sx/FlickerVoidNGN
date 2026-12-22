@@ -1,5 +1,5 @@
 {
-  "skeleton": "Extensions/Volant/Volant.slskeleton",
+  "skeleton": "Kits/Creatures/Volant/Volant.slskeleton",
   "scopes": ["FullBody"],
   "nodes": [
     { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },

@@ -4,13 +4,13 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Animation;
 
 /// <summary>
 /// Reads the animation files by hand: each part fills its own fields (<see cref="IAnimationData"/>), names of tags are looked up in

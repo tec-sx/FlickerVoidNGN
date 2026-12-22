@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Engine.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>
 /// The menus of a game's interface under test, laid out at the screen's size, with a map whose menu context reads Back (Escape),

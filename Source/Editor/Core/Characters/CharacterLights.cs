@@ -1,7 +1,7 @@
 using Straylight.Editor.Assets.Characters;
-using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Core.Characters;
 

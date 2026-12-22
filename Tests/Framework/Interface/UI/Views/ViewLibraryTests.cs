@@ -1,8 +1,8 @@
 using System.Reflection;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Views;
+namespace Straylight.Framework.UI.Tests.Views;
 
 /// <summary>Views come by path from the sources added, bound to their view models, with the theme's resources, and are made again as their files are saved.</summary>
 public sealed class ViewLibraryTests

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// One way an actor does a motion: what it plays (a clip, model take or blend space) and the tags it is for; the entry whose

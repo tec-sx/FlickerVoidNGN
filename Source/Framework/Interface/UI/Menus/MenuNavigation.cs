@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// Moves the focus through the views' controls with the menu actions, as a gamepad does: Navigate sends the gamepad's direction

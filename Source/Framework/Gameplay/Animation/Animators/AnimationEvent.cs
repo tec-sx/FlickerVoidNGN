@@ -1,6 +1,6 @@
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// A clip's or a timeline's event an actor passed in the frame: the actor (or the timeline lane's entity), the event's name,

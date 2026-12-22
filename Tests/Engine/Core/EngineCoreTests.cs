@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Logging;
 using Silk.NET.SDL;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Engine.Tests;
 
@@ -198,7 +198,7 @@ public sealed class EngineCoreTests : IDisposable
         bool before = engine.BeginFrame();
         engine.EndFrame();
         engine.Graphics!.Device.WaitIdle();
-        System.Reflection.MethodInfo markLost = typeof(Straylight.Engine.Managers.Graphics.Devices.GraphicsDevice)
+        System.Reflection.MethodInfo markLost = typeof(Straylight.Engine.Graphics.Devices.GraphicsDevice)
             .GetMethod("MarkLost", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
         markLost.Invoke(engine.Graphics.Device, new object[] { "VK_ERROR_DEVICE_LOST", "a test" });
@@ -229,7 +229,7 @@ public sealed class EngineCoreTests : IDisposable
     public void OpensTheWindowAtTheSizeTheSettingsAskFor()
     {
         EngineCore engine = _builder.WithWindow(64, 32).WithSettings("""{ "window.Size": "96x40" }""", null).Build();
-        Straylight.Engine.Managers.Graphics.Windowing.Window window = engine.Graphics!.Window!;
+        Straylight.Engine.Graphics.Windowing.Window window = engine.Graphics!.Window!;
 
         engine.BeginFrame();
         CommandList? commands = engine.Graphics.BeginFrame(out GpuTexture? target);

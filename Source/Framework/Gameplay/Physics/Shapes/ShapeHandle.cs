@@ -1,6 +1,6 @@
 using Straylight.Engine.Services.Common;
 
-namespace Straylight.Framework.Gameplay.Physics.Shapes;
+namespace Straylight.Framework.Physics.Shapes;
 
 /// <summary>Four bytes naming a shape of the <see cref="ShapeTable"/>.</summary>
 public readonly struct ShapeHandle

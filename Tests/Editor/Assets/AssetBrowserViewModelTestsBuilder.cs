@@ -49,19 +49,19 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
     }
 
     /// <summary>A file in the project's code folder, which the browser shows as its Code root.</summary>
-    /// <summary>Copies the body extensions' skeletons into the content, where a game built on them holds them.</summary>
+    /// <summary>Copies the Creatures kit's skeletons into the content, where a game built on them holds them.</summary>
     public AssetBrowserViewModelTestsBuilder WithBodySkeletons()
     {
         string[] bodies = new string[] { "Biped", "Quadruped", "Volant" };
         for (int index = 0; index < bodies.Length; index++)
         {
-            string source = Path.Combine(AppContext.BaseDirectory, "Content", "Extensions", bodies[index]);
+            string source = Path.Combine(AppContext.BaseDirectory, "Content", "Kits", "Creatures", bodies[index]);
             string[] files = Directory.GetFiles(source, "*.slskeleton");
             for (int file = 0; file < files.Length; file++)
             {
                 string text = File.ReadAllText(files[file]);
                 string name = Path.GetFileName(files[file]);
-                WithFile("Extensions/" + bodies[index] + "/" + name, text);
+                WithFile("Kits/Creatures/" + bodies[index] + "/" + name, text);
             }
         }
 

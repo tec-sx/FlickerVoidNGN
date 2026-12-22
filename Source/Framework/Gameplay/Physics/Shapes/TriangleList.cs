@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Straylight.Framework.Gameplay.Physics.Shapes;
+namespace Straylight.Framework.Physics.Shapes;
 
 /// <summary>
 /// Triangles in world space, three indices each, as the physics world gives the ground and walls under an area: points as x, y, z

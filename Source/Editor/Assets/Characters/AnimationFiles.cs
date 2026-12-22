@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Characters;
 

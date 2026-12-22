@@ -1,12 +1,12 @@
 using System.Numerics;
 using System.Text;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Movers;
-using Straylight.Framework.Gameplay.Navigation.Perception;
+using Straylight.Framework.Navigation.Movers;
+using Straylight.Framework.Navigation.Perception;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Tests.Sweeps;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests;
+namespace Straylight.Framework.Navigation.Tests;
 
 /// <summary>Movers, perceivers and perceivables read from scenes and written back, the state tree tasks, and saves.</summary>
 public sealed class NavigationScenesTests

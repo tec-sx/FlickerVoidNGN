@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Direction.Tests;
+namespace Straylight.Framework.Direction.Tests;
 
 public sealed class DirectionManagerTests : IDisposable
 {

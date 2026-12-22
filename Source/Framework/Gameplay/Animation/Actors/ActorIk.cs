@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>The actor's IK: its limbs, the animation-driven targets and the look.</summary>
 public sealed class ActorIk : IAnimationData

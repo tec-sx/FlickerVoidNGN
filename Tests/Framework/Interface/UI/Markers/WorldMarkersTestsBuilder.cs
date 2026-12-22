@@ -1,9 +1,9 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Markers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Markers;
+namespace Straylight.Framework.UI.Tests.Markers;
 
 /// <summary>
 /// The markers of a game's interface under test, laid out at the screen's size, 1280 by 720, over a yard seen side on: an

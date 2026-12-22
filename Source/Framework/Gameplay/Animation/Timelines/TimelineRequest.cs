@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A timeline asked to play on an actor, started on the next frame its actor is known: its name in the actor's setup,

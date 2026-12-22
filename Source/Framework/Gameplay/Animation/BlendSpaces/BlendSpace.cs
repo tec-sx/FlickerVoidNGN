@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// A built blend space: clips placed on one to three axes, joined into segments, triangles or tetrahedra, and the examples'

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>An IK handle: a chain of joints from a root to an end and how it is solved.</summary>
 public sealed class ActorLimb : IAnimationData

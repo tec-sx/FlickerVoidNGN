@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>What the Action Manager holds and did in the last frame, for the debug window and the measurements.</summary>
 public struct InputStatistics

@@ -1,9 +1,9 @@
 using Straylight.Engine;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Memory;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What memory holds: the collector's and its collections, the native memory by who holds it, and the GPU's with what the driver allows.</summary>
 public sealed class MemoryWindow : TextWindow

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// An arrow of a setup's machine: from a state, a group of states or any state, to a state, taken once all its conditions have held

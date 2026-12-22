@@ -1,11 +1,11 @@
 using System.Numerics;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Tests.Frames;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Logic;
+namespace Straylight.Framework.Animation.Tests.Logic;
 
 public sealed class ActorLogicTests : IDisposable
 {

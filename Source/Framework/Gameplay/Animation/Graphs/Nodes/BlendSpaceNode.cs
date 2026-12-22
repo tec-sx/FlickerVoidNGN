@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// A blend space played from its start at a rate, which may be wired, looping as its clips do unless told otherwise; it takes a

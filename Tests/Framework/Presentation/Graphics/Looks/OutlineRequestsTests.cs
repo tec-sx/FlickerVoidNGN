@@ -1,13 +1,13 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Looks;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Looks;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests.Looks;
+namespace Straylight.Framework.Graphics.Tests.Looks;
 
 public sealed class OutlineRequestsTests : IDisposable
 {

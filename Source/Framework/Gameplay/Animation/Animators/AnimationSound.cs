@@ -1,6 +1,6 @@
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>A sound an animation asks to be played on an entity, such as a timeline's sound clip; the audio plays it there.</summary>
 public readonly struct AnimationSound

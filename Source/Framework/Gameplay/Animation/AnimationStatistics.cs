@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Animation;
 
 /// <summary>
 /// What the last update did and what it cost: the animators, the actors animated and those whose pose changed, the events

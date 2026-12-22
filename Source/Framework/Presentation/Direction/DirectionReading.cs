@@ -7,7 +7,7 @@ using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>What Direction's files and kinds share beyond <see cref="FieldReader"/>: parsing, curves and writing.</summary>
 internal static class DirectionReading

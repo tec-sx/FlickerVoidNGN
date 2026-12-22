@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using KitLane = Straylight.Editor.Core.Timelines.TimelineLane;
-using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
 namespace Straylight.Editor.Core.Setups.Timelines;
 

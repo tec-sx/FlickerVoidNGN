@@ -1,14 +1,14 @@
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
-using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Kits.Interface.Tests;

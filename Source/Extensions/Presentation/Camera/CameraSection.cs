@@ -1,6 +1,6 @@
 using Straylight.Framework.Saves;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Camera;
 
 /// <summary>The camera's share of a save: the stack of cameras by id, the live one last. A load cuts to it with nothing fading.</summary>
 public sealed class CameraSection : SaveSection

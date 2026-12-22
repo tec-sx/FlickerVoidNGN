@@ -1,15 +1,15 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics.Lights;
+namespace Straylight.Framework.Graphics.Lights;
 
 /// <summary>
 /// Lights in scene files, one kind each: <c>"pointLight": { "color": [1, 0.8, 0.6], "intensity": 4, "range": 6, "sourceRadius": 0.05,

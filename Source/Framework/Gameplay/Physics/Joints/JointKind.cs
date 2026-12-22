@@ -2,12 +2,12 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics.Joints;
+namespace Straylight.Framework.Physics.Joints;
 
 /// <summary>
 /// Joints in scene files, on an entity with a dynamic body: <c>"joint": { "type": "hinge", "parent": "&lt;id&gt;", "point":

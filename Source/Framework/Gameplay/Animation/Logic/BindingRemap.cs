@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>Maps a bound value from one range onto another, held within it unless told not to.</summary>
 public sealed class BindingRemap : IAnimationData

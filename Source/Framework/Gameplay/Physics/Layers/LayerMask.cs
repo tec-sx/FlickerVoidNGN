@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Physics.Layers;
+namespace Straylight.Framework.Physics.Layers;
 
 /// <summary>Which layers a trace sees: one bit a layer.</summary>
 public readonly struct LayerMask

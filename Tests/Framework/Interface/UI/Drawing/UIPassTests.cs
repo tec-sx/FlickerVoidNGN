@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Tests.Drawing;
+namespace Straylight.Framework.UI.Tests.Drawing;
 
 /// <summary>The interface is drawn over the main view, drawn again only when it looks different, and not at all with no layers.</summary>
 public sealed class UIPassTests

@@ -1,8 +1,8 @@
 using Straylight.Editor.Core.Setups.Graphs;
 using Straylight.Editor.Core.Setups.Live;
-using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
 namespace Straylight.Editor.Core.Tests.Setups.Graphs;
 

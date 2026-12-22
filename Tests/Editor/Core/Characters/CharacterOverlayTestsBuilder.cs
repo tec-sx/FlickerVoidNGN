@@ -5,8 +5,8 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 

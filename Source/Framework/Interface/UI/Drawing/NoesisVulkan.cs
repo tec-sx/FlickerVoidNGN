@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Straylight.Framework.Interface.UI.Drawing;
+namespace Straylight.Framework.UI.Drawing;
 
 /// <summary>
 /// Noesis's Vulkan render device. The Linux build of Noesis 4.0.1 exports the device's functions with C++ names, which the managed

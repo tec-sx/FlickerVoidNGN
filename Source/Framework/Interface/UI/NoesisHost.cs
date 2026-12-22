@@ -1,11 +1,11 @@
 using System;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>
 /// Starts NoesisGUI once a process, with its XAML, fonts and pictures read from the sources views come from, and sends its log, and

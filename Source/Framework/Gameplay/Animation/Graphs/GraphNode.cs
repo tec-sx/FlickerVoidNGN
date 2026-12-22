@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// One node of a pose graph: a small function of its typed input pins with one output, a pose (<see cref="PoseNode"/>) or a

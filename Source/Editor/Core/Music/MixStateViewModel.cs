@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Core.Music;
 

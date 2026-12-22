@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Sound;
+using Straylight.Framework.Direction.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
 using Straylight.Framework.Tests.Sweeps;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 public sealed class AudioManagerTests : IDisposable
 {

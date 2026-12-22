@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using Straylight.Framework.Interface.UI;
+using Straylight.Framework.UI;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory.Items;
 

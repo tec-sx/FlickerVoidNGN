@@ -2,9 +2,9 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Physics;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Booms (spring arms, as Unreal's): each arm starts at its entity's place, turned as its entity is, and holds the entity's camera at

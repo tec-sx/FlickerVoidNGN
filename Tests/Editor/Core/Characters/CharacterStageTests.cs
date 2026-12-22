@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 
 using Straylight.Editor.Core.Characters;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 using Straylight.Editor.Core.Inspector;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Music.Files;
 

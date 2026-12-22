@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// The actions the top menu reads, named by the kit's input map: Back, Accept and Navigate (a vector, up positive, which moves the

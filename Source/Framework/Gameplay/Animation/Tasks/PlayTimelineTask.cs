@@ -1,11 +1,11 @@
 using System;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tasks;
+namespace Straylight.Framework.Animation.Tasks;
 
 /// <summary>
 /// Plays a timeline of each agent's setup on it, toward the entity one of its values names, and succeeds once it played to its

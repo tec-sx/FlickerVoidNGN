@@ -1,8 +1,8 @@
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Graphics;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What is drawn and how it is shown: the looks, lights and poses written for the views, the cameras and the mood.</summary>
 public sealed class PictureWindow : TextWindow

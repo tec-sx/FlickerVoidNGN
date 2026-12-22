@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Game;
-using Straylight.Extensions.Presentation.Architect.Plans;
+using Straylight.Extensions.Architect.Plans;
 
 namespace Straylight.Editor.Core.Inspector;
 

@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>What the animation's conditions read of the actor whose machine checks them: its parameters, its tags, its state's play and the game's rules about it.</summary>
 public interface IAnimationView

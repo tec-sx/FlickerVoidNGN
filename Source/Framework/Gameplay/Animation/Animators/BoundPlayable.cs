@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Playables;
+using Straylight.Framework.Animation.Playables;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>A clip or blend space bound to a setup's body, ready to play in a scope, and whether it scales a joint.</summary>
 internal sealed class BoundPlayable

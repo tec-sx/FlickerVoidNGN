@@ -1,7 +1,7 @@
 using System;
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics.Layers;
+namespace Straylight.Framework.Physics.Layers;
 
 /// <summary>
 /// Jolt's tables of what collides with what, from <see cref="PhysicsLayerType"/>: an object layer a type, and three broad-phase

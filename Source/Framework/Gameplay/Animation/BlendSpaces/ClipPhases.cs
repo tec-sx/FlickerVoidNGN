@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>
 /// A way to find the phases of a clip, such as its foot plants, which a blend space naming it in <see cref="BlendSpaceFile.Phases"/>

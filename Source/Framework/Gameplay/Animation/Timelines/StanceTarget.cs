@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// What a stance reads of what it reaches, in the world: the point, how far above and below it may be touched as well, the way its

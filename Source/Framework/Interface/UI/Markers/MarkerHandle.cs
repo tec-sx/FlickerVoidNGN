@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Interface.UI.Markers;
+namespace Straylight.Framework.UI.Markers;
 
 /// <summary>A marker as <see cref="WorldMarkers"/> gave it out: its room and the room's use, so a handle of a removed marker stays gone.</summary>
 public readonly struct MarkerHandle : IEquatable<MarkerHandle>

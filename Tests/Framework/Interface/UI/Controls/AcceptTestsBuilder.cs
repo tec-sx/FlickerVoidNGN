@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Interface.UI.Tests.Menus;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Engine.Input;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Tests.Menus;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A menu over two radio buttons (First and Second) whose accept runs a command that counts its runs; Enter is the menus' Accept.</summary>
 public sealed class AcceptTestsBuilder : IDisposable

@@ -1,15 +1,15 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests;
+namespace Straylight.Framework.Physics.Tests;
 
 /// <summary>A physics world over its own entities and transforms, with a floor, boxes and balls on demand, stepped by the test's clock.</summary>
 public sealed class PhysicsManagerTestsBuilder : IDisposable

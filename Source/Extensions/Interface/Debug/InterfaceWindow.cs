@@ -1,7 +1,7 @@
-using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>What the interface shows and costs: its layers, markers and stages, how often it was drawn again and for how long, and its errors.</summary>
 public sealed class InterfaceWindow : TextWindow

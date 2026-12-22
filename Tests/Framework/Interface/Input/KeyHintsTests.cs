@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.Input.Tests;
+namespace Straylight.Framework.Input.Tests;
 
 public sealed class KeyHintsTests : IDisposable
 {

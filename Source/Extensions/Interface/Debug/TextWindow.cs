@@ -2,7 +2,7 @@ using System;
 using Hexa.NET.ImGui;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>A panel of lines of text, put together anew each frame it is open.</summary>
 public abstract class TextWindow : DebugWindow

@@ -4,16 +4,16 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Direction;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Physics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// What the player means, from what the devices did: actions named by tags and the bindings that drive them, the contexts that say

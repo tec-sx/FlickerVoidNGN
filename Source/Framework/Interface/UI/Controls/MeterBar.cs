@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// A bar that shows a value against its most, such as health or a scan's progress: <see cref="Fill"/> over <see cref="Background"/>,

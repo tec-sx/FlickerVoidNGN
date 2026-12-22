@@ -7,7 +7,7 @@ using System.Text.Json;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Scenes;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Editor.Core.Tools;
 

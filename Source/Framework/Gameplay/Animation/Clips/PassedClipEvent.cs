@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>A clip's event passed while an actor played it: its name, the clip's, and how far into the update it was reached.</summary>
 public readonly struct PassedClipEvent

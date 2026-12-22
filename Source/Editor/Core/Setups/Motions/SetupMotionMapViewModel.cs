@@ -7,10 +7,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Tools.Builder.Formats;
 
 using Straylight.Editor.Core.Inspector;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Setups.Motions;

@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
-using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests;
+namespace Straylight.Framework.UI.Tests;
 
 /// <summary>The interface is laid out for its size and scaled to the screen, and takes the pointer and the keys from the game where it should.</summary>
 public sealed class UIManagerTests

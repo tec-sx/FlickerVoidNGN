@@ -2,7 +2,7 @@
      parts all slide the same way. Only transforms move, never a page's opacity. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <Storyboard x:Key="PageSlide">
     <DoubleAnimation Storyboard.TargetProperty="Progress" From="0" To="1" Duration="0:0:0.22">
       <DoubleAnimation.EasingFunction>

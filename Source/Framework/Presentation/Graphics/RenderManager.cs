@@ -1,22 +1,22 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
+using Straylight.Framework.Animation;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Presentation.Graphics.Batches;
-using Straylight.Framework.Presentation.Graphics.Lights;
-using Straylight.Framework.Presentation.Graphics.Looks;
-using Straylight.Framework.Presentation.Graphics.Views;
-using Straylight.Framework.Presentation.Graphics.Volumes;
+using Straylight.Framework.Graphics.Batches;
+using Straylight.Framework.Graphics.Lights;
+using Straylight.Framework.Graphics.Looks;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Graphics.Volumes;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Graphics;
 
 /// <summary>
 /// What the world looks like, and the step that shows it. Its tables say which mesh an entity is drawn with, which light it carries,

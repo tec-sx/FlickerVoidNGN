@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Interface.UI.Markers;
+namespace Straylight.Framework.UI.Markers;
 
 /// <summary>Where a marker was placed by the last update, which a kit reads to turn an arrow the way its thing lies.</summary>
 public struct MarkerPlace

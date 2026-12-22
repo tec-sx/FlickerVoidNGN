@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>How a skin blends the joints that move a vertex.</summary>
 public enum SkinMethodType : byte

@@ -5,7 +5,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Game;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Editor.Tests.Game;

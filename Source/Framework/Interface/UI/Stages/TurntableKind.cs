@@ -4,7 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Interface.UI.Stages;
+namespace Straylight.Framework.UI.Stages;
 
 /// <summary>
 /// Turntables in scene files: <c>"turntable": { "speed": 20, "dragSpeed": 0.5 }</c>, degrees a second and a unit dragged, each 0

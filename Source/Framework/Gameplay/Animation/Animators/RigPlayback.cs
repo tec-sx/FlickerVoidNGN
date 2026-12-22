@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// What every actor posed on its model's own rig shares: the rig as its own skeleton and body, with a channel for each of the

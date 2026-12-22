@@ -1,6 +1,6 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Music.Arrangement;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>An arrangement on a bus's stack: whether it is held under another, the bar it plays or was held at (counted from 1), and how many layers sounded.</summary>
 public readonly struct MusicStackEntry

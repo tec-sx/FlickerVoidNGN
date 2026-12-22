@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// What drives an action, in sixteen bytes: a key, a mouse button or a gamepad's button adds <see cref="Value"/> while it is down, so

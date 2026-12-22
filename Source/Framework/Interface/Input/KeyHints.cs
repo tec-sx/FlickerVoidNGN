@@ -1,9 +1,9 @@
 using System;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>
 /// The name of the key that drives an action, as a prompt shows it: of the device the player last used (an action with nothing on

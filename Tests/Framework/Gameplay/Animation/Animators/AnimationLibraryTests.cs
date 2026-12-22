@@ -1,10 +1,10 @@
 using System.Numerics;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Tests.Frames;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Animators;
+namespace Straylight.Framework.Animation.Tests.Animators;
 
 public sealed class AnimationLibraryTests : IDisposable
 {

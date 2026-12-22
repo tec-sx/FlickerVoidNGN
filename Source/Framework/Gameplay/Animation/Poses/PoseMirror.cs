@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Poses;
+namespace Straylight.Framework.Animation.Poses;
 
 /// <summary>
 /// Mirrors poses of one skeleton across its mirror plane: each joint takes its counterpart's turn and move away from the rest

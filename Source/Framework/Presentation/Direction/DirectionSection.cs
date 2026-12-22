@@ -1,7 +1,7 @@
-using Straylight.Framework.Presentation.Direction.Sequences;
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Direction;
+namespace Straylight.Framework.Direction;
 
 /// <summary>The save section "direction": the sequences playing, where they were. The tools' rows save with their scenes' kinds.</summary>
 internal sealed class DirectionSection : SaveSection

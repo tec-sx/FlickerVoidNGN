@@ -1,7 +1,7 @@
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;
+namespace Straylight.Framework.Animation.Tests.BlendSpaces;
 
 /// <summary>A way to find a clip's phases for the tests, as an extension writes one: A at a fifth of the clip, B at seven tenths.</summary>
 internal sealed class HalvesPhases : ClipPhases

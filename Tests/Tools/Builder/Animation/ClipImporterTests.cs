@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 using Straylight.Tools.Builder.Animation;
 
 namespace Straylight.Tools.Builder.Tests.Animation;

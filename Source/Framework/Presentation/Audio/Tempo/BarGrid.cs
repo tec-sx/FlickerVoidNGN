@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo;
+namespace Straylight.Framework.Audio.Tempo;
 
 /// <summary>The lines of a grid of bars, counted in bars.</summary>
 public static class BarGrid

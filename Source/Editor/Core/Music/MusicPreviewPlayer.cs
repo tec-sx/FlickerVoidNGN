@@ -1,19 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Audio.Tempo;
+using Straylight.Framework.Audio.Tempo;
 using Straylight.Framework.Rules;
 using EditorArrangement = Straylight.Editor.Music.Files.MusicArrangement;
 using EditorStackEntry = Straylight.Editor.Music.Files.MusicStackEntry;
 using EditorTag = Straylight.Editor.Music.Files.Tag;
 using FrameworkGame = Straylight.Framework.Game;
-using GameArrangement = Straylight.Extensions.Presentation.Music.Arrangement.MusicArrangement;
-using GameStackEntry = Straylight.Extensions.Presentation.Music.Playing.MusicStackEntry;
+using GameArrangement = Straylight.Extensions.Music.Arrangement.MusicArrangement;
+using GameStackEntry = Straylight.Extensions.Music.Playing.MusicStackEntry;
 using GameTag = Straylight.Framework.Rules.Tag;
 
 namespace Straylight.Editor.Core.Music;

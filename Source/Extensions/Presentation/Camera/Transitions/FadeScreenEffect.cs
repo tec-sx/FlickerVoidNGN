@@ -2,7 +2,7 @@ using System.Numerics;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Camera.Transitions;
+namespace Straylight.Extensions.Camera.Transitions;
 
 /// <summary>
 /// The effect "fadeScreen": <c>{ "type": "fadeScreen", "amount": 1, "seconds": 0.5, "color": [0, 0, 0] }</c> fades the picture,

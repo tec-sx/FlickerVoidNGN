@@ -1,6 +1,6 @@
-using Straylight.Framework.Interface.UI.Controls;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>
 /// A view holding a button outside and a collapsed panel with focus on show and two buttons (First and Second), or with the panel

@@ -1,0 +1,19 @@
+// The Creatures kit's bird, a character to start from: a box on each main bone of the Volant skeleton, its front legs
+// bare, in one part painted from a palette; its legs are limbs and stand it on the ground, its wings are chains from the
+// shoulder to the tip, and it looks with its neck and head. It has no setup: it stands at rest until a kit or a game gives it one.
+{
+  "skeleton": "Kits/Creatures/Volant/Volant.slskeleton",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Kits/Creatures/Volant/Bird.glb" }
+  },
+  "ik": {
+    "limbs": {
+      "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
+      "Leg.Right": { "root": "thigh_r", "end": "foot_r" },
+      "Wing.Left": { "root": "wing_01_l", "end": "wing_tip_l", "solver": "chain" },
+      "Wing.Right": { "root": "wing_01_r", "end": "wing_tip_r", "solver": "chain" }
+    },
+    "look": { "yaw": 90, "pitch": 50, "joints": { "neck_01": 0.3, "neck_02": 0.3, "head": 0.4 } }
+  },
+  "feet": { "left": "Leg.Left", "right": "Leg.Right" }
+}

@@ -1,8 +1,8 @@
 using Straylight.Engine.Services.Configuration;
-using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>Settings rows over a game's variables, named Vertical sync whatever they set.</summary>
 public sealed class SettingRowTestsBuilder : IDisposable

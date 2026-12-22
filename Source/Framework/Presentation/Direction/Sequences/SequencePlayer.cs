@@ -5,7 +5,7 @@ using Straylight.Framework.Events;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>
 /// Plays sequences by the game's seconds: each play has its subject and its time, and each frame every track's target is set its

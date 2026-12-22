@@ -4,8 +4,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Setups.Live;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
 namespace Straylight.Editor.Core.Setups.Graphs;
 

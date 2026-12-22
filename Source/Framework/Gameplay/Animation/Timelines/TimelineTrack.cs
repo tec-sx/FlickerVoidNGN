@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A timeline's lane, checked: the binding it plays on by index, its clips and events in order, and for each clip the binding of its

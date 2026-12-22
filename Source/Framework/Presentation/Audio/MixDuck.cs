@@ -1,6 +1,6 @@
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>What a mix state does to one bus while it holds: scales its gain and dulls it below a cutoff.</summary>
 public readonly struct MixDuck

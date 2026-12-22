@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// What an animated actor plays: its actor file (whose setup, skeleton, motion maps and procedural set-up it takes), or a

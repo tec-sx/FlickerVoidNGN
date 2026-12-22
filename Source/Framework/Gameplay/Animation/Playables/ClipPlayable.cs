@@ -1,9 +1,9 @@
 using System;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Playables;
+namespace Straylight.Framework.Animation.Playables;
 
 /// <summary>
 /// A clip played on a body at a rate, looping as the clip does unless told otherwise; its phase is its share of the clip played,

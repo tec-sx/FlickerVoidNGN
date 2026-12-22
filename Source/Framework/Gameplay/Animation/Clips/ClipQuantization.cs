@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// How a compressed clip's values are packed and unpacked: normalised into the clip's range, then into the segment's 8-bit

@@ -1,5 +1,5 @@
 using Straylight.Editor.Assets.Clips;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Tests.Clips;
 

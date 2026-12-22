@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 

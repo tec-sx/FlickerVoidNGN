@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Game;
 using Straylight.Editor.Viewports;
-using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering;
 
 namespace Straylight.Editor.Tests.Game;
 

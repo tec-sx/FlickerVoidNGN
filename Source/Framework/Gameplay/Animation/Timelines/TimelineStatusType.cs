@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>Where a timeline asked for on an actor stands.</summary>
 public enum TimelineStatusType : byte

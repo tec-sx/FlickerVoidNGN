@@ -1,7 +1,7 @@
 using Hexa.NET.ImGui;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>Which Dear ImGui key each of the Engine's keys is: <see cref="Keys"/> and <see cref="ImGuiKeys"/> side by side.</summary>
 public static class DebugKeys

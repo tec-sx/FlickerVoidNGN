@@ -2,11 +2,11 @@ using Straylight.Framework.Rules;
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Editor.Core.Setups.Timelines;
 using Straylight.Editor.Core.Timelines;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Timelines;
 
-using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
 namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 

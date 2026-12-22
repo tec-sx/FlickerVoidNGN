@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>The ease of fades and smooth blends: slow at both ends, half way at half time.</summary>
 internal static class Ease

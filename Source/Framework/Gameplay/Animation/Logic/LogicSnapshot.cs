@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>An actor's logic as plain data: each machine's play, by the machine's name, and each bound parameter's smoothed value.</summary>
 public sealed class LogicSnapshot

@@ -1,7 +1,7 @@
 using System.IO;
 
 using Straylight.Editor.Core.Setups.Files;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Assets.Setups;
 

@@ -2,8 +2,8 @@ using System;
 
 using Avalonia.Input;
 
-using EngineKey = Straylight.Engine.Managers.Input.Key;
-using EngineButton = Straylight.Engine.Managers.Input.MouseButton;
+using EngineKey = Straylight.Engine.Input.Key;
+using EngineButton = Straylight.Engine.Input.MouseButton;
 
 namespace Straylight.Editor.Viewports;
 

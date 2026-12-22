@@ -3,9 +3,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>Reads and writes compressed clips, as the content build writes them into <c>Name.slclip.bin</c> and a rig's takes, little-endian.</summary>
 public static class ClipBinary

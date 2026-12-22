@@ -10,7 +10,7 @@ using Straylight.Editor.Core.Tags;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework;
 
 using Entity = Straylight.Editor.Game.SceneEntity;

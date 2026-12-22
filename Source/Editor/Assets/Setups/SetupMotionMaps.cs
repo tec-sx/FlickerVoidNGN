@@ -1,6 +1,6 @@
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Editor.Core.Setups.Motions;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Assets.Setups;

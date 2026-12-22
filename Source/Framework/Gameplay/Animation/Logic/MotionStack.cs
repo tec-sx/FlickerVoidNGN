@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// The motion maps an actor plays by, the top first, which pick the entry of a motion and the transition between two motions

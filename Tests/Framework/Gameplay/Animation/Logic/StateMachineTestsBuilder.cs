@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Logic;
+namespace Straylight.Framework.Animation.Tests.Logic;
 
 /// <summary>Makes the machines <see cref="StateMachine"/> is compiled from, playing into FullBody with the states named, and ones with a fault.</summary>
 internal static class StateMachineTestsBuilder

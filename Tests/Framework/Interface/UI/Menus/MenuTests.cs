@@ -1,8 +1,8 @@
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Engine.Input;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>
 /// A menu shows its pages, sections and parts as tabs, each node with one chosen child, down to the content shown; the keys turn

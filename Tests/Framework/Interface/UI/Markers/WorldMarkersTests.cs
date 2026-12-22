@@ -1,10 +1,10 @@
 using System.Numerics;
-using Straylight.Framework.Interface.UI.Hud;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Markers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Hud;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Markers;
+namespace Straylight.Framework.UI.Tests.Markers;
 
 /// <summary>
 /// Markers sit where their thing or point is seen, by their view's alignment, follow it, hide off the screen unless kept on its edge,

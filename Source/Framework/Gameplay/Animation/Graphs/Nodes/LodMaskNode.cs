@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// From its level of detail on, keeps only the joints of its mask and holds the rest at rest, so the nodes before it decode no

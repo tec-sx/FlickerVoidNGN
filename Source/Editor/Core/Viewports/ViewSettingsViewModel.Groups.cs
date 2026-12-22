@@ -1,7 +1,7 @@
 using System.Globalization;
 
 using Straylight.Editor.Core.Inspector;
-using M = Straylight.Framework.Presentation.Direction.Moods.MoodValues;
+using M = Straylight.Framework.Direction.Moods.MoodValues;
 
 namespace Straylight.Editor.Core.Viewports;
 

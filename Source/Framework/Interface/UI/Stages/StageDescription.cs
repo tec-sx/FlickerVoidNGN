@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Stages;
+namespace Straylight.Framework.UI.Stages;
 
 /// <summary>What a stage is made with: the layer its looks, lights and volumes stand on, and the mood it is lit by.</summary>
 public struct StageDescription

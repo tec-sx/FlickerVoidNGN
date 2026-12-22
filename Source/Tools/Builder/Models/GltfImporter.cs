@@ -6,10 +6,10 @@ using Straylight.Tools.Builder.Textures;
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 using GltfAnimation = SharpGLTF.Schema2.Animation;
-using SkinMethod = Straylight.Engine.Managers.Graphics.Meshes.SkinMethod;
+using SkinMethod = Straylight.Engine.Graphics.Meshes.SkinMethod;
 
 namespace Straylight.Tools.Builder.Models;
 

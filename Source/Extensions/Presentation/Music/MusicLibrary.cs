@@ -5,11 +5,11 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music;
+namespace Straylight.Extensions.Music;
 
 /// <summary>
 /// Every arrangement read so far, by path, through the Engine's Resource Manager; the sounds they name come from Audio's library as

@@ -1,10 +1,10 @@
 using System.Numerics;
 
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
-using EngineProjection = Straylight.Engine.Managers.Graphics.Cameras.CameraProjection;
+using EngineProjection = Straylight.Engine.Graphics.Cameras.CameraProjection;
 
 namespace Straylight.Editor.Core.Cameras;
 

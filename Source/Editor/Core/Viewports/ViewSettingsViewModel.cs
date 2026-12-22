@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Inspector;
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Direction.Moods;
 
 namespace Straylight.Editor.Core.Viewports;
 

@@ -1,7 +1,7 @@
+using Straylight.Framework.Direction.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>
 /// Direction's own targets, under <c>Track.</c>: a subject's place along an axis (in its parent's space), a camera's zoom, a rider's

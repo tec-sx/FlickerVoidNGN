@@ -5,9 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Direction.Moods;
 
 namespace Straylight.Editor.Core.Viewports;
 

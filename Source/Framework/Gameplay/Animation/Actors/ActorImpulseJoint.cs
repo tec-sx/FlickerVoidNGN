@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>One joint an impulse travels through: how much of it the joint takes and how late.</summary>
 public sealed class ActorImpulseJoint : IAnimationData

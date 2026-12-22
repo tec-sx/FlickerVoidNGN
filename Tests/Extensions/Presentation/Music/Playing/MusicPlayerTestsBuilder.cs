@@ -1,9 +1,9 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Tests.Playing;
+namespace Straylight.Extensions.Music.Tests.Playing;
 
 /// <summary>
 /// A playing game heard frame by frame (<see cref="MusicExtensionTestsBuilder"/>) whose music is written as arrangements at 480 beats

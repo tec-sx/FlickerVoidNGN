@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>What the state plays has played to its end, as a one-shot use or a sit down does: <c>{ "type": "stateDone" }</c>.</summary>
 public sealed class StateDoneCondition : AnimationCondition

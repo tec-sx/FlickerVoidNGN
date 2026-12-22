@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Scenes;
-using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Core.Setups.Live;

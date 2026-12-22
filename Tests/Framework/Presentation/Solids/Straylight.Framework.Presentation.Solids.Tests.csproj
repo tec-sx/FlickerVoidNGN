@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../../../Source/Framework/Presentation/Solids/Straylight.Framework.Presentation.Solids.csproj" />
-    <!-- Scene files and frames run through a game, the one place scenes, kinds, bodies and looks meet. -->
-    <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
-  </ItemGroup>
-  <!-- Builds the Engine's graphics content (shaders, masters, starter materials) into Content/Engine/Rendering beside the tests. -->
-  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
-</Project>

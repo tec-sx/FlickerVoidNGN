@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// An actor's animation as a save keeps it: what plays in each scope with its time and phase, and its logic's machines and smoothed

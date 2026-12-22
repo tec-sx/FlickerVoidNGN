@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;
 

@@ -1,11 +1,11 @@
 using System.Text;
 using Silk.NET.Vulkan;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
-using Straylight.Framework.Interface.UI.Drawing;
+using Straylight.Framework.UI.Drawing;
 
-namespace Straylight.Framework.Interface.UI.Tests.Drawing;
+namespace Straylight.Framework.UI.Tests.Drawing;
 
 /// <summary>
 /// Reads memory types as Noesis does, through the entry point the interface hands it, or straight from Vulkan, on a device without

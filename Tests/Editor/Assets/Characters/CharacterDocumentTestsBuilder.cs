@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Assets.Tests.Characters;
@@ -13,9 +13,9 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
 
     public CharacterDocumentTestsBuilder()
     {
-        string skeletons = Path.Combine(_folder, "Extensions", "Biped");
+        string skeletons = Path.Combine(_folder, "Kits", "Creatures", "Biped");
         Directory.CreateDirectory(skeletons);
-        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Extensions", "Biped");
+        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Kits", "Creatures", "Biped");
         foreach (string file in Directory.GetFiles(source, "*.slskeleton"))
         {
             File.Copy(file, Path.Combine(skeletons, Path.GetFileName(file)));
@@ -35,7 +35,7 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
         WithFile("Characters/Humanoid.slcharacter", """
             {
               "$format": 1,
-              "skeleton": "Extensions/Biped/Humanoid.slskeleton",
+              "skeleton": "Kits/Creatures/Biped/Humanoid.slskeleton",
               "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Body.glb" } },
               "skinning": { "method": "DualQuaternion", "maxWeights": 8 }
             }

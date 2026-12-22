@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics;
+namespace Straylight.Framework.Physics;
 
 /// <summary>
 /// What the physics kinds share while reading scenes: shapes written as <c>{ "box": [x, y, z] }</c> (half sizes),

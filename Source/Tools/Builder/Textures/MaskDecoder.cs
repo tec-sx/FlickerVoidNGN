@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 
 using StbImageSharp;
 

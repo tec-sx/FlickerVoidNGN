@@ -1,14 +1,14 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Navigation.Ground;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Navigation.Ground;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests.Ground;
+namespace Straylight.Framework.Navigation.Tests.Ground;
 
 /// <summary>A physics world with floors, boxes and ramps on demand, and a path finder over it, stepped together as a game would step them.</summary>
 public sealed class PathFinderTestsBuilder : IDisposable

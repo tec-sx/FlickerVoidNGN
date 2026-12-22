@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>
 /// One actor's simulation of one jiggle chain: for each joint the tip of its bone in the world, now and a step before, which

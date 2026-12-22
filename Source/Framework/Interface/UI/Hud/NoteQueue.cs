@@ -2,7 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.UI.Hud;
+namespace Straylight.Framework.UI.Hud;
 
 /// <summary>
 /// Short notes of what just happened (an item taken, a quest begun, a save written), the oldest first, each leaving after its time

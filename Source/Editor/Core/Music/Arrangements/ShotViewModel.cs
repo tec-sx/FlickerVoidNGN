@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Inspector;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Editor.Music.Files;
 
 namespace Straylight.Editor.Core.Music.Arrangements;

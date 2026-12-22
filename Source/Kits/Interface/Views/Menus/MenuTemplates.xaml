@@ -4,7 +4,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <DataTemplate x:Key="MenuPart">
     <ContentPresenter Content="{Binding Content}" />
   </DataTemplate>

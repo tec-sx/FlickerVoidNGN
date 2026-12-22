@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>What a timeline's lane holds.</summary>
 public enum TimelineLaneKind

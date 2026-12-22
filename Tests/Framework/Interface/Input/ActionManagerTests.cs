@@ -1,10 +1,10 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input.Tests;
+namespace Straylight.Framework.Input.Tests;
 
 public sealed class ActionManagerTests : IDisposable
 {

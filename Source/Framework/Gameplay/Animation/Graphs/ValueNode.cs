@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>A pose graph node whose output is one number, worked out every frame before the poses, inputs first.</summary>
 public abstract class ValueNode : GraphNode

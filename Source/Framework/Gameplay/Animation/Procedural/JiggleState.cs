@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>One actor's jiggle simulations, a chain's made the first time a jiggle node simulates it.</summary>
 internal sealed class JiggleState

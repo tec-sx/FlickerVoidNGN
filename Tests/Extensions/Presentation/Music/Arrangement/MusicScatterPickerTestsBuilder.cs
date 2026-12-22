@@ -1,7 +1,7 @@
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Music.Arrangement;
 
-namespace Straylight.Extensions.Presentation.Music.Tests.Arrangement;
+namespace Straylight.Extensions.Music.Tests.Arrangement;
 
 /// <summary>Builds a picker over a number of scatter sounds in an order, with a seeded random, and takes its picks.</summary>
 internal sealed class MusicScatterPickerTestsBuilder

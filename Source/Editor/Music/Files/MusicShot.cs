@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Editor.Core.Inspector;
 
 namespace Straylight.Editor.Music.Files;

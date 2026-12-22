@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>An animated track of a compressed clip: the clip joint it moves and which part of it.</summary>
 public readonly struct ClipTrack

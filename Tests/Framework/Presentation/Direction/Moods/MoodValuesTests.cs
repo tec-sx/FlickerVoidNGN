@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Reflection;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Engine.Graphics.Rendering.Lights;
+using Straylight.Framework.Direction.Moods;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Moods;
+namespace Straylight.Framework.Direction.Tests.Moods;
 
 public sealed class MoodValuesTests
 {

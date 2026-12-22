@@ -298,10 +298,10 @@ public sealed class ContentManager : IContentManager
         return Path.Combine(_source, inRoot);
     }
 
-    /// <summary>Whether a path under the content root is in the engine's or an extension's folder, which the game doesn't own.</summary>
+    /// <summary>Whether a path under the content root is in the engine's, an extension's or a kit's folder, which the game doesn't own.</summary>
     private static bool IsEngineFolder(string relative)
     {
-        string[] folders = new string[] { "Engine", "Extensions" };
+        string[] folders = new string[] { "Engine", "Extensions", "Kits" };
         for (int i = 0; i < folders.Length; i++)
         {
             string folder = folders[i];

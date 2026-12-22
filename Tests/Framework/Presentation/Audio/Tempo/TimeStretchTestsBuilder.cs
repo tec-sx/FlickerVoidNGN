@@ -1,7 +1,7 @@
-using Straylight.Engine.Managers.Sound;
-using Straylight.Framework.Presentation.Audio.Tests;
+using Straylight.Engine.Sound;
+using Straylight.Framework.Audio.Tests;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
+namespace Straylight.Framework.Audio.Tempo.Tests;
 
 /// <summary>Stretches sines through a Sound Manager without a device, and measures what comes out.</summary>
 internal sealed class TimeStretchTestsBuilder : IDisposable

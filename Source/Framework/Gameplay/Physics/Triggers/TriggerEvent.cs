@@ -1,7 +1,7 @@
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Physics.Triggers;
+namespace Straylight.Framework.Physics.Triggers;
 
 /// <summary>Something entered or left an area: the area, who, and the area's kind.</summary>
 public readonly struct TriggerEvent

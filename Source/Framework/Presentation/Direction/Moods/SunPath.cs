@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// The way the sun crosses a place's sky over the day: the place's latitude, which way north lies in the world (degrees turned

@@ -1,9 +1,9 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 
-namespace Straylight.Extensions.Interface.Debug.Tests;
+namespace Straylight.Extensions.Debug.Tests;
 
 public sealed class DebugInterfaceTests : IDisposable
 {

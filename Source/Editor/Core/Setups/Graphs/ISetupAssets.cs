@@ -1,4 +1,4 @@
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Core.Setups.Graphs;
 

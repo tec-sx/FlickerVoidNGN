@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// A moment of a timeline, sent as the lane's entity's animation event when it is passed, with the effects it applies then (the

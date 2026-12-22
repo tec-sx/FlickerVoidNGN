@@ -14,7 +14,7 @@ using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Setups;
 using Straylight.Editor.Core.Setups.Graphs;
 using Straylight.Editor.Core.Undo;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Setups;
 

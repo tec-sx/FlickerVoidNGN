@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Set on a part of a view whose controls stand for items, such as a page of settings rows: the data context of whichever control

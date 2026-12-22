@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Controls;
+using Straylight.Framework.UI.Stages;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Stages;
+namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>
 /// A game with an interface and no window, its screen 1280 by 720 showing the 1920 by 1080 layout at two thirds, and a stage of
@@ -33,7 +33,7 @@ public sealed class StageListTestsBuilder : IDisposable
 
     private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
         + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
-        + "xmlns:ui=\"clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI\"";
+        + "xmlns:ui=\"clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI\"";
 
     private bool _built;
 

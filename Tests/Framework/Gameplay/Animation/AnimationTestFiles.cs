@@ -1,9 +1,9 @@
 using System.Text;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Graphs;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests;
+namespace Straylight.Framework.Animation.Tests;
 
 /// <summary>Reads animation files from JSON text as a game reads them, with the built-in kinds and the tags given.</summary>
 internal static class AnimationTestFiles

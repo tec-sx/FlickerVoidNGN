@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>A note a tool shows on a setup's canvas, for whoever reads the setup; the game ignores it.</summary>
 public sealed class SetupComment : IAnimationData

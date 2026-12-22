@@ -1,0 +1,33 @@
+using System.Numerics;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Framework;
+
+namespace Straylight.Extensions.Character;
+
+/// <summary>Moves the feet's viewpoint and its direction to the picture shown last frame, before the frame's animation, while the trait views from it.</summary>
+public sealed class ViewpointSystem : GameSystem
+{
+    private readonly CharacterTrait _trait;
+    private readonly Game _game;
+
+    public ViewpointSystem(CharacterTrait trait, Game game)
+        : base("character viewpoint")
+    {
+        _trait = trait;
+        _game = game;
+        RunsWhilePaused = true;
+        RunsWhileEditing = true;
+    }
+
+    public override void Update(in FrameTime time)
+    {
+        if (!_trait.ViewFromPicture || _game.Direction is null || !_game.Direction.HasPicture)
+        {
+            return;
+        }
+
+        CameraSetup picture = _game.Direction.Picture;
+        _trait.Viewpoint = picture.Position;
+        _trait.ViewDirection = new Vector3(-picture.View.M13, -picture.View.M23, -picture.View.M33);
+    }
+}

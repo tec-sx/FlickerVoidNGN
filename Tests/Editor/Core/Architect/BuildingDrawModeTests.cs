@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Architect;
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Extensions.Presentation.Architect.Plans;
+using Straylight.Extensions.Architect.Plans;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 

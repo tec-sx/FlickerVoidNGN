@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
-using Straylight.Framework.Gameplay.Animation.Traits;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Animation.Traits;
 
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Animation;
 
 /// <summary>
 /// The kinds of pose graph node, machine condition and timeline clip animation files hold, by the name they give in <c>type</c>,

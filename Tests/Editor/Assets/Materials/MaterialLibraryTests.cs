@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 
 using Straylight.Editor.Assets.Materials;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Assets.Tests.Materials;
 

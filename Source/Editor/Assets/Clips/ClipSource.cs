@@ -1,7 +1,7 @@
 using System.Text.Json;
 
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Tools.Builder.Formats;
 using Straylight.Editor.Assets;
 using Straylight.Tools.Builder.Models;

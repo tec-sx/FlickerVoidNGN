@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>Where a timeline's bound entity comes from.</summary>
 public enum TimelineBindingSource

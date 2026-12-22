@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Navigation;
 
 /// <summary>What the last update did and what it cost: the ground's tiles and polygons, tiles built, ways found, movers moved, looks taken.</summary>
 public struct NavigationStatistics

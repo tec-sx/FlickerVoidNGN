@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>A part's mesh at one level of detail: a file made by hand, or the full mesh simplified by the builder.</summary>
 public sealed class ActorLodMesh : IAnimationData

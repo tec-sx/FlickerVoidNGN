@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>A twist joint of a <see cref="TwistNode"/>: the joint that turns, and the joint whose twist it takes a share of.</summary>
 public sealed class TwistJoint : IAnimationData

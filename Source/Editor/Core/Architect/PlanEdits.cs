@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 
-using Straylight.Extensions.Presentation.Architect.Making;
-using Straylight.Extensions.Presentation.Architect.Plans;
+using Straylight.Extensions.Architect.Making;
+using Straylight.Extensions.Architect.Plans;
 
 namespace Straylight.Editor.Core.Architect;
 

@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Tests.Characters;
 

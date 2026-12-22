@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Kits/World/Map/Straylight.Kits.Map.csproj" />
+  </ItemGroup>
+</Project>

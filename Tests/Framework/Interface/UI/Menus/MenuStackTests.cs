@@ -1,9 +1,9 @@
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Engine.Input;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>Menus open one over another: the top one is read, each holds its input context, and the game pauses while one holds a reason.</summary>
 public sealed class MenuStackTests

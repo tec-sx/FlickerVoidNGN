@@ -1,11 +1,11 @@
 using System.Numerics;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
-/// <summary>Builds prototype bodies from the body extensions' skeletons as they are copied beside the tests, and measures their poses.</summary>
+/// <summary>Builds prototype bodies from the Creatures kit's skeletons as they are copied beside the tests, and measures their poses.</summary>
 internal sealed class PrototypeTestsBuilder
 {
     private readonly CharacterPrototype _settings = new();

@@ -1,7 +1,7 @@
 using System.Text.Json;
 
 using Straylight.Editor.Assets.Clips;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Clips;

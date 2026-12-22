@@ -1,6 +1,6 @@
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// A sound as data, read from a <c>.slsound</c> file: its clips, one picked each play and never the same twice running, how loud

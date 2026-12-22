@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A drag moves the content with the pointer, the wheel scales it about the pointer, and both stay within their limits.</summary>
 public sealed class PanZoomTests : IDisposable

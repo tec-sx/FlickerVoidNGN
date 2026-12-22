@@ -1,7 +1,7 @@
-using Straylight.Engine.Managers.Sound;
-using Straylight.Framework.Presentation.Audio.Tests;
+using Straylight.Engine.Sound;
+using Straylight.Framework.Audio.Tests;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
+namespace Straylight.Framework.Audio.Tempo.Tests;
 
 /// <summary>Makes sources on a pattern over constant or rising clips, with fades of 10 frames, and reads them out.</summary>
 internal sealed class ClipPatternSourceTestsBuilder : IDisposable

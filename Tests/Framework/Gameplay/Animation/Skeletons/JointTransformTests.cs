@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+namespace Straylight.Framework.Animation.Tests.Skeletons;
 
 public class JointTransformTests
 {

@@ -6,9 +6,9 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Extensions.Character;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;
 

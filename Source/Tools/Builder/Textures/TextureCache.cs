@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 
 using StbImageSharp;
 

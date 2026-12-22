@@ -1,4 +1,4 @@
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Characters;
 

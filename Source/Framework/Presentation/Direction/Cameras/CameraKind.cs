@@ -1,13 +1,13 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Cameras in scene files: <c>"camera": { "projection": "perspective", "fieldOfView": 50, "near": 0.1, "far": 200, "lens":

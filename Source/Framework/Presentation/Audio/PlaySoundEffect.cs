@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// The effect "playSound": <c>{ "type": "playSound", "sound": "Sounds/Knock.slsound" }</c> plays on the target, following it, or on

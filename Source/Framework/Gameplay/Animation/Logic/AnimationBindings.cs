@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// The sources setups' bindings fill parameters from, by name (<c>Mover.Speed</c>): each module or game adds those of its own

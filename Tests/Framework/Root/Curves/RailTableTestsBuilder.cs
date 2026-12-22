@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Text;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Threads;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;

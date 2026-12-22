@@ -1,9 +1,9 @@
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Effects;
+namespace Straylight.Extensions.Music.Effects;
 
 /// <summary>
 /// The effect "playMusic": <c>{ "type": "playMusic", "music": "Music/Cellar.slmusic" }</c> plays an arrangement in place of its bus's

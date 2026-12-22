@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Assets.Materials;
 
@@ -76,7 +76,8 @@ public sealed class MaterialLibrary
 
     public static bool IsEngineFile(string path)
     {
-        return path.StartsWith(EngineFolder + "/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("Extensions/", StringComparison.OrdinalIgnoreCase);
+        return path.StartsWith(EngineFolder + "/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("Extensions/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("Kits/", StringComparison.OrdinalIgnoreCase);
     }
 
     public bool Exists(string path)

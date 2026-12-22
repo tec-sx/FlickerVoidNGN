@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Reads and sets a control's numbers by Noesis's own functions, for a control that changes every frame: <c>GetValue</c> and

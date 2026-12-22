@@ -1,7 +1,7 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Graphics.Rendering.Lights;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// Builds the frame's mood from layers over the Engine's defaults, lowest priority first, each its weight of the way, and the lens

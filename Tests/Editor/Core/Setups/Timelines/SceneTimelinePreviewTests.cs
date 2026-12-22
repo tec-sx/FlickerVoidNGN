@@ -1,5 +1,5 @@
 using Straylight.Editor.Core.Setups.Timelines;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 

@@ -1,6 +1,6 @@
 using Jolt = JoltPhysicsSharp;
 
-namespace Straylight.Framework.Gameplay.Physics.Layers;
+namespace Straylight.Framework.Physics.Layers;
 
 /// <summary>Lets a query see the layers of a <see cref="LayerMask"/>; one is kept and its bits set before each query.</summary>
 internal sealed class LayerMaskFilter : Jolt.ObjectLayerFilter

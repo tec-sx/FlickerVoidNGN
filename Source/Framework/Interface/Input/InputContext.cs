@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input;
+namespace Straylight.Framework.Input;
 
 /// <summary>A situation of the game, such as a menu or a conversation, and the actions read while it is the innermost one held.</summary>
 public sealed class InputContext

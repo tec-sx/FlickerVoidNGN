@@ -1,7 +1,7 @@
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Layers;
+namespace Straylight.Framework.UI.Tests.Layers;
 
 /// <summary>The layers under test in a game's interface, with views that fill the screen and take hits, or a block at the top left.</summary>
 public sealed class LayerStackTestsBuilder : IDisposable

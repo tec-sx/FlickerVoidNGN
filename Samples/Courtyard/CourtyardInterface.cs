@@ -1,11 +1,11 @@
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Hud;
-using Straylight.Framework.Interface.UI.Markers;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Hud;
+using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Stages;
+using Straylight.Framework.UI.Views;
 
 namespace Straylight.Samples.Courtyard;
 

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>How the actor's skins blend their joints and the most joints a vertex is moved by.</summary>
 public sealed class ActorSkinning : IAnimationData

@@ -4,7 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Followers in scene files: <c>"follow": { "target": "&lt;id&gt;", "offset": [0, 5, 10], "inTargetSpace": false, "settle": 0.4,

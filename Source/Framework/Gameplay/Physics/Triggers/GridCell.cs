@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Straylight.Framework.Gameplay.Physics.Triggers;
+namespace Straylight.Framework.Physics.Triggers;
 
 /// <summary>
 /// Cells of the ground grids that areas, near-by searches and walkable tiles are kept in: their numbers stop far short of the largest

@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Graphics.Views;
+namespace Straylight.Framework.Graphics.Views;
 
 /// <summary>
 /// The layers looks, lights and volumes stand on. Each layer in use is a render scene of its own, so a view draws one layer and no

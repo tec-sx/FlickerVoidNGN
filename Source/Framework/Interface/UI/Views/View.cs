@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Interface.UI.Views;
+namespace Straylight.Framework.UI.Views;
 
 /// <summary>
 /// A view loaded from its XAML, bound to its view model: the object its bindings read (never a bare <c>object</c>, which Noesis can't

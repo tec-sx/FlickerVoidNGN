@@ -19,7 +19,7 @@ using Straylight.Editor.Game;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
-using InputEvent = Straylight.Engine.Managers.Input.InputEvent;
+using InputEvent = Straylight.Engine.Input.InputEvent;
 
 namespace Straylight.Editor.Viewports;
 

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>A joint of a <see cref="SkeletonFile"/>: its name, its parent's, and its rest place in the parent.</summary>
 public sealed class SkeletonFileJoint

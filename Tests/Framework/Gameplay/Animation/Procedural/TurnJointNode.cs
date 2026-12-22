@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
+namespace Straylight.Framework.Animation.Tests.Procedural;
 
 /// <summary>A node that passes its pose on with one joint turned to a rotation in its parent, to pose a test's body.</summary>
 internal sealed class TurnJointNode : PoseNode

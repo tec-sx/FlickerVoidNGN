@@ -4,10 +4,10 @@ using System.Numerics;
 using Microsoft.Extensions.Logging;
 
 using Straylight.Engine;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Samples.InputBoard;

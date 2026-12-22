@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// A skinned model's rig, as the content build bakes it beside the model (<c>Name.slrig</c>): its joints, each after its parent,

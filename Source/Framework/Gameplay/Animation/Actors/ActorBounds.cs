@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>The joints the actor's bounds include and how far they reach past them, so a waving arm does not get it culled.</summary>
 public sealed class ActorBounds : IAnimationData

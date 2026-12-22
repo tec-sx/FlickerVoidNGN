@@ -1,8 +1,8 @@
 using System.Numerics;
+using Straylight.Framework.Direction.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Cameras;
+namespace Straylight.Framework.Direction.Tests.Cameras;
 
 public sealed class BoomTableTests : IDisposable
 {
@@ -54,7 +54,7 @@ public sealed class BoomTableTests : IDisposable
         _builder.Build();
         Quaternion east = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
         Entity camera = _builder.AddEntity(Vector3.Zero, east);
-        CameraDescription lens = CameraDescription.Of(Straylight.Engine.Managers.Graphics.Cameras.CameraProjection.Perspective(50, 0.1f, 100));
+        CameraDescription lens = CameraDescription.Of(Straylight.Engine.Graphics.Cameras.CameraProjection.Perspective(50, 0.1f, 100));
         _builder.Direction.Cameras.Add(camera, in lens);
         BoomDescription description = BoomDescription.Of();
         description.CameraRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);

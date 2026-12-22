@@ -6,11 +6,11 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Assets.Characters.Prototypes;
 using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Clips;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Characters;
 

@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// A picture part way from one to another: the place straight between, the turn the short way round, the lens's field, height and

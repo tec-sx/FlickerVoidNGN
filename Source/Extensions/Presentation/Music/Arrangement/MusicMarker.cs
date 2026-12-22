@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>
 /// A named point on an arrangement's bars that the music tells each time it passes it, so gameplay can act on the beat of a song;

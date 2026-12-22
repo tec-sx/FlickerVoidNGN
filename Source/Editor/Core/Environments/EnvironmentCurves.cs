@@ -7,13 +7,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Curves;
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Direction.Moods;
 
 namespace Straylight.Editor.Core.Environments;
 
 /// <summary>
 /// An environment file's curves as the Day dock edits them: a number curve or a colour curve for each world light value it draws,
-/// by the value's name, over a day of 24 hours. Read from and written as the Environment extension reads a <c>.slenv</c>.
+/// by the value's name, over a day of 24 hours. Read from and written as the Atmosphere extension reads a <c>.slenv</c>.
 /// </summary>
 public sealed class EnvironmentCurves
 {

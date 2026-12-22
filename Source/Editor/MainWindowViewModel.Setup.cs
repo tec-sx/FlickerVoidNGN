@@ -11,7 +11,7 @@ using Straylight.Editor.Core.Setups.Timelines;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
 using Straylight.Editor.Setups;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
 namespace Straylight.Editor;
 

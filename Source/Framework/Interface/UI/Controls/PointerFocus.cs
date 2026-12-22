@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Hands the keyboard focus to the control the pointer moves over, below an element that turns it on

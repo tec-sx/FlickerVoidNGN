@@ -1,6 +1,6 @@
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>A situation the mix changes for, named by a tag: while it holds, its ducks lower and dull buses, fading in and out over <see cref="Fade"/> seconds.</summary>
 public sealed class MixState

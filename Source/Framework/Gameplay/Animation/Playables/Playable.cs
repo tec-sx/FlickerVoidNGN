@@ -1,7 +1,7 @@
 using System;
-using Straylight.Framework.Gameplay.Animation.Poses;
+using Straylight.Framework.Animation.Poses;
 
-namespace Straylight.Framework.Gameplay.Animation.Playables;
+namespace Straylight.Framework.Animation.Playables;
 
 /// <summary>
 /// What game code plays into a pose graph's scope: a clip or a blend space. A playable is shared by everyone playing it; what one

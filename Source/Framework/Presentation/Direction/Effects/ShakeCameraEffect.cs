@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Effects;
+namespace Straylight.Framework.Direction.Effects;
 
 /// <summary>
 /// The effect "shakeCamera": <c>{ "type": "shakeCamera", "strength": 0.5, "seconds": 0.5 }</c> shakes the camera shown, or the one

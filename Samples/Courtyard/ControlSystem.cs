@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Numerics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
+using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;

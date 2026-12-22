@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Set on a part of a view that comes and goes over the rest, such as a question (<c>ui:FocusOnShow.IsEnabled="True"</c>): when it

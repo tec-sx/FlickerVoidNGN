@@ -1,7 +1,7 @@
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>
 /// Something the music did, on the bus it is heard on: a cue queued or started, a marker passed, a beat, a shot queued, started,

@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>What an additive node takes its Add pose as a difference from.</summary>
 public enum AdditiveReference

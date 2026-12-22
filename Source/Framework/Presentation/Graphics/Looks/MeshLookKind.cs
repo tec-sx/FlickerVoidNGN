@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics.Looks;
+namespace Straylight.Framework.Graphics.Looks;
 
 /// <summary>
 /// Looks in scene files: <c>"meshLook": { "mesh": "Models/Cart.glb", "materials": [ "Materials/Wood.slmat" ], "flags": [ "uncut" ],

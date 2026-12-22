@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 
 namespace Straylight.Samples.InputBoard;
 

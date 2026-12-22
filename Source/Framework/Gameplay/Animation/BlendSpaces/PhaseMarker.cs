@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>A phase marker found in a clip as a blend space is built: the plant, beat or event it stands for, and its time in the clip.</summary>
 public readonly struct PhaseMarker

@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// How a camera finishes the picture, read from a <c>.sllens</c> file: its bloom, dirt, vignette, flare, tonemapper, canvas, the

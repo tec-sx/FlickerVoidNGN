@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>What a procedural node compiled: the weights of its mask, null for every joint, and what its own kind compiled.</summary>
 internal sealed class ProceduralData

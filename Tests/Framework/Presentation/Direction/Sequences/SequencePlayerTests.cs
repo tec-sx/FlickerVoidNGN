@@ -1,12 +1,12 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Framework.Direction.Cameras;
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
-using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Tests.Sweeps;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Sequences;
+namespace Straylight.Framework.Direction.Tests.Sequences;
 
 public sealed class SequencePlayerTests : IDisposable
 {

@@ -4,7 +4,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:settings="clr-namespace:Straylight.Kits.Interface.Settings;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <!-- A row of a BindingLine, lit with a yellow bar while it has the focus and filled yellow while it waits for a key. -->
   <Style x:Key="BindingRow" TargetType="{x:Type Button}">
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />

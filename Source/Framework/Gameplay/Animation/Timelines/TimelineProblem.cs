@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// Something in a timeline that can't work as it stands, which compiling it tells without refusing it: the sentence, and the lane

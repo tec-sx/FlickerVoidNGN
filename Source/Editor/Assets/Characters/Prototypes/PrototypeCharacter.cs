@@ -8,9 +8,9 @@ using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Tools.Builder.Formats;
 
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Assets.Characters.Prototypes;
 
@@ -40,15 +40,15 @@ public static class PrototypeCharacter
     {
         if (kind == PrototypeKind.Quadruped)
         {
-            return "Extensions/Quadruped/Quadruped.slskeleton";
+            return "Kits/Creatures/Quadruped/Quadruped.slskeleton";
         }
 
         if (kind == PrototypeKind.Volant)
         {
-            return "Extensions/Volant/Volant.slskeleton";
+            return "Kits/Creatures/Volant/Volant.slskeleton";
         }
 
-        return "Extensions/Biped/Humanoid.slskeleton";
+        return "Kits/Creatures/Biped/Humanoid.slskeleton";
     }
 
     /// <summary>The extension's character a prototype of the kind extends, for its limbs, feet and look.</summary>
@@ -56,15 +56,15 @@ public static class PrototypeCharacter
     {
         if (kind == PrototypeKind.Quadruped)
         {
-            return "Extensions/Quadruped/Dog.slcharacter";
+            return "Kits/Creatures/Quadruped/Dog.slcharacter";
         }
 
         if (kind == PrototypeKind.Volant)
         {
-            return "Extensions/Volant/Bird.slcharacter";
+            return "Kits/Creatures/Volant/Bird.slcharacter";
         }
 
-        return "Extensions/Biped/Person.slcharacter";
+        return "Kits/Creatures/Biped/Person.slcharacter";
     }
 
     /// <summary>The folder a character's clips go in when its settings name none.</summary>

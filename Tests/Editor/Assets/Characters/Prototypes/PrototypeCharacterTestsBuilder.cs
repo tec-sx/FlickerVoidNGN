@@ -5,7 +5,7 @@ using Straylight.Editor.Assets.Characters.Prototypes;
 
 namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
-/// <summary>Builds a content folder holding the body extensions' skeletons where games find them, deleted when disposed.</summary>
+/// <summary>Builds a content folder holding the Creatures kit's skeletons where games find them, deleted when disposed.</summary>
 internal sealed class PrototypeCharacterTestsBuilder : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-prototype-" + Guid.NewGuid().ToString("N"));

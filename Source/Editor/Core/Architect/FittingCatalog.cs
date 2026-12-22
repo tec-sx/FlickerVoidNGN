@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.Json;
 
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Presentation.Architect.Plans;
+using Straylight.Extensions.Architect.Plans;
 
 namespace Straylight.Editor.Core.Architect;
 

@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
+namespace Straylight.Framework.Animation.Tests.Procedural;
 
 public sealed class LimbSolverTests
 {

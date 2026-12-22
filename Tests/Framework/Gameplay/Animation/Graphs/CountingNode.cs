@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Graphs;
+namespace Straylight.Framework.Animation.Tests.Graphs;
 
 /// <summary>A node without inputs that gives the rest pose and counts how often it is evaluated.</summary>
 internal sealed class CountingNode : PoseNode

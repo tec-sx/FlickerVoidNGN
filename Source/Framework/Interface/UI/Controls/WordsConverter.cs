@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Turns a <see cref="LocalizedText"/> a view binds into the chosen language, or, for a fixed label, the text declared in code under

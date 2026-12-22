@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Reflection.Emit;
-using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI.Tests.Views;
+namespace Straylight.Framework.UI.Tests.Views;
 
 /// <summary>
 /// The library under test in a game's interface, reading the test assembly's views, with a folder on disk to write the views'

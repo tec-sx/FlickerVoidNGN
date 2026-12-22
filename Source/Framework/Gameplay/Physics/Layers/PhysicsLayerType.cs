@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Physics.Layers;
+namespace Straylight.Framework.Physics.Layers;
 
 /// <summary>
 /// What a body is, for what collides with what. Static meets Moving, Character and Debris; Moving and Character meet Static,

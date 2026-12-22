@@ -1,28 +1,28 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Interface.UI.Drawing;
-using Straylight.Framework.Interface.UI.Hud;
-using Straylight.Framework.Interface.UI.Layers;
-using Straylight.Framework.Interface.UI.Markers;
-using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Interface.UI.Views;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Graphics;
+using Straylight.Framework.Input;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Controls;
+using Straylight.Framework.UI.Drawing;
+using Straylight.Framework.UI.Hud;
+using Straylight.Framework.UI.Layers;
+using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Stages;
+using Straylight.Framework.UI.Views;
 
-namespace Straylight.Framework.Interface.UI;
+namespace Straylight.Framework.UI;
 
 /// <summary>
 /// The interface's machinery, on NoesisGUI: views and their theme, the layers they are drawn in, laid out for <see cref="LayoutSize"/>

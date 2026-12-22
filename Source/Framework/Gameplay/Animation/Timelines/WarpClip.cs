@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>A warp window: bends a joint, or the actor's root where it names none, to reach a place by the clip's end.</summary>
 public sealed class WarpClip : TimelineClip

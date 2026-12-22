@@ -1,10 +1,10 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Volumes;
+namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
 /// The indoor volumes, unturned boxes around their entities. One at a time is the cutaway, the storey opened to the camera.

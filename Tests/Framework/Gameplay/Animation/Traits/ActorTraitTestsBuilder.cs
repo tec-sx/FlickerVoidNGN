@@ -1,11 +1,11 @@
 using System.Text.Json;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Tests.Frames;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Traits;
+namespace Straylight.Framework.Animation.Tests.Traits;
 
 /// <summary>
 /// Builds the animation with the sway trait and its node registered, as an extension registers them as it loads, over the small

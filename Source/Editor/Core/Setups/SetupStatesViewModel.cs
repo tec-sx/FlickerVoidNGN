@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Inspector;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Framework.Rules;
 

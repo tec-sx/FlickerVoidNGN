@@ -3,7 +3,7 @@ using BCnEncoder.Shared;
 using Straylight.Tools.Builder.Formats;
 using StbImageSharp;
 using EncoderPixelFormat = BCnEncoder.Encoder.PixelFormat;
-using PixelFormat = Straylight.Engine.Managers.Graphics.Textures.PixelFormat;
+using PixelFormat = Straylight.Engine.Graphics.Textures.PixelFormat;
 
 namespace Straylight.Tools.Builder.Textures;
 

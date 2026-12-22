@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>
 /// Fills a parameter from a source the game names (<c>Mover.Speed</c>), each frame, without code: the source's value is remapped,

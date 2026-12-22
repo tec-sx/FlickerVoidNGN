@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Riders of rails, a camera on a dolly track most often: each frame a rider goes toward the point of its rail nearest its target

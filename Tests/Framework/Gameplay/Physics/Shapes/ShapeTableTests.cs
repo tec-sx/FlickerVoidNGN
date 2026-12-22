@@ -1,10 +1,10 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests.Shapes;
+namespace Straylight.Framework.Physics.Tests.Shapes;
 
 public sealed class ShapeTableTests : IDisposable
 {

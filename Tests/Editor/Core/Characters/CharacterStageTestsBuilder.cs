@@ -5,9 +5,9 @@ using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Tests.Scenes;
 using Straylight.Editor.Core.Undo;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Lights;
+using Straylight.Framework.Graphics.Lights;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 

@@ -1,10 +1,10 @@
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Cues;
-using Straylight.Extensions.Presentation.Music.Playing;
-using Straylight.Framework.Presentation.Audio.Tempo;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Cues;
+using Straylight.Extensions.Music.Playing;
+using Straylight.Framework.Audio.Tempo;
 
-namespace Straylight.Extensions.Presentation.Music.Tests.Playing;
+namespace Straylight.Extensions.Music.Tests.Playing;
 
 public sealed class MusicSequencerTests
 {

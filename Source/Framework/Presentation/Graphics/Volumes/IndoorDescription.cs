@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Graphics.Volumes;
+namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>An indoor volume: an unturned box around its entity, the light inside it and how much of the world outside it mutes.</summary>
 public struct IndoorDescription

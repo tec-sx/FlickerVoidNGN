@@ -1,9 +1,9 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Volumes;
+namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
 /// Boxes that change how what is in them is drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/> and

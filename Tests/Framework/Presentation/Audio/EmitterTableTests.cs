@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Audio.Tests;
+namespace Straylight.Framework.Audio.Tests;
 
 public sealed class EmitterTableTests : IDisposable
 {

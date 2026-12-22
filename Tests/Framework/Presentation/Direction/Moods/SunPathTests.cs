@@ -1,7 +1,7 @@
 using System.Numerics;
-using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Direction.Moods;
 
-namespace Straylight.Framework.Presentation.Direction.Tests.Moods;
+namespace Straylight.Framework.Direction.Tests.Moods;
 
 public sealed class SunPathTests
 {

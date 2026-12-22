@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>What an actor's part is.</summary>
 public enum ActorPartKind

@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>A curve's value at a time, in seconds, and how it runs to the next key.</summary>
 public readonly struct CurveKey

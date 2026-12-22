@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>How a blend space keeps its clips in step.</summary>
 public enum BlendSpaceSync

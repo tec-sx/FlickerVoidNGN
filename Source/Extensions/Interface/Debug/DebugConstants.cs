@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>The push constants of Content/Debug.hlsl.</summary>
 [StructLayout(LayoutKind.Sequential)]

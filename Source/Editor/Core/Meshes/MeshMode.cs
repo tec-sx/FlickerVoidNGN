@@ -10,7 +10,7 @@ using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Solids;
+using Straylight.Framework.Graphics.Solids;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 

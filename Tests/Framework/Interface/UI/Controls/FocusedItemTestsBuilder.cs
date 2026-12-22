@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>A list of three named items, each a button, in a part that hands the item in focus to its view model, beside a button outside it.</summary>
 public sealed class FocusedItemTestsBuilder : IDisposable

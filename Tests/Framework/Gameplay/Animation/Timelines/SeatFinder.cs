@@ -1,10 +1,10 @@
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
+namespace Straylight.Framework.Animation.Tests.Timelines;
 
 /// <summary>
 /// A place finder for the tests, as an extension writes one: finds <see cref="Seat"/> on anything, at the height of its timeline's

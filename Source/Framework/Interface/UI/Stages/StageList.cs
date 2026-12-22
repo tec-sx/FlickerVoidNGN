@@ -1,20 +1,20 @@
 using System;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Debug;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Direction.Moods;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Interface.UI.Controls;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Direction.Moods;
-using Straylight.Framework.Presentation.Graphics;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Stages;
+namespace Straylight.Framework.UI.Stages;
 
 /// <summary>
 /// The interface's stages (<see cref="Stage"/>): made from scene files on layers of their own, shown by the stage views that hold

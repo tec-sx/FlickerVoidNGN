@@ -1,8 +1,8 @@
 using System;
 using System.ComponentModel;
-using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Input;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// What a menu's page, section or part shows: a view model the kit's view draws (a data template for its type), filled from the game

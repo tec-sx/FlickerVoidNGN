@@ -1,14 +1,14 @@
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Extensions.Presentation.Music.Playing;
-using Straylight.Extensions.Presentation.Music.Tests.Playing;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Playing;
+using Straylight.Extensions.Music.Tests.Playing;
 using Straylight.Framework;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Tests;
+namespace Straylight.Extensions.Music.Tests;
 
 public sealed class MusicExtensionTests : IDisposable
 {

@@ -1,16 +1,16 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Graphics.Tests;
 
 public sealed class RenderManagerTests : IDisposable
 {

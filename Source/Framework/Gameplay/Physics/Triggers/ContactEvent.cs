@@ -1,7 +1,7 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Physics.Triggers;
+namespace Straylight.Framework.Physics.Triggers;
 
 /// <summary>
 /// Two bodies began or stopped touching. A beginning carries the first point, the normal from A to B and the speed at which they

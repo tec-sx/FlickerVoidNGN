@@ -14,7 +14,7 @@ public static class KindExamples
 
     /// <summary>What the examples name: a person with a body's joints, a camera, a rail, a body that stands and a fitting.</summary>
     public const string Named = """
-        { "id": "00000000000000a1", "name": "Person", "animator": { "actor": "Extensions/Biped/Person.slcharacter" } },
+        { "id": "00000000000000a1", "name": "Person", "animator": { "actor": "Kits/Creatures/Biped/Person.slcharacter" } },
         { "id": "00000000000000a2", "name": "Camera", "camera": { } },
         { "id": "00000000000000a3", "name": "Rail", "rail": { "points": [[0, 0, 0], [10, 0, 0]] } },
         { "id": "00000000000000a4", "name": "Post", "rigidBody": { "shape": { "box": [0.1, 1, 0.1] } } },
@@ -44,8 +44,8 @@ public static class KindExamples
         new KindExample("mover", "{ \"speed\": 1.2, \"runSpeed\": 3, \"turnSpeed\": 200, \"groundOffset\": 0.9, \"rootMotion\": true }"),
         new KindExample("perceiver", "{ \"sightRange\": 12, \"sightAngle\": 100, \"hearingRange\": 17, \"eyeHeight\": 1.5, \"lineOfSight\": false, \"interval\": 0.3 }"),
         new KindExample("perceivable", "{ \"height\": 1.6, \"kind\": \"Perceivable.Person\" }"),
-        new KindExample("animator", "{ \"actor\": \"Extensions/Biped/Person.slcharacter\", \"plays\": { \"FullBody\": \"Clips/Sit.slclip\" }, \"parameters\": { \"Sitting\": 1 }, \"fade\": 0.3, \"speed\": 0.5, \"measureMotion\": false }"),
-        new KindExample("animator", "{ \"skeleton\": \"Extensions/Biped/Humanoid.slskeleton\", \"model\": \"Extensions/Biped/Person.glb\" }"),
+        new KindExample("animator", "{ \"actor\": \"Kits/Creatures/Biped/Person.slcharacter\", \"plays\": { \"FullBody\": \"Clips/Sit.slclip\" }, \"parameters\": { \"Sitting\": 1 }, \"fade\": 0.3, \"speed\": 0.5, \"measureMotion\": false }"),
+        new KindExample("animator", "{ \"skeleton\": \"Kits/Creatures/Biped/Humanoid.slskeleton\", \"model\": \"Kits/Creatures/Biped/Person.glb\" }"),
         new KindExample("socket", "{ \"joint\": \"hand_r\", \"carrier\": \"" + Person + "\", \"offset\": [0, 0.05, 0], \"rotation\": [0, 0.6, 0, 0.8] }"),
         new KindExample("reach", "{ \"point\": [0, 1, 0.05], \"span\": 0.2, \"face\": [0, 0, 1], \"twoSided\": true, \"stand\": [0, 0, 0.6], \"sweep\": { \"pivot\": [-0.45, 0, 0], \"radius\": 0.9, \"front\": false }, \"places\": { \"Handle\": { \"position\": [0.4, 1, 0.05], \"rotation\": [0, 0.6, 0, 0.8] } } }"),
 
@@ -53,8 +53,8 @@ public static class KindExamples
         new KindExample("solid", "{ \"box\": [2.2, 0.9, 0.95], \"material\": \"Engine/Rendering/Materials/Brass.slmat\", \"body\": \"dynamic\", \"mass\": 12, \"obstacle\": true }"),
         new KindExample("solid", "{ \"points\": [[0, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]], \"faces\": [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]], \"obstacle\": false }"),
         new KindExample("solid", "{ \"file\": \"Solids/Wedge.slsolid\", \"body\": \"none\" }"),
-        new KindExample("meshLook", "{ \"mesh\": \"Extensions/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"flags\": [ \"uncut\", \"greyed\" ], \"visible\": false, \"layer\": 3 }"),
-        new KindExample("instanceBatch", "{ \"mesh\": \"Extensions/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"minScale\": 0.8, \"maxScale\": 1.2, \"visible\": false, \"layer\": 3, \"copies\": [ [1, 2, 3, 90, 0.6, 2, 40], [4, 5, 6, 45, 1, 1, 200] ] }"),
+        new KindExample("meshLook", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"flags\": [ \"uncut\", \"greyed\" ], \"visible\": false, \"layer\": 3 }"),
+        new KindExample("instanceBatch", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"minScale\": 0.8, \"maxScale\": 1.2, \"visible\": false, \"layer\": 3, \"copies\": [ [1, 2, 3, 90, 0.6, 2, 40], [4, 5, 6, 45, 1, 1, 200] ] }"),
         new KindExample("pointLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"sourceRadius\": 0.07, \"castsShadows\": true, \"on\": false, \"layer\": 3 }"),
         new KindExample("spotLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"innerAngle\": 25, \"outerAngle\": 42, \"sourceRadius\": 0.07, \"castsShadows\": true, \"cookie\": \"Engine/Rendering/Reflections/Quarry.dds\", \"on\": false, \"layer\": 3 }"),
         new KindExample("fog", "{ \"density\": 0.15, \"color\": [1, 0.9, 0.8], \"edgeSoftness\": 0.4, \"heightFalloff\": 0.5, \"noise\": 0.6, \"noiseScale\": 3, \"windSpeed\": 0.7, \"layer\": 3 }", Volume),

@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Animation.Animators;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// Finds places on things for timelines, as an extension adds them: the timeline player asks its finders, newest first, before it

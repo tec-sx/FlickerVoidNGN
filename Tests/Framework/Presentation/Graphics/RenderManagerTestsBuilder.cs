@@ -1,19 +1,19 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Graphics.Tests;
 
 /// <summary>
 /// A game drawing off screen into a 64 by 64 main view, on whatever GPU there is (lavapipe in the cloud and on CI), with validation

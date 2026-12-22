@@ -1,5 +1,5 @@
 using System;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Framework.Entities;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Title;

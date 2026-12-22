@@ -4,13 +4,13 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Playables;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Playables;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>
 /// Plays the actors' timelines on the main thread at the start of each frame, before the actors take what they are asked:

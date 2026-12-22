@@ -1,9 +1,9 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// How far a rig's skin reaches from its joints: each joint's place in the bind pose and the farthest vertex it weighs, which

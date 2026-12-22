@@ -6,10 +6,10 @@ using Straylight.Editor.Core.Setups.Graphs;
 using Straylight.Editor.Core.Setups.Live;
 using Straylight.Editor.Core.Setups.Motions;
 using Straylight.Editor.Core.Setups.Timelines;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Editor.Core.Setups.Files;
 
 namespace Straylight.Editor.Core.Setups;

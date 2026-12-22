@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>An impulse travelling through an actor: which, the axis its joints tip about, how hard, and the seconds since it started.</summary>
 internal sealed class ActiveImpulse

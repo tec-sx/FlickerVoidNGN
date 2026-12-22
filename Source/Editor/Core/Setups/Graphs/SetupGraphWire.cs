@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Flows;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
 namespace Straylight.Editor.Core.Setups.Graphs;
 

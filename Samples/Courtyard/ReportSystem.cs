@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Straylight.Extensions.Presentation.Camera;
+using Straylight.Extensions.Camera;
 using Straylight.Framework;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;

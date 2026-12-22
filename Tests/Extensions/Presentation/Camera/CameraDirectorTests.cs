@@ -1,11 +1,11 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Extensions.Presentation.Camera.Tests;
+namespace Straylight.Extensions.Camera.Tests;
 
 public sealed class CameraDirectorTests : IDisposable
 {

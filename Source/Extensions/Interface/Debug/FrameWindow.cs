@@ -1,7 +1,7 @@
 using Straylight.Framework;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Extensions.Debug;
 
 /// <summary>The frame: frames a second, the frame's milliseconds, and the time of each row of the game's last whole frame in microseconds.</summary>
 public sealed class FrameWindow : TextWindow

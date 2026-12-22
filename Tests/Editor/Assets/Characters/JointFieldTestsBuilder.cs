@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 using Straylight.Editor.Assets.Characters;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 namespace Straylight.Editor.Tests.Assets.Characters;
 

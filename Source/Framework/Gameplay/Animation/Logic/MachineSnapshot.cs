@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>A machine's play as plain data, by names, which a save keeps and a load gives back.</summary>
 public sealed class MachineSnapshot

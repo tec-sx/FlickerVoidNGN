@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>How a compressed clip keeps one joint's rotation, translation or scale.</summary>
 public enum TrackKind : byte

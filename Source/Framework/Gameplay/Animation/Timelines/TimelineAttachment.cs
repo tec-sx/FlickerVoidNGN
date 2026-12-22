@@ -1,7 +1,7 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Animation.Timelines;
+namespace Straylight.Framework.Animation.Timelines;
 
 /// <summary>An entity a timeline hangs on an actor's joint this frame, placed once the actor is posed.</summary>
 internal readonly struct TimelineAttachment

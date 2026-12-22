@@ -1,6 +1,6 @@
-using Straylight.Framework.Presentation.Audio.Tempo;
+using Straylight.Framework.Audio.Tempo;
 
-namespace Straylight.Extensions.Presentation.Music.Playing;
+namespace Straylight.Extensions.Music.Playing;
 
 /// <summary>
 /// A voice the sequencer starts on a mixer frame: a clip of a layer on its pattern (it loops), or a fill of a layer or a shot,

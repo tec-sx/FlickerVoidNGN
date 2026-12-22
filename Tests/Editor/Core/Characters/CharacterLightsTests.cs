@@ -1,5 +1,5 @@
 using Straylight.Editor.Core.Characters;
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 using Straylight.Editor.Assets.Characters;
 
 namespace Straylight.Editor.Core.Tests.Characters;

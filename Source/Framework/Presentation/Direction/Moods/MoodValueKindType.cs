@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>What a mood value is, and so how it blends: numbers and colours straight, directions turned, choices swapped halfway.</summary>
 public enum MoodValueKindType : byte

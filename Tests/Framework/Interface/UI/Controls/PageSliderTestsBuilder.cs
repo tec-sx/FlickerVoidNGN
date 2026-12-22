@@ -1,6 +1,6 @@
-using Straylight.Framework.Interface.UI.Controls;
+using Straylight.Framework.UI.Controls;
 
-namespace Straylight.Framework.Interface.UI.Tests.Controls;
+namespace Straylight.Framework.UI.Tests.Controls;
 
 /// <summary>
 /// A page slider 800 by 400 at the top left over three pages (A, B and C, each a panel holding a button), sliding for 0.2 s unless

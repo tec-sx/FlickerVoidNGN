@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>A look found on a skeleton: the joints that turn with their shares, the eyes, and the limits in radians.</summary>
 public sealed class RigLook

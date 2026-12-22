@@ -5,7 +5,7 @@ using System.Globalization;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
 /// A row that shows and sets one of the Engine's variables: a switch for a true or false, a choice for an enum's names or for the

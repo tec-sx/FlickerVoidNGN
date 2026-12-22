@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 using Straylight.Editor.Core.Music;
 using Straylight.Editor.Music.Files;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Core.Tests.Music;
 

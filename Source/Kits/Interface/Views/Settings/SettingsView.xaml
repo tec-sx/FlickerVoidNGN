@@ -5,7 +5,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:settings="clr-namespace:Straylight.Kits.Interface.Settings;assembly=Straylight.Kits.Interface"
                     xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <!-- A row: the switch, the choice or the amount its setting is. The slider's maximum comes before its value, so a value past the
        default maximum isn't held back to it. -->
   <DataTemplate DataType="{x:Type settings:SettingLine}">

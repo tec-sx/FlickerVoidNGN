@@ -1,13 +1,13 @@
-using Straylight.Extensions.Presentation.Camera.Cues;
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Extensions.Camera.Cues;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework;
+using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Texts;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Camera;
 
 /// <summary>
 /// Which camera is live, as a Framework extension a game lists among its modules: the director's stack of cameras and its cuts,

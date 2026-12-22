@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using Straylight.Framework.Interface.UI.Hud;
+using Straylight.Framework.UI.Hud;
 using Straylight.Kits.Interface.Menus;
 
 namespace Straylight.Kits.Interface.Hud;

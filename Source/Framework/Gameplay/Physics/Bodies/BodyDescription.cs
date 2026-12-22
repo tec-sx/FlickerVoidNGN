@@ -1,7 +1,7 @@
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Physics.Bodies;
+namespace Straylight.Framework.Physics.Bodies;
 
 /// <summary>What a body is made with. A mass of 0 takes the shape's at the density of water.</summary>
 public struct BodyDescription

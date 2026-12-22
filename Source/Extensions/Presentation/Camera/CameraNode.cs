@@ -1,8 +1,8 @@
-using Straylight.Extensions.Presentation.Camera.Cues;
-using Straylight.Extensions.Presentation.Camera.Transitions;
+using Straylight.Extensions.Camera.Cues;
+using Straylight.Extensions.Camera.Transitions;
 using Straylight.Framework.Flow;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Camera;
 
 /// <summary>
 /// The flow nodes "switchCamera" and "fadeScreen", read as their effects are: each asks the director on entering and waits until

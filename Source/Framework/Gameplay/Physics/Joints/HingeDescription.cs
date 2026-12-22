@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Physics.Joints;
+namespace Straylight.Framework.Physics.Joints;
 
 /// <summary>
 /// A hinge: the point and the axis in the body's own space, and how far it turns either way from where it was made, in radians

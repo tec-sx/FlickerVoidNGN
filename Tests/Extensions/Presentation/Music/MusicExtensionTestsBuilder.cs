@@ -1,16 +1,16 @@
 using System.Numerics;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Presentation.Music.Arrangement;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Music.Arrangement;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Extensions.Presentation.Music.Tests;
+namespace Straylight.Extensions.Music.Tests;
 
 /// <summary>
 /// A playing game with sound and no device that lists the Music extension, heard by pulling the mixer as a device would: each

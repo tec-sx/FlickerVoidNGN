@@ -1,9 +1,9 @@
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Graphs;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Tests.Sweeps;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests;
+namespace Straylight.Framework.Animation.Tests;
 
 /// <summary>What every animation file holds to: a wrong value and a name nothing reads are problems of the file.</summary>
 public sealed class AnimationFileSweepTests

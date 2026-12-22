@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Logic;
+namespace Straylight.Framework.Animation.Logic;
 
 /// <summary>The actor holds the tag or one below it: <c>{ "type": "animationTag", "tag": "Status.Drunk" }</c>.</summary>
 public sealed class AnimationTagCondition : AnimationCondition

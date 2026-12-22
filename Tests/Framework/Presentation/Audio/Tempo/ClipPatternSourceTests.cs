@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
+namespace Straylight.Framework.Audio.Tempo.Tests;
 
 public sealed class ClipPatternSourceTests : IDisposable
 {

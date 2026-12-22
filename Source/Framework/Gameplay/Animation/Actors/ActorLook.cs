@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>How the actor looks and aims: the turning limits, each joint's share of the turn, the eyes and optional look poses.</summary>
 public sealed class ActorLook : IAnimationData

@@ -1,4 +1,4 @@
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>A sound of a layer on the bars: from a bar (counted from 1) for a number of bars, its file starting over each time it ends.</summary>
 public sealed class MusicClip

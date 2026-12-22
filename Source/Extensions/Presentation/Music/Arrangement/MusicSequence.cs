@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Extensions.Music.Playing;
 
-namespace Straylight.Extensions.Presentation.Music.Arrangement;
+namespace Straylight.Extensions.Music.Arrangement;
 
 /// <summary>What a sequencer decided in one call: voices to start and stop, and what the music did, kept until the player clears it.</summary>
 public sealed class MusicSequence

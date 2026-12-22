@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>Its pose Near nearer than its level of detail and its pose Far from that level on, so far actors run less of the graph.</summary>
 public sealed class SwitchByLodNode : PoseNode

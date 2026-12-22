@@ -1,4 +1,4 @@
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 
 namespace Straylight.Editor.Assets.BlendSpaces;
 

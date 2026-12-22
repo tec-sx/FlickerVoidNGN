@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Hud;
+namespace Straylight.Framework.UI.Hud;
 
 /// <summary>Where on the screen a HUD panel sits: a corner, the middle of a side, or the middle.</summary>
 public enum HudPlaceType : byte

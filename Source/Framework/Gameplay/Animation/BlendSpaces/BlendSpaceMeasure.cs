@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>What a blend space axis measures of an example's clip where the example gives no place on it.</summary>
 public enum BlendSpaceMeasure

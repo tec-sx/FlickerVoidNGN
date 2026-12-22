@@ -1,8 +1,8 @@
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 
 namespace Straylight.Engine;
 

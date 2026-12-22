@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Presentation.Direction.Cameras;
+namespace Straylight.Framework.Direction.Cameras;
 
 /// <summary>
 /// Entities following others, a camera most often: each frame a follower's place is its target's with an offset, reached with lag

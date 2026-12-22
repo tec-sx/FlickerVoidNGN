@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Graphics.Views;
+namespace Straylight.Framework.Graphics.Views;
 
 /// <summary>
 /// What a view is made with: the size of its picture, the layer it draws, whether it draws into a texture of its own and whether

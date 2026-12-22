@@ -6,7 +6,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:map="clr-namespace:Straylight.Samples.Courtyard.Interface.Pages;assembly=Straylight.Samples.Courtyard"
                     xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <!-- The plan under the markers: the picture of the layer shown, stretched over the ground it covers. -->
   <Style x:Key="MapPlan" TargetType="{x:Type ContentControl}">
     <Setter Property="Focusable" Value="False" />

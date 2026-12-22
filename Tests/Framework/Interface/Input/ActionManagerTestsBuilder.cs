@@ -1,11 +1,11 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Interface.Input.Tests;
+namespace Straylight.Framework.Input.Tests;
 
 /// <summary>
 /// A playing game with an interface, its devices fed by the test, run in frames of a fiftieth of a second; content is files in

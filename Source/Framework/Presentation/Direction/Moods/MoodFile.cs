@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// A mood, or a few values of one: read from a <c>.slmood</c> file (<c>{ "exposure": 1.2, "tint": [1, 0.9, 0.8], "tonemapper":

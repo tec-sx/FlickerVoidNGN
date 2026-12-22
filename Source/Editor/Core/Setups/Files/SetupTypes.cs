@@ -10,13 +10,13 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Editor.Core.Inspector;
-using Straylight.Framework.Gameplay.Animation;
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Framework.Gameplay.Animation.Timelines;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Setups.Files;

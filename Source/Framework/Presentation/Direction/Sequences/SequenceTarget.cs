@@ -1,7 +1,7 @@
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>
 /// A named value a track can drive, registered under a tag (<see cref="SequenceTargets"/>): each frame a track plays, its target is

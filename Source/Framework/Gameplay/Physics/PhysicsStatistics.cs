@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Physics;
+namespace Straylight.Framework.Physics;
 
 /// <summary>What the last <see cref="PhysicsManager.Step"/> did.</summary>
 public struct PhysicsStatistics

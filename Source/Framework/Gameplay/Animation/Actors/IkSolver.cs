@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>How a limb reaches its target.</summary>
 public enum IkSolver

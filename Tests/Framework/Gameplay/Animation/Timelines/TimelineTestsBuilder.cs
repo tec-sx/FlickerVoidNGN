@@ -1,16 +1,16 @@
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Tests.Skeletons;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
+namespace Straylight.Framework.Animation.Tests.Timelines;
 
 /// <summary>
 /// An Animation Manager playing two actors of the test body on a setup of FullBody under UpperBody with the timelines added:

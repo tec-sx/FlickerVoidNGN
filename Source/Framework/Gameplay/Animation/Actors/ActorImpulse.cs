@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation.Actors;
+namespace Straylight.Framework.Animation.Actors;
 
 /// <summary>A kick that travels through joints in turn, such as a hit or a flinch.</summary>
 public sealed class ActorImpulse : IAnimationData

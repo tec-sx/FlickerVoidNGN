@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Procedural;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Procedural;
 
-namespace Straylight.Framework.Gameplay.Animation.Traits;
+namespace Straylight.Framework.Animation.Traits;
 
 /// <summary>
 /// What an extension adds to every actor: its own blocks of the actor file (and maybe a kind of actor file of its own), what it finds on the body from them,

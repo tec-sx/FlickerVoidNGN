@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Playables;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Playables;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// What a node sees while an actor runs it: its inputs' values and poses, its output, its memory and compiled data, and the

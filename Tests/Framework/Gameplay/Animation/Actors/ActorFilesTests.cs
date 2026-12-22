@@ -1,6 +1,6 @@
-using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Animation.Actors;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Actors;
+namespace Straylight.Framework.Animation.Tests.Actors;
 
 public sealed class ActorFilesTests : IDisposable
 {

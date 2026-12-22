@@ -1,14 +1,14 @@
 using System.Numerics;
 using System.Text;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Joints;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Joints;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests;
+namespace Straylight.Framework.Physics.Tests;
 
 public sealed class PhysicsScenesTests
 {

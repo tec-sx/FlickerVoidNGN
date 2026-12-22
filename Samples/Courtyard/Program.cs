@@ -2,34 +2,34 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Gameplay.Character;
-using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Extensions.Interface.Debug;
-using Straylight.Extensions.Presentation.Camera;
-using Straylight.Extensions.Presentation.Environment;
-using Straylight.Extensions.Presentation.Music;
-using Straylight.Extensions.Presentation.Music.Playing;
+using Straylight.Engine.Sound;
+using Straylight.Extensions.Atmosphere;
+using Straylight.Extensions.Camera;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Extensions.Debug;
+using Straylight.Extensions.Music;
+using Straylight.Extensions.Music.Playing;
 using Straylight.Framework;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Audio;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Markers;
-using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Presentation.Audio;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Stages;
 
 namespace Straylight.Samples.Courtyard;
 
@@ -429,7 +429,7 @@ public static class Program
             Console.WriteLine("Camera: " + game.Names.GetName(director.Live) + " live, " + director.Count + " on the stack, " + director.Switches + " switches");
         }
 
-        DayLight? light = game.Modules.Get<EnvironmentExtension>().Light;
+        DayLight? light = game.Modules.Get<AtmosphereExtension>().Light;
         if (light is not null)
         {
             string hour = game.Clock.Hour.ToString("0.00", CultureInfo.InvariantCulture);
@@ -458,7 +458,7 @@ public static class Program
         Console.WriteLine(frames + " frames played; after the first 60: " + times.Describe());
         if (game.Graphics is not null)
         {
-            Straylight.Framework.Presentation.Graphics.GraphicsStatistics drawn = game.Graphics.Statistics;
+            Straylight.Framework.Graphics.GraphicsStatistics drawn = game.Graphics.Statistics;
             Console.WriteLine("Graphics: " + drawn.ToString());
         }
     }

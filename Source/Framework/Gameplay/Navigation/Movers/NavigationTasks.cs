@@ -4,7 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation.Movers;
+namespace Straylight.Framework.Navigation.Movers;
 
 /// <summary>What the navigation tasks share: the value key they read, and the point a value names.</summary>
 internal static class NavigationTasks

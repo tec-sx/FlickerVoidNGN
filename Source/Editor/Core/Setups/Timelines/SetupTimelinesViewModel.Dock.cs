@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
 namespace Straylight.Editor.Core.Setups.Timelines;
 

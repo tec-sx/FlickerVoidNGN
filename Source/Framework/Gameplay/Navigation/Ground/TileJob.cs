@@ -1,7 +1,7 @@
-using Straylight.Engine.Managers.Threads;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Engine.Threads;
+using Straylight.Framework.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Navigation.Ground;
+namespace Straylight.Framework.Navigation.Ground;
 
 /// <summary>
 /// Builds one tile off the main thread from the triangles gathered for it. A job is kept and used again, with its lists: it reads only

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Audio;
+namespace Straylight.Framework.Audio;
 
 /// <summary>
 /// Named states of the mix, switched on and off by tag. Each state's weight moves toward 1 while it holds and 0 while it does not,

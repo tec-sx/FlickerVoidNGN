@@ -5,7 +5,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:saves="clr-namespace:Straylight.Kits.Interface.Saves;assembly=Straylight.Kits.Interface"
-                    xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
   <!-- A fact at a card's foot: what it tells in small capitals (Header), then its value (Content). -->
   <Style x:Key="SaveFact" TargetType="{x:Type HeaderedContentControl}">
     <Setter Property="Focusable" Value="False" />

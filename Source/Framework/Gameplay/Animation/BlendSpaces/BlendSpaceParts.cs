@@ -1,7 +1,7 @@
 using System;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
+namespace Straylight.Framework.Animation.BlendSpaces;
 
 /// <summary>What <see cref="BlendSpaceBuilder"/> makes a <see cref="BlendSpace"/> of.</summary>
 internal sealed class BlendSpaceParts

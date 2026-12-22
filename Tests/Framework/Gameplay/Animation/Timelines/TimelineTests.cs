@@ -1,17 +1,17 @@
 using System.Numerics;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Playables;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Framework.Gameplay.Animation.Playables;
-using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
-using static Straylight.Framework.Gameplay.Animation.Tests.Timelines.TimelineTestsBuilder;
-using CompiledTimeline = Straylight.Framework.Gameplay.Animation.Timelines.Timeline;
+using static Straylight.Framework.Animation.Tests.Timelines.TimelineTestsBuilder;
+using CompiledTimeline = Straylight.Framework.Animation.Timelines.Timeline;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
+namespace Straylight.Framework.Animation.Tests.Timelines;
 
 public sealed class TimelineTests : IDisposable
 {

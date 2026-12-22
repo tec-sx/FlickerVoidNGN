@@ -1,12 +1,12 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Bodies;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Physics.Triggers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Physics.Tests.Triggers;
+namespace Straylight.Framework.Physics.Tests.Triggers;
 
 /// <summary>A physics world with a floor and areas of two kinds, keepers that walk as kinematic capsules and crates that fall.</summary>
 public sealed class TriggerTableTestsBuilder : IDisposable

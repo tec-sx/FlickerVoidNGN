@@ -1,12 +1,12 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Presentation.Direction;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Layers;
 
-namespace Straylight.Framework.Interface.Input.Tests;
+namespace Straylight.Framework.Input.Tests;
 
 public sealed class PointerTests : IDisposable
 {

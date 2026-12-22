@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Common;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Physics.Triggers;
+namespace Straylight.Framework.Physics.Triggers;
 
 /// <summary>
 /// Areas that notice what enters and leaves them. An area carries a tag saying what it is for (a camera cue, a music area, an

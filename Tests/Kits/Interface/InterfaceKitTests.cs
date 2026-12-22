@@ -1,9 +1,9 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Interface.Input;
-using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Engine.Input;
+using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Settings;

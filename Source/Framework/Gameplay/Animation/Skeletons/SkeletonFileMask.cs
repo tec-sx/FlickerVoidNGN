@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Straylight.Framework.Gameplay.Animation.Skeletons;
+namespace Straylight.Framework.Animation.Skeletons;
 
 /// <summary>
 /// A named mask of a <see cref="SkeletonFile"/>: <see cref="Branches"/> weigh a joint and everything under it, a branch deeper

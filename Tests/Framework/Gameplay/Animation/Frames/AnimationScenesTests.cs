@@ -1,12 +1,12 @@
 using System.Numerics;
 using System.Text;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
+namespace Straylight.Framework.Animation.Tests.Frames;
 
 /// <summary>Animators, sockets and reaches read from scenes and written back, the state tree tasks, the rules' effect, and saves.</summary>
 public sealed class AnimationScenesTests

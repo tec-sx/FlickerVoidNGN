@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 
-using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 using Straylight.Tools.Builder.Formats;
-using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
 using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Assets.Characters;

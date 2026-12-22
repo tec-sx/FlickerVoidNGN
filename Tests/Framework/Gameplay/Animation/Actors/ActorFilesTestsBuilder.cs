@@ -1,7 +1,7 @@
-using Straylight.Framework.Gameplay.Animation.Actors;
-using Straylight.Framework.Gameplay.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Tests.Frames;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Actors;
+namespace Straylight.Framework.Animation.Tests.Actors;
 
 /// <summary>Actor files over files held in memory by their path, as JSON written by hand, read through the Resource Manager.</summary>
 internal sealed class ActorFilesTestsBuilder : IDisposable

@@ -1,6 +1,6 @@
 {
   "$format": 1,
-  "extends": "Extensions/Volant/Bird.slcharacter",
+  "extends": "Kits/Creatures/Volant/Bird.slcharacter",
   "prototype": {
     "kind": "Volant",
     "gender": "Male",
@@ -14,7 +14,7 @@
     "skipped": [],
     "clips": "Animations/New Volant"
   },
-  "skeleton": "Extensions/Volant/Volant.slskeleton",
+  "skeleton": "Kits/Creatures/Volant/Volant.slskeleton",
   "parts": {
     "Body": {
       "kind": "skin",

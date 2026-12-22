@@ -4,8 +4,8 @@ using System.ComponentModel;
 using System.Globalization;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI;
-using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.UI;
+using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Inventory.Items;
 

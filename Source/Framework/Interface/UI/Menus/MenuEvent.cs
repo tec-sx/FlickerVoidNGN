@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Menus;
+namespace Straylight.Framework.UI.Menus;
 
 /// <summary>A menu opened or closed since the frame before.</summary>
 public readonly struct MenuEvent

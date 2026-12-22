@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Graphics.Rendering.Lights;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// The values of the Engine's lighting mood by the names files give them (the field's name, starting small: <c>sunColor</c>), each

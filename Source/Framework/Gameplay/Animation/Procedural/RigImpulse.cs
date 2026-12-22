@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Procedural;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>An impulse found on a skeleton: the joints it travels through, each one's share and delay in seconds.</summary>
 public sealed class RigImpulse

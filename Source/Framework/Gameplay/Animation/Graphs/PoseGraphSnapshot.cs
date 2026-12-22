@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs;
+namespace Straylight.Framework.Animation.Graphs;
 
 /// <summary>
 /// An actor's play of a pose graph at one moment: the nodes' memory and values, what they read, the parameters, tags, level of

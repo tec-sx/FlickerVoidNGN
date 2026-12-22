@@ -1,6 +1,6 @@
-using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.UI.Menus;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>A long list a page at a time, the pages going round, the page kept while the list still reaches it.</summary>
 public sealed class PagerTests

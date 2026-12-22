@@ -1,8 +1,8 @@
 using System;
 using System.Numerics.Tensors;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Sound;
 
-namespace Straylight.Framework.Presentation.Audio.Tempo;
+namespace Straylight.Framework.Audio.Tempo;
 
 /// <summary>
 /// Changes a clip's length without changing its pitch, by waveform similarity overlap-add: windows of the clip are laid out at the

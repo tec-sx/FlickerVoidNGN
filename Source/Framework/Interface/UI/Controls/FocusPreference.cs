@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Interface.UI.Controls;
+namespace Straylight.Framework.UI.Controls;
 
 /// <summary>
 /// Marks a control as the one to take the focus when its part of a view arrives, such as the item chosen before

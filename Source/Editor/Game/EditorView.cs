@@ -4,26 +4,26 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Presentation.Graphics.Looks;
-using Straylight.Framework.Presentation.Graphics.Views;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Graphics.Rendering.Lights;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Graphics.Looks;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Direction;
+using Straylight.Framework.Graphics;
 using Straylight.Framework.Scenes;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Viewports;
@@ -1350,7 +1350,7 @@ public sealed class EditorView : IDisposable
     {
         if (graphics.Meshes.Has(entity))
         {
-            Straylight.Engine.Managers.Graphics.Meshes.Mesh? mesh = graphics.Meshes.GetMesh(entity);
+            Straylight.Engine.Graphics.Meshes.Mesh? mesh = graphics.Meshes.GetMesh(entity);
             if (mesh is not null && mesh.Box.Min.X <= mesh.Box.Max.X)
             {
                 Matrix4x4 partToOwn = Game.Transforms.GetWorld(entity) * toOwn;
@@ -1381,7 +1381,7 @@ public sealed class EditorView : IDisposable
             return false;
         }
 
-        Straylight.Engine.Managers.Graphics.Meshes.Mesh? mesh = graphics.Meshes.GetMesh(entity);
+        Straylight.Engine.Graphics.Meshes.Mesh? mesh = graphics.Meshes.GetMesh(entity);
         if (mesh is null)
         {
             return false;

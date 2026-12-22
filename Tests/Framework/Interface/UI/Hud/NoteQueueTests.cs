@@ -1,8 +1,8 @@
 using System.ComponentModel;
-using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Hud;
 
-namespace Straylight.Framework.Interface.UI.Tests.Hud;
+namespace Straylight.Framework.UI.Tests.Hud;
 
 /// <summary>Notes show the oldest first in slots filled in place, each leaving after its time of the HUD showing, in the chosen language.</summary>
 public sealed class NoteQueueTests

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Playables;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Playables;
 
-namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
+namespace Straylight.Framework.Animation.Graphs.Nodes;
 
 /// <summary>
 /// A clip played from its start at a rate, which may be wired, looping as the clip does unless told otherwise; its time moves on

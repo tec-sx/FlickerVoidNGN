@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Gameplay.Animation.Animators;
+namespace Straylight.Framework.Animation.Animators;
 
 /// <summary>
 /// What a scope played when the game was saved: the clip, take or blend space, the time and phase of its play, and whether a

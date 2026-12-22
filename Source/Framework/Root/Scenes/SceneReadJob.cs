@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Framework.Scenes;
 

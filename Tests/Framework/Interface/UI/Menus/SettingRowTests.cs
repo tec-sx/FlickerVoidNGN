@@ -1,8 +1,8 @@
 using Straylight.Engine.Services.Configuration;
-using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
+using Straylight.Framework.UI.Menus;
 
-namespace Straylight.Framework.Interface.UI.Tests.Menus;
+namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>A settings row shows and sets one of the Engine's variables: a switch, a choice or an amount, put back by Reset.</summary>
 public sealed class SettingRowTests

@@ -1,7 +1,7 @@
 using System;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Direction.Sequences;
+namespace Straylight.Framework.Direction.Sequences;
 
 /// <summary>The values tracks can drive, by the tag a track names; looked up once when a play starts. Pattern: Registry.</summary>
 public sealed class SequenceTargets

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Playables;
+namespace Straylight.Framework.Animation.Playables;
 
 /// <summary>Opens the warp windows of a clip that its time is inside, played at a rate.</summary>
 internal static class ClipWarps

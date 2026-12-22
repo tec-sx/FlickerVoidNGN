@@ -1,8 +1,8 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+namespace Straylight.Framework.Animation.Tests.Skeletons;
 
 /// <summary>
 /// Builds rigs as the content build bakes them: joints in their parents' space, each bound where it rests unless told

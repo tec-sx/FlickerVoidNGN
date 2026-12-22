@@ -1,12 +1,12 @@
 using System;
 using System.Numerics;
 using System.Numerics.Tensors;
-using Straylight.Engine.Managers.Graphics.Rendering.Lens;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-using Straylight.Engine.Managers.Graphics.Rendering.Post;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Graphics.Rendering.Lens;
+using Straylight.Engine.Graphics.Rendering.Lights;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Textures;
 
-namespace Straylight.Framework.Presentation.Direction.Moods;
+namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// A whole mood as a row of numbers in <see cref="MoodValues"/>' layout, with its five choices beside: what the mood director blends

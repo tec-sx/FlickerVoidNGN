@@ -1,4 +1,4 @@
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Graphics;
 
 /// <summary>What the last frame drew and what writing it cost; each view's renderer keeps its own counts of the GPU's work.</summary>
 public struct GraphicsStatistics

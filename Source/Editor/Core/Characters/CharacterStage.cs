@@ -8,12 +8,12 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
-using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Graphics;
 
 namespace Straylight.Editor.Core.Characters;
 
@@ -64,7 +64,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     private float _speed;
     private bool _comparing;
     private bool _leftCompressed;
-    private MeshPreview _preview = new MeshPreview(-1, Framework.Gameplay.Animation.Actors.SkinMethodType.DualQuaternion);
+    private MeshPreview _preview = new MeshPreview(-1, Framework.Animation.Actors.SkinMethodType.DualQuaternion);
 
     public CharacterStage(EditorScene scene, EditorCamera camera, string path, UndoHistory history, Func<bool> save)
     {

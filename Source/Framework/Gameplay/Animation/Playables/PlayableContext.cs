@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Poses;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Playables;
+namespace Straylight.Framework.Animation.Playables;
 
 /// <summary>What a playable sees while an actor's scope steps or samples it: the body, a scratch pose, the parameters, the events and the root motion.</summary>
 public readonly struct PlayableContext

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace Straylight.Framework.Gameplay.Animation.Clips;
+namespace Straylight.Framework.Animation.Clips;
 
 /// <summary>
 /// A clip as the builder reads it, before compression: every joint of its rig in its parent's space at every frame, evenly
