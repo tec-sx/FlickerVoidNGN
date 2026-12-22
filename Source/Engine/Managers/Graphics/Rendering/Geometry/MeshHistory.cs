@@ -7,9 +7,9 @@ using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 namespace Straylight.Engine.Managers.Graphics.Rendering.Geometry;
 
 /// <summary>
-/// Where each mesh stood, the level of detail it drew at and where its pose's joints lay in the frame before, so its motion and its
-/// level's margin carry over; a mesh not drawn in a frame is forgotten. What is kept lies at the mesh's row, as rows seldom move from
-/// a frame to the next; one that moved is found by the id it carries.
+/// Where each mesh stood and where its pose's joints lay in the frame before, which its motion is told from; a mesh not drawn in a
+/// frame is forgotten. What is kept lies at the mesh's row, as rows seldom move from a frame to the next; one that moved is found by
+/// the id it carries.
 /// </summary>
 internal sealed class MeshHistory
 {
@@ -28,29 +28,26 @@ internal sealed class MeshHistory
         _mapped = false;
     }
 
-    /// <summary>Where the mesh stood and the level it drew at the frame before; false for a mesh that was not drawn then.</summary>
-    public bool TryGetBefore(int row, int id, out Matrix4x4 world, out int level)
+    /// <summary>Where the mesh stood the frame before; false for a mesh that was not drawn then.</summary>
+    public bool TryGetBefore(int row, int id, out Matrix4x4 world)
     {
         int before = Find(row, id);
         if (before < 0)
         {
             world = Matrix4x4.Identity;
-            level = -1;
             return false;
         }
 
         world = _before.World[before];
-        level = _before.Level[before];
         return true;
     }
 
-    /// <summary>Keeps where the mesh stands and the level it draws at this frame, for the next.</summary>
-    public void Keep(int row, int id, in Matrix4x4 world, int level)
+    /// <summary>Keeps where the mesh stands this frame, for the next.</summary>
+    public void Keep(int row, int id, in Matrix4x4 world)
     {
         _now.Kept[row] = true;
         _now.Ids[row] = id;
         _now.World[row] = world;
-        _now.Level[row] = (sbyte)level;
         _now.PoseFrame[row] = -1;
     }
 
@@ -124,7 +121,6 @@ internal sealed class MeshHistory
         public bool[] Kept = Array.Empty<bool>();
         public int[] Ids = Array.Empty<int>();
         public Matrix4x4[] World = Array.Empty<Matrix4x4>();
-        public sbyte[] Level = Array.Empty<sbyte>();
         public int[] PoseFrame = Array.Empty<int>();
         public uint[] Joints = Array.Empty<uint>();
         public uint[] Scales = Array.Empty<uint>();
@@ -139,7 +135,6 @@ internal sealed class MeshHistory
                 Kept = new bool[capacity];
                 Ids = new int[capacity];
                 World = new Matrix4x4[capacity];
-                Level = new sbyte[capacity];
                 PoseFrame = new int[capacity];
                 Joints = new uint[capacity];
                 Scales = new uint[capacity];

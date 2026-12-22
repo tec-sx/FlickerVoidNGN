@@ -38,14 +38,9 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// </summary>
 public sealed class Renderer : IDisposable
 {
-    private const double MaxTimeStep = 0.1;
-
     private static readonly Vector4 Background = new Vector4(0, 0, 0, 1);
 
     // What a row is drawn for this frame, in RenderContext.RowUse.
-    private const byte InView = 1;
-    private const byte InShadow = 2;
-    private const byte InRays = 4;
 
     // Recent frames whose GPU timers wait to be read, a few more than frames are ever in flight.
     private const int TimedFrames = 8;
@@ -116,8 +111,6 @@ public sealed class Renderer : IDisposable
     private readonly ColorTarget[] _clear = new ColorTarget[1];
     private uint _cuts;
     private bool _drawn;
-    private long _lastTimestamp;
-    private double _time;
     private readonly LogCategory _log;
 
     // The last camera and mood that were whole, which a frame given odd ones is drawn with.
@@ -609,7 +602,7 @@ public sealed class Renderer : IDisposable
         _drew = true;
         _drewAfter = sent;
 #endif
-        context.Time = Advance();
+        context.Time = (float)scene.Time;
         context.FrameSlot = _frameData.Advance();
         context.Runs.Begin();
         Lap(RenderSteps.Setup);
@@ -633,7 +626,8 @@ public sealed class Renderer : IDisposable
         }
 
         Lap(RenderSteps.Probes);
-        CullCasters(context);
+        PickLevels(context);
+        _shadows.Plan(context);
         CullTraced(context);
         Lap(RenderSteps.Culling);
         _skinning.Prepare(context);
@@ -1006,7 +1000,7 @@ public sealed class Renderer : IDisposable
         context.VisibleCount = visibleCount;
         for (int index = 0; index < visibleCount; index++)
         {
-            use[visible[index]] = InView;
+            use[visible[index]] = RenderContext.InView;
         }
 
         // The rows' balls take any number the level above writes. Four passes over the arrays tell whether all are finite, as
@@ -1041,30 +1035,35 @@ public sealed class Renderer : IDisposable
         context.Statistics.Visible = visibleCount;
     }
 
-    /// <summary>Finds the rows in each shadow view, one run of the caster rows a view, and marks them drawn into shadows.</summary>
-    private static void CullCasters(RenderContext context)
+    /// <summary>
+    /// Picks each row's level of detail, its own or by its size on screen within the margin of the level it had before. Every row's,
+    /// as a caster out of the view that comes near draws its shadow again.
+    /// </summary>
+    private void PickLevels(RenderContext context)
     {
         MeshInstances meshes = context.Scene.Meshes;
-        int count = meshes.Count;
-        ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
-        ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
-        ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
-        ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
-        byte[] use = context.RowUse;
-        for (int view = 0; view < context.ShadowViewCount; view++)
+        CameraView view = context.View;
+        sbyte[] picked = context.RowLevel;
+        for (int row = 0; row < meshes.Count; row++)
         {
-            ref ShadowView shadow = ref context.GetShadowView(view);
-            Span<int> room = context.GetCasterRoom(count);
-            Frustum frustum = new Frustum(shadow.ViewProjection);
-            int found = frustum.CullSpheres(x, y, z, radius, room);
-            shadow.FirstCaster = context.CasterRowCount;
-            shadow.CasterCount = found;
-            context.CasterRowCount += found;
-            for (int index = 0; index < found; index++)
+            int levels = _meshes.GetLevelCount(meshes.Mesh[row]);
+            int level = meshes.Level[row];
+            if (levels <= 1)
             {
-                int row = room[index];
-                use[row] = (byte)(use[row] | InShadow);
+                level = levels - 1;
             }
+            else if (level >= 0)
+            {
+                level = Math.Min(level, levels - 1);
+            }
+            else
+            {
+                Vector3 center = new Vector3(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row]);
+                float size = LevelOfDetail.SizeOnScreen(center, meshes.BoundsRadius[row], view);
+                level = LevelOfDetail.Pick(size, picked[row], levels);
+            }
+
+            picked[row] = (sbyte)level;
         }
     }
 
@@ -1099,7 +1098,7 @@ public sealed class Renderer : IDisposable
                 int row = room[index];
                 if ((flags[row] & MeshFlags.OutlineOnly) == 0)
                 {
-                    use[row] = (byte)(use[row] | InRays);
+                    use[row] = (byte)(use[row] | RenderContext.InRays);
                 }
             }
         }
@@ -1110,7 +1109,7 @@ public sealed class Renderer : IDisposable
             {
                 if ((flags[row] & MeshFlags.OutlineOnly) == 0)
                 {
-                    use[row] = (byte)(use[row] | InRays);
+                    use[row] = (byte)(use[row] | RenderContext.InRays);
                 }
             }
 
@@ -1128,7 +1127,7 @@ public sealed class Renderer : IDisposable
                 float distance = Vector3.DistanceSquared(center, nearest);
                 if (distance <= radius[row] * radius[row] && (flags[row] & MeshFlags.OutlineOnly) == 0)
                 {
-                    use[row] = (byte)(use[row] | InRays);
+                    use[row] = (byte)(use[row] | RenderContext.InRays);
                 }
             }
         }
@@ -1145,16 +1144,15 @@ public sealed class Renderer : IDisposable
                 float touch = radius[row] + reach.Radius;
                 if ((dx * dx) + (dy * dy) + (dz * dz) <= touch * touch && (flags[row] & MeshFlags.OutlineOnly) == 0)
                 {
-                    use[row] = (byte)(use[row] | InRays);
+                    use[row] = (byte)(use[row] | RenderContext.InRays);
                 }
             }
         }
     }
 
     /// <summary>
-    /// Lists the parts of every row the camera or a shadow sees, in row order: picks each row's level of detail (its own, or by its
-    /// size on screen within the margin of the level it drew at before), notes where it stood the frame before, poses the skinned
-    /// parts of a row that names a pose (or gathers them into the frame's instanced skins), and places each part's box in the world.
+    /// Lists the parts of every row the camera, a shadow or rays see, in row order, at its level of detail: notes where it stood the
+    /// frame before, poses the skinned parts of a row that names a pose (or gathers them into the frame's instanced skins), and places each part's box in the world.
     /// </summary>
     private void GatherDraws(RenderContext context)
     {
@@ -1170,6 +1168,7 @@ public sealed class Renderer : IDisposable
         bool oddBalls = context.OddBalls;
         _history.Begin(count);
         int[] poses = meshes.Pose;
+        sbyte[] levels = context.RowLevel;
         for (int row = 0; row < count; row++)
         {
             firstDraw[row] = draws.Count;
@@ -1185,8 +1184,8 @@ public sealed class Renderer : IDisposable
             }
 
             MeshHandle mesh = meshes.Mesh[row];
-            int levels = _meshes.GetLevelCount(mesh);
-            if (levels == 0)
+            int level = levels[row];
+            if (level < 0)
             {
                 continue;
             }
@@ -1216,28 +1215,15 @@ public sealed class Renderer : IDisposable
 
             int id = meshes.Id[row];
             Matrix4x4 before;
-            int levelBefore;
-            bool known = _history.TryGetBefore(row, id, out before, out levelBefore);
+            bool known = _history.TryGetBefore(row, id, out before);
             if (!known || resets)
             {
                 before = world;
             }
 
             previousWorlds[row] = before;
-            int level = meshes.Level[row];
-            if (level >= 0)
-            {
-                level = Math.Min(level, levels - 1);
-            }
-            else
-            {
-                Vector3 center = new Vector3(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row]);
-                float size = LevelOfDetail.SizeOnScreen(center, meshes.BoundsRadius[row], view);
-                level = LevelOfDetail.Pick(size, levelBefore, levels);
-            }
-
-            _history.Keep(row, id, world, level);
-            bool inView = (use[row] & InView) != 0;
+            _history.Keep(row, id, world);
+            bool inView = (use[row] & RenderContext.InView) != 0;
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ReadOnlySpan<Bounds> boxes = _meshes.GetPartBoxes(mesh);
             ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
@@ -1301,19 +1287,5 @@ public sealed class Renderer : IDisposable
 
             drawCount[row] = draws.Count - firstDraw[row];
         }
-    }
-
-    /// <summary>Moves the renderer's time on by the time since the last frame, at most <see cref="MaxTimeStep"/>, so a stall doesn't jump it.</summary>
-    private float Advance()
-    {
-        long now = Stopwatch.GetTimestamp();
-        if (_lastTimestamp != 0)
-        {
-            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastTimestamp, now);
-            _time += Math.Min(elapsed.TotalSeconds, MaxTimeStep);
-        }
-
-        _lastTimestamp = now;
-        return (float)_time;
     }
 }

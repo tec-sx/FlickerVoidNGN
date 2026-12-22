@@ -48,6 +48,7 @@ public sealed class RenderManager : IDisposable
     private readonly RenderScene _empty = new RenderScene();
     private readonly bool[] _drawn = new bool[RenderLayers.Count];
     private RenderView[] _viewArray = Array.Empty<RenderView>();
+    private double _time;
     private int _stamp;
     private bool _disposed;
 
@@ -248,12 +249,13 @@ public sealed class RenderManager : IDisposable
 
     /// <summary>
     /// Writes the frame (<see cref="Update"/>), then draws every enabled view, the created ones first and the main view last, and
-    /// tells each animated look's animator whether a view saw it. Nothing is drawn while the window is minimized. A view that throws
+    /// tells each animated look's animator whether a view saw it. The seconds given move the weather on: wind, rain and drifting fog. Nothing is drawn while the window is minimized. A view that throws
     /// ends the frame with what was drawn, so the next frame draws again.
     /// </summary>
-    public void Render()
+    public void Render(float seconds)
     {
         Update();
+        _time += seconds;
         long start = TimeManager.GetTimestamp();
         Array.Clear(_drawn);
         Statistics.Views = 0;
@@ -381,6 +383,7 @@ public sealed class RenderManager : IDisposable
         }
 
         scene.Cuts = view.Cuts;
+        scene.Time = _time;
         view.Renderer.Render(commands, scene, target, in view.Camera);
         _drawn[view.Layer] = true;
         Statistics.Views++;

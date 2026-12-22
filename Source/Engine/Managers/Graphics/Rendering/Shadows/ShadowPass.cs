@@ -18,9 +18,10 @@ namespace Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 /// <summary>
 /// Draws the depth of the casters in each shadow view into its tile of the shadow atlas, leaving the atlas ready to sample; parts in
 /// a cutout material leave out their holes. A tile keeps what it drew while its view and the casters in it stay the same: still
-/// casters are drawn into a second atlas only when they change, and copied into the sampled one under the posed casters, which are
-/// drawn anew each frame they are in the tile. A view that only slid sideways by whole texels, as the sun's does when it follows
-/// the camera, scrolls its tile: what was drawn moves with it and only the newly shown strips are drawn.
+/// casters are drawn into a second atlas only when one of them changes (<see cref="CasterChanges"/>), and copied into the sampled one
+/// under the moving ones, which are drawn anew each frame they are in the tile. A view that only slid sideways by whole texels, as
+/// the sun's does when it follows the camera, scrolls its tile: what was drawn moves with it and only the newly shown strips are
+/// drawn.
 /// </summary>
 internal sealed class ShadowPass : IDisposable
 {
@@ -37,13 +38,17 @@ internal sealed class ShadowPass : IDisposable
     private readonly GpuTexture _scratch;
     private readonly ColorTarget[] _noColors = Array.Empty<ColorTarget>();
 
-    // What each tile holds, by the slot of its top left cell (a tile handed out anew says so, as its cells may have held others): whether it was drawn, the hash of the still casters it drew and the view it drew them from,
-    // and whether posed casters were drawn over it this frame and the one before.
-    private readonly bool[] _keptTile = new bool[TileSlots];
-    private readonly int[] _keptCasters = new int[TileSlots];
+    private readonly CasterChanges _changes = new CasterChanges();
+
+    // What each tile holds, by the slot of its top left cell (a tile handed out anew says so, as its cells may have held others): the
+    // plan it was last in, as one missed since has missed changes too, the view it was drawn from, and whether moving casters
+    // were drawn over it this frame and the one before.
+    private readonly int[] _keptPlan = new int[TileSlots];
     private readonly Matrix4x4[] _keptView = new Matrix4x4[TileSlots];
-    private bool[] _posed = new bool[TileSlots];
-    private bool[] _wasPosed = new bool[TileSlots];
+    private bool[] _moving = new bool[TileSlots];
+    private bool[] _wasMoving = new bool[TileSlots];
+    private int _plan = 1;
+    private bool _planDrawn;
     private int[] _cutouts = new int[16];
     private int _cutoutCount;
     private TileWork[] _work = new TileWork[16];
@@ -79,15 +84,12 @@ internal sealed class ShadowPass : IDisposable
         }
 
         CommandList commands = context.Commands;
-        PlanTiles(context);
         Scroll(commands);
         DrawStill(context);
         CopyStill(commands);
-        DrawPosed(context);
+        DrawMoving(context);
         commands.Barrier(_atlas, ResourceState.ShaderRead);
-        bool[] swapped = _wasPosed;
-        _wasPosed = _posed;
-        _posed = swapped;
+        _planDrawn = true;
     }
 
     public void Dispose()
@@ -118,63 +120,70 @@ internal sealed class ShadowPass : IDisposable
     }
 
     /// <summary>
-    /// Which tiles draw their still casters again, which scroll, which are copied and which have posed casters, by what is in each
-    /// view and how it moved.
+    /// Before the frame's draws are gathered: which tiles draw their still casters again, which scroll and which have moving casters, by
+    /// what changed in each view and how it moved. Only the rows a tile draws are listed and marked for it, so a tile that keeps
+    /// what it holds costs a look at what changed.
     /// </summary>
-    private void PlanTiles(RenderContext context)
+    public void Plan(RenderContext context)
     {
-        Array.Clear(_posed);
         _workCount = 0;
+        if (context.ShadowViewCount == 0)
+        {
+            return;
+        }
+
+        bool[] swapped = _wasMoving;
+        _wasMoving = _moving;
+        _moving = swapped;
+        Array.Clear(_moving);
+
+        // A frame that failed before its shadows were drawn leaves its plan undone, so no tile holds what it says.
+        int before = -1;
+        if (_planDrawn)
+        {
+            before = _plan;
+        }
+
+        _plan++;
+        _planDrawn = false;
+        _changes.Find(context);
         ReadOnlySpan<ShadowView> views = context.ShadowViews;
         RenderStatistics statistics = context.Statistics;
         for (int index = 0; index < views.Length; index++)
         {
             ShadowView view = views[index];
             int slot = SlotOf(view.Tile);
-            Frustum frustum = new Frustum(view.ViewProjection);
-            bool posed;
-            int casters = Survey(context, view, frustum, out posed);
-            bool stale = true;
-            bool scrolled = false;
-            int scrollX = 0;
-            int scrollY = 0;
-            if (_keptTile[slot] && !view.Fresh)
-            {
-                if (_keptView[slot] == view.ViewProjection)
-                {
-                    stale = _keptCasters[slot] != casters;
-                }
-                else if (TryScroll(_keptView[slot], view.ViewProjection, view.Tile.Size, out scrollX, out scrollY))
-                {
-                    // What was drawn holds only while the casters it showed are as they were.
-                    Frustum before = new Frustum(_keptView[slot]);
-                    bool posedBefore;
-                    int castersBefore = Survey(context, view, before, out posedBefore);
-                    scrolled = castersBefore == _keptCasters[slot];
-                    stale = !scrolled;
-                }
-            }
-
-            _keptTile[slot] = true;
-            _keptCasters[slot] = casters;
-            _keptView[slot] = view.ViewProjection;
-            _posed[slot] = posed;
             TileWork work = new TileWork();
             work.View = index;
             work.Tile = view.Tile;
-            work.Frustum = frustum;
-            work.Stale = stale;
-            work.Scrolled = scrolled;
-            work.ScrollX = scrollX;
-            work.ScrollY = scrollY;
-            work.Copy = stale || scrolled || posed || _wasPosed[slot];
-            work.Posed = posed;
+            work.Frustum = new Frustum(view.ViewProjection);
+            work.Stale = true;
+            if (_keptPlan[slot] == before && !view.Fresh)
+            {
+                if (_keptView[slot] == view.ViewProjection)
+                {
+                    work.Stale = _changes.ReachInto(work.Frustum);
+                }
+                else if (TryScroll(_keptView[slot], view.ViewProjection, view.Tile.Size, out work.ScrollX, out work.ScrollY))
+                {
+                    // What was drawn holds only while the casters it showed are as they were.
+                    Frustum shown = new Frustum(_keptView[slot]);
+                    work.Scrolled = !_changes.ReachInto(shown);
+                    work.Stale = !work.Scrolled;
+                }
+            }
+
+            ListCasters(context, ref work);
+            _keptPlan[slot] = _plan;
+            _keptView[slot] = view.ViewProjection;
+            _moving[slot] = work.Moving;
+            work.Copy = work.Stale || work.Scrolled || work.Moving || _wasMoving[slot];
             AddWork(work);
-            if (stale)
+            if (work.Stale)
             {
                 statistics.ShadowTilesDrawn++;
             }
-            else if (scrolled)
+            else if (work.Scrolled)
             {
                 statistics.ShadowTilesScrolled++;
             }
@@ -182,6 +191,36 @@ internal sealed class ShadowPass : IDisposable
             {
                 statistics.ShadowTilesKept++;
             }
+        }
+    }
+
+    /// <summary>Lists the rows the tile draws: its moving casters, and with them every other in it when it draws its still ones.</summary>
+    private void ListCasters(RenderContext context, ref TileWork work)
+    {
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        ReadOnlySpan<int> moving = _changes.CullMoving(work.Frustum);
+        Span<int> rows = context.GetCasterRoom(count);
+        int found = moving.Length;
+        work.Moving = found > 0;
+        moving.CopyTo(rows);
+        if (work.Stale || work.Scrolled)
+        {
+            ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
+            ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
+            ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
+            ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
+            found = work.Frustum.CullSpheres(x, y, z, radius, rows);
+        }
+
+        work.FirstCaster = context.CasterRowCount;
+        work.CasterCount = found;
+        context.CasterRowCount += found;
+        byte[] use = context.RowUse;
+        for (int index = 0; index < found; index++)
+        {
+            int row = rows[index];
+            use[row] = (byte)(use[row] | RenderContext.InShadow);
         }
     }
 
@@ -194,75 +233,6 @@ internal sealed class ShadowPass : IDisposable
 
         _work[_workCount] = work;
         _workCount++;
-    }
-
-    /// <summary>The hash of the still casters of the view's rows in the frustum, and whether a posed caster may reach into it.</summary>
-    private static int Survey(RenderContext context, in ShadowView view, in Frustum frustum, out bool posed)
-    {
-        HashCode still = new HashCode();
-        posed = false;
-        DrawList draws = context.Draws;
-        ReadOnlySpan<int> rows = context.CasterRows.Slice(view.FirstCaster, view.CasterCount);
-        int[] firstDraw = context.RowFirstDraw;
-        int[] drawCount = context.RowDrawCount;
-        for (int index = 0; index < rows.Length; index++)
-        {
-            int row = rows[index];
-            int end = firstDraw[row] + drawCount[row];
-            for (int draw = firstDraw[row]; draw < end; draw++)
-            {
-                if (!draws.Casts[draw])
-                {
-                    continue;
-                }
-
-                if (draws.Posed[draw])
-                {
-                    posed = posed || frustum.Intersects(draws.Box[draw]);
-                    continue;
-                }
-
-                if (frustum.Intersects(draws.Box[draw]))
-                {
-                    still.Add(draws.Mesh[draw].Value.Value);
-                    still.Add(draws.Part[draw]);
-                    still.Add(context.Scene.Meshes.World[row]);
-                    still.Add(draws.Material[draw].Value.Value);
-                }
-            }
-        }
-
-        // Instanced skins move with their poses, so they are drawn every frame, as posed rows are.
-        for (int draw = context.SkinDrawStart; draw < context.BatchDrawStart; draw++)
-        {
-            if (draws.Casts[draw])
-            {
-                posed = posed || frustum.Intersects(draws.Box[draw]);
-            }
-        }
-
-        // Batches are still: their copies move only when their owner rewrites them, which moves their version on.
-        InstanceBatches batches = context.Scene.InstanceBatches;
-        ReadOnlySpan<BatchDraw> frameBatches = context.Batches;
-        for (int draw = context.BatchDrawStart; draw < draws.Count; draw++)
-        {
-            if (!draws.Casts[draw] || !frustum.Intersects(draws.Box[draw]))
-            {
-                continue;
-            }
-
-            BatchDraw batch = frameBatches[draws.Batch[draw]];
-            int row = batch.Row;
-            still.Add(batches.Id[row]);
-            still.Add(batches.Version[row]);
-            still.Add(batch.CopyCount);
-            still.Add(batch.Scales);
-            still.Add(draws.Mesh[draw].Value.Value);
-            still.Add(draws.Part[draw]);
-            still.Add(draws.Material[draw].Value.Value);
-        }
-
-        return still.ToHashCode();
     }
 
     /// <summary>
@@ -339,13 +309,12 @@ internal sealed class ShadowPass : IDisposable
                 begun = true;
             }
 
-            ShadowView view = context.ShadowViews[work.View];
-            ShadowTile tile = view.Tile;
+            ShadowTile tile = work.Tile;
             if (work.Stale)
             {
                 SetTile(commands, tile);
                 commands.ClearDepth(tile.X, tile.Y, tile.Size, tile.Size);
-                DrawCasters(context, view, work.Frustum, false);
+                DrawCasters(context, work, work.Frustum, false);
                 continue;
             }
 
@@ -364,8 +333,8 @@ internal sealed class ShadowPass : IDisposable
                 row = 0;
             }
 
-            DrawStrip(context, view, column, 0, columns, tile.Size);
-            DrawStrip(context, view, 0, row, tile.Size, rows);
+            DrawStrip(context, work, column, 0, columns, tile.Size);
+            DrawStrip(context, work, 0, row, tile.Size, rows);
         }
 
         if (begun)
@@ -375,7 +344,7 @@ internal sealed class ShadowPass : IDisposable
     }
 
     /// <summary>Clears and draws one strip of a tile, in texels from the tile's top left, drawing only the casters in it.</summary>
-    private void DrawStrip(RenderContext context, in ShadowView view, int x, int y, int width, int height)
+    private void DrawStrip(RenderContext context, in TileWork work, int x, int y, int width, int height)
     {
         if (width == 0 || height == 0)
         {
@@ -383,7 +352,7 @@ internal sealed class ShadowPass : IDisposable
         }
 
         CommandList commands = context.Commands;
-        ShadowTile tile = view.Tile;
+        ShadowTile tile = work.Tile;
         Viewport viewport = new Viewport(tile.X, tile.Y, tile.Size, tile.Size);
         commands.SetViewport(viewport);
         commands.SetScissor(tile.X + x, tile.Y + y, width, height);
@@ -400,9 +369,9 @@ internal sealed class ShadowPass : IDisposable
         stretch.M41 = -(right + left) / (right - left);
         stretch.M22 = 2 / (top - bottom);
         stretch.M42 = -(top + bottom) / (top - bottom);
-        Matrix4x4 stripView = view.ViewProjection * stretch;
+        Matrix4x4 stripView = context.ShadowViews[work.View].ViewProjection * stretch;
         Frustum strip = new Frustum(stripView);
-        DrawCasters(context, view, strip, false);
+        DrawCasters(context, work, strip, false);
     }
 
     private void CopyStill(CommandList commands)
@@ -428,14 +397,14 @@ internal sealed class ShadowPass : IDisposable
         }
     }
 
-    private void DrawPosed(RenderContext context)
+    private void DrawMoving(RenderContext context)
     {
         CommandList commands = context.Commands;
         bool begun = false;
         for (int index = 0; index < _workCount; index++)
         {
             TileWork work = _work[index];
-            if (!work.Posed)
+            if (!work.Moving)
             {
                 continue;
             }
@@ -448,9 +417,8 @@ internal sealed class ShadowPass : IDisposable
                 begun = true;
             }
 
-            ShadowView view = context.ShadowViews[work.View];
-            SetTile(commands, view.Tile);
-            DrawCasters(context, view, work.Frustum, true);
+            SetTile(commands, work.Tile);
+            DrawCasters(context, work, work.Frustum, true);
         }
 
         if (begun)
@@ -466,17 +434,17 @@ internal sealed class ShadowPass : IDisposable
         commands.SetScissor(tile.X, tile.Y, tile.Size, tile.Size);
     }
 
-    /// <summary>Draws the view's still casters or its posed ones, those in the frustum given.</summary>
-    private void DrawCasters(RenderContext context, in ShadowView view, in Frustum frustum, bool posed)
+    /// <summary>Draws the tile's still casters or its moving ones, those in the frustum given.</summary>
+    private void DrawCasters(RenderContext context, in TileWork work, in Frustum frustum, bool moving)
     {
         CommandList commands = context.Commands;
         DrawList draws = context.Draws;
         DrawRuns runs = context.Runs;
-        ReadOnlySpan<int> rows = context.CasterRows.Slice(view.FirstCaster, view.CasterCount);
+        ReadOnlySpan<int> rows = context.CasterRows.Slice(work.FirstCaster, work.CasterCount);
         int[] firstDraw = context.RowFirstDraw;
         int[] drawCount = context.RowDrawCount;
         ShadowConstants constants = new ShadowConstants();
-        constants.ViewProjection = view.ViewProjection;
+        constants.ViewProjection = context.ShadowViews[work.View].ViewProjection;
         constants.Frame = context.FrameBuffer;
         constants.Copies = GpuLight.None;
         commands.PushConstants(constants);
@@ -484,10 +452,15 @@ internal sealed class ShadowPass : IDisposable
         for (int index = 0; index < rows.Length; index++)
         {
             int row = rows[index];
+            if (_changes.IsMoving(row) != moving)
+            {
+                continue;
+            }
+
             int end = firstDraw[row] + drawCount[row];
             for (int draw = firstDraw[row]; draw < end; draw++)
             {
-                if (!draws.Casts[draw] || draws.Posed[draw] != posed || !frustum.Intersects(draws.Box[draw]))
+                if (!draws.Casts[draw] || !frustum.Intersects(draws.Box[draw]))
                 {
                     continue;
                 }
@@ -520,7 +493,7 @@ internal sealed class ShadowPass : IDisposable
         // past the view, whose cull kept only those the camera sees.
         int first = context.BatchDrawStart;
         int last = draws.Count;
-        if (posed)
+        if (moving)
         {
             first = context.SkinDrawStart;
             last = context.BatchDrawStart;
@@ -542,7 +515,7 @@ internal sealed class ShadowPass : IDisposable
 
             GpuBuffer copies;
             int count;
-            if (posed)
+            if (moving)
             {
                 SkinnedCopyDraw skinned = context.SkinnedCopies[draw - first];
                 copies = skinned.Copies;
@@ -577,7 +550,7 @@ internal sealed class ShadowPass : IDisposable
 
     /// <summary>
     /// What a shadow view does this frame: draw its still casters again or scroll them (right and down by texels), copy them into the
-    /// sampled atlas, draw posed casters over them.
+    /// sampled atlas, draw moving casters over them, and the run of the frame's caster rows it draws from.
     /// </summary>
     private struct TileWork
     {
@@ -589,6 +562,8 @@ internal sealed class ShadowPass : IDisposable
         public int ScrollX;
         public int ScrollY;
         public bool Copy;
-        public bool Posed;
+        public bool Moving;
+        public int FirstCaster;
+        public int CasterCount;
     }
 }

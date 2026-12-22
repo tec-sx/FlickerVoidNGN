@@ -456,7 +456,14 @@ public sealed class Game : IDisposable
 
         if (Graphics is not null)
         {
-            Graphics.Render();
+            // The weather rests with a paused game; in the editor, where no game plays, it goes on.
+            float weather = seconds;
+            if (!_playing)
+            {
+                weather = unscaled;
+            }
+
+            Graphics.Render(weather);
             Mark("Graphics");
         }
 

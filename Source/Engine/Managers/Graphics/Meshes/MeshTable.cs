@@ -289,6 +289,9 @@ public sealed class MeshTable : IDisposable
         return _boxes[row];
     }
 
+    /// <summary>Goes up each time a mesh gets contents, its first or others in their place.</summary>
+    internal uint Version => _version;
+
     /// <summary>Where the mesh lies on the GPU; nowhere for none or a released mesh.</summary>
     internal ref readonly MeshPlace GetPlace(MeshHandle mesh)
     {

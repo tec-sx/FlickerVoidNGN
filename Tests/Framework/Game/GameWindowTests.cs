@@ -1,6 +1,8 @@
 using Silk.NET.SDL;
 
+using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 using SdlEvent = Silk.NET.SDL.Event;
 using Window = Straylight.Engine.Managers.Graphics.Windowing.Window;
@@ -60,6 +62,24 @@ public sealed class GameWindowTests : IDisposable
         window.Cursor.Should().Be(CursorShape.Hand);
         takes.Should().BeTrue();
         window.TakesText.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheWeatherRestsWithAPausedGameAndGoesOnWhereNoGamePlays()
+    {
+        using Game game = new GameTestsBuilder().InWindow().WithStartScene().Build();
+        RenderScene scene = game.Graphics!.GetScene(RenderLayers.World);
+        GameTestsBuilder.Step(game, Frame);
+        double played = scene.Time;
+        game.Pauses.Set(game.Tags.Declare("Pause.Test"), true);
+        GameTestsBuilder.Step(game, Frame);
+        double paused = scene.Time;
+        game.Stop();
+        GameTestsBuilder.Step(game, Frame);
+
+        played.Should().BeApproximately(Frame, 0.0001);
+        paused.Should().Be(played);
+        scene.Time.Should().BeApproximately(played + Frame, 0.0001);
     }
 
     private void Push(WindowEventID id)

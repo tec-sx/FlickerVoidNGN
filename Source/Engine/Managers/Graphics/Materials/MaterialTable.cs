@@ -63,6 +63,7 @@ public sealed class MaterialTable : IDisposable
     private readonly List<string> _masterPaths = new List<string>();
     private readonly List<MasterFile> _masterFiles = new List<MasterFile>();
     private readonly List<int> _masterVersions = new List<int>();
+    private int _edits;
     private readonly Dictionary<string, int> _masterOfFile = new Dictionary<string, int>(ResourcePath.Comparer);
     private readonly int _defaultRow;
     private bool _disposed;
@@ -176,6 +177,7 @@ public sealed class MaterialTable : IDisposable
             }
 
             kept.Describe(read, _flags[row]);
+            _edits++;
             return kept;
         }
 
@@ -200,6 +202,9 @@ public sealed class MaterialTable : IDisposable
         _objects[row] = material;
         return material;
     }
+
+    /// <summary>Goes up each time a material's file, or one it is made from, gives it other values in place.</summary>
+    internal int Edits => _edits;
 
     /// <summary>The buffer every material's values lie in.</summary>
     internal GpuBuffer Buffer => _buffer;
@@ -674,6 +679,7 @@ public sealed class MaterialTable : IDisposable
             }
 
             material.Describe(material.File, _flags[row]);
+            _edits++;
         }
     }
 
