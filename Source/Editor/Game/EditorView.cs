@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Framework.Gameplay.Physics.Layers;
 
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Buffers;

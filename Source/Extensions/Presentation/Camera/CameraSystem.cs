@@ -1,5 +1,5 @@
 using Straylight.Framework;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 
 namespace Straylight.Extensions.Presentation.Camera;
 

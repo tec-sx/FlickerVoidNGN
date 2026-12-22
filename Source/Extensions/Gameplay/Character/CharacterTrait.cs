@@ -10,6 +10,7 @@ using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Traits;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 
 namespace Straylight.Extensions.Gameplay.Character;
 

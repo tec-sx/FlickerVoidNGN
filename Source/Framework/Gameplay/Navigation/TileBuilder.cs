@@ -4,7 +4,7 @@ using System.Numerics;
 using DotRecast.Core;
 using DotRecast.Core.Numerics;
 using DotRecast.Recast;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Framework.Gameplay.Navigation;
 

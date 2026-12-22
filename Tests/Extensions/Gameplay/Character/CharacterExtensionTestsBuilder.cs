@@ -9,6 +9,8 @@ using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Tests.Frames;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests;
 

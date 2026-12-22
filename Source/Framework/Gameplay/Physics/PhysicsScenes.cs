@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 

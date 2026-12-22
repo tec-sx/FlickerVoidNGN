@@ -2,6 +2,10 @@ using System.Numerics;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 

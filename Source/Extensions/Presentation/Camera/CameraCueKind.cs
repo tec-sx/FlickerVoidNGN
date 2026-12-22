@@ -2,7 +2,7 @@ using System;
 using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;

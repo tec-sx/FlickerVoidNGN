@@ -16,6 +16,7 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
 

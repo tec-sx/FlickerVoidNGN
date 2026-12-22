@@ -11,6 +11,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Gameplay.Architect.Tests;

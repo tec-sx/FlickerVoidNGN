@@ -1,3 +1,8 @@
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Gameplay.Physics.Triggers;
+using Straylight.Framework.Gameplay.Physics.Joints;
+using Straylight.Framework.Gameplay.Physics.Bodies;
 using System;
 using System.Collections.Generic;
 using System.Numerics;

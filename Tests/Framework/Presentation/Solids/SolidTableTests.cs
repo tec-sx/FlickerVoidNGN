@@ -3,6 +3,8 @@ using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 
 namespace Straylight.Framework.Presentation.Solids.Tests;
 

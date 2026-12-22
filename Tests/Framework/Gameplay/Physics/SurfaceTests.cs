@@ -2,6 +2,9 @@ using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Xunit;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;

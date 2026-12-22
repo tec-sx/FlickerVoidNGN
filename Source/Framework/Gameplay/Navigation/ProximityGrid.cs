@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation;

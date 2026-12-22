@@ -6,7 +6,7 @@ using Straylight.Extensions.Gameplay.Architect.Making;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Joints;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Presentation.Solids;
 

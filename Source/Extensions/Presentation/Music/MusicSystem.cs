@@ -1,5 +1,5 @@
 using Straylight.Framework;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music;

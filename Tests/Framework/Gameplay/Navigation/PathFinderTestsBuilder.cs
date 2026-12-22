@@ -3,6 +3,8 @@ using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
 
 namespace Straylight.Framework.Gameplay.Navigation;
 

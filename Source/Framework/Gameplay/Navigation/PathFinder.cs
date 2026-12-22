@@ -9,6 +9,8 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 
 namespace Straylight.Framework.Gameplay.Navigation;
 

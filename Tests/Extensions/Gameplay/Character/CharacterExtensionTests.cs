@@ -8,7 +8,9 @@ using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Tests;
 using Straylight.Framework.Gameplay.Animation.Tests.Frames;
-using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Presentation.Direction.Cameras;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests;
