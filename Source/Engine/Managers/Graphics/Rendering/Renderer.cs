@@ -1151,9 +1151,15 @@ public sealed class Renderer : IDisposable
         }
 
         ReadOnlySpan<BoundingSphere> lights = context.LightSpheres;
-        for (int slot = 0; slot < context.RayShadowLampCount; slot++)
+        for (int slot = 0; slot < ShadowRayPass.LampSlots; slot++)
         {
-            BoundingSphere reach = lights[(int)context.GetRayShadowLamp(slot)];
+            uint lamp = context.GetRayShadowLamp(slot);
+            if (lamp == GpuLight.None)
+            {
+                continue;
+            }
+
+            BoundingSphere reach = lights[(int)lamp];
             for (int row = 0; row < count; row++)
             {
                 float dx = x[row] - reach.Center.X;

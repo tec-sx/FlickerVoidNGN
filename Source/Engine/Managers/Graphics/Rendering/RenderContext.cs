@@ -44,7 +44,6 @@ public sealed class RenderContext
     private SkinnedCopyDraw[] _skinnedCopies = new SkinnedCopyDraw[16];
     private int _skinnedCopyCount;
     private readonly uint[] _rayShadowLamps = new uint[ShadowRayPass.LampSlots];
-    private int _rayShadowLampCount;
     private int[] _casterRows = new int[256];
 
     internal RenderContext(MeshTable meshes, MaterialTable materials, TextureTable textures, ScreenTargets targets)
@@ -159,12 +158,6 @@ public sealed class RenderContext
     /// <summary>The traced shadows of the sun and the lamps given a channel, and the traced occlusion, while the frame traces rays; else null.</summary>
     public GpuTexture? RayShadows { get; internal set; }
     public GpuTexture? RayOcclusion { get; internal set; }
-
-    /// <summary>How many lamps have a channel of the traced shadows this frame.</summary>
-    public int RayShadowLampCount
-    {
-        get { return _rayShadowLampCount; }
-    }
 
     /// <summary>The frame's joints, which skinning reads, and those of the frame before; null when nothing is posed.</summary>
     public GpuBuffer? Joints { get; internal set; }
@@ -399,14 +392,9 @@ public sealed class RenderContext
         return true;
     }
 
-    /// <summary>The place among the frame's lights of the lamp traced in the slot, or <see cref="GpuLight.None"/>.</summary>
+    /// <summary>The place among the frame's lights of the lamp traced in the slot, or <see cref="GpuLight.None"/>, also in a slot before a taken one: a lamp keeps its slot.</summary>
     internal uint GetRayShadowLamp(int slot)
     {
-        if (slot >= _rayShadowLampCount)
-        {
-            return GpuLight.None;
-        }
-
         return _rayShadowLamps[slot];
     }
 
@@ -420,18 +408,6 @@ public sealed class RenderContext
     internal void SetRayShadowLamp(int channel, uint light)
     {
         _rayShadowLamps[channel - 1] = light;
-        if (_rayShadowLampCount < channel)
-        {
-            _rayShadowLampCount = channel;
-        }
-    }
-
-    /// <summary>Gives the light at that place among the frame's lights the next lamp channel, and returns the channel.</summary>
-    internal uint AddRayShadowLamp(uint light)
-    {
-        _rayShadowLamps[_rayShadowLampCount] = light;
-        _rayShadowLampCount++;
-        return (uint)_rayShadowLampCount;
     }
 
     internal void AddSkinnedCopies(in SkinnedCopyDraw copies)
@@ -461,7 +437,6 @@ public sealed class RenderContext
     {
         _batchCount = 0;
         _skinnedCopyCount = 0;
-        _rayShadowLampCount = 0;
         Array.Fill(_rayShadowLamps, GpuLight.None);
         HasSunReach = false;
         HasProbes = false;

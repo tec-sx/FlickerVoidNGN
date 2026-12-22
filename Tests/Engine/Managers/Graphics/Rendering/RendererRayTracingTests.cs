@@ -72,12 +72,12 @@ public sealed class RendererRayTracingTests : IDisposable
 
         uint[] shadowed = _builder.RenderFrames(4);
         int views = renderer.Context.ShadowViewCount;
-        int lamps = renderer.Context.RayShadowLampCount;
+        uint traced = renderer.Context.GetRayShadowLamp(0);
         _builder.Scene.PointLights.CastsShadows[row] = false;
         uint[] unshadowed = _builder.RenderFrames(4);
 
         views.Should().Be(0, "rays trace the lamp's shadow, so its six faces aren't drawn");
-        lamps.Should().Be(1);
+        traced.Should().Be(0u);
         RedAt(shadowed, LampShadowed).Should().BeLessThan(RedAt(unshadowed, LampShadowed) - 20, "the blocker stands between the lamp and this part of the floor");
     }
 
@@ -137,6 +137,28 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
+    public void DrawsOnWhenTheLampsOfTheFirstChannelsLeaveTheView()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Focus = Vector3.Zero;
+        PointLight lamp = PointLight.Default();
+        lamp.CastsShadows = true;
+        _builder.Scene.PointLights.Add(new Vector3(0.3f, 1, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(0.6f, 1, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(0.9f, 1, 0), lamp);
+        _builder.Render();
+
+        _builder.Scene.PointLights.X[0] = 500;
+        _builder.Scene.PointLights.X[1] = 500;
+        _builder.Render();
+
+        renderer.Context.LightCount.Should().Be(1);
+        renderer.Context.Lights[0].RayShadow.Should().Be(3u, "the lamp left keeps its channel, as its history is its shadow's");
+        renderer.Context.GetRayShadowLamp(0).Should().Be(GpuLight.None);
+    }
+
+    [Fact]
     public void KeepsALampOutsideTheViewThatLightsTheProbesTheFrameTraces()
     {
         Renderer renderer = _builder.Build();
@@ -172,7 +194,11 @@ public sealed class RendererRayTracingTests : IDisposable
 
         _builder.Render();
 
-        renderer.Context.RayShadowLampCount.Should().Be(ShadowRayPass.LampSlots, "a frame traces three lamps' shadows");
+        for (int slot = 0; slot < ShadowRayPass.LampSlots; slot++)
+        {
+            renderer.Context.GetRayShadowLamp(slot).Should().NotBe(GpuLight.None, "a frame traces three lamps' shadows");
+        }
+
         renderer.Context.ShadowViewCount.Should().Be(ShadowProjections.PointFaces, "the fourth lamp's shadow is drawn as six faces of a cube");
     }
 
