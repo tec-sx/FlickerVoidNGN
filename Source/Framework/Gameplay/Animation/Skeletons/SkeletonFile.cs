@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
@@ -32,64 +34,117 @@ public sealed class SkeletonFile
     /// </summary>
     public List<string> Translated = new List<string> { "root", "pelvis", "ik_*" };
 
+    /// <summary>What was wrong in the file and what was used in its place.</summary>
+    public readonly List<string> Problems = new List<string>();
+
     /// <summary>Reads a file's text; a joint with no name throws <see cref="InvalidDataException"/>.</summary>
     public static SkeletonFile Read(Stream file, string path)
     {
         using (JsonDocument document = AnimationJson.Parse(file, path))
         {
-            return Read(document.RootElement, path);
+            SkeletonFile skeleton = new SkeletonFile();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, skeleton.Problems);
+            skeleton.ReadJoints(fields, path);
+            skeleton.ReadMasks(fields.Inside("masks"u8));
+            skeleton.ReadMirror(fields.Inside("mirror"u8));
+            JsonElement translated;
+            if (fields.TryGetList("translated"u8, out translated))
+            {
+                skeleton.Translated.Clear();
+                fields.Texts("translated"u8, skeleton.Translated);
+            }
+
+            return skeleton;
         }
     }
 
-    public static SkeletonFile Read(JsonElement data, string path)
+    private void ReadJoints(FieldReader fields, string path)
     {
-        SkeletonFile skeleton = new SkeletonFile();
         JsonElement joints;
-        if (AnimationJson.TryGetArray(data, "joints", out joints))
+        if (!fields.TryGetList("joints"u8, out joints))
         {
-            foreach (JsonElement row in joints.EnumerateArray())
-            {
-                string? name = AnimationJson.ReadOptionalString(row, "name");
-                if (name is null)
-                {
-                    throw new InvalidDataException(path + ": a joint has no name.");
-                }
+            return;
+        }
 
-                SkeletonFileJoint joint = new SkeletonFileJoint();
-                joint.Name = name;
-                joint.Parent = AnimationJson.ReadOptionalString(row, "parent");
-                joint.Rotation = AnimationJson.ReadQuaternion(row, "rotation", Quaternion.Identity);
-                joint.Translation = AnimationJson.ReadVector3(row, "translation", Vector3.Zero);
-                joint.Scale = AnimationJson.ReadVector3(row, "scale", Vector3.One);
-                skeleton.Joints.Add(joint);
+        foreach (JsonElement row in joints.EnumerateArray())
+        {
+            string? name = fields.Over(row, path + "'s joint").Text("name"u8);
+            if (name is null)
+            {
+                throw new InvalidDataException(path + ": a joint has no name.");
+            }
+
+            FieldReader joint = fields.Over(row, path + "'s joint " + name);
+            SkeletonFileJoint read = new SkeletonFileJoint();
+            read.Name = name;
+            read.Parent = joint.Text("parent"u8);
+            read.Rotation = joint.Rotation("rotation"u8, Quaternion.Identity);
+            read.Translation = joint.Vector("translation"u8, Vector3.Zero);
+            read.Scale = joint.Vector("scale"u8, Vector3.One);
+            if (read.Scale.X == 0 || read.Scale.Y == 0 || read.Scale.Z == 0)
+            {
+                joint.Tell("scale"u8, "flattens the joint to nothing, so 1 is used.");
+                read.Scale = Vector3.One;
+            }
+
+            Joints.Add(read);
+        }
+    }
+
+    private void ReadMasks(FieldReader fields)
+    {
+        if (!fields.IsObject)
+        {
+            return;
+        }
+
+        foreach (JsonProperty property in fields.Data.EnumerateObject())
+        {
+            FieldReader mask = fields.Inside(JsonMarshal.GetRawUtf8PropertyName(property));
+            SkeletonFileMask read = new SkeletonFileMask();
+            ReadWeights(mask.Inside("branches"u8), read.Branches);
+            ReadWeights(mask.Inside("joints"u8), read.Joints);
+            Masks[property.Name] = read;
+        }
+    }
+
+    private static void ReadWeights(FieldReader fields, Dictionary<string, float> into)
+    {
+        if (!fields.IsObject)
+        {
+            return;
+        }
+
+        foreach (JsonProperty property in fields.Data.EnumerateObject())
+        {
+            into[property.Name] = fields.Number(JsonMarshal.GetRawUtf8PropertyName(property), 0, 0, 1);
+        }
+    }
+
+    private void ReadMirror(FieldReader fields)
+    {
+        string axis = fields.Text("axis"u8, "X");
+        int found = AnimationJson.FindChoice(axis, MirrorAxes, -1);
+        if (found < 0)
+        {
+            fields.Tell("axis"u8, "'" + axis + "' is not X, Y or Z, so X is used.");
+            found = (int)MirrorAxis.X;
+        }
+
+        Mirror.Axis = (MirrorAxis)found;
+        FieldReader pairs = fields.Inside("pairs"u8);
+        if (!pairs.IsObject)
+        {
+            return;
+        }
+
+        foreach (JsonProperty property in pairs.Data.EnumerateObject())
+        {
+            string? other = pairs.Text(JsonMarshal.GetRawUtf8PropertyName(property));
+            if (other is not null)
+            {
+                Mirror.Pairs[property.Name] = other;
             }
         }
-
-        JsonElement masks;
-        if (AnimationJson.TryGetObject(data, "masks", out masks))
-        {
-            foreach (JsonProperty property in masks.EnumerateObject())
-            {
-                SkeletonFileMask mask = new SkeletonFileMask();
-                mask.Branches = AnimationJson.ReadFloatMap(property.Value, "branches");
-                mask.Joints = AnimationJson.ReadFloatMap(property.Value, "joints");
-                skeleton.Masks[property.Name] = mask;
-            }
-        }
-
-        JsonElement mirror;
-        if (AnimationJson.TryGetObject(data, "mirror", out mirror))
-        {
-            skeleton.Mirror.Axis = (MirrorAxis)AnimationJson.ReadChoice(mirror, "axis", MirrorAxes, (int)MirrorAxis.X);
-            skeleton.Mirror.Pairs = AnimationJson.ReadStringMap(mirror, "pairs");
-        }
-
-        JsonElement translated;
-        if (AnimationJson.TryGetArray(data, "translated", out translated))
-        {
-            skeleton.Translated = AnimationJson.ReadStrings(data, "translated");
-        }
-
-        return skeleton;
     }
 }

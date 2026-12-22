@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,7 @@ public sealed class PathFinder
     private const float HeuristicScale = 0.999f;
     private const float Touching = 0.01f;
     private const int MaxMoveVisits = 16;
+    private const int MaxTiles = 1 << (31 - PolygonBits);
 
     private readonly PhysicsManager _physics;
     private readonly ThreadManager _threads;
@@ -45,7 +47,8 @@ public sealed class PathFinder
     private int[] _building = new int[16];
     private TriangleList[] _inputs = Array.Empty<TriangleList>();
     private NavigationTileData[] _outputs = Array.Empty<NavigationTileData>();
-    private bool[] _failed = Array.Empty<bool>();
+    private Exception?[] _failed = Array.Empty<Exception?>();
+    private bool _full;
     private int[] _changed = new int[16];
     private int _changedCount;
     private int[] _relinked = new int[64];
@@ -99,6 +102,14 @@ public sealed class PathFinder
         }
     }
 
+    internal int WaitingTiles
+    {
+        get
+        {
+            return _waitingCount + _dirtyCount;
+        }
+    }
+
     internal int BuiltLastUpdate
     {
         get
@@ -147,9 +158,9 @@ public sealed class PathFinder
     /// </summary>
     public int FindPath(Vector3 from, Vector3 to, Span<Vector3> points)
     {
-        int count = FindPath(from, to, ref _found);
-        int written = Math.Min(count, points.Length);
-        new ReadOnlySpan<Vector3>(_found, 0, written).CopyTo(points);
+        ReadOnlySpan<Vector3> way = FindWay(from, to);
+        int written = Math.Min(way.Length, points.Length);
+        way.Slice(0, written).CopyTo(points);
         return written;
     }
 
@@ -218,9 +229,11 @@ public sealed class PathFinder
         _searches = 0;
         _searchMilliseconds = 0;
         ReadOnlySpan<Bounds> changes = _physics.SurfaceChanges;
+        int placed = _physics.SurfacesPlaced;
         for (int i = 0; i < changes.Length; i++)
         {
-            MarkTiles(in changes[i], true);
+            // What came, went or was put somewhere is ground at once, as after a travel; what moves, such as a door, settles first.
+            MarkTiles(in changes[i], i >= placed);
         }
 
         if (_waitingCount == 0 && _dirtyCount == 0)
@@ -238,13 +251,14 @@ public sealed class PathFinder
         _buildMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
 
-    internal int FindPath(Vector3 from, Vector3 to, ref Vector3[] points)
+    /// <summary>As <see cref="FindPath"/>, the whole way, in points the next search writes over.</summary>
+    internal ReadOnlySpan<Vector3> FindWay(Vector3 from, Vector3 to)
     {
         long start = TimeManager.GetTimestamp();
-        int count = Search(from, to, ref points);
+        int count = Search(from, to);
         _searches++;
         _searchMilliseconds += TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
-        return count;
+        return new ReadOnlySpan<Vector3>(_found, 0, count);
     }
 
     /// <summary>The polygon nearest the point within the range, and the nearest point on it.</summary>
@@ -257,43 +271,60 @@ public sealed class PathFinder
         int last = TileOf(point.X + range);
         int firstZ = TileOf(point.Z - range);
         int lastZ = TileOf(point.Z + range);
+        if (GridCell.Count(first, last, firstZ, lastZ) > _tileCount)
+        {
+            for (int slot = 0; slot < _tileCount; slot++)
+            {
+                NavigationTile tile = _tiles[slot];
+                if (tile.X >= first && tile.X <= last && tile.Z >= firstZ && tile.Z <= lastZ)
+                {
+                    SearchTile(tile, point, range, ref best, ref polygon, ref nearest);
+                }
+            }
+
+            return polygon != None && best <= range * range;
+        }
+
         for (int z = firstZ; z <= lastZ; z++)
         {
             for (int x = first; x <= last; x++)
             {
                 NavigationTile? tile = TileAt(x, z);
-                if (tile is null)
+                if (tile is not null)
                 {
-                    continue;
-                }
-
-                for (int p = 0; p < tile.PolygonCount; p++)
-                {
-                    Vector3 low = tile.Lows[p];
-                    Vector3 high = tile.Highs[p];
-                    if (low.X > point.X + range || high.X < point.X - range || low.Z > point.Z + range || high.Z < point.Z - range)
-                    {
-                        continue;
-                    }
-
-                    if (low.Y > point.Y + range || high.Y < point.Y - range)
-                    {
-                        continue;
-                    }
-
-                    Vector3 closest = GetClosestPoint(tile, p, point);
-                    float distance = Vector3.DistanceSquared(closest, point);
-                    if (distance < best)
-                    {
-                        best = distance;
-                        polygon = MakeRef(tile.Slot, p);
-                        nearest = closest;
-                    }
+                    SearchTile(tile, point, range, ref best, ref polygon, ref nearest);
                 }
             }
         }
 
         return polygon != None && best <= range * range;
+    }
+
+    private static void SearchTile(NavigationTile tile, Vector3 point, float range, ref float best, ref int polygon, ref Vector3 nearest)
+    {
+        for (int p = 0; p < tile.PolygonCount; p++)
+        {
+            Vector3 low = tile.Lows[p];
+            Vector3 high = tile.Highs[p];
+            if (low.X > point.X + range || high.X < point.X - range || low.Z > point.Z + range || high.Z < point.Z - range)
+            {
+                continue;
+            }
+
+            if (low.Y > point.Y + range || high.Y < point.Y - range)
+            {
+                continue;
+            }
+
+            Vector3 closest = GetClosestPoint(tile, p, point);
+            float distance = Vector3.DistanceSquared(closest, point);
+            if (distance < best)
+            {
+                best = distance;
+                polygon = MakeRef(tile.Slot, p);
+                nearest = closest;
+            }
+        }
     }
 
     /// <summary>The build stamp of the polygon's tile, which changes when the tile is built again; -1 for no polygon.</summary>
@@ -404,12 +435,7 @@ public sealed class PathFinder
     /// <summary>The tile of a coordinate along x or z.</summary>
     internal int TileOf(float coordinate)
     {
-        return (int)MathF.Floor(coordinate / _tileSize);
-    }
-
-    internal static long TileKey(int x, int z)
-    {
-        return ((long)x << 32) | (uint)z;
+        return GridCell.Of(coordinate, _tileSize);
     }
 
     private static int MakeRef(int slot, int polygon)
@@ -420,7 +446,7 @@ public sealed class PathFinder
     private NavigationTile? TileAt(int x, int z)
     {
         int slot;
-        if (!_slots.TryGetValue(TileKey(x, z), out slot))
+        if (!_slots.TryGetValue(GridCell.Key(x, z), out slot))
         {
             return null;
         }
@@ -440,10 +466,16 @@ public sealed class PathFinder
         {
             for (int x = first; x <= last; x++)
             {
-                long key = TileKey(x, z);
+                long key = GridCell.Key(x, z);
                 int slot;
                 if (!_slots.TryGetValue(key, out slot))
                 {
+                    if (_tileCount == MaxTiles)
+                    {
+                        TellFull();
+                        return;
+                    }
+
                     slot = AddTile(x, z);
                     _slots.Add(key, slot);
                 }
@@ -471,6 +503,15 @@ public sealed class PathFinder
         }
     }
 
+    private void TellFull()
+    {
+        if (!_full)
+        {
+            _full = true;
+            _log.Write(LogLevel.Warning, "The ground has more tiles than a path can name (524,288); what lies beyond them is not walkable.");
+        }
+    }
+
     private int AddTile(int x, int z)
     {
         if (_tileCount == _tiles.Length)
@@ -479,11 +520,6 @@ public sealed class PathFinder
         }
 
         int slot = _tileCount;
-        if (slot >= 1 << (31 - PolygonBits))
-        {
-            throw new InvalidOperationException("The ground has as many tiles as a path can name.");
-        }
-
         _tiles[slot] = new NavigationTile(x, z, slot);
         _tileCount++;
         return slot;
@@ -556,7 +592,7 @@ public sealed class PathFinder
             Bounds area = new Bounds(min, max);
             _inputs[i].Clear();
             _physics.GetSurfaces(in area, _inputs[i]);
-            _failed[i] = false;
+            _failed[i] = null;
         }
 
         BuildJob job = new BuildJob(_builder, _tiles, _building, _inputs, _outputs, _failed);
@@ -566,9 +602,12 @@ public sealed class PathFinder
         for (int i = 0; i < count; i++)
         {
             NavigationTile tile = _tiles[_building[i]];
-            if (_failed[i])
+            Exception? failure = _failed[i];
+            if (failure is not null)
             {
-                _log.Write(LogLevel.Warning, "A tile of the walkable ground could not be built; it is left without polygons.");
+                string place = string.Format(CultureInfo.InvariantCulture, "x {0:0.#}, z {1:0.#}", (tile.X + 0.5f) * _tileSize, (tile.Z + 0.5f) * _tileSize);
+                _log.Write(LogLevel.Warning, "The walkable ground round " + place + " could not be built; it is left without polygons.", failure);
+                _failed[i] = null;
                 _outputs[i].PolygonCount = 0;
                 _outputs[i].PointCount = 0;
             }
@@ -603,7 +642,7 @@ public sealed class PathFinder
     private int AddRelink(int x, int z, int count)
     {
         int slot;
-        if (!_slots.TryGetValue(TileKey(x, z), out slot))
+        if (!_slots.TryGetValue(GridCell.Key(x, z), out slot))
         {
             return count;
         }
@@ -754,7 +793,7 @@ public sealed class PathFinder
     }
 
     // A* over the polygons, each entered at the middle of the opening it was reached through.
-    private int Search(Vector3 from, Vector3 to, ref Vector3[] points)
+    private int Search(Vector3 from, Vector3 to)
     {
         float range = _options.SearchRange;
         int start;
@@ -880,11 +919,11 @@ public sealed class PathFinder
         }
 
         Array.Reverse(_route, 0, routeCount);
-        return Pull(startPoint, endPoint, routeCount, ref points);
+        return Pull(startPoint, endPoint, routeCount);
     }
 
     // The shortest line through the route's openings (the funnel), with a point where it crosses each opening between two corners.
-    private int Pull(Vector3 start, Vector3 end, int routeCount, ref Vector3[] points)
+    private int Pull(Vector3 start, Vector3 end, int routeCount)
     {
         int portals = routeCount + 1;
         if (_lefts.Length < portals)
@@ -904,7 +943,7 @@ public sealed class PathFinder
         _lefts[routeCount] = end;
         _rights[routeCount] = end;
         int count = 0;
-        Add(ref points, ref count, start);
+        Add(ref count, start);
         Vector3 apex = start;
         Vector3 left = start;
         Vector3 right = start;
@@ -929,8 +968,8 @@ public sealed class PathFinder
                 }
                 else
                 {
-                    AddCrossings(ref points, ref count, apexIndex, leftIndex, apex, left);
-                    Add(ref points, ref count, left);
+                    AddCrossings(ref count, apexIndex, leftIndex, apex, left);
+                    Add(ref count, left);
                     apex = left;
                     apexIndex = leftIndex;
                     right = apex;
@@ -949,8 +988,8 @@ public sealed class PathFinder
                 }
                 else
                 {
-                    AddCrossings(ref points, ref count, apexIndex, rightIndex, apex, right);
-                    Add(ref points, ref count, right);
+                    AddCrossings(ref count, apexIndex, rightIndex, apex, right);
+                    Add(ref count, right);
                     apex = right;
                     apexIndex = rightIndex;
                     left = apex;
@@ -961,13 +1000,13 @@ public sealed class PathFinder
             }
         }
 
-        AddCrossings(ref points, ref count, apexIndex, portals - 1, apex, end);
-        Add(ref points, ref count, end);
+        AddCrossings(ref count, apexIndex, portals - 1, apex, end);
+        Add(ref count, end);
         return count;
     }
 
     // Where the line from a to b crosses each opening after the first index and before the last, with the opening's height there.
-    private void AddCrossings(ref Vector3[] points, ref int count, int first, int last, Vector3 a, Vector3 b)
+    private void AddCrossings(ref int count, int first, int last, Vector3 a, Vector3 b)
     {
         for (int k = first + 1; k < last; k++)
         {
@@ -975,23 +1014,23 @@ public sealed class PathFinder
             Vector3 right = _rights[k];
             float t = CrossingOf(a, b, left, right);
             Vector3 crossing = Vector3.Lerp(left, right, t);
-            Add(ref points, ref count, crossing);
+            Add(ref count, crossing);
         }
     }
 
-    private static void Add(ref Vector3[] points, ref int count, Vector3 point)
+    private void Add(ref int count, Vector3 point)
     {
-        if (count > 0 && DistanceSquaredAcross(points[count - 1], point) < 0.000001f && MathF.Abs(points[count - 1].Y - point.Y) < 0.001f)
+        if (count > 0 && DistanceSquaredAcross(_found[count - 1], point) < 0.000001f && MathF.Abs(_found[count - 1].Y - point.Y) < 0.001f)
         {
             return;
         }
 
-        if (count == points.Length)
+        if (count == _found.Length)
         {
-            Array.Resize(ref points, Math.Max(16, points.Length * 2));
+            Array.Resize(ref _found, Math.Max(16, _found.Length * 2));
         }
 
-        points[count] = point;
+        _found[count] = point;
         count++;
     }
 
@@ -1273,9 +1312,9 @@ public sealed class PathFinder
         private readonly int[] _slots;
         private readonly TriangleList[] _inputs;
         private readonly NavigationTileData[] _outputs;
-        private readonly bool[] _failed;
+        private readonly Exception?[] _failed;
 
-        public BuildJob(TileBuilder builder, NavigationTile[] tiles, int[] slots, TriangleList[] inputs, NavigationTileData[] outputs, bool[] failed)
+        public BuildJob(TileBuilder builder, NavigationTile[] tiles, int[] slots, TriangleList[] inputs, NavigationTileData[] outputs, Exception?[] failed)
         {
             _builder = builder;
             _tiles = tiles;
@@ -1294,9 +1333,9 @@ public sealed class PathFinder
                 {
                     _builder.Build(tile.X, tile.Z, _inputs[i], _outputs[i]);
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
-                    _failed[i] = true;
+                    _failed[i] = exception;
                 }
             }
         }

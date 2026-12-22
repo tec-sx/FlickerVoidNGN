@@ -105,6 +105,16 @@ public sealed class PathFinderTestsBuilder : IDisposable
         return Box(middle, halfSize, Quaternion.Identity);
     }
 
+    /// <summary>A box that is moved from place to place and that ways go round, its place its middle.</summary>
+    public Entity Cart(Vector3 middle, Vector3 halfSize)
+    {
+        Entity cart = Place(middle, Quaternion.Identity);
+        BodyDescription description = BodyDescription.Of(BodyKindType.Kinematic, Physics.Shapes.AddBox(halfSize));
+        description.IsObstacle = true;
+        Physics.AddBody(cart, description);
+        return cart;
+    }
+
     public Entity Box(Vector3 middle, Vector3 halfSize, Quaternion rotation)
     {
         Entity box = Place(middle, rotation);

@@ -191,7 +191,9 @@ public sealed class PathFinderTests
         Vector3 from = new Vector3(-5, 0, 0);
         Vector3 to = new Vector3(5, 0, 0);
 
-        builder.Box(new Vector3(0, 1, 0), new Vector3(1, 1, 1));
+        Entity cart = builder.Cart(new Vector3(0, 1, 30), new Vector3(1, 1, 1));
+        builder.Frame();
+        builder.Physics.MoveKinematic(cart, new Vector3(0, 1, 0), Quaternion.Identity);
         builder.Run(builder.Options.SettleSeconds * 0.5f);
         Vector3[] before = builder.FindPath(from, to);
         bool waiting = paths.IsBuilding;
@@ -215,7 +217,7 @@ public sealed class PathFinderTests
         Vector3[] closed = builder.FindPath(new Vector3(-5, 0, 0), new Vector3(5, 0, 0));
 
         builder.Physics.RemoveBody(wall);
-        builder.Run(builder.Options.SettleSeconds + 0.1f);
+        builder.Frame();
         Vector3[] open = builder.FindPath(new Vector3(-5, 0, 0), new Vector3(5, 0, 0));
 
         closed[^1].X.Should().BeLessThan(0);
@@ -232,7 +234,9 @@ public sealed class PathFinderTests
         int first = paths.BuiltLastUpdate;
         int tiles = paths.TileCount;
 
-        Entity wall = builder.Box(new Vector3(0, 1, 0), new Vector3(15, 1, 0.5f));
+        Entity wall = builder.Cart(new Vector3(0, 10, 0), new Vector3(15, 1, 0.5f));
+        builder.Frame();
+        builder.Physics.MoveKinematic(wall, new Vector3(0, 1, 0), Quaternion.Identity);
         builder.Run(builder.Options.SettleSeconds + 0.05f);
         int most = 0;
         int frames = 0;
@@ -282,5 +286,44 @@ public sealed class PathFinderTests
         reached.Z.Should().BeGreaterThan(-0.5f);
         paths.IsWalkable(reached).Should().BeTrue();
         after.Should().NotBe(PathFinder.None);
+    }
+
+    [Fact]
+    public void AWallThatComesAndGoesIsKnownInTheNextFrame()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        builder.Build();
+        builder.Floor(0, 0, 10, 10, 0);
+        builder.Frame();
+        Vector3 from = new Vector3(-5, 0, 0);
+        Vector3 to = new Vector3(5, 0, 0);
+
+        Entity wall = builder.Box(new Vector3(0, 1, 0), new Vector3(0.5f, 1, 10));
+        builder.Frame();
+        Vector3[] closed = builder.FindPath(from, to);
+        builder.Physics.RemoveBody(wall);
+        builder.Frame();
+        Vector3[] open = builder.FindPath(from, to);
+
+        closed[^1].X.Should().BeLessThan(0);
+        open[^1].X.Should().BeApproximately(5, 0.01f);
+    }
+
+    [Fact]
+    public void ASearchWithNoEndAnswers()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        PathFinder paths = builder.Build();
+        builder.Floor(0, 0, 10, 10, 0);
+        builder.Frame();
+
+        paths.FindNearest(new Vector3(0, 1, 0), 1e30f, out Vector3 nearest).Should().BeTrue();
+        paths.FindNearest(new Vector3(50, 0, 0), 5000, out Vector3 edge).Should().BeTrue();
+        paths.FindNearest(new Vector3(1e30f, 0, 0), 2, out _).Should().BeFalse();
+        paths.FindNearest(new Vector3(float.NaN, 0, 0), 2, out _).Should().BeFalse();
+
+        nearest.Y.Should().BeApproximately(0, 0.01f);
+        nearest.X.Should().BeApproximately(0, 0.01f);
+        edge.X.Should().BeInRange(9, 10);
     }
 }

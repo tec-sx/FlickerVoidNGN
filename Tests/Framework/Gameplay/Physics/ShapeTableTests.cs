@@ -1,6 +1,7 @@
 using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
 using Xunit;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;
@@ -29,7 +30,7 @@ public sealed class ShapeTableTests : IDisposable
         shapes.GetSize(ball).X.Should().Be(0.5f);
         shapes.GetKind(capsule).Should().Be(ShapeKindType.Capsule);
         shapes.GetSize(capsule).Should().Be(new Vector3(0.3f, 1.8f, 0));
-        shapes.Count.Should().Be(3);
+        shapes.Count.Should().Be(4, "the floor keeps its own");
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public sealed class ShapeTableTests : IDisposable
     }
 
     [Fact]
-    public void BodiesKeepAReleasedShape()
+    public void AReleasedShapeGoesWithTheLastBodyMadeWithIt()
     {
         ShapeTable shapes = _builder.Build();
         ShapeHandle box = shapes.AddBox(new Vector3(0.5f));
@@ -79,9 +80,13 @@ public sealed class ShapeTableTests : IDisposable
         shapes.Release(box);
         _builder.World.Run(2);
 
-        shapes.Contains(box).Should().BeFalse();
-        shapes.Count.Should().Be(0);
+        shapes.Contains(box).Should().BeTrue();
         _builder.World.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(0.5f, 0.025f);
+
+        _builder.World.Physics.RemoveBody(crate);
+
+        shapes.Contains(box).Should().BeFalse();
+        shapes.Count.Should().Be(1);
     }
 
     [Fact]
@@ -155,5 +160,65 @@ public sealed class ShapeTableTests : IDisposable
 
         shapes.GetKind(table).Should().Be(ShapeKindType.Compound);
         _builder.World.Transforms.GetWorldPosition(entity).Y.Should().BeApproximately(1, 0.025f);
+    }
+
+    [Fact]
+    public void AReleasedShapeNobodyIsMadeWithGoesAtOnce()
+    {
+        ShapeTable shapes = _builder.Build();
+        int before = shapes.Count;
+
+        for (int i = 0; i < 100; i++)
+        {
+            ShapeHandle box = shapes.AddBox(new Vector3(0.5f));
+            shapes.Release(box);
+            shapes.Release(box);
+        }
+
+        shapes.Count.Should().Be(before);
+    }
+
+    [Fact]
+    public void AnAreaKeepsAReleasedShapeUntilItGoes()
+    {
+        ShapeTable shapes = _builder.Build();
+        PhysicsManager physics = _builder.World.Physics;
+        ShapeHandle ball = shapes.AddSphere(2);
+        Entity area = _builder.World.Place(Vector3.Zero);
+        physics.Triggers.Add(area, ball, _builder.World.Tags.Declare("Area"), Tag.None);
+
+        shapes.Release(ball);
+        bool kept = shapes.Contains(ball);
+        physics.Triggers.Remove(area);
+
+        kept.Should().BeTrue();
+        shapes.Contains(ball).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(1e-30f)]
+    [InlineData(1e30f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void AShapeOfASizeThatHoldsNoBodyIsRefused(float size)
+    {
+        ShapeTable shapes = _builder.Build();
+        Vector3[] points = new Vector3[] { Vector3.Zero, new Vector3(1e7f / size, 0, 0), Vector3.UnitY, Vector3.UnitZ };
+        int[] indices = new int[] { 0, 1, 2 };
+
+        Action box = () => shapes.AddBox(new Vector3(1, size, 1));
+        Action ball = () => shapes.AddSphere(size);
+        Action capsule = () => shapes.AddCapsule(size, 2);
+        Action triangles = () => shapes.AddTriangles(points, indices);
+
+        box.Should().Throw<ArgumentException>();
+        ball.Should().Throw<ArgumentException>();
+        capsule.Should().Throw<ArgumentException>();
+        if (!(size > 1))
+        {
+            triangles.Should().Throw<ArgumentException>();
+        }
     }
 }

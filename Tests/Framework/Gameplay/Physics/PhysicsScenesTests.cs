@@ -207,4 +207,24 @@ public sealed class PhysicsScenesTests
         using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
+
+    [Theory]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": 4 }", "kind is not a declared tag")]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": \"Area.Yard\", \"activatedBy\": [] }", "activatedBy is not a declared tag")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 }, \"restitution\": 1e30 }", "restitution")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1e30 } }", "10 km")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"type\": {} }", "type")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"axis\": [0, 0, 0] }", "axis")]
+    [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"parent\": \"0000000000000009\" }", "not on itself")]
+    public void AWrongRowIsToldAndTheSceneGoesOn(string rows, string told)
+    {
+        string scene = "{ \"entities\": [ { \"id\": \"0000000000000009\", \"transform\": { \"position\": [0, 5, 0] }, " + rows + " }, { \"id\": \"000000000000000a\", \"transform\": { \"position\": [9, 5, 0] }, \"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } } } ] }";
+        using Game game = _builder.WithScene("Scenes/Wrong.slscene", scene).Build("Scenes/Wrong.slscene");
+
+        PhysicsScenesTestsBuilder.Run(game, 0.5f);
+
+        _builder.Told().Should().Contain(told).And.NotContain("threw");
+        Entity other = PhysicsScenesTestsBuilder.Find(game, 10);
+        game.Transforms.GetWorldPosition(other).Y.Should().BeLessThan(5);
+    }
 }

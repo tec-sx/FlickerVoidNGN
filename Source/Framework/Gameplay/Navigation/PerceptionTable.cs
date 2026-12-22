@@ -16,7 +16,9 @@ namespace Straylight.Framework.Gameplay.Navigation;
 /// </summary>
 public sealed class PerceptionTable
 {
-    private const int Candidates = 256;
+    /// <summary>The farthest a perceiver sees or hears, in metres.</summary>
+    public const float MostRange = 200;
+
     private const float LineTolerance = 0.05f;
 
     private static readonly LayerMask Walls = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
@@ -43,8 +45,7 @@ public sealed class PerceptionTable
     private int _heardEventCount;
     private PerceptionEvent[] _gone = new PerceptionEvent[16];
     private int _goneCount;
-    private readonly Entity[] _candidates = new Entity[Candidates];
-    private readonly Entity[] _looked = new Entity[Candidates];
+    private Entity[] _looked = new Entity[64];
     private readonly RayHit[] _hits = new RayHit[8];
     private double _time;
     private float _farthestHearing;
@@ -112,9 +113,14 @@ public sealed class PerceptionTable
 
     public void AddPerceiver(Entity entity, in PerceiverDescription description)
     {
-        if (description.Interval <= 0)
+        if (!(description.Interval > 0) || !Finite.Is(description.Interval) || !Finite.Is(description.SightAngle) || !Finite.Is(description.EyeHeight))
         {
-            throw new ArgumentException("A perceiver looks at an interval of more than no time.", nameof(description));
+            throw new ArgumentException("A perceiver looks at an interval of more than no time, its angle and its eyes' height being numbers.", nameof(description));
+        }
+
+        if (!(description.SightRange >= 0 && description.SightRange <= MostRange && description.HearingRange >= 0 && description.HearingRange <= MostRange))
+        {
+            throw new ArgumentException("A perceiver sees and hears 0 to 200 metres far.", nameof(description));
         }
 
         int row = _perceivers.Add(entity);
@@ -200,6 +206,7 @@ public sealed class PerceptionTable
             return false;
         }
 
+        float hearing = _descriptions[row].HearingRange;
         if (row != moved)
         {
             _descriptions[row] = _descriptions[moved];
@@ -210,6 +217,15 @@ public sealed class PerceptionTable
 
         _seen[moved] = Array.Empty<Entity>();
         _ears.Untrack(entity);
+        if (hearing >= _farthestHearing)
+        {
+            _farthestHearing = 0;
+            for (int i = 0; i < _perceivers.Count; i++)
+            {
+                _farthestHearing = MathF.Max(_farthestHearing, _descriptions[i].HearingRange);
+            }
+        }
+
         return true;
     }
 
@@ -341,10 +357,10 @@ public sealed class PerceptionTable
         {
             Noise noise = _noises[n];
             float reach = _farthestHearing * noise.Loudness;
-            int found = _ears.FindNear(noise.Point, reach, Tag.None, _candidates);
-            for (int i = 0; i < found; i++)
+            ReadOnlySpan<Entity> found = _ears.FindAllNear(noise.Point, reach, Tag.None);
+            for (int i = 0; i < found.Length; i++)
             {
-                Entity perceiver = _candidates[i];
+                Entity perceiver = found[i];
                 if (perceiver == noise.Source)
                 {
                     continue;
@@ -380,11 +396,16 @@ public sealed class PerceptionTable
         float halfCos = MathF.Cos(senses.SightAngle * 0.5f);
         float range = senses.SightRange;
         float rangeSquared = range * range;
-        int found = _proximity.FindNear(eyes, range, Tag.None, _candidates);
-        int looked = 0;
-        for (int i = 0; i < found; i++)
+        ReadOnlySpan<Entity> found = _proximity.FindAllNear(eyes, range, Tag.None);
+        if (_looked.Length < found.Length)
         {
-            Entity target = _candidates[i];
+            _looked = new Entity[found.Length * 2];
+        }
+
+        int looked = 0;
+        for (int i = 0; i < found.Length; i++)
+        {
+            Entity target = found[i];
             int targetRow = _perceivables.GetRow(target);
             if (target == perceiver || targetRow < 0)
             {

@@ -899,4 +899,46 @@ public sealed class TimelineTests : IDisposable
     {
         _builder.WithTimeline(Name, timeline).Build();
     }
+
+    [Fact]
+    public void RefusesATimelineForWhatHasNoAnimator()
+    {
+        Build(UseDoor());
+
+        _builder.Timelines.Play(_builder.Door, Name, _builder.Key);
+        _builder.Play(Frame);
+
+        _builder.Timelines.GetStatus(_builder.Door, Name).Should().Be(TimelineStatusType.Refused, "it would wait for ever");
+    }
+
+    [Fact]
+    public void RefusesATimelineForAnActorWhoseFilesCannotBeRead()
+    {
+        Build(UseDoor());
+        Entity ghost = _builder.Manager.Actor(AnimationManagerTestsBuilder.Plays("Missing.glb", "Missing.glb"), null, 9);
+
+        _builder.Timelines.Play(ghost, Name, _builder.Door);
+        _builder.Play(Frame);
+
+        _builder.Timelines.GetStatus(ghost, Name).Should().Be(TimelineStatusType.Refused);
+    }
+
+    [Fact]
+    public void LooksAtAJointOfAnActorWhereItsParentsScalePutsIt()
+    {
+        string look = Clip("look", 0, 1, "\"target\": " + Place("Innkeeper", "spine"));
+        Build(Timeline(Lane("Actor", "look", look)));
+        Entity stage = _builder.Manager.Place(AnimationManagerTestsBuilder.At(Vector3.Zero, Quaternion.Identity, 2), 9);
+        _builder.Manager.Transforms.SetParent(_builder.Innkeeper, stage);
+        _builder.Manager.Transforms.UpdateWorld();
+        _builder.Start();
+
+        _builder.Play(0.05f, 2);
+
+        Vector3 seen;
+        Quaternion turned;
+        _builder.Animation.Animators.TryGetJoint(_builder.Innkeeper, "spine", out seen, out turned).Should().BeTrue();
+        _builder.HeroInstance.Inputs.TryGetTarget(AnimationTargets.Look, out RigTarget target).Should().BeTrue();
+        target.Position.Should().BeApproximately(seen, 1e-3f);
+    }
 }

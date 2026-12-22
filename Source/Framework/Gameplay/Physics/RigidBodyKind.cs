@@ -30,6 +30,9 @@ internal sealed class RigidBodyKind : ComponentKind
         BelongsToWorld = true;
         SetChoices("kind", KindNames);
         SetChoices("layer", LayerNames);
+        SetRange("mass", 0, PhysicsManager.MostMass);
+        SetRange("friction", 0, PhysicsManager.MostMass);
+        SetRange("restitution", 0, 1);
         _physics = physics;
         _scenes = scenes;
     }
@@ -81,12 +84,7 @@ internal sealed class RigidBodyKind : ComponentKind
                 description.Layer = (PhysicsLayerType)layer;
             }
 
-            JsonElement obstacle;
-            if (row.TryGetProperty("obstacle"u8, out obstacle) && (obstacle.ValueKind == JsonValueKind.True || obstacle.ValueKind == JsonValueKind.False))
-            {
-                description.IsObstacle = obstacle.GetBoolean();
-            }
-
+            description.IsObstacle = fields.Switch("obstacle"u8, description.IsObstacle);
             try
             {
                 _physics.AddBody(entities[i], description);

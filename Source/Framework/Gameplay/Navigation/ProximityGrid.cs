@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation;
@@ -10,7 +11,7 @@ namespace Straylight.Framework.Gameplay.Navigation;
 /// What is near a point, by kind, without asking physics: tracked entities in square cells over the ground, found by the cells a
 /// circle covers. The cells are hashed into a fixed number of buckets, each a chain of entries, so the grid has no edge and no
 /// cell is made or freed; an entry moves to another chain only when its entity crossed into another cell. Places are read from the
-/// transforms once an update. Pattern: Spatial hash (a uniform grid).
+/// transforms once an update. Not safe to ask from more than one thread. Pattern: Spatial hash (a uniform grid).
 /// </summary>
 public sealed class ProximityGrid
 {
@@ -26,6 +27,8 @@ public sealed class ProximityGrid
     private readonly int[] _heads = new int[1 << BucketBits];
     private readonly EntityMap _map = new EntityMap(64);
     private GridEntry[] _entries = new GridEntry[64];
+    private int[] _rows = new int[64];
+    private Entity[] _found = new Entity[64];
 
     internal ProximityGrid(TransformManager transforms, TagRegistry tags, float cellSize)
     {
@@ -119,30 +122,99 @@ public sealed class ProximityGrid
     /// </summary>
     public int FindNear(Vector3 point, float radius, Tag kind, Span<Entity> found)
     {
+        ReadOnlySpan<int> rows = FindRows(point, radius, kind, found.Length);
+        ReadOnlySpan<Entity> entities = _map.Entities;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            found[i] = entities[rows[i]];
+        }
+
+        return rows.Length;
+    }
+
+    /// <summary>The nearest tracked entity within the radius of the point across the ground, of the kind as in <see cref="FindNear"/>; none when there is none.</summary>
+    public Entity FindNearest(Vector3 point, float radius, Tag kind)
+    {
+        ReadOnlySpan<int> rows = FindRows(point, radius, kind, int.MaxValue);
+        int nearest = Empty;
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            float distance = DistanceSquaredAcross(_entries[rows[i]].Position, point);
+            if (distance < best)
+            {
+                best = distance;
+                nearest = rows[i];
+            }
+        }
+
+        if (nearest == Empty)
+        {
+            return Entity.None;
+        }
+
+        return _map.GetEntity(nearest);
+    }
+
+    /// <summary>All of <see cref="FindNear"/>'s, in a list the next search writes over.</summary>
+    internal ReadOnlySpan<Entity> FindAllNear(Vector3 point, float radius, Tag kind)
+    {
+        ReadOnlySpan<int> rows = FindRows(point, radius, kind, int.MaxValue);
+        if (_found.Length < rows.Length)
+        {
+            _found = new Entity[_rows.Length];
+        }
+
+        ReadOnlySpan<Entity> entities = _map.Entities;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            _found[i] = entities[rows[i]];
+        }
+
+        return new ReadOnlySpan<Entity>(_found, 0, rows.Length);
+    }
+
+    // The rows within the circle: by the cells it covers, or by going through them all once it covers more cells than there are buckets.
+    private ReadOnlySpan<int> FindRows(Vector3 point, float radius, Tag kind, int most)
+    {
         int count = 0;
         float reach = radius * radius;
+        if (_rows.Length < _map.Count)
+        {
+            _rows = new int[_entries.Length];
+        }
+
         int firstX = CellOf(point.X - radius);
         int lastX = CellOf(point.X + radius);
         int firstZ = CellOf(point.Z - radius);
         int lastZ = CellOf(point.Z + radius);
-        ReadOnlySpan<Entity> entities = _map.Entities;
         GridEntry[] entries = _entries;
+        int[] rows = _rows;
+        if (GridCell.Count(firstX, lastX, firstZ, lastZ) > _heads.Length)
+        {
+            for (int row = 0; row < _map.Count && count < most; row++)
+            {
+                if (DistanceSquaredAcross(entries[row].Position, point) <= reach && Matches(entries[row].Kind, kind))
+                {
+                    rows[count] = row;
+                    count++;
+                }
+            }
+
+            return new ReadOnlySpan<int>(rows, 0, count);
+        }
+
         for (int z = firstZ; z <= lastZ; z++)
         {
             for (int x = firstX; x <= lastX; x++)
             {
                 int index = _heads[BucketOf(x, z)];
-                while (index != Empty)
+                while (index != Empty && count < most)
                 {
                     ref GridEntry entry = ref entries[index];
                     if (entry.CellX == x && entry.CellZ == z && DistanceSquaredAcross(entry.Position, point) <= reach && Matches(entry.Kind, kind))
                     {
-                        if (count == found.Length)
-                        {
-                            return count;
-                        }
-
-                        found[count] = entities[index];
+                        rows[count] = index;
                         count++;
                     }
 
@@ -151,44 +223,7 @@ public sealed class ProximityGrid
             }
         }
 
-        return count;
-    }
-
-    /// <summary>The nearest tracked entity within the radius of the point across the ground, of the kind as in <see cref="FindNear"/>; none when there is none.</summary>
-    public Entity FindNearest(Vector3 point, float radius, Tag kind)
-    {
-        Entity nearest = Entity.None;
-        float best = radius * radius;
-        int firstX = CellOf(point.X - radius);
-        int lastX = CellOf(point.X + radius);
-        int firstZ = CellOf(point.Z - radius);
-        int lastZ = CellOf(point.Z + radius);
-        ReadOnlySpan<Entity> entities = _map.Entities;
-        GridEntry[] entries = _entries;
-        for (int z = firstZ; z <= lastZ; z++)
-        {
-            for (int x = firstX; x <= lastX; x++)
-            {
-                int index = _heads[BucketOf(x, z)];
-                while (index != Empty)
-                {
-                    ref GridEntry entry = ref entries[index];
-                    if (entry.CellX == x && entry.CellZ == z)
-                    {
-                        float distance = DistanceSquaredAcross(entry.Position, point);
-                        if (distance <= best && Matches(entry.Kind, kind))
-                        {
-                            best = distance;
-                            nearest = entities[index];
-                        }
-                    }
-
-                    index = entry.Next;
-                }
-            }
-        }
-
-        return nearest;
+        return new ReadOnlySpan<int>(rows, 0, count);
     }
 
     /// <summary>Where the entity was when the grid last read the transforms.</summary>
@@ -241,7 +276,7 @@ public sealed class ProximityGrid
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int CellOf(float coordinate)
     {
-        return (int)MathF.Floor(coordinate / _cellSize);
+        return GridCell.Of(coordinate, _cellSize);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

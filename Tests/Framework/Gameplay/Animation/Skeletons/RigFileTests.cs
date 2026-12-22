@@ -57,4 +57,20 @@ public sealed class RigFileTests
 
         read.Should().Throw<InvalidDataException>();
     }
+
+    [Fact]
+    public void ADamagedRigIsRefusedOrStillMakesASkeleton()
+    {
+        Rig rig = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithJoint("bone", "root", Vector3.UnitY).WithTake("Slide", "bone", Vector3.UnitX).WithRadius("bone", 0.4f).WithMorph("Blink").Build();
+        using MemoryStream stream = new MemoryStream();
+        RigFile.Write(rig, stream);
+
+        int refused = DamagedFiles.Read(stream.ToArray(), RigFile.Read, static read =>
+        {
+            Skeleton skeleton = Skeleton.FromRig(read.Names, read.Parents, read.Rest);
+            skeleton.JointCount.Should().Be(read.JointCount);
+        });
+
+        refused.Should().BeGreaterThan(rig.JointCount);
+    }
 }

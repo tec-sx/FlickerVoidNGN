@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Common;
+using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Jolt = JoltPhysicsSharp;
 
@@ -68,6 +69,12 @@ public sealed class JointTable : IDisposable
     /// <summary>A hinge for a dynamic body, under <paramref name="parent"/>'s body or, with none, the world.</summary>
     public JointHandle AddHinge(Entity body, Entity parent, in HingeDescription description)
     {
+        Check(body, parent, description.Axis, description.Min, description.Max);
+        if (!Finite.Is(description.Point) || description.Point.LengthSquared() > ShapeTable.MostSize * ShapeTable.MostSize)
+        {
+            throw new ArgumentException("A hinge's point is within 10 km of its body.", nameof(description));
+        }
+
         Matrix4x4 world = _transforms.GetWorld(body);
         Quaternion turn = _transforms.GetWorldRotation(body);
         Vector3 point = Vector3.Transform(description.Point, world);
@@ -97,6 +104,7 @@ public sealed class JointTable : IDisposable
     /// <summary>A slider for a dynamic body, under <paramref name="parent"/>'s body or, with none, the world.</summary>
     public JointHandle AddSlider(Entity body, Entity parent, in SliderDescription description)
     {
+        Check(body, parent, description.Axis, description.Min, description.Max);
         Vector3 point = _transforms.GetWorldPosition(body);
         Quaternion turn = _transforms.GetWorldRotation(body);
         Vector3 axis = Vector3.Normalize(Vector3.Transform(description.Axis, turn));
@@ -132,6 +140,11 @@ public sealed class JointTable : IDisposable
     public void SetTarget(JointHandle joint, float value, float speed)
     {
         int slot = SlotOf(joint);
+        if (!Finite.Is(value) || !Finite.Is(speed))
+        {
+            return;
+        }
+
         _targets[slot] = Math.Clamp(value, _mins[slot], _maxes[slot]);
         _speeds[slot] = MathF.Max(speed, 0);
         _moving[slot] = true;
@@ -333,6 +346,25 @@ public sealed class JointTable : IDisposable
         return slider.CurrentPosition;
     }
 
+    private static void Check(Entity body, Entity parent, Vector3 axis, float min, float max)
+    {
+        if (body == parent)
+        {
+            throw new ArgumentException("A joint hangs a body on another one or on the world, not on itself.", nameof(parent));
+        }
+
+        float length = axis.LengthSquared();
+        if (!Finite.Is(length) || length < 1e-12f)
+        {
+            throw new ArgumentException("A joint's axis points some way.", nameof(axis));
+        }
+
+        if (!Finite.Is(min) || !Finite.Is(max))
+        {
+            throw new ArgumentException("A joint's limits are numbers.", nameof(min));
+        }
+    }
+
     private Jolt.TwoBodyConstraint Make(Jolt.TwoBodyConstraintSettings settings, Entity body, Entity parent)
     {
         if (_physics.GetKind(body) != BodyKindType.Dynamic)
@@ -431,7 +463,7 @@ public sealed class JointTable : IDisposable
 
     private static float Limit(float limit)
     {
-        if (limit > 0)
+        if (limit > 0 && Finite.Is(limit))
         {
             return limit;
         }

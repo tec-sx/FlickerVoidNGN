@@ -160,4 +160,65 @@ public sealed class PerceptionTableTests
         loud.Select(heard => heard.Perceiver).Should().BeEquivalentTo(new[] { near, far });
         perception.Heard.Length.Should().Be(0);
     }
+
+    [Fact]
+    public void AWatcherSeesEveryoneInRange()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        NavigationManager navigation = builder.Build();
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.SightRange = 30;
+        senses.SightAngle = MathF.Tau;
+        senses.NeedsLineOfSight = false;
+        Entity watcher = builder.Watcher(Vector3.Zero, Vector3.UnitZ, senses);
+        for (int i = 0; i < 400; i++)
+        {
+            navigation.Proximity.Track(builder.Place(new Vector3(i % 20 - 10, 0, i / 20 - 10)), builder.Thing);
+        }
+
+        for (int i = 0; i < 400; i++)
+        {
+            navigation.Perception.AddPerceivable(builder.Place(new Vector3(i % 20 - 10, 0, i / 20 - 10)), 1.6f, builder.Person);
+        }
+
+        builder.Run(0.3f);
+
+        navigation.Perception.GetSeen(watcher).Length.Should().Be(400);
+    }
+
+    [Theory]
+    [InlineData(1e30f, 1f)]
+    [InlineData(float.NaN, 1f)]
+    [InlineData(-1f, 1f)]
+    [InlineData(10f, float.PositiveInfinity)]
+    [InlineData(10f, 201f)]
+    public void SensesWithNoEndAreRefused(float sight, float hearing)
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.SightRange = sight;
+        senses.HearingRange = hearing;
+        Entity watcher = builder.Place(Vector3.Zero);
+
+        Action add = () => perception.AddPerceiver(watcher, senses);
+
+        add.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void ANoiseHoweverLoudOrFarAnswers()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        Entity listener = builder.Watcher(new Vector3(4, 0, 0), Vector3.UnitZ, PerceiverDescription.Default());
+
+        perception.MakeNoise(Vector3.Zero, 1e30f, Entity.None, builder.Footstep);
+        perception.MakeNoise(new Vector3(1e30f, 0, 0), 1, Entity.None, builder.Footstep);
+        perception.MakeNoise(Vector3.Zero, float.NaN, Entity.None, builder.Footstep);
+        builder.Frame();
+
+        perception.Heard.Length.Should().Be(1);
+        perception.Heard[0].Perceiver.Should().Be(listener);
+    }
 }

@@ -51,6 +51,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, ActorFile?> _actors = new Dictionary<string, ActorFile?>(ResourcePath.Comparer);
     private readonly Dictionary<string, MotionMapFile?> _motionMaps = new Dictionary<string, MotionMapFile?>(ResourcePath.Comparer);
     private int _version;
+    private int _filesRead;
 
     public AnimationLibrary(ResourceManager resources, TagRegistry tags, RuleTypes rules, AnimationTypes types, LogCategory log)
     {
@@ -69,6 +70,15 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         get
         {
             return _version;
+        }
+    }
+
+    /// <summary>How many files it has read.</summary>
+    internal int FilesRead
+    {
+        get
+        {
+            return _filesRead;
         }
     }
 
@@ -218,7 +228,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         {
             return MakeSetup(setupPath, skeletonPath, model);
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is ArgumentException || exception is InvalidOperationException || exception is KeyNotFoundException || exception is IndexOutOfRangeException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
             string named = setupPath;
             if (named.Length == 0)
@@ -343,14 +353,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         PoseGraphFile? file = null;
         try
         {
-            using (Stream stream = _resources.Open(path))
+            using (Stream stream = Open(path))
             {
                 file = PoseGraphFile.Read(stream, reader);
             }
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
 
@@ -376,7 +386,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         try
         {
             MotionMapFile map;
-            using (Stream stream = _resources.Open(path))
+            using (Stream stream = Open(path))
             {
                 map = reader.ReadFile<MotionMapFile>(stream);
             }
@@ -384,9 +394,9 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
             WarnProblems(reader);
             return map;
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
     }
@@ -401,13 +411,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         AnimationReader reader = CreateReader(path);
         try
         {
+            _filesRead++;
             ActorFile file = _actorFiles.Read(path, reader);
             WarnProblems(reader);
             return file;
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is JsonException || exception is IOException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
     }
@@ -416,14 +427,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     {
         try
         {
-            using (Stream stream = _resources.Open(path))
+            using (Stream stream = Open(path))
             {
                 return RigFile.Read(stream);
             }
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException || exception is EndOfStreamException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
     }
@@ -437,15 +448,20 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
 
         try
         {
-            using (Stream stream = _resources.Open(path))
+            using (Stream stream = Open(path))
             {
                 SkeletonFile file = SkeletonFile.Read(stream, path);
+                for (int i = 0; i < file.Problems.Count; i++)
+                {
+                    Warn(file.Problems[i]);
+                }
+
                 return Skeleton.FromFile(file);
             }
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException || exception is ArgumentException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
     }
@@ -473,14 +489,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
 
         try
         {
-            using (Stream stream = _resources.Open(built))
+            using (Stream stream = Open(built))
             {
                 return ClipBinary.Read(stream);
             }
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException || exception is EndOfStreamException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
     }
@@ -513,7 +529,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         try
         {
             BlendSpaceFile file;
-            using (Stream stream = _resources.Open(path))
+            using (Stream stream = Open(path))
             {
                 file = BlendSpaceFile.Read(stream, reader);
             }
@@ -521,11 +537,28 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
             WarnProblems(reader);
             return BlendSpace.Build(path, file, this, _types);
         }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
+        catch (Exception exception) when (IsReadFailure(exception))
         {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
+            WarnUnread(path, exception);
             return null;
         }
+    }
+
+    private Stream Open(string path)
+    {
+        _filesRead++;
+        return _resources.Open(path);
+    }
+
+    // Every kind of file is refused for the same failures, so a damaged one is nothing that plays, never a frame that ends.
+    private static bool IsReadFailure(Exception exception)
+    {
+        return exception is InvalidDataException || exception is IOException || exception is JsonException || exception is ArgumentException || exception is InvalidOperationException || exception is FormatException || exception is KeyNotFoundException || exception is IndexOutOfRangeException;
+    }
+
+    private void WarnUnread(string path, Exception exception)
+    {
+        Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
     }
 
     /// <summary>Whether the file is there; one that isn't is logged once.</summary>

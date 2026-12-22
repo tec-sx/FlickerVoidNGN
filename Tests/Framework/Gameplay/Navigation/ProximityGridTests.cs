@@ -91,4 +91,25 @@ public sealed class ProximityGridTests
         found.AsSpan(0, count).ToArray().Should().NotContain(new[] { all[3], all[10], all[49] });
         grid.FindNearest(new Vector3(6, 0, 6), 0.5f, Tag.None).Should().Be(all[48]);
     }
+
+    [Fact]
+    public void AWideSearchFindsWhatANarrowOneDoes()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        ProximityGrid grid = builder.Build().Proximity;
+        Entity near = builder.Place(new Vector3(3, 0, 0));
+        Entity far = builder.Place(new Vector3(900, 0, 0));
+        Entity thing = builder.Place(new Vector3(1, 0, 0));
+        grid.Track(near, builder.Person);
+        grid.Track(far, builder.Person);
+        grid.Track(thing, builder.Thing);
+        Entity[] found = new Entity[4];
+
+        grid.FindNear(Vector3.Zero, 1000, builder.Person, found).Should().Be(2);
+        grid.FindNear(Vector3.Zero, 1e30f, Tag.None, found).Should().Be(3);
+        grid.FindNear(Vector3.Zero, 1e30f, Tag.None, found.AsSpan(0, 1)).Should().Be(1);
+        grid.FindNear(new Vector3(float.NaN), 10, Tag.None, found).Should().Be(0);
+        grid.FindNearest(Vector3.Zero, 1e30f, builder.Person).Should().Be(near);
+        grid.FindNearest(new Vector3(899, 0, 0), 5, builder.Person).Should().Be(far);
+    }
 }

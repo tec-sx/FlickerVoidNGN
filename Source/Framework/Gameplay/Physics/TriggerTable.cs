@@ -11,14 +11,15 @@ namespace Straylight.Framework.Gameplay.Physics;
 /// indoor volume), and whoever cares about that tag reads <see cref="Entered"/> and <see cref="Left"/>. An area noticing only some
 /// entities names a tag they carry. A body is in an area while its place is: after each step the bodies that moved are looked up
 /// in a grid of the areas and tested against the few found, so what rests or sleeps inside stays inside at no cost. Areas are
-/// boxes, spheres and upright capsules that stay where they were made; after a save is laid back, they tell what is in them again.
+/// boxes, spheres and upright capsules that follow their entity; after a save is laid back, they tell what is in them again.
 /// </summary>
 public sealed class TriggerTable
 {
     /// <summary>The grid's cells are this many metres across, on the ground plane.</summary>
     public const float CellSize = 8;
 
-    private const int MostAtOnce = 16;
+    /// <summary>An area over more cells than this is looked at directly, as asking it costs less than keeping it in each.</summary>
+    private const int MostCells = 16;
 
     private readonly PhysicsManager _physics;
     private readonly TransformManager _transforms;
@@ -36,6 +37,14 @@ public sealed class TriggerTable
     private bool[] _turned;
     private Vector3[] _sizes;
     private Vector3[] _reaches;
+
+    /// <summary>Areas that moved once and may again, so the grid is not made anew each time they do.</summary>
+    private bool[] _moves;
+    private int[] _loose = new int[16];
+    private int _looseCount;
+    private int[] _moved = new int[16];
+    private int _movedCount;
+    private int[] _now = new int[16];
     private int[] _cellStarts = new int[64];
     private int[] _cellCounts = new int[64];
     private int[] _cellAreas = new int[64];
@@ -71,6 +80,7 @@ public sealed class TriggerTable
         _turned = new bool[size];
         _sizes = new Vector3[size];
         _reaches = new Vector3[size];
+        _moves = new bool[size];
     }
 
     public int Count
@@ -78,6 +88,14 @@ public sealed class TriggerTable
         get
         {
             return _map.Count;
+        }
+    }
+
+    internal int LooseCount
+    {
+        get
+        {
+            return _looseCount;
         }
     }
 
@@ -163,6 +181,7 @@ public sealed class TriggerTable
             Grow(_map.Capacity);
         }
 
+        _physics.Shapes.Hold(shape);
         _shapes[row] = shape;
         _forms[row] = form;
         _kinds[row] = kind;
@@ -172,6 +191,7 @@ public sealed class TriggerTable
         _turned[row] = turn != Quaternion.Identity;
         _sizes[row] = LocalSize(form, size);
         _reaches[row] = Reach(form, _sizes[row], turn);
+        _moves[row] = false;
         _gridDirty = true;
         _checkAll = true;
     }
@@ -186,6 +206,7 @@ public sealed class TriggerTable
         }
 
         LeaveArea(entity);
+        _physics.Shapes.Drop(_shapes[row]);
         _map.Remove(entity, out int gap, out int moved);
         if (gap != moved)
         {
@@ -198,6 +219,7 @@ public sealed class TriggerTable
             _turned[gap] = _turned[moved];
             _sizes[gap] = _sizes[moved];
             _reaches[gap] = _reaches[moved];
+            _moves[gap] = _moves[moved];
         }
 
         _gridDirty = true;
@@ -234,11 +256,11 @@ public sealed class TriggerTable
     public bool IsInside(Entity trigger, Entity other)
     {
         int index = _physics.IndexOf(other);
-        if (index < 0)
-        {
-            return false;
-        }
+        return index >= 0 && IsIn(trigger, index);
+    }
 
+    private bool IsIn(Entity trigger, int index)
+    {
         for (int entry = _firstInside[index]; entry >= 0; entry = _inside[entry].Next)
         {
             if (_inside[entry].Trigger == trigger)
@@ -266,27 +288,81 @@ public sealed class TriggerTable
         return count;
     }
 
-    /// <summary>An area of the kind, or under it, that the point is in; none when there is none.</summary>
+    /// <summary>An area of the kind, or under it, or of any for <see cref="Tag.None"/>, that the point is in; none when there is none.</summary>
     public Entity FindAt(Vector3 point, Tag kind)
     {
         BuildGrid();
-        if (!_cells.TryGetValue(CellOf(point), out int cell))
+        ReadOnlySpan<int> near = GetCell(point);
+        for (int i = 0; i < near.Length + _looseCount; i++)
         {
-            return Entity.None;
-        }
+            int row;
+            if (i < near.Length)
+            {
+                row = near[i];
+            }
+            else
+            {
+                row = _loose[i - near.Length];
+            }
 
-        int start = _cellStarts[cell];
-        int end = start + _cellCounts[cell];
-        for (int i = start; i < end; i++)
-        {
-            int row = _cellAreas[i];
-            if (Contains(row, point) && _tags.IsA(_kinds[row], kind))
+            if (Contains(row, point) && (kind.IsNone || _tags.IsA(_kinds[row], kind)))
             {
                 return _map.GetEntity(row);
             }
         }
 
         return Entity.None;
+    }
+
+    /// <summary>After a frame's steps: the areas stand where their entities are now; true when one moved.</summary>
+    internal bool Follow()
+    {
+        _movedCount = 0;
+        ReadOnlySpan<Entity> entities = _map.Entities;
+        for (int row = 0; row < entities.Length; row++)
+        {
+            Vector3 position;
+            Quaternion turn;
+            if (!_transforms.TryGetWorld(entities[row], out position, out turn))
+            {
+                continue;
+            }
+
+            Quaternion inverse = Quaternion.Conjugate(turn);
+            if (position == _centers[row] && inverse == _inverseTurns[row])
+            {
+                continue;
+            }
+
+            _centers[row] = position;
+            _inverseTurns[row] = inverse;
+            _turned[row] = turn != Quaternion.Identity;
+            _reaches[row] = Reach(_forms[row], _sizes[row], turn);
+            if (!_moves[row])
+            {
+                _moves[row] = true;
+                _gridDirty = true;
+            }
+
+            Add(ref _moved, ref _movedCount, row);
+        }
+
+        return _movedCount > 0;
+    }
+
+    /// <summary>Whether an area that moved holds the body now or did before.</summary>
+    internal bool IsTouched(int index, Vector3 place)
+    {
+        for (int i = 0; i < _movedCount; i++)
+        {
+            int row = _moved[i];
+            if (Contains(row, place) || IsIn(_map.GetEntity(row), index))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>At the start of a step's frame: the last frame's lists emptied, and those who left with a removal told.</summary>
@@ -326,22 +402,10 @@ public sealed class TriggerTable
         }
 
         BuildGrid();
-        Span<int> now = stackalloc int[MostAtOnce];
         int count = 0;
-        if (_cells.TryGetValue(CellOf(place), out int cell))
-        {
-            int start = _cellStarts[cell];
-            int end = start + _cellCounts[cell];
-            for (int i = start; i < end && count < MostAtOnce; i++)
-            {
-                int row = _cellAreas[i];
-                if (Contains(row, place) && Notices(row, other))
-                {
-                    now[count] = row;
-                    count++;
-                }
-            }
-        }
+        AddHolding(GetCell(place), place, other, ref count);
+        AddHolding(new ReadOnlySpan<int>(_loose, 0, _looseCount), place, other, ref count);
+        int[] now = _now;
 
         int previous = -1;
         int entry = _firstInside[index];
@@ -387,6 +451,32 @@ public sealed class TriggerTable
         }
 
         _firstInside[index] = -1;
+    }
+
+    // The areas over the point's cell, but for the loose ones.
+    private ReadOnlySpan<int> GetCell(Vector3 point)
+    {
+        long key = GridCell.Key(GridCell.Of(point.X, CellSize), GridCell.Of(point.Z, CellSize));
+        int cell;
+        if (!_cells.TryGetValue(key, out cell))
+        {
+            return ReadOnlySpan<int>.Empty;
+        }
+
+        return new ReadOnlySpan<int>(_cellAreas, _cellStarts[cell], _cellCounts[cell]);
+    }
+
+    // The areas of the list that hold the body, added to those it is in now.
+    private void AddHolding(ReadOnlySpan<int> areas, Vector3 place, Entity other, ref int count)
+    {
+        for (int i = 0; i < areas.Length; i++)
+        {
+            int row = areas[i];
+            if (Contains(row, place) && Notices(row, other))
+            {
+                Add(ref _now, ref count, row);
+            }
+        }
     }
 
     private void LeaveArea(Entity trigger)
@@ -473,7 +563,8 @@ public sealed class TriggerTable
         return new Vector3(x, y, z);
     }
 
-    // The grid is made again only after areas came or went: each cell lists the areas that reach into it, laid out end to end.
+    // The grid is made again only after areas came, went or moved for the first time: each cell lists the areas that reach into it,
+    // laid out end to end. The wide ones and those that moved are kept beside it.
     private void BuildGrid()
     {
         if (!_gridDirty)
@@ -483,6 +574,7 @@ public sealed class TriggerTable
 
         _gridDirty = false;
         _cells.Clear();
+        _looseCount = 0;
         int slots = 0;
         int total = 0;
         for (int pass = 0; pass < 2; pass++)
@@ -491,15 +583,25 @@ public sealed class TriggerTable
             {
                 Vector3 low = _centers[row] - _reaches[row];
                 Vector3 high = _centers[row] + _reaches[row];
-                int lowX = (int)MathF.Floor(low.X / CellSize);
-                int lowZ = (int)MathF.Floor(low.Z / CellSize);
-                int highX = (int)MathF.Floor(high.X / CellSize);
-                int highZ = (int)MathF.Floor(high.Z / CellSize);
+                int lowX = GridCell.Of(low.X, CellSize);
+                int lowZ = GridCell.Of(low.Z, CellSize);
+                int highX = GridCell.Of(high.X, CellSize);
+                int highZ = GridCell.Of(high.Z, CellSize);
+                if (_moves[row] || GridCell.Count(lowX, highX, lowZ, highZ) > MostCells)
+                {
+                    if (pass == 0)
+                    {
+                        Add(ref _loose, ref _looseCount, row);
+                    }
+
+                    continue;
+                }
+
                 for (int x = lowX; x <= highX; x++)
                 {
                     for (int z = lowZ; z <= highZ; z++)
                     {
-                        long key = CellKey(x, z);
+                        long key = GridCell.Key(x, z);
                         if (pass == 0)
                         {
                             if (!_cells.TryGetValue(key, out int slot))
@@ -546,19 +648,7 @@ public sealed class TriggerTable
         }
     }
 
-    private static long CellOf(Vector3 point)
-    {
-        int x = (int)MathF.Floor(point.X / CellSize);
-        int z = (int)MathF.Floor(point.Z / CellSize);
-        return CellKey(x, z);
-    }
-
-    private static long CellKey(int x, int z)
-    {
-        return ((long)x << 32) | (uint)z;
-    }
-
-    private static int IndexOf(Span<int> rows, int count, int row)
+    private static int IndexOf(int[] rows, int count, int row)
     {
         for (int i = 0; i < count; i++)
         {
@@ -626,6 +716,17 @@ public sealed class TriggerTable
         _number++;
     }
 
+    private static void Add(ref int[] rows, ref int count, int row)
+    {
+        if (count == rows.Length)
+        {
+            Array.Resize(ref rows, rows.Length * 2);
+        }
+
+        rows[count] = row;
+        count++;
+    }
+
     private static void Add(ref TriggerEvent[] events, ref int count, in TriggerEvent happened)
     {
         if (count == events.Length)
@@ -659,6 +760,7 @@ public sealed class TriggerTable
         Array.Resize(ref _turned, size);
         Array.Resize(ref _sizes, size);
         Array.Resize(ref _reaches, size);
+        Array.Resize(ref _moves, size);
     }
 
     // One body in one area, in a list per body that starts at _firstInside[its index].

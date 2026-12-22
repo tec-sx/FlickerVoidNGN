@@ -279,6 +279,22 @@ public sealed class TransformManager
         return _worldRotation[RowOf(entity)];
     }
 
+    /// <summary>Where the entity stands and how it is turned, for one kept over frames that may be gone or have no place; false then.</summary>
+    public bool TryGetWorld(Entity entity, out Vector3 position, out Quaternion rotation)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            position = Vector3.Zero;
+            rotation = Quaternion.Identity;
+            return false;
+        }
+
+        position = _world[row].Translation;
+        rotation = _worldRotation[row];
+        return true;
+    }
+
     public ref readonly Matrix4x4 GetWorld(Entity entity)
     {
         return ref _world[RowOf(entity)];

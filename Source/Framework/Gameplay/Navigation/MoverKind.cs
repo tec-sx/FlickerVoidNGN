@@ -18,12 +18,19 @@ internal sealed class MoverKind : ComponentKind
 {
     public const string Key = "mover";
 
+    private const float LeastSpeed = 0.01f;
+    private const float MostSpeed = 100;
+
     private readonly MoverTable _movers;
 
     public MoverKind(MoverTable movers)
         : base(Key, 20)
     {
         BelongsToWorld = true;
+        SetRange("speed", LeastSpeed, MostSpeed);
+        SetRange("runSpeed", LeastSpeed, MostSpeed);
+        SetRange("turnSpeed", 0, 36000);
+        SetRange("groundOffset", -MostSpeed, MostSpeed);
         SetDefaults("{ \"speed\": 1.4, \"runSpeed\": 2.8, \"turnSpeed\": 360, \"groundOffset\": 0, \"rootMotion\": false }");
         _movers = movers;
     }

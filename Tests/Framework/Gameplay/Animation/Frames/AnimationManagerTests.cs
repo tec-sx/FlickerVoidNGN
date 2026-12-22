@@ -159,10 +159,15 @@ public sealed class AnimationManagerTests : IDisposable
         standing.Speed = 0;
         _builder.Actor(standing);
         _builder.Frame(0.1f);
+        AnimationStatistics first = animation.Statistics;
 
         _builder.Frame(0.1f);
 
         AnimationStatistics statistics = animation.Statistics;
+        first.ActorsMade.Should().Be(2);
+        first.FilesRead.Should().Be(1, "both are of one model");
+        statistics.ActorsMade.Should().Be(0);
+        statistics.FilesRead.Should().Be(0);
         statistics.Animators.Should().Be(2);
         statistics.Animated.Should().Be(2);
         statistics.Posed.Should().Be(1, "the stopped animator's time does not move");
@@ -758,5 +763,27 @@ public sealed class AnimationManagerTests : IDisposable
         }
 
         return results.ToArray();
+    }
+
+    [Fact]
+    public void ASaveKeepsWhatTheGameChangedOfAnAnimator()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Actor(Plays(Slider, "Slider.glb#Slide"), null, 1);
+        AnimatorDescription description = animation.Animators.GetDescription(hero);
+        description.Plays[AnimatorDescription.FullBody] = "Slider.glb#Stand";
+        description.Speed = 0.5f;
+        description.Motions.Add("Motions/Drunk.slmotions");
+        _builder.Frame(0.1f);
+        byte[] save = _builder.Save();
+        description.Plays[AnimatorDescription.FullBody] = "Slider.glb#Slide";
+        description.Speed = 1;
+        description.Motions.Clear();
+
+        _builder.Load(save);
+
+        description.Plays[AnimatorDescription.FullBody].Should().Be("Slider.glb#Stand", "the frame after the load would play the scene's again");
+        description.Speed.Should().Be(0.5f);
+        description.Motions.Should().Equal("Motions/Drunk.slmotions");
     }
 }

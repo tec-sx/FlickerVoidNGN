@@ -148,4 +148,28 @@ public sealed class JointTableTests : IDisposable
 
         hang.Should().Throw<InvalidOperationException>();
     }
+
+    [Fact]
+    public void AJointThatHangsOnNothingIsRefused()
+    {
+        JointTable joints = _builder.Build();
+        Entity door = _builder.AddDoor();
+        HingeDescription noAxis = JointTableTestsBuilder.DoorHinge();
+        noAxis.Axis = Vector3.Zero;
+        HingeDescription far = JointTableTestsBuilder.DoorHinge();
+        far.Point = new Vector3(1e30f, 0, 0);
+        SliderDescription endless = JointTableTestsBuilder.Lift();
+        endless.Max = float.PositiveInfinity;
+
+        Action first = () => joints.AddHinge(door, Entity.None, noAxis);
+        Action second = () => joints.AddHinge(door, Entity.None, far);
+        Action third = () => joints.AddSlider(door, Entity.None, endless);
+        Action own = () => joints.AddHinge(door, door, JointTableTestsBuilder.DoorHinge());
+
+        first.Should().Throw<ArgumentException>();
+        second.Should().Throw<ArgumentException>();
+        third.Should().Throw<ArgumentException>();
+        own.Should().Throw<ArgumentException>();
+        joints.Count.Should().Be(0);
+    }
 }

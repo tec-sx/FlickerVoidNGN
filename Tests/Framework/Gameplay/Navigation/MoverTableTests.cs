@@ -1,6 +1,7 @@
 using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 using Xunit;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;
@@ -291,5 +292,169 @@ public sealed class MoverTableTests
         navigation.Movers.Has(first).Should().BeFalse();
         navigation.Movers.Count.Should().Be(1);
         seconds.Should().BeApproximately(4, 0.05f);
+    }
+
+    [Theory]
+    [InlineData(30f, 0.8f)]
+    [InlineData(60f, 1.6f)]
+    [InlineData(144f, 1.6f)]
+    [InlineData(144f, 2.8f)]
+    [InlineData(165f, 2.8f)]
+    [InlineData(240f, 0.8f)]
+    [InlineData(240f, 1.4f)]
+    [InlineData(240f, 5f)]
+    [InlineData(1000f, 2f)]
+    public void AWalkerKeepsItsSpeedAtAnyFrameRateWithABodyAndWithout(float rate, float speed)
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(15, 5);
+        builder.FrameSeconds = 1 / rate;
+        Entity body = builder.BodyWalker(new Vector3(-12, 0, 1), speed);
+        Entity bare = builder.Walker(new Vector3(-12, 0, -1), speed);
+        builder.Frame();
+
+        movers.MoveTo(body, new Vector3(14, 0, 1), false);
+        movers.MoveTo(bare, new Vector3(14, 0, -1), false);
+        builder.Run(3);
+
+        float walked = builder.Transforms.GetWorldPosition(body).X + 12;
+        float walkedBare = builder.Transforms.GetWorldPosition(bare).X + 12;
+        float step = speed * PhysicsManager.StepSeconds * 2;
+        walked.Should().BeInRange(speed * 3 * 0.99f - step, speed * 3 * 1.01f);
+        walkedBare.Should().BeInRange(speed * 3 * 0.99f, speed * 3 * 1.01f);
+    }
+
+    [Fact]
+    public void ABodyPutElsewhereBetweenStepsIsFollowed()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(15, 5);
+        builder.FrameSeconds = 1f / 240;
+        Entity walker = builder.BodyWalker(new Vector3(-12, 0, 0), 1);
+        builder.Frame();
+        movers.MoveTo(walker, new Vector3(14, 0, 0), false);
+        builder.Run(0.5f);
+
+        builder.Physics.SetPlace(walker, new Vector3(5, 0.9f, 0), Quaternion.Identity);
+        builder.Run(1);
+
+        builder.Transforms.GetWorldPosition(walker).X.Should().BeInRange(5.9f, 6.05f);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f, 1f)]
+    [InlineData(-1f, 1f, 1f)]
+    [InlineData(1f, 0f, 1f)]
+    [InlineData(1f, 1f, -1f)]
+    [InlineData(float.NaN, 1f, 1f)]
+    [InlineData(1f, float.PositiveInfinity, 1f)]
+    public void AMoverThatWouldNeverArriveIsRefused(float speed, float runSpeed, float turnSpeed)
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        Entity walker = builder.Place(Vector3.Zero);
+        MoverDescription description = MoverDescription.Of(speed);
+        description.RunSpeed = runSpeed;
+        description.TurnSpeed = turnSpeed;
+
+        Action add = () => movers.Add(walker, description);
+
+        add.Should().Throw<ArgumentException>();
+        movers.Has(walker).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnAskThatIsNoPlaceEndsAtOnce()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(10, 10);
+        Entity far = builder.Walker(new Vector3(-2, 0, 0), 1);
+        Entity nowhere = builder.Walker(new Vector3(0, 0, 0), 1);
+        Entity facing = builder.Walker(new Vector3(2, 0, 0), 1);
+        Entity steered = builder.Walker(new Vector3(4, 0, 0), 1);
+        Entity turned = builder.Walker(new Vector3(6, 0, 0), 1);
+        builder.Frame();
+
+        movers.MoveTo(far, new Vector3(1e30f, 0, 0), false);
+        movers.MoveTo(nowhere, new Vector3(float.NaN, 0, 0), false);
+        movers.Face(facing, new Vector3(float.NaN, 0, 0));
+        movers.Steer(steered, new Vector2(float.NaN, 1), false);
+        movers.ApplyRootMotion(turned, Vector3.Zero, 1e30f);
+        builder.Frame();
+        MoverEvent[] blocked = movers.Blocked.ToArray();
+        movers.ApplyRootMotion(turned, Vector3.Zero, float.NaN);
+        builder.Frame();
+
+        blocked.Select(item => item.Entity).Should().BeEquivalentTo(new[] { far, nowhere, facing });
+        movers.GetState(steered).Should().Be(MoverStateType.Idle);
+        Quaternion rotation = builder.Transforms.GetWorldRotation(turned);
+        rotation.Length().Should().BeApproximately(1, 0.001f);
+    }
+
+    [Fact]
+    public void ACrowdToldToGoAtOnceFindsItsWaysOverAFewFramesInTurn()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        builder.Options.WaysPerFrame = 10;
+        NavigationManager navigation = builder.Build();
+        MoverTable movers = navigation.Movers;
+        builder.Floor(20, 20);
+        List<Entity> crowd = new List<Entity>();
+        for (int i = 0; i < 35; i++)
+        {
+            crowd.Add(builder.Walker(new Vector3(-17 + i, 0, -10), 2));
+        }
+
+        builder.Frame();
+        List<int> ways = new List<int>();
+        for (int i = 0; i < 35; i++)
+        {
+            movers.MoveTo(crowd[i], new Vector3(-17 + i, 0, 10), false);
+        }
+
+        for (int frame = 0; frame < 5; frame++)
+        {
+            builder.Frame();
+            ways.Add(navigation.Statistics.Paths);
+
+            // The first ten ask again each frame, as a task that follows something does; the rest still get their turns.
+            for (int i = 0; i < 10 && frame < 3; i++)
+            {
+                movers.MoveTo(crowd[i], new Vector3(-17 + i, 0, 9), false);
+            }
+        }
+
+        ways.Should().OnlyContain(count => count <= 10);
+        navigation.Statistics.PathsWaiting.Should().Be(0);
+        crowd.Should().OnlyContain(walker => movers.GetSpeed(walker) > 1.9f);
+        movers.Blocked.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void FindingWaysAllocatesNothingOnceTheArraysHaveGrown()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(10, 10);
+        builder.Box(new Vector3(0, 1, 0), new Vector3(1, 1, 1));
+        Entity walker = builder.Walker(new Vector3(-5, 0, 0), 2);
+        for (int i = 0; i < 40; i++)
+        {
+            movers.MoveTo(walker, new Vector3(5 - i % 2 * 10, 0, 0), false);
+            builder.Frame();
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 40; i++)
+        {
+            movers.MoveTo(walker, new Vector3(5 - i % 2 * 10, 0, 0), false);
+            builder.Frame();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        allocated.Should().Be(0);
     }
 }

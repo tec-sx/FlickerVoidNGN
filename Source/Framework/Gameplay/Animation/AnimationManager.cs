@@ -58,6 +58,8 @@ public sealed class AnimationManager : IDisposable
     private readonly List<int> _unclaimedFrames = new List<int>();
     private AnimatedActor[] _gathered = new AnimatedActor[64];
     private int _gatheredCount;
+    private int _madeCount;
+    private int _filesRead;
     private Entity[] _posed = new Entity[64];
     private int _posedCount;
     private AnimationEvent[] _events = new AnimationEvent[64];
@@ -86,7 +88,7 @@ public sealed class AnimationManager : IDisposable
         Animators = new AnimatorTable(transforms);
         Sockets = new SocketTable(transforms);
         Reaches = new ReachTable(transforms);
-        Timelines = new TimelinePlayer(entities, transforms, names, Reaches, tags, log, Animators.Find);
+        Timelines = new TimelinePlayer(entities, transforms, names, Reaches, tags, log, Animators);
         _sources = new LogicSources(entities, facts, entityTags, Bindings, Timelines);
         kinds.Register(new AnimatorKind(Animators, Timelines));
         kinds.Register(new SocketKind(Sockets, names));
@@ -154,6 +156,10 @@ public sealed class AnimationManager : IDisposable
         long end = TimeManager.GetTimestamp();
         _statistics.Animators = Animators.Count;
         _statistics.Animated = _gatheredCount;
+        _statistics.ActorsMade = _madeCount;
+        _statistics.FilesRead = Library.FilesRead - _filesRead;
+        _madeCount = 0;
+        _filesRead = Library.FilesRead;
         _statistics.Posed = _posedCount;
         _statistics.Events = _eventCount;
         _statistics.Timelines = Timelines.Plays.Count;
@@ -325,6 +331,11 @@ public sealed class AnimationManager : IDisposable
         }
 
         AnimatedActor? made = Make(row, entity, description, version);
+        if (made is not null)
+        {
+            _madeCount++;
+        }
+
         if (made is not null && actor is not null)
         {
             SavedAnimation playing = actor.Save();

@@ -56,6 +56,19 @@ public ref struct SaveReader
         return BinaryPrimitives.ReadInt32LittleEndian(span);
     }
 
+    /// <summary>A count of things of at least <paramref name="leastBytes"/> each, refused when the bytes left can't hold them.</summary>
+    public int ReadCount(int leastBytes)
+    {
+        int count = ReadInt();
+        int room = (_bytes.Length - _position) / leastBytes;
+        if (count < 0 || count > room)
+        {
+            throw new InvalidDataException("The save ends early.");
+        }
+
+        return count;
+    }
+
     public float ReadNumber()
     {
         ReadOnlySpan<byte> span = Take(4);

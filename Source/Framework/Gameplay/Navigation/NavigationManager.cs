@@ -65,9 +65,11 @@ public sealed class NavigationManager
         _statistics.Tiles = Paths.TileCount;
         _statistics.Polygons = Paths.PolygonCount;
         _statistics.TilesBuilt = Paths.BuiltLastUpdate;
+        _statistics.TilesWaiting = Paths.WaitingTiles;
         _statistics.BuildMilliseconds = Paths.BuildMilliseconds;
         _statistics.Paths = Paths.Searches;
         _statistics.PathMilliseconds = Paths.SearchMilliseconds;
+        _statistics.PathsWaiting = Movers.Waiting;
         _statistics.Movers = Movers.Count;
         _statistics.Moving = Movers.Moving;
         _statistics.Perceivers = Perception.PerceiverCount;

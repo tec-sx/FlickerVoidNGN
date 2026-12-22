@@ -284,4 +284,104 @@ public sealed class TriggerTableTests : IDisposable
 
         return members;
     }
+
+    [Fact]
+    public void AnAreaFollowsItsEntity()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity area = _builder.AddArea(new Vector3(0, 1, 0), new Vector3(1, 1, 1), _builder.Camera, _builder.Keeper);
+        Entity here = _builder.AddKeeper(Vector3.Zero);
+        Entity there = _builder.AddKeeper(new Vector3(9, 0, 0));
+        _builder.Run(0.1f, _entered, _left);
+        _entered.Clear();
+
+        _builder.World.Transforms.SetWorld(area, new Vector3(9, 1, 0), Quaternion.Identity);
+        _builder.Run(0.1f, _entered, _left);
+
+        _left.Should().ContainSingle().Which.Other.Should().Be(here);
+        _entered.Should().ContainSingle().Which.Other.Should().Be(there);
+        triggers.IsInside(area, there).Should().BeTrue();
+        triggers.FindAt(new Vector3(9, 1, 0), _builder.Camera).Should().Be(area);
+        triggers.FindAt(new Vector3(0, 1, 0), _builder.Camera).Should().Be(Entity.None);
+    }
+
+    [Fact]
+    public void AnAreaTurnsWithItsEntity()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity area = _builder.AddArea(new Vector3(0, 1, 0), new Vector3(3, 1, 0.5f), _builder.Camera, _builder.Keeper);
+        Entity keeper = _builder.AddKeeper(new Vector3(0, 0, 2));
+        _builder.Run(0.1f, _entered, _left);
+        bool before = triggers.IsInside(area, keeper);
+
+        _builder.World.Transforms.SetWorld(area, new Vector3(0, 1, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2));
+        _builder.Run(0.1f, _entered, _left);
+
+        before.Should().BeFalse();
+        triggers.IsInside(area, keeper).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ABodyIsInEveryAreaOverIt()
+    {
+        TriggerTable triggers = _builder.Build();
+        List<Entity> areas = new List<Entity>();
+        for (int i = 0; i < 40; i++)
+        {
+            areas.Add(_builder.AddArea(new Vector3(0, 1, 0), new Vector3(1 + i, 1, 1), _builder.Music, Tag.None));
+        }
+
+        Entity keeper = _builder.AddKeeper(Vector3.Zero);
+        _builder.Run(0.1f, _entered, _left);
+
+        _entered.Should().HaveCount(40);
+        areas.Should().OnlyContain(area => triggers.IsInside(area, keeper));
+    }
+
+    [Fact]
+    public void AnAreaAsWideAsALevelHoldsWhatIsInItAndFillsNoCells()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity region = _builder.AddArea(Vector3.Zero, new Vector3(9000, 100, 9000), _builder.Music, Tag.None);
+        Entity keeper = _builder.AddKeeper(new Vector3(20, 0, 0));
+
+        _builder.Run(0.1f, _entered, _left);
+
+        triggers.IsInside(region, keeper).Should().BeTrue();
+        triggers.FindAt(new Vector3(-8000, 0, 8000), _builder.Area).Should().Be(region);
+        _builder.World.Physics.Statistics.LooseTriggers.Should().Be(1);
+    }
+
+    [Fact]
+    public void NoKindFindsAnAreaOfAnyKind()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity area = _builder.AddArea(Vector3.Zero, Vector3.One, _builder.Music, Tag.None);
+
+        triggers.FindAt(Vector3.Zero, Tag.None).Should().Be(area);
+        triggers.FindAt(new Vector3(float.NaN, 1e30f, float.PositiveInfinity), Tag.None).Should().Be(Entity.None);
+    }
+
+    [Fact]
+    public void AreasThatStandOrMoveAllocateNothing()
+    {
+        _builder.Build();
+        Entity area = _builder.AddArea(Vector3.UnitY, Vector3.One, _builder.Music, Tag.None);
+        _builder.AddKeeper(Vector3.Zero);
+        for (int i = 0; i < 30; i++)
+        {
+            _builder.World.Transforms.SetWorld(area, new Vector3(i % 3, 1, 0), Quaternion.Identity);
+            _builder.World.Physics.Step(PhysicsManager.StepSeconds);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 60; i++)
+        {
+            _builder.World.Transforms.SetWorld(area, new Vector3(i % 3, 1, 0), Quaternion.Identity);
+            _builder.World.Physics.Step(PhysicsManager.StepSeconds);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        allocated.Should().Be(0);
+    }
 }

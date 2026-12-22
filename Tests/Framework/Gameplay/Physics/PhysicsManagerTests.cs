@@ -507,4 +507,73 @@ public sealed class PhysicsManagerTests : IDisposable
         builder.Run(4);
         return builder.Transforms.GetWorldPosition(top);
     }
+
+    [Fact]
+    public void AnAskThatIsNoNumberLeavesTheBodyAsItWasAndIsToldOnce()
+    {
+        using PhysicsManagerTestsBuilder builder = new PhysicsManagerTestsBuilder();
+        PhysicsManager physics = builder.Build();
+        builder.Floor();
+        Entity crate = builder.Box(new Vector3(0, 0.5f, 0), BodyKindType.Dynamic);
+        Entity cart = builder.Box(new Vector3(4, 0.5f, 0), BodyKindType.Kinematic);
+        builder.Run(0.5f);
+        Vector3 nothing = new Vector3(0, float.NaN, 0);
+
+        physics.SetVelocity(crate, nothing);
+        physics.SetAngularVelocity(crate, nothing);
+        physics.AddImpulse(crate, new Vector3(float.PositiveInfinity, 0, 0));
+        physics.SetPlace(crate, nothing, Quaternion.Identity);
+        physics.SetPlace(crate, Vector3.UnitY, new Quaternion(0, 0, 0, 0));
+        physics.MoveKinematic(cart, new Vector3(1e30f, 0, 0), Quaternion.Identity);
+        physics.MoveKinematic(cart, Vector3.One, new Quaternion(0, 0, 0, float.NaN));
+        builder.Run(0.5f);
+
+        builder.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(0.5f, 0.05f);
+        builder.Transforms.GetWorldPosition(cart).X.Should().Be(4);
+        Enumerable.Range(0, builder.Output.Count).Count(line => builder.Output.GetText(line).Contains("no number")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(-1f, 0.5f, 0f)]
+    [InlineData(float.NaN, 0.5f, 0f)]
+    [InlineData(1e30f, 0.5f, 0f)]
+    [InlineData(1f, -1f, 0f)]
+    [InlineData(1f, 0.5f, 1e30f)]
+    public void ABodyOfNumbersThatMakeNoBodyIsRefused(float mass, float friction, float restitution)
+    {
+        using PhysicsManagerTestsBuilder builder = new PhysicsManagerTestsBuilder();
+        PhysicsManager physics = builder.Build();
+        Entity entity = builder.Place(Vector3.Zero);
+        BodyDescription description = BodyDescription.Of(BodyKindType.Dynamic, physics.Shapes.AddBox(Vector3.One));
+        description.Mass = mass;
+        description.Friction = friction;
+        description.Restitution = restitution;
+
+        Action add = () => physics.AddBody(entity, description);
+
+        add.Should().Throw<ArgumentException>();
+        physics.HasBody(entity).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ARayWithNoEndAndABoxWithNoneReachWhatIsThere()
+    {
+        using PhysicsManagerTestsBuilder builder = new PhysicsManagerTestsBuilder();
+        PhysicsManager physics = builder.Build();
+        Entity floor = builder.Floor();
+        Ray down = new Ray(new Vector3(0, 5, 0), -Vector3.UnitY);
+        Entity[] found = new Entity[4];
+
+        physics.Raycast(in down, float.PositiveInfinity, LayerMask.All, out RayHit hit).Should().BeTrue();
+        physics.SphereCast(in down, 0.1f, float.PositiveInfinity, LayerMask.All, out RayHit ball).Should().BeTrue();
+        physics.SphereCast(in down, 0, 100, LayerMask.All, out RayHit point).Should().BeTrue();
+        physics.Overlap(new Bounds(new Vector3(-1e30f), new Vector3(1e30f)), LayerMask.All, found).Should().Be(1);
+        physics.Raycast(in down, float.NaN, LayerMask.All, out _).Should().BeFalse();
+
+        hit.Entity.Should().Be(floor);
+        hit.Distance.Should().BeApproximately(5, 0.02f);
+        ball.Distance.Should().BeApproximately(4.9f, 0.05f);
+        point.Distance.Should().BeApproximately(5, 0.02f);
+        found[0].Should().Be(floor);
+    }
 }

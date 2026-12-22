@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Tests.Frames;
@@ -51,5 +52,25 @@ public sealed class AnimationLibraryTests : IDisposable
     {
         _builder.NotifyChanged(path);
         _builder.Resources.DeliverChanges();
+    }
+
+    [Theory]
+    [InlineData("Bad.glb", "Bad.slrig", "FPIR and more")]
+    [InlineData("Bad.glb#Walk", "Bad.slrig", "")]
+    public void AnActorWhoseFilesAreDamagedStandsUnposedAndIsToldOnce(string plays, string file, string text)
+    {
+        _builder.WithFile(file, text);
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Actor(AnimationManagerTestsBuilder.Plays("Bad.glb", plays));
+
+        _builder.Frame(0.1f);
+        int read = animation.Statistics.FilesRead;
+        _builder.Frame(0.1f);
+
+        animation.Animators.GetModel(hero).Length.Should().Be(0);
+        read.Should().Be(1);
+        animation.Statistics.FilesRead.Should().Be(0, "a file that can't be read is not read again until it changes");
+        string told = _builder.Told();
+        told.IndexOf(file, StringComparison.Ordinal).Should().BeGreaterThan(-1).And.Be(told.LastIndexOf(file, StringComparison.Ordinal));
     }
 }

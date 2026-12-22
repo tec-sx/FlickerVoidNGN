@@ -5,7 +5,15 @@ public struct PhysicsStatistics
 {
     public int Bodies;
     public int Awake;
+
+    /// <summary>The shapes kept, those released among them until the last body made with one goes.</summary>
+    public int Shapes;
+
     public int Triggers;
+
+    /// <summary>The areas every moved body is tested against, as they are wide or move, rather than found by their cells.</summary>
+    public int LooseTriggers;
+
     public int Joints;
     public int Steps;
 

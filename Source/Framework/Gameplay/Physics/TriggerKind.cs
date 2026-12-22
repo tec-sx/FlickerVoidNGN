@@ -132,7 +132,12 @@ internal sealed class TriggerKind : ComponentKind
             return true;
         }
 
-        string? name = value.GetString();
-        return name is not null && tags.TryGet(name, out tag);
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        string name = value.GetString()!;
+        return tags.TryGet(name, out tag);
     }
 }

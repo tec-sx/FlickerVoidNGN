@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
@@ -10,6 +11,10 @@ namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 public static class RigFile
 {
     private const uint Magic = 0x47495246;
+
+    // A joint of no name and its parent's number.
+    private const int LeastJointBytes = 5;
+
     /// <summary>The format's version; the importers that write it build again when it changes.</summary>
     public const int Version = 5;
 
@@ -48,47 +53,40 @@ public static class RigFile
         }
     }
 
+    /// <summary>Reads a rig and its takes; a damaged one throws <see cref="InvalidDataException"/>.</summary>
     public static Rig Read(Stream stream)
     {
-        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        if (reader.ReadUInt32() != Magic)
-        {
-            throw new InvalidDataException("Not a rig.");
-        }
-
-        int version = reader.ReadInt32();
-        if (version != Version)
-        {
-            throw new InvalidDataException("The rig is version " + version + "; this engine reads version " + Version + ". Build the content again.");
-        }
-
-        int jointCount = reader.ReadInt32();
+        using BuiltReader reader = new BuiltReader(stream);
+        reader.ReadHeader(Magic, Version, "rig");
+        int jointCount = reader.ReadCount(LeastJointBytes);
         string[] names = new string[jointCount];
         int[] parents = new int[jointCount];
         for (int joint = 0; joint < jointCount; joint++)
         {
-            names[joint] = reader.ReadString();
-            parents[joint] = reader.ReadInt32();
+            names[joint] = reader.ReadText();
+            parents[joint] = reader.ReadInt();
         }
 
-        JointTransform[] rest = ReadTransforms(reader, jointCount);
-        JointTransform[] inverseBinds = ReadTransforms(reader, jointCount);
-        float[] radii = new float[jointCount];
+        JointTransform[] rest = reader.ReadNumbers<JointTransform>(jointCount);
+        JointTransform[] inverseBinds = reader.ReadNumbers<JointTransform>(jointCount);
+        float[] radii = reader.ReadNumbers<float>(jointCount);
+        ClipCheck.CheckParents(parents);
+        ClipCheck.CheckTurns(rest);
+        ClipCheck.CheckTurns(inverseBinds);
         for (int joint = 0; joint < jointCount; joint++)
         {
-            radii[joint] = reader.ReadSingle();
+            ClipCheck.Need(radii[joint] >= 0);
         }
 
-        string[] morphs = new string[reader.ReadInt32()];
+        string[] morphs = new string[reader.ReadCount(1)];
         for (int morph = 0; morph < morphs.Length; morph++)
         {
-            morphs[morph] = reader.ReadString();
+            morphs[morph] = reader.ReadText();
         }
 
-        string skeleton = reader.ReadString();
-        int takeCount = reader.ReadInt32();
-        Clip[] takes = new Clip[takeCount];
-        for (int take = 0; take < takeCount; take++)
+        string skeleton = reader.ReadText();
+        Clip[] takes = new Clip[reader.ReadCount(LeastJointBytes)];
+        for (int take = 0; take < takes.Length; take++)
         {
             takes[take] = ClipBinary.Read(stream);
         }
@@ -100,13 +98,5 @@ public static class RigFile
     {
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(transforms.AsSpan());
         writer.Write(bytes);
-    }
-
-    private static JointTransform[] ReadTransforms(BinaryReader reader, int count)
-    {
-        JointTransform[] transforms = new JointTransform[count];
-        Span<byte> bytes = MemoryMarshal.AsBytes(transforms.AsSpan());
-        reader.BaseStream.ReadExactly(bytes);
-        return transforms;
     }
 }

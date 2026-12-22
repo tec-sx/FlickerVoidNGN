@@ -220,6 +220,7 @@ public static class Program
         TimeSpan before = TimeSpan.Zero;
         int frame = 0;
         FrameTimes times = new FrameTimes();
+        MarkTimes marks = new MarkTimes();
         long last = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
@@ -246,6 +247,7 @@ public static class Program
             double frameMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
             last = now;
             times.Add(frame, frameMilliseconds);
+            marks.Add(frame, game.Frame.Profile);
 
             if (mixing)
             {
@@ -300,6 +302,7 @@ public static class Program
             PrintEnd(game, frame);
         }
 
+        marks.Print();
         if (profiling)
         {
             PrintProfile(game);
@@ -437,17 +440,9 @@ public static class Program
             Stage stage = kit.Interface.Stage;
             Console.WriteLine("Interface: " + shown.Layers + " layers, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown, " + stage.Width + " by " + stage.Height + " pixels");
         }
-
-        FrameProfile profile = game.Frame.Profile;
-        Console.WriteLine("The last frame, in microseconds:");
-        for (int i = 0; i < profile.Count; i++)
-        {
-            double microseconds = profile.GetMilliseconds(i) * 1000;
-            Console.WriteLine("  " + profile.GetName(i).PadRight(12) + microseconds.ToString("0.0", CultureInfo.InvariantCulture));
-        }
     }
 
-    // The stress run's end: the frames' times after the first second, the tables' sizes, and the CPU's rows of the last frame.
+    // The stress run's end: the frames' times after the first second and what was drawn.
     private static void PrintStressEnd(Game game, int frames, FrameTimes times)
     {
         Console.WriteLine();
@@ -456,14 +451,6 @@ public static class Program
         {
             Straylight.Framework.Presentation.Graphics.GraphicsStatistics drawn = game.Graphics.Statistics;
             Console.WriteLine("Graphics: " + drawn.ToString());
-        }
-
-        FrameProfile profile = game.Frame.Profile;
-        Console.WriteLine("The last frame on the CPU, in milliseconds:");
-        for (int i = 0; i < profile.Count; i++)
-        {
-            double milliseconds = profile.GetMilliseconds(i);
-            Console.WriteLine("  " + profile.GetName(i).PadRight(16) + milliseconds.ToString("0.000", CultureInfo.InvariantCulture));
         }
     }
 

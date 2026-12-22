@@ -20,6 +20,7 @@ public sealed class AnimationWindow : DebugWindow
         AnimationStatistics statistics = _animation.Statistics;
         ImGui.TextUnformatted("Animators " + statistics.Animators + ", animated " + statistics.Animated + ", posed " + statistics.Posed);
         ImGui.TextUnformatted("Events " + statistics.Events + ", timelines " + statistics.Timelines);
+        ImGui.TextUnformatted("Actors made " + statistics.ActorsMade + ", files read " + statistics.FilesRead);
         ImGui.Separator();
         Row("Gather", statistics.GatherMilliseconds);
         Row("Pose", statistics.PoseMilliseconds);

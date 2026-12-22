@@ -35,9 +35,17 @@ public sealed class PhysicsManager : IDisposable
 
     public const int MaxBodies = 65536;
 
+    /// <summary>How far from the middle of the world a body stands, and how far a ray, a cast and a box reach: more is taken as this.</summary>
+    public const float MostReach = 100000;
+
+    /// <summary>The heaviest body, in kilograms, and the fastest or hardest a velocity or an impulse asks for.</summary>
+    public const float MostMass = 1e9f;
+
     private const int MaxBodyPairs = 65536;
     private const int MaxContactConstraints = 16384;
     private const int OptimizeAfter = 64;
+    private const int CastSpheres = 16;
+    private const int NearlyFull = MaxBodies / 10 * 9;
     private const double StepTolerance = 1e-5;
     private const uint BodyIndexMask = 0x7FFFFF;
     private const float WakeMargin = 0.05f;
@@ -103,6 +111,9 @@ public sealed class PhysicsManager : IDisposable
     private int _added;
     private Bounds[] _surfaceChanges = new Bounds[64];
     private int _surfaceChangeCount;
+    private int _surfacesPlaced;
+    private bool _toldNumbers;
+    private bool _toldFull;
     private Bounds[] _pendingSurfaces = new Bounds[64];
     private int _pendingSurfaceCount;
     private bool _warned;
@@ -186,6 +197,24 @@ public sealed class PhysicsManager : IDisposable
         }
     }
 
+    /// <summary>The first this many of <see cref="SurfaceChanges"/> came, went or were put somewhere at once; the rest moved in a step.</summary>
+    public int SurfacesPlaced
+    {
+        get
+        {
+            return _surfacesPlaced;
+        }
+    }
+
+    /// <summary>Moves with each fixed step: what gives a kinematic body its next place knows by it whether the body took the last one.</summary>
+    public int StepCount
+    {
+        get
+        {
+            return _step;
+        }
+    }
+
     public int BodyCount
     {
         get
@@ -224,8 +253,18 @@ public sealed class PhysicsManager : IDisposable
             throw new ArgumentException("Triangles have no inside, so only static and kinematic bodies take them.", nameof(description));
         }
 
+        if (!IsWithin(description.Mass, MostMass) || !IsWithin(description.Friction, MostMass) || !IsWithin(description.Restitution, 1))
+        {
+            throw new ArgumentException("A body's mass and friction are not below 0 and its restitution is 0 to 1.", nameof(description));
+        }
+
         Vector3 position = _transforms.GetWorldPosition(entity);
         Quaternion rotation = _transforms.GetWorldRotation(entity);
+        if (!IsWithin(position, MostReach) || !Finite.Is(rotation) || rotation.LengthSquared() < 0.5f)
+        {
+            throw new ArgumentException("A body stands within 100 km of the middle of the world, turned some way.", nameof(entity));
+        }
+
         Jolt.BodyCreationSettings settings = Shapes.GetSettings(description.Shape);
         settings.Position = position;
         settings.Rotation = rotation;
@@ -261,7 +300,14 @@ public sealed class PhysicsManager : IDisposable
             throw new InvalidOperationException("The physics world holds no more bodies.");
         }
 
+        Shapes.Hold(description.Shape);
         int row = _table.Add(entity);
+        if (row == NearlyFull && !_toldFull)
+        {
+            _toldFull = true;
+            _log.Write(LogLevel.Warning, "The physics world is nine tenths full: it holds 65,536 bodies.");
+        }
+
         _table.Ids[row] = id.ID;
         _table.Kinds[row] = description.Kind;
         _table.Layers[row] = description.Layer;
@@ -317,7 +363,7 @@ public sealed class PhysicsManager : IDisposable
         Bodies.RemoveAndDestroyBody(in id);
         _rowOfBody[index] = -1;
         Triggers.LeaveAll((int)index);
-
+        Shapes.Drop(_table.Shapes[row]);
         _table.Remove(entity, out int gap, out int moved);
         if (gap != moved)
         {
@@ -412,7 +458,10 @@ public sealed class PhysicsManager : IDisposable
     public void SetVelocity(Entity entity, Vector3 velocity)
     {
         Jolt.BodyID id = MovingIdOf(entity);
-        Bodies.SetLinearVelocity(in id, in velocity);
+        if (IsTaken(velocity, MostMass))
+        {
+            Bodies.SetLinearVelocity(in id, in velocity);
+        }
     }
 
     public Vector3 GetAngularVelocity(Entity entity)
@@ -430,7 +479,10 @@ public sealed class PhysicsManager : IDisposable
     public void SetAngularVelocity(Entity entity, Vector3 velocity)
     {
         Jolt.BodyID id = MovingIdOf(entity);
-        Bodies.SetAngularVelocity(in id, in velocity);
+        if (IsTaken(velocity, MostMass))
+        {
+            Bodies.SetAngularVelocity(in id, in velocity);
+        }
     }
 
     /// <summary>Changes a dynamic body's velocity at once by the impulse over its mass, and wakes it.</summary>
@@ -440,6 +492,11 @@ public sealed class PhysicsManager : IDisposable
         if (_table.Kinds[row] != BodyKindType.Dynamic)
         {
             throw new InvalidOperationException("Only a dynamic body takes an impulse.");
+        }
+
+        if (!IsTaken(impulse, MostMass))
+        {
+            return;
         }
 
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
@@ -456,6 +513,11 @@ public sealed class PhysicsManager : IDisposable
         if (_table.Kinds[row] != BodyKindType.Kinematic)
         {
             throw new InvalidOperationException("Only a kinematic body is moved to a place.");
+        }
+
+        if (!IsTaken(position, MostReach) || !IsTaken(rotation))
+        {
+            return;
         }
 
         _table.TargetPositions[row] = position;
@@ -478,7 +540,13 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>Puts the body at a place at once, as though it had always been there, and its transform with it; a dynamic body keeps its velocity.</summary>
     public void SetPlace(Entity entity, Vector3 position, Quaternion rotation)
     {
-        Place(RowOf(entity), position, rotation);
+        int row = RowOf(entity);
+        if (!IsTaken(position, MostReach) || !IsTaken(rotation))
+        {
+            return;
+        }
+
+        Place(row, position, rotation);
         _transforms.SetWorld(entity, position, rotation);
     }
 
@@ -511,6 +579,11 @@ public sealed class PhysicsManager : IDisposable
     public bool Raycast(in Ray ray, float distance, LayerMask layers, out RayHit hit)
     {
         hit = default;
+        if (!TryReach(in ray, ref distance))
+        {
+            return false;
+        }
+
         Vector3 origin = ray.Origin;
         Vector3 reach = ray.Direction * distance;
         Jolt.Ray cast = new Jolt.Ray(in origin, in reach);
@@ -526,6 +599,11 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>Every hit along the ray within the distance, nearest first, as many as <paramref name="hits"/> holds.</summary>
     public int RaycastAll(in Ray ray, float distance, LayerMask layers, Span<RayHit> hits)
     {
+        if (!TryReach(in ray, ref distance))
+        {
+            return 0;
+        }
+
         Vector3 origin = ray.Origin;
         Vector3 reach = ray.Direction * distance;
         Jolt.Ray cast = new Jolt.Ray(in origin, in reach);
@@ -548,7 +626,18 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>The first body or area a ball of the radius meets moving along the ray within the distance.</summary>
     public bool SphereCast(in Ray ray, float radius, float distance, LayerMask layers, out RayHit hit)
     {
+        if (!(radius >= ShapeTable.LeastSize))
+        {
+            return Raycast(in ray, distance, layers, out hit);
+        }
+
         hit = default;
+        if (!TryReach(in ray, ref distance))
+        {
+            return false;
+        }
+
+        radius = MathF.Min(radius, ShapeTable.MostSize);
         Jolt.SphereShape sphere = GetCastSphere(radius);
         Matrix4x4 start = Matrix4x4.CreateTranslation(ray.Origin);
         Vector3 reach = ray.Direction * distance;
@@ -585,8 +674,17 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>The bodies and areas on the layers inside or touching the box, each once, as many as <paramref name="found"/> holds.</summary>
     public int Overlap(in Bounds box, LayerMask layers, Span<Entity> found)
     {
-        Vector3 scale = box.Extents;
-        Matrix4x4 place = Matrix4x4.CreateTranslation(box.Center);
+        Vector3 most = new Vector3(MostReach);
+        Vector3 low = Vector3.Max(box.Min, -most);
+        Vector3 high = Vector3.Min(box.Max, most);
+        Bounds within = new Bounds(low, high);
+        Vector3 scale = within.Extents;
+        if (!Finite.Is(scale))
+        {
+            return 0;
+        }
+
+        Matrix4x4 place = Matrix4x4.CreateTranslation(within.Center);
         Vector3 offset = Vector3.Zero;
         LayerMaskFilter? filter = FilterFor(layers);
         _overlaps.Clear();
@@ -664,7 +762,9 @@ public sealed class PhysicsManager : IDisposable
         long end = TimeManager.GetTimestamp();
         _statistics.Bodies = _table.Count;
         _statistics.Awake = (int)System.GetNumActiveBodies(Jolt.BodyType.Rigid);
+        _statistics.Shapes = Shapes.Count;
         _statistics.Triggers = Triggers.Count;
+        _statistics.LooseTriggers = Triggers.LooseCount;
         _statistics.Joints = Joints.Count;
         _statistics.Steps = steps;
         _statistics.Parallel = parallel;
@@ -688,11 +788,7 @@ public sealed class PhysicsManager : IDisposable
         Joints.Dispose();
         System.Dispose();
         _jobs.Dispose();
-        foreach (KeyValuePair<float, Jolt.SphereShape> sphere in _castSpheres)
-        {
-            sphere.Value.Dispose();
-        }
-
+        ClearCastSpheres();
         _unitBox.Dispose();
         _layerFilter.Dispose();
         Shapes.Dispose();
@@ -839,6 +935,7 @@ public sealed class PhysicsManager : IDisposable
             AddSurfaceChange(_pendingSurfaces[i]);
         }
 
+        _surfacesPlaced = _pendingSurfaceCount;
         _pendingSurfaceCount = 0;
     }
 
@@ -940,7 +1037,8 @@ public sealed class PhysicsManager : IDisposable
         _table.Positions[row] = position;
         _table.Rotations[row] = rotation;
         _table.ReadSteps[row] = _step;
-        if (IsSurface(row))
+        bool moved = position != _table.PreviousPositions[row] || rotation != _table.PreviousRotations[row];
+        if (moved && IsSurface(row))
         {
             AddSurfaceChange(BoundsAt(row, _table.PreviousPositions[row], _table.PreviousRotations[row]));
             AddSurfaceChange(BoundsAt(row, position, rotation));
@@ -961,9 +1059,10 @@ public sealed class PhysicsManager : IDisposable
         _movedCount++;
     }
 
-    // After the steps: the bodies that moved, or every body once a new area came, against the areas.
+    // After the steps: the bodies that moved and those an area that moved holds or held, or every body once a new area came.
     private void CheckAreas()
     {
+        bool areaMoved = Triggers.Follow();
         if (!Triggers.IsKnown)
         {
             for (int row = 0; row < _table.Count; row++)
@@ -978,6 +1077,18 @@ public sealed class PhysicsManager : IDisposable
         if (Triggers.IsEmpty)
         {
             return;
+        }
+
+        if (areaMoved)
+        {
+            for (int row = 0; row < _table.Count; row++)
+            {
+                int index = (int)(_table.Ids[row] & BodyIndexMask);
+                if (Triggers.IsTouched(index, _table.Positions[row]))
+                {
+                    CheckArea(row);
+                }
+            }
         }
 
         for (int i = 0; i < _movedCount; i++)
@@ -1407,10 +1518,25 @@ public sealed class PhysicsManager : IDisposable
         return _layerFilter;
     }
 
+    private void ClearCastSpheres()
+    {
+        foreach (KeyValuePair<float, Jolt.SphereShape> sphere in _castSpheres)
+        {
+            sphere.Value.Dispose();
+        }
+
+        _castSpheres.Clear();
+    }
+
     private Jolt.SphereShape GetCastSphere(float radius)
     {
         if (!_castSpheres.TryGetValue(radius, out Jolt.SphereShape? sphere))
         {
+            if (_castSpheres.Count == CastSpheres)
+            {
+                ClearCastSpheres();
+            }
+
             sphere = new Jolt.SphereShape(radius);
             _castSpheres.Add(radius, sphere);
         }
@@ -1427,6 +1553,45 @@ public sealed class PhysicsManager : IDisposable
         }
 
         return row;
+    }
+
+    private static bool IsWithin(float value, float most)
+    {
+        return value >= 0 && value <= most;
+    }
+
+    private static bool IsWithin(Vector3 value, float most)
+    {
+        Vector3 size = Vector3.Abs(value);
+        return size.X <= most && size.Y <= most && size.Z <= most;
+    }
+
+    // What a frame asks of a body: a value Jolt can't take would spoil the body and all it touches, so it is dropped and told once.
+    private bool IsTaken(Vector3 value, float most)
+    {
+        return IsWithin(value, most) || Refuse();
+    }
+
+    private bool IsTaken(Quaternion rotation)
+    {
+        return (Finite.Is(rotation) && rotation.LengthSquared() >= 0.5f) || Refuse();
+    }
+
+    private bool Refuse()
+    {
+        if (!_toldNumbers)
+        {
+            _toldNumbers = true;
+            _log.Write(LogLevel.Error, "A body was asked for a place, a turn, a velocity or an impulse that is no number or beyond all reach; such asks are dropped.");
+        }
+
+        return false;
+    }
+
+    private static bool TryReach(in Ray ray, ref float distance)
+    {
+        distance = MathF.Min(distance, MostReach);
+        return Finite.Is(distance) && Finite.Is(ray.Origin) && Finite.Is(ray.Direction);
     }
 
     private Jolt.BodyID MovingIdOf(Entity entity)

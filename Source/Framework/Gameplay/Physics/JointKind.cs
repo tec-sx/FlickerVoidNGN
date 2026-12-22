@@ -57,8 +57,7 @@ internal sealed class JointKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Entity entity = entities[i];
             if (!_physics.HasBody(entity) || _physics.GetKind(entity) != BodyKindType.Dynamic)
@@ -68,16 +67,9 @@ internal sealed class JointKind : ComponentKind
             }
 
             Entity parent = Entity.None;
-            JsonElement parentData;
-            string parentText = string.Empty;
-            if (row.TryGetProperty("parent"u8, out parentData) && parentData.ValueKind == JsonValueKind.String)
+            string text = fields.Text("parent"u8, string.Empty);
+            if (text.Length > 0)
             {
-                parentText = parentData.GetString() ?? string.Empty;
-            }
-
-            if (parentText.Length > 0)
-            {
-                string text = parentText;
                 EntityId id;
                 if (EntityId.TryParse(text, out id))
                 {
@@ -91,12 +83,8 @@ internal sealed class JointKind : ComponentKind
                 }
             }
 
-            bool hinge = true;
-            JsonElement type;
-            if (row.TryGetProperty("type"u8, out type) && type.ValueEquals("slider"u8))
-            {
-                hinge = false;
-            }
+            string type = fields.Text("type"u8, "hinge");
+            bool hinge = type != "slider";
 
             float unit = 1;
             if (hinge)
@@ -109,24 +97,32 @@ internal sealed class JointKind : ComponentKind
             float max = fields.Number("max"u8, 0) * unit;
             float limit = fields.Number("maxForce"u8, 0);
             JointHandle joint;
-            if (hinge)
+            try
             {
-                HingeDescription description = new HingeDescription();
-                description.Point = fields.Vector("point"u8, Vector3.Zero);
-                description.Axis = axis;
-                description.Min = min;
-                description.Max = max;
-                description.MaxTorque = limit;
-                joint = _physics.Joints.AddHinge(entity, parent, description);
+                if (hinge)
+                {
+                    HingeDescription description = new HingeDescription();
+                    description.Point = fields.Vector("point"u8, Vector3.Zero);
+                    description.Axis = axis;
+                    description.Min = min;
+                    description.Max = max;
+                    description.MaxTorque = limit;
+                    joint = _physics.Joints.AddHinge(entity, parent, description);
+                }
+                else
+                {
+                    SliderDescription description = new SliderDescription();
+                    description.Axis = axis;
+                    description.Min = min;
+                    description.Max = max;
+                    description.MaxForce = limit;
+                    joint = _physics.Joints.AddSlider(entity, parent, description);
+                }
             }
-            else
+            catch (ArgumentException exception)
             {
-                SliderDescription description = new SliderDescription();
-                description.Axis = axis;
-                description.Min = min;
-                description.Max = max;
-                description.MaxForce = limit;
-                joint = _physics.Joints.AddSlider(entity, parent, description);
+                context.Problem(i, exception.Message);
+                continue;
             }
 
             _joints.Add(entity) = joint;

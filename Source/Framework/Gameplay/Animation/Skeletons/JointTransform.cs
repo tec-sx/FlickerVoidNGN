@@ -49,7 +49,9 @@ public readonly struct JointTransform
     public JointTransform Inverse()
     {
         Quaternion rotation = Quaternion.Conjugate(Rotation);
-        Vector3 scale = Vector3.One / Scale;
+        Vector3 flat = Vector3.Equals(Scale, Vector3.Zero);
+        Vector3 divided = Vector3.One / Scale;
+        Vector3 scale = Vector3.ConditionalSelect(flat, Vector3.Zero, divided);
         Vector3 scaled = scale * -Translation;
         Vector3 translation = Vector3.Transform(scaled, rotation);
         return new JointTransform(rotation, translation, scale);

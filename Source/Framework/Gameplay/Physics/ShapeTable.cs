@@ -9,13 +9,19 @@ using Jolt = JoltPhysicsSharp;
 namespace Straylight.Framework.Gameplay.Physics;
 
 /// <summary>
-/// The collision shapes, shared between bodies: a hundred crates of one size are one shape. Releasing a shape forgets it; the bodies
-/// made with it keep it until they are removed, as Jolt counts who holds a shape. Each shape also keeps its bounds and the triangles
+/// The collision shapes, shared between bodies: a hundred crates of one size are one shape. A released shape goes with
+/// the last body made with it, at once when there is none. Each shape also keeps its bounds and the triangles
 /// that stand for it when the ground is built for paths: a box its faces, a sphere and a capsule an eight-sided column round them,
 /// a hull the box round its points, triangles and compounds their own.
 /// </summary>
 public sealed class ShapeTable : IDisposable
 {
+    /// <summary>The thinnest a shape is, in metres.</summary>
+    public const float LeastSize = 0.001f;
+
+    /// <summary>The farthest a shape reaches from its middle, in metres.</summary>
+    public const float MostSize = 10000;
+
     private const float ConvexRadius = 0.05f;
     private const int ColumnSides = 8;
 
@@ -31,7 +37,8 @@ public sealed class ShapeTable : IDisposable
     private Vector3[]?[] _points;
     private int[]?[] _indices;
     private int[]?[] _solids;
-    private readonly List<Jolt.Shape> _released = new List<Jolt.Shape>();
+    private int[] _holders;
+    private bool[] _released;
 
     internal ShapeTable()
     {
@@ -44,6 +51,8 @@ public sealed class ShapeTable : IDisposable
         _points = new Vector3[]?[_map.Capacity];
         _indices = new int[]?[_map.Capacity];
         _solids = new int[]?[_map.Capacity];
+        _holders = new int[_map.Capacity];
+        _released = new bool[_map.Capacity];
     }
 
     public int Count
@@ -58,9 +67,10 @@ public sealed class ShapeTable : IDisposable
     public ShapeHandle AddBox(Vector3 halfSize)
     {
         float smallest = MathF.Min(halfSize.X, MathF.Min(halfSize.Y, halfSize.Z));
-        if (!(smallest > 0))
+        float largest = MathF.Max(halfSize.X, MathF.Max(halfSize.Y, halfSize.Z));
+        if (!IsSize(smallest) || !IsSize(largest))
         {
-            throw new ArgumentOutOfRangeException(nameof(halfSize), "A box's half sizes are more than 0.");
+            throw new ArgumentOutOfRangeException(nameof(halfSize), "A box's half sizes are 1 mm to 10 km.");
         }
 
         float radius = MathF.Min(ConvexRadius, smallest);
@@ -70,9 +80,9 @@ public sealed class ShapeTable : IDisposable
 
     public ShapeHandle AddSphere(float radius)
     {
-        if (!(radius > 0))
+        if (!IsSize(radius))
         {
-            throw new ArgumentOutOfRangeException(nameof(radius), "A sphere's radius is more than 0.");
+            throw new ArgumentOutOfRangeException(nameof(radius), "A sphere's radius is 1 mm to 10 km.");
         }
 
         Jolt.SphereShape shape = new Jolt.SphereShape(radius);
@@ -83,9 +93,9 @@ public sealed class ShapeTable : IDisposable
     /// <summary>An upright capsule <paramref name="height"/> tall from end to end, about the body's place; one no taller than its width is a sphere.</summary>
     public ShapeHandle AddCapsule(float radius, float height)
     {
-        if (!(radius > 0))
+        if (!IsSize(radius) || !(height <= MostSize))
         {
-            throw new ArgumentOutOfRangeException(nameof(radius), "A capsule's radius is more than 0.");
+            throw new ArgumentOutOfRangeException(nameof(radius), "A capsule's radius is 1 mm to 10 km and its height no more.");
         }
 
         float halfCylinder = height * 0.5f - radius;
@@ -109,11 +119,13 @@ public sealed class ShapeTable : IDisposable
             throw new ArgumentException("A hull needs at least four points.", nameof(points));
         }
 
+        Bounds bounds = BoundsOf(points);
+
         Jolt.ConvexHullShapeSettings settings = new Jolt.ConvexHullShapeSettings(points, ConvexRadius);
         try
         {
             Jolt.Shape shape = settings.Create();
-            return Keep(shape, ShapeKindType.Hull, Vector3.Zero, BoundsOf(points), null, null);
+            return Keep(shape, ShapeKindType.Hull, Vector3.Zero, bounds, null, null);
         }
         finally
         {
@@ -129,6 +141,7 @@ public sealed class ShapeTable : IDisposable
             throw new ArgumentException("Triangles take three indices each.", nameof(indices));
         }
 
+        Bounds bounds = BoundsOf(points);
         Vector3[] vertices = points.ToArray();
         Jolt.IndexedTriangle[] triangles = new Jolt.IndexedTriangle[indices.Length / 3];
         for (int t = 0; t < triangles.Length; t++)
@@ -149,7 +162,7 @@ public sealed class ShapeTable : IDisposable
         {
             Jolt.Shape shape = settings.Create();
             int[] kept = indices.ToArray();
-            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero, BoundsOf(vertices), vertices, kept);
+            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero, bounds, vertices, kept);
         }
         finally
         {
@@ -273,7 +286,7 @@ public sealed class ShapeTable : IDisposable
         }
     }
 
-    /// <summary>Forgets the shape; the bodies made with it keep it.</summary>
+    /// <summary>The maker is done with the shape: it goes now, or with the last body made with it.</summary>
     public void Release(ShapeHandle shape)
     {
         int slot = _map.GetSlot(shape.Value);
@@ -282,6 +295,30 @@ public sealed class ShapeTable : IDisposable
             return;
         }
 
+        _released[slot] = true;
+        if (_holders[slot] == 0)
+        {
+            Free(shape, slot);
+        }
+    }
+
+    internal void Hold(ShapeHandle shape)
+    {
+        _holders[SlotOf(shape)]++;
+    }
+
+    internal void Drop(ShapeHandle shape)
+    {
+        int slot = SlotOf(shape);
+        _holders[slot]--;
+        if (_released[slot] && _holders[slot] == 0)
+        {
+            Free(shape, slot);
+        }
+    }
+
+    private void Free(ShapeHandle shape, int slot)
+    {
         Jolt.Shape? kept = _shapes[slot];
         Jolt.BodyCreationSettings? settings = _settings[slot];
         _map.Remove(shape.Value, out int gap, out int moved);
@@ -293,17 +330,15 @@ public sealed class ShapeTable : IDisposable
         _points[gap] = _points[moved];
         _indices[gap] = _indices[moved];
         _solids[gap] = _solids[moved];
+        _holders[gap] = _holders[moved];
+        _released[gap] = _released[moved];
         _shapes[moved] = null;
         _settings[moved] = null;
         _points[moved] = null;
         _indices[moved] = null;
         _solids[moved] = null;
         settings?.Dispose();
-        if (kept is not null)
-        {
-            // Disposed with the table, as a body made with it may still hold Jolt's shape through the wrapper.
-            _released.Add(kept);
-        }
+        kept?.Dispose();
     }
 
     public void Dispose()
@@ -313,13 +348,6 @@ public sealed class ShapeTable : IDisposable
             _settings[slot]?.Dispose();
             _shapes[slot]?.Dispose();
         }
-
-        for (int i = 0; i < _released.Count; i++)
-        {
-            _released[i].Dispose();
-        }
-
-        _released.Clear();
     }
 
     internal Jolt.Shape Get(ShapeHandle shape)
@@ -375,6 +403,8 @@ public sealed class ShapeTable : IDisposable
             Array.Resize(ref _points, _map.Capacity);
             Array.Resize(ref _indices, _map.Capacity);
             Array.Resize(ref _solids, _map.Capacity);
+            Array.Resize(ref _holders, _map.Capacity);
+            Array.Resize(ref _released, _map.Capacity);
         }
 
         int slot = _map.Count - 1;
@@ -386,7 +416,14 @@ public sealed class ShapeTable : IDisposable
         _points[slot] = points;
         _indices[slot] = indices;
         _solids[slot] = null;
+        _holders[slot] = 0;
+        _released[slot] = false;
         return new ShapeHandle(handle);
+    }
+
+    private static bool IsSize(float size)
+    {
+        return size >= LeastSize && size <= MostSize;
     }
 
     private static Bounds BoundsOf(ReadOnlySpan<Vector3> points)
@@ -397,6 +434,13 @@ public sealed class ShapeTable : IDisposable
         {
             min = Vector3.Min(min, points[i]);
             max = Vector3.Max(max, points[i]);
+        }
+
+        // A point that is no number makes a corner that is none, which no comparison holds for.
+        Vector3 reach = Vector3.Max(Vector3.Abs(min), Vector3.Abs(max));
+        if (!(reach.X <= MostSize && reach.Y <= MostSize && reach.Z <= MostSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(points), "A shape's points are within 10 km of its middle.");
         }
 
         return new Bounds(min, max);

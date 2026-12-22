@@ -572,6 +572,13 @@ public sealed class AnimatorTable
         _failed[row] = failedVersion;
     }
 
+    /// <summary>Whether the entity has an animator whose actor is still to be made, rather than one its files could not make.</summary>
+    internal bool AwaitsActor(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        return row >= 0 && _actors[row] is null && _failed[row] < 0;
+    }
+
     internal int GetFailedAt(int row)
     {
         return _failed[row];

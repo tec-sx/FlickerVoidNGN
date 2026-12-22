@@ -16,9 +16,6 @@ internal sealed class PerceiverKind : ComponentKind
 {
     public const string Key = "perceiver";
 
-    /// <summary>The farthest a perceiver sees or hears, in metres: a look visits every grid cell within its range.</summary>
-    public const float MostRange = 200;
-
     private readonly PerceptionTable _perception;
 
     public PerceiverKind(PerceptionTable perception)
@@ -26,9 +23,10 @@ internal sealed class PerceiverKind : ComponentKind
     {
         BelongsToWorld = true;
         _perception = perception;
-        SetRange("sightRange", 0, MostRange);
+        SetRange("sightRange", 0, PerceptionTable.MostRange);
+        SetMinimum("interval", 0.01);
         SetRange("sightAngle", 0, 360);
-        SetRange("hearingRange", 0, MostRange);
+        SetRange("hearingRange", 0, PerceptionTable.MostRange);
     }
 
     public override bool IsSaved

@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 
@@ -35,6 +36,7 @@ public sealed class MoverTable
     private Vector3[] _positions = new Vector3[64];
     private Vector3[] _written = new Vector3[64];
     private Vector3[] _before = new Vector3[64];
+    private int[] _writeSteps = new int[64];
     private float[] _yaws = new float[64];
     private Vector3[] _velocities = new Vector3[64];
     private Vector3[][] _pathPoints = new Vector3[64][];
@@ -58,6 +60,9 @@ public sealed class MoverTable
     private Vector3[] _writePositions = new Vector3[64];
     private Quaternion[] _writeRotations = new Quaternion[64];
     private int _moving;
+    private int _ways;
+    private int _waiting;
+    private int _first;
 
     internal MoverTable(TransformManager transforms, PhysicsManager physics, PathFinder paths, NavigationOptions options)
     {
@@ -81,6 +86,15 @@ public sealed class MoverTable
         get
         {
             return _moving;
+        }
+    }
+
+    /// <summary>The movers that stand and wait for their way, as one update finds only so many (<see cref="NavigationOptions.WaysPerFrame"/>).</summary>
+    public int Waiting
+    {
+        get
+        {
+            return _waiting;
         }
     }
 
@@ -111,7 +125,7 @@ public sealed class MoverTable
         }
     }
 
-    /// <summary>A mover standing where its transform is, facing as it faces. A body it has is kinematic.</summary>
+    /// <summary>A mover standing where its transform is, facing as it faces, its speeds more than 0. A body it has is kinematic.</summary>
     public void Add(Entity entity, in MoverDescription description)
     {
         if (!_transforms.Has(entity))
@@ -122,6 +136,11 @@ public sealed class MoverTable
         if (_physics.HasBody(entity) && _physics.GetKind(entity) != BodyKindType.Kinematic)
         {
             throw new ArgumentException("A mover's body is kinematic.", nameof(entity));
+        }
+
+        if (!(description.Speed > 0) || !(description.RunSpeed > 0) || !(description.TurnSpeed >= 0) || !Finite.Is(description.Speed + description.RunSpeed + description.TurnSpeed + description.GroundOffset))
+        {
+            throw new ArgumentException("A mover walks and runs at more than 0 metres a second and turns at 0 (at once) or more.", nameof(description));
         }
 
         int row = _map.Add(entity);
@@ -137,7 +156,11 @@ public sealed class MoverTable
         _nears[row] = 0;
         _steers[row] = Vector2.Zero;
         _velocities[row] = Vector3.Zero;
-        _pathPoints[row] = Array.Empty<Vector3>();
+        if (_pathPoints[row] is null)
+        {
+            _pathPoints[row] = Array.Empty<Vector3>();
+        }
+
         _pathCounts[row] = 0;
         _polygons[row] = PathFinder.None;
         _rootSteps[row] = 0;
@@ -156,10 +179,12 @@ public sealed class MoverTable
 
         if (row != moved)
         {
+            // The row left keeps the array of the one that went, for the next mover to write its way into.
+            Vector3[] spare = _pathPoints[row];
             MoveRow(moved, row);
+            _pathPoints[moved] = spare;
         }
 
-        _pathPoints[moved] = Array.Empty<Vector3>();
         return true;
     }
 
@@ -205,7 +230,7 @@ public sealed class MoverTable
     {
         int row = RowOf(entity);
         float length = direction.Length();
-        if (length < 1e-4f)
+        if (!Finite.Is(length) || length < 1e-4f)
         {
             Stop(entity);
             return;
@@ -227,6 +252,12 @@ public sealed class MoverTable
     public void Face(Entity entity, Vector3 point)
     {
         int row = RowOf(entity);
+        if (!Finite.Is(point))
+        {
+            Block(entity, point);
+            return;
+        }
+
         Follow(row);
         _states[row] = MoverStateType.Turning;
         _facePoints[row] = point;
@@ -255,7 +286,14 @@ public sealed class MoverTable
     public void ApplyRootMotion(Entity entity, Vector3 step, float turn)
     {
         int row = RowOf(entity);
-        _rootSteps[row] = MathF.Sqrt(step.X * step.X + step.Z * step.Z);
+        float length = MathF.Sqrt(step.X * step.X + step.Z * step.Z);
+        if (!Finite.Is(length) || !Finite.Is(turn))
+        {
+            length = 0;
+            turn = 0;
+        }
+
+        _rootSteps[row] = length;
         _rootTurns[row] = turn;
     }
 
@@ -311,6 +349,8 @@ public sealed class MoverTable
         _facedCount = 0;
         _blockedCount = 0;
         _moving = 0;
+        _ways = 0;
+        _waiting = 0;
         for (int i = 0; i < _pendingBlockedCount; i++)
         {
             Append(ref _blocked, ref _blockedCount, _pendingBlocked[i]);
@@ -321,8 +361,20 @@ public sealed class MoverTable
         ReadOnlySpan<int> changed = _paths.ChangedSlots;
         int count = _map.Count;
         ReadOnlySpan<Entity> entities = _map.Entities;
-        for (int row = 0; row < count; row++)
+        int first = _first;
+        if (first >= count)
         {
+            first = 0;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            int row = first + i;
+            if (row >= count)
+            {
+                row -= count;
+            }
+
             MoverStateType state = _states[row];
             if (state == MoverStateType.Idle && _rootTurns[row] == 0)
             {
@@ -378,14 +430,21 @@ public sealed class MoverTable
             Vector3 place = end;
             place.Y += _descriptions[row].GroundOffset;
             Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaws[row]);
-            _before[row] = _written[row];
-            _written[row] = place;
             if (_physics.HasBody(entity))
             {
+                int step = _physics.StepCount;
+                if (_writeSteps[row] != step)
+                {
+                    _before[row] = _written[row];
+                    _writeSteps[row] = step;
+                }
+
+                _written[row] = place;
                 _physics.MoveKinematic(entity, place, rotation);
                 continue;
             }
 
+            _written[row] = place;
             if (writes == _writeEntities.Length)
             {
                 GrowWrites();
@@ -449,9 +508,24 @@ public sealed class MoverTable
             _planned[row] = true;
         }
 
-        if (_planned[row])
+        if (_planned[row] && _ways >= _options.WaysPerFrame)
+        {
+            if (_waiting == 0)
+            {
+                _first = row;
+            }
+
+            // One that still has its old way walks on along it; one that has none stands until its turn.
+            _waiting++;
+            if (_pathCounts[row] == 0)
+            {
+                return;
+            }
+        }
+        else if (_planned[row])
         {
             _planned[row] = false;
+            _ways++;
             if (!Plan(row))
             {
                 _states[row] = MoverStateType.Blocked;
@@ -503,13 +577,21 @@ public sealed class MoverTable
 
     private bool Plan(int row)
     {
-        int count = _paths.FindPath(_positions[row], _destinations[row], ref _pathPoints[row]);
+        ReadOnlySpan<Vector3> way = _paths.FindWay(_positions[row], _destinations[row]);
+        int count = way.Length;
         if (count == 0)
         {
             return false;
         }
 
         Vector3[] points = _pathPoints[row];
+        if (points.Length < count)
+        {
+            points = new Vector3[Math.Max(16, count * 2)];
+            _pathPoints[row] = points;
+        }
+
+        way.CopyTo(points);
         float length = 0;
         float minX = points[0].X;
         float maxX = minX;
@@ -627,18 +709,19 @@ public sealed class MoverTable
         return false;
     }
 
-    // A place set from outside since the mover last moved itself (its transform is neither where it put it last nor before that,
-    // as a kinematic body is there a step later) is taken; a jump far off finds its way again.
+    // A place set from outside since the mover last moved itself is taken; a jump far off finds its way again. Its transform is
+    // where it put it last, or for a kinematic body no step has moved since, where the last step left it.
     private void Follow(int row)
     {
         Entity entity = _map.GetEntity(row);
         Vector3 place = _transforms.GetWorldPosition(entity);
-        if (Vector3.DistanceSquared(place, _written[row]) <= FollowDistance * FollowDistance)
+        Vector3 expected = _written[row];
+        if (_writeSteps[row] == _physics.StepCount)
         {
-            return;
+            expected = _before[row];
         }
 
-        if (Vector3.DistanceSquared(place, _before[row]) <= FollowDistance * FollowDistance)
+        if (Vector3.DistanceSquared(place, expected) <= FollowDistance * FollowDistance)
         {
             return;
         }
@@ -649,11 +732,13 @@ public sealed class MoverTable
         _positions[row] = feet;
         _written[row] = place;
         _before[row] = place;
+        _writeSteps[row] = 0;
         _yaws[row] = YawOf(_transforms.GetWorldRotation(entity));
         _polygons[row] = PathFinder.None;
         if (far && _states[row] == MoverStateType.Walking)
         {
             _planned[row] = true;
+            _pathCounts[row] = 0;
         }
     }
 
@@ -666,6 +751,7 @@ public sealed class MoverTable
         _positions[row] = feet;
         _written[row] = place;
         _before[row] = place;
+        _writeSteps[row] = 0;
         _yaws[row] = YawOf(_transforms.GetWorldRotation(entity));
         _polygons[row] = PathFinder.None;
     }
@@ -683,17 +769,7 @@ public sealed class MoverTable
 
     private static float Wrap(float angle)
     {
-        while (angle > MathF.PI)
-        {
-            angle -= MathF.Tau;
-        }
-
-        while (angle < -MathF.PI)
-        {
-            angle += MathF.Tau;
-        }
-
-        return angle;
+        return MathF.IEEERemainder(angle, MathF.Tau);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -728,6 +804,7 @@ public sealed class MoverTable
         _positions[to] = _positions[from];
         _written[to] = _written[from];
         _before[to] = _before[from];
+        _writeSteps[to] = _writeSteps[from];
         _yaws[to] = _yaws[from];
         _velocities[to] = _velocities[from];
         _pathPoints[to] = _pathPoints[from];
@@ -756,6 +833,7 @@ public sealed class MoverTable
         Array.Resize(ref _positions, size);
         Array.Resize(ref _written, size);
         Array.Resize(ref _before, size);
+        Array.Resize(ref _writeSteps, size);
         Array.Resize(ref _yaws, size);
         Array.Resize(ref _velocities, size);
         Array.Resize(ref _pathPoints, size);
