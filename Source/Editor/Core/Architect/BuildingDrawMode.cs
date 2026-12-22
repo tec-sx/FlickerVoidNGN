@@ -11,7 +11,7 @@ using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Gameplay.Architect.Making;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 

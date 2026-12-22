@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>A box along the axes, from its smallest to its largest corner, such as what a mesh or a body takes up.</summary>
 public readonly struct Bounds

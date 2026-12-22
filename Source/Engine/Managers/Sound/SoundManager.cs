@@ -14,7 +14,7 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound;
 

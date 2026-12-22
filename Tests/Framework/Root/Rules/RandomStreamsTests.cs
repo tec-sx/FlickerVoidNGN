@@ -1,4 +1,4 @@
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Rules;

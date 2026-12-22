@@ -2,6 +2,7 @@ using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
+using Straylight.Tests;
 using Xunit;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;
@@ -374,14 +375,15 @@ public sealed class TriggerTableTests : IDisposable
             _builder.World.Physics.Step(PhysicsManager.StepSeconds);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 60; i++)
+        long allocated = Allocations.Least(() =>
         {
-            _builder.World.Transforms.SetWorld(area, new Vector3(i % 3, 1, 0), Quaternion.Identity);
-            _builder.World.Physics.Step(PhysicsManager.StepSeconds);
-        }
+            for (int i = 0; i < 60; i++)
+            {
+                _builder.World.Transforms.SetWorld(area, new Vector3(i % 3, 1, 0), Quaternion.Identity);
+                _builder.World.Physics.Step(PhysicsManager.StepSeconds);
+            }
+        });
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.Should().Be(0);
     }
 }

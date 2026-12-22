@@ -78,7 +78,8 @@ public sealed unsafe class ExternalPass : IDisposable
             SubpassCount = 1,
             PSubpasses = &subpass,
         };
-        VulkanResult.Check(device.Vk.CreateRenderPass(device.Handle, &info, null, out Silk.NET.Vulkan.RenderPass renderPass));
+        Silk.NET.Vulkan.RenderPass renderPass;
+        VulkanResult.Check(device.Vk.CreateRenderPass(device.Handle, &info, null, out renderPass));
         RenderPass = (nint)renderPass.Handle;
     }
 

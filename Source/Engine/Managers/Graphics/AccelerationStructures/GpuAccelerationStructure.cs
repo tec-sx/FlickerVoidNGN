@@ -74,7 +74,8 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
         info.Offset = 0;
         info.Size = sizes.AccelerationStructureSize;
         info.Type = type;
-        VulkanResult.Check(extension.CreateAccelerationStructure(device.Handle, &info, null, out AccelerationStructureKHR handle));
+        AccelerationStructureKHR handle;
+        VulkanResult.Check(extension.CreateAccelerationStructure(device.Handle, &info, null, out handle));
         Handle = handle;
         AccelerationStructureDeviceAddressInfoKHR addressInfo = new AccelerationStructureDeviceAddressInfoKHR();
         addressInfo.SType = StructureType.AccelerationStructureDeviceAddressInfoKhr;

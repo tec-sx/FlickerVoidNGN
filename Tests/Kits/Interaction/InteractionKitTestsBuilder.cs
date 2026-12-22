@@ -266,6 +266,23 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         Run();
     }
 
+    /// <summary>Whether the condition holds with the entity as its target.</summary>
+    public bool Ask(string json, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Condition condition = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, target);
+        return condition.Evaluate(in context);
+    }
+
+    public void Apply(string json, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Effect effect = _game!.Rules.ReadEffect(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, target);
+        effect.Apply(in context);
+    }
+
     public string Write(Entity entity, string kind)
     {
         ComponentKind? found = _game!.Components.Find(kind);

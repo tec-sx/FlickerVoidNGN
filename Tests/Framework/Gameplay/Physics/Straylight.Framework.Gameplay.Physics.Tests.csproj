@@ -4,4 +4,7 @@
     <!-- Scene files are read through a game, the one place scenes, kinds and saves meet. -->
     <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Allocations.cs" Link="Allocations.cs" />
+  </ItemGroup>
 </Project>

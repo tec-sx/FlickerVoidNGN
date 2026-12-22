@@ -595,7 +595,11 @@ public sealed class TimelinePlayer
                     continue;
                 }
 
-                play.FellBack ??= MakeFellBack(timeline);
+                if (play.FellBack is null)
+                {
+                    play.FellBack = MakeFellBack(timeline);
+                }
+
                 play.FellBack[track][clip] = true;
                 string key = timeline.Name + "|" + wanted.Binding + "|" + wanted.Place;
                 if (_fellBack.Add(key))

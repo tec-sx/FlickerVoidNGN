@@ -6,7 +6,7 @@ using System.Runtime.Intrinsics;
 using System.Threading;
 
 using Straylight.Engine.Managers.Sound.Spatial;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound.Mixing;
 

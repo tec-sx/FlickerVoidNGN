@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>
 /// The six planes around what a view-projection sees, facing in and of unit length, to skip what lies wholly outside a view. Many

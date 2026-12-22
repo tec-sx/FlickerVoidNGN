@@ -74,7 +74,8 @@ public sealed class TagRegistry
     public void Read(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
-        if (!document.RootElement.TryGetProperty("tags", out JsonElement tags))
+        JsonElement tags;
+        if (!document.RootElement.TryGetProperty("tags", out tags))
         {
             return;
         }
@@ -99,7 +100,8 @@ public sealed class TagRegistry
     /// <summary>The tag of this name, declared with every tag above it if it was not yet; a kit declares the branches it reads.</summary>
     public Tag Declare(string name)
     {
-        if (_byName.TryGetValue(name, out Tag known))
+        Tag known;
+        if (_byName.TryGetValue(name, out known))
         {
             return known;
         }
@@ -135,7 +137,8 @@ public sealed class TagRegistry
     /// <summary>Throws when the tag was never declared.</summary>
     public Tag Get(string name)
     {
-        if (!_byName.TryGetValue(name, out Tag tag))
+        Tag tag;
+        if (!_byName.TryGetValue(name, out tag))
         {
             throw new KeyNotFoundException("The tag '" + name + "' was never declared.");
         }

@@ -1,4 +1,5 @@
 using Straylight.Engine.Managers.Sound.Mixing;
+using Straylight.Tests;
 
 namespace Straylight.Engine.Managers.Sound.Tests;
 
@@ -634,13 +635,13 @@ public sealed class SoundManagerTests : IDisposable
             PlayAFrame(clip, in voice, output, meters);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 200; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            PlayAFrame(clip, in voice, output, meters);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int frame = 0; frame < 200; frame++)
+            {
+                PlayAFrame(clip, in voice, output, meters);
+            }
+        });
 
         allocated.Should().Be(0);
     }

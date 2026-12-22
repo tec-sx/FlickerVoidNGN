@@ -47,7 +47,8 @@ internal sealed class BlendSpaceBuilder
         CheckPlaces();
         int[] faces = _file.Faces is null ? MakeFaces() : CheckFaces(_file.Faces);
         float[][] lines = MakeLines();
-        int[] gridExamples = MakeGrid(faces, lines, out float[] gridWeights);
+        float[] gridWeights;
+        int[] gridExamples = MakeGrid(faces, lines, out gridWeights);
         BlendSpaceParts parts = new BlendSpaceParts()
         {
             Axes = _axes,

@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Presentation.Graphics.Tests;

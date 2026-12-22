@@ -82,7 +82,8 @@ public sealed class BlendSpaceBinding
         }
 
         Clip lead = _clips[heaviest].Clip;
-        FindSpan(heaviest, phase, next, wraps, out ClipSpan leadSpan);
+        ClipSpan leadSpan;
+        FindSpan(heaviest, phase, next, wraps, out leadSpan);
         float leadRate = played * lead.Duration * Space.GetClipRate(heaviest) / length;
         if (Space.Sync == BlendSpaceSync.None)
         {
@@ -321,7 +322,8 @@ public sealed class BlendSpaceBinding
                 continue;
             }
 
-            FindSpan(clip, phase, next, wraps, out ClipSpan span);
+            ClipSpan span;
+            FindSpan(clip, phase, next, wraps, out span);
             JointTransform step = played.GetRootMotion(span.From, span.To, span.Wraps);
             Quaternion rotation = step.Rotation;
             if (rotation.W < 0)

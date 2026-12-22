@@ -418,4 +418,26 @@ public sealed class InteractionKitTests : IDisposable
         _builder.Fact("Bell.Rung").Should().Be(1);
         _builder.LastEnd().Should().Be(InteractionEndType.Succeeded);
     }
+
+    [Fact]
+    public void RulesLockUnlockAndAskOfTheTargetWhenTheyNameNoThing()
+    {
+        _builder.WithBell("\"lock\": { \"locked\": true }, \"toggle\": { }").Build();
+        _builder.Run();
+        Entity bell = _builder.Find(InteractionKitTestsBuilder.Bell);
+
+        bool locked = _builder.Ask("{ \"type\": \"" + LockedCondition.Name + "\" }", bell);
+        _builder.Apply("{ \"type\": \"" + SetLockedEffect.UnlockName + "\" }", bell);
+        bool afterUnlock = _builder.Ask("{ \"type\": \"" + LockedCondition.Name + "\" }", bell);
+        bool off = _builder.Ask("{ \"type\": \"" + ToggledCondition.Name + "\" }", bell);
+        _builder.Apply("{ \"type\": \"" + ToggleEffect.Name + "\" }", bell);
+        bool on = _builder.Ask("{ \"type\": \"" + ToggledCondition.Name + "\" }", bell);
+        _builder.Apply("{ \"type\": \"" + SetLockedEffect.LockName + "\" }", bell);
+
+        locked.Should().BeTrue();
+        afterUnlock.Should().BeFalse();
+        off.Should().BeFalse();
+        on.Should().BeTrue();
+        _builder.Kit.Interactions.Locks.IsLocked(bell).Should().BeTrue();
+    }
 }

@@ -1,6 +1,6 @@
 using System.Numerics;
 using AwesomeAssertions;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;

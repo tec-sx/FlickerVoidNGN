@@ -45,7 +45,12 @@ public sealed class GraphCompileContext
     {
         get
         {
-            return _mirror ??= new PoseMirror(Skeleton);
+            if (_mirror is null)
+            {
+                _mirror = new PoseMirror(Skeleton);
+            }
+
+            return _mirror;
         }
     }
 
@@ -63,7 +68,8 @@ public sealed class GraphCompileContext
     /// <summary>The clip at the path bound to the body, shared by every node playing it.</summary>
     public ClipBinding BindClip(string path)
     {
-        if (_bindings.TryGetValue(path, out ClipBinding? binding))
+        ClipBinding? binding;
+        if (_bindings.TryGetValue(path, out binding))
         {
             return binding;
         }
@@ -78,7 +84,8 @@ public sealed class GraphCompileContext
     /// <summary>The blend space at the path bound to the body, shared by every node playing it.</summary>
     public BlendSpaceBinding BindBlendSpace(string path)
     {
-        if (_blendSpaces.TryGetValue(path, out BlendSpaceBinding? binding))
+        BlendSpaceBinding? binding;
+        if (_blendSpaces.TryGetValue(path, out binding))
         {
             return binding;
         }

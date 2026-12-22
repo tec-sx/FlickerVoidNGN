@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
-namespace Straylight.Engine.Services.Tests.SLMath;
+namespace Straylight.Engine.Services.Tests.Mathematics;
 
 public sealed class BoundsTests
 {

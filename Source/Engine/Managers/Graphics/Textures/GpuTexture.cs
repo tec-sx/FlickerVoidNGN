@@ -71,11 +71,13 @@ public sealed unsafe class GpuTexture : IDisposable
             info.PNext = &external;
         }
 
-        VulkanResult.Check(vk.CreateImage(device.Handle, &info, null, out Image image));
+        Image image;
+        VulkanResult.Check(vk.CreateImage(device.Handle, &info, null, out image));
         Handle = image;
         _ownsImage = true;
 
-        vk.GetImageMemoryRequirements(device.Handle, image, out MemoryRequirements requirements);
+        MemoryRequirements requirements;
+        vk.GetImageMemoryRequirements(device.Handle, image, out requirements);
         MemoryDedicatedAllocateInfo dedicated = new MemoryDedicatedAllocateInfo();
         dedicated.SType = StructureType.MemoryDedicatedAllocateInfo;
         dedicated.Image = image;
@@ -164,7 +166,8 @@ public sealed unsafe class GpuTexture : IDisposable
         info.ViewType = ImageViewType.Type2D;
         info.Format = Description.Format.ToVulkan();
         info.SubresourceRange = new ImageSubresourceRange(Aspect, 0, (uint)mipLevels, 0, 1);
-        VulkanResult.Check(_device.Vk.CreateImageView(_device.Handle, &info, null, out ImageView view));
+        ImageView view;
+        VulkanResult.Check(_device.Vk.CreateImageView(_device.Handle, &info, null, out view));
         return view;
     }
 

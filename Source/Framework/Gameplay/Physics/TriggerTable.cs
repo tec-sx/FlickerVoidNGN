@@ -207,7 +207,9 @@ public sealed class TriggerTable
 
         LeaveArea(entity);
         _physics.Shapes.Drop(_shapes[row]);
-        _map.Remove(entity, out int gap, out int moved);
+        int gap;
+        int moved;
+        _map.Remove(entity, out gap, out moved);
         if (gap != moved)
         {
             _shapes[gap] = _shapes[moved];
@@ -604,7 +606,8 @@ public sealed class TriggerTable
                         long key = GridCell.Key(x, z);
                         if (pass == 0)
                         {
-                            if (!_cells.TryGetValue(key, out int slot))
+                            int slot;
+                            if (!_cells.TryGetValue(key, out slot))
                             {
                                 slot = slots;
                                 slots++;

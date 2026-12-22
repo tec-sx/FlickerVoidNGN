@@ -9,7 +9,7 @@ using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 

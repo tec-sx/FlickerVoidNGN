@@ -1,6 +1,7 @@
 using System;
 using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Controls;
+using Straylight.Tests;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
@@ -63,9 +64,7 @@ public sealed class MeterBarTests
         MeterBar bar = builder.First;
         builder.Move(bar, 20);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        builder.Move(bar, 100);
-        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+        long made = Allocations.Least(() => builder.Move(bar, 100));
 
         made.Should().Be(0);
     }

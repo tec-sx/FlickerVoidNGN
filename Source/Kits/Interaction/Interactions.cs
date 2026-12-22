@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;

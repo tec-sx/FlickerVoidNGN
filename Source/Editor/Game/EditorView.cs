@@ -15,7 +15,7 @@ using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;

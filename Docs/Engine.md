@@ -12,7 +12,7 @@ The engine book, in the project's shared files (`engine-replan/book/`), explains
 | Configuration | `.Services.Configuration` | `ConfigurationManager`, one `ConfigVariable` class of five kinds, commands, the game's and the player's settings as JSON text | yes |
 | Time | `.Services.Time` | `TimeManager` (a real or a manual clock, read once a frame), `FrameTimes` | yes |
 | Memory | `.Services.Memory` | `MemoryManager`: the frame arena, native buffers counted by tag, pools, and the garbage collector (`CollectNow`, `HoldCollector`) | yes |
-| Math | `.Services.SLMath` | `Bounds`, `Frustum` (with `CullSpheres` over one array per field), `Ray`, `DualQuaternion`, `SeededRandom` | yes; curves, rails and polygons come with their first user |
+| Math | `.Services.Mathematics` | `Bounds`, `Frustum` (with `CullSpheres` over one array per field), `Ray`, `DualQuaternion`, `SeededRandom` | yes; curves, rails and polygons come with their first user |
 | Common | `.Services.Common` | `Handle` (four bytes: a 24-bit row and an 8-bit generation), `HandleMap`, `HandleTable<T>`, `SlotAllocator` | yes; the ring buffer comes with its first user |
 | Resources | `.Services.Resources` | `ResourceManager` over `IFileSource`s (`FolderSource`, `MemoryFileSource`), kinds of files declared by their owners, `JsonFiles`, `BuiltReader` | yes; the builder's source paths and schemas come with the content tools |
 | Threads | `Straylight.Engine.Managers.Threads` | `ThreadManager`: worker threads running range jobs, which are structs | yes; background jobs come with streaming |
@@ -21,7 +21,7 @@ The engine book, in the project's shared files (`engine-replan/book/`), explains
 | Sound | `.Managers.Sound` | `SoundManager`: 64 voices, six buses, a reverb and a limiter mixed on the sound thread, clips in native memory (wav, ogg), the device, 3D direction | yes; streamed and stretched sounds come with music in Framework |
 | `EngineCore` | `Straylight.Engine` | creates the parts in order and runs `BeginFrame` and `EndFrame` | yes |
 
-The namespace of the math library is `SLMath` because a namespace named `Math` hides `System.Math`.
+The namespace of the math library is `Mathematics` because a namespace named `Math` hides `System.Math`.
 
 ## Layout
 

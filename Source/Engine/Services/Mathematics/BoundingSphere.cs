@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>A ball around something, such as a mesh, by its centre and radius: what culling tests, four numbers a row.</summary>
 public readonly struct BoundingSphere

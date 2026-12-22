@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>
 /// Chance that can be repeated (SplitMix64): a seed, and a state that can be saved and set back, so the same numbers follow. A struct
@@ -67,7 +67,8 @@ public struct SeededRandom
     private ulong NextBelow(ulong range)
     {
         ulong next = NextUInt64();
-        ulong high = Math.BigMul(next, range, out ulong low);
+        ulong low;
+        ulong high = Math.BigMul(next, range, out low);
         if (low < range)
         {
             ulong threshold = (0 - range) % range;

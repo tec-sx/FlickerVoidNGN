@@ -94,7 +94,8 @@ public sealed unsafe class CommandList : IDisposable
                 QueryType = QueryType.Timestamp,
                 QueryCount = (uint)_timestamps.Length,
             };
-            VulkanResult.Check(_vk.CreateQueryPool(device.Handle, &queryInfo, null, out QueryPool queries));
+            QueryPool queries;
+            VulkanResult.Check(_vk.CreateQueryPool(device.Handle, &queryInfo, null, out queries));
             _queries = queries;
         }
 
@@ -104,7 +105,8 @@ public sealed unsafe class CommandList : IDisposable
             Flags = CommandPoolCreateFlags.TransientBit,
             QueueFamilyIndex = device.QueueFamily,
         };
-        VulkanResult.Check(_vk.CreateCommandPool(device.Handle, &poolInfo, null, out CommandPool pool));
+        CommandPool pool;
+        VulkanResult.Check(_vk.CreateCommandPool(device.Handle, &poolInfo, null, out pool));
         _pool = pool;
 
         CommandBufferAllocateInfo allocateInfo = new CommandBufferAllocateInfo
@@ -114,7 +116,8 @@ public sealed unsafe class CommandList : IDisposable
             Level = CommandBufferLevel.Primary,
             CommandBufferCount = 1,
         };
-        VulkanResult.Check(_vk.AllocateCommandBuffers(device.Handle, &allocateInfo, out CommandBuffer buffer));
+        CommandBuffer buffer;
+        VulkanResult.Check(_vk.AllocateCommandBuffers(device.Handle, &allocateInfo, out buffer));
         Handle = buffer;
     }
 

@@ -4,7 +4,7 @@ using System.Threading;
 
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Sound.Clips;
 

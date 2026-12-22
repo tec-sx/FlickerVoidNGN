@@ -14,7 +14,8 @@ public sealed class EventLists
     /// <summary>The list its owner fills; one owner per type of row.</summary>
     public EventList<T> Declare<T>(object owner) where T : struct
     {
-        EventList<T> list = Find<T>(out Entry entry);
+        Entry entry;
+        EventList<T> list = Find<T>(out entry);
         if (entry.Owner != null && !ReferenceEquals(entry.Owner, owner))
         {
             throw new InvalidOperationException("An event list of that type already has an owner.");
@@ -27,7 +28,7 @@ public sealed class EventLists
     /// <summary>A reader takes it once, when its kit starts, and keeps it; a list nobody fills stays empty.</summary>
     public EventList<T> Get<T>() where T : struct
     {
-        return Find<T>(out Entry _);
+        return Find<T>(out _);
     }
 
     /// <summary>Empties every list the owner declared, when the owner's turn comes round.</summary>
@@ -44,7 +45,8 @@ public sealed class EventLists
 
     private EventList<T> Find<T>(out Entry entry) where T : struct
     {
-        if (_lists.TryGetValue(typeof(T), out Entry? found))
+        Entry? found;
+        if (_lists.TryGetValue(typeof(T), out found))
         {
             entry = found;
             return (EventList<T>)found.List;

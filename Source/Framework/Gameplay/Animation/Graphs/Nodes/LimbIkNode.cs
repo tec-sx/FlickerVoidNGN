@@ -21,13 +21,15 @@ public sealed class LimbIkNode : ProceduralNode
 
     protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
-        if (!rig.Limbs.TryGetValue(Limb, out RigLimb? limb))
+        RigLimb? limb;
+        if (!rig.Limbs.TryGetValue(Limb, out limb))
         {
             return;
         }
 
         string name = Target.Length == 0 ? Limb : Target;
-        if (!FindTarget(context.Inputs, rig, model, name, out RigTarget target))
+        RigTarget target;
+        if (!FindTarget(context.Inputs, rig, model, name, out target))
         {
             return;
         }
@@ -48,7 +50,8 @@ public sealed class LimbIkNode : ProceduralNode
             return true;
         }
 
-        if (!rig.Driven.TryGetValue(Limb, out RigDrivenTarget? driven))
+        RigDrivenTarget? driven;
+        if (!rig.Driven.TryGetValue(Limb, out driven))
         {
             return false;
         }

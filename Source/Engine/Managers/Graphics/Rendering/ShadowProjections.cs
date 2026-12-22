@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 

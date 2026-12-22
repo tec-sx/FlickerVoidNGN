@@ -6,8 +6,8 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 

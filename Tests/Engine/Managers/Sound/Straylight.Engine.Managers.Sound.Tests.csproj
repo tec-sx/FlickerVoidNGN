@@ -9,4 +9,7 @@
     <!-- A quarter second of a 440 Hz tone, stereo at 44.1 kHz, for the Ogg decoder. -->
     <None Include="Clips/Tone.ogg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Allocations.cs" Link="Allocations.cs" />
+  </ItemGroup>
 </Project>

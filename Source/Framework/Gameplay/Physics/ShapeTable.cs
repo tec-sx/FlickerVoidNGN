@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Common;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Jolt = JoltPhysicsSharp;
 
@@ -321,7 +321,9 @@ public sealed class ShapeTable : IDisposable
     {
         Jolt.Shape? kept = _shapes[slot];
         Jolt.BodyCreationSettings? settings = _settings[slot];
-        _map.Remove(shape.Value, out int gap, out int moved);
+        int gap;
+        int moved;
+        _map.Remove(shape.Value, out gap, out moved);
         _shapes[gap] = _shapes[moved];
         _settings[gap] = _settings[moved];
         _kinds[gap] = _kinds[moved];

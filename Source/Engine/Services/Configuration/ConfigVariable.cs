@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Services.Configuration;
 
@@ -302,7 +302,8 @@ public sealed class ConfigVariable
 
                 return false;
             case ConfigValueKind.Integer:
-                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer) && IsInRange(integer))
+                int integer;
+                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer) && IsInRange(integer))
                 {
                     Set(integer);
                     return true;
@@ -310,7 +311,8 @@ public sealed class ConfigVariable
 
                 return false;
             case ConfigValueKind.Number:
-                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && Finite.Is(number) && IsInRange(number))
+                float number;
+                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && Finite.Is(number) && IsInRange(number))
                 {
                     Set(number);
                     return true;
@@ -361,14 +363,16 @@ public sealed class ConfigVariable
             case ConfigValueKind.Boolean:
                 return "'" + text + "' is not on or off for " + Name + ".";
             case ConfigValueKind.Integer:
-                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer))
+                int integer;
+                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
                 {
                     return DescribeOutside(text);
                 }
 
                 return "'" + text + "' is not a whole number for " + Name + ".";
             case ConfigValueKind.Number:
-                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && Finite.Is(number))
+                float number;
+                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && Finite.Is(number))
                 {
                     return DescribeOutside(text);
                 }

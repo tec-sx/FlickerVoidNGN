@@ -8,7 +8,7 @@ using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Selection;
 using Straylight.Editor.Core.Undo;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Viewports;

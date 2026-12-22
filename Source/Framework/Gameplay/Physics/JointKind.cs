@@ -139,7 +139,12 @@ internal sealed class JointKind : ComponentKind
     {
         JointHandle joint = _joints.Get(entity);
         JointTable joints = _physics.Joints;
-        joints.GetDescription(joint, out Vector3 point, out Vector3 axis, out float min, out float max, out float limit);
+        Vector3 point;
+        Vector3 axis;
+        float min;
+        float max;
+        float limit;
+        joints.GetDescription(joint, out point, out axis, out min, out max, out limit);
         bool hinge = joints.GetKind(joint) == JointKindType.Hinge;
         float unit = 1;
         if (hinge)

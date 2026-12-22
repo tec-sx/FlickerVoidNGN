@@ -202,4 +202,18 @@ public sealed class MapKitTests : IDisposable
         point.Should().Be(new Vector3(0, 0, -20));
         _builder.Maps.Tracked.Should().Be(_builder.Find(Inn));
     }
+
+    [Fact]
+    public void ARuleAsksWhetherAMarkerWasFound()
+    {
+        const string Found = "{ \"type\": \"discovered\", \"marker\": \"" + Well + "\" }";
+        _builder.Build();
+        _builder.Run();
+
+        bool before = _builder.Check(Found);
+        _builder.Apply("{ \"type\": \"discoverMarker\", \"marker\": \"" + Well + "\" }");
+
+        before.Should().BeFalse();
+        _builder.Check(Found).Should().BeTrue();
+    }
 }

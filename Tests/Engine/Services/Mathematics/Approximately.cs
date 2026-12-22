@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Engine.Services.Tests.SLMath;
+namespace Straylight.Engine.Services.Tests.Mathematics;
 
 /// <summary>Approximate comparisons of the vector types the animation code works in.</summary>
 internal static class Approximately

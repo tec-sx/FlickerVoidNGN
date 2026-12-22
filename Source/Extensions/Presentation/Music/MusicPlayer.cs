@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Sound;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Audio.Tempo;

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Straylight.Framework.Reading;
@@ -48,9 +49,14 @@ public readonly struct LocalizedText
         }
     }
 
-    /// <summary>A text as files write it: <c>{ "key": "Item.Ale.Name", "text": "Ale", "note": "..." }</c>; what is not an object is empty, and a wrong key or text throws.</summary>
+    /// <summary>A text as files write it: <c>{ "key": "Item.Ale.Name", "text": "Ale", "note": "..." }</c>; anything else, and a wrong key or text, throws.</summary>
     public static LocalizedText Read(JsonElement data)
     {
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("a text is an object with a key and a text, not " + data.GetRawText() + ".");
+        }
+
         FieldReader fields = FieldReader.ForRule(data);
         return Read(fields);
     }

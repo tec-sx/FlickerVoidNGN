@@ -63,7 +63,8 @@ public sealed class TextManager
             return translated;
         }
 
-        if (_declared.TryGetValue(key, out string? written))
+        string? written;
+        if (_declared.TryGetValue(key, out written))
         {
             return written;
         }
@@ -112,7 +113,8 @@ public sealed class TextManager
 
     public void Add(StringTable table)
     {
-        if (!_tables.TryGetValue(table.Culture, out Dictionary<string, string>? texts))
+        Dictionary<string, string>? texts;
+        if (!_tables.TryGetValue(table.Culture, out texts))
         {
             texts = new Dictionary<string, string>(StringComparer.Ordinal);
             _tables.Add(table.Culture, texts);

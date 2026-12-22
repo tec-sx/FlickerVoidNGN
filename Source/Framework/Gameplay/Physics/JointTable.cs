@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Common;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Jolt = JoltPhysicsSharp;
 
@@ -217,7 +217,9 @@ public sealed class JointTable : IDisposable
         Wake(_bodies[slot]);
         Wake(_parents[slot]);
 
-        _map.Remove(joint.Value, out int gap, out int moved);
+        int gap;
+        int moved;
+        _map.Remove(joint.Value, out gap, out moved);
         _constraints[gap] = _constraints[moved];
         _kinds[gap] = _kinds[moved];
         _bodies[gap] = _bodies[moved];
@@ -384,8 +386,10 @@ public sealed class JointTable : IDisposable
         }
 
         Jolt.BodyLockInterface locks = _physics.Locks;
-        locks.LockWrite(in holder, out Jolt.BodyLockWrite holderLock);
-        locks.LockWrite(in child, out Jolt.BodyLockWrite childLock);
+        Jolt.BodyLockWrite holderLock;
+        locks.LockWrite(in holder, out holderLock);
+        Jolt.BodyLockWrite childLock;
+        locks.LockWrite(in child, out childLock);
         try
         {
             Jolt.Body? holderBody = holderLock.Body;

@@ -201,4 +201,41 @@ public sealed class DialogueKitTests
 
         builder.Conversations.IsActive.Should().BeFalse();
     }
+
+    [Fact]
+    public void ARuleAsksWhetherAConversationGoesOn()
+    {
+        const string Talking = "{ \"type\": \"inConversation\" }";
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+
+        bool before = builder.Check(Talking);
+        builder.Talk();
+        bool during = builder.Check(Talking);
+        builder.Conversations.End();
+
+        before.Should().BeFalse();
+        during.Should().BeTrue();
+        builder.Check(Talking).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void AnOptionThatIsNotOfferedCannotBeChosen(int option)
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+        bool duringTheLine = builder.Conversations.Choose(0);
+        builder.Tap(Key.Enter);
+
+        bool chosen = builder.Conversations.Choose(option);
+
+        duringTheLine.Should().BeFalse("a line offers nothing");
+        chosen.Should().BeFalse();
+        builder.Conversations.Choices.Length.Should().Be(3);
+    }
 }

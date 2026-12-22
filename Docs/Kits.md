@@ -1,6 +1,6 @@
 # The kits
 
-The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups for one kind of game, each a `GameModule` a game lists, its data kinds, scene kinds, conditions, effects and systems. A kit here is the pristine copy: a game copies it into its own source and changes it there. Copying is not built yet; for now a game references the kit's project, as the courtyard does.
+The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups for one kind of game, each a `GameModule` a game lists, its data kinds, scene kinds, conditions, effects and systems. A kit here is the pristine copy: a game copies it into its own source and changes it there. Copying is not built: until a second game exists, a game references the kit's project, as the courtyard and Bleeders do.
 
 ## Kits
 
@@ -69,7 +69,7 @@ Ported from the old engine's conversations: one conversation at a time, its grap
 
 Ported from the old engine's quests.
 
-- **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
+- **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`; one with no `id` is left out and told), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
 - **State in facts**: a quest's id holds its `QuestStateType`, an objective's id is true once done, `Story.Tracked` names the tracked quest; saves keep them with the facts.
 - **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them whenever `game.RuleChanges` moved since it last did (a fact, a tag, what is carried, locked, toggled, found or talked about, also while the game was paused), again while their effects change facts (8 passes at most); `StoryEventsSystem` clears the quest events first in the frame, so a reader later in the frame sees every change of it.
 - **Rules**: the condition `questIs` (`quest`, `state`); the effects `startQuest`, `completeQuest`, `failQuest`, `trackQuest` (`quest`) and `completeObjective` (`objective`).

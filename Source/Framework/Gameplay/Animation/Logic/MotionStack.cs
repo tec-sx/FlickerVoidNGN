@@ -32,7 +32,8 @@ public sealed class MotionStack
         int bestCount = -1;
         foreach (MotionMapFile map in _maps)
         {
-            if (!map.Motions.TryGetValue(motion, out List<MotionEntry>? entries))
+            List<MotionEntry>? entries;
+            if (!map.Motions.TryGetValue(motion, out entries))
             {
                 continue;
             }

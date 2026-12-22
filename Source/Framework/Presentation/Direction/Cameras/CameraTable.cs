@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;

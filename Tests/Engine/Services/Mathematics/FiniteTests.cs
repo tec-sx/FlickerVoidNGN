@@ -3,9 +3,9 @@ using System.Numerics;
 
 using AwesomeAssertions;
 
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
-namespace Straylight.Engine.Services.Tests.SLMath;
+namespace Straylight.Engine.Services.Tests.Mathematics;
 
 /// <summary>The one check of the Engine's doors: a number, a vector, a matrix or a row of numbers is finite or it is not.</summary>
 public sealed class FiniteTests

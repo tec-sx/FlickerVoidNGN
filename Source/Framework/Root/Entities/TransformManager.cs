@@ -159,7 +159,9 @@ public sealed class TransformManager
         _firstChild[row] = None;
         _lastChild[row] = None;
         Unlink(row);
-        _map.Remove(entity, out int gap, out int last);
+        int gap;
+        int last;
+        _map.Remove(entity, out gap, out last);
         if (gap != last)
         {
             MoveRow(last, gap);
@@ -344,7 +346,8 @@ public sealed class TransformManager
         else
         {
             Quaternion fromParent = Quaternion.Inverse(_worldRotation[parent]);
-            if (Matrix4x4.Invert(_world[parent], out Matrix4x4 toParent))
+            Matrix4x4 toParent;
+            if (Matrix4x4.Invert(_world[parent], out toParent))
             {
                 _position[row] = Vector3.Transform(position, toParent);
             }
@@ -447,7 +450,10 @@ public sealed class TransformManager
     private void SetLocalFromWorld(int row)
     {
         Matrix4x4 world = _world[row];
-        if (Matrix4x4.Decompose(world, out Vector3 scale, out Quaternion rotation, out Vector3 position))
+        Vector3 scale;
+        Quaternion rotation;
+        Vector3 position;
+        if (Matrix4x4.Decompose(world, out scale, out rotation, out position))
         {
             _scale[row] = scale;
             _rotation[row] = rotation;

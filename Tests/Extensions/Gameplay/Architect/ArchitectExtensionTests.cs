@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Gameplay.Architect.Making;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework.Entities;

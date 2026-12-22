@@ -13,6 +13,8 @@ New code goes in four levels. Each one may use only the levels below it, which t
 
 The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` through the game's `GameSetup`. Read `Docs/Editor.md` first.
 
+The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
+
 `Source/EngineLegacy`, `Source/EditorLegacy`, their tests and `Docs/Modules` are not built: read them only as a reference for the kits and the editor.
 
 ## Stack
@@ -27,6 +29,7 @@ The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` th
 
 - No syntactic sugar; code must be readable by a C++ developer. Don't use `var`, lambdas, LINQ, string interpolation, switch expressions, records, primary constructors, target-typed `new`, collection expressions, tuples, `is X x` patterns, or expression bodies (except a getter that returns a field). Do use what changes the generated code: `Span`, `ref`/`in`, `readonly struct`, `stackalloc`, `sealed`, `static`, SIMD.
 - Performance: a frame allocates nothing. Use tables (one array per field) for the many and objects for the few. Prefer static methods, inlining and short call chains, and avoid virtual calls in hot code. Never call a gain negligible: measure it and report the number.
+- The build refuses only some of these (`var`, expression-bodied methods, the levels' banned calls); reviews hold the rest.
 - Don't nest calls: store a result in a variable before passing it on. Don't chain ternaries. `using` directives go with System first.
 - One main type per file, file-scoped namespaces, namespaces that follow folders. Minimal comments: a one-sentence `<summary>` on a type. Warnings are errors.
 - Find the root cause and design before adding code. Prefer removing and simplifying.
@@ -35,6 +38,7 @@ The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` th
 ## Tests
 
 - Work TDD: write the tests first, as the spec. Use xUnit v3, AwesomeAssertions and NSubstitute. Each class under test is built by `<Class>TestsBuilder.cs` beside its tests.
+- Tests follow the performance rules where they measure; the style rules don't bind them.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
 - Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/FlickerVoid.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
 - `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off by default, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) and `--profile` (per-pass CPU and GPU ms).

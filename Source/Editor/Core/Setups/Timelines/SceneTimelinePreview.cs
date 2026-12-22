@@ -7,7 +7,7 @@ using System.Text;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Setups.Live;
 using Straylight.Engine.Services.Resources;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework;
 using Straylight.Framework.Entities;

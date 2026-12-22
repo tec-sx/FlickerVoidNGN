@@ -217,7 +217,8 @@ public sealed class StateMachine
             return leaves;
         }
 
-        if (!groups.TryGetValue(from, out List<string>? members))
+        List<string>? members;
+        if (!groups.TryGetValue(from, out members))
         {
             throw new InvalidDataException("Machine " + name + " has a transition from " + from + ", which is neither one of its states nor a group.");
         }

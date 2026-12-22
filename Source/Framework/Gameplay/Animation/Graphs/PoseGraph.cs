@@ -168,7 +168,8 @@ public sealed class PoseGraph
     /// <summary>Where the pose node of that id runs in the graph's order, from 1; 0 for a value node, the output, or one nothing reads.</summary>
     public int GetOrder(string id)
     {
-        if (!Ids.TryGetValue(id, out int node))
+        int node;
+        if (!Ids.TryGetValue(id, out node))
         {
             return 0;
         }

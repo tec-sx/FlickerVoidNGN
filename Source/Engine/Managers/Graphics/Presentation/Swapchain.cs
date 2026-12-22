@@ -290,7 +290,8 @@ public sealed unsafe class Swapchain : IDisposable
         switch (window.System)
         {
             case WindowSystem.Win32:
-                if (vk.TryGetInstanceExtension(_device.Instance, out KhrWin32Surface win32))
+                KhrWin32Surface win32;
+                if (vk.TryGetInstanceExtension(_device.Instance, out win32))
                 {
                     Win32SurfaceCreateInfoKHR info = new Win32SurfaceCreateInfoKHR
                     {
@@ -305,7 +306,8 @@ public sealed unsafe class Swapchain : IDisposable
 
                 break;
             case WindowSystem.X11:
-                if (vk.TryGetInstanceExtension(_device.Instance, out KhrXlibSurface xlib))
+                KhrXlibSurface xlib;
+                if (vk.TryGetInstanceExtension(_device.Instance, out xlib))
                 {
                     XlibSurfaceCreateInfoKHR info = new XlibSurfaceCreateInfoKHR
                     {
@@ -320,7 +322,8 @@ public sealed unsafe class Swapchain : IDisposable
 
                 break;
             case WindowSystem.Wayland:
-                if (vk.TryGetInstanceExtension(_device.Instance, out KhrWaylandSurface wayland))
+                KhrWaylandSurface wayland;
+                if (vk.TryGetInstanceExtension(_device.Instance, out wayland))
                 {
                     WaylandSurfaceCreateInfoKHR info = new WaylandSurfaceCreateInfoKHR
                     {
@@ -486,7 +489,8 @@ public sealed unsafe class Swapchain : IDisposable
     private VkSemaphore CreateSemaphore()
     {
         SemaphoreCreateInfo info = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
-        VulkanResult.Check(_device.Vk.CreateSemaphore(_device.Handle, &info, null, out VkSemaphore semaphore));
+        VkSemaphore semaphore;
+        VulkanResult.Check(_device.Vk.CreateSemaphore(_device.Handle, &info, null, out semaphore));
         return semaphore;
     }
 

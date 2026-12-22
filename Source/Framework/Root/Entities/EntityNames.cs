@@ -75,7 +75,9 @@ public sealed class EntityNames
         }
 
         FreeId(entity, _ids[row]);
-        _map.Remove(entity, out int gap, out int last);
+        int gap;
+        int last;
+        _map.Remove(entity, out gap, out last);
         _ids[gap] = _ids[last];
         _names[gap] = _names[last];
         _names[last] = null;
@@ -105,7 +107,8 @@ public sealed class EntityNames
     /// <summary><see cref="Entity.None"/> when no living entity has the id.</summary>
     public Entity Find(EntityId id)
     {
-        if (_byId.TryGetValue(id, out Entity entity) && _entities.IsAlive(entity))
+        Entity entity;
+        if (_byId.TryGetValue(id, out entity) && _entities.IsAlive(entity))
         {
             return entity;
         }
@@ -134,7 +137,8 @@ public sealed class EntityNames
     // The id names the entity no more, unless another took it since this one was destroyed.
     private void FreeId(Entity entity, EntityId id)
     {
-        if (_byId.TryGetValue(id, out Entity named) && named == entity)
+        Entity named;
+        if (_byId.TryGetValue(id, out named) && named == entity)
         {
             _byId.Remove(id);
         }

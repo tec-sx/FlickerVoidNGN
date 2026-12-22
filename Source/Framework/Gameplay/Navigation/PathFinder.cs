@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Gameplay.Physics;
 

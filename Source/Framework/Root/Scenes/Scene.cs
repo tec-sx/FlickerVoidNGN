@@ -99,7 +99,9 @@ public sealed class Scene
             return;
         }
 
-        _map.Remove(entity, out int gap, out int last);
+        int gap;
+        int last;
+        _map.Remove(entity, out gap, out last);
         _origins[gap] = _origins[last];
         _templates[gap] = _templates[last];
         _templates[last] = null;

@@ -105,7 +105,13 @@ internal sealed class MoverKind : ComponentKind
                 continue;
             }
 
-            _movers.Save(entity, out MoverStateType state, out bool running, out Vector3 destination, out float near, out Vector3 facePoint, out Vector2 steer);
+            MoverStateType state;
+            bool running;
+            Vector3 destination;
+            float near;
+            Vector3 facePoint;
+            Vector2 steer;
+            _movers.Save(entity, out state, out running, out destination, out near, out facePoint, out steer);
             if (state == MoverStateType.Idle)
             {
                 continue;

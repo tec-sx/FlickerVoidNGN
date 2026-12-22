@@ -129,7 +129,8 @@ public sealed class RuleTypes
     public Condition ReadCondition(JsonElement data)
     {
         string type = ReadType(data);
-        if (!_conditions.TryGetValue(type, out Func<JsonElement, Condition>? read))
+        Func<JsonElement, Condition>? read;
+        if (!_conditions.TryGetValue(type, out read))
         {
             throw new JsonException("No condition is named '" + type + "'.");
         }
@@ -140,7 +141,8 @@ public sealed class RuleTypes
     public Effect ReadEffect(JsonElement data)
     {
         string type = ReadType(data);
-        if (!_effects.TryGetValue(type, out Func<JsonElement, Effect>? read))
+        Func<JsonElement, Effect>? read;
+        if (!_effects.TryGetValue(type, out read))
         {
             throw new JsonException("No effect is named '" + type + "'.");
         }
@@ -155,7 +157,8 @@ public sealed class RuleTypes
         JsonElement list = data;
         if (data.ValueKind == JsonValueKind.Object)
         {
-            if (data.TryGetProperty("mode", out JsonElement mode) && string.Equals(mode.GetString(), "any", StringComparison.OrdinalIgnoreCase))
+            JsonElement mode;
+            if (data.TryGetProperty("mode", out mode) && string.Equals(mode.GetString(), "any", StringComparison.OrdinalIgnoreCase))
             {
                 set.Mode = ConditionModeType.Any;
             }
@@ -218,7 +221,8 @@ public sealed class RuleTypes
 
     private static string ReadType(JsonElement data)
     {
-        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("type", out JsonElement type))
+        JsonElement type;
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("type", out type))
         {
             string? name = type.GetString();
             if (name != null)

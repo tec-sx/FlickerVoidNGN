@@ -10,7 +10,7 @@ using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Viewports;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 

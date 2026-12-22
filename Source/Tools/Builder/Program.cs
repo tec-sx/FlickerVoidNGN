@@ -1,87 +1,111 @@
 using System.Diagnostics;
 using System.Globalization;
-
-using FlickerVoid.Tools.Builder;
 using FlickerVoid.Tools.Builder.Animation;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 using FlickerVoid.Tools.Builder.Paintings;
 using FlickerVoid.Tools.Builder.Shaders;
 using FlickerVoid.Tools.Builder.Textures;
 using FlickerVoid.Tools.Builder.Watching;
-using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.ShaderCompiler;
 
-// Builds a content folder: FlickerVoid.Tools.Builder <source folder> <output folder>. Exits with 1 when a file fails.
-// With --watch <manifest> [--parent <process id>] it keeps the manifest's folders built while they change, until the parent exits.
-const string Usage = "Usage: FlickerVoid.Tools.Builder <source folder> <output folder>, or --watch <manifest> [--parent <process id>]";
-bool watch = args.Length is 2 or 4 && args[0] == "--watch";
-if (args.Length != 2 && !watch)
-{
-    Console.Error.WriteLine(Usage);
-    return 2;
-}
+namespace FlickerVoid.Tools.Builder;
 
-using DxcShaderCompiler compiler = new();
-ShaderImporter shaders = new(compiler);
-MasterImporter masters = new(compiler, MasterImporter.EngineShaders);
-SkipImporter shaderSources = new(".hlsl", ".hlsli");
-TextureImporter textures = new();
-PaintingImporter paintings = new();
-ModelImporter models = new();
-ClipImporter clips = new();
-IAssetImporter[] importers = [shaders, masters, shaderSources, textures, paintings, models, clips];
-AssetBuilder builder = new(importers);
-if (watch)
+/// <summary>
+/// Builds a content folder: <c>FlickerVoid.Tools.Builder &lt;source folder&gt; &lt;output folder&gt;</c>, exiting with 1 when a
+/// file fails. With <c>--watch &lt;manifest&gt; [--parent &lt;process id&gt;]</c> it keeps the manifest's folders built while they
+/// change, until the parent exits.
+/// </summary>
+internal static class Program
 {
-    Process? parent = null;
-    if (args.Length == 4)
-    {
-        int parentId = int.Parse(args[3], CultureInfo.InvariantCulture);
-        parent = Process.GetProcessById(parentId);
-    }
+    private const string Usage = "Usage: FlickerVoid.Tools.Builder <source folder> <output folder>, or --watch <manifest> [--parent <process id>]";
 
-    using ContentWatchLock? watchLock = ContentWatchLock.TryTake(args[1]);
-    if (watchLock is null)
+    private static int Main(string[] args)
     {
-        Console.WriteLine("Another builder already watches these content folders.");
+        bool watch = (args.Length == 2 || args.Length == 4) && args[0] == "--watch";
+        if (args.Length != 2 && !watch)
+        {
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        using DxcShaderCompiler compiler = new DxcShaderCompiler();
+        IAssetImporter[] importers = new IAssetImporter[]
+        {
+            new ShaderImporter(compiler),
+            new MasterImporter(compiler, MasterImporter.EngineShaders),
+            new SkipImporter(".hlsl", ".hlsli"),
+            new TextureImporter(),
+            new PaintingImporter(),
+            new ModelImporter(),
+            new ClipImporter(),
+        };
+        AssetBuilder builder = new AssetBuilder(importers);
+        if (watch)
+        {
+            int? parent = null;
+            if (args.Length == 4)
+            {
+                parent = int.Parse(args[3], CultureInfo.InvariantCulture);
+            }
+
+            Watch(builder, args[1], parent);
+            return 0;
+        }
+
+        BuildReport report = builder.Build(args[0], args[1]);
+        Print(report);
+        if (report.Failed.Count > 0)
+        {
+            return 1;
+        }
+
         return 0;
     }
 
-    ContentBuildManifest manifest = ContentBuildManifest.Read(args[1]);
-    string manifestPath = Path.GetFullPath(args[1]);
-    string contentRoot = Path.GetDirectoryName(manifestPath)!;
-    using ContentWatchBuilder watcher = new(builder, manifest.Folders, contentRoot);
-    Console.WriteLine($"Watching {manifest.Folders.Count} content folders.");
-    while (parent is null || !parent.HasExited)
+    /// <summary>Keeps the manifest's folders built until the parent process exits; at once back when another builder does so already.</summary>
+    private static void Watch(AssetBuilder builder, string manifestPath, int? parentId)
     {
-        IReadOnlyList<BuildReport> reports = watcher.BuildSettled();
-        foreach (BuildReport watched in reports)
+        Process? parent = null;
+        if (parentId is not null)
         {
-            Print(watched);
+            parent = Process.GetProcessById(parentId.Value);
         }
 
-        Thread.Sleep(20);
+        using ContentWatchLock? watchLock = ContentWatchLock.TryTake(manifestPath);
+        if (watchLock is null)
+        {
+            Console.WriteLine("Another builder already watches these content folders.");
+            return;
+        }
+
+        ContentBuildManifest manifest = ContentBuildManifest.Read(manifestPath);
+        string fullPath = Path.GetFullPath(manifestPath);
+        string contentRoot = Path.GetDirectoryName(fullPath)!;
+        using ContentWatchBuilder watcher = new ContentWatchBuilder(builder, manifest.Folders, contentRoot);
+        Console.WriteLine("Watching " + manifest.Folders.Count + " content folders.");
+        while (parent is null || !parent.HasExited)
+        {
+            IReadOnlyList<BuildReport> reports = watcher.BuildSettled();
+            for (int i = 0; i < reports.Count; i++)
+            {
+                Print(reports[i]);
+            }
+
+            Thread.Sleep(20);
+        }
     }
 
-    return 0;
-}
-
-BuildReport report = builder.Build(args[0], args[1]);
-Print(report);
-if (report.Failed.Count > 0)
-{
-    return 1;
-}
-
-return 0;
-
-static void Print(BuildReport report)
-{
-    foreach (BuildFailure failure in report.Failed)
+    private static void Print(BuildReport report)
     {
-        Console.Error.WriteLine($"{failure.Path}: error: {failure.Message}");
-    }
+        for (int i = 0; i < report.Failed.Count; i++)
+        {
+            BuildFailure failure = report.Failed[i];
+            Console.Error.WriteLine(failure.Path + ": error: " + failure.Message);
+        }
 
-    Console.WriteLine($"Content: {report.Built.Count} built, {report.Skipped.Count} up to date, {report.Removed.Count} removed, {report.Failed.Count} failed.");
+        Console.WriteLine("Content: " + report.Built.Count + " built, " + report.Skipped.Count + " up to date, " + report.Removed.Count + " removed, "
+            + report.Failed.Count + " failed.");
+    }
 }

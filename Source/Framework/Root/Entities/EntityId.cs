@@ -31,7 +31,8 @@ public readonly struct EntityId : IEquatable<EntityId>
     /// <summary>Sixteen hex digits, either case; anything else throws a <see cref="FormatException"/>.</summary>
     public static EntityId Parse(ReadOnlySpan<char> text)
     {
-        if (!TryParse(text, out EntityId id))
+        EntityId id;
+        if (!TryParse(text, out id))
         {
             throw new FormatException("An entity id is sixteen hex digits.");
         }
@@ -41,7 +42,8 @@ public readonly struct EntityId : IEquatable<EntityId>
 
     public static bool TryParse(ReadOnlySpan<char> text, out EntityId id)
     {
-        if (text.Length == TextLength && ulong.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong value))
+        ulong value;
+        if (text.Length == TextLength && ulong.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value))
         {
             id = new EntityId(value);
             return true;
@@ -54,7 +56,8 @@ public readonly struct EntityId : IEquatable<EntityId>
     /// <summary>The same as reading characters, from UTF-8 text such as a file's, without making a string.</summary>
     public static bool TryParse(ReadOnlySpan<byte> utf8, out EntityId id)
     {
-        if (utf8.Length == TextLength && ulong.TryParse(utf8, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong value))
+        ulong value;
+        if (utf8.Length == TextLength && ulong.TryParse(utf8, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value))
         {
             id = new EntityId(value);
             return true;

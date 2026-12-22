@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>A half-line from an origin along a unit direction, and where it meets simple shapes; picking and clicking cast them.</summary>
 public readonly struct Ray
@@ -20,7 +20,8 @@ public readonly struct Ray
     /// <summary>The ray from a camera through a point of its viewport given in pixels from the top left, by the inverse of its view-projection.</summary>
     public static Ray FromViewProjection(in Matrix4x4 viewProjection, Vector2 pixel, int width, int height)
     {
-        Matrix4x4.Invert(viewProjection, out Matrix4x4 inverse);
+        Matrix4x4 inverse;
+        Matrix4x4.Invert(viewProjection, out inverse);
         float x = (2 * pixel.X / width) - 1;
         float y = 1 - (2 * pixel.Y / height);
         Vector4 nearClip = new Vector4(x, y, 0, 1);

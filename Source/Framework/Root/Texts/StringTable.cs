@@ -40,7 +40,8 @@ public sealed class StringTable
         }
 
         Dictionary<string, string> texts = new Dictionary<string, string>();
-        if (root.TryGetProperty("texts", out JsonElement entries))
+        JsonElement entries;
+        if (root.TryGetProperty("texts", out entries))
         {
             foreach (JsonProperty entry in entries.EnumerateObject())
             {
@@ -64,7 +65,8 @@ public sealed class StringTable
 
     public bool TryGet(string key, out string text)
     {
-        if (_texts.TryGetValue(key, out string? found))
+        string? found;
+        if (_texts.TryGetValue(key, out found))
         {
             text = found;
             return true;

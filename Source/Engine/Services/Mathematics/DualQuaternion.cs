@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Straylight.Engine.Services.SLMath;
+namespace Straylight.Engine.Services.Mathematics;
 
 /// <summary>
 /// A turn and a move as one pair of quaternions (what C4 calls a motor), which blend without the shrinking of blended matrices: the

@@ -49,12 +49,14 @@ internal sealed class PoseGraphCompiler
         float[][] defaults = ReadDefaults();
         GraphCompileContext context = new GraphCompileContext(_body, _assets, _file.Scopes);
         object?[] data = CompileNodes(context);
-        int[] offsets = PlaceMemory(out int memorySize);
+        int memorySize;
+        int[] offsets = PlaceMemory(out memorySize);
         Schedule();
         GraphPin[][] pins = _pins.ToArray();
         int[][] sources = _sources.ToArray();
         float[]?[][] needs = WorkOutNeeds(pins, sources, defaults, data);
-        int[] buffers = AssignBuffers(sources, out int bufferCount);
+        int bufferCount;
+        int[] buffers = AssignBuffers(sources, out bufferCount);
         GraphNode[] nodes = _nodes.ToArray();
         PoseNode?[] poseNodes = new PoseNode?[nodes.Length];
         ValueNode?[] valueNodes = new ValueNode?[nodes.Length];
@@ -233,12 +235,14 @@ internal sealed class PoseGraphCompiler
     {
         foreach (GraphLink link in _file.Links)
         {
-            if (!_ids.TryGetValue(link.From, out int from))
+            int from;
+            if (!_ids.TryGetValue(link.From, out from))
             {
                 throw new InvalidDataException("The pose graph links " + link.From + ", which isn't one of its nodes, to " + link.To + ".");
             }
 
-            if (!_ids.TryGetValue(link.To, out int to))
+            int to;
+            if (!_ids.TryGetValue(link.To, out to))
             {
                 throw new InvalidDataException("The pose graph links " + link.From + " to " + link.To + ", which isn't one of its nodes.");
             }

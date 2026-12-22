@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Straylight.Tests;
 
 using Silk.NET.SDL;
 
@@ -153,15 +154,15 @@ public sealed class EngineCoreTests : IDisposable
         engine.BeginFrame();
         engine.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 100; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
-            engine.BeginFrame();
-            engine.EndFrame();
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int frame = 0; frame < 100; frame++)
+            {
+                engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
+                engine.BeginFrame();
+                engine.EndFrame();
+            }
+        });
 
         allocated.Should().Be(0);
     }

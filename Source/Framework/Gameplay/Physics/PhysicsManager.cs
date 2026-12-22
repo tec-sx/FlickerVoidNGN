@@ -7,7 +7,7 @@ using System.Threading;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -364,7 +364,9 @@ public sealed class PhysicsManager : IDisposable
         _rowOfBody[index] = -1;
         Triggers.LeaveAll((int)index);
         Shapes.Drop(_table.Shapes[row]);
-        _table.Remove(entity, out int gap, out int moved);
+        int gap;
+        int moved;
+        _table.Remove(entity, out gap, out moved);
         if (gap != moved)
         {
             _rowOfBody[_table.Ids[gap] & BodyIndexMask] = gap;
@@ -606,7 +608,8 @@ public sealed class PhysicsManager : IDisposable
         Vector3 reach = ray.Direction * distance;
         Jolt.Ray cast = new Jolt.Ray(in origin, in reach);
         LayerMaskFilter? filter = FilterFor(layers);
-        if (!Query.CastRay(in cast, out Jolt.RayCastResult result, null, filter, null))
+        Jolt.RayCastResult result;
+        if (!Query.CastRay(in cast, out result, null, filter, null))
         {
             return false;
         }
@@ -1192,7 +1195,8 @@ public sealed class PhysicsManager : IDisposable
     private void AddTouch(in RawContact raw)
     {
         ulong key = PairKey(raw.A, raw.B);
-        ref TouchPair pair = ref CollectionsMarshal.GetValueRefOrAddDefault(_pairs, key, out bool exists);
+        bool exists;
+        ref TouchPair pair = ref CollectionsMarshal.GetValueRefOrAddDefault(_pairs, key, out exists);
         if (!exists)
         {
             pair.Count = 1;
@@ -1350,7 +1354,8 @@ public sealed class PhysicsManager : IDisposable
     // asleep: what touches an awake body is awake with it.
     private void WakeAround(in Jolt.BodyID id, PhysicsLayerType layer)
     {
-        Locks.LockRead(in id, out Jolt.BodyLockRead hold);
+        Jolt.BodyLockRead hold;
+        Locks.LockRead(in id, out hold);
         Jolt.BoundingBox bounds = new Jolt.BoundingBox();
         bool found = false;
         Jolt.Body? body = hold.Body;
@@ -1509,7 +1514,8 @@ public sealed class PhysicsManager : IDisposable
         Vector3 point = ray.GetPoint(along);
         Jolt.BodyID id = result.BodyID;
         Vector3 normal = Vector3.Zero;
-        Locks.LockRead(in id, out Jolt.BodyLockRead bodyLock);
+        Jolt.BodyLockRead bodyLock;
+        Locks.LockRead(in id, out bodyLock);
         Jolt.Body? body = bodyLock.Body;
         if (body is not null)
         {
@@ -1548,7 +1554,8 @@ public sealed class PhysicsManager : IDisposable
 
     private Jolt.SphereShape GetCastSphere(float radius)
     {
-        if (!_castSpheres.TryGetValue(radius, out Jolt.SphereShape? sphere))
+        Jolt.SphereShape? sphere;
+        if (!_castSpheres.TryGetValue(radius, out sphere))
         {
             if (_castSpheres.Count == CastSpheres)
             {

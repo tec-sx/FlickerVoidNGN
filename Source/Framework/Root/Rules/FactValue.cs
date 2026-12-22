@@ -114,7 +114,8 @@ public readonly struct FactValue : IEquatable<FactValue>
             case JsonValueKind.False:
                 return From(false);
             case JsonValueKind.Number:
-                if (data.TryGetInt32(out int whole))
+                int whole;
+                if (data.TryGetInt32(out whole))
                 {
                     return From(whole);
                 }

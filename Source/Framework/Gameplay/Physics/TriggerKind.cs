@@ -54,13 +54,15 @@ internal sealed class TriggerKind : ComponentKind
                 continue;
             }
 
-            if (!TryReadTag(row, "kind"u8, context.Tags, out Tag kind) || kind.IsNone)
+            Tag kind;
+            if (!TryReadTag(row, "kind"u8, context.Tags, out kind) || kind.IsNone)
             {
                 context.Problem(i, "its trigger's kind is not a declared tag.");
                 continue;
             }
 
-            if (!TryReadTag(row, "activatedBy"u8, context.Tags, out Tag activatedBy))
+            Tag activatedBy;
+            if (!TryReadTag(row, "activatedBy"u8, context.Tags, out activatedBy))
             {
                 context.Problem(i, "its trigger's activatedBy is not a declared tag.");
                 continue;

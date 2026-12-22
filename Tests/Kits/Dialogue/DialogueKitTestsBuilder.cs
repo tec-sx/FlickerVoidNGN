@@ -156,6 +156,14 @@ public sealed class DialogueKitTestsBuilder : IDisposable
         return _game!.Facts.GetBool(_game.Tags.Get(name));
     }
 
+    public bool Check(string condition)
+    {
+        using JsonDocument document = JsonDocument.Parse(condition);
+        Condition read = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Framework.Entities.Entity.None, Framework.Entities.Entity.None);
+        return read.Evaluate(in context);
+    }
+
     public void Frame()
     {
         _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));

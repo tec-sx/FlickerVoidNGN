@@ -129,6 +129,14 @@ public sealed class MapKitTestsBuilder : IDisposable
         _game!.Facts.Set(_game.Tags.Get(name), FactValue.From(true));
     }
 
+    public bool Check(string condition)
+    {
+        using JsonDocument document = JsonDocument.Parse(condition);
+        Condition read = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = _game.Flow.CreateContext(Entity.None, Entity.None);
+        return read.Evaluate(in context);
+    }
+
     public void Apply(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);

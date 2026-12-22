@@ -25,7 +25,8 @@ public sealed class WarpNode : ProceduralNode
 
         foreach (OpenWarp warp in context.Warps)
         {
-            if (warp.Joint.Length == 0 && context.Inputs.TryGetTarget(warp.Target, out RigTarget target))
+            RigTarget target;
+            if (warp.Joint.Length == 0 && context.Inputs.TryGetTarget(warp.Target, out target))
             {
                 WarpRoot(context, warp, target, weight * Math.Clamp(target.Weight, 0, 1));
             }
@@ -37,7 +38,8 @@ public sealed class WarpNode : ProceduralNode
         Skeleton skeleton = context.Body.Skeleton;
         foreach (OpenWarp warp in context.Warps)
         {
-            if (warp.Joint.Length == 0 || !context.Inputs.TryGetTarget(warp.Target, out RigTarget target))
+            RigTarget target;
+            if (warp.Joint.Length == 0 || !context.Inputs.TryGetTarget(warp.Target, out target))
             {
                 continue;
             }

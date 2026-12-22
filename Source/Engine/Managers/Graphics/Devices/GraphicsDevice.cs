@@ -152,18 +152,21 @@ public sealed unsafe class GraphicsDevice : IDisposable
         Instance = CreateInstance(validation, dlssInstanceExtensions);
         try
         {
-            if (validation && Vk.TryGetInstanceExtension(Instance, out ExtDebugUtils debugUtils))
+            ExtDebugUtils debugUtils;
+            if (validation && Vk.TryGetInstanceExtension(Instance, out debugUtils))
             {
                 _debugUtils = debugUtils;
                 _messenger = CreateMessenger(debugUtils);
             }
 
             PhysicalDevice = SelectPhysicalDevice(options.Adapter, out QueueFamily);
-            Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
+            PhysicalDeviceProperties properties;
+            Vk.GetPhysicalDeviceProperties(PhysicalDevice, out properties);
             AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
             Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
             StencilFormat = ChooseStencilFormat(PhysicalDevice);
-            Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+            PhysicalDeviceFeatures has;
+            Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);
             if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
             {
                 MaxAnisotropy = Math.Max(properties.Limits.MaxSamplerAnisotropy, 1);
@@ -224,7 +227,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
             }
 
-            PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits);
+            PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits;
+            PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out rayLimits);
             uint accelerationStructureSlots = 0;
             if (rayQueries)
             {
@@ -291,7 +295,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         get
         {
-            VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out ulong completed));
+            ulong completed;
+            VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out completed));
             return completed;
         }
     }
@@ -545,7 +550,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
             count = _allocations.Count;
         }
 
-        Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
+        PhysicalDeviceProperties properties;
+        Vk.GetPhysicalDeviceProperties(PhysicalDevice, out properties);
         uint packed = properties.ApiVersion;
         Span<char> buffer = stackalloc char[32];
         LogText version = new LogText(buffer);
@@ -838,7 +844,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         info.PNext = next;
         info.AllocationSize = requirements.Size;
         info.MemoryTypeIndex = typeIndex;
-        VulkanResult.Check(Vk.AllocateMemory(Handle, &info, null, out DeviceMemory memory));
+        DeviceMemory memory;
+        VulkanResult.Check(Vk.AllocateMemory(Handle, &info, null, out memory));
         lock (_allocations)
         {
             _allocations[memory.Handle] = requirements.Size;
@@ -853,7 +860,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         lock (_allocations)
         {
-            if (_allocations.Remove(memory.Handle, out ulong size))
+            ulong size;
+            if (_allocations.Remove(memory.Handle, out size))
             {
                 _allocatedBytes -= (long)size;
             }
@@ -1030,7 +1038,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 info.PpEnabledLayerNames = (byte**)layerNames;
                 info.EnabledExtensionCount = (uint)extensions.Count;
                 info.PpEnabledExtensionNames = (byte**)extensionNames;
-                Result result = Vk.CreateInstance(&info, null, out Instance instance);
+                Instance instance;
+                Result result = Vk.CreateInstance(&info, null, out instance);
                 if (result != Result.Success)
                 {
                     throw new GraphicsUnavailableException("Vulkan 1.3 instance creation failed: " + VulkanResult.Name(result) + ".");
@@ -1081,7 +1090,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         info.MessageType = DebugUtilsMessageTypeFlagsEXT.GeneralBitExt | DebugUtilsMessageTypeFlagsEXT.ValidationBitExt | DebugUtilsMessageTypeFlagsEXT.PerformanceBitExt;
         info.PfnUserCallback = new PfnDebugUtilsMessengerCallbackEXT(&OnDebugMessage);
         info.PUserData = (void*)GCHandle.ToIntPtr(_self);
-        VulkanResult.Check(debugUtils.CreateDebugUtilsMessenger(Instance, &info, null, out DebugUtilsMessengerEXT messenger));
+        DebugUtilsMessengerEXT messenger;
+        VulkanResult.Check(debugUtils.CreateDebugUtilsMessenger(Instance, &info, null, out messenger));
         return messenger;
     }
 
@@ -1104,12 +1114,14 @@ public sealed unsafe class GraphicsDevice : IDisposable
         for (int index = 0; index < devices.Length; index++)
         {
             PhysicalDevice device = devices[index];
-            if (!IsSuitable(device, out uint family))
+            uint family;
+            if (!IsSuitable(device, out family))
             {
                 continue;
             }
 
-            Vk.GetPhysicalDeviceProperties(device, out PhysicalDeviceProperties properties);
+            PhysicalDeviceProperties properties;
+            Vk.GetPhysicalDeviceProperties(device, out properties);
             int score = GetTypeScore(properties.DeviceType);
             string name = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "";
             if (found.Length > 0)
@@ -1164,7 +1176,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private bool IsSuitable(PhysicalDevice device, out uint queueFamily)
     {
         queueFamily = 0;
-        Vk.GetPhysicalDeviceProperties(device, out PhysicalDeviceProperties properties);
+        PhysicalDeviceProperties properties;
+        Vk.GetPhysicalDeviceProperties(device, out properties);
         if (properties.ApiVersion < Vk.Version13)
         {
             return false;
@@ -1298,7 +1311,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         features.Features.TextureCompressionBC = true;
 
         // Lines as polygons, which UI libraries make wireframe pipelines with, where the GPU has them.
-        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+        PhysicalDeviceFeatures has;
+        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);
         features.Features.FillModeNonSolid = has.FillModeNonSolid;
 
         // Found, not asked for: samplers filter along a slant only where the GPU can.
@@ -1382,7 +1396,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
             info.PQueueCreateInfos = &queue;
             info.EnabledExtensionCount = (uint)extensions.Count;
             info.PpEnabledExtensionNames = (byte**)extensionNames;
-            VulkanResult.Check(Vk.CreateDevice(PhysicalDevice, &info, null, out Device device));
+            Device device;
+            VulkanResult.Check(Vk.CreateDevice(PhysicalDevice, &info, null, out device));
             return device;
         }
         finally
@@ -1416,7 +1431,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
         SemaphoreCreateInfo info = new SemaphoreCreateInfo();
         info.SType = StructureType.SemaphoreCreateInfo;
         info.PNext = &type;
-        VulkanResult.Check(Vk.CreateSemaphore(Handle, &info, null, out VkSemaphore semaphore));
+        VkSemaphore semaphore;
+        VulkanResult.Check(Vk.CreateSemaphore(Handle, &info, null, out semaphore));
         return semaphore;
     }
 
@@ -1510,13 +1526,15 @@ public sealed unsafe class GraphicsDevice : IDisposable
             return;
         }
 
-        VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out ulong completed));
+        ulong completed;
+        VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out completed));
         RunReleases(completed);
     }
 
     private void RunReleases(ulong completed)
     {
-        while (_releases.TryTake(completed, out PendingRelease release))
+        PendingRelease release;
+        while (_releases.TryTake(completed, out release))
         {
             Release(release);
         }
@@ -1524,7 +1542,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     private PixelFormat ChooseStencilFormat(PhysicalDevice device)
     {
-        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out FormatProperties properties);
+        FormatProperties properties;
+        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out properties);
         if ((properties.OptimalTilingFeatures & FormatFeatureFlags.DepthStencilAttachmentBit) != 0)
         {
             return PixelFormat.Depth24UNormStencil8;

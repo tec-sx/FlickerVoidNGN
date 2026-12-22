@@ -138,7 +138,8 @@ public sealed class FactDatabase
     public FactValue Get(Tag fact, EntityId subject)
     {
         Dictionary<EntityId, FactValue>? table = TableOf(fact);
-        if (table != null && table.TryGetValue(subject, out FactValue value))
+        FactValue value;
+        if (table != null && table.TryGetValue(subject, out value))
         {
             return value;
         }
@@ -162,7 +163,8 @@ public sealed class FactDatabase
             _subjects[index] = table;
         }
 
-        table.TryGetValue(subject, out FactValue before);
+        FactValue before;
+        table.TryGetValue(subject, out before);
         if (before == value)
         {
             return;

@@ -145,7 +145,12 @@ public sealed class PoseGraphInstance
     {
         get
         {
-            return _model ??= new ModelPose(_graph.Body.Skeleton);
+            if (_model is null)
+            {
+                _model = new ModelPose(_graph.Body.Skeleton);
+            }
+
+            return _model;
         }
     }
 
@@ -170,7 +175,8 @@ public sealed class PoseGraphInstance
             return;
         }
 
-        _extra.TryGetValue(name, out float held);
+        float held;
+        _extra.TryGetValue(name, out held);
         _extra[name] = value;
         _changed |= held != value;
     }
@@ -732,10 +738,20 @@ public sealed class PoseGraphInstance
     /// <summary>Keeps the pose the scope shows now, every joint of it, as the pose its next cross-fade starts from.</summary>
     private void Hold(int index)
     {
-        _held[index] ??= _graph.Body.CreatePose();
-        _holding ??= _graph.Body.CreatePose();
+        PoseBuffer? held = _held[index];
+        if (held is null)
+        {
+            held = _graph.Body.CreatePose();
+            _held[index] = held;
+        }
+
+        if (_holding is null)
+        {
+            _holding = _graph.Body.CreatePose();
+        }
+
         SampleScope(index, _holding, default);
-        _held[index]!.CopyFrom(_holding);
+        held.CopyFrom(_holding);
     }
 
     /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the actor by its share.</summary>

@@ -1,3 +1,4 @@
+using System;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 
@@ -189,5 +190,42 @@ public sealed class StoryKitTests
         bool done = builder.Quests.CompleteObjective(builder.Quest("Quest.Well"), objective);
 
         done.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnEffectCompletesAQuestWithItsObjectivesOpenAndAppliesWhatFollows()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+
+        builder.Apply("{ \"type\": \"completeQuest\", \"quest\": \"Quest.Well\" }");
+        builder.Settle();
+
+        QuestDefinition well = builder.Quest("Quest.Well");
+        builder.Quests.GetState(well).Should().Be(QuestStateType.Completed);
+        builder.Quests.IsDone(well.Objectives[0]).Should().BeFalse();
+        builder.Fact("Well.Done").Should().BeTrue();
+        builder.Quests.Tracked.Should().BeNull("no other quest goes on");
+    }
+
+    [Fact]
+    public void AnObjectiveWithNoIdIsLeftOutAndTheRestIsPlayed()
+    {
+        StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        string quest = StoryKitTestsBuilder.Inn.Replace("\"objectives\": [", "\"objectives\": [ { \"text\": { \"key\": \"Lost\", \"text\": \"Lost\" } },", StringComparison.Ordinal);
+        builder.Files.Add("Data/Inn.slquest", quest);
+        builder.Build();
+        builder.Apply("{ \"type\": \"startQuest\", \"quest\": \"Quest.Inn\" }");
+
+        builder.SetFact("Inn.Paid");
+        builder.Settle();
+
+        QuestDefinition inn = builder.Quest("Quest.Inn");
+        inn.Objectives.Should().ContainSingle();
+        builder.Quests.GetState(inn).Should().Be(QuestStateType.Completed);
+        builder.Warnings().Should().Contain("Data/Inn.slquest").And.Contain("'Lost' is left out, as it has no id");
+        builder.Game.Dispose();
     }
 }

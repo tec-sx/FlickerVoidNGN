@@ -51,7 +51,8 @@ public sealed unsafe class GpuSampler : IDisposable
         }
 
         info.MaxLod = Vk.LodClampNone;
-        VulkanResult.Check(device.Vk.CreateSampler(device.Handle, &info, null, out Sampler sampler));
+        Sampler sampler;
+        VulkanResult.Check(device.Vk.CreateSampler(device.Handle, &info, null, out sampler));
         Handle = sampler;
 
         BindlessIndex = (uint)device.Bindless.Samplers.Allocate();

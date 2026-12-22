@@ -146,14 +146,9 @@ public sealed class StoryKitTestsBuilder : IDisposable
         Frame();
     }
 
-    public void Dispose()
+    public string Warnings()
     {
-        if (_game is null)
-        {
-            return;
-        }
-
-        _game.Engine.Log.Flush();
+        _game!.Engine.Log.Flush();
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < Output.Count; i++)
         {
@@ -164,10 +159,21 @@ public sealed class StoryKitTestsBuilder : IDisposable
             }
         }
 
-        _game.Dispose();
-        if (text.Length > 0)
+        return text.ToString();
+    }
+
+    public void Dispose()
+    {
+        if (_game is null)
         {
-            Assert.Fail("Something was logged: " + text.ToString());
+            return;
+        }
+
+        string warnings = Warnings();
+        _game.Dispose();
+        if (warnings.Length > 0)
+        {
+            Assert.Fail("Something was logged: " + warnings);
         }
     }
 }

@@ -50,10 +50,12 @@ public sealed unsafe class GpuBuffer : IDisposable
         info.Size = (ulong)description.Size;
         info.Usage = usage;
         info.SharingMode = SharingMode.Exclusive;
-        VulkanResult.Check(vk.CreateBuffer(device.Handle, &info, null, out VkBuffer buffer));
+        VkBuffer buffer;
+        VulkanResult.Check(vk.CreateBuffer(device.Handle, &info, null, out buffer));
         Handle = buffer;
 
-        vk.GetBufferMemoryRequirements(device.Handle, buffer, out MemoryRequirements requirements);
+        MemoryRequirements requirements;
+        vk.GetBufferMemoryRequirements(device.Handle, buffer, out requirements);
         MemoryPropertyFlags properties = GetMemoryProperties(description.Memory);
         bool addressed = (usage & BufferUsageFlags.ShaderDeviceAddressBit) != 0;
         MemoryAllocateFlagsInfo addressFlags = new MemoryAllocateFlagsInfo();

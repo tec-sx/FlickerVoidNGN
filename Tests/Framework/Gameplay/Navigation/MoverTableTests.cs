@@ -2,6 +2,7 @@ using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Tests;
 using Xunit;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;
@@ -447,14 +448,15 @@ public sealed class MoverTableTests
             builder.Frame();
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 40; i++)
+        long allocated = Allocations.Least(() =>
         {
-            movers.MoveTo(walker, new Vector3(5 - i % 2 * 10, 0, 0), false);
-            builder.Frame();
-        }
+            for (int i = 0; i < 40; i++)
+            {
+                movers.MoveTo(walker, new Vector3(5 - i % 2 * 10, 0, 0), false);
+                builder.Frame();
+            }
+        });
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.Should().Be(0);
     }
 }

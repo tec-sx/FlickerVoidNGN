@@ -109,7 +109,8 @@ public sealed class DefinitionLibrary
     /// <summary>The kind whose own extension this is; null for <c>.sldata</c> and for one no kind claimed.</summary>
     public string? FindKindByExtension(string extension)
     {
-        if (_byExtension.TryGetValue(extension, out Kind? kind))
+        Kind? kind;
+        if (_byExtension.TryGetValue(extension, out kind))
         {
             return kind.Name;
         }
@@ -190,7 +191,8 @@ public sealed class DefinitionLibrary
         string? name = kindName;
         if (name is null)
         {
-            if (!root.TryGetProperty("type", out JsonElement type))
+            JsonElement type;
+            if (!root.TryGetProperty("type", out type))
             {
                 return null;
             }
@@ -198,7 +200,8 @@ public sealed class DefinitionLibrary
             name = type.GetString();
         }
 
-        if (name == null || !_byName.TryGetValue(name, out Kind? kind))
+        Kind? kind;
+        if (name == null || !_byName.TryGetValue(name, out kind))
         {
             string unknown = "The definition kind '" + name + "' was not declared by any module, so its files are left out.";
             if (name is not null && !_problems.Contains(unknown))
@@ -251,7 +254,8 @@ public sealed class DefinitionLibrary
     /// <summary>Throws when there is no definition of that kind with that tag.</summary>
     public T Get<T>(Tag id) where T : Definition
     {
-        if (!TryGet(id, out T? definition))
+        T? definition;
+        if (!TryGet(id, out definition))
         {
             throw new KeyNotFoundException("No definition of that kind has that id.");
         }
@@ -279,7 +283,8 @@ public sealed class DefinitionLibrary
     /// <summary>How files of the declared kind are read and written, as tools edit them; null when the kind was not declared.</summary>
     public JsonTypeInfo? GetJson(string type)
     {
-        if (_byName.TryGetValue(type, out Kind? kind))
+        Kind? kind;
+        if (_byName.TryGetValue(type, out kind))
         {
             return kind.Json;
         }
@@ -294,7 +299,8 @@ public sealed class DefinitionLibrary
     /// </summary>
     public string? GetSchema(string type)
     {
-        if (!_byName.TryGetValue(type, out Kind? kind))
+        Kind? kind;
+        if (!_byName.TryGetValue(type, out kind))
         {
             return null;
         }
@@ -321,7 +327,8 @@ public sealed class DefinitionLibrary
     /// <summary>Every definition of the kind, in the order they were read.</summary>
     public ReadOnlySpan<T> All<T>() where T : Definition
     {
-        if (_byType.TryGetValue(typeof(T), out Kind? kind))
+        Kind? kind;
+        if (_byType.TryGetValue(typeof(T), out kind))
         {
             Kind<T> typed = (Kind<T>)kind;
             return typed.Items;
@@ -332,7 +339,8 @@ public sealed class DefinitionLibrary
 
     internal JsonConverter? FindReferenceConverter(Type type, TagRegistry tags)
     {
-        if (_byReference.TryGetValue(type, out Kind? kind))
+        Kind? kind;
+        if (_byReference.TryGetValue(type, out kind))
         {
             _tags = tags;
             return kind.GetReferenceConverter(this, tags);
@@ -371,6 +379,7 @@ public sealed class DefinitionLibrary
     {
         Type type = context.TypeInfo.Type;
         JsonNode described = schema;
+        Kind? referenced;
         if (type == typeof(Tag))
         {
             JsonObject tag = new JsonObject();
@@ -397,19 +406,19 @@ public sealed class DefinitionLibrary
         {
             described = MakeType("object");
         }
-        else if (_byReference.TryGetValue(type, out Kind? referenced))
+        else if (_byReference.TryGetValue(type, out referenced))
         {
             JsonObject reference = new JsonObject();
             reference["type"] = "string";
             reference["x-definition"] = referenced.Name;
             described = reference;
         }
-
         else if (type.IsArray)
         {
             Type? element = type.GetElementType();
             JsonObject? array = schema as JsonObject;
-            if (element is not null && array is not null && _byReference.TryGetValue(element, out Kind? listed))
+            Kind? listed;
+            if (element is not null && array is not null && _byReference.TryGetValue(element, out listed))
             {
                 JsonObject item = new JsonObject();
                 item["type"] = "string";

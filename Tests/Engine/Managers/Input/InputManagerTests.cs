@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Straylight.Tests;
 
 using Straylight.Engine.Managers.Input;
 
@@ -323,18 +324,19 @@ public class InputManagerTests
         input.BeginFrame();
         input.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 100; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            input.Events.Add(InputEvent.KeyUp(Key.A));
-            input.Events.Add(InputEvent.KeyDown(Key.A));
-            input.Events.Add(InputEvent.MouseMoved(frame, frame));
-            input.Events.Add(InputEvent.TextTyped('a'));
-            input.BeginFrame();
-            input.EndFrame();
-        }
+            for (int frame = 0; frame < 100; frame++)
+            {
+                input.Events.Add(InputEvent.KeyUp(Key.A));
+                input.Events.Add(InputEvent.KeyDown(Key.A));
+                input.Events.Add(InputEvent.MouseMoved(frame, frame));
+                input.Events.Add(InputEvent.TextTyped('a'));
+                input.BeginFrame();
+                input.EndFrame();
+            }
+        });
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.Should().Be(0);
     }
 

@@ -210,7 +210,8 @@ public sealed class ActorLogic : IAnimationView
             if (!_resolved[index])
             {
                 _resolved[index] = true;
-                if (_sources.Bindings.TryGet(binding.From, out AnimationBindingSource source))
+                AnimationBindingSource source;
+                if (_sources.Bindings.TryGet(binding.From, out source))
                 {
                     _reads[index] = source;
                 }
@@ -268,7 +269,8 @@ public sealed class ActorLogic : IAnimationView
     {
         foreach (MachineRun run in _runs)
         {
-            if (!snapshot.Machines.TryGetValue(run.Machine.Name, out MachineSnapshot? saved))
+            MachineSnapshot? saved;
+            if (!snapshot.Machines.TryGetValue(run.Machine.Name, out saved))
             {
                 continue;
             }
@@ -286,7 +288,8 @@ public sealed class ActorLogic : IAnimationView
 
         for (int index = 0; index < _boundNames.Length; index++)
         {
-            _started[index] = snapshot.Bound.TryGetValue(_boundNames[index], out float value);
+            float value;
+            _started[index] = snapshot.Bound.TryGetValue(_boundNames[index], out value);
             _smoothed[index] = value;
         }
     }
@@ -575,7 +578,8 @@ public sealed class ActorLogic : IAnimationView
         string motion = run.Machine.GetMotion(run.State);
         foreach (MotionMapFile map in _motions.Maps)
         {
-            if (!map.Motions.TryGetValue(motion, out List<MotionEntry>? entries))
+            List<MotionEntry>? entries;
+            if (!map.Motions.TryGetValue(motion, out entries))
             {
                 continue;
             }

@@ -92,7 +92,8 @@ public class TextManagerTests
         text.Text.Should().Be("Ale");
         text.Note.Should().Be("A drink");
         text.IsEmpty.Should().BeFalse();
-        LocalizedText.Read(number.RootElement).IsEmpty.Should().BeTrue();
+        Action wrong = () => LocalizedText.Read(number.RootElement);
+        wrong.Should().Throw<InvalidDataException>("a name that is lost without a word is worse than one told");
     }
 
     [Fact]

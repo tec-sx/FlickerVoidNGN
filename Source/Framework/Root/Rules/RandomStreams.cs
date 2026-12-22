@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Rules;
@@ -37,7 +37,8 @@ public sealed class RandomStreams
     /// <summary>The stream, started on first use; roll from the reference so the stream moves on.</summary>
     public ref SeededRandom Get(Tag stream)
     {
-        if (!_slotOf.TryGetValue(stream, out int slot))
+        int slot;
+        if (!_slotOf.TryGetValue(stream, out slot))
         {
             if (_count == _streams.Length)
             {

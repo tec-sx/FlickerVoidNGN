@@ -87,13 +87,15 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(name, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(name, out known))
             {
                 return known;
             }
 
             LogCategory category;
-            if (_waitingLevels.Remove(name, out LogLevel own))
+            LogLevel own;
+            if (_waitingLevels.Remove(name, out own))
             {
                 category = new LogCategory(this, name, own, true);
             }
@@ -113,7 +115,8 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(category, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(category, out known))
             {
                 known.Level = level;
                 return;

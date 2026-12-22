@@ -8,4 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../Source/Engine/Core/Straylight.Engine.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Allocations.cs" Link="Allocations.cs" />
+  </ItemGroup>
 </Project>

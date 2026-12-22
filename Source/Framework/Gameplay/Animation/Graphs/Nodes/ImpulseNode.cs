@@ -26,7 +26,8 @@ public sealed class ImpulseNode : ProceduralNode
         List<ActiveImpulse> active = context.State<List<ActiveImpulse>>();
         foreach (StartedImpulse started in context.Inputs.Impulses)
         {
-            if (rig.Impulses.TryGetValue(started.Name, out RigImpulse? impulse))
+            RigImpulse? impulse;
+            if (rig.Impulses.TryGetValue(started.Name, out impulse))
             {
                 Vector3 axis = FindAxis(started.Direction);
                 active.Add(new ActiveImpulse(impulse, axis, started.Strength));

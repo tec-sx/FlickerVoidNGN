@@ -54,7 +54,8 @@ internal sealed class RigidBodyKind : ComponentKind
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             BodyKindType kind = BodyKindType.Static;
-            if (!TryReadName(row, "kind"u8, KindNames, out int kindIndex))
+            int kindIndex;
+            if (!TryReadName(row, "kind"u8, KindNames, out kindIndex))
             {
                 context.Problem(i, "its body's kind is not static, kinematic or dynamic.");
                 continue;
@@ -65,7 +66,8 @@ internal sealed class RigidBodyKind : ComponentKind
                 kind = (BodyKindType)kindIndex;
             }
 
-            if (!_scenes.TryReadShape(row, context, i, out ShapeHandle shape))
+            ShapeHandle shape;
+            if (!_scenes.TryReadShape(row, context, i, out shape))
             {
                 continue;
             }
@@ -74,7 +76,8 @@ internal sealed class RigidBodyKind : ComponentKind
             description.Mass = fields.Number("mass"u8, 0);
             description.Friction = fields.Number("friction"u8, description.Friction);
             description.Restitution = fields.Number("restitution"u8, 0);
-            if (!TryReadName(row, "layer"u8, LayerNames, out int layer))
+            int layer;
+            if (!TryReadName(row, "layer"u8, LayerNames, out layer))
             {
                 context.Problem(i, "its body's layer is not static, moving, character or debris.");
                 continue;

@@ -52,7 +52,8 @@ internal sealed class ActorSetup
     /// <summary>The clip, model take or blend space at the path bound to the body; null when the path names nothing to play.</summary>
     public BoundPlayable? FindPlayable(string path)
     {
-        if (!_playables.TryGetValue(path, out BoundPlayable? playable))
+        BoundPlayable? playable;
+        if (!_playables.TryGetValue(path, out playable))
         {
             playable = Bind(path);
             _playables.Add(path, playable);
@@ -64,7 +65,8 @@ internal sealed class ActorSetup
     /// <summary>The actor file's procedural set-up on the body with the traits', found the first time the file at <paramref name="path"/> is played on it.</summary>
     public ActorRig FindRig(string path, ActorFile file, IReadOnlyList<ActorTrait> traits, out bool made)
     {
-        made = !_rigs.TryGetValue(path, out ActorRig? rig);
+        ActorRig? rig;
+        made = !_rigs.TryGetValue(path, out rig);
         if (rig is null)
         {
             rig = ActorRig.Build(file, Body, traits);

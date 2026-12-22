@@ -12,7 +12,7 @@ using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework.Entities;
-using Straylight.Engine.Services.SLMath;
+using Straylight.Engine.Services.Mathematics;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 

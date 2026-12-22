@@ -1,5 +1,6 @@
 using System;
 using Straylight.Engine.Managers.Input;
+using Straylight.Tests;
 
 namespace Straylight.Extensions.Interface.Debug.Tests;
 
@@ -94,9 +95,7 @@ public sealed class DebugExtensionTests : IDisposable
         }
 
         _builder.Run(60);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        _builder.Run(100);
-        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+        long made = Allocations.Least(() => _builder.Run(100));
 
         made.Should().Be(0);
     }
