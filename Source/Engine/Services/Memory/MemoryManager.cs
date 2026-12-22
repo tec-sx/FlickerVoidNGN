@@ -12,22 +12,17 @@ using Straylight.Engine.Services.Logging;
 namespace Straylight.Engine.Services.Memory;
 
 /// <summary>
-/// The engine's side of the bargain with the garbage collector: it hands out memory the collector never sees (the frame arena, native
-/// buffers counted by tag), holds the collector off while a level is played, and makes it collect where a pause cannot be seen.
+/// The engine's side of the bargain with the garbage collector: it hands out memory the collector never sees (native buffers
+/// counted by tag), makes it collect where a pause cannot be seen, and holds it off from then on.
 /// <see cref="EndFrame"/> runs on the main thread.
 /// </summary>
 public sealed unsafe class MemoryManager : IDisposable
 {
-    /// <summary>Memory that lasts until the frame ends.</summary>
-    public readonly ArenaAllocator Frame;
-
     private readonly LogCategory _log;
     private readonly long _playBudget;
     private TagLongs _nativeBytes;
     private TagInts _nativeCounts;
     private bool _held;
-    private bool _budgetLow;
-    private long _allocatedAtHold;
     private int _collectionsAtHold;
     private int _collectionsWhileHeld;
     private long _threadAllocated;
@@ -40,15 +35,11 @@ public sealed unsafe class MemoryManager : IDisposable
     {
         _log = log;
         _playBudget = options.PlayBudgetBytes;
-        Frame = new ArenaAllocator(options.FrameArenaBytes);
         _threadAllocated = GC.GetAllocatedBytesForCurrentThread();
     }
 
     /// <summary>Whether the collector is held off now; false again once the play budget ran out.</summary>
     public bool IsCollectorHeld => _held;
-
-    /// <summary>Three quarters of the play budget are used: time for Framework to find a place for the next collection.</summary>
-    public bool IsBudgetLow => _budgetLow;
 
     /// <summary>Managed bytes the main thread allocated in the last frame.</summary>
     public long FrameAllocatedBytes => _frameAllocated;
@@ -110,33 +101,14 @@ public sealed unsafe class MemoryManager : IDisposable
         buffer = default;
     }
 
-    /// <summary>A full, compacting collection, for where a pause cannot be seen: after a level has loaded, behind a fade.</summary>
-    public void CollectNow()
-    {
-        bool wasHeld = _held;
-        if (wasHeld)
-        {
-            ReleaseCollector();
-        }
-
-        Collect();
-        if (wasHeld)
-        {
-            StartHold();
-        }
-    }
-
     /// <summary>
-    /// Collects as <see cref="CollectNow"/> does, then holds the collector off: no collection runs until the play budget is used up.
-    /// False when the runtime refuses.
+    /// Collects all there is, compacting, then holds the collector off: no collection runs until the play budget is used up. For where
+    /// the pause cannot be seen, such as after a level has loaded; asked again while it holds, it collects and starts the budget anew.
+    /// False when the runtime refuses to hold.
     /// </summary>
     public bool HoldCollector()
     {
-        if (_held)
-        {
-            return true;
-        }
-
+        ReleaseCollector();
         Collect();
         return StartHold();
     }
@@ -149,7 +121,6 @@ public sealed unsafe class MemoryManager : IDisposable
         }
 
         _held = false;
-        _budgetLow = false;
         if (GCSettings.LatencyMode != GCLatencyMode.NoGCRegion)
         {
             return;
@@ -177,9 +148,7 @@ public sealed unsafe class MemoryManager : IDisposable
             native += bytes;
         }
 
-        statistics.NativeBytes = native + Frame.Capacity;
-        statistics.ArenaBytes = Frame.Used;
-        statistics.ArenaPeakBytes = Frame.Peak;
+        statistics.NativeBytes = native;
         statistics.FrameAllocatedBytes = _frameAllocated;
         statistics.Gen0Collections = GC.CollectionCount(0);
         statistics.Gen1Collections = GC.CollectionCount(1);
@@ -188,20 +157,9 @@ public sealed unsafe class MemoryManager : IDisposable
         statistics.PauseTotal = GC.GetTotalPauseDuration();
     }
 
-    /// <summary>Empties the frame arena and counts the frame's allocations and collections; on the main thread.</summary>
+    /// <summary>Counts the frame's allocations and collections; on the main thread.</summary>
     public void EndFrame()
     {
-        Frame.Reset();
-        if (Frame.LastGrowth > 0 && _log.IsOn(LogLevel.Warning))
-        {
-            Span<char> buffer = stackalloc char[96];
-            LogText text = new LogText(buffer);
-            text.Append("The frame arena grew to ");
-            text.Append(Frame.Capacity);
-            text.Append(" bytes.");
-            _log.Write(LogLevel.Warning, text.AsSpan());
-        }
-
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         _frameAllocated = allocated - _threadAllocated;
         _threadAllocated = allocated;
@@ -215,20 +173,14 @@ public sealed unsafe class MemoryManager : IDisposable
         {
             _collectionsWhileHeld += Math.Max(collections - _collectionsAtHold, 1);
             _held = false;
-            _budgetLow = false;
             _log.Write(LogLevel.Warning, "The play budget ran out and the collector ran; it runs as usual until the collector is held again.");
-            return;
         }
-
-        long used = GC.GetTotalAllocatedBytes(false) - _allocatedAtHold;
-        _budgetLow = used >= (_playBudget / 4) * 3;
     }
 
-    /// <summary>Frees the arena, lets the collector run, and logs every native buffer never given back, by tag.</summary>
+    /// <summary>Lets the collector run, and logs every native buffer never given back, by tag.</summary>
     public void Dispose()
     {
         ReleaseCollector();
-        Frame.Release();
         for (int tag = 0; tag < MemoryTags.Count; tag++)
         {
             int count = _nativeCounts[tag];
@@ -268,8 +220,6 @@ public sealed unsafe class MemoryManager : IDisposable
         }
 
         _held = true;
-        _budgetLow = false;
-        _allocatedAtHold = GC.GetTotalAllocatedBytes(false);
         _collectionsAtHold = GC.CollectionCount(0);
         return true;
     }
@@ -286,20 +236,14 @@ public sealed unsafe class MemoryManager : IDisposable
     {
         switch (tag)
         {
-            case MemoryTagType.Frame:
-                return "Frame";
             case MemoryTagType.Resources:
                 return "Resources";
             case MemoryTagType.Meshes:
                 return "Meshes";
             case MemoryTagType.Textures:
                 return "Textures";
-            case MemoryTagType.FrameData:
-                return "FrameData";
             case MemoryTagType.Sound:
                 return "Sound";
-            case MemoryTagType.Jobs:
-                return "Jobs";
             default:
                 return "Other";
         }

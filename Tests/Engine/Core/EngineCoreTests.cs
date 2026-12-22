@@ -106,20 +106,6 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
-    public void EmptiesTheFrameArenaWhenTheFrameEnds()
-    {
-        EngineCore engine = _builder.Build();
-        engine.BeginFrame();
-        engine.Memory.Frame.Allocate<int>(1024);
-        long used = engine.Memory.Frame.Used;
-
-        engine.EndFrame();
-
-        used.Should().BeGreaterThanOrEqualTo(4096);
-        engine.Memory.Frame.Used.Should().Be(0);
-    }
-
-    [Fact]
     public void TellsOfTheVoicesThatEndedWhenTheFrameEnds()
     {
         EngineCore engine = _builder.WithSound().Build();

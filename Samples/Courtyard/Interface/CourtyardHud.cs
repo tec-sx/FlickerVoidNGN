@@ -45,6 +45,8 @@ public sealed class CourtyardHud : GameSystem
     private bool _compassShown;
     private bool _talking;
     private long _questsSeen;
+    private InteractableDefinition? _pointed;
+    private string _pointedKind = string.Empty;
 
     public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps, Conversations? conversations,
         Kits.Story.Quests? quests)
@@ -307,16 +309,14 @@ public sealed class CourtyardHud : GameSystem
         }
 
         InteractableDefinition definition = _interactions.Interactables.Table.Rows[at].Definition;
-        string kind = string.Empty;
-        if (!definition.Kind.IsNone)
+        if (definition != _pointed)
         {
-            string name = _game.Tags.GetName(definition.Kind);
-            int dot = name.LastIndexOf('.');
-            kind = name.Substring(dot + 1).ToUpperInvariant();
+            _pointed = definition;
+            _pointedKind = GetKindName(definition.Kind);
         }
 
         PromptModel prompt = Actions.Prompt;
-        prompt.Show(_game.Texts.Get(in definition.Name), kind);
+        prompt.Show(_game.Texts.Get(in definition.Name), _pointedKind);
         ReadOnlySpan<OfferView> offers = _interactions.GetOffers(player);
         for (int i = 0; i < prompt.Offers.Count; i++)
         {
@@ -344,6 +344,19 @@ public sealed class CourtyardHud : GameSystem
         }
 
         Actions.SetPointing(true);
+    }
+
+    /// <summary>The last name of the kind's tag in capitals: <c>BELL</c> for <c>Thing.Bell</c>.</summary>
+    private string GetKindName(Tag kind)
+    {
+        if (kind.IsNone)
+        {
+            return string.Empty;
+        }
+
+        string name = _game.Tags.GetName(kind);
+        int dot = name.LastIndexOf('.');
+        return name.Substring(dot + 1).ToUpperInvariant();
     }
 
     private void UpdateWays()

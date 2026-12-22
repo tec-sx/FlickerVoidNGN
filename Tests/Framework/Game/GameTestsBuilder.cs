@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
@@ -21,6 +24,7 @@ public sealed class GameTestsBuilder
     private string? _startScene;
     private bool _playing = true;
     private int _frameLimit;
+    private bool _inWindow;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
@@ -62,6 +66,13 @@ public sealed class GameTestsBuilder
         return this;
     }
 
+    /// <summary>In a hidden window of its own; the test is skipped where none can be opened.</summary>
+    public GameTestsBuilder InWindow()
+    {
+        _inWindow = true;
+        return this;
+    }
+
     public GameOptions CreateOptions()
     {
         GameOptions options = new GameOptions();
@@ -75,12 +86,32 @@ public sealed class GameTestsBuilder
         options.Saves = SavesFolder;
         options.Seed = 7;
         options.FrameLimit = _frameLimit;
+        if (_inWindow)
+        {
+            string content = Path.Combine(AppContext.BaseDirectory, "Content");
+            options.Engine.Resources.Sources = new IFileSource[] { new FolderSource(content), Files };
+            options.Engine.Graphics = new GraphicsOptions();
+            options.Engine.Graphics.Device.PipelineCacheFolder = null;
+            options.Engine.Graphics.Window = new WindowOptions();
+            options.Engine.Graphics.Window.Size = new WindowSize(64, 64);
+            options.Engine.Graphics.Window.Visible = false;
+        }
+
         return options;
     }
 
     public Game Build()
     {
-        return Game.Create(CreateOptions());
+        GameOptions options = CreateOptions();
+        try
+        {
+            return Game.Create(options);
+        }
+        catch (Exception exception) when (_inWindow && (exception is GraphicsUnavailableException || exception is InvalidOperationException))
+        {
+            Assert.Skip("No window can be opened here: " + exception.Message);
+            throw;
+        }
     }
 
     /// <summary>A frame as long as the seconds given.</summary>

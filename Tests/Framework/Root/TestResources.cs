@@ -16,7 +16,6 @@ public sealed class TestResources : IDisposable
         logOptions.Outputs = new ILogOutput[] { Output };
         Log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, Log.Category("Memory"));
         ResourceOptions options = new ResourceOptions();
         options.Sources = new IFileSource[] { Files };

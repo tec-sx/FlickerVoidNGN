@@ -19,5 +19,5 @@ internal struct TagInts
 /// <summary>How many memory tags there are.</summary>
 internal static class MemoryTags
 {
-    public const int Count = 8;
+    public const int Count = 5;
 }

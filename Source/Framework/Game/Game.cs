@@ -94,11 +94,14 @@ public sealed class Game : IDisposable
     private readonly bool _ownsEngine;
     private readonly FolderSource? _savesFolder;
     private readonly Window? _window;
+    private readonly bool _holdsCollector;
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
     private readonly int _loadedModules;
     private bool _playing;
     private int _stopped;
+    private int _collectIn;
+    private bool _wasPaused;
     private long _frames;
     private double _total;
     private int _handledDestroyed;
@@ -234,6 +237,7 @@ public sealed class Game : IDisposable
 
             Frame = new Frame();
             Pauses = new PauseList();
+            _holdsCollector = Engine.Graphics is not null && Engine.Graphics.Window is not null;
             _frameLimit = options.FrameLimit;
             Modules = new ModuleList((GameModule[])options.Modules.Clone());
             ReadOnlySpan<GameModule> modules = Modules.All;
@@ -319,6 +323,7 @@ public sealed class Game : IDisposable
 
         Scenes.Stop();
         _playing = false;
+        Engine.Memory.ReleaseCollector();
     }
 
     /// <summary>
@@ -363,7 +368,7 @@ public sealed class Game : IDisposable
             Mark("Input");
         }
 
-        StartStoppedAgain();
+        FollowLoads();
         RunSystems(FramePhaseType.Logic, in time);
         Facts.Update();
         EntityTags.Update();
@@ -445,6 +450,11 @@ public sealed class Game : IDisposable
         Entities.Sweep();
         _handledDestroyed = 0;
         Engine.EndFrame();
+        if (_holdsCollector && _playing)
+        {
+            HoldCollector();
+        }
+
         return true;
     }
 
@@ -507,14 +517,10 @@ public sealed class Game : IDisposable
         }
     }
 
-    // The systems that threw run again once a scene was loaded, which may have taken away what they threw at.
-    private void StartStoppedAgain()
+    // The systems that threw run again once a scene was loaded, which may have taken away what they threw at. The collector runs
+    // a frame later, as in this one the ground is made again.
+    private void FollowLoads()
     {
-        if (_stopped == 0)
-        {
-            return;
-        }
-
         bool loaded = false;
         ReadOnlySpan<SceneEvent> events = Scenes.Events;
         for (int i = 0; i < events.Length; i++)
@@ -523,6 +529,12 @@ public sealed class Game : IDisposable
         }
 
         if (!loaded)
+        {
+            return;
+        }
+
+        _collectIn = 2;
+        if (_stopped == 0)
         {
             return;
         }
@@ -615,6 +627,29 @@ public sealed class Game : IDisposable
                 bool paused = menus.IsPausing(reason);
                 Pauses.Set(reason, paused);
             }
+        }
+    }
+
+    // While a game in a window plays the collector is held off, and it runs where its pause is not seen: after a load or a travel,
+    // and as the game is paused.
+    private void HoldCollector()
+    {
+        bool paused = Pauses.IsPaused;
+        if (paused && !_wasPaused)
+        {
+            _collectIn = 1;
+        }
+
+        _wasPaused = paused;
+        if (_collectIn == 0)
+        {
+            return;
+        }
+
+        _collectIn--;
+        if (_collectIn == 0)
+        {
+            Engine.Memory.HoldCollector();
         }
     }
 

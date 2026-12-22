@@ -28,7 +28,6 @@ internal sealed class ResourceManagerTestsBuilder : IDisposable
         logOptions.Outputs = new ILogOutput[] { Output };
         Log log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, log.Category("Memory"));
         ResourceOptions options = new ResourceOptions();
         options.Sources = _sources.ToArray();

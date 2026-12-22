@@ -61,7 +61,6 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         logOptions.Outputs = new ILogOutput[] { Output };
         Log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, Log.Category("Memory"));
         ResourceOptions resourceOptions = new ResourceOptions();
         resourceOptions.Sources = new IFileSource[] { Files };

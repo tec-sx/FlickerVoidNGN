@@ -144,7 +144,7 @@ public sealed class EngineCore : IDisposable
     }
 
     /// <summary>
-    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the frame arena empties, the clock
+    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the clock
     /// closes the frame's timings, and the log's outputs are flushed when the frame wrote a line.
     /// </summary>
     public void EndFrame()

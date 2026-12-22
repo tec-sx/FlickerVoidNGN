@@ -7,6 +7,7 @@ using Straylight.Kits.Inventory;
 using Straylight.Kits.Inventory.Items;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
+using Straylight.Tests;
 
 namespace Straylight.Samples.Courtyard.Tests.Interface;
 
@@ -199,5 +200,18 @@ public sealed class CourtyardHudTests
         builder.Kit.OpenHubAt(builder.Hud.MapNode);
         builder.Frame();
         builder.Hud.Map!.Journal!.Entries.Should().ContainSingle().Which.Name.Should().Be("Ring out");
+    }
+
+    [Fact]
+    public void AFrameThatShowsWhatThePlayerFacesAllocatesNothing()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        builder.Build();
+        builder.Run(1);
+
+        long made = Allocations.Least(() => builder.Run(1));
+
+        builder.Hud.Actions.IsPointing.Should().BeTrue();
+        made.Should().Be(0);
     }
 }
