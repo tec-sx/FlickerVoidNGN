@@ -137,6 +137,7 @@ public sealed class MenuShell : Model
         }
     }
 
+    /// <summary>The key hints of the bottom bar.</summary>
     public List<KeyHint> Hints
     {
         get
@@ -163,22 +164,6 @@ public sealed class MenuShell : Model
         shell._menu = menu;
         menu.PropertyChanged += shell.OnMenuChanged;
         return shell;
-    }
-
-    /// <summary>Adds a key hint to the bottom bar.</summary>
-    public void AddHint(string key, LocalizedText label)
-    {
-        KeyHint hint = new KeyHint();
-        hint.Show(key, label);
-        _hints.Add(hint);
-    }
-
-    /// <summary>Adds a key hint of several keys to the bottom bar, such as 1 2 3 for the sections.</summary>
-    public void AddHint(string[] keys, LocalizedText label)
-    {
-        KeyHint hint = new KeyHint();
-        hint.Show(keys, label);
-        _hints.Add(hint);
     }
 
     private void OnMenuChanged(object? sender, PropertyChangedEventArgs changed)

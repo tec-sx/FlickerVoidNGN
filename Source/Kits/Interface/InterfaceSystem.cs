@@ -40,6 +40,11 @@ public sealed class InterfaceSystem : GameSystem
 
         bool menuOpen = ui.Menus.IsAnyOpen;
         ActionManager? input = _game.Input;
+        if (input is not null)
+        {
+            _kit.UpdateHints(input.Hints);
+        }
+
         // Another context over the world's (a conversation) owns the keys: the hub waits until it is let go.
         if (!menuOpen && input is not null && input.Context == _worldContext)
         {

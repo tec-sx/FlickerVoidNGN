@@ -88,7 +88,7 @@
         <ContentControl Content="{Binding Bottom}" Focusable="False" VerticalAlignment="Center" />
         <ContentControl Content="{Binding HubHint}" ContentTemplate="{StaticResource QuietHint}" Focusable="False"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Visibility="{Binding HubHint.Label, Converter={StaticResource Visible}}" />
+                        Visibility="{Binding HubHint.Keys, Converter={StaticResource Visible}}" />
       </Grid>
     </controls:HudFrame>
   </Grid>

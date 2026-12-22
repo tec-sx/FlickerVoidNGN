@@ -65,9 +65,9 @@
     </Grid>
   </DataTemplate>
 
-  <!-- A key hint: the keys' caps in ink on the yellow bottom bar, and what they do. -->
+  <!-- A key hint: the keys' caps in ink on the yellow bottom bar, and what they do; none with no key bound. -->
   <DataTemplate x:Key="KeyHint">
-    <StackPanel Orientation="Horizontal" Spacing="5">
+    <StackPanel Orientation="Horizontal" Spacing="5" Visibility="{Binding Keys, Converter={StaticResource Visible}}">
       <ItemsControl ItemsSource="{Binding Keys}" Focusable="False">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>

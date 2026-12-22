@@ -7,7 +7,7 @@
     <StackPanel Orientation="Horizontal" Spacing="5" />
   </ItemsPanelTemplate>
   <DataTemplate x:Key="TalkHint">
-    <StackPanel Orientation="Horizontal">
+    <StackPanel Orientation="Horizontal" Visibility="{Binding Keys, Converter={StaticResource Visible}}">
       <ItemsControl ItemsSource="{Binding Keys}" ItemsPanel="{StaticResource TalkKeyRow}" Focusable="False" VerticalAlignment="Center">
         <ItemsControl.ItemTemplate>
           <DataTemplate>

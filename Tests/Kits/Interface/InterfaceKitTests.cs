@@ -1,5 +1,8 @@
+using System.Numerics;
 using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Saves;
@@ -149,6 +152,10 @@ public sealed class InterfaceKitTests
             """;
         builder.Game.Texts.Add(StringTable.Read(json));
         builder.Run(0.1f);
+        builder.Kit.OpenHub();
+        builder.Kit.HubMenu!.Menu.Go(builder.JournalNode!);
+        builder.Run(0.1f);
+        builder.Kit.HubMenu.Menu.Close();
         builder.Kit.OpenPauseMenu();
         builder.Frame();
         MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
@@ -182,6 +189,26 @@ public sealed class InterfaceKitTests
 
         builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / NOTES");
         builder.Kit.HubMenu.Hints[1].Keys.Should().Equal("1", "2", "3");
+    }
+
+    [Fact]
+    public void TheKeyHintsFollowAKeyBoundAnew()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Run(0.1f);
+        ActionManager input = builder.Game.Input!;
+        Tag hub = builder.Game.Tags.Get(InterfaceKit.HubAction);
+        Tag back = builder.Game.Tags.Get(InterfaceKit.BackAction);
+
+        input.Bindings.Bind(hub, Vector2.UnitX, InputBinding.OfKey(Key.H));
+        input.Bindings.Bind(back, Vector2.UnitX, InputBinding.OfKey(Key.B));
+        builder.Run(0.1f);
+
+        builder.Kit.Hud!.HubHint.Keys.Should().Equal("H");
+        builder.Kit.PauseMenu!.Hints[3].Keys.Should().Equal("B");
     }
 
     [Fact]

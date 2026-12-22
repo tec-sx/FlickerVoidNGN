@@ -12,7 +12,7 @@
                       Visibility="{Binding Minimap.IsVisible, Converter={StaticResource Visible}}" />
       <StackPanel Visibility="{Binding HasTracked, Converter={StaticResource Visible}}">
         <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,8,0,10" />
-        <TextBlock Style="{StaticResource Label}" Text="{Binding TrackedLabel}" />
+        <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Hud.Tracked}" />
         <TextBlock Style="{StaticResource Heading}" Text="{Binding TrackedName}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
         <TextBlock Style="{StaticResource Muted}" Text="{Binding TrackedAway}" />
       </StackPanel>

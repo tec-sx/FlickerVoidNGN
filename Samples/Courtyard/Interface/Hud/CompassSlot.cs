@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Straylight.Framework.Texts;
 using Straylight.Kits.Interface;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
@@ -16,13 +17,13 @@ public sealed class CompassSlot : Model
     private bool _tracked;
     private bool _place;
 
-    public CompassSlot(string letter)
+    public CompassSlot(LocalizedText letter)
     {
         Letter = letter;
     }
 
     /// <summary>The way's letter (N, E, S, W); empty for a marker.</summary>
-    public string Letter { get; }
+    public LocalizedText Letter { get; }
 
     public float X
     {
@@ -60,7 +61,7 @@ public sealed class CompassSlot : Model
     {
         Set(ref _x, x, XChanged);
         Set(ref _tracked, tracked, TrackedChanged);
-        Set(ref _place, !tracked && Letter.Length == 0, PlaceChanged);
+        Set(ref _place, !tracked && Letter.IsEmpty, PlaceChanged);
         Set(ref _shown, true, ShownChanged);
     }
 

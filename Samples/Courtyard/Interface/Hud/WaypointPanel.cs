@@ -23,14 +23,7 @@ public sealed class WaypointPanel : Model
     private string _away = string.Empty;
     private int _metres = -1;
 
-    public WaypointPanel(string trackedLabel)
-    {
-        TrackedLabel = trackedLabel;
-    }
-
     public MinimapModel Minimap { get; } = new MinimapModel();
-
-    public string TrackedLabel { get; }
 
     public bool HasTracked
     {

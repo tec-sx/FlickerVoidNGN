@@ -7,7 +7,6 @@ using Straylight.Kits.Inventory;
 using Straylight.Kits.Inventory.Items;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
-using Straylight.Tests;
 
 namespace Straylight.Samples.Courtyard.Tests.Interface;
 

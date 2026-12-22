@@ -55,9 +55,6 @@ public sealed class MapContent : MenuContent
     {
         _game = game;
         _maps = maps;
-        Texts = new MapTexts(game.Texts);
-        Note = game.Texts.Get(in CourtyardTexts.NoMap);
-        TrackLabel = game.Texts.Get(in CourtyardTexts.Track);
         WaypointCommand = new UICommand(ToggleWaypoint);
         TrackChosenCommand = new UICommand(TrackChosen);
         ZoomInCommand = new UICommand(ZoomIn);
@@ -65,14 +62,8 @@ public sealed class MapContent : MenuContent
         LocateCommand = new UICommand(Locate);
     }
 
-    public MapTexts Texts { get; }
-
     /// <summary>The quests panel; null in a game with no story.</summary>
     public JournalModel? Journal { get; set; }
-
-    public string Note { get; }
-
-    public string TrackLabel { get; }
 
     public UICommand WaypointCommand { get; }
 
@@ -221,14 +212,6 @@ public sealed class MapContent : MenuContent
         get
         {
             return _chosen is not null && _chosen.IsTracked;
-        }
-    }
-
-    public string CardKind
-    {
-        get
-        {
-            return Texts.Place;
         }
     }
 

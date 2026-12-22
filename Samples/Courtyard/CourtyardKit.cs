@@ -1,9 +1,9 @@
 using System.IO;
-using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
@@ -132,15 +132,14 @@ public sealed class CourtyardKit : GameModule
         game.Frame.Add(FramePhaseType.Interface, Hud);
     }
 
-    private PickPointTask ReadPickPoint(JsonElement data)
+    private PickPointTask ReadPickPoint(FieldReader fields)
     {
         return new PickPointTask(this);
     }
 
-    private FlowNode ReadRing(JsonElement data)
+    private FlowNode ReadRing(FieldReader fields)
     {
-        string signal = data.GetProperty("signal").GetString() ?? string.Empty;
-        Tag tag = Game.Tags.Get(signal);
+        Tag tag = fields.KnownTag("signal"u8, Game.Tags);
         return new RingNode(this, tag);
     }
 }

@@ -39,7 +39,6 @@ public sealed class ItemsContent : MenuContent
     {
         _game = game;
         _inventories = inventories;
-        Labels = new ItemsLabels(game.Texts);
         for (int i = 0; i < CellCount; i++)
         {
             _cells.Add(new ItemCell(this));
@@ -62,8 +61,6 @@ public sealed class ItemsContent : MenuContent
             _owner = value;
         }
     }
-
-    public ItemsLabels Labels { get; }
 
     public List<ItemCell> Cells
     {
@@ -213,14 +210,6 @@ public sealed class ItemsContent : MenuContent
             }
 
             return _game.Texts.Get(in CourtyardTexts.UsedUp);
-        }
-    }
-
-    public string UseLabel
-    {
-        get
-        {
-            return _game.Texts.Get(in CourtyardTexts.Use);
         }
     }
 

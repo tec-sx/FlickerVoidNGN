@@ -11,6 +11,7 @@ using Straylight.Kits.Interaction;
 using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Hud;
+using Straylight.Kits.Interface.Menus;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
@@ -40,11 +41,10 @@ public sealed class CourtyardHud : GameSystem
     private readonly Maps? _maps;
     private readonly Conversations? _conversations;
     private readonly Kits.Story.Quests? _quests;
-    private readonly string[] _choiceKeys = new string[ChoiceNode.MaxOptions];
+    private readonly Tag[] _choose = new Tag[ChoiceNode.MaxOptions];
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
     private bool _compassShown;
     private bool _talking;
-    private long _questsSeen;
     private InteractableDefinition? _pointed;
     private string _pointedKind = string.Empty;
 
@@ -64,11 +64,16 @@ public sealed class CourtyardHud : GameSystem
             game.UI.Views.AddSource(typeof(CourtyardHud).Assembly, null);
         }
 
-        Compass = new CompassModel(game.Texts);
-        Waypoint = new WaypointPanel(game.Texts.Get(in CourtyardTexts.Tracked));
+        CourtyardTexts.Declare(game.Texts);
+        Compass = new CompassModel();
+        Waypoint = new WaypointPanel();
         Actions = new ActionsModel();
-        Conversation = new ConversationPanel();
-        SetHints(game);
+        Conversation = MakeConversation(game, kit);
+        for (int i = 0; i < _choose.Length; i++)
+        {
+            _choose[i] = game.Tags.Declare(DialogueKit.ChooseActions[i]);
+        }
+
         kit.AddTemplates("Views/CourtyardTemplates.xaml");
         kit.SetHudPart(HudPartType.TopRight, Waypoint);
         kit.SetHudPart(HudPartType.Bottom, Actions);
@@ -133,28 +138,24 @@ public sealed class CourtyardHud : GameSystem
         UpdateQuest();
     }
 
-    private void SetHints(Game game)
+    private static ConversationPanel MakeConversation(Game game, InterfaceKit kit)
     {
-        for (int i = 0; i < _choiceKeys.Length; i++)
+        KeyHint goOn = new KeyHint(CourtyardTexts.Continue, game.Tags.Declare(DialogueKit.AcceptAction));
+        KeyHint leave = new KeyHint(CourtyardTexts.Leave, game.Tags.Declare(DialogueKit.BackAction));
+        kit.AddHint(goOn);
+        kit.AddHint(leave);
+        return new ConversationPanel(goOn, leave);
+    }
+
+    /// <summary>The key of the action, as the player's device and bindings name it now; empty in a game without input.</summary>
+    private string GetKey(Tag action)
+    {
+        if (_game.Input is null)
         {
-            _choiceKeys[i] = string.Empty;
+            return string.Empty;
         }
 
-        if (game.Input is null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < _choiceKeys.Length; i++)
-        {
-            Tag choose = game.Tags.Declare(DialogueKit.ChooseActions[i]);
-            _choiceKeys[i] = game.Input.Hints.Get(choose);
-        }
-
-        Tag accept = game.Tags.Declare(DialogueKit.AcceptAction);
-        Tag back = game.Tags.Declare(DialogueKit.BackAction);
-        Conversation.ContinueHint.Show(game.Input.Hints.Get(accept), CourtyardTexts.Continue);
-        Conversation.LeaveHint.Show(game.Input.Hints.Get(back), CourtyardTexts.Leave);
+        return _game.Input.Hints.Get(action);
     }
 
     private void UpdateTalk()
@@ -205,19 +206,20 @@ public sealed class CourtyardHud : GameSystem
             }
 
             ref readonly ChoiceView choice = ref choices[i];
+            string key = GetKey(_choose[i]);
             string reason = string.Empty;
             if (!choice.IsAvailable && !choice.Reason.IsEmpty)
             {
                 reason = _game.Texts.Get(in choice.Reason);
             }
 
-            slot.Show(_choiceKeys[i], _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
+            slot.Show(key, _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
         }
 
         Conversation.SetHasChoices(choices.Length > 0);
     }
 
-    /// <summary>The tracked quest's next step, read again at the start and as facts change.</summary>
+    /// <summary>The tracked quest's next step.</summary>
     private void UpdateQuest()
     {
         if (_quests is null)
@@ -225,13 +227,6 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        long number = _game.RuleChanges.Number;
-        if (number == _questsSeen)
-        {
-            return;
-        }
-
-        _questsSeen = number;
         QuestDefinition? quest = _quests.Tracked;
         if (quest is null)
         {
@@ -323,12 +318,7 @@ public sealed class CourtyardHud : GameSystem
             }
 
             ref readonly OfferView offer = ref offers[i];
-            string key = string.Empty;
-            if (_game.Input is not null)
-            {
-                key = _game.Input.Hints.Get(offer.Input);
-            }
-
+            string key = GetKey(offer.Input);
             string reason = string.Empty;
             if (!offer.CanDo)
             {

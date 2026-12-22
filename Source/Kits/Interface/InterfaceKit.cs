@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Straylight.Framework;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Menus;
@@ -44,6 +45,8 @@ public sealed class InterfaceKit : GameModule
     private readonly bool _showTitle;
     private readonly string _version;
     private readonly List<MenuNode> _pages = new List<MenuNode>();
+    private readonly List<KeyHint> _hints = new List<KeyHint>();
+    private int _hintsVersion = -1;
     private Game? _game;
     private InterfaceSystem? _system;
     private MenuShell? _hub;
@@ -250,14 +253,9 @@ public sealed class InterfaceKit : GameModule
         ui.Views.AddSource(assembly, folder);
         ui.Views.SetTheme("Themes/GameTheme.xaml");
         SetActions(game, ui.Menus.Actions);
-        _hud = new HudShell(ui.Hud.Notes);
-        string hubKey = string.Empty;
-        if (game.Input is not null)
-        {
-            hubKey = game.Input.Hints.Get(_hubAction);
-        }
-
-        _hud.HubHint.Show(hubKey, InterfaceTexts.Hub);
+        KeyHint hubHint = new KeyHint(InterfaceTexts.Hub, _hubAction);
+        AddHint(hubHint);
+        _hud = new HudShell(ui.Hud.Notes, hubHint);
         _hudView = ui.Views.Load("Hud/HudView.xaml", _hud);
         ui.Layers.Add(_hudView, LayerStack.HudOrder);
         TitleAction[] actions = new TitleAction[2];
@@ -364,6 +362,28 @@ public sealed class InterfaceKit : GameModule
         if (_hud is not null)
         {
             _hud.Set(part, model);
+        }
+    }
+
+    /// <summary>Keeps the hint's keys as the player's bindings, device and language name them, from the next frame on.</summary>
+    public void AddHint(KeyHint hint)
+    {
+        _hints.Add(hint);
+        _hintsVersion = -1;
+    }
+
+    internal void UpdateHints(KeyHints hints)
+    {
+        int version = hints.Version;
+        if (version == _hintsVersion)
+        {
+            return;
+        }
+
+        _hintsVersion = version;
+        for (int i = 0; i < _hints.Count; i++)
+        {
+            _hints[i].Read(hints);
         }
     }
 
@@ -571,38 +591,22 @@ public sealed class InterfaceKit : GameModule
         return new MenuNode(SaveTexts.SavesPage, null, sections);
     }
 
-    private static void AddHints(Game game, MenuShell shell)
+    private void AddHints(Game game, MenuShell shell)
     {
-        if (game.Input is null)
+        Tag[] sections = new Tag[SectionActions.Length];
+        for (int i = 0; i < sections.Length; i++)
         {
-            return;
+            sections[i] = game.Tags.Get(SectionActions[i]);
         }
 
-        string back = game.Input.Hints.Get(game.Tags.Get(BackAction));
-        string accept = game.Input.Hints.Get(game.Tags.Get(AcceptAction));
-        string next = game.Input.Hints.Get(game.Tags.Get(NextPageAction));
-        shell.AddHint(accept, InterfaceTexts.Choose);
-        string[] sections = new string[SectionActions.Length];
-        int bound = 0;
-        for (int i = 0; i < SectionActions.Length; i++)
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Choose, game.Tags.Get(AcceptAction)));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Section, sections));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Pages, game.Tags.Get(NextPageAction)));
+        shell.Hints.Add(new KeyHint(InterfaceTexts.Back, game.Tags.Get(BackAction)));
+        for (int i = 0; i < shell.Hints.Count; i++)
         {
-            Tag section = game.Tags.Get(SectionActions[i]);
-            string key = game.Input.Hints.Get(section);
-            if (key.Length > 0)
-            {
-                sections[bound] = key;
-                bound++;
-            }
+            AddHint(shell.Hints[i]);
         }
-
-        if (bound > 0)
-        {
-            Array.Resize(ref sections, bound);
-            shell.AddHint(sections, InterfaceTexts.Section);
-        }
-
-        shell.AddHint(next, InterfaceTexts.Pages);
-        shell.AddHint(back, InterfaceTexts.Back);
     }
 
     private void CloseHub()

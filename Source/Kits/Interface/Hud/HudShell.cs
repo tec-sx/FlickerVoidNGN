@@ -27,9 +27,10 @@ public sealed class HudShell : Model
     private bool _hasNotes;
     private bool _showsCorner;
 
-    public HudShell(NoteQueue notes)
+    public HudShell(NoteQueue notes, KeyHint hubHint)
     {
         _notes = notes;
+        HubHint = hubHint;
     }
 
     public object? Top
@@ -90,7 +91,7 @@ public sealed class HudShell : Model
         }
     }
 
-    public KeyHint HubHint { get; } = new KeyHint();
+    public KeyHint HubHint { get; }
 
     /// <summary>Puts the game's view model in one of the four places; null empties it.</summary>
     public void Set(HudPartType part, object? model)

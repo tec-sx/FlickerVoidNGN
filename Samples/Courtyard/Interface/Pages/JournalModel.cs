@@ -24,10 +24,7 @@ public sealed class JournalModel : Model
     {
         _quests = quests;
         _texts = texts;
-        Label = texts.Get(in CourtyardTexts.Quests);
     }
-
-    public string Label { get; }
 
     public List<JournalQuest> Entries
     {
