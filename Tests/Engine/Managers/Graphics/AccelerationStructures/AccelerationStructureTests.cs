@@ -107,9 +107,9 @@ public sealed class AccelerationStructureTests : IDisposable
         // The refit takes little scratch and the large scene's build more, so the list takes a larger scratch between them.
         AccelerationStructureTestsBuilder.MoveQuad(quad.Vertices, 2);
         CommandList commands = _builder.RecordScene(new BottomLevelBuild[] { new BottomLevelBuild(bottomLevel, quad, refit: true) }, topLevel, instance);
-        int recorded = device.GetInfo().Allocations;
+        int recorded = GraphicsDeviceTestsBuilder.CountObjects(device);
         device.WaitIdle();
-        int afterEarlierWork = device.GetInfo().Allocations;
+        int afterEarlierWork = GraphicsDeviceTestsBuilder.CountObjects(device);
         _builder.Submit(commands);
         RayHit hit = _builder.Trace(topLevel.BindlessIndex, (Vector3.Zero, Forward))[0];
 

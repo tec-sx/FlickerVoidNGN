@@ -34,6 +34,9 @@ public sealed unsafe class CommandList : IDisposable
     /// <summary>The device timeline value its last submission signals; 0 before the first.</summary>
     internal ulong SubmissionValue;
 
+    /// <summary>Its number among the lists begun, given by <see cref="Begin"/>; 0 before the first.</summary>
+    internal ulong Number;
+
     /// <summary>How many times it was begun, so a reader of <see cref="Timings"/> can tell which recording they are of: the one before.</summary>
     internal int Recordings;
 
@@ -135,6 +138,8 @@ public sealed unsafe class CommandList : IDisposable
     public void Begin()
     {
         _device.WaitFor(SubmissionValue);
+        _device.Lists.Drop(Number);
+        Number = _device.Lists.Begin();
         ReadTimings();
         Recordings++;
         ReleaseReplacedScratch();
@@ -623,6 +628,7 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         _disposed = true;
+        _device.Lists.Drop(Number);
         ReleaseReplacedScratch();
         if (_scratch != null)
         {

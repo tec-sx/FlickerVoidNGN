@@ -83,16 +83,16 @@ public sealed unsafe class ExternalPass : IDisposable
         RenderPass = (nint)renderPass.Handle;
     }
 
-    /// <summary>The timeline value the commands recorded now are submitted with.</summary>
-    public ulong NextSubmission
+    /// <summary>The number up to which every command list has run on the GPU, after which what they used may be used again.</summary>
+    public ulong FinishedLists
     {
-        get { return _device.SubmittedValue + 1; }
+        get { return _device.FinishedLists; }
     }
 
-    /// <summary>The timeline value the GPU has finished, after which what earlier submissions used may be used again.</summary>
-    public ulong CompletedSubmission
+    /// <summary>The number of the command list being recorded, higher than that of any begun before it.</summary>
+    public static ulong GetNumber(CommandList commands)
     {
-        get { return _device.CompletedValue; }
+        return commands.Number;
     }
 
     public static NativeDevice GetDevice(GraphicsDevice device)
@@ -164,7 +164,7 @@ public sealed unsafe class ExternalPass : IDisposable
 
         _disposed = true;
         ReleaseFramebuffer();
-        _device.ReleaseAfterNext(ReleaseKind.RenderPass, (ulong)RenderPass);
+        _device.ReleaseLater(ReleaseKind.RenderPass, (ulong)RenderPass);
     }
 
     private void CreateFramebuffer(GpuTexture color, GpuTexture stencil)
@@ -195,7 +195,7 @@ public sealed unsafe class ExternalPass : IDisposable
             return;
         }
 
-        _device.ReleaseAfterNext(ReleaseKind.Framebuffer, _framebuffer.Handle);
+        _device.ReleaseLater(ReleaseKind.Framebuffer, _framebuffer.Handle);
         _framebuffer = default;
         _color = null;
         _stencil = null;

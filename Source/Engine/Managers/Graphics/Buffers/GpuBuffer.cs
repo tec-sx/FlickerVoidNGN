@@ -26,15 +26,14 @@ public sealed unsafe class GpuBuffer : IDisposable
     /// <summary>Where acceleration structure builds find it; 0 unless it is their input, scratch or storage.</summary>
     internal readonly ulong DeviceAddress;
 
+    /// <summary>The properties of the memory it was given, such as cached for a readback buffer where the device has such memory.</summary>
+    internal MemoryPropertyFlags MemoryFlags => _memory.Flags;
+
     /// <summary>The state the last recorded barrier left it in.</summary>
     internal ResourceState State;
 
-    /// <summary>The properties of the memory it was given, such as cached for a readback buffer where the device has such memory.</summary>
-    internal readonly MemoryPropertyFlags MemoryFlags;
-
     private readonly GraphicsDevice _device;
-    private readonly DeviceMemory _memory;
-    private readonly byte* _mapped;
+    private readonly VulkanMemoryRange _memory;
     private bool _disposed;
 
     internal GpuBuffer(GraphicsDevice device, in BufferDescription description, BufferUsageFlags extraUsage)
@@ -57,39 +56,20 @@ public sealed unsafe class GpuBuffer : IDisposable
         MemoryRequirements requirements;
         vk.GetBufferMemoryRequirements(device.Handle, buffer, out requirements);
         MemoryPropertyFlags properties = GetMemoryProperties(description.Memory);
-        bool addressed = (usage & BufferUsageFlags.ShaderDeviceAddressBit) != 0;
-        MemoryAllocateFlagsInfo addressFlags = new MemoryAllocateFlagsInfo();
-        addressFlags.SType = StructureType.MemoryAllocateFlagsInfo;
-        addressFlags.Flags = MemoryAllocateFlags.DeviceAddressBit;
-        void* next = null;
-        if (addressed)
-        {
-            next = &addressFlags;
-        }
-
         MemoryPropertyFlags preferred = 0;
         if (description.Memory == MemoryLocation.Readback)
         {
             preferred = MemoryPropertyFlags.HostCachedBit;
         }
 
-        MemoryPropertyFlags taken;
-        _memory = device.AllocateMemory(requirements, properties, preferred, next, out taken);
-        MemoryFlags = taken;
-        VulkanResult.Check(vk.BindBufferMemory(device.Handle, buffer, _memory, 0));
-        if (addressed)
+        _memory = device.Memory.Take(in requirements, properties, preferred, false);
+        VulkanResult.Check(vk.BindBufferMemory(device.Handle, buffer, _memory.Memory, _memory.Start));
+        if ((usage & BufferUsageFlags.ShaderDeviceAddressBit) != 0)
         {
             BufferDeviceAddressInfo addressInfo = new BufferDeviceAddressInfo();
             addressInfo.SType = StructureType.BufferDeviceAddressInfo;
             addressInfo.Buffer = buffer;
             DeviceAddress = vk.GetBufferDeviceAddress(device.Handle, &addressInfo);
-        }
-
-        if (description.Memory != MemoryLocation.Gpu)
-        {
-            void* mapped;
-            VulkanResult.Check(vk.MapMemory(device.Handle, _memory, 0, Vk.WholeSize, 0, &mapped));
-            _mapped = (byte*)mapped;
         }
 
         if ((description.Usage & (BufferUsage.ShaderRead | BufferUsage.ShaderWrite)) != 0)
@@ -105,7 +85,7 @@ public sealed unsafe class GpuBuffer : IDisposable
     public void Write(ReadOnlySpan<byte> data, long offset = 0)
     {
         RequireMapped(MemoryLocation.Upload, data.Length, offset);
-        Span<byte> destination = new Span<byte>(_mapped + offset, data.Length);
+        Span<byte> destination = new Span<byte>(_memory.Mapped + offset, data.Length);
         data.CopyTo(destination);
     }
 
@@ -113,7 +93,7 @@ public sealed unsafe class GpuBuffer : IDisposable
     public void Read(Span<byte> data, long offset = 0)
     {
         RequireMapped(MemoryLocation.Readback, data.Length, offset);
-        ReadOnlySpan<byte> source = new ReadOnlySpan<byte>(_mapped + offset, data.Length);
+        ReadOnlySpan<byte> source = new ReadOnlySpan<byte>(_memory.Mapped + offset, data.Length);
         source.CopyTo(data);
     }
 
@@ -126,7 +106,7 @@ public sealed unsafe class GpuBuffer : IDisposable
 
         _disposed = true;
         _device.ReleaseLater(ReleaseKind.Buffer, Handle.Handle);
-        _device.ReleaseLater(ReleaseKind.Memory, _memory.Handle);
+        _device.ReleaseLater(ReleaseKind.Memory, (ulong)_memory.Row);
         if (BindlessIndex != Resources.BindlessIndex.None)
         {
             _device.ReleaseLater(ReleaseKind.ResourceSlot, BindlessIndex);

@@ -21,8 +21,8 @@ public sealed unsafe class GpuTexture : IDisposable
 
     internal readonly Image Handle;
 
-    /// <summary>The memory the image is bound to, when it owns its image.</summary>
-    internal readonly DeviceMemory Memory;
+    /// <summary>The memory the image is in, when it owns its image; its own from the first byte for one another API is handed.</summary>
+    internal DeviceMemory Memory => _memory.Memory;
 
     internal readonly long MemorySize;
     internal readonly ImageView View;
@@ -36,6 +36,7 @@ public sealed unsafe class GpuTexture : IDisposable
     internal ResourceState State;
 
     private readonly GraphicsDevice _device;
+    private readonly VulkanMemoryRange _memory;
     private readonly bool _ownsImage;
     private bool _disposed;
 
@@ -76,8 +77,17 @@ public sealed unsafe class GpuTexture : IDisposable
         Handle = image;
         _ownsImage = true;
 
-        MemoryRequirements requirements;
-        vk.GetImageMemoryRequirements(device.Handle, image, out requirements);
+        // A driver may want a texture it draws into alone in its memory, to compress it.
+        MemoryDedicatedRequirements alone = new MemoryDedicatedRequirements();
+        alone.SType = StructureType.MemoryDedicatedRequirements;
+        MemoryRequirements2 asked = new MemoryRequirements2();
+        asked.SType = StructureType.MemoryRequirements2;
+        asked.PNext = &alone;
+        ImageMemoryRequirementsInfo2 of = new ImageMemoryRequirementsInfo2();
+        of.SType = StructureType.ImageMemoryRequirementsInfo2;
+        of.Image = image;
+        vk.GetImageMemoryRequirements2(device.Handle, &of, &asked);
+        MemoryRequirements requirements = asked.MemoryRequirements;
         MemoryDedicatedAllocateInfo dedicated = new MemoryDedicatedAllocateInfo();
         dedicated.SType = StructureType.MemoryDedicatedAllocateInfo;
         dedicated.Image = image;
@@ -85,16 +95,21 @@ public sealed unsafe class GpuTexture : IDisposable
         export.SType = StructureType.ExportMemoryAllocateInfo;
         export.PNext = &dedicated;
         export.HandleTypes = exportTypes;
-        void* next = null;
         if (exportTypes != 0)
         {
-            next = &export;
+            _memory = device.Memory.TakeOwn(in requirements, MemoryPropertyFlags.DeviceLocalBit, &export);
+        }
+        else if (alone.PrefersDedicatedAllocation || alone.RequiresDedicatedAllocation)
+        {
+            _memory = device.Memory.TakeOwn(in requirements, MemoryPropertyFlags.DeviceLocalBit, &dedicated);
+        }
+        else
+        {
+            _memory = device.Memory.Take(in requirements, MemoryPropertyFlags.DeviceLocalBit, 0, true);
         }
 
-        MemoryPropertyFlags taken;
-        Memory = device.AllocateMemory(requirements, MemoryPropertyFlags.DeviceLocalBit, 0, next, out taken);
         MemorySize = (long)requirements.Size;
-        VulkanResult.Check(vk.BindImageMemory(device.Handle, image, Memory, 0));
+        VulkanResult.Check(vk.BindImageMemory(device.Handle, image, _memory.Memory, _memory.Start));
 
         Aspect = description.Format.GetAspect();
         View = CreateView(description.MipLevels);
@@ -149,7 +164,7 @@ public sealed unsafe class GpuTexture : IDisposable
         if (_ownsImage)
         {
             device.ReleaseLater(ReleaseKind.Image, Handle.Handle);
-            device.ReleaseLater(ReleaseKind.Memory, Memory.Handle);
+            device.ReleaseLater(ReleaseKind.Memory, (ulong)_memory.Row);
         }
 
         if (BindlessIndex != Resources.BindlessIndex.None)

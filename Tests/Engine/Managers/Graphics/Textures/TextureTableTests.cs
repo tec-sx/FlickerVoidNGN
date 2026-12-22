@@ -96,7 +96,7 @@ public sealed class TextureTableTests : IDisposable
         BitConverter.TryWriteBytes(new Span<byte>(file, 28, 4), levels);
         _builder.Files.Add("Damaged.dds", file);
         GraphicsManager graphics = _builder.Build();
-        int before = graphics.Device.GetInfo().Allocations;
+        int before = GraphicsDeviceTestsBuilder.CountObjects(graphics.Device);
 
         Texture? texture;
         string? problem;
@@ -106,7 +106,7 @@ public sealed class TextureTableTests : IDisposable
         texture.Should().BeNull();
         problem.Should().StartWith("Damaged.dds:");
         graphics.Textures.Count.Should().Be(0);
-        graphics.Device.GetInfo().Allocations.Should().Be(before);
+        GraphicsDeviceTestsBuilder.CountObjects(graphics.Device).Should().Be(before);
     }
 
     [Fact]

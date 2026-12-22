@@ -224,10 +224,13 @@ public sealed class GraphicsManager : IDisposable
         try
         {
             commands.End();
-            Device.Submit(commands);
             if (_target != null)
             {
-                Swapchain!.Present();
+                Swapchain!.Present(commands);
+            }
+            else
+            {
+                Device.Submit(commands);
             }
         }
         catch (GraphicsException) when (Device.IsLost)

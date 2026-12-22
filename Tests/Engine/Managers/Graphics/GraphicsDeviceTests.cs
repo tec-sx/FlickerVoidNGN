@@ -41,22 +41,28 @@ public sealed class GraphicsDeviceTests : IDisposable
     public void ReportsItsMemoryAndWhatItHasAllocated()
     {
         using GraphicsDevice device = CreateDevice();
-        GraphicsInfo before = device.GetInfo();
+        GraphicsInfo info = device.GetInfo();
+        GpuMemoryStatistics before = new GpuMemoryStatistics();
+        GpuMemoryStatistics during = new GpuMemoryStatistics();
+        GpuMemoryStatistics after = new GpuMemoryStatistics();
         BufferDescription description = new BufferDescription(1 << 20, BufferUsage.ShaderRead);
+        device.WaitIdle();
+        device.GetMemory(ref before);
 
         GpuBuffer buffer = device.CreateBuffer(description);
-        GraphicsInfo during = device.GetInfo();
+        device.GetMemory(ref during);
         buffer.Dispose();
         device.WaitIdle();
-        GraphicsInfo after = device.GetInfo();
+        device.GetMemory(ref after);
 
-        before.AdapterName.Should().Be(device.AdapterName);
-        before.ApiVersion.Should().MatchRegex(@"^1\.\d+\.\d+$");
-        before.DeviceMemoryBytes.Should().BeGreaterThan(0);
-        during.AllocatedBytes.Should().BeGreaterThanOrEqualTo(before.AllocatedBytes + (1 << 20));
-        during.Allocations.Should().Be(before.Allocations + 1);
-        after.AllocatedBytes.Should().BeLessThanOrEqualTo(during.AllocatedBytes - (1 << 20));
-        after.Allocations.Should().BeLessThan(during.Allocations);
+        info.AdapterName.Should().Be(device.AdapterName);
+        info.ApiVersion.Should().MatchRegex(@"^1\.\d+\.\d+$");
+        info.DeviceMemoryBytes.Should().BeGreaterThan(0);
+        during.UsedBytes.Should().BeGreaterThanOrEqualTo(before.UsedBytes + (1 << 20));
+        during.Objects.Should().Be(before.Objects + 1);
+        during.Blocks.Should().Be(before.Blocks, "it shares a block with what was there");
+        after.UsedBytes.Should().BeLessThanOrEqualTo(during.UsedBytes - (1 << 20));
+        after.Objects.Should().Be(before.Objects);
     }
 
     [Fact]
@@ -94,7 +100,7 @@ public sealed class GraphicsDeviceTests : IDisposable
         BufferDescription description = new BufferDescription(4096, BufferUsage.CopyDestination, MemoryLocation.Readback);
         using GpuBuffer readback = device.CreateBuffer(description);
 
-        bool offered = device.HasMemoryType(cached);
+        bool offered = device.Memory.HasType(cached);
         bool taken = (readback.MemoryFlags & MemoryPropertyFlags.HostCachedBit) != 0;
 
         taken.Should().Be(offered, "the CPU reads a readback buffer, and uncached memory reads it many times slower");

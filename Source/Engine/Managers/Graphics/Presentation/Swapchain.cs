@@ -176,7 +176,7 @@ public sealed unsafe class Swapchain : IDisposable
         }
 
         VkSemaphore acquired = _acquireSemaphores[slot];
-        _acquireReleaseValues[slot] = _device.WaitOnGpu(acquired);
+        _acquireReleaseValues[slot] = _device.AwaitWithNext(acquired);
         _frame = slot + 1;
         _imageIndex = index;
         _acquired = true;
@@ -185,8 +185,11 @@ public sealed unsafe class Swapchain : IDisposable
         return texture;
     }
 
-    /// <summary>Shows the acquired back buffer once the GPU has finished what was submitted; it must be in <see cref="ResourceState.Present"/>.</summary>
-    public void Present()
+    /// <summary>
+    /// Submits the frame's command list and shows the acquired back buffer once the GPU has run it; the list must leave the back
+    /// buffer in <see cref="ResourceState.Present"/>.
+    /// </summary>
+    public void Present(CommandList commands)
     {
         if (!_acquired)
         {
@@ -200,7 +203,7 @@ public sealed unsafe class Swapchain : IDisposable
         }
 
         VkSemaphore ready = _presentSemaphores[_imageIndex];
-        _device.SignalOnGpu(ready);
+        _device.Submit(commands, ready);
         SwapchainKHR handle = _handle;
         uint index = _imageIndex;
         PresentInfoKHR info = new PresentInfoKHR

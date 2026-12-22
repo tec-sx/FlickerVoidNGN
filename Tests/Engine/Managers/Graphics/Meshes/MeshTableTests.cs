@@ -327,13 +327,13 @@ public sealed class MeshTableTests : IDisposable
         GraphicsManager graphics = _builder.Build();
         Texture taken = MakeTexture(graphics, "Crate.slmodel#1");
         graphics.Device.WaitIdle();
-        int before = graphics.Device.GetInfo().Allocations;
+        int before = GraphicsDeviceTestsBuilder.CountObjects(graphics.Device);
 
         Mesh? mesh;
         string? problem;
         bool loaded = _builder.Resources.TryLoad<Mesh>("Crate.slmodel", out mesh, out problem);
         graphics.Device.WaitIdle();
-        int after = graphics.Device.GetInfo().Allocations;
+        int after = GraphicsDeviceTestsBuilder.CountObjects(graphics.Device);
         taken.Dispose();
         Mesh whole = _builder.Resources.Load<Mesh>("Crate.slmodel");
 

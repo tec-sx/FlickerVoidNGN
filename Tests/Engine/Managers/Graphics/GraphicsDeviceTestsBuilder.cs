@@ -125,6 +125,14 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
         return new ShaderBytecode(result.Bytecode);
     }
 
+    /// <summary>The buffers and textures that hold memory, for tests of what is let go.</summary>
+    public static int CountObjects(GraphicsDevice device)
+    {
+        GpuMemoryStatistics statistics = new GpuMemoryStatistics();
+        device.GetMemory(ref statistics);
+        return statistics.Objects;
+    }
+
     public static GpuTexture CreateTarget(GraphicsDevice device)
     {
         TextureDescription description = new TextureDescription(TargetSize, TargetSize, PixelFormat.Rgba8UNorm, TextureUsage.RenderTarget | TextureUsage.CopySource);

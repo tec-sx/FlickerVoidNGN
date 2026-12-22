@@ -77,8 +77,7 @@ internal sealed class SwapchainTestsBuilder : IDisposable
         commands.CopyTextureToBuffer(backBuffer, readback, 0);
         commands.Barrier(backBuffer, ResourceState.Present);
         commands.End();
-        device.Submit(commands);
-        swapchain.Present();
+        swapchain.Present(commands);
         device.WaitIdle();
 
         return GraphicsDeviceTestsBuilder.ReadRows(readback, description);

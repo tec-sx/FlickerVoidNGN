@@ -70,8 +70,8 @@ internal sealed class UISurface : IDisposable
 
         Noesis.RenderDeviceVK.RecordingInfo recording = new Noesis.RenderDeviceVK.RecordingInfo();
         recording.CommandBuffer = ExternalPass.GetCommandBuffer(commands);
-        recording.FrameNumber = _pass.NextSubmission;
-        recording.SafeFrameNumber = _pass.CompletedSubmission;
+        recording.FrameNumber = ExternalPass.GetNumber(commands);
+        recording.SafeFrameNumber = _pass.FinishedLists;
         NoesisVulkan.SetCommandBuffer(_renderDevice, ref recording);
         _renderer.RenderOffscreen();
 

@@ -166,6 +166,32 @@ public sealed class SwapchainTests : IDisposable
     }
 
     [Fact]
+    public void AFrameIsOneSubmission()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        device.WaitIdle();
+        ulong before = device.SubmittedValue;
+
+        _builder.RenderFrame(device, swapchain, new Vector4(1, 0, 0, 1));
+        _builder.RenderFrame(device, swapchain, new Vector4(0, 1, 0, 1));
+
+        device.SubmittedValue.Should().Be(before + 2, "the wait for the back buffer and the signal to show it go with the frame's list");
+    }
+
+    [Fact]
+    public void ABackBufferTakenAndNeverDrawnHoldsUpNoLaterFrame()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        swapchain.AcquireNextTexture();
+
+        uint[] pixels = _builder.RenderFrame(device, swapchain, new Vector4(1, 0, 0, 1));
+
+        pixels.Should().OnlyContain(pixel => pixel == SwapchainTestsBuilder.Bgra(new Vector4(1, 0, 0, 1)));
+    }
+
+    [Fact]
     public void RefusesToPresentABackBufferThatIsNotInThePresentState()
     {
         using GraphicsDevice device = CreateDevice();
@@ -175,9 +201,8 @@ public sealed class SwapchainTests : IDisposable
         commands.Begin();
         commands.Barrier(backBuffer, ResourceState.RenderTarget);
         commands.End();
-        device.Submit(commands);
 
-        Action present = swapchain.Present;
+        Action present = () => swapchain.Present(commands);
 
         present.Should().Throw<InvalidOperationException>();
         device.WaitIdle();
@@ -188,8 +213,9 @@ public sealed class SwapchainTests : IDisposable
     {
         using GraphicsDevice device = CreateDevice();
         using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        using CommandList commands = device.CreateCommandList();
 
-        Action present = swapchain.Present;
+        Action present = () => swapchain.Present(commands);
 
         present.Should().Throw<InvalidOperationException>();
     }

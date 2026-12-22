@@ -100,7 +100,7 @@ public sealed unsafe class SharedTexture : IDisposable
                 }
             }
 
-            ulong value = _device.WaitOnGpu(_released);
+            ulong value = _device.AwaitNow(_released);
             _watch.Watch(value, now);
         }
 
