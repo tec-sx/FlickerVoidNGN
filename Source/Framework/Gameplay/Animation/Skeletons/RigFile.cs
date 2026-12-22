@@ -56,7 +56,8 @@ public static class RigFile
     /// <summary>Reads a rig and its takes; a damaged one throws <see cref="InvalidDataException"/>.</summary>
     public static Rig Read(Stream stream)
     {
-        using BuiltReader reader = new BuiltReader(stream);
+        byte[] bytes = BuiltReader.ReadAll(stream);
+        BuiltReader reader = new BuiltReader(bytes);
         reader.ReadHeader(Magic, Version, "rig");
         int jointCount = reader.ReadCount(LeastJointBytes);
         string[] names = new string[jointCount];
@@ -88,7 +89,7 @@ public static class RigFile
         Clip[] takes = new Clip[reader.ReadCount(LeastJointBytes)];
         for (int take = 0; take < takes.Length; take++)
         {
-            takes[take] = ClipBinary.Read(stream);
+            takes[take] = ClipBinary.Read(ref reader);
         }
 
         return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Radii = radii, Morphs = morphs, Takes = takes, Skeleton = skeleton };

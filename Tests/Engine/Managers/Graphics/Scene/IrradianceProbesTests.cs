@@ -79,6 +79,20 @@ public sealed class IrradianceProbesTests
     }
 
     [Fact]
+    public void RefusesLightThatIsNoNumber()
+    {
+        IrradianceProbes probes = new IrradianceProbes(1, 1, 1);
+        using MemoryStream stream = new MemoryStream();
+        probes.Save(stream);
+        byte[] file = stream.ToArray();
+        BitConverter.TryWriteBytes(new Span<byte>(file, 40, 4), float.NaN);
+
+        Action load = () => IrradianceProbes.Load(file);
+
+        load.Should().Throw<InvalidDataException>("one such probe would spread through every bounce of the light");
+    }
+
+    [Fact]
     public void AsksForABakeAgainOfFilesWithoutDistances()
     {
         IrradianceProbes probes = new IrradianceProbes(1, 1, 1);

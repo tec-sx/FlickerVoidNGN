@@ -609,9 +609,13 @@ public sealed class MeshTable : IDisposable
 
     private bool Read(int row, string built, ReadOnlySpan<byte> bytes, out string? problem)
     {
-        if (!ModelFile.TryRead(bytes, _readMorphs, _readParts, out problem))
+        try
         {
-            problem = built + ": " + problem + ".";
+            ModelFile.Read(bytes, _readMorphs, _readParts);
+        }
+        catch (InvalidDataException exception)
+        {
+            problem = built + ": " + exception.Message;
             return false;
         }
 

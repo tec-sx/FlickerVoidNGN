@@ -6,24 +6,9 @@ using System.Text.Json;
 
 namespace Straylight.Framework.Scenes;
 
-/// <summary>Reading a scene's or a template's bytes whole.</summary>
+/// <summary>Reading the words of a scene's or a template's text without making strings of them.</summary>
 internal static class SceneText
 {
-    public static byte[] ReadAll(Stream file)
-    {
-        if (file.CanSeek)
-        {
-            long length = file.Length - file.Position;
-            byte[] bytes = new byte[length];
-            file.ReadExactly(bytes);
-            return bytes;
-        }
-
-        MemoryStream copy = new MemoryStream();
-        file.CopyTo(copy);
-        return copy.ToArray();
-    }
-
     /// <summary>Tag names and other words read from files are copied into this many characters on the stack; longer ones are made as strings.</summary>
     public const int MaxWordLength = 128;
 

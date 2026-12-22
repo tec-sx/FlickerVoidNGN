@@ -103,7 +103,8 @@ public static class ClipBinary
     /// <summary>The clip's length in seconds, read from its header alone, as a list of clips shows it.</summary>
     public static float ReadDuration(Stream stream)
     {
-        using BuiltReader reader = new BuiltReader(stream);
+        byte[] bytes = BuiltReader.ReadAll(stream);
+        BuiltReader reader = new BuiltReader(bytes);
         reader.ReadHeader(Magic, Version, "clip");
         reader.ReadText();
         float frameRate = reader.ReadNumber();
@@ -114,7 +115,14 @@ public static class ClipBinary
     /// <summary>Reads a clip and checks that all in it belongs together, as sampling it trusts what it says; a damaged one throws <see cref="InvalidDataException"/>.</summary>
     public static Clip Read(Stream stream)
     {
-        using BuiltReader reader = new BuiltReader(stream);
+        byte[] bytes = BuiltReader.ReadAll(stream);
+        BuiltReader reader = new BuiltReader(bytes);
+        return Read(ref reader);
+    }
+
+    /// <summary>Reads a clip that lies in another file, as a rig's takes do.</summary>
+    internal static Clip Read(ref BuiltReader reader)
+    {
         reader.ReadHeader(Magic, Version, "clip");
         string name = reader.ReadText();
         float frameRate = reader.ReadNumber();

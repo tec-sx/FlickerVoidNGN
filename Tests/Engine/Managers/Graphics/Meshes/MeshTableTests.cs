@@ -259,7 +259,7 @@ public sealed class MeshTableTests : IDisposable
         face.Method = (int)SkinMethod.Mixed;
         face.Blends = new byte[] { 255, 0, 255 };
         face.MorphStarts = new int[] { 0, 1, 1, 1 };
-        face.Deltas.Add(new ModelFileWriter.Delta(1, new Vector3(0, 0.1f, 0)));
+        face.Deltas.Add(new ModelFileWriter.Delta(0, new Vector3(0, 0.1f, 0)));
         byte[] written = whole.Write();
         _builder.Files.Add("Whole.slmodel", written);
         MeshTable meshes = _builder.Build().Meshes;
@@ -315,6 +315,28 @@ public sealed class MeshTableTests : IDisposable
         loaded.Should().BeFalse("a shader walks the moves between a vertex's start and the next one's");
         problem.Should().StartWith("Face.slmodel:").And.Contain("morph moves");
         meshes.Count.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(1, 0.1f, "morph 1")]
+    [InlineData(-1, 0.1f, "morph -1")]
+    [InlineData(0, float.NaN, "numbers")]
+    public void RefusesMorphMovesAShaderCouldNotFollow(int morph, float height, string named)
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        model.Morph("Blink");
+        ModelFileWriter.Part face = model.Add(Triangle, TriangleIndices);
+        face.MorphStarts = new int[] { 0, 1, 1, 1 };
+        face.Deltas.Add(new ModelFileWriter.Delta(morph, new Vector3(0, height, 0)));
+        _builder.Files.Add("Face.slmodel", model.Write());
+        _builder.Build();
+
+        Mesh? mesh;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Mesh>("Face.slmodel", out mesh, out problem);
+
+        loaded.Should().BeFalse();
+        problem.Should().StartWith("Face.slmodel:").And.Contain(named);
     }
 
     [Fact]

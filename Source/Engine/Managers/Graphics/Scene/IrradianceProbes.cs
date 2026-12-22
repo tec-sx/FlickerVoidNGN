@@ -5,6 +5,8 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
+using Straylight.Engine.Services.Resources;
+
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
 /// <summary>
@@ -28,7 +30,7 @@ public sealed class IrradianceProbes
 
     // "FVPR".
     private const uint Magic = 0x52505646;
-    private const uint Version = 2;
+    private const int Version = 2;
 
     public readonly int CountX;
     public readonly int CountY;
@@ -120,7 +122,7 @@ public sealed class IrradianceProbes
         byte[] bytes = new byte[20 + ByteCount];
         Span<byte> header = new Span<byte>(bytes, 0, 20);
         BinaryPrimitives.WriteUInt32LittleEndian(header, Magic);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(4), Version);
+        BinaryPrimitives.WriteInt32LittleEndian(header.Slice(4), Version);
         BinaryPrimitives.WriteInt32LittleEndian(header.Slice(8), CountX);
         BinaryPrimitives.WriteInt32LittleEndian(header.Slice(12), CountY);
         BinaryPrimitives.WriteInt32LittleEndian(header.Slice(16), CountZ);
@@ -132,35 +134,20 @@ public sealed class IrradianceProbes
     /// <summary>Reads a <c>.slprobes</c> file's bytes, as <see cref="Save"/> wrote them.</summary>
     internal static IrradianceProbes Load(ReadOnlySpan<byte> file)
     {
-        if (file.Length < 20 || BinaryPrimitives.ReadUInt32LittleEndian(file) != Magic)
+        BuiltReader reader = new BuiltReader(file);
+        reader.ReadHeader(Magic, Version, "probes file");
+        int countX = reader.ReadInt();
+        int countY = reader.ReadInt();
+        int countZ = reader.ReadInt();
+        if (!Holds(countX, countY, countZ))
         {
-            throw new InvalidDataException("The file isn't an irradiance probes file.");
+            throw new InvalidDataException("The probes file counts " + countX + " by " + countY + " by " + countZ + " probes; a volume has 1 to " + MaxCount + " each way, " + MostProbes + " in all.");
         }
 
-        uint version = BinaryPrimitives.ReadUInt32LittleEndian(file.Slice(4));
-        if (version != Version)
-        {
-            throw new InvalidDataException("The probes file is version " + version + ", which knows nothing of the probes' distances; bake it again.");
-        }
-
-        int countX = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(8));
-        int countY = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(12));
-        int countZ = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(16));
-        if (countX < 1 || countX > MaxCount || countY < 1 || countY > MaxCount || countZ < 1 || countZ > MaxCount)
-        {
-            throw new InvalidDataException("The probes file counts " + countX + " by " + countY + " by " + countZ + " probes; a volume has 1 to " + MaxCount + " each way.");
-        }
-
-        long count = (long)countX * countY * countZ;
-        long byteCount = (count * Unsafe.SizeOf<IrradianceProbe>()) + (count * DistanceTexels * Unsafe.SizeOf<Vector2>());
-        if (file.Length - 20 < byteCount)
-        {
-            throw new InvalidDataException("The probes file ends before its probes do.");
-        }
-
+        int size = GetByteCount(countX, countY, countZ);
+        ReadOnlySpan<byte> body = reader.ReadBytes(size);
+        BuiltReader.CheckNumbers(MemoryMarshal.Cast<byte, float>(body));
         IrradianceProbes probes = new IrradianceProbes(countX, countY, countZ);
-
-        ReadOnlySpan<byte> body = file.Slice(20, probes.ByteCount);
         probes.ReadFrom(body);
         return probes;
     }

@@ -17,7 +17,7 @@ internal sealed class EntityTemplateLoader : IResourceLoader<EntityTemplate>
 
     public EntityTemplate Load(Stream file, string path)
     {
-        byte[] bytes = SceneText.ReadAll(file);
+        byte[] bytes = BuiltReader.ReadAll(file);
         ReadOnlyMemory<byte> text = SceneText.SkipMark(bytes);
         return EntityTemplate.Read(text, path);
     }

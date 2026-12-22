@@ -547,17 +547,8 @@ public sealed class SaveManager
 
     private byte[] ReadAll(string path)
     {
-        Stream file = _folder.OpenRead(path);
-        try
-        {
-            MemoryStream copy = new MemoryStream();
-            file.CopyTo(copy);
-            return copy.ToArray();
-        }
-        finally
-        {
-            file.Dispose();
-        }
+        using Stream file = _folder.OpenRead(path);
+        return BuiltReader.ReadAll(file);
     }
 
     private SaveSection? Find(string name)

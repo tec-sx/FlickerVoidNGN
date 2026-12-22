@@ -18,7 +18,7 @@ public static class JsonFiles
     /// <summary>Reads a whole file, with comments and trailing commas allowed; a broken one throws with its path at the front of the message.</summary>
     public static T Read<T>(Stream file, JsonTypeInfo<T> typeInfo, string path)
     {
-        byte[] bytes = ReadAll(file);
+        byte[] bytes = BuiltReader.ReadAll(file);
         ReadOnlySpan<byte> text = bytes;
         if (text.StartsWith(Utf8Bom))
         {
@@ -180,21 +180,6 @@ public static class JsonFiles
     {
         Utf8JsonReader reader = new Utf8JsonReader(buffer.WrittenSpan);
         return JsonElement.ParseValue(ref reader);
-    }
-
-    private static byte[] ReadAll(Stream file)
-    {
-        if (file.CanSeek)
-        {
-            long length = file.Length - file.Position;
-            byte[] bytes = new byte[length];
-            file.ReadExactly(bytes);
-            return bytes;
-        }
-
-        MemoryStream copy = new MemoryStream();
-        file.CopyTo(copy);
-        return copy.ToArray();
     }
 
     private static JsonReaderOptions CreateReaderOptions()
