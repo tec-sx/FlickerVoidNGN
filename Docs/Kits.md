@@ -6,11 +6,11 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 
 | Kit | Namespace | Holds | Built |
 | --- | --- | --- | --- |
-| Interaction | `Straylight.Kits.Interaction` | `InteractionKit`, `Interactions`, `InteractionSystem`, `InteractableDefinition`, `InteractorDefinition`, `InteractionOffer`, `GestureType`, `FocusModeType`, `OfferView`, `InteractionEvent`, `InteractionEventType`, `InteractionEndType`; the data `interactable` and `interactor`; the scene kinds `interactable`, `interactor`, `lock` and `toggle`; the conditions `locked` and `toggledOn`; the effects `lock`, `unlock` and `toggle` | yes |
-| Inventory | `Straylight.Kits.Inventory` | `InventoryKit`, `Inventories`, `Inventory`, `ItemStack`, `ItemDefinition`, `ItemReference`, `InventoryCondition`, `InventoryEffect`, `InventoryRuleType`, `InventoryEvent`, `InventoryEventType`, `InventorySystem`; the data `item`; the scene kinds `inventory` and `pickup`; the conditions `carries`, `carriesTagged`, `hasMoney` and `wearing`; the effects `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` and `pickUp` | yes |
+| Interaction | `Straylight.Kits.Interaction` | `InteractionKit`, `Interactions`, `InteractionSystem`, `InteractionEvent`, `InteractionEventType`, `InteractionEndType`; `Interactables`: `InteractableDefinition`, `InteractionOffer`, `GestureType`, `OfferView`; `Interactors`: `InteractorDefinition`, `FocusModeType`; the data `interactable` and `interactor`; the scene kinds `interactable`, `interactor`, `lock` and `toggle`; the conditions `locked` and `toggledOn`; the effects `lock`, `unlock` and `toggle` | yes |
+| Inventory | `Straylight.Kits.Inventory` | `InventoryKit`, `Inventories`, `Inventory`, `InventoryCondition`, `InventoryEffect`, `InventoryRuleType`, `InventoryEvent`, `InventoryEventType`, `InventorySystem`; `Items`: `ItemStack`, `ItemDefinition`, `ItemReference`; the data `item`; the scene kinds `inventory` and `pickup`; the conditions `carries`, `carriesTagged`, `hasMoney` and `wearing`; the effects `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` and `pickUp` | yes |
 | Interface | `Straylight.Kits.Interface` | `InterfaceKit`, `InterfaceSystem`, `InterfaceTexts`, `Model`; `Menus` (`MenuShell`, `KeyHint`), `Title` (`FlowContent`, `TitleAction`), `Hud` (`HudShell`, `HudPartType`); the views, theme, fonts and pictures under `Views` | yes |
 | Dialogue | `Straylight.Kits.Dialogue` | `DialogueKit`, `Conversations`, `DialogueSystem`, `SpeakerDefinition`, `DialogueKind`, `Participant`, `LineNode`, `ChoiceNode`, `ChoiceOption`, `ChoiceView`, `TalkEffect`, `InConversationCondition`, `DialogueEvent`, `DialogueEventType` | yes |
-| Map | `Straylight.Kits.Map` | `MapKit`, `Maps`, `MapSystem`, `MapSection`, `MapDefinition`, `MapLayer`, `MarkerDefinition`, `MapMarker`, `MapMarkerView`, `CompassMark`, `MapEvent`, `MapEventType`, `MapEffect`, `MapRuleType`, `DiscoveredCondition`; the data `map` and `marker`; the scene kinds `mapMarker` and `mapNavigator`; the condition `discovered`; the effects `discoverMarker`, `trackMarker` and `clearWaypoint` | yes |
+| Map | `Straylight.Kits.Map` | `MapKit`, `Maps`, `MapSystem`, `MapSection`, `MapDefinition`, `MapLayer`, `MapEvent`, `MapEventType`, `MapEffect`, `MapRuleType`; `Markers`: `MarkerDefinition`, `MapMarker`, `MapMarkerView`, `CompassMark`, `DiscoveredCondition`; the data `map` and `marker`; the scene kinds `mapMarker` and `mapNavigator`; the condition `discovered`; the effects `discoverMarker`, `trackMarker` and `clearWaypoint` | yes |
 | Story | `Straylight.Kits.Story` | `StoryKit`, `Quests`, `StorySystem`, `StoryEventsSystem`, `QuestDefinition`, `QuestObjective`, `QuestStateType`, `QuestIsCondition`, `QuestEffect`, `QuestRuleType`, `QuestEvent`, `QuestEventType` | yes |
 
 ## Rules
@@ -23,6 +23,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 ## Layout
 
 - `Source/Kits/<Name>/Straylight.Kits.<Name>.csproj`, tests under `Tests/Kits/<Name>`.
+- **Folders by subject.** A project or folder past about 15 files gets folders named for what a reader looks for, never for a role (no `Systems`, `Kinds` or `Data`); one subject may fill a folder further. The entry type and what every folder uses stay at the root, and namespaces follow folders. The table above gives each kit's.
 
 ## Interaction
 

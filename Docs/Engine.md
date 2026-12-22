@@ -28,6 +28,7 @@ The namespace of the math library is `Mathematics` because a namespace named `Ma
 - `Source/Engine/Services/Straylight.Engine.Services.csproj`: the seven services, which reference nothing but .NET.
 - `Source/Engine/Managers/<Threads|Input|Graphics|Sound>/Straylight.Engine.Managers.<Name>.csproj`: the managers, each referencing the services; Graphics also references Input, for its event buffer. No manager references another otherwise. Graphics holds the engine's shaders (`Content`, HLSL built by the content build into `Engine/Rendering`) and loads the DLSS library (`Source/Native/Dlss`) when it was built.
 - `Source/Engine/Core/Straylight.Engine.csproj`: `EngineCore` and its options. The `Core` folder adds no namespace.
+- **Folders by subject.** A project or folder past about 15 files gets folders named for what a reader looks for, never for a role (no `Systems`, `Kinds` or `Data`); one subject may fill a folder further. The entry type and what every folder uses stay at the root, and namespaces follow folders. The renderer (`Graphics/Rendering`) has `Frame`, `Geometry`, `Skinning`, `Lights`, `Shadows`, `Probes`, `Sky`, `Lens`, `Post` and `Debug`, each pass beside its constants and GPU structs.
 - Tests mirror the sources under `Tests/Engine/`, named `<Assembly>.Tests`, and see the assembly's internals.
 
 ## Rules
