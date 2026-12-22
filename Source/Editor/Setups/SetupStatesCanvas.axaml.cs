@@ -49,7 +49,6 @@ public partial class SetupStatesCanvas : UserControl
         Surface.PointerWheelChanged += HandleWheel;
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         AttachedToVisualTree += HandleOpened;
-        UndoShortcuts.Attach(this, () => History);
     }
 
     private enum SetupTool

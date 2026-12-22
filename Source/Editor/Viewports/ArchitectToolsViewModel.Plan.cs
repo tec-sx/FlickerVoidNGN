@@ -9,7 +9,7 @@ using Straylight.Extensions.Gameplay.Architect.Plans;
 namespace Straylight.Editor.Viewports;
 
 /// <summary>
-/// The picked wall's arc while the Arc tool is in hand, the picked pillar, the Pillar tool's next pillar and the storey's corner
+/// The picked wall's arc, the picked pillar, the Pillar tool's next pillar and the storey's corner
 /// pillars, as the old building creator's Arc, Pillar, New pillars and storey rows had them.
 /// </summary>
 public sealed partial class ArchitectToolsViewModel
@@ -22,7 +22,42 @@ public sealed partial class ArchitectToolsViewModel
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && mode.Tool == ArchitectToolType.Arc && mode.SelectedWall is not null;
+            return ShowsWallLength || (mode is not null && mode.Tool == ArchitectToolType.Arc && mode.SelectedWall is not null);
+        }
+    }
+
+    public bool IsCurved
+    {
+        get
+        {
+            PlanWall? wall = GetWall();
+            return wall is not null && wall.IsArc;
+        }
+    }
+
+    public string CurveSummary
+    {
+        get
+        {
+            if (!IsCurved)
+            {
+                return "Straight";
+            }
+
+            return ArcSegments.ToString(CultureInfo.InvariantCulture) + " segments";
+        }
+    }
+
+    public string PlanSummary
+    {
+        get
+        {
+            if (!IsCurved)
+            {
+                return "Straight";
+            }
+
+            return ArcSideIndex == OutSide ? "Outside" : "Inside";
         }
     }
 
@@ -100,7 +135,7 @@ public sealed partial class ArchitectToolsViewModel
         set
         {
             PlanWall? wall = GetWall();
-            if (wall is null || _refreshing || value == ArcSideIndex)
+            if (wall is null || _refreshing || value < OutSide || value > InSide || value == ArcSideIndex || !wall.IsArc)
             {
                 return;
             }
@@ -129,6 +164,21 @@ public sealed partial class ArchitectToolsViewModel
 
             float chord = PlanEdits.GetChord(mode.Storey, wall);
             return Metres(chord) + " m";
+        }
+    }
+
+    public double MaximumBulge
+    {
+        get
+        {
+            ArchitectMode? mode = _viewport.Architect;
+            PlanWall? wall = GetWall();
+            if (mode is null || wall is null)
+            {
+                return 0;
+            }
+
+            return PlanEdits.GetChord(mode.Storey, wall) / 2;
         }
     }
 

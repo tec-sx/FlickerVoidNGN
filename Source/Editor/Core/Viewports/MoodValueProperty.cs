@@ -15,7 +15,7 @@ namespace Straylight.Editor.Core.Viewports;
 /// <summary>
 /// One value of a lighting mood as a field, over the mood's values by name: shown as the mood names it, else as the Engine's default,
 /// and written as a mood file writes it. A file keeps every value set; the default mood keeps only those that differ from the defaults.
-/// Ranges, colours and files are the old mood's attributes.
+/// Ranges and files are the old mood's attributes; the Framework declares which vectors are colours.
 /// </summary>
 public sealed class MoodValueProperty : IEditableValue
 {
@@ -271,9 +271,14 @@ public sealed class MoodValueProperty : IEditableValue
         }
     }
 
-    /// <summary>The old LightingMood's [Range], [Color] and [ContentFile] attributes, value by value, which the Day dock's fields keep too.</summary>
+    /// <summary>Maps the mood's value kind, ranges and file types to inspector fields.</summary>
     internal static Attribute? FindAttribute(int value)
     {
+        if (MoodValues.GetKind(value) == MoodValueKindType.Color)
+        {
+            return new ColorAttribute();
+        }
+
         switch (value)
         {
             case MoodValues.Ambient:
@@ -346,13 +351,6 @@ public sealed class MoodValueProperty : IEditableValue
                 return new RangeAttribute(1d, 20d);
             case MoodValues.SkyFieldOfView:
                 return new RangeAttribute(1d, 170d);
-            case MoodValues.FogColor:
-            case MoodValues.BeamColor:
-            case MoodValues.HazeColor:
-            case MoodValues.VignetteColor:
-            case MoodValues.Tint:
-            case MoodValues.CanvasTint:
-                return new ColorAttribute();
             case MoodValues.Reflection:
             case MoodValues.Dirt:
             case MoodValues.Canvas:

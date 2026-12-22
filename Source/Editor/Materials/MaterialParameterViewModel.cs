@@ -5,19 +5,27 @@ using Straylight.Editor.Core.Inspector;
 
 namespace Straylight.Editor.Materials;
 
-/// <summary>
-/// One parameter row of the material editor: its field, whether the material overrides it (ticking copies the value shown in,
-/// unticking takes it out, so the parent's or the default shows again), and where the value comes from while it doesn't.
-/// </summary>
-public sealed class MaterialParameterViewModel(MaterialParameterValue parameter, FieldViewModel field) : ObservableObject
+/// <summary>A shader field, its source and the switch between an inherited and a local value.</summary>
+public sealed class MaterialParameterViewModel : ObservableObject
 {
-    public FieldViewModel Field { get; } = field;
+    private readonly MaterialParameterValue _parameter;
 
-    public string Label => Field.Label;
+    public MaterialParameterViewModel(MaterialParameterValue parameter, FieldViewModel field)
+    {
+        _parameter = parameter;
+        Field = field;
+    }
+
+    public FieldViewModel Field { get; }
+
+    public string Label
+    {
+        get { return Field.Label; }
+    }
 
     public bool IsOverridden
     {
-        get => parameter.IsOverridden;
+        get { return _parameter.IsOverridden; }
         set
         {
             if (value == IsOverridden)
@@ -27,24 +35,53 @@ public sealed class MaterialParameterViewModel(MaterialParameterValue parameter,
 
             if (value)
             {
-                parameter.Override();
+                _parameter.Override();
             }
             else
             {
-                parameter.Reset();
+                _parameter.Reset();
             }
-
-            Refresh();
         }
     }
 
-    /// <summary>The parent the value is kept from, or Default, shown while the material doesn't override it.</summary>
-    public string Source => parameter.Source;
+    public string Source
+    {
+        get { return _parameter.Source; }
+    }
+
+    public string Origin
+    {
+        get
+        {
+            if (IsOverridden)
+            {
+                return "Overridden";
+            }
+
+            return Source == MaterialParameterValue.DefaultSource ? "Default" : "Inherited";
+        }
+    }
+
+    public string OriginHint
+    {
+        get
+        {
+            string source = Source == MaterialParameterValue.DefaultSource ? "the shader default" : Source;
+            if (IsOverridden)
+            {
+                return "Remove the local value and use " + source + ".";
+            }
+
+            return "Override " + Label + " with an editable copy from " + source + ".";
+        }
+    }
 
     /// <summary>Shows the material's value and whether it overrides it, after an edit.</summary>
     public void Refresh()
     {
         Field.Refresh();
         OnPropertyChanged(nameof(IsOverridden));
+        OnPropertyChanged(nameof(Origin));
+        OnPropertyChanged(nameof(OriginHint));
     }
 }

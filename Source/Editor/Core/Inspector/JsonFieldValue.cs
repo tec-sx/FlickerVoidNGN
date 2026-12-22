@@ -53,6 +53,11 @@ public sealed class JsonFieldValue : IEditableValue
 
     public string Key { get; }
 
+    public bool IsTransform
+    {
+        get { return _name == "transform" && _path.Length == 1; }
+    }
+
     /// <summary>The words a text value takes, where its root names them; false for a free text or another type.</summary>
     public bool TryGetChoices(out string[] words)
     {

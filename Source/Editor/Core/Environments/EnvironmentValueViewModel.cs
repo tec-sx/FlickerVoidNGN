@@ -42,6 +42,19 @@ public sealed partial class EnvironmentValueViewModel : ObservableObject
     /// <summary>The value at the cursor's hour; editing it writes a key there.</summary>
     public FieldViewModel Field { get; }
 
+    public NumberFieldViewModel Number
+    {
+        get { return (NumberFieldViewModel)Field; }
+    }
+
+    [ObservableProperty]
+    public partial bool IsActive { get; internal set; }
+
+    public int Marker
+    {
+        get { return TrackIndex + 1; }
+    }
+
     /// <summary>Whether the environment has a curve for the value; without one, what lies under the environment shows.</summary>
     [ObservableProperty]
     public partial bool IsDrawn { get; set; }
@@ -52,6 +65,7 @@ public sealed partial class EnvironmentValueViewModel : ObservableObject
 
     /// <summary>Which of the shown curves is its own, counted from 0, so its dot takes the curve's colour; -1 while it shows none.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Marker))]
     public partial int TrackIndex { get; set; } = NoTrack;
 
     partial void OnIsSelectedChanged(bool value)

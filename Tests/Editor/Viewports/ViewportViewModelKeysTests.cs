@@ -120,17 +120,83 @@ public sealed class ViewportViewModelKeysTests : IDisposable
     }
 
     [Fact]
-    public void TabEntersTheSelectedShapesMeshAndLeavesIt()
+    public void TabStepsThroughGreyboxAndMeshAndEscapeClearsOnlyTheCurrentSelection()
     {
         ViewportViewModel viewport = _builder.Build(Scene);
-        viewport.Selection.Select(viewport.Scene.Find("Block")!);
+        Entity block = viewport.Scene.Find("Block")!;
+        Entity wedge = viewport.Scene.Find("Wedge")!;
+        Entity lamp = viewport.Scene.Find("Lamp")!;
+        viewport.Selection.SelectAll(new Entity[] { lamp, block, wedge }, block);
 
         viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
-        bool entered = viewport.IsMeshEntered;
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
-
-        entered.Should().BeTrue();
+        viewport.IsGreybox.Should().BeTrue();
         viewport.IsMeshEntered.Should().BeFalse();
+        viewport.Selection.Entities.Should().Equal(block, wedge);
+        viewport.Selection.Selected.Should().BeSameAs(block);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsMeshEntered.Should().BeTrue();
+        viewport.Mesh!.SelectAll();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.Mesh!.MeshSelection.Points.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.IsMeshEntered.Should().BeTrue();
+        viewport.Selection.Selected.Should().BeSameAs(block);
+
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsMeshEntered.Should().BeFalse();
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.Selection.Entities.Should().Equal(block);
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.Selection.Entities.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsComposition.Should().BeTrue();
+        viewport.SelectAllEntities(false);
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.Selection.Entities.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.IsComposition.Should().BeTrue();
+    }
+
+    [Fact]
+    public void EscapeCancelsTheGizmoDragBeforeClearingTheSceneSelection()
+    {
+        ViewportViewModel viewport = _builder.Build(Scene);
+        Entity block = viewport.Scene.Find("Block")!;
+        viewport.Selection.Select(block);
+        Vector3 start = viewport.Scene.GetWorldTransform(block).Position;
+        float length = viewport.Gizmo.GetHandleLength(viewport.Camera, start, 480);
+        Vector3 handle = start + Vector3.UnitX * (length * 0.7f);
+        Vector2 from = viewport.Camera.Project(handle, 640, 480);
+        Vector2 to = viewport.Camera.Project(handle + Vector3.UnitX, 640, 480);
+        viewport.PointerPressed(from, 640, 480);
+        viewport.PointerMoved(to, 640, 480);
+        viewport.Gizmo.IsDragging.Should().BeTrue();
+        viewport.Scene.GetWorldTransform(block).Position.Should().NotBe(start);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsComposition.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.PointerReleased();
+        viewport.Scene.GetWorldTransform(block).Position.Should().Be(start);
+        viewport.Selection.Selected.Should().BeSameAs(block);
+        viewport.Scene.History.CanUndo.Should().BeFalse();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.Selection.Entities.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TabDropsALightAndEmptyGreyboxReturnsToComposition()
+    {
+        ViewportViewModel viewport = _builder.Build(Scene);
+        viewport.Selection.Select(viewport.Scene.Find("Lamp")!);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.Selection.Entities.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsComposition.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsGreybox.Should().BeTrue();
     }
 
     [Fact]

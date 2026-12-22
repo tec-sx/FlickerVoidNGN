@@ -200,8 +200,22 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [ObservableProperty]
     public partial double Thickness { get; set; } = 0.1;
 
-    [ObservableProperty]
-    public partial double Rows { get; set; } = 1;
+    private double _rows = 1;
+
+    public double Rows
+    {
+        get { return _rows; }
+        set
+        {
+            double whole = Math.Round(value, MidpointRounding.AwayFromZero);
+            double rows = Math.Clamp(whole, 1, 8);
+            if (SetProperty(ref _rows, rows))
+            {
+                RefreshDragOptions();
+                OnPropertyChanged(nameof(Profile));
+            }
+        }
+    }
 
     [ObservableProperty]
     public partial double Cuts { get; set; } = 1;
@@ -210,7 +224,25 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     public partial double Slide { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProfileIndex), nameof(Profile))]
     public partial bool Round { get; set; }
+
+    public int ProfileIndex
+    {
+        get { return Round ? 0 : 1; }
+        set
+        {
+            if (value == 0 || value == 1)
+            {
+                Round = value == 0;
+            }
+        }
+    }
+
+    public BevelProfile Profile
+    {
+        get { return new BevelProfile(Thickness, (int)Rows, Round); }
+    }
 
     public double TransformX
     {
@@ -689,6 +721,14 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         _dragSettled = false;
         _arrowDragging = false;
         _heldDrag = false;
+        if (tool == MeshDragTool.Bevel)
+        {
+            // Starting a drag sets the amount to zero, not the previous tool's thickness.
+            _dragWrites = true;
+            Thickness = start;
+            _dragWrites = false;
+        }
+
         if (tool == MeshDragTool.Weld)
         {
             // As Blender's Merge by Distance it is done at once, and its distance and switches are tuned after; the mouse leaves it.
@@ -1003,7 +1043,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     }
 
     /// <summary>Asked by Leave with holes left: names them and offers to fill them and leave, or to keep editing.</summary>
-    public void AskToFillHoles()
+    public void AskToFillHoles(Action? leaveAfterFill = null)
     {
         MeshMode? mesh = _creator();
         if (mesh is null)
@@ -1023,18 +1063,28 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         List<MenuChoice> choices = new List<MenuChoice>();
         if (holes > 0)
         {
-            choices.Add(new MenuChoice("Fill Holes and Leave", FillHolesAndLeave, "Leave"));
+            choices.Add(new MenuChoice("Fill Holes and Leave", FillForThisRequest, "Leave"));
         }
 
         choices.Add(new MenuChoice("Keep Editing", KeepEditing, "Leave"));
         MenuRequested?.Invoke(choices);
+
+        void FillForThisRequest()
+        {
+            FillHolesAndLeave(mesh, leaveAfterFill ?? _leave);
+        }
     }
 
     /// <summary>Fills every hole (Blender's Fill Holes) and leaves when the shape is closed.</summary>
     public void FillHolesAndLeave()
     {
         MeshMode? mesh = _creator();
-        if (mesh is null)
+        FillHolesAndLeave(mesh, _leave);
+    }
+
+    private void FillHolesAndLeave(MeshMode? mesh, Action leave)
+    {
+        if (mesh is null || mesh != _creator() || mesh.MeshDrag is not null || mesh.IsTransforming || mesh.Gizmo?.IsDragging == true)
         {
             return;
         }
@@ -1047,7 +1097,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             return;
         }
 
-        _leave();
+        leave();
     }
 
     private void KeepEditing()
@@ -1197,9 +1247,8 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     {
         TypeDragAmount(value, MeshDragTool.Inset);
         TypeDragAmount(value, MeshDragTool.Bevel);
+        OnPropertyChanged(nameof(Profile));
     }
-
-    partial void OnRowsChanged(double value) => RefreshDragOptions();
 
     partial void OnDistanceChanged(double value)
     {
@@ -1309,7 +1358,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         Mirror = !Mirror;
     }
 
-    /// <summary>Leaves the solid for the editor under it (Leave, Escape).</summary>
+    /// <summary>Leaves the solid for the editor under it (Leave, Tab).</summary>
     [RelayCommand]
     public void Leave() => _leave();
 

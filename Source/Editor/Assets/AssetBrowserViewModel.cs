@@ -19,6 +19,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 {
     private readonly ImportSources _imports;
     private readonly IContentManager _content;
+    private readonly UnsavedContent? _edits;
     private readonly List<AssetCatalog> _catalogs;
     private readonly AssetCatalog? _code;
     private readonly HashSet<string> _expanded = [];
@@ -29,6 +30,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public AssetBrowserViewModel(IContentManager content, string? codeFolder = null)
     {
         _content = content;
+        _edits = content as UnsavedContent;
         _imports = new ImportSources(content);
         ListNewChoices();
         ImportChoices = ListImports();
@@ -70,6 +72,28 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
     /// <summary>Raised when a file is opened, by double-click or Enter.</summary>
     public event Action<AssetEntry>? Opened;
+
+    public event Action? Dropped;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusyInDrawer))]
+    internal partial bool IsInteracting { get; set; }
+
+    public bool IsBusyInDrawer
+    {
+        get { return IsInteracting || ModelImport is not null || NewCharacter is not null; }
+    }
+
+    internal void EndDrag(bool dropped)
+    {
+        IsInteracting = false;
+        if (dropped)
+        {
+            Dropped?.Invoke();
+        }
+    }
+
+    public string? OpenScene { get; set; }
 
     /// <summary>Raised with a file's path to show what it names and what names it.</summary>
     public event Action<string>? ReferencesRequested;
@@ -137,28 +161,42 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     [RelayCommand]
     public void Refresh()
     {
-        string? selected = SelectedFolder?.Path;
-        List<AssetFolder> roots = [];
+        _folders.Clear();
+        IReadOnlyList<AssetFolder> roots = LoadFolders();
+        ShowFolders(roots);
+        StartScan();
+    }
+
+    private List<AssetFolder> LoadFolders()
+    {
+        List<AssetFolder> roots = new List<AssetFolder>();
         foreach (AssetCatalog catalog in _catalogs)
         {
             AssetFolder root = catalog.GetFolders();
             roots.Add(root);
         }
 
+        return roots;
+    }
+
+    private void ShowFolders(IReadOnlyList<AssetFolder> roots)
+    {
+        string? selected = SelectedFolder?.Path;
         Folders = roots;
         SelectFolder(selected ?? roots[0].Path);
     }
 
     /// <summary>Every file of every catalog, for searches outside the browser (the command palette).</summary>
-    public IReadOnlyList<AssetEntry> FindFiles()
+    public IReadOnlyList<AssetEntry> FindFiles(string search = "")
     {
-        List<AssetEntry> files = [];
-        foreach (AssetCatalog catalog in _catalogs)
+        List<AssetEntry> files = new List<AssetEntry>();
+        string query = search.Replace('\\', '/');
+        foreach (AssetFolder root in Folders)
         {
-            IReadOnlyList<AssetEntry> found = catalog.Find("", recursive: true, type: null, "");
-            files.AddRange(found.Where(entry => entry.Type != AssetTypes.Folder));
+            Collect(root, true, Array.Empty<AssetType>(), query, files, matchPath: true);
         }
 
+        files.Sort(ComparePaths);
         return files;
     }
 
@@ -196,6 +234,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public AssetEntry? Reveal(string path)
     {
         string folder = GetFolder(path);
+        SelectedFilter = Filters[0];
+        SearchText = "";
+        ReloadFiles(folder);
         SelectFolder(folder);
         AssetEntry? owner = Assets.FirstOrDefault(asset => asset.Owned.Any(owned => owned.Path == path));
         if (owner is not null && _expanded.Add(owner.Path))
@@ -276,7 +317,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        bool intoItself = folder == item.Path || folder.StartsWith(item.Path + "/", StringComparison.Ordinal);
+        bool intoItself = ContentManager.PathComparer.Equals(folder, item.Path) || folder.StartsWith(item.Path + "/", ContentManager.PathComparison);
         if (item.Type == AssetTypes.Folder && intoItself)
         {
             Status = $"{item.Name} can't go into itself.";
@@ -349,7 +390,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                     Refresh();
                 }
 
-                FindAssets();
+                ReloadFiles(assetFolder);
                 SelectedAsset = Items.FirstOrDefault(entry => entry.Path == newPath);
             }
 
@@ -359,7 +400,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         if (SelectedFolder is { Path.Length: > 0 } folder)
         {
             string newPath = Combine(GetFolder(folder.Path), name);
-            if (Move(folder.Path, newPath))
+            if (CanMove(folder.Path, newPath, false) && Move(folder.Path, newPath))
             {
                 Refresh();
                 SelectFolder(newPath);
@@ -377,7 +418,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             SelectedAsset = null;
         }
 
-        FindAssets();
+        string parent = GetFolder(path);
+        ReloadFiles(parent);
     }
 
     /// <summary>
@@ -396,11 +438,14 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
         if (SelectedAsset is { } asset)
         {
-            List<AssetEntry> files = asset.GroupFiles;
+            AssetEntry target = asset.Owner is null ? GetGroup(asset) : asset;
+            List<AssetEntry> files = target.GroupFiles;
             foreach (AssetEntry file in files)
             {
-                _content.Delete(file.Path);
-                _imports.Remove(file.Path);
+                if (!DeleteEntry(file.Path))
+                {
+                    return;
+                }
             }
 
             SelectedAsset = null;
@@ -409,17 +454,35 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 Refresh();
             }
 
-            FindAssets();
+            string containingFolder = GetFolder(asset.Path);
+            ReloadFiles(containingFolder);
             return;
         }
 
         if (SelectedFolder is { Path.Length: > 0 } folder)
         {
             string parent = GetFolder(folder.Path);
-            _content.Delete(folder.Path);
-            _imports.Remove(folder.Path);
+            if (DeleteEntry(folder.Path))
+            {
+                Refresh();
+                SelectFolder(parent);
+            }
+        }
+    }
+
+    private bool DeleteEntry(string path)
+    {
+        try
+        {
+            _content.Delete(path);
+            _imports.Remove(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
             Refresh();
-            SelectFolder(parent);
+            Status = "Delete stopped at " + path + ". Check the remaining files: " + exception.Message;
+            return false;
         }
     }
 
@@ -443,7 +506,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         string folder = GetFolder(asset.Path);
         string name = FindFreeName(asset, folder);
         string? copy = MoveGroup(asset, folder, name, copy: true);
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Items.FirstOrDefault(entry => entry.Path == copy);
     }
 
@@ -518,12 +581,17 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        string folder = SelectedFolder?.Path ?? Folders[0].Path;
+        AssetFolder folder = SelectedFolder ?? Folders[0];
         IReadOnlyList<AssetType> types = SelectedFilter?.Types ?? [];
         string text = SearchText ?? "";
         bool recursive = types.Count > 0 || text.Length > 0;
-        AssetCatalog catalog = FindCatalog(folder);
-        IReadOnlyList<AssetEntry> found = catalog.Find(folder, recursive, types, text);
+        List<AssetEntry> found = new List<AssetEntry>();
+        Collect(folder, recursive, types, text, found);
+        if (recursive)
+        {
+            found.Sort(ComparePaths);
+        }
+
         Assets = MarkImporting(found);
         List<AssetEntry> items = [];
         if (!recursive && SelectedFolder is not null)
@@ -546,7 +614,45 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             items.AddRange(asset.Owned);
         }
 
+        if (SameItems(items))
+        {
+            return;
+        }
+
+        AssetEntry? selected = SelectedAsset;
         Items = items;
+        if (selected is not null)
+        {
+            SelectedAsset = null;
+            foreach (AssetEntry entry in items)
+            {
+                if (ContentManager.PathComparer.Equals(selected.Path, entry.Path))
+                {
+                    SelectedAsset = entry;
+                    break;
+                }
+            }
+        }
+    }
+
+    private bool SameItems(List<AssetEntry> items)
+    {
+        if (Items.Count != items.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            AssetEntry next = items[i];
+            AssetEntry current = Items[i];
+            if (!ReferenceEquals(next, current) && (next.Type != AssetTypes.Folder || next != current))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void CreateFile(string name, string extension, string schema, Func<string, string> write)
@@ -565,7 +671,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         byte[] bytes = Encoding.UTF8.GetBytes(contents);
         _content.Write(path, bytes);
         SearchText = "";
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == path);
     }
 
@@ -601,31 +707,73 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         return true;
     }
 
-    private bool Move(string path, string newPath)
+    private bool CanMove(string path, string newPath, bool copy)
     {
+        if (_edits is not null && ((!copy && _edits.HasEditsAt(path)) || _edits.HasEditsAt(newPath)))
+        {
+            Status = "Save or discard edits to " + path + " and its related files before moving to " + newPath + ".";
+            return false;
+        }
+
+        if (!copy && OpenScene is not null)
+        {
+            string root = _content.GetFullPath(path);
+            string scene = _content.GetFullPath(OpenScene);
+            if (ContentManager.ContainsPath(root, scene))
+            {
+                Status = "Save or discard edits to " + OpenScene + " and open another scene before moving it.";
+                return false;
+            }
+        }
+
         if (Exists(newPath))
         {
             Status = $"{newPath} already exists.";
             return false;
         }
 
-        _content.Move(path, newPath);
-        _imports.Move(path, newPath);
+        return true;
+    }
+
+    private bool Move(string path, string newPath)
+    {
+        try
+        {
+            _content.Move(path, newPath);
+            _imports.Move(path, newPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Refresh();
+            Status = "Move stopped at " + path + " to " + newPath + ". Earlier files may have moved. " + exception.Message;
+            return false;
+        }
+
         return true;
     }
 
     /// <summary>The group a file is part of: its owner with the owned files, or the file itself when no file owns it.</summary>
     private AssetEntry GetGroup(AssetEntry entry)
     {
-        if (entry.Owner is not { } owner)
+        if (entry.Type == AssetTypes.Folder)
         {
             return entry;
         }
 
+        // A sidecar may have been saved since the drawer listed this group.
+        string owner = entry.Owner ?? entry.Path;
         string folder = GetFolder(owner);
         AssetCatalog catalog = FindCatalog(folder);
         IReadOnlyList<AssetEntry> entries = catalog.Find(folder, recursive: false, type: null, text: "");
-        return entries.FirstOrDefault(found => found.Path == owner) ?? entry;
+        foreach (AssetEntry found in entries)
+        {
+            if (ContentManager.PathComparer.Equals(found.Path, owner))
+            {
+                return found;
+            }
+        }
+
+        return entry;
     }
 
     /// <summary>
@@ -640,9 +788,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         foreach (AssetEntry file in files)
         {
             string newPath = GetGroupPath(file, group, folder, name);
-            if (Exists(newPath))
+            if (!CanMove(file.Path, newPath, copy))
             {
-                Status = $"{newPath} already exists.";
                 return null;
             }
 
@@ -658,10 +805,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 byte[] bytes = File.ReadAllBytes(sourcePath);
                 _content.Write(newPaths[index], bytes);
             }
-            else
+            else if (!Move(path, newPaths[index]))
             {
-                _content.Move(path, newPaths[index]);
-                _imports.Move(path, newPaths[index]);
+                return null;
             }
         }
 
@@ -722,8 +868,15 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             found ??= FindFolder(root, path);
         }
 
-        SelectedFolder = found ?? Folders[0];
-        FindAssets();
+        AssetFolder next = found ?? Folders[0];
+        if (SelectedFolder == next)
+        {
+            FindAssets();
+        }
+        else
+        {
+            SelectedFolder = next;
+        }
     }
 
     /// <summary>The catalog whose root holds the content path, the one with the longest prefix when roots nest.</summary>

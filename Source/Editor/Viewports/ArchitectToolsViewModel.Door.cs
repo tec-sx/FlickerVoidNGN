@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 using CommunityToolkit.Mvvm.Input;
 
@@ -18,11 +19,27 @@ public sealed partial class ArchitectToolsViewModel
     public const int WindowKind = 2;
 
     private const float NewLeafWindow = 0.4f;
+    private double _frameWidth = 0.08;
 
     /// <summary>The widest frame the Tool tab sets, in metres.</summary>
     public const float MaxFrame = 0.3f;
 
-    /// <summary>Door, doorway or window, as the kind list shows them.</summary>
+    /// <summary>Window, door or doorway, in the order of the opening buttons.</summary>
+    public int KindSegment
+    {
+        get
+        {
+            return KindIndex == WindowKind ? 0 : KindIndex + 1;
+        }
+        set
+        {
+            if (value >= 0 && value <= 2)
+            {
+                KindIndex = value == 0 ? WindowKind : value - 1;
+            }
+        }
+    }
+
     public int KindIndex
     {
         get
@@ -93,13 +110,164 @@ public sealed partial class ArchitectToolsViewModel
         }
     }
 
+    public bool ShowsDoorway
+    {
+        get { return ShowsOpening && KindIndex == DoorwayKind; }
+    }
+
+    public bool HasFrame
+    {
+        get { return FrameWidth > 0.001f; }
+        set
+        {
+            if (_refreshing || value == HasFrame)
+            {
+                return;
+            }
+
+            if (!value)
+            {
+                _frameWidth = FrameWidth;
+            }
+
+            FrameWidth = value ? _frameWidth : 0;
+        }
+    }
+
+    public bool ShowsFrameWidth
+    {
+        get { return !ShowsDoorway || HasFrame; }
+    }
+
+    public string OpeningDimensions
+    {
+        get
+        {
+            PlanOpening? opening = GetOpening();
+            if (opening is null)
+            {
+                return string.Empty;
+            }
+
+            return Metres(opening.Width) + " × " + Metres(opening.Height) + " m";
+        }
+    }
+
+    public string FrameTitle
+    {
+        get
+        {
+            if (ShowsDoor)
+            {
+                return "Frame and door";
+            }
+
+            return ShowsWindowGlass ? "Frame and window" : "Frame";
+        }
+    }
+
+    public string FrameSummary
+    {
+        get
+        {
+            PlanDoor? door = GetDoor();
+            if (door is not null)
+            {
+                string count = door.HasTwoLeaves ? "Double" : "Single";
+                string motion = door.Motion == DoorMotionType.Slide ? "Slide" : door.Angle.ToString("0.###", CultureInfo.InvariantCulture) + "°";
+                return count + " · " + motion;
+            }
+
+            if (ShowsWindowGlass)
+            {
+                return WindowGlass ? "Glass on" : "No glass";
+            }
+
+            return HasFrame ? "Framed" : "Unframed";
+        }
+    }
+
+    public bool ShowsCut
+    {
+        get { return ShowsAlong || ShowsDoor; }
+    }
+
+    public string PlacementSummary
+    {
+        get
+        {
+            OpeningAnchorType anchor = (OpeningAnchorType)AnchorIndex;
+            return anchor.ToString();
+        }
+    }
+
+    public string HandleSummary
+    {
+        get
+        {
+            PlanDoor? door = GetDoor();
+            if (door is null)
+            {
+                return string.Empty;
+            }
+
+            if (!ShowsHandleHeight)
+            {
+                return Metres(door.HandleInset) + " inset";
+            }
+
+            return Metres(door.HandleHeight) + " high";
+        }
+    }
+
+    public bool ShowsHandleHeight
+    {
+        get
+        {
+            PlanDoor? door = GetDoor();
+            if (door is null || door.HasTwoLeaves)
+            {
+                return true;
+            }
+
+            return IsSwing ? door.Hinge != DoorHingeType.Top : door.Slide != DoorSlideType.Up;
+        }
+    }
+
+    public string LeafWindowSummary
+    {
+        get
+        {
+            PlanDoor? door = GetDoor();
+            if (door is null || !HasLeafWindow)
+            {
+                return "None";
+            }
+
+            return Metres(door.WindowWidth) + " × " + Metres(door.WindowHeight) + " m";
+        }
+    }
+
+    public string CutSummary
+    {
+        get
+        {
+            if (ShowsAlong)
+            {
+                return IsMisfit ? "Does not fit" : "Fits its wall";
+            }
+
+            return Metres((float)DoorMargin) + " margin";
+        }
+    }
+
     /// <summary>Single or double.</summary>
     public int LeavesIndex
     {
         get
         {
             PlanDoor? door = GetDoor();
-            if (door is not null && door.Double)
+            if (door is not null && door.HasTwoLeaves)
             {
                 return 1;
             }
@@ -109,9 +277,10 @@ public sealed partial class ArchitectToolsViewModel
         set
         {
             PlanDoor? door = GetDoor();
-            if (door is not null && !_refreshing && value >= 0)
+            if (door is not null && !_refreshing && value >= 0 && value <= 1 && value != LeavesIndex)
             {
                 door.Double = value == 1;
+                EnsureLeafCount(door);
                 ApplyOpening("Set the door's leaves");
             }
         }
@@ -133,9 +302,11 @@ public sealed partial class ArchitectToolsViewModel
         set
         {
             PlanDoor? door = GetDoor();
-            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorMotionType.Slide)
+            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorMotionType.Slide && value != MotionIndex)
             {
+                door.Double = door.HasTwoLeaves;
                 door.Motion = (DoorMotionType)value;
+                EnsureLeafCount(door);
                 ApplyOpening("Set how the door moves");
             }
         }
@@ -155,7 +326,7 @@ public sealed partial class ArchitectToolsViewModel
         get
         {
             PlanDoor? door = GetDoor();
-            return door is not null && door.Motion == DoorMotionType.Swing && !door.Double;
+            return door is not null && door.Motion == DoorMotionType.Swing && !door.HasTwoLeaves;
         }
     }
 
@@ -164,7 +335,7 @@ public sealed partial class ArchitectToolsViewModel
         get
         {
             PlanDoor? door = GetDoor();
-            return door is not null && door.Motion == DoorMotionType.Slide && !door.Double;
+            return door is not null && door.Motion == DoorMotionType.Slide && !door.HasTwoLeaves;
         }
     }
 
@@ -184,8 +355,9 @@ public sealed partial class ArchitectToolsViewModel
         set
         {
             PlanDoor? door = GetDoor();
-            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorHingeType.Top)
+            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorHingeType.Top && value != HingeIndex)
             {
+                door.Double = door.HasTwoLeaves;
                 door.Hinge = (DoorHingeType)value;
                 ApplyOpening("Set the door's hinge");
             }
@@ -208,8 +380,9 @@ public sealed partial class ArchitectToolsViewModel
         set
         {
             PlanDoor? door = GetDoor();
-            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorSlideType.Up)
+            if (door is not null && !_refreshing && value >= 0 && value <= (int)DoorSlideType.Up && value != SlideIndex)
             {
+                door.Double = door.HasTwoLeaves;
                 door.Slide = (DoorSlideType)value;
                 ApplyOpening("Set where the door slides");
             }
@@ -472,6 +645,24 @@ public sealed partial class ArchitectToolsViewModel
         }
 
         return opening.Door;
+    }
+
+    // Top hinges and upward slides always make one leaf, even when an earlier motion left Double set.
+    private static void EnsureLeafCount(PlanDoor door)
+    {
+        if (!door.Double || door.HasTwoLeaves)
+        {
+            return;
+        }
+
+        if (door.Motion == DoorMotionType.Swing)
+        {
+            door.Hinge = DoorHingeType.Left;
+        }
+        else
+        {
+            door.Slide = DoorSlideType.Left;
+        }
     }
 
     private static int GetKind(PlanOpening opening)

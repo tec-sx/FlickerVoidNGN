@@ -10,7 +10,6 @@ using Straylight.Editor.Controls.Timelines;
 using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Music.Arrangements;
 using Straylight.Editor.Core.Timelines;
-using Straylight.Editor.Core.Undo;
 
 namespace Straylight.Editor.Music;
 
@@ -41,7 +40,6 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
     public MusicEditorView()
     {
         InitializeComponent();
-        UndoShortcuts.Attach(this, () => History);
         KeyDown += HandleKeyDown;
         Lanes.AddHandler(KeyDownEvent, HandleTimelineKey, RoutingStrategies.Tunnel);
         Ruler.AddHandler(KeyDownEvent, HandleTimelineKey, RoutingStrategies.Tunnel);
@@ -70,9 +68,6 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     /// <summary>The lanes' menu while a right click has it open.</summary>
     public MenuFlyout? ShownMenu { get; private set; }
-
-    /// <summary>The arrangement file's undo and redo steps, which Ctrl+Z and Ctrl+Y here step through.</summary>
-    public UndoHistory? History { get; set; }
 
     private MusicEditorViewModel? Editor => DataContext as MusicEditorViewModel;
 

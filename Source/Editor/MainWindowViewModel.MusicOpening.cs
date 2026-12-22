@@ -52,7 +52,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Edits the music or ambience file in the music editor, its edits held unsaved like a flow graph's.</summary>
-    private void OpenMusic(string path)
+    private void OpenMusic(string path, bool restoring = false)
     {
         MusicDocument document;
         try
@@ -74,21 +74,28 @@ public sealed partial class MainWindowViewModel
         UndoHistory history = GetMusicHistory(path);
         MusicEditorViewModel editor = new MusicEditorViewModel(path, title, document.Arrangement, arrangementType, layerType, document.Hold, catalog, services, files.Find, history);
         _openMusic.Add(path);
+        bool follow = !restoring || ContentManager.PathComparer.Equals(Music?.Path, path);
+        if (restoring && follow && Music is not null)
+        {
+            editor.DockOpen = Music.DockOpen;
+        }
+
         MusicRequested?.Invoke(path, editor);
-        Music = editor;
+        if (follow)
+        {
+            Music = editor;
+        }
     }
 
     /// <summary>An undo or a discard of an open music file shows the file as it is now.</summary>
     private void ReopenMusic(string fullPath)
     {
-        string[] open = new string[_openMusic.Count];
-        _openMusic.CopyTo(open);
-        for (int index = 0; index < open.Length; index++)
+        foreach (string path in _openMusic)
         {
-            string musicPath = _content.GetFullPath(open[index]);
-            if (string.Equals(musicPath, fullPath, StringComparison.OrdinalIgnoreCase))
+            if (IsPath(path, fullPath))
             {
-                OpenMusic(open[index]);
+                OpenMusic(path, true);
+                return;
             }
         }
     }
@@ -97,6 +104,7 @@ public sealed partial class MainWindowViewModel
     {
         if (args.PropertyName == nameof(DocumentTabs.Selected))
         {
+            Focus = EditorFocus.Document;
             FollowMusicTab();
         }
     }

@@ -1,23 +1,51 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:corelists="using:Straylight.Editor.Core.Lists"
+             xmlns:lists="using:Straylight.Editor.Controls.Lists"
              xmlns:viewports="using:Straylight.Editor.Viewports"
              x:Class="Straylight.Editor.Viewports.ArchitectPartsView"
              x:DataType="viewports:ArchitectToolsViewModel">
-  <!-- The outliner inside a building: the building, its rooms, walls and openings; a click picks the part, Delete or the menu takes it out. -->
-  <ListBox x:Name="PartList" ItemsSource="{Binding Parts}" SelectedIndex="{Binding PartIndex}">
-    <ListBox.ContextMenu>
-      <ContextMenu>
-        <MenuItem Header="Delete" Command="{Binding RemovePartCommand}" InputGesture="Delete" />
-      </ContextMenu>
-    </ListBox.ContextMenu>
-    <ListBox.ItemTemplate>
-      <DataTemplate x:DataType="viewports:ArchitectPart">
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="{Binding Margin}">
-          <PathIcon Classes="small" Data="{Binding Icon}" />
-          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-          <TextBlock Text="{Binding Kind}" Classes="faint small" VerticalAlignment="Center" />
-        </StackPanel>
-      </DataTemplate>
-    </ListBox.ItemTemplate>
-  </ListBox>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="searchRow">
+      <controls:SearchBox x:Name="PartSearch" Classes="row" Text="{Binding PartSearch}" PlaceholderText="Search parts"
+                          AutomationProperties.Name="Search parts" KeyDown="HandleSearchKeyDown" />
+    </Border>
+    <lists:PillFilter x:Name="PartFilters" DockPanel.Dock="Top" AutomationProperties.Name="Filter by part type"
+                      ItemsSource="{Binding PartFilters}" SelectedItem="{Binding PartFilter}">
+      <lists:PillFilter.ItemContainerTheme>
+        <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}" x:DataType="corelists:FilterPill">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+          <Setter Property="AutomationProperties.HelpText" Value="{Binding CountText}" />
+        </ControlTheme>
+      </lists:PillFilter.ItemContainerTheme>
+    </lists:PillFilter>
+    <Panel>
+      <ListBox x:Name="PartList" AutomationProperties.Name="Building parts" ItemsSource="{Binding VisibleParts}"
+               SelectedItem="{Binding SelectedPart}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ContextMenu>
+          <ContextMenu Opening="HandleMenuOpening">
+            <MenuItem Header="Delete" Command="{Binding RemoveListedPartCommand}" InputGesture="Delete" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.ItemContainerTheme>
+          <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}" x:DataType="viewports:ArchitectPart">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Kind}" />
+          </ControlTheme>
+        </ListBox.ItemContainerTheme>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="viewports:ArchitectPart">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="{Binding Margin}" ToolTip.Tip="{Binding Name}">
+              <PathIcon Classes="small" Data="{Binding Icon}" />
+              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding Kind}" Classes="faint small" VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="No matching parts" Classes="muted" VerticalAlignment="Top" HorizontalAlignment="Center"
+                 Margin="8" IsVisible="{Binding !VisibleParts.Count}" IsHitTestVisible="False" />
+    </Panel>
+  </DockPanel>
 </UserControl>

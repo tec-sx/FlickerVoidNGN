@@ -1,29 +1,147 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:assets="using:Straylight.Editor.Assets"
              xmlns:inspector="using:Straylight.Editor.Core.Inspector"
              xmlns:shell="using:Straylight.Editor"
              xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
              xmlns:local="using:Straylight.Editor.Inspector"
              x:Class="Straylight.Editor.Inspector.InspectorView"
+             Classes="properties"
              x:DataType="inspector:InspectorViewModel">
-  <DockPanel>
-    <!-- The entity: its icon, its name over where it is, and the template it starts from. -->
-    <Border DockPanel.Dock="Top" Classes="entityHeader">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-        <Border Classes="iconTile">
-          <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
-        </Border>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <TextBlock Text="{Binding Title}" Classes="title" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Place}" Classes="faint small" TextTrimming="CharacterEllipsis"
-                     IsVisible="{Binding Place, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+  <UserControl.Resources>
+    <DataTemplate x:Key="CameraChoice" DataType="inspector:ChoiceFieldViewModel">
+      <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding Converter={x:Static local:InspectorView.ChoiceName}}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="inspector:ComponentViewModel">
+      <ItemsControl ItemsSource="{Binding Fields}" ItemTemplate="{StaticResource FieldRow}" />
+    </DataTemplate>
+    <DataTemplate DataType="inspector:BuildingViewModel">
+      <StackPanel IsEnabled="{Binding !$parent[Window].((shell:MainWindowViewModel)DataContext).Viewport.ShowsArchitectLabels, FallbackValue=True}">
+        <ItemsControl ItemsSource="{Binding Dimensions}" ItemTemplate="{StaticResource FieldRow}">
+          <ItemsControl.DataTemplates>
+            <DataTemplate DataType="inspector:NumberFieldViewModel">
+              <local:DragNumberBox Value="{Binding Value}" Unit="{Binding Unit}" Minimum="0.001" AutomationProperties.Name="{Binding Label}" />
+            </DataTemplate>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
+        <Button Classes="quiet addRow" Click="OnEditBuilding" AutomationProperties.Name="Edit in Architect"
+                ToolTip.Tip="Edit walls, corners and openings in Architect">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Building}" />
+            <TextBlock Text="Edit in Architect" />
+          </StackPanel>
+        </Button>
+        <controls:PanelCard Header="More" IsExpanded="False" IsVisible="{Binding !!Advanced.Count}" Padding="0">
+          <ItemsControl ItemsSource="{Binding Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+        </controls:PanelCard>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:LensViewModel">
+      <StackPanel Spacing="2">
+        <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Projection"
+                               SelectedIndex="{Binding ProjectionIndex, Mode=TwoWay}">
+          <ListBoxItem Content="Perspective" ToolTip.Tip="Perspective projection" />
+          <ListBoxItem Content="Orthographic" ToolTip.Tip="Orthographic projection" />
+        </timelines:ButtonGroup>
+        <controls:PanelRow Label="Field of view" IsVisible="{Binding IsPerspective}">
+          <local:DragNumberBox Value="{Binding FieldOfView.Value}" Unit="°" Minimum="1" Maximum="179"
+                               AutomationProperties.Name="Field of view in degrees" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Ortho height" IsVisible="{Binding !IsPerspective}">
+          <local:DragNumberBox Value="{Binding Height.Value}" Unit="m" Minimum="0.01"
+                               AutomationProperties.Name="Orthographic height in metres" />
+        </controls:PanelRow>
+        <controls:NumberStrip>
+          <StackPanel Spacing="2">
+            <TextBlock Text="Near" Classes="fieldLabel" />
+            <local:DragNumberBox Value="{Binding Near.Value}" Unit="m" Minimum="0.001" Step="0.01"
+                                 AutomationProperties.Name="Near clipping plane in metres" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Text="Far" Classes="fieldLabel" />
+            <local:DragNumberBox Value="{Binding Far.Value}" Unit="m" Minimum="0.002" Step="0.1"
+                                 AutomationProperties.Name="Far clipping plane in metres" />
+          </StackPanel>
+        </controls:NumberStrip>
+        <controls:PanelCard Header="More" IsExpanded="False" IsVisible="{Binding !!Advanced.Count}" Padding="0">
+          <ItemsControl ItemsSource="{Binding Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+        </controls:PanelCard>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:FollowViewModel">
+      <StackPanel>
+        <controls:PanelRow Label="Target" Content="{Binding Target}" />
+        <StackPanel IsVisible="{Binding Target.Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="POSITION" Classes="caps" Margin="0,8,0,2" />
+          <controls:PanelRow Label="Offset" Content="{Binding Offset}" />
+          <controls:PanelRow Label="In target space" Content="{Binding InTargetSpace}" />
+          <controls:NumberStrip>
+            <StackPanel Spacing="2">
+              <TextBlock Text="Settle" Classes="fieldLabel" />
+              <local:DragNumberBox Value="{Binding Settle.Value}" Unit="s" Minimum="0" AutomationProperties.Name="Settle in seconds" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="Max lag" Classes="fieldLabel" />
+              <local:DragNumberBox Value="{Binding MaxLag.Value}" Unit="m" Minimum="0" AutomationProperties.Name="Maximum lag in metres" />
+            </StackPanel>
+          </controls:NumberStrip>
+          <TextBlock Text="AIM" Classes="caps" Margin="0,8,0,2" />
+          <controls:PanelRow Label="Look" Content="{Binding Look}" ContentTemplate="{StaticResource CameraChoice}" />
+          <controls:PanelRow Label="Look offset" Content="{Binding LookOffset}" IsVisible="{Binding ShowsLookOffset}" />
+          <controls:PanelRow Label="Turn settle" IsVisible="{Binding ShowsTurnSettle}">
+            <local:DragNumberBox Value="{Binding TurnSettle.Value}" Unit="s" Minimum="0" AutomationProperties.Name="Turn settle in seconds" />
+          </controls:PanelRow>
         </StackPanel>
-        <local:AssetPickerView Grid.Column="2" Classes="chip" DataContext="{Binding Template}" MaxWidth="150" VerticalAlignment="Center"
+        <ItemsControl ItemsSource="{Binding Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:StartCameraViewModel">
+      <StackPanel>
+        <controls:PanelRow Label="Transition">
+          <timelines:ButtonGroup Classes="segments" ItemsSource="{Binding Transition.Options}" AutomationProperties.Name="Start camera transition"
+                                 SelectedItem="{Binding Transition.Value, Mode=TwoWay}">
+            <timelines:ButtonGroup.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding Converter={x:Static local:InspectorView.ChoiceName}}" />
+              </DataTemplate>
+            </timelines:ButtonGroup.ItemTemplate>
+          </timelines:ButtonGroup>
+        </controls:PanelRow>
+        <controls:PanelRow Label="Seconds" IsVisible="{Binding HasDuration}">
+          <local:DragNumberBox Value="{Binding Seconds.Value}" Unit="s" Minimum="0" AutomationProperties.Name="Transition in seconds" />
+        </controls:PanelRow>
+        <StackPanel IsVisible="{Binding IsFade}">
+          <controls:PanelRow Label="Fade in" Content="{Binding InSeconds}"
+                             IsVisible="{Binding InSeconds, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <controls:PanelRow Label="Color" Content="{Binding Color}"
+                             IsVisible="{Binding Color, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding UsesEase}">
+          <controls:PanelRow Label="Ease" Content="{Binding Ease}"
+                             IsVisible="{Binding Ease, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Title}" Kind="{Binding Kind}"
+                             Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,0">
+      <TextBlock Text="{Binding Place}" ToolTip.Tip="{Binding Place}" Classes="faint small" TextTrimming="CharacterEllipsis"
+                 VerticalAlignment="Center" IsVisible="{Binding Place, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <local:AssetPickerView Grid.Column="1" Classes="chip" DataContext="{Binding Template}" MaxWidth="150" VerticalAlignment="Center"
                                IsVisible="{Binding $parent[UserControl].((inspector:InspectorViewModel)DataContext).Template, Converter={x:Static ObjectConverters.IsNotNull}}"
                                ToolTip.Tip="The entity template it starts from; the scene saves only what differs." />
-      </Grid>
-    </Border>
+    </Grid>
     <!-- The category rail (rule R11): everything, then the modules the components come from; under them, the filter. -->
     <Border DockPanel.Dock="Left" Classes="rail" IsVisible="{Binding HasSelection}">
       <DockPanel>
@@ -53,19 +171,28 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="inspector:ComponentViewModel">
               <!-- A component: open, its fields; folded, one line saying what it holds. -->
-              <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
-                                  Summary="{Binding Summary}" IsExpanded="{Binding IsExpanded}" ShowsMenu="{Binding CanRemove}">
-                <controls:PanelCard.Menu>
-                  <MenuFlyout Placement="BottomEdgeAlignedRight">
-                    <MenuItem Header="Remove component"
-                              Command="{Binding $parent[UserControl].((inspector:InspectorViewModel)DataContext).RemoveComponentCommand}"
-                              CommandParameter="{Binding}">
-                      <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
-                    </MenuItem>
-                  </MenuFlyout>
-                </controls:PanelCard.Menu>
-                <ItemsControl ItemsSource="{Binding Fields}" ItemTemplate="{StaticResource FieldRow}" />
-              </controls:PanelCard>
+              <StackPanel>
+                <controls:PanelCard Header="{Binding Header}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                                    Summary="{Binding Summary}" IsExpanded="{Binding IsExpanded}" ShowsMenu="{Binding CanRemove}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Remove component"
+                                Command="{Binding $parent[UserControl].((inspector:InspectorViewModel)DataContext).RemoveComponentCommand}"
+                                CommandParameter="{Binding}">
+                        <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
+                      </MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <ContentControl Content="{Binding Body}" />
+                </controls:PanelCard>
+                <ContentControl Content="{Binding Building}">
+                  <ContentControl.DataTemplates>
+                    <DataTemplate DataType="inspector:BuildingViewModel">
+                      <local:BuildingPlanView IsEnabled="{Binding !$parent[Window].((shell:MainWindowViewModel)DataContext).Viewport.ShowsArchitectLabels, FallbackValue=True}" />
+                    </DataTemplate>
+                  </ContentControl.DataTemplates>
+                </ContentControl>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

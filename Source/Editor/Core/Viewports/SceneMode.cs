@@ -210,13 +210,34 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     {
     }
 
-    public void PointerReleased()
+    public bool IsDragging
     {
-        if (gizmo.IsDragging || cameraGizmo.IsDragging || armHandle.IsDragging)
+        get { return gizmo.IsDragging || cameraGizmo.IsDragging || armHandle.IsDragging; }
+    }
+
+    public bool CancelDrag()
+    {
+        if (!IsDragging)
         {
-            scene.History.EndGroup();
+            return false;
         }
 
+        EndDrag();
+        scene.History.CancelGroup();
+        return true;
+    }
+
+    public void PointerReleased()
+    {
+        if (IsDragging)
+        {
+            EndDrag();
+            scene.History.EndGroup();
+        }
+    }
+
+    private void EndDrag()
+    {
         gizmo.EndDrag();
         cameraGizmo.EndDrag();
         armHandle.EndDrag();

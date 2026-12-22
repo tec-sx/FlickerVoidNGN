@@ -87,6 +87,13 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
         return new AssetBrowserViewModel(content);
     }
 
+    public AssetBrowserViewModel Build(out UnsavedContent edits)
+    {
+        ContentManager disk = new ContentManager(_folder);
+        edits = new UnsavedContent(disk);
+        return new AssetBrowserViewModel(edits);
+    }
+
     /// <summary>The browser with <see cref="Sounds"/> to play through, playing whatever it starts.</summary>
     public AssetBrowserViewModel BuildWithSounds()
     {

@@ -43,6 +43,7 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         _edited = edited;
         Timeline = new TimelineViewModel(new HourScale(), Curves.Range.Time) { Cursor = Hour };
         Timeline.PropertyChanged += HandleTimelineChanged;
+        Curves.PropertyChanged += HandleActiveTrackChanged;
         environment.Apply(Hour, _atHour);
         List<EnvironmentGroupViewModel> groups = [];
         foreach (string group in GroupOrder)
@@ -70,7 +71,7 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         SelectedGroup = groups.FirstOrDefault();
     }
 
-    /// <summary>The group whose values the dock lists: one of the tabs Sun, Sky, Fog and Grade.</summary>
+    /// <summary>The group whose values the dock lists, independent of the visible tracks.</summary>
     [ObservableProperty]
     public partial EnvironmentGroupViewModel? SelectedGroup { get; set; }
 
@@ -86,6 +87,8 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
 
     /// <summary>The selected colors' curves, each on its gradient strip.</summary>
     public ObservableCollection<ColorTrack> ColorTracks { get; } = [];
+
+    public ObservableCollection<EnvironmentValueViewModel> ShownNumbers { get; } = new ObservableCollection<EnvironmentValueViewModel>();
 
     /// <summary>The hour of the day the cursor is at, from 0 up to 24.</summary>
     [ObservableProperty]
@@ -270,17 +273,18 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         {
             ShowNumber(value);
         }
-
-        NumberTracks();
     }
 
-    /// <summary>Tells every value which of the shown curves is its own.</summary>
-    private void NumberTracks()
+    private void HandleActiveTrackChanged(object? sender, PropertyChangedEventArgs e)
     {
-        foreach (EnvironmentValueViewModel value in _values.Values)
+        if (e.PropertyName != nameof(CurveEditorViewModel.Active))
         {
-            CurveTrack? track = FindTrack(value.Name);
-            value.TrackIndex = track is null ? EnvironmentValueViewModel.NoTrack : Curves.Tracks.IndexOf(track);
+            return;
+        }
+
+        foreach (EnvironmentValueViewModel value in ShownNumbers)
+        {
+            value.IsActive = value.Name == Curves.Active?.Name;
         }
     }
 
@@ -292,6 +296,14 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
             if (shown is not null)
             {
                 Curves.Tracks.Remove(shown);
+                ShownNumbers.Remove(value);
+                value.IsActive = false;
+                value.TrackIndex = EnvironmentValueViewModel.NoTrack;
+                for (int i = 0; i < ShownNumbers.Count; i++)
+                {
+                    ShownNumbers[i].TrackIndex = i;
+                }
+
                 if (ReferenceEquals(Curves.Active, shown))
                 {
                     Curves.Active = Curves.Tracks.LastOrDefault();
@@ -309,6 +321,8 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         Curve curve = _environment.Numbers.GetValueOrDefault(value.Name) ?? new Curve();
         CurveTrack track = new(value.Name, curve, edited => HandleCurveCommitted(value.Name, edited), Day);
         Curves.Tracks.Add(track);
+        value.TrackIndex = ShownNumbers.Count;
+        ShownNumbers.Add(value);
         Curves.Active = track;
     }
 

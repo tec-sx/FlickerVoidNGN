@@ -94,6 +94,7 @@ public sealed partial class ViewportViewModel
 
         _statusBeforeTransform = Status;
         _transform = new ModalTransform(Camera, _pointerWidth, _pointerHeight, pivot, local, IsLocalSpace, mode, mouse);
+        OnPropertyChanged(nameof(IsTransforming));
         UpdateTransform(mouse);
         return true;
     }
@@ -309,6 +310,7 @@ public sealed partial class ViewportViewModel
         _transformed.Clear();
         _transformStarts.Clear();
         Status = _statusBeforeTransform;
+        OnPropertyChanged(nameof(IsTransforming));
     }
 
     /// <summary>Notes the mouse and the viewport's size, which G, R and S start from; true when a running one took the move.</summary>

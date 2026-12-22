@@ -1,5 +1,10 @@
 using System.Numerics;
 
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Assets.Tests.Materials;
 using Straylight.Editor.Core.Inspector;
@@ -20,6 +25,66 @@ public sealed class MaterialEditorViewModelTests : IDisposable
         """;
 
     public void Dispose() => _builder.Dispose();
+
+    [Fact]
+    public async Task PreviewAndParameterControlsFollowTheOpenInstance()
+    {
+        await HeadlessEditor.Session.Dispatch(CheckInstance, CancellationToken.None);
+    }
+
+    private void CheckInstance()
+    {
+        _builder.WithMaterial("Metal.slmaster", """{ "shadingModel": "Metal", "parameters": [{ "name": "metalness", "type": "float", "default": 1 }] }""");
+        _builder.WithMaterial("Metal.slmat", """{ "parent": "Metal.slmaster", "parameters": { "metalness": 0.75 } }""");
+        _builder.WithMaterial("Copper.slmat", """{ "parent": "Metal.slmat", "parameters": { "tint": [0.65, 0.18, 0.06], "glossiness": 0.64 } }""");
+        using MaterialEditorViewModel editor = _builder.Build();
+        editor.SelectedMaterial = "Copper.slmat";
+        Window window = _builder.Show(editor);
+        try
+        {
+            MaterialEditorView view = (MaterialEditorView)window.Content!;
+            Image preview = view.GetControl<Image>("Preview");
+            Image sample = view.GetControl<Image>("Sample");
+            sample.Source.Should().NotBeNull().And.BeSameAs(preview.Source);
+            MaterialSectionViewModel surface = editor.Sections[0];
+            surface.Note.Should().Be("2 overridden · 1 inherited");
+            MaterialParameterViewModel tint = surface.Parameters[0];
+            ColorFieldView color = view.FindDescendantOfType<ColorFieldView>()!;
+            color.DataContext.Should().BeSameAs(tint.Field);
+            color.ShowHex.Should().BeTrue();
+            color.IsExpanded.Should().BeTrue();
+            editor.IsUnsaved.Should().BeFalse();
+
+            ToggleButton origin = FindOrigin(view, tint);
+            origin.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            tint.IsOverridden.Should().BeFalse();
+            color.IsEffectivelyEnabled.Should().BeFalse();
+            origin.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            tint.IsOverridden.Should().BeTrue();
+            color.IsEffectivelyEnabled.Should().BeTrue();
+            sample.Source.Should().BeSameAs(preview.Source);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static ToggleButton FindOrigin(MaterialEditorView view, MaterialParameterViewModel parameter)
+    {
+        foreach (Avalonia.Visual visual in view.GetVisualDescendants())
+        {
+            ToggleButton? button = visual as ToggleButton;
+            if (button is not null && button.DataContext == parameter && button.Classes.Contains("origin"))
+            {
+                return button;
+            }
+        }
+
+        throw new InvalidOperationException(parameter.Label);
+    }
 
     [Fact]
     public void ListsTheMaterialsOfTheContentFolder()
@@ -244,6 +309,59 @@ public sealed class MaterialEditorViewModelTests : IDisposable
         specular.IsOverridden = false;
         ((NumberFieldViewModel)specular.Field).Value.Should().Be(0.5);
         editor.IsUnsaved.Should().BeTrue();
+    }
+
+    [Fact]
+    public void GroupsAllDeclaredFieldsAndTracksTheSourceWithoutRoundingInheritedColors()
+    {
+        _builder.WithMaterial("Metal.slmat", """{ "parent": "Paint.slmaster", "parameters": { "tint": [0.0123456, 0.7654321, 1.25] } }""");
+        _builder.WithMaterial("Paint.slmaster", Master);
+        _builder.WithMaterial("Copper.slmat", """{ "parent": "Metal.slmat", "parameters": { "glossiness": 0.6 } }""");
+        MaterialEditorViewModel editor = _builder.Build();
+        editor.SelectedMaterial = "Copper.slmat";
+
+        editor.MaterialKind.Should().Be("Material instance");
+        List<MaterialParameterViewModel> shown = new List<MaterialParameterViewModel>();
+        foreach (MaterialSectionViewModel section in editor.Sections)
+        {
+            shown.AddRange(section.Parameters);
+        }
+
+        shown.Should().BeEquivalentTo(editor.Parameters);
+        MaterialSectionViewModel surface = editor.Sections[0];
+        MaterialParameterViewModel tint = surface.Parameters[0];
+        tint.Source.Should().Be("Metal.slmat");
+        tint.Origin.Should().Be("Inherited");
+        surface.Note.Should().Contain("1 overridden");
+        editor.IsUnsaved.Should().BeFalse();
+
+        tint.IsOverridden = true;
+        tint.Origin.Should().Be("Overridden");
+        surface.Note.Should().Contain("2 overridden");
+        editor.SaveCommand.Execute(null);
+        string saved = _builder.ReadMaterial("Copper.slmat");
+        saved.Should().Contain("0.0123456").And.Contain("0.7654321").And.Contain("1.25");
+
+        tint.IsOverridden = false;
+        surface.Note.Should().Contain("1 overridden");
+        tint.Origin.Should().Be("Inherited");
+    }
+
+    [Fact]
+    public void ClearsThePreviousPreviewWhenTheNextMaterialCannotBeRendered()
+    {
+        _builder.WithMaterial("Brick.slmat", """{ "parameters": {} }""");
+        _builder.WithMaterial("Stone.slmat", """{ "parameters": {} }""");
+        MaterialEditorViewModel editor = _builder.Build();
+        editor.SelectedMaterial = "Brick.slmat";
+        editor.PreviewPixels.Should().NotBeNull();
+        _builder.Preview.Render(Arg.Any<MaterialFile>(), Arg.Any<PreviewView>(), Arg.Any<int>()).Returns((byte[]?)null);
+
+        editor.SelectedMaterial = "Stone.slmat";
+
+        editor.PreviewPixels.Should().BeNull();
+        editor.MaterialKind.Should().Be("Material");
+        editor.Sections[0].Parameters[0].Origin.Should().Be("Default");
     }
 
     [Fact]

@@ -9,12 +9,7 @@ using Avalonia.Media;
 
 namespace Straylight.Editor.Inspector;
 
-/// <summary>
-/// A number box edited by dragging sideways across it (Shift for fine steps, Ctrl for coarse ones) or, after a click, by typing;
-/// a click or right-click selects the whole value, so Ctrl+C or the context menu copies it. An optional coloured letter on its left
-/// names the axis it edits, and a number with a range is filled up to where its value sits in it. NaN shows empty, as for values that
-/// differ across what is picked, and a drag from it starts at the range's nearest end to zero.
-/// </summary>
+/// <summary>A numeric text field with a separate leading grip, an optional unit and a range track.</summary>
 public sealed class DragNumberBox : TextBox
 {
     public static readonly StyledProperty<double> ValueProperty =
@@ -32,6 +27,8 @@ public sealed class DragNumberBox : TextBox
 
     public static readonly StyledProperty<string?> AxisProperty = AvaloniaProperty.Register<DragNumberBox, string?>(nameof(Axis));
 
+    public static readonly StyledProperty<string?> UnitProperty = AvaloniaProperty.Register<DragNumberBox, string?>(nameof(Unit));
+
     /// <summary>How the value is written (<c>0.00</c> for two places always); three places at most by default.</summary>
     public static readonly StyledProperty<string> FormatProperty = AvaloniaProperty.Register<DragNumberBox, string>(nameof(Format), "0.###");
 
@@ -42,26 +39,30 @@ public sealed class DragNumberBox : TextBox
     public static readonly RoutedEvent<RoutedEventArgs> DragCompletedEvent =
         RoutedEvent.Register<DragNumberBox, RoutedEventArgs>("DragCompleted", RoutingStrategies.Bubble);
 
+    public static readonly RoutedEvent<RoutedEventArgs> DragCancelledEvent =
+        RoutedEvent.Register<DragNumberBox, RoutedEventArgs>("DragCancelled", RoutingStrategies.Bubble);
+
     private const double DragThreshold = 3;
     private const double FineFactor = 0.1;
     private const double CoarseFactor = 10;
 
-    private const string TrackBrushKey = "EditorDeepBrush";
-    private const string FillBrushKey = "EditorNumberFillBrush";
-    private const string EdgeBrushKey = "EditorAccentLineBrush";
-
-    private readonly TextBlock _axisLetter = new() { Classes = { "axis" }, IsVisible = false };
+    private readonly NumberGrip _grip;
+    private readonly TextBlock _unit = new TextBlock { Classes = { "unit" }, IsVisible = false };
     private Point? _pressedAt;
     private double _pressedValue;
+    private double _dragValue;
+    private IPointer? _pointer;
     private bool _dragging;
-
-    /// <summary>Whether a click has opened the box for typing; until it loses focus, the mouse selects text instead of dragging.</summary>
-    private bool _typing;
+    private string _shownText = string.Empty;
+    private bool _selectOnClick;
 
     public DragNumberBox()
     {
         Classes.Add("drag");
-        InnerLeftContent = _axisLetter;
+        _grip = new NumberGrip(this);
+        InnerLeftContent = _grip;
+        InnerRightContent = _unit;
+        TextAlignment = TextAlignment.Right;
         ShowValue();
     }
 
@@ -109,6 +110,22 @@ public sealed class DragNumberBox : TextBox
         set => SetValue(FormatProperty, value);
     }
 
+    public string? Unit
+    {
+        get { return GetValue(UnitProperty); }
+        set { SetValue(UnitProperty, value); }
+    }
+
+    internal bool IsScrubbing
+    {
+        get { return _pressedAt.HasValue; }
+    }
+
+    internal bool HasPendingText
+    {
+        get { return Text != _shownText; }
+    }
+
     protected override Type StyleKeyOverride => typeof(TextBox);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -126,7 +143,14 @@ public sealed class DragNumberBox : TextBox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ValueProperty)
+        if (change.Property == TextProperty)
+        {
+            double number;
+            bool invalid = HasPendingText && (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out number)
+                || !double.IsFinite(number));
+            Classes.Set("invalid", invalid);
+        }
+        else if (change.Property == ValueProperty)
         {
             ShowValue();
             ShowFill();
@@ -135,14 +159,15 @@ public sealed class DragNumberBox : TextBox
         {
             ShowValue();
         }
-        else if (change.Property == AxisBrushProperty)
+        else if (change.Property == AxisBrushProperty || change.Property == AxisProperty)
         {
-            _axisLetter.Foreground = AxisBrush;
+            _grip.Width = 24 + 7 * Math.Max(0, (Axis?.Length ?? 0) - 1);
+            _grip.InvalidateVisual();
         }
-        else if (change.Property == AxisProperty)
+        else if (change.Property == UnitProperty)
         {
-            _axisLetter.Text = Axis;
-            _axisLetter.IsVisible = !string.IsNullOrEmpty(Axis);
+            _unit.Text = Unit;
+            _unit.IsVisible = !string.IsNullOrEmpty(Unit);
         }
         else if (change.Property == MinimumProperty || change.Property == MaximumProperty)
         {
@@ -153,40 +178,40 @@ public sealed class DragNumberBox : TextBox
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         PointerPoint point = e.GetCurrentPoint(this);
-        if (!_typing && point.Properties.IsRightButtonPressed)
+        Point local = e.GetPosition(_grip);
+        if (IsReadOnly || !point.Properties.IsLeftButtonPressed || local.X < 0 || local.X >= _grip.Bounds.Width)
         {
-            base.OnPointerPressed(e);
-            StartTyping();
-            return;
-        }
-
-        if (_typing || IsReadOnly || !point.Properties.IsLeftButtonPressed)
-        {
+            _selectOnClick = !IsFocused && point.Properties.IsLeftButtonPressed;
             base.OnPointerPressed(e);
             return;
         }
 
-        _pressedAt = point.Position;
+        if (IsFocused)
+        {
+            Commit();
+        }
+
+        _pressedAt = e.GetPosition(null);
         _pressedValue = Value;
-        if (double.IsNaN(_pressedValue))
-        {
-            _pressedValue = Math.Clamp(0, Minimum, Maximum);
-        }
-
+        _dragValue = double.IsNaN(Value) ? Math.Clamp(0, Minimum, Maximum) : Value;
+        _pointer = e.Pointer;
         _dragging = false;
+        Focus();
+        ShowValue();
         e.Pointer.Capture(this);
         e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_pressedAt is not { } start)
+        if (!_pressedAt.HasValue)
         {
             base.OnPointerMoved(e);
             return;
         }
 
-        Point now = e.GetPosition(this);
+        Point start = _pressedAt.Value;
+        Point now = e.GetPosition(null);
         double moved = now.X - start.X;
         if (!_dragging && Math.Abs(moved) < DragThreshold)
         {
@@ -196,13 +221,16 @@ public sealed class DragNumberBox : TextBox
         if (!_dragging)
         {
             _dragging = true;
-            RoutedEventArgs started = new(DragStartedEvent);
+            Classes.Add("scrubbing");
+            RoutedEventArgs started = new RoutedEventArgs(DragStartedEvent);
             RaiseEvent(started);
         }
 
         double step = Step * GetStepFactor(e.KeyModifiers);
-        double dragged = _pressedValue + (moved * step);
-        Value = Math.Clamp(dragged, Minimum, Maximum);
+        _pressedAt = now;
+        _dragValue += moved * step;
+        double next = Math.Clamp(_dragValue, Minimum, Maximum);
+        SetCurrentValue(ValueProperty, next);
         e.Handled = true;
     }
 
@@ -211,22 +239,32 @@ public sealed class DragNumberBox : TextBox
         if (_pressedAt is null)
         {
             base.OnPointerReleased(e);
+            if (_selectOnClick && string.IsNullOrEmpty(SelectedText))
+            {
+                SelectAll();
+            }
+
+            _selectOnClick = false;
             return;
         }
 
-        bool clicked = !_dragging;
-        _pressedAt = null;
-        EndDrag();
-        e.Pointer.Capture(null);
+        EndDrag(false);
         e.Handled = true;
-        if (clicked)
-        {
-            StartTyping();
-        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (IsScrubbing)
+        {
+            if (e.Key == Key.Escape)
+            {
+                EndDrag(true);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control && string.IsNullOrEmpty(SelectedText))
         {
             SelectAll();
@@ -242,50 +280,79 @@ public sealed class DragNumberBox : TextBox
                 ShowValue();
                 e.Handled = true;
                 return;
+            case Key.Up:
+            case Key.Down:
+                if (!IsReadOnly)
+                {
+                    double amount = Step * GetStepFactor(e.KeyModifiers);
+                    if (e.Key == Key.Down)
+                    {
+                        amount = -amount;
+                    }
+
+                    double current;
+                    if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out current))
+                    {
+                        current = double.IsNaN(Value) ? 0 : Value;
+                    }
+
+                    double next = Math.Clamp(current + amount, Minimum, Maximum);
+                    Text = next.ToString("G", CultureInfo.InvariantCulture);
+                    SelectAll();
+                    e.Handled = true;
+                    return;
+                }
+
+                break;
         }
 
         base.OnKeyDown(e);
     }
 
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        if (!IsScrubbing && Text == _shownText && !double.IsNaN(Value))
+        {
+            _shownText = Value.ToString("G", CultureInfo.InvariantCulture);
+            Text = _shownText;
+            if (e.NavigationMethod != NavigationMethod.Pointer)
+            {
+                SelectAll();
+            }
+        }
+    }
+
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
+        EndDrag(true);
         base.OnLostFocus(e);
-        SetTyping(false);
         Commit();
+        ShowValue();
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        _pressedAt = null;
-        EndDrag();
+        EndDrag(true);
     }
 
-    /// <summary>
-    /// Fills the box up to where the value sits between a finite minimum and maximum, with a 1 px edge: the background is one
-    /// brush with hard stops, as the text box's template has no layer of its own behind the text.
-    /// </summary>
     private void ShowFill()
     {
         double width = Bounds.Width;
         bool ranged = double.IsFinite(Minimum) && double.IsFinite(Maximum) && Maximum > Minimum;
-        if (!ranged || width <= 0)
+        if (!ranged || width <= 0 || double.IsNaN(Value))
+        {
+            ClearValue(BorderBrushProperty);
+            return;
+        }
+
+        if (!TryFindColor("EditorPropertyEdgeBrush", out Color track) || !TryFindColor("EditorAccentLineBrush", out Color fill))
         {
             return;
         }
 
-        if (!TryFindColor(TrackBrushKey, out Color track) || !TryFindColor(FillBrushKey, out Color fill) || !TryFindColor(EdgeBrushKey, out Color edge))
-        {
-            return;
-        }
-
-        double share = 0;
-        if (!double.IsNaN(Value))
-        {
-            share = Math.Clamp((Value - Minimum) / (Maximum - Minimum), 0, 1);
-        }
-
-        double edgeEnd = Math.Min(share + (1 / width), 1);
+        double share = Math.Clamp((Value - Minimum) / (Maximum - Minimum), 0, 1);
         LinearGradientBrush brush = new()
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -293,11 +360,9 @@ public sealed class DragNumberBox : TextBox
         };
         brush.GradientStops.Add(new GradientStop(fill, 0));
         brush.GradientStops.Add(new GradientStop(fill, share));
-        brush.GradientStops.Add(new GradientStop(edge, share));
-        brush.GradientStops.Add(new GradientStop(edge, edgeEnd));
-        brush.GradientStops.Add(new GradientStop(track, edgeEnd));
+        brush.GradientStops.Add(new GradientStop(track, share));
         brush.GradientStops.Add(new GradientStop(track, 1));
-        Background = brush;
+        BorderBrush = brush;
     }
 
     private bool TryFindColor(string key, out Color color)
@@ -312,15 +377,29 @@ public sealed class DragNumberBox : TextBox
         return false;
     }
 
-    private void EndDrag()
+    private void EndDrag(bool cancel)
     {
+        if (_pressedAt is null)
+        {
+            return;
+        }
+
+        _pressedAt = null;
+        _pointer?.Capture(null);
+        _pointer = null;
         if (!_dragging)
         {
             return;
         }
 
         _dragging = false;
-        RoutedEventArgs completed = new(DragCompletedEvent);
+        Classes.Remove("scrubbing");
+        if (cancel && !double.IsNaN(_pressedValue))
+        {
+            SetCurrentValue(ValueProperty, _pressedValue);
+        }
+
+        RoutedEventArgs completed = new RoutedEventArgs(cancel ? DragCancelledEvent : DragCompletedEvent);
         RaiseEvent(completed);
     }
 
@@ -339,26 +418,19 @@ public sealed class DragNumberBox : TextBox
         return 1;
     }
 
-    /// <summary>Opens the box for typing with the whole value selected, so it can be retyped, copied or pasted over.</summary>
-    private void StartTyping()
-    {
-        SetTyping(true);
-        Focus();
-        SelectAll();
-    }
-
-    private void SetTyping(bool typing)
-    {
-        _typing = typing;
-        Classes.Set("typing", typing);
-    }
-
     /// <summary>Takes the typed number, or shows the value again when the text isn't one.</summary>
     private void Commit()
     {
-        if (double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double typed))
+        // Leaving a field without typing must not write its rounded display as a new value or key.
+        if (IsReadOnly || !HasPendingText)
         {
-            Value = Math.Clamp(typed, Minimum, Maximum);
+            return;
+        }
+
+        if (double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double typed) && double.IsFinite(typed))
+        {
+            double next = Math.Clamp(typed, Minimum, Maximum);
+            SetCurrentValue(ValueProperty, next);
         }
 
         ShowValue();
@@ -366,12 +438,7 @@ public sealed class DragNumberBox : TextBox
 
     private void ShowValue()
     {
-        if (double.IsNaN(Value))
-        {
-            Text = string.Empty;
-            return;
-        }
-
-        Text = Value.ToString(Format, CultureInfo.InvariantCulture);
+        _shownText = double.IsNaN(Value) ? string.Empty : Value.ToString(Format, CultureInfo.InvariantCulture);
+        Text = _shownText;
     }
 }

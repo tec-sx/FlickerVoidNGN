@@ -1,34 +1,100 @@
 using System.Numerics;
 
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace Straylight.Editor.Core.Inspector;
 
-/// <summary>
-/// A linear RGB colour property, marked with <c>[Color]</c>, picked as the sRGB colour it looks like on screen:
-/// <see cref="Color"/> holds the sRGB channels from 0 to 1, in 8-bit steps as a colour picker shows them.
-/// </summary>
-public sealed partial class ColorFieldViewModel(IEditableValue property) : FieldViewModel(property)
+/// <summary>Edits the original linear RGB channels, with a separate 8-bit sRGB projection for the picker.</summary>
+public sealed class ColorFieldViewModel : FieldViewModel
 {
-    [ObservableProperty]
-    public partial Vector3 Color { get; set; }
+    private Vector3 _linear;
+    private Vector3 _color;
+
+    public ColorFieldViewModel(IEditableValue property)
+        : base(property)
+    {
+    }
+
+    public double R
+    {
+        get { return _linear.X; }
+        set { Edit((float)value, _linear.Y, _linear.Z); }
+    }
+
+    public double G
+    {
+        get { return _linear.Y; }
+        set { Edit(_linear.X, (float)value, _linear.Z); }
+    }
+
+    public double B
+    {
+        get { return _linear.Z; }
+        set { Edit(_linear.X, _linear.Y, (float)value); }
+    }
+
+    public Vector3 Color
+    {
+        get { return _color; }
+        set
+        {
+            float red = Pick(value.X, _color.X, _linear.X);
+            float green = Pick(value.Y, _color.Y, _linear.Y);
+            float blue = Pick(value.Z, _color.Z, _linear.Z);
+            Edit(red, green, blue);
+        }
+    }
 
     protected override void Show(object? value)
     {
         Vector3 linear = (Vector3)value!;
+        Display(linear);
+    }
+
+    private void Edit(float red, float green, float blue)
+    {
+        Vector3 linear = new Vector3(red, green, blue);
+        if (IsReadOnly || linear == _linear || !float.IsFinite(red) || !float.IsFinite(green) || !float.IsFinite(blue))
+        {
+            return;
+        }
+
+        Display(linear);
+        Write(linear);
+    }
+
+    private void Display(Vector3 linear)
+    {
+        Vector3 previous = _linear;
+        _linear = linear;
         float red = ToSrgbByte(linear.X) / 255f;
         float green = ToSrgbByte(linear.Y) / 255f;
         float blue = ToSrgbByte(linear.Z) / 255f;
-        Color = new Vector3(red, green, blue);
+        Vector3 color = new Vector3(red, green, blue);
+        SetProperty(ref _color, color, nameof(Color));
+        if (previous.X != linear.X)
+        {
+            OnPropertyChanged(nameof(R));
+        }
+
+        if (previous.Y != linear.Y)
+        {
+            OnPropertyChanged(nameof(G));
+        }
+
+        if (previous.Z != linear.Z)
+        {
+            OnPropertyChanged(nameof(B));
+        }
     }
 
-    partial void OnColorChanged(Vector3 value)
+    private static float Pick(float channel, float shown, float original)
     {
-        float red = ToLinear(ToByte(value.X));
-        float green = ToLinear(ToByte(value.Y));
-        float blue = ToLinear(ToByte(value.Z));
-        Vector3 linear = new(red, green, blue);
-        Write(linear);
+        byte picked = ToByte(channel);
+        if (picked == ToByte(shown))
+        {
+            return original;
+        }
+
+        return ToLinear(picked);
     }
 
     private static byte ToByte(float channel)

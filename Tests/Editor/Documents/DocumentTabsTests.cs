@@ -29,12 +29,23 @@ public sealed class DocumentTabsTests
         _tabs.Show(first);
         _tabs.Show(other);
 
-        EditorDocument again = DocumentTabsTestsBuilder.Document("quests/cellar.slflow");
+        EditorDocument again = DocumentTabsTestsBuilder.Document("Quests/Cellar.slflow");
         EditorDocument shown = _tabs.Show(again);
 
         shown.Should().BeSameAs(first);
         _tabs.Documents.Should().HaveCount(2);
         _tabs.Selected.Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public void TabKeysUseTheContentFileSystemsCaseRules()
+    {
+        EditorDocument first = DocumentTabsTestsBuilder.Document("Quests/Cellar.slflow");
+        EditorDocument second = DocumentTabsTestsBuilder.Document("quests/cellar.slflow");
+        _tabs.Show(first);
+        _tabs.Show(second);
+
+        _tabs.Documents.Should().HaveCount(OperatingSystem.IsWindows() ? 1 : 2);
     }
 
     [Fact]

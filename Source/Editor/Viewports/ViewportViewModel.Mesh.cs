@@ -3,6 +3,7 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Overlays;
@@ -25,7 +26,7 @@ public sealed partial class ViewportViewModel
         get { return Mode is MeshMode; }
     }
 
-    /// <summary>The name of the scene, shown before the entered solid's name at the top of the viewport.</summary>
+    /// <summary>The scene's name when no editor is open.</summary>
     public string MeshSceneName
     {
         get { return System.IO.Path.GetFileNameWithoutExtension(Scene.ScenePath ?? "Scene"); }
@@ -51,7 +52,7 @@ public sealed partial class ViewportViewModel
 
     private void CreateMeshTools()
     {
-        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, FinishMeshCommand, Tools.Bindings);
+        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, LeaveTop, Tools.Bindings);
     }
 
     private MeshMode? GetMesh()
@@ -100,7 +101,7 @@ public sealed partial class ViewportViewModel
         mesh.Gizmo = Gizmo;
         mesh.Changed += MeshTools.Refresh;
         PushMode(mesh, false);
-        Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces; Tab leaves.";
+        Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces.";
         return true;
     }
 
@@ -112,10 +113,10 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// Done, Tab or Escape in the solid: leaves it when it is closed; with holes it asks to fill them first, so bodies, paths and
+    /// Done or Tab in the solid: leaves it when it is closed; with holes it asks to fill them first, so bodies, paths and
     /// shadows always get a closed shape. False while it asks.
     /// </summary>
-    private bool FinishMesh()
+    private bool FinishMesh(Action? leaveAfterFill = null)
     {
         MeshMode? mesh = Mesh;
         if (mesh is null || mesh.Solid.IsClosed)
@@ -124,13 +125,8 @@ public sealed partial class ViewportViewModel
             return true;
         }
 
-        MeshTools.AskToFillHoles();
+        MeshTools.AskToFillHoles(leaveAfterFill);
         return false;
-    }
-
-    private void FinishMeshCommand()
-    {
-        FinishMesh();
     }
 
     private void LeaveMeshCore()
@@ -145,6 +141,11 @@ public sealed partial class ViewportViewModel
         mesh.Changed -= MeshTools.Refresh;
         mesh.Dispose();
         PopMode();
+        if (Scene.IsAlive(mesh.Entity))
+        {
+            Selection.Select(mesh.Entity);
+        }
+
         Status = "Left " + mesh.Entity.Name + ".";
     }
 
@@ -221,7 +222,7 @@ public sealed partial class ViewportViewModel
     /// <summary>
     /// The keys of the entered solid, as bound (by default Blender's: 1, 2 and 3 pick points, edges or faces, E extrudes, I insets and
     /// Ctrl+B bevels by an amount the mouse then sets, a click or Enter keeping it and Escape cancelling it, Ctrl+R cuts a loop, M
-    /// merges, Alt+Z sees through); the viewport's selection and hiding keys work on its points, edges or faces; Tab or Escape leaves.
+    /// merges, Alt+Z sees through); Escape cancels, disarms or clears the selection; Tab leaves.
     /// True when taken.
     /// </summary>
     private bool PressMeshKey(ViewportKey key, ChordModifiers modifiers)
@@ -232,30 +233,24 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        if (MeshTools.IsDragging)
+        if (key == ViewportKey.Escape)
         {
-            if (key == ViewportKey.Escape)
+            if (!CancelMeshTool() && mesh.MeshSelection.Points.Count > 0)
             {
-                return MeshTools.CancelDrag();
+                mesh.SelectNone();
             }
 
+            return true;
+        }
+
+        if (MeshTools.IsDragging)
+        {
             if (key == ViewportKey.Enter)
             {
                 return MeshTools.ConfirmDrag();
             }
 
             // Other tools wait until the pending one is applied or cancelled.
-            return true;
-        }
-
-        if (key == ViewportKey.Escape)
-        {
-            if (MeshTools.Disarm())
-            {
-                return true;
-            }
-
-            FinishMesh();
             return true;
         }
 
@@ -277,17 +272,40 @@ public sealed partial class ViewportViewModel
         return Tools.FindByKey(key, modifiers) is not null;
     }
 
+    internal bool CancelMeshTool()
+    {
+        if (MeshTools.IsDragging)
+        {
+            return MeshTools.CancelDrag();
+        }
+
+        if (Mesh?.CancelPointerDrag() == true)
+        {
+            return true;
+        }
+
+        if (!MeshTools.Disarm())
+        {
+            return false;
+        }
+
+        GizmoMode = GizmoMode.Select;
+        return true;
+    }
+
     /// <summary>
     /// A viewport binding in the entered solid: Tab leaves (asking to fill holes first), X and Delete open Blender's Delete menu, the
     /// selection and hiding keys work on its parts, G, R and S move its selected points, the gizmo, framing and game view keys work as
-    /// in the scene; the scene's mode switch and Duplicate wait until it is left.
+    /// in the scene; Duplicate waits until it is left.
     /// </summary>
     private bool RunMeshViewportAction(MeshMode mesh, string id)
     {
         switch (id)
         {
+            case ViewportBindings.SwitchMode:
+                return false;
             case ViewportBindings.Edit:
-                FinishMesh();
+                LeaveTop();
                 return true;
             case ViewportBindings.Delete:
             case ViewportBindings.DeleteSecond:

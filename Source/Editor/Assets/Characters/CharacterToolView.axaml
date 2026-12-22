@@ -132,18 +132,18 @@
                 </Panel>
               </controls:PanelRow>
               <controls:PanelRow Label="Offset" IsVisible="{Binding !IsSkin}">
-                <UniformGrid Rows="1" ColumnSpacing="4">
+                <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="X" Value="{Binding OffsetX}" Step="0.01" />
                   <inspector:DragNumberBox Axis="Y" Value="{Binding OffsetY}" Step="0.01" />
                   <inspector:DragNumberBox Axis="Z" Value="{Binding OffsetZ}" Step="0.01" />
-                </UniformGrid>
+                </controls:NumberStrip>
               </controls:PanelRow>
               <controls:PanelRow Label="Rotation" IsVisible="{Binding !IsSkin}">
-                <UniformGrid Rows="1" ColumnSpacing="4">
+                <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="X" Value="{Binding RotationX}" Step="1" />
                   <inspector:DragNumberBox Axis="Y" Value="{Binding RotationY}" Step="1" />
                   <inspector:DragNumberBox Axis="Z" Value="{Binding RotationZ}" Step="1" />
-                </UniformGrid>
+                </controls:NumberStrip>
               </controls:PanelRow>
               <Button Classes="addRow" Command="{Binding RemoveCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -161,31 +161,33 @@
           <controls:PanelCard Header="Files" Icon="{x:Static shell:LucideIcons.File}">
             <StackPanel>
               <controls:PanelRow Label="Extends" IsVisible="{Binding HasExtends}">
-                <TextBlock Text="{Binding Extends}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Extends}" Classes="filePath" ToolTip.Tip="{Binding Extends}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Skeleton">
-                <TextBlock Text="{Binding Skeleton}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Skeleton}" Classes="filePath" ToolTip.Tip="{Binding Skeleton}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Setup">
-                <TextBlock Text="{Binding Setup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Setup}" Classes="filePath" ToolTip.Tip="{Binding Setup}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Body" IsVisible="{Binding HasBody}">
-                <TextBlock Text="{Binding Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Body}" Classes="filePath" ToolTip.Tip="{Binding Body}" />
               </controls:PanelRow>
-              <UniformGrid Rows="1" ColumnSpacing="6" Margin="10,4" IsVisible="{Binding HasBody}">
-                <Button Classes="addRow" Click="HandleExportClicked">
+              <WrapPanel ItemSpacing="6" LineSpacing="4" Margin="10,4" IsVisible="{Binding HasBody}"
+                         Container.Name="FileActions" Container.Sizing="Width">
+                <Button Classes="addRow fileAction" Click="HandleExportClicked" AutomationProperties.Name="Export" ToolTip.Tip="Export">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.OpenExternal}" />
-                    <TextBlock Text="Export" />
+                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Export}" />
+                    <TextBlock Classes="exportLabel" Text="Export" />
                   </StackPanel>
                 </Button>
-                <Button Classes="addRow" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).OpenCharacterInBlenderCommand, FallbackValue={x:Null}}">
+                <Button Classes="addRow fileAction" AutomationProperties.Name="Open in Blender" ToolTip.Tip="Open in Blender"
+                        Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).OpenCharacterInBlenderCommand, FallbackValue={x:Null}}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Open}" />
                     <TextBlock Text="Open in Blender" />
                   </StackPanel>
                 </Button>
-              </UniformGrid>
+              </WrapPanel>
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Motion maps" Note="{Binding Motions.Count}" Icon="{x:Static shell:LucideIcons.Table}">
@@ -710,11 +712,11 @@
                 <characters:JointField Selection="Several" Joints="{Binding Include}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Extend">
-                <UniformGrid Rows="1" ColumnSpacing="4">
+                <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="X" Value="{Binding ExtendX}" Step="0.01" />
                   <inspector:DragNumberBox Axis="Y" Value="{Binding ExtendY}" Step="0.01" />
                   <inspector:DragNumberBox Axis="Z" Value="{Binding ExtendZ}" Step="0.01" />
-                </UniformGrid>
+                </controls:NumberStrip>
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>

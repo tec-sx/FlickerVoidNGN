@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 
+using Avalonia.Controls;
+using Avalonia.Threading;
+
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Assets.Tests.Materials;
@@ -66,6 +69,19 @@ internal sealed class MaterialEditorViewModelTestsBuilder : IDisposable
     {
         string fullPath = Path.Combine(_files.Folder, path);
         return File.ReadAllText(fullPath);
+    }
+
+    public Window Show(MaterialEditorViewModel editor)
+    {
+        MaterialEditorView view = new MaterialEditorView();
+        view.DataContext = editor;
+        Window window = new Window();
+        window.Width = 1200;
+        window.Height = 900;
+        window.Content = view;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
     }
 
     public void Dispose()

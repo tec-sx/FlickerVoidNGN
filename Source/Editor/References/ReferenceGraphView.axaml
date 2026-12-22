@@ -90,8 +90,7 @@
                       <StackPanel Margin="10,6,10,0" IsVisible="{Binding !IsGroup}">
                         <Border Classes="referencePreview" Height="64" Margin="0,0,0,6" IsVisible="{Binding HasPreview}">
                           <Panel>
-                            <Image Stretch="UniformToFill" Source="{Binding Thumbnail, Converter={x:Static assets:AssetThumbnails.Image}}"
-                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <assets:AssetThumbnailView IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <ItemsControl ItemsSource="{Binding PreviewBoxes}" Margin="8" IsVisible="{Binding HasOutline}">
                               <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>

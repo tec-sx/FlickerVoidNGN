@@ -1,4 +1,5 @@
-using Entity = Straylight.Editor.Game.SceneEntity;
+using System.ComponentModel;
+using System.Windows.Input;
 
 using Avalonia.Controls;
 
@@ -11,6 +12,8 @@ using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Persistence.Layout;
 
 using Straylight.Editor.Viewports;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor;
 
@@ -60,6 +63,23 @@ public sealed partial class MainWindowViewModel
 
     private readonly EditorLayout? _layout;
 
+    internal void BeginPanelResize()
+    {
+        _layout?.BeginResize();
+    }
+
+    internal void EndPanelResize()
+    {
+        try
+        {
+            _layout?.EndResize();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Viewport.Warn("Could not save panel sizes: " + error.Message);
+        }
+    }
+
     /// <summary>The context panel's tab in front, or <see cref="NoTab"/>.</summary>
     [ObservableProperty]
     public partial int SideTab { get; set; } = NoTab;
@@ -108,7 +128,12 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(OutlinerRow));
     }
 
-    /// <summary>Whether the content drawer is open; closed, the viewport takes its height. Remembered for the next run.</summary>
+    public DockLayout Docks { get; } = new DockLayout();
+
+    [ObservableProperty]
+    public partial bool IsContentPinned { get; set; }
+
+    /// <summary>Only a pinned drawer is restored next run.</summary>
     [ObservableProperty]
     public partial bool IsContentOpen { get; set; }
 
@@ -132,18 +157,48 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        IsContentPinned = _layout.ContentOpen;
         IsContentOpen = _layout.ContentOpen;
         ContentHeight = _layout.ContentHeight;
         DayDockHeight = _layout.DayDockHeight;
         SideWidth = new GridLength(_layout.SideWidth);
     }
 
-    partial void OnIsContentOpenChanged(bool value)
+    private void UpdateDocks(object? sender, PropertyChangedEventArgs args)
     {
-        if (_layout is not null && _layout.ContentOpen != value)
+        switch (args.PropertyName)
         {
-            _layout.ContentOpen = value;
+            case nameof(IsContentOpen):
+            case nameof(IsContentPinned):
+            case nameof(ContentHeight):
+                bool restore = IsContentOpen && IsContentPinned;
+                if (_layout is not null && _layout.ContentOpen != restore)
+                {
+                    _layout.ContentOpen = restore;
+                }
+
+                Docks.Update(Docks.Content, IsContentOpen, ContentHeight, !IsContentPinned);
+                break;
+            case nameof(IsDayDockOpen):
+            case nameof(DayDockHeight):
+                Docks.Update(Docks.Day, IsDayDockOpen, DayDockHeight);
+                break;
+            case nameof(IsMusicDockShown):
+                UpdateMusicDock();
+                break;
+            case nameof(HasClipDock):
+            case nameof(HasBlendSpace):
+            case nameof(ClipDockHeight):
+                Docks.Update(Docks.Clip, HasClipDock, ClipDockHeight);
+                Docks.Update(Docks.Phases, HasBlendSpace, ClipDockHeight);
+                break;
         }
+    }
+
+    private void UpdateMusicDock()
+    {
+        double height = Music?.DockHeight ?? EditorLayout.DefaultMusicDockHeight;
+        Docks.Update(Docks.Music, IsMusicDockShown, height);
     }
 
     partial void OnContentHeightChanged(double value)
@@ -180,26 +235,48 @@ public sealed partial class MainWindowViewModel
         {
             List<MenuChoice> choices =
             [
-                new("Play", Viewport.Play, "Commands", "Play", "F5"),
                 new("Compile", () => _ = Compile(), "Commands", "Code", "Ctrl+Alt+F11"),
-                new("Save", SaveShown, "Commands", "Save", "Ctrl+S"),
-                new("Save assets", SaveAssets, "Commands", "SaveAssets", "Ctrl+Shift+S"),
-                new("Undo", Undo, "Commands", "Undo", "Ctrl+Z"),
-                new("Redo", Redo, "Commands", "Redo", "Ctrl+Y"),
                 new("Edit the day's light", ToggleDayDock, "Commands", "Sun", Detail: "opens the Day dock"),
                 new("References", ShowSelectedReferences, "Commands", "References", "Alt+Shift+R"),
                 new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
                 new("Swap the outliner and the context panel", SwapPanels, "View", "Swap"),
             ];
+            if (Viewport.IsPlaying)
+            {
+                MenuChoice stop = new MenuChoice("Stop", Play, "Commands", "Stop", "Shift+Escape");
+                choices.Insert(0, stop);
+            }
+            else
+            {
+                string saved = HasUnsavedChanges ? "Saved scene, excluding unsaved scene edits" : "Saved scene";
+                string target = IsPlayStandalone ? "Standalone: " + saved : "In editor: current scene";
+                MenuChoice play = new MenuChoice("Play", Play, "Commands", "Play", "F5", target);
+                MenuChoice inEditor = new MenuChoice("Play: In editor", PlayInEditor, "Commands", "GameView", Detail: "Current scene");
+                MenuChoice standalone = new MenuChoice("Play: Standalone", PlayStandalone, "Commands", "OpenExternal", Detail: saved);
+                choices.Insert(0, play);
+                choices.Insert(1, inEditor);
+                choices.Insert(2, standalone);
+            }
+
+            if (CanSaveShown())
+            {
+                choices.Add(new MenuChoice("Save", SaveShown, "Commands", "Save", "Ctrl+S"));
+            }
+
+            if (HasUnsaved)
+            {
+                choices.Add(new MenuChoice("Save assets", SaveAssets, "Commands", "SaveAssets", "Ctrl+Shift+S"));
+            }
+
+            if (HasUnsavedChanges)
+            {
+                choices.Add(new MenuChoice("Save All", SaveEverything, "Commands", "SaveAssets"));
+            }
+
+            AddHistoryChoices(choices);
             IReadOnlyList<MenuChoice> setup = FindSetupChoices();
             choices.InsertRange(0, setup);
-            foreach (AssetEntry asset in Assets.FindFiles())
-            {
-                string path = asset.Path;
-                string? folder = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
-                string file = System.IO.Path.GetFileName(path);
-                choices.Add(new MenuChoice(file, () => OpenContentFile(path), "Content", asset.Type.Icon, Detail: folder, SearchOnly: true));
-            }
+            AddSettingChoices(choices);
 
             EditorScene scene = Viewport.Scene;
             foreach (Entity entity in scene.Entities)
@@ -219,31 +296,106 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    internal IReadOnlyList<MenuChoice> SearchFiles(string text)
+    {
+        List<MenuChoice> choices = new List<MenuChoice>();
+        string search = "Content".Equals(text, StringComparison.OrdinalIgnoreCase) ? "" : text;
+        IReadOnlyList<AssetEntry> files = Assets.FindFiles(search);
+        foreach (AssetEntry asset in files)
+        {
+            string path = asset.Path;
+            int slash = path.LastIndexOf('/');
+            string? folder = slash < 0 ? null : path.Substring(0, slash);
+            string file = Path.GetFileName(path);
+            MenuChoice choice = new MenuChoice(file, Open, "Content", asset.Type.Icon, Detail: folder, SearchOnly: true);
+            choices.Add(choice);
+
+            void Open()
+            {
+                OpenContentFile(path);
+            }
+        }
+
+        return choices;
+    }
+
     /// <summary>
-    /// Ctrl+S (rule R21, one way to save): saves the document shown in place of the viewport when it saves on its own, else the
-    /// scene, and the assets for a document saved with them.
+    /// Ctrl+S saves the active viewport mode, the tab's own document, or the assets for a tab saved with them.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSaveShown))]
     public void SaveShown()
     {
-        if (Documents.Selected?.Save is { } save && save.CanExecute(null))
+        if (!CanSaveShown())
+        {
+            return;
+        }
+
+        ICommand? save = Documents.Selected?.Save;
+        if (save is not null)
         {
             save.Execute(null);
-            return;
         }
-
-        if (Documents.IsLevelShown)
+        else if (Documents.IsLevelShown)
         {
             Viewport.Save();
-            return;
+        }
+        else
+        {
+            SaveAssets();
+        }
+    }
+
+    private bool CanSaveShown()
+    {
+        ICommand? save = Documents.Selected?.Save;
+        if (save is not null)
+        {
+            return save.CanExecute(null);
         }
 
-        SaveAssets();
+        return Documents.IsLevelShown || HasUnsaved;
     }
 
     /// <summary>Opens or closes the content drawer (Ctrl+Space).</summary>
     [RelayCommand]
-    public void ToggleContent() => IsContentOpen = !IsContentOpen;
+    public void ToggleContent()
+    {
+        if (IsContentOpen && !Docks.Content.IsShown)
+        {
+            Docks.Selected = Docks.Content;
+        }
+        else if (!IsContentOpen || !Assets.IsBusyInDrawer)
+        {
+            IsContentOpen = !IsContentOpen;
+        }
+    }
+
+    public bool EscapeContent()
+    {
+        if (!IsContentOpen || IsContentPinned || Assets.IsBusyInDrawer)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(Assets.SearchText))
+        {
+            Assets.SearchText = string.Empty;
+        }
+        else
+        {
+            IsContentOpen = false;
+        }
+
+        return true;
+    }
+
+    public void DismissTemporaryContent()
+    {
+        if (IsContentOpen && !IsContentPinned && !Assets.IsBusyInDrawer)
+        {
+            IsContentOpen = false;
+        }
+    }
 
     partial void OnSideTabChanged(int value) => WatchHistory();
 

@@ -235,16 +235,18 @@
           <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
         </StackPanel>
       </Border>
-      <!-- The scene's two modes: Composition, as the game draws it, and Greybox, where shapes are made; Tab switches. -->
+      <!-- Ctrl+Tab switches editing modes independently of shading. -->
       <Border Classes="viewportBar" IsVisible="{Binding !IsCreating}">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsComposition, Mode=OneWay}" Command="{Binding ChooseCompositionCommand}" ToolTip.Tip="Composition: the scene as the game draws it (Ctrl+Tab)">
+          <ToggleButton x:Name="CompositionButton" Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}"
+                        IsChecked="{Binding IsComposition, Mode=OneWay}" Command="{Binding ChooseCompositionCommand}" ToolTip.Tip="Composition: the scene as the game draws it (Ctrl+Tab)">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
               <TextBlock Text="Composition" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
-          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsGreybox, Mode=OneWay}" Command="{Binding ChooseGreyboxCommand}" ToolTip.Tip="Greybox: make and shape (Ctrl+Tab)">
+          <ToggleButton Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}"
+                        IsChecked="{Binding IsGreybox, Mode=OneWay}" Command="{Binding ChooseGreyboxCommand}" ToolTip.Tip="Greybox: make and shape (Ctrl+Tab)">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{x:Static shell:LucideIcons.Cube}" />
               <TextBlock Text="Greybox" VerticalAlignment="Center" />
@@ -348,11 +350,10 @@
             </ToggleButton>
           </StackPanel>
           <Border Classes="vsep" />
-          <Button Classes="viewportIcon text" ToolTip.Tip="What the viewport draws over the scene.">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{x:Static shell:LucideIcons.Visible}" />
-              <TextBlock Text="Show" VerticalAlignment="Center" />
-              <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+          <Button Classes="viewportIcon" AutomationProperties.Name="Show" ToolTip.Tip="Show overlays: grid, bones, depth fade and canvas.">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <PathIcon Data="{x:Static shell:LucideIcons.Eye}" />
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" />
             </StackPanel>
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
@@ -373,17 +374,20 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPerspective}" ToolTip.Tip="Perspective or orthographic view">
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPerspective}" AutomationProperties.Name="Perspective" ToolTip.Tip="Perspective or orthographic view">
             <PathIcon Data="{x:Static shell:LucideIcons.Perspective}" />
           </ToggleButton>
           <Border Classes="vsep" />
-          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsGameView}"
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsGameView}" AutomationProperties.Name="Game View"
                         ToolTip.Tip="Game View (Numpad 0): hides the grid, sky, icons, selection and gizmo to show the world as the game will.">
             <PathIcon Data="{x:Static shell:LucideIcons.GameView}" />
           </ToggleButton>
           <!-- How the scene is drawn, kept per mode: Game at first in Composition, Greybox in Greybox. -->
-          <Button Classes="viewportIcon" MinWidth="14" Padding="1,0" ToolTip.Tip="Shading">
-            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+          <Button Classes="viewportIcon" AutomationProperties.Name="Shading" ToolTip.Tip="Shading: Game or Greybox">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.Shading}" />
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" />
+            </StackPanel>
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="Game" Command="{Binding ChooseShadingCommand}" CommandParameter="Game" ToggleType="Radio"

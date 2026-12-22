@@ -14,6 +14,71 @@ public sealed class UnsavedContentUndoTests : IDisposable
 
     public void Dispose() => _builder.Dispose();
 
+    [Theory]
+    [InlineData("write")]
+    [InlineData("move")]
+    [InlineData("delete")]
+    public void FailedOperationKeepsEditsAndUndo(string operation)
+    {
+        IContentManager disk = Substitute.For<IContentManager>();
+        string path = "Brick.slmat";
+        string fullPath = Path.Combine(_builder.Folder, path);
+        disk.GetFullPath(path).Returns(fullPath);
+        disk.GetFullPath("New.slmat").Returns(Path.Combine(_builder.Folder, "New.slmat"));
+        disk.WhenForAnyArgs(Execute).Do(Fail);
+        UnsavedContent content = new UnsavedContent(disk);
+        byte[] edited = Encoding.UTF8.GetBytes(First);
+        content.Edit(path, edited);
+        UndoHistory history = content.GetHistory(path);
+        Action change = Apply;
+
+        change.Should().Throw<IOException>();
+
+        content.Read(path).Should().Equal(edited);
+        history.Undo().Should().BeTrue();
+        content.HasUnsaved.Should().BeFalse();
+
+        void Apply()
+        {
+            Execute(content);
+        }
+
+        void Execute(IContentManager manager)
+        {
+            if (operation == "write")
+            {
+                manager.Write(path, Array.Empty<byte>());
+            }
+            else if (operation == "move")
+            {
+                manager.Move(path, "New.slmat");
+            }
+            else
+            {
+                manager.Delete(path);
+            }
+        }
+
+        void Fail(NSubstitute.Core.CallInfo call)
+        {
+            throw new IOException("Blocked.");
+        }
+    }
+
+    [Fact]
+    public void FolderDeleteHonoursPathCaseAndDirectoryBoundaries()
+    {
+        UnsavedContent edits = _builder.Build();
+        byte[] changed = Encoding.UTF8.GetBytes(First);
+        edits.Edit("art/Brick.slmat", changed);
+        edits.Edit("Artwork/Brick.slmat", changed);
+
+        edits.Delete("Art");
+
+        edits.IsUnsaved("art/Brick.slmat").Should().Be(!OperatingSystem.IsWindows());
+        edits.IsUnsaved("Artwork/Brick.slmat").Should().BeTrue();
+    }
+
     [Fact]
     public void UndoesAnEditBackToTheFileOnDiskAndRedoesIt()
     {

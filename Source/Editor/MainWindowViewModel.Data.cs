@@ -10,6 +10,7 @@ using Straylight.Editor.Assets.Data;
 using Straylight.Editor.Assets.Textures;
 using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Documents;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Editor;
@@ -34,8 +35,17 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Whether the keyboard is in the context panel, which makes the top bar's undo and redo work on the Data tab's file.</summary>
-    [ObservableProperty]
-    public partial bool SidePanelFocused { get; set; }
+    public bool SidePanelFocused
+    {
+        get { return Focus == EditorFocus.SidePanel; }
+        set
+        {
+            if (value || SidePanelFocused)
+            {
+                Focus = value ? EditorFocus.SidePanel : EditorFocus.Document;
+            }
+        }
+    }
 
     /// <summary>What the Data tab edits: the form of the definition last opened in the content browser, until it is closed.</summary>
     [ObservableProperty]
@@ -91,13 +101,8 @@ public sealed partial class MainWindowViewModel
         WatchHistory();
     }
 
-    partial void OnSidePanelFocusedChanged(bool value)
-    {
-        WatchHistory();
-    }
-
     /// <summary>Edits a sound or a mix in the Data tab, as the old editor's data types did, its edits held unsaved like a material's.</summary>
-    private void OpenTypedData(string path)
+    private void OpenTypedData(string path, bool restoring)
     {
         TypedDocument? document;
         try
@@ -118,11 +123,7 @@ public sealed partial class MainWindowViewModel
         ContentFileFinder files = new ContentFileFinder(_content);
         string title = Path.GetFileNameWithoutExtension(path);
         DataObjectViewModel form = new DataObjectViewModel(title, document.Asset, document.TypeInfo, document.Hold, files.Find);
-        _dataPath = path;
-        DataContent = form;
-        NotifyData();
-        ShowContext(DataTab);
-        WatchHistory();
+        ShowData(path, form, restoring);
     }
 
     /// <summary>Shows the Data tab's file again after an undo or redo changed it.</summary>
@@ -130,22 +131,25 @@ public sealed partial class MainWindowViewModel
     {
         if (_dataPath is not null && IsPath(_dataPath, fullPath))
         {
-            OpenData(_dataPath);
+            OpenData(_dataPath, true);
         }
     }
 
     /// <summary>Edits the definition in the Data tab, its edits held unsaved like a material's; a file that can't be read is reported.</summary>
-    private void OpenData(string path)
+    private void OpenData(string path, bool restoring = false)
     {
         if (TypedDocument.FindType(path) is not null)
         {
-            OpenTypedData(path);
+            OpenTypedData(path, restoring);
             return;
         }
 
         EditorScene scene = Viewport.Scene;
         DefinitionLibrary definitions = scene.Game.Definitions;
-        WriteSchemas(definitions);
+        if (!restoring)
+        {
+            WriteSchemas(definitions);
+        }
         DataDocument document;
         try
         {
@@ -161,10 +165,19 @@ public sealed partial class MainWindowViewModel
         ContentFileFinder files = new ContentFileFinder(_content);
         string title = Path.GetFileNameWithoutExtension(path);
         DataObjectViewModel form = new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find);
+        ShowData(path, form, restoring);
+    }
+
+    private void ShowData(string path, DataObjectViewModel form, bool restoring)
+    {
         _dataPath = path;
         DataContent = form;
         NotifyData();
-        ShowContext(DataTab);
+        if (!restoring)
+        {
+            ShowContext(DataTab);
+        }
+
         WatchHistory();
     }
 

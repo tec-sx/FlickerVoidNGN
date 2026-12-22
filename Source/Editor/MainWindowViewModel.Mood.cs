@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Moods;
 using Straylight.Editor.Core.Viewports;
+using Straylight.Editor.Documents;
 
 namespace Straylight.Editor;
 
@@ -30,8 +31,17 @@ public sealed partial class MainWindowViewModel
     private JsonObject _defaultMood = new JsonObject();
 
     /// <summary>Whether the keyboard is in the outliner, which makes the top bar's undo and redo work on the View tab's mood.</summary>
-    [ObservableProperty]
-    public partial bool OutlinerFocused { get; set; }
+    public bool OutlinerFocused
+    {
+        get { return Focus == EditorFocus.Outliner; }
+        set
+        {
+            if (value || OutlinerFocused)
+            {
+                Focus = value ? EditorFocus.Outliner : EditorFocus.Document;
+            }
+        }
+    }
 
     /// <summary>The path of the mood file the viewport draws with, marked with an asterisk when it has unsaved edits.</summary>
     public string MoodHeading
@@ -52,9 +62,34 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    partial void OnOutlinerFocusedChanged(bool value)
+    public string MoodSource
     {
-        WatchHistory();
+        get { return _mood?.Path ?? "Default mood"; }
+    }
+
+    public string MoodStatus
+    {
+        get
+        {
+            if (_mood is null)
+            {
+                return "Not saved";
+            }
+
+            return _content.IsUnsaved(_mood.Path) ? "Unsaved" : "Saved";
+        }
+    }
+
+    private void NotifyMood()
+    {
+        OnPropertyChanged(nameof(MoodHeading));
+        OnPropertyChanged(nameof(MoodSource));
+        OnPropertyChanged(nameof(MoodStatus));
+    }
+
+    partial void OnViewSettingsChanged(ViewSettingsViewModel value)
+    {
+        value.ShowPreviewStatus(Viewport.ShowCanvas);
     }
 
     /// <summary>Opens a mood file from the content drawer in the View tab.</summary>
@@ -68,7 +103,7 @@ public sealed partial class MainWindowViewModel
     /// Draws the viewport with the mood file, as the editor holds it (unsaved edits included), and edits it in the View tab; a file that
     /// can't be read leaves the view as it is.
     /// </summary>
-    private void OpenMood(string path)
+    private void OpenMood(string path, bool restoring = false)
     {
         MoodDocument document;
         try
@@ -85,10 +120,15 @@ public sealed partial class MainWindowViewModel
         ContentFileFinder files = new ContentFileFinder(_content);
         ViewSettingsViewModel settings = new ViewSettingsViewModel(document.Mood, false, files.Find);
         settings.Edited += document.Hold;
-        ShowEnvironmentFile(path);
+        if (!restoring)
+        {
+            ShowEnvironmentFile(path);
+        }
+
         Viewport.Scene.View.MoodPath = path;
+        settings.RestoreBrowsing(ViewSettings);
         ViewSettings = settings;
-        OnPropertyChanged(nameof(MoodHeading));
+        NotifyMood();
         Viewport.Status = "Lighting the viewport with " + path + ".";
         WatchHistory();
     }
@@ -99,8 +139,10 @@ public sealed partial class MainWindowViewModel
         _mood = null;
         _defaultMood = new JsonObject();
         Viewport.Scene.View.MoodPath = null;
-        ViewSettings = MakeDefaultMoodSettings();
-        OnPropertyChanged(nameof(MoodHeading));
+        ViewSettingsViewModel settings = MakeDefaultMoodSettings();
+        settings.RestoreBrowsing(ViewSettings);
+        ViewSettings = settings;
+        NotifyMood();
         WatchHistory();
     }
 
@@ -184,16 +226,7 @@ public sealed partial class MainWindowViewModel
 
         if (IsPath(_mood.Path, fullPath))
         {
-            OpenMood(_mood.Path);
-        }
-    }
-
-    /// <summary>Shows the open mood again after an undo or redo changed its file.</summary>
-    private void ReopenRestoredMood(string fullPath)
-    {
-        if (_mood is not null && IsPath(_mood.Path, fullPath))
-        {
-            OpenMood(_mood.Path);
+            OpenMood(_mood.Path, true);
         }
     }
 }

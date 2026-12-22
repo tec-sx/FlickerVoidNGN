@@ -54,7 +54,6 @@ public partial class SetupGraphCanvas : UserControl
         Surface.PointerWheelChanged += HandleWheel;
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         Surface.SizeChanged += HandleSurfaceSized;
-        UndoShortcuts.Attach(this, () => History);
     }
 
     private enum GraphTool

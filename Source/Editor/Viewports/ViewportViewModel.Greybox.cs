@@ -77,20 +77,47 @@ public sealed partial class ViewportViewModel
         get { return !_greybox; }
     }
 
-    /// <summary>The mode bar's Composition button: a click on it while it is lit leaves it lit.</summary>
+    /// <summary>An explicit switch to Composition leaves the in-place editor, unlike hiding it under a creator.</summary>
     [RelayCommand]
     public void ChooseComposition()
     {
-        IsGreybox = false;
+        if (IsGreybox && CanChangeMode() && TryLeaveEntered(ChooseComposition))
+        {
+            IsGreybox = false;
+            return;
+        }
+
+        // Restore the one-way toggle buttons when the mode did not change.
         OnPropertyChanged(nameof(IsGreybox));
         OnPropertyChanged(nameof(IsComposition));
+    }
+
+    private bool CanChangeMode()
+    {
+        if (IsDrawingBuilding || Architect?.IsDrawingWall == true || Architect?.IsDragging == true)
+        {
+            Warn("Finish or cancel the building edit before changing modes.");
+            return false;
+        }
+
+        if (IsTransforming || SceneMode.IsDragging || MeshTools.IsConfirming || Mesh?.IsTransforming == true || Mesh?.IsBoxing == true)
+        {
+            Warn("Finish or cancel the current edit before changing modes.");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>The mode bar's Greybox button.</summary>
     [RelayCommand]
     public void ChooseGreybox()
     {
-        IsGreybox = true;
+        if (!IsGreybox && CanChangeMode())
+        {
+            IsGreybox = true;
+        }
+
         OnPropertyChanged(nameof(IsGreybox));
         OnPropertyChanged(nameof(IsComposition));
     }

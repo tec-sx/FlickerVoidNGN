@@ -11,6 +11,26 @@ public abstract class FieldViewModel(IEditableValue property) : ObservableObject
 
     public bool IsReadOnly => !Property.CanWrite;
 
+    public string? Unit { get; set; }
+
+    public bool HasLink { get; protected set; }
+
+    public string? LinkName { get; protected set; }
+
+    private bool _linked;
+
+    public bool IsLinked
+    {
+        get { return _linked; }
+        set
+        {
+            if (HasLink)
+            {
+                SetProperty(ref _linked, value);
+            }
+        }
+    }
+
     /// <summary>Whether the field holds fields of its own, shown under its label rather than beside it.</summary>
     public virtual bool IsNested => false;
 
@@ -36,6 +56,11 @@ public abstract class FieldViewModel(IEditableValue property) : ObservableObject
     /// <summary>The float as written, 1.6 rather than the 1.600000023841858 a plain conversion to double shows.</summary>
     protected static double ToShown(float value)
     {
+        if (!float.IsFinite(value) || MathF.Abs(value) >= (float)decimal.MaxValue)
+        {
+            return value;
+        }
+
         decimal rounded = (decimal)value;
         return (double)rounded;
     }

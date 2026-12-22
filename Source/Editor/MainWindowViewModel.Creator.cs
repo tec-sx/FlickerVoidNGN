@@ -2,6 +2,8 @@ using Avalonia.Media;
 
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Assets;
+
 namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
@@ -51,7 +53,7 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>The name of the editor on top, ending the bottom bar's path: the creation's file, or the building or shape entered.</summary>
+    /// <summary>The current editor's label: the creation's file, or the building or shape entered.</summary>
     public string EditorBarName
     {
         get
@@ -65,13 +67,7 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>The creation's file name, as the breadcrumb ends.</summary>
-    public string CreatorFileName
-    {
-        get { return Path.GetFileName(Viewport.CreatorFile ?? ""); }
-    }
-
-    /// <summary>Whether the creation's files have unsaved edits, as the breadcrumb's dot shows.</summary>
+    /// <summary>Whether the creation's files have unsaved edits, marked with an asterisk in the editor bar.</summary>
     public bool IsCreatorUnsaved
     {
         get
@@ -105,7 +101,6 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(CreatorHeading));
         OnPropertyChanged(nameof(EditorBarIcon));
         OnPropertyChanged(nameof(EditorBarName));
-        OnPropertyChanged(nameof(CreatorFileName));
         OnPropertyChanged(nameof(IsCreatorUnsaved));
         OnPropertyChanged(nameof(CreatorIcon));
     }
@@ -113,6 +108,6 @@ public sealed partial class MainWindowViewModel
     private bool IsPath(string path, string fullPath)
     {
         string full = _content.GetFullPath(path);
-        return string.Equals(full, fullPath, StringComparison.OrdinalIgnoreCase);
+        return ContentManager.PathComparer.Equals(full, fullPath);
     }
 }

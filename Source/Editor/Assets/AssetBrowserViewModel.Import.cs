@@ -14,7 +14,7 @@ public sealed partial class AssetBrowserViewModel
 {
     /// <summary>The import popup while models are imported or reimported; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReimport))]
+    [NotifyPropertyChangedFor(nameof(CanReimport), nameof(IsBusyInDrawer))]
     public partial ModelImportViewModel? ModelImport { get; private set; }
 
     /// <summary>Raised with the kind of file to import, for the view to let the person pick files of that kind.</summary>
@@ -94,7 +94,7 @@ public sealed partial class AssetBrowserViewModel
             return;
         }
 
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == imported);
     }
 
@@ -223,6 +223,7 @@ public sealed partial class AssetBrowserViewModel
         popup.PropertyChanged += HandleModelImportChanged;
         popup.ShowBuild(Build.Status);
         ModelImport = popup;
+        ReloadFiles(folder);
         SelectFolder(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == models[0]);
     }

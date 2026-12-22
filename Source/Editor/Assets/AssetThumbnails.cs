@@ -1,47 +1,331 @@
-using Avalonia.Data.Converters;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 
 namespace Straylight.Editor.Assets;
 
-/// <summary>
-/// The images the asset browser's tiles show: decoded small once per file and kept while the file is unchanged, so scrolling a
-/// folder of textures reads each file once.
-/// </summary>
-public static class AssetThumbnails
+/// <summary>Shares a preview while tiles show it and retains only the most recently released bitmaps.</summary>
+public sealed class AssetThumbnails
 {
-    /// <summary>How wide a thumbnail is decoded, in pixels: the tile's 64 at twice the scale.</summary>
-    private const int DecodeWidth = 128;
+    public const int WorkerLimit = 2;
+    public static AssetThumbnails Shared { get; } = new AssetThumbnails(128);
 
-    private static readonly Dictionary<string, (DateTime Written, Bitmap? Image)> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Request> _active = new Dictionary<string, Request>(StringComparer.Ordinal);
+    private readonly List<Request> _idle = new List<Request>();
+    private DispatcherTimer? _timer;
+    private bool _scheduled;
 
-    /// <summary>A tile's thumbnail from its file's full path, or null when there is none or it can't be read.</summary>
-    public static FuncValueConverter<string?, Bitmap?> Image { get; } = new(Load);
-
-    private static Bitmap? Load(string? path)
+    internal AssetThumbnails(int capacity)
     {
-        if (path is null || !File.Exists(path))
+        Capacity = capacity;
+    }
+
+    public int Capacity { get; }
+
+    public int CachedCount
+    {
+        get { return _idle.Count; }
+    }
+
+    public long CachedBytes
+    {
+        get { return (long)_idle.Count * ThumbnailSource.Width * ThumbnailSource.Height * sizeof(uint); }
+    }
+
+    public int ActiveCount
+    {
+        get { return _active.Count; }
+    }
+
+    public int RunningCount { get; private set; }
+    public long DecodeCount { get; private set; }
+
+    public static bool Supports(string fileName)
+    {
+        ReadOnlySpan<char> name = fileName;
+        ReadOnlySpan<char> extension = Path.GetExtension(name);
+        return extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".slenv", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".slmat", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal void Attach(string path, AssetThumbnailViewModel tile)
+    {
+        if (!_active.TryGetValue(path, out Request? request))
         {
-            return null;
+            request = Take(path);
+            _active.Add(path, request);
+            request.Pending = true;
+            if (_timer == null)
+            {
+                _timer = new DispatcherTimer();
+                _timer.Interval = TimeSpan.FromSeconds(1);
+                _timer.Tick += HandleTick;
+            }
+
+            _timer.Start();
+            Schedule();
         }
 
-        DateTime written = File.GetLastWriteTimeUtc(path);
-        if (s_cache.TryGetValue(path, out (DateTime Written, Bitmap? Image) cached) && cached.Written == written)
+        request.Tiles.Add(tile);
+        if (request.Ready)
         {
-            return cached.Image;
+            tile.Show(request.Image);
+        }
+    }
+
+    internal void Detach(string path, AssetThumbnailViewModel tile)
+    {
+        Request request = _active[path];
+        request.Tiles.Remove(tile);
+        if (request.Tiles.Count != 0)
+        {
+            return;
         }
 
-        Bitmap? image = null;
-        try
+        _active.Remove(path);
+        if (_active.Count == 0)
         {
-            using FileStream stream = File.OpenRead(path);
-            image = Bitmap.DecodeToWidth(stream, DecodeWidth);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        {
-            image = null;
+            _timer!.Stop();
         }
 
-        s_cache[path] = (written, image);
-        return image;
+        if (request.Running)
+        {
+            request.Stop.Cancel();
+            return;
+        }
+
+        if (request.Image != null)
+        {
+            request.Ready = false;
+            _idle.Add(request);
+            if (_idle.Count > Capacity)
+            {
+                _idle[0].Dispose();
+                _idle.RemoveAt(0);
+            }
+        }
+        else
+        {
+            request.Dispose();
+        }
+    }
+
+    private Request Take(string path)
+    {
+        for (int index = _idle.Count - 1; index >= 0; index--)
+        {
+            Request request = _idle[index];
+            if (request.Path == path)
+            {
+                _idle.RemoveAt(index);
+                return request;
+            }
+        }
+
+        return new Request(this, path);
+    }
+
+    internal void Clear()
+    {
+        foreach (Request request in _idle)
+        {
+            request.Dispose();
+        }
+
+        _idle.Clear();
+    }
+
+    private void HandleTick(object? sender, EventArgs args)
+    {
+        Refresh();
+    }
+
+    internal void Refresh()
+    {
+        foreach (Request request in _active.Values)
+        {
+            if (!request.Running)
+            {
+                request.Pending = true;
+            }
+        }
+
+        Schedule();
+    }
+
+    private void Schedule()
+    {
+        if (!_scheduled && RunningCount < WorkerLimit)
+        {
+            _scheduled = true;
+            Dispatcher.UIThread.Post(Pump, DispatcherPriority.Background);
+        }
+    }
+
+    // Pull from live tiles after layout, never queue work for a folder or keep a backlog of recycled tiles.
+    private void Pump()
+    {
+        _scheduled = false;
+        while (RunningCount < WorkerLimit)
+        {
+            Request? next = null;
+            foreach (Request request in _active.Values)
+            {
+                if (!request.Pending)
+                {
+                    continue;
+                }
+
+                if (next == null || request.Priority > next.Priority)
+                {
+                    next = request;
+                }
+
+                if (next.Priority == 3)
+                {
+                    break;
+                }
+            }
+
+            if (next == null)
+            {
+                return;
+            }
+
+            next.Pending = false;
+            next.Running = true;
+            RunningCount++;
+            Task.Run(next.Read);
+        }
+    }
+
+    private void Complete(Request request)
+    {
+        RunningCount--;
+        request.Running = false;
+        if (request.Stop.IsCancellationRequested)
+        {
+            request.Dispose();
+        }
+        else if (request.Retry)
+        {
+            request.Source = null;
+            request.Pixels = null;
+            request.Pending = true;
+            request.Retry = false;
+        }
+        else if (!request.Ready || request.Changed)
+        {
+            Bitmap? old = request.Image;
+            if (request.Changed)
+            {
+                DecodeCount++;
+                request.Image = ThumbnailSource.CreateBitmap(request.Pixels);
+                request.Pixels = null;
+            }
+
+            request.Ready = true;
+            foreach (AssetThumbnailViewModel tile in request.Tiles)
+            {
+                tile.Show(request.Image);
+            }
+
+            if (request.Image != old)
+            {
+                old?.Dispose();
+            }
+        }
+
+        Schedule();
+    }
+
+    private sealed class Request : IDisposable
+    {
+        private readonly AssetThumbnails _owner;
+        internal readonly string Path;
+        internal readonly List<AssetThumbnailViewModel> Tiles = new List<AssetThumbnailViewModel>();
+        internal readonly CancellationTokenSource Stop = new CancellationTokenSource();
+        internal bool Pending;
+        internal bool Running;
+        internal bool Ready;
+        internal Bitmap? Image;
+        internal ThumbnailSource? Source;
+        internal bool Changed;
+        internal bool Retry;
+        internal uint[]? Pixels;
+
+        internal Request(AssetThumbnails owner, string path)
+        {
+            _owner = owner;
+            Path = path;
+        }
+
+        internal int Priority
+        {
+            get
+            {
+                int priority = Ready ? 0 : 2;
+                foreach (AssetThumbnailViewModel tile in Tiles)
+                {
+                    if (tile.InViewport)
+                    {
+                        return priority + 1;
+                    }
+                }
+
+                return priority;
+            }
+        }
+
+        internal void Read()
+        {
+            try
+            {
+                Stop.Token.ThrowIfCancellationRequested();
+                Changed = Source == null || !Source.IsCurrent();
+                if (Changed)
+                {
+                    Source = new ThumbnailSource(Path, Stop.Token);
+                    Pixels = Source.Render();
+                    Retry = !Source.IsCurrent();
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A damaged source or a decoder refusing a file must not stop the rest of the drawer.
+                Pixels = null;
+                Changed = true;
+                if ((exception is IOException && exception is not FileNotFoundException) || exception is UnauthorizedAccessException)
+                {
+                    Source = null;
+                }
+            }
+            finally
+            {
+                Dispatcher.UIThread.Post(Finish, DispatcherPriority.Background);
+            }
+        }
+
+        private void Finish()
+        {
+            _owner.Complete(this);
+        }
+
+        public void Dispose()
+        {
+            Stop.Dispose();
+            Image?.Dispose();
+        }
     }
 }

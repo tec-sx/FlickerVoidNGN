@@ -74,6 +74,8 @@ public sealed class CurveView : Control
         ToolTip.SetTip(this, "Drag keys (Alt: no snapping), double-click to add one, Delete to remove, F to fit, right-click for modes.");
     }
 
+    public bool ShowsMarkers { get; set; }
+
     public CurveEditorViewModel? Editor
     {
         get => GetValue(EditorProperty);
@@ -102,7 +104,7 @@ public sealed class CurveView : Control
         {
             CurveTrack track = editor.Tracks[i];
             bool active = ReferenceEquals(track, editor.Active);
-            DrawLine(context, editor, track, GetTrackColor(i), active);
+            DrawLine(context, editor, track, i, active);
         }
 
         if (editor.Active is { } shown)
@@ -317,7 +319,7 @@ public sealed class CurveView : Control
         }
     }
 
-    private void DrawLine(DrawingContext context, CurveEditorViewModel editor, CurveTrack track, Color color, bool active)
+    private void DrawLine(DrawingContext context, CurveEditorViewModel editor, CurveTrack track, int index, bool active)
     {
         int samples = (int)Math.Max(Bounds.Width / 2, 2);
         IReadOnlyList<CurvePoint> line = editor.GetLine(track, samples);
@@ -333,9 +335,51 @@ public sealed class CurveView : Control
             figure.EndFigure(false);
         }
 
+        Color color = GetTrackColor(index);
         double opacity = active ? 1 : 0.45;
+        if (ShowsMarkers && !active)
+        {
+            opacity = 0.8;
+        }
         Pen pen = new(new SolidColorBrush(color, opacity), active ? 2 : 1);
         context.DrawGeometry(null, pen, geometry);
+        if (ShowsMarkers && Bounds.Height >= 16)
+        {
+            int number = index + 1;
+            int at = (line.Count - 1) * number / (editor.Tracks.Count + 1);
+            int limit = Math.Max(at, line.Count - 1 - at);
+            for (int offset = 0; offset <= limit; offset++)
+            {
+                if (at + offset < line.Count && DrawMarker(context, line[at + offset], number, color))
+                {
+                    break;
+                }
+
+                if (offset > 0 && at >= offset && DrawMarker(context, line[at - offset], number, color))
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    private bool DrawMarker(DrawingContext context, CurvePoint point, int number, Color color)
+    {
+        if (point.X < 9 || point.X > Bounds.Width - 9 || point.Y < 0 || point.Y > Bounds.Height)
+        {
+            return false;
+        }
+
+        double y = Math.Clamp(point.Y, 8, Bounds.Height - 8);
+        Point center = new Point(point.X, y);
+        IBrush fill = TimelineDrawing.Brush(color);
+        context.DrawEllipse(fill, null, center, 8, 8);
+        string label = number.ToString(CultureInfo.InvariantCulture);
+        Color ink = ThemeColors.Find(this, "EditorAccentInkBrush");
+        FormattedText text = TimelineDrawing.Text(label, 10.5, ink);
+        Point origin = new Point(point.X - text.Width / 2, y - text.Height / 2);
+        context.DrawText(text, origin);
+        return true;
     }
 
     private static void DrawKeys(DrawingContext context, CurveEditorViewModel editor, CurveTrack track)

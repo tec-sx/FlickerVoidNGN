@@ -2,7 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
+
+using Straylight.Editor.Core.Inspector;
 
 namespace Straylight.Editor.Controls;
 
@@ -12,7 +16,7 @@ namespace Straylight.Editor.Controls;
 /// less than <see cref="ValueWidth"/>, and reads whole in its tooltip. A value that holds rows of its own goes under its label,
 /// indented.
 /// </summary>
-[PseudoClasses(NestedClass)]
+[PseudoClasses(NestedClass, StackedClass)]
 [TemplatePart(LabelPart, typeof(TextBlock))]
 public class PanelRow : ContentControl
 {
@@ -31,7 +35,13 @@ public class PanelRow : ContentControl
 
     public static readonly StyledProperty<bool> IsChangedProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(IsChanged));
 
+    public static readonly StyledProperty<bool> HasLinkProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(HasLink));
+    public static readonly StyledProperty<string?> LinkNameProperty = AvaloniaProperty.Register<PanelRow, string?>(nameof(LinkName));
+    public static readonly StyledProperty<bool> IsLinkedProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(IsLinked),
+        defaultBindingMode: BindingMode.TwoWay);
+
     private const string NestedClass = ":nested";
+    private const string StackedClass = ":stacked";
 
     private const string ChangedClass = ":changed";
 
@@ -41,6 +51,25 @@ public class PanelRow : ContentControl
 
     private TextBlock? _label;
     private ColumnDefinition? _labelColumn;
+    private bool _stacked;
+
+    public bool HasLink
+    {
+        get { return GetValue(HasLinkProperty); }
+        set { SetValue(HasLinkProperty, value); }
+    }
+
+    public string? LinkName
+    {
+        get { return GetValue(LinkNameProperty); }
+        set { SetValue(LinkNameProperty, value); }
+    }
+
+    public bool IsLinked
+    {
+        get { return GetValue(IsLinkedProperty); }
+        set { SetValue(IsLinkedProperty, value); }
+    }
 
     public string? Label
     {
@@ -75,6 +104,7 @@ public class PanelRow : ContentControl
         if (change.Property == IsNestedProperty)
         {
             PseudoClasses.Set(NestedClass, IsNested);
+            PseudoClasses.Set(StackedClass, !IsNested && _stacked);
         }
 
         if (change.Property == IsChangedProperty)
@@ -104,7 +134,35 @@ public class PanelRow : ContentControl
             }
         }
 
-        return base.MeasureOverride(availableSize);
+        Size measured = base.MeasureOverride(availableSize);
+        if (!IsNested)
+        {
+            double needed = 0;
+            if (Content is NumberStrip || Content is VectorFieldViewModel || Content is RotationFieldViewModel ||
+                Content is ColorFieldViewModel || Content is Timelines.ButtonGroup)
+            {
+                NumberStrip? strip = this.FindDescendantOfType<NumberStrip>();
+                if (strip is not null && strip.IsEffectivelyVisible)
+                {
+                    needed = strip.InlineWidth;
+                    if (Content is Timelines.ButtonGroup)
+                    {
+                        needed += 6;
+                    }
+                }
+            }
+
+            double column = Math.Max(LabelColumn, _labelColumn?.ActualWidth ?? 0);
+            bool stack = needed > 0 && availableSize.Width < needed + column;
+            if (stack != _stacked)
+            {
+                _stacked = stack;
+                PseudoClasses.Set(StackedClass, stack);
+                measured = base.MeasureOverride(availableSize);
+            }
+        }
+
+        return measured;
     }
 
     protected override Size ArrangeOverride(Size finalSize)

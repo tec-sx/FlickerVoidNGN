@@ -26,6 +26,8 @@ public sealed class EditorLayout
 
     private readonly string _file;
     private readonly EditorLayoutFile _layout;
+    private bool _resizing;
+    private bool _pending;
 
     public EditorLayout(string file)
     {
@@ -182,12 +184,33 @@ public sealed class EditorLayout
         return Path.Combine(data, "FlickerVoid", "Editor", "Layout.json");
     }
 
+    public void BeginResize()
+    {
+        _resizing = true;
+    }
+
+    public void EndResize()
+    {
+        _resizing = false;
+        if (_pending)
+        {
+            Save();
+        }
+    }
+
     private void Save()
     {
+        if (_resizing)
+        {
+            _pending = true;
+            return;
+        }
+
         string json = JsonSerializer.Serialize(_layout, EditorJsonContext.Default.EditorLayoutFile);
         string folder = Path.GetDirectoryName(_file)!;
         Directory.CreateDirectory(folder);
         File.WriteAllText(_file, json);
+        _pending = false;
     }
 
     private static EditorLayoutFile Read(string file)

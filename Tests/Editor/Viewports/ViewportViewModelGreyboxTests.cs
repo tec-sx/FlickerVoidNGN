@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+
+using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
@@ -350,6 +354,125 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     }
 
     [Fact]
+    public void TabKeepsTheBuildingAndEscapeTakesOneStepWithoutLeavingTheArchitect()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+        viewport.Selection.Select(hall);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.IsArchitect.Should().BeFalse();
+        viewport.Selection.Selected.Should().BeSameAs(hall);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        ArchitectMode architect = viewport.Architect!;
+        architect.Tool = ArchitectToolType.Wall;
+        ClickGround(viewport, 2, 2);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.Architect.Should().BeSameAs(architect);
+        architect.IsDrawingWall.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        architect.IsDrawingWall.Should().BeFalse();
+        architect.Tool.Should().Be(ArchitectToolType.Wall);
+        architect.PickAllWalls(false);
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        architect.Tool.Should().Be(ArchitectToolType.Select);
+        architect.PickedWallIds.Should().HaveCount(4);
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        architect.PickedWallIds.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.IsArchitect.Should().BeTrue();
+        viewport.Selection.Selected.Should().BeSameAs(hall);
+
+        string saved = _builder.ReadSavedScene();
+        architect.PickWall(5, false);
+        viewport.ArchitectTools.WallThickness = 0.4;
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.Mode.Should().BeSameAs(viewport.SceneMode);
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.Selection.Selected.Should().BeSameAs(hall);
+        viewport.Scene.IsUnsaved.Should().BeTrue();
+        _builder.ReadSavedScene().Should().Be(saved);
+        viewport.Scene.History.Undo().Should().BeTrue();
+        viewport.Scene.History.Redo().Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        viewport.Selection.Entities.Should().BeEmpty();
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.IsComposition.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CompositionLeavesTheArchitectWithTheAppliedWallEditStillInSceneHistory()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        EditorScene scene = viewport.Scene;
+        Entity hall = scene.Find("Hall")!;
+        string saved = _builder.ReadSavedScene();
+        string before = hall.Entry["building"]!.ToJsonString();
+        viewport.ShowGrid = false;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        viewport.Architect!.PickWall(5, false);
+        viewport.ArchitectTools.WallThickness = 0.4;
+        string edited = hall.Entry["building"]!.ToJsonString();
+        edited.Should().NotBe(before);
+        viewport.UpdateArchitect(640, 480, 1);
+        viewport.ArchitectLabels.Count.Should().BeGreaterThan(0);
+        viewport.ChooseShading("Game");
+        viewport.IsArchitect.Should().BeTrue();
+
+        viewport.ChooseCompositionCommand.Execute(null);
+
+        viewport.Mode.Should().BeSameAs(viewport.SceneMode);
+        viewport.SceneMode.IsGreybox.Should().BeFalse();
+        viewport.IsComposition.Should().BeTrue();
+        viewport.ShowsEditorBar.Should().BeFalse();
+        viewport.ShowsArchitectLabels.Should().BeFalse();
+        viewport.ArchitectLabels.Count.Should().Be(0);
+        viewport.ArchitectTools.HasToolOptions.Should().BeFalse();
+        viewport.ToolRail.Groups.Count.Should().Be(1);
+        viewport.ShowGrid.Should().BeFalse();
+        viewport.Gizmo.MoveSnap.IsOn.Should().BeFalse();
+        viewport.Selection.Selected.Should().BeSameAs(hall);
+        scene.IsUnsaved.Should().BeTrue();
+        _builder.ReadSavedScene().Should().Be(saved);
+        hall.Entry["building"]!.ToJsonString().Should().Be(edited);
+        scene.History.Undo().Should().BeTrue();
+        hall.Entry["building"]!.ToJsonString().Should().Be(before);
+        scene.History.Redo().Should().BeTrue();
+        hall.Entry["building"]!.ToJsonString().Should().Be(edited);
+    }
+
+    [Fact]
+    public void CompositionWaitsForTheDrawingAndUnfinishedWallThenHonoursTheReboundShortcut()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        viewport.ChooseGreybox();
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+        viewport.StartBuilding(Vector3.Zero).Should().BeTrue();
+        ClickGround(viewport, 1, 1);
+        viewport.ChooseComposition();
+        viewport.IsDrawingBuilding.Should().BeTrue();
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.ArchitectTools.CancelDraw();
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        viewport.Architect!.Tool = ArchitectToolType.Wall;
+        ClickGround(viewport, 2, 2);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.Architect.IsDrawingWall.Should().BeTrue();
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        KeyBindings bindings = viewport.Tools.Bindings;
+        KeyBinding change = bindings.Get(ViewportBindings.SwitchMode)!;
+        bindings.Set(change, new KeyChord(ViewportKey.V, ChordModifiers.Ctrl));
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.IsArchitect.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.IsComposition.Should().BeTrue();
+        viewport.Mode.Should().BeSameAs(viewport.SceneMode);
+    }
+
+    [Fact]
     public void ACharacterOpenedOverABuildingHidesItAndLeavingTheCharacterGoesBackToTheBuildingAsItWas()
     {
         ViewportViewModel viewport = _builder.Build(Hall);
@@ -362,14 +485,12 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         _builder.OpenCharacter(viewport);
         bool hidden = viewport.Architect is null;
         bool greybox = viewport.IsGreybox;
-        string path = JoinPath(viewport);
         string top = viewport.TopName;
         bool bar = viewport.ShowsEditorBar;
         viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
 
         hidden.Should().BeTrue("the character's editor stacks on top and hides the building's");
         greybox.Should().BeFalse();
-        path.Should().Be("Yard > Hall");
         top.Should().Be("Bird");
         bar.Should().BeTrue();
         viewport.Architect.Should().BeSameAs(building, "Escape pops only the character");
@@ -378,40 +499,72 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         Vector3 back = viewport.Camera.Pivot;
         back.X.Should().BeApproximately(pivot.X, 0.001f);
         back.Z.Should().BeApproximately(pivot.Z, 0.001f);
-        JoinPath(viewport).Should().Be("Yard");
         viewport.TopName.Should().Be("Hall");
     }
 
     [Fact]
-    public void AClickOnTheScenesNameInTheBarLeavesEveryEditorOverIt()
+    public void LeaveClosesOnlyTheCurrentEditorAndHidesTheBarBackInTheScene()
     {
         ViewportViewModel viewport = _builder.Build(Hall);
         Entity hall = viewport.Scene.Find("Hall")!;
         viewport.EnterArchitect(hall).Should().BeTrue();
         _builder.OpenCharacter(viewport);
 
-        viewport.LeaveTo(0);
+        viewport.LeaveTopCommand.Execute(null);
 
         viewport.IsCreating.Should().BeFalse();
+        viewport.Architect!.Building.Should().BeSameAs(hall);
+        viewport.ShowsEditorBar.Should().BeTrue();
+
+        viewport.LeaveTopCommand.Execute(null);
+
         viewport.Architect.Should().BeNull();
-        viewport.StackDepth.Should().Be(0);
         viewport.ShowsEditorBar.Should().BeFalse();
     }
 
-    private static string JoinPath(ViewportViewModel viewport)
+    [Fact]
+    public async Task TheEditorBarNamesOnlyTheOpenFileAndKeepsItsLeaveAction()
     {
-        string joined = string.Empty;
-        IReadOnlyList<EditorPathStep> path = viewport.EditorPath;
-        for (int index = 0; index < path.Count; index++)
+        await HeadlessEditor.Session.Dispatch(CheckEditorBar, CancellationToken.None);
+    }
+
+    private static void CheckEditorBar()
+    {
+        const string file = "Characters/Bird.slcharacter";
+        using MainWindowViewModelTestsBuilder builder = new MainWindowViewModelTestsBuilder();
+        MainWindowViewModel main = builder.WithFile(file, "{}").ViewModel;
+        MainWindow window = new MainWindow();
+        window.DataContext = main;
+        builder.OpenInBrowser(file, AssetTypes.Character);
+        window.Show();
+        try
         {
-            if (index > 0)
+            Border bar = window.GetControl<Border>("EditorBar");
+            bar.IsVisible.Should().BeTrue();
+            List<string> labels = new List<string>();
+            foreach (Avalonia.Visual visual in bar.GetVisualDescendants())
             {
-                joined = joined + " > ";
+                TextBlock? label = visual as TextBlock;
+                if (label != null && label.IsVisible && label.Text != null)
+                {
+                    labels.Add(label.Text);
+                }
             }
 
-            joined = joined + path[index].Name;
+            labels.Should().Contain(file).And.Contain("Esc").And.NotContain("Room").And.NotContain("›").And.NotContain("Duplicate and Edit");
+            main.Viewport.IsBesideGraph = true;
+            main.Viewport.GraphWidth = 720;
+            window.UpdateLayout();
+            Button leave = window.GetControl<Button>("LeaveEditor");
+            leave.Focus().Should().BeTrue();
+            leave.Bounds.Width.Should().BeGreaterThan(36);
+            bar.Bounds.Left.Should().BeGreaterThanOrEqualTo(720);
+            bar.Bounds.Right.Should().BeLessThanOrEqualTo(window.GetControl<ViewportControl>("Viewport").Bounds.Width);
+            main.Viewport.Status.Should().NotContain("back to the level");
         }
-
-        return joined;
+        finally
+        {
+            window.Close();
+        }
     }
 }

@@ -54,6 +54,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
         _files = new ContentFileFinder(content);
         _declared = _library.ReadSceneParameters();
         _content.Changed += HandleContentChanged;
+        _content.Removed += HandleRemoved;
         _content.UnsavedChanged += HandleUnsavedChanged;
         _content.Restored += HandleRestored;
         FindMaterials();
@@ -88,6 +89,28 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
 
     [ObservableProperty]
     public partial IReadOnlyList<MaterialParameterViewModel> Parameters { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MaterialSectionViewModel> Sections { get; private set; } = Array.Empty<MaterialSectionViewModel>();
+
+    public string MaterialKind
+    {
+        get { return _openParent is null ? "Material" : "Material instance"; }
+    }
+
+    public string MaterialName
+    {
+        get
+        {
+            if (SelectedMaterial is null)
+            {
+                return "Materials";
+            }
+
+            string name = Path.GetFileNameWithoutExtension(SelectedMaterial);
+            return IsUnsaved ? name + " *" : name;
+        }
+    }
 
     /// <summary>The parameters' fields.</summary>
     public IEnumerable<FieldViewModel> Fields => Parameters.Select(static parameter => parameter.Field);
@@ -181,6 +204,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
     public void Dispose()
     {
         _content.Changed -= HandleContentChanged;
+        _content.Removed -= HandleRemoved;
         _content.Restored -= HandleRestored;
         _content.UnsavedChanged -= HandleUnsavedChanged;
         if (_document is not null)
@@ -211,7 +235,15 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
     [RelayCommand(CanExecute = nameof(IsUnsaved))]
     private void Save()
     {
-        _content.Save(SelectedMaterial!);
+        try
+        {
+            _content.Save(SelectedMaterial!);
+            Status = "";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Status = "Can't save " + SelectedMaterial + ": " + exception.Message;
+        }
     }
 
     /// <summary>Forgets the open material's unsaved edits and shows it as saved.</summary>
@@ -325,11 +357,24 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
     {
         OnPropertyChanged(nameof(IsUnsaved));
         OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(MaterialName));
         SaveCommand.NotifyCanExecuteChanged();
         DiscardCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Shows the open material again when its file changed other than by an edit here: discarded or changed on disk.</summary>
+    private void HandleRemoved(string root)
+    {
+        if (SelectedMaterial is not null)
+        {
+            string open = _content.GetFullPath(SelectedMaterial);
+            if (ContentManager.ContainsPath(root, open))
+            {
+                SelectedMaterial = null;
+                FindMaterials();
+            }
+        }
+    }
+
     private void HandleContentChanged(string fullPath)
     {
         if (SelectedMaterial is null || _content.IsUnsaved(SelectedMaterial))
@@ -347,7 +392,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
     /// <summary>Shows the open material again after an undo or redo changed it.</summary>
     private void HandleRestored(string fullPath)
     {
-        if (SelectedMaterial is null)
+        if (SelectedMaterial is null || !_content.IsUnsaved(SelectedMaterial))
         {
             return;
         }
@@ -444,6 +489,11 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
             parameter.Refresh();
         }
 
+        foreach (MaterialSectionViewModel section in Sections)
+        {
+            section.RefreshCount();
+        }
+
         RenderPreview();
     }
 
@@ -456,6 +506,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
         }
 
         Parameters = [];
+        Sections = Array.Empty<MaterialSectionViewModel>();
         Parent = null;
         Status = "";
         MaterialLineage? lineage = null;
@@ -472,6 +523,8 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
             }
         }
 
+        _openParent = _document?.Material.Parent;
+        OnPropertyChanged(nameof(MaterialKind));
         if (_document is null)
         {
             RenderPreview();
@@ -479,7 +532,6 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
         }
 
         _document.Changed += HandleDocumentChanged;
-        _openParent = _document.Material.Parent;
         MaterialParentValue parent = new(_document);
         Parent = FieldFactory.Create(parent, FindFiles);
         if (lineage is null)
@@ -488,17 +540,49 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
             return;
         }
 
-        List<MaterialParameterViewModel> rows = [];
+        List<MaterialParameterViewModel> rows = new List<MaterialParameterViewModel>();
+        MaterialSectionViewModel surface = new MaterialSectionViewModel("Parameters", nameof(LucideIcons.Shader), true);
+        MaterialSectionViewModel light = new MaterialSectionViewModel("Lighting", nameof(LucideIcons.Sun), false);
+        MaterialSectionViewModel textures = new MaterialSectionViewModel("Textures", nameof(LucideIcons.Texture), false);
+        MaterialSectionViewModel master = new MaterialSectionViewModel("Master", nameof(LucideIcons.Nested), false);
         IReadOnlyList<ShaderParameter> parameters = lineage.GetParameters(_declared);
         foreach (ShaderParameter parameter in parameters)
         {
             InheritedValue? inherited = lineage.Inherited.GetValueOrDefault(parameter.Name);
-            MaterialParameterValue value = new(_document, parameter, inherited);
+            MaterialParameterValue value = new MaterialParameterValue(_document, parameter, inherited);
             FieldViewModel field = FieldFactory.Create(value, FindFiles);
-            rows.Add(new MaterialParameterViewModel(value, field));
+            MaterialParameterViewModel row = new MaterialParameterViewModel(value, field);
+            MaterialSectionViewModel section = surface;
+            if (rows.Count >= _declared.Count && parameter.Name != "metalness")
+            {
+                section = master;
+            }
+            else if (parameter.Name is "rampSoftness" or "wrap" or "shadowTint" or "rimColor" or "rimStrength" or "rimPower" or "specular" or "emissive" or "emissiveIntensity")
+            {
+                section = light;
+            }
+            else if (parameter.Type == ShaderParameterType.Texture || parameter.Name is "textureScale" or "reliefDepth" or "cutoff" or "paletteRow")
+            {
+                section = textures;
+            }
+
+            rows.Add(row);
+            section.Parameters.Add(row);
         }
 
         Parameters = rows;
+        List<MaterialSectionViewModel> sections = new List<MaterialSectionViewModel>();
+        MaterialSectionViewModel[] groups = new MaterialSectionViewModel[] { surface, light, textures, master };
+        foreach (MaterialSectionViewModel section in groups)
+        {
+            if (section.Parameters.Count > 0)
+            {
+                section.RefreshCount();
+                sections.Add(section);
+            }
+        }
+
+        Sections = sections;
         RenderPreview();
     }
 
@@ -530,14 +614,11 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
         PreviewView view = new(Shape, PreviewYaw, Mood, LightYaw);
         try
         {
-            byte[]? pixels = _preview.Render(_document.Material, view, PreviewSize);
-            if (pixels is not null)
-            {
-                PreviewPixels = pixels;
-            }
+            PreviewPixels = _preview.Render(_document.Material, view, PreviewSize);
         }
         catch (InvalidDataException exception)
         {
+            PreviewPixels = null;
             Status = exception.Message;
         }
     }

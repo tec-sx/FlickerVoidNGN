@@ -28,7 +28,7 @@ namespace Straylight.Editor;
 public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly GameCompiler? _compiler;
-    private readonly IGameLauncher _launcher = new ProcessGameLauncher();
+    private readonly IGameLauncher _launcher;
     private readonly string? _solution;
     private readonly UnsavedContent _content;
     private readonly string? _codeFolder;
@@ -47,16 +47,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
         string? codeFolder,
         GameCompiler? compiler,
         string? solution,
-        EditorLayout? layout)
+        EditorLayout? layout,
+        IGameLauncher? launcher = null)
     {
+        _launcher = launcher ?? new ProcessGameLauncher();
         _layout = layout;
-        RestoreLayout();
         _compiler = compiler;
         _solution = solution;
         _content = content;
         _content.UnsavedChanged += HandleUnsavedChanged;
         _content.ChangedOnDisk += HandleChangedOnDisk;
         _content.Changed += HandleContentChanged;
+        _content.Removed += HandleContentRemoved;
         _content.Restored += HandleContentRestored;
         Viewport = viewport;
         Inspector = inspector;
@@ -65,11 +67,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ViewSettings = MakeDefaultMoodSettings();
         _codeFolder = codeFolder;
         Assets = new AssetBrowserViewModel(content, codeFolder);
+        Assets.OpenScene = viewport.Scene.ScenePath;
         Assets.Opened += OpenAsset;
+        Assets.Dropped += DismissTemporaryContent;
+        RestoreLayout();
+        Docks.Update(Docks.Content, IsContentOpen, ContentHeight);
+        PropertyChanged += UpdateDocks;
         Assets.ReferencesRequested += ShowReferences;
         Assets.ModelPreviews = CreateModelPreview;
         Assets.Sounds = GetSoundPreview;
         Documents.PropertyChanged += HandleDocumentsChanged;
+        Documents.HistoryChanged += WatchHistory;
+        Documents.SaveChanged += SaveShownCommand.NotifyCanExecuteChanged;
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.PropertyChanged += HandleViewportChanged;
@@ -338,35 +347,45 @@ public sealed partial class MainWindowViewModel : ObservableObject
         get { return _content.HasUnsaved || Viewport.Scene.IsUnsaved; }
     }
 
-    /// <summary>The files with unsaved edits, the open scene first, for the prompt shown before the editor closes.</summary>
+    private IReadOnlyList<string>? _unsavedPaths;
+
+    /// <summary>The files with unsaved edits, scene first, shared by the count, the markers and the close prompt.</summary>
     public IReadOnlyList<string> UnsavedPaths
     {
         get
         {
+            if (_unsavedPaths is not null)
+            {
+                return _unsavedPaths;
+            }
+
             List<string> paths = new List<string>();
             EditorScene scene = Viewport.Scene;
-            if (scene.IsUnsaved && scene.ScenePath is not null)
+            if (scene.IsUnsaved)
             {
-                paths.Add(scene.ScenePath);
+                paths.Add(scene.ScenePath ?? NoLevelName);
             }
 
             paths.AddRange(_content.UnsavedPaths);
+            _unsavedPaths = paths;
             return paths;
         }
     }
 
     /// <summary>Saves the open scene and every asset with unsaved edits.</summary>
-    public void SaveAll()
+    public bool SaveAll()
     {
-        if (Viewport.Scene.IsUnsaved)
+        if (Viewport.Scene.IsUnsaved && !Viewport.SaveScene())
         {
-            Viewport.Save();
+            return false;
         }
 
         if (_content.HasUnsaved)
         {
             SaveAssets();
         }
+
+        return !HasUnsavedChanges;
     }
 
     /// <summary>Saves every asset with unsaved edits.</summary>
@@ -374,7 +393,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public void SaveAssets()
     {
         int count = _content.UnsavedPaths.Count;
-        _content.SaveAll();
+        try
+        {
+            _content.SaveAll();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            int remaining = _content.UnsavedPaths.Count;
+            Viewport.Warn("Save stopped. Retry the " + remaining + " remaining asset(s). " + exception.Message);
+            return;
+        }
+
         Viewport.Status = "Saved " + count + " asset(s).";
     }
 
@@ -469,14 +498,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void HandleUnsavedChanged()
     {
+        _unsavedPaths = null;
         MarkSetupsSaved();
         OnPropertyChanged(nameof(HasUnsaved));
         OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(Title));
         RaiseTopBarChanged();
-        OnPropertyChanged(nameof(MoodHeading));
+        NotifyMood();
         NotifyData();
         SaveAssetsCommand.NotifyCanExecuteChanged();
+        SaveShownCommand.NotifyCanExecuteChanged();
+        NotifyCreator();
         DiscardAssetsCommand.NotifyCanExecuteChanged();
     }
 
@@ -489,6 +521,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void HandleSceneOpened()
     {
+        _unsavedPaths = null;
+        Assets.OpenScene = Viewport.Scene.ScenePath;
         OnPropertyChanged(nameof(Title));
         RaiseTopBarChanged();
         ShowSceneMood();
@@ -496,6 +530,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void HandleViewportChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ViewportViewModel.ShowCanvas))
+        {
+            ViewSettings.ShowPreviewStatus(Viewport.ShowCanvas);
+        }
+
         if (e.PropertyName == nameof(ViewportViewModel.Mode))
         {
             NotifyCreator();

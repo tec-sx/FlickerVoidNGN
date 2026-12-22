@@ -3,6 +3,7 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Curves;
+using Straylight.Editor.Core.Inspector;
 
 namespace Straylight.Editor.Core.Curves;
 
@@ -18,6 +19,8 @@ public sealed partial class ColorTrack(string name, ColorCurve curve, Action<Col
     private bool _moved;
 
     public string Name { get; } = name;
+
+    public string Label { get; } = DisplayNames.FromIdentifier(name);
 
     public float Period { get; } = period;
 

@@ -42,7 +42,6 @@ public partial class FlowEditorView : UserControl
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         AttachedToVisualTree += HandleOpened;
         Surface.PropertyChanged += HandleSurfaceChanged;
-        UndoShortcuts.Attach(this, () => History);
     }
 
     /// <summary>The graph file's undo and redo steps.</summary>
@@ -80,6 +79,7 @@ public partial class FlowEditorView : UserControl
     /// <summary>Starts with every node in view.</summary>
     private void HandleOpened(object? sender, EventArgs e)
     {
+        AttachedToVisualTree -= HandleOpened;
         Dispatcher.UIThread.Post(Frame, DispatcherPriority.Loaded);
     }
 

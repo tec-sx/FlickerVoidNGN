@@ -9,6 +9,7 @@ public sealed partial class AssetBrowserViewModel
 {
     /// <summary>The New character popover while it is open; null otherwise.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusyInDrawer))]
     public partial NewCharacterViewModel? NewCharacter { get; private set; }
 
     /// <summary>Opens the New character popover over the selected folder.</summary>
@@ -41,7 +42,8 @@ public sealed partial class AssetBrowserViewModel
 
         Status = $"{popover.FolderName}: new {popover.KindName}";
         SearchText = "";
-        FindAssets();
+        string folder = GetFolder(path);
+        ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == path);
     }
 }

@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Documents;
 
@@ -18,6 +21,46 @@ public sealed partial class DocumentTabs : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLevelShown), nameof(HasSide))]
     public partial EditorDocument? Selected { get; set; }
 
+    public event Action? HistoryChanged;
+    public event Action? SaveChanged;
+
+    partial void OnSelectedChanged(EditorDocument? oldValue, EditorDocument? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= DocumentChanged;
+            if (oldValue.Save is not null)
+            {
+                oldValue.Save.CanExecuteChanged -= CanSaveChanged;
+            }
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += DocumentChanged;
+            if (newValue.Save is not null)
+            {
+                newValue.Save.CanExecuteChanged += CanSaveChanged;
+            }
+        }
+
+        HistoryChanged?.Invoke();
+        SaveChanged?.Invoke();
+    }
+
+    private void DocumentChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(EditorDocument.History))
+        {
+            HistoryChanged?.Invoke();
+        }
+    }
+
+    private void CanSaveChanged(object? sender, EventArgs args)
+    {
+        SaveChanged?.Invoke();
+    }
+
     public bool IsLevelShown => Selected is null;
 
     /// <summary>Whether the shown document brings its own side column.</summary>
@@ -25,6 +68,11 @@ public sealed partial class DocumentTabs : ObservableObject
 
     /// <summary>Whether the tab strip shows: only once a document is open, so the level alone takes the whole height.</summary>
     public bool HasDocuments => Documents.Count > 0;
+
+    public bool NeedsOverflow
+    {
+        get { return Documents.Count > 2; }
+    }
 
     /// <summary>Selects the tab of the document's file, opening the document when its file has none.</summary>
     public EditorDocument Show(EditorDocument document)
@@ -34,6 +82,7 @@ public sealed partial class DocumentTabs : ObservableObject
         {
             Documents.Add(document);
             OnPropertyChanged(nameof(HasDocuments));
+            OnPropertyChanged(nameof(NeedsOverflow));
             open = document;
         }
 
@@ -42,8 +91,18 @@ public sealed partial class DocumentTabs : ObservableObject
     }
 
     /// <summary>The open document with the key, if any.</summary>
-    public EditorDocument? Find(string key) =>
-        Documents.FirstOrDefault(document => string.Equals(document.Key, key, StringComparison.OrdinalIgnoreCase));
+    public EditorDocument? Find(string key)
+    {
+        foreach (EditorDocument document in Documents)
+        {
+            if (ContentManager.PathComparer.Equals(document.Key, key))
+            {
+                return document;
+            }
+        }
+
+        return null;
+    }
 
     [RelayCommand]
     public void Close(EditorDocument? document)
@@ -59,6 +118,7 @@ public sealed partial class DocumentTabs : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasDocuments));
+        OnPropertyChanged(nameof(NeedsOverflow));
         document.Closed();
     }
 

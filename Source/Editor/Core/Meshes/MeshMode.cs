@@ -292,9 +292,11 @@ public sealed class MeshMode : IViewportMode, IDisposable
             _boxTo = pixel;
             _boxWidth = width;
             _boxHeight = height;
+            Changed?.Invoke();
+            return;
         }
 
-        if (path && hit is not null)
+        if (path)
         {
             MeshSelection.SelectPath(hit.Value);
         }
@@ -680,6 +682,26 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         return MeshElement.Face;
+    }
+
+    public bool CancelPointerDrag()
+    {
+        if (_boxing)
+        {
+            _boxing = false;
+            Changed?.Invoke();
+            return true;
+        }
+
+        if (Gizmo is null || !Gizmo.IsDragging)
+        {
+            return false;
+        }
+
+        Gizmo.EndDrag();
+        _gizmoSolid = null;
+        History.CancelGroup();
+        return true;
     }
 
     public void PointerReleased()
@@ -1311,6 +1333,10 @@ public sealed class MeshMode : IViewportMode, IDisposable
             List<SolidEdge> edges = new List<SolidEdge>();
             picker.GetBoxed(MeshSelection.Element, _boxFrom, _boxTo, numbers, edges);
             MeshSelection.SelectBoxed(numbers, edges, _boxAdditive);
+        }
+        else if (!_boxAdditive)
+        {
+            MeshSelection.Clear();
         }
 
         Changed?.Invoke();

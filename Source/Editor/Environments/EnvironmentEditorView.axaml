@@ -6,25 +6,30 @@
              xmlns:corecurves="using:Straylight.Editor.Core.Curves"
              xmlns:inspector="using:Straylight.Editor.Inspector"
              xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
              x:Class="Straylight.Editor.Environments.EnvironmentEditorView"
              x:DataType="environments:EnvironmentEditorViewModel">
-  <!-- The Day dock: the environment's day under the viewport. On the left the tabs Sun, Sky, Fog and Grade and the chosen one's
-       values at the cursor's hour (the eye shows a value's curve, editing it writes a key there); on the right the hours, the
-       the transport (Play, the hour and its speed), the hours, the shown colours as strips and the curves. -->
-  <Grid ColumnDefinitions="300,1,*" Background="{DynamicResource EditorPanelBrush}">
+  <Grid Background="{DynamicResource EditorPanelBrush}">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="300" MinWidth="228" />
+      <ColumnDefinition Width="1" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
     <DockPanel>
       <Border DockPanel.Dock="Top" Classes="dockTabs">
-        <timelines:ButtonGroup ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}">
-          <timelines:ButtonGroup.ItemTemplate>
-            <DataTemplate DataType="environments:EnvironmentGroupViewModel">
-              <StackPanel Classes="tabHeader">
-                <PathIcon Data="{Binding Name, Converter={x:Static shell:LucideIcons.ByName}}" />
-                <TextBlock Text="{Binding Name}" />
-              </StackPanel>
-            </DataTemplate>
-          </timelines:ButtonGroup.ItemTemplate>
-        </timelines:ButtonGroup>
+        <controls:OverlayBars>
+          <timelines:ButtonGroup x:Name="DayGroups" Classes="dayGroups" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}">
+            <timelines:ButtonGroup.ItemTemplate>
+              <DataTemplate DataType="environments:EnvironmentGroupViewModel">
+                <StackPanel Classes="tabHeader" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                  <PathIcon Data="{Binding Name, Converter={x:Static shell:LucideIcons.ByName}}" />
+                  <TextBlock Text="{Binding Name}" />
+                </StackPanel>
+              </DataTemplate>
+            </timelines:ButtonGroup.ItemTemplate>
+          </timelines:ButtonGroup>
+        </controls:OverlayBars>
       </Border>
       <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Margin="10,6"
                  Text="Editing a value writes a key at the hour. A grey name has no curve yet: what lies under it shows." />
@@ -80,6 +85,24 @@
           </StackPanel>
         </timelines:Transport.Tools>
       </timelines:Transport>
+      <ScrollViewer DockPanel.Dock="Top" MaxHeight="48" IsVisible="{Binding !!ShownNumbers.Count}">
+        <ItemsControl ItemsSource="{Binding ShownNumbers}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="environments:EnvironmentValueViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,3">
+                <Border CornerRadius="8" MinWidth="16" Height="16"
+                        Background="{Binding TrackIndex, Converter={x:Static curves:CurveView.TrackBrush}}">
+                  <TextBlock Text="{Binding Marker}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             FontSize="{StaticResource EditorCapsFontSize}" Foreground="{StaticResource EditorAccentInkBrush}" />
+                </Border>
+                <TextBlock Text="{Binding Label}" Classes.activeCurve="{Binding IsActive}" />
+                <TextBlock Text="{Binding Number.Value, StringFormat={}{0:0.####}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
       <timelines:TimeRuler DockPanel.Dock="Top" Timeline="{Binding Timeline}" />
       <Panel>
         <DockPanel>
@@ -89,12 +112,12 @@
               <DataTemplate DataType="corecurves:ColorTrack">
                 <Panel Height="16">
                   <curves:ColorStrip x:Name="Strip" Track="{Binding}" Range="{Binding $parent[shellenvironments:EnvironmentEditorView].((environments:EnvironmentEditorViewModel)DataContext).Timeline.Range}" />
-                  <TextBlock Text="{Binding Name}" Classes="stripName" IsHitTestVisible="False" />
+                  <TextBlock Text="{Binding Label}" Classes="stripName" IsHitTestVisible="False" />
                 </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <curves:CurveView x:Name="Curves" Editor="{Binding Curves}" Scale="{Binding Timeline.Scale}" />
+          <curves:CurveView x:Name="Curves" Editor="{Binding Curves}" Scale="{Binding Timeline.Scale}" ShowsMarkers="True" />
         </DockPanel>
         <timelines:TimelineOverlay Timeline="{Binding Timeline}" />
       </Panel>

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -14,6 +15,8 @@ namespace Straylight.Editor.Inspector;
 /// <summary>Shows the inspector and refreshes it ten times a second, so gizmo drags and other changes appear in its fields.</summary>
 public sealed partial class InspectorView : UserControl
 {
+    public static FuncValueConverter<string, string> ChoiceName { get; } = new FuncValueConverter<string, string>(FormatChoice);
+
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
 
     public InspectorView()
@@ -48,6 +51,21 @@ public sealed partial class InspectorView : UserControl
         if (DataContext is InspectorViewModel inspector)
         {
             inspector.Refresh();
+        }
+    }
+
+    private static string FormatChoice(string? word)
+    {
+        return DisplayNames.FromIdentifier(word ?? "");
+    }
+
+    private void OnEditBuilding(object? sender, RoutedEventArgs e)
+    {
+        Window? window = TopLevel.GetTopLevel(this) as Window;
+        MainWindowViewModel? main = window?.DataContext as MainWindowViewModel;
+        if (main is not null && !main.Viewport.IsArchitect && !main.Viewport.IsDrawingBuilding)
+        {
+            main.Viewport.EditSelected();
         }
     }
 }

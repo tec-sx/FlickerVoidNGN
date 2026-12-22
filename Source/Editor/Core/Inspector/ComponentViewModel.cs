@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
@@ -17,7 +16,10 @@ public sealed partial class ComponentViewModel : ObservableObject
 
     public ComponentViewModel(EditorScene scene, Entity entity, string component, FindContentFiles files)
     {
+        Component = component;
+        Body = this;
         Title = DisplayNames.FromIdentifier(component);
+        Header = Title;
         Category = scene.GetCategory(component);
         Icon = ComponentChoices.GetIcon(component, Category);
         List<FieldViewModel> fields = [];
@@ -30,22 +32,88 @@ public sealed partial class ComponentViewModel : ObservableObject
         else
         {
             JsonObject? written = scene.GetShownComponent(entity, component);
-            JsonFieldValue whole = new(scene, entity, component, [], written);
-            if (whole.Type == typeof(JsonObject))
+            if (component == "camera" && written is not null)
             {
+                // CameraKind writes only differences, and omits the inactive projection's setting.
+                written["projection"] ??= "perspective";
+                written["fieldOfView"] ??= 50.0;
+                written["height"] ??= 10.0;
+                written["near"] ??= 0.1;
+                written["far"] ??= 200.0;
+            }
+
+            JsonFieldValue whole = new(scene, entity, component, [], written);
+            if (whole.Type != typeof(JsonObject))
+            {
+                fields.Add(FieldFactory.Create(whole, files));
+            }
+            else if (component == "building")
+            {
+                Header = "Thickness";
+                Building = new BuildingViewModel(scene, entity, whole, files, fields);
+                Body = Building;
+            }
+            else if (component == "camera" || component == "follow" || component == "startCamera")
+            {
+                Dictionary<string, FieldViewModel> named = new Dictionary<string, FieldViewModel>();
                 foreach (JsonFieldValue child in whole.GetChildren())
                 {
-                    fields.Add(FieldFactory.Create(child, files));
+                    if (component == "startCamera" && child.Key == "transition" && child.Type == typeof(JsonObject))
+                    {
+                        foreach (JsonFieldValue part in child.GetChildren())
+                        {
+                            FieldViewModel detail = FieldFactory.Create(part, files);
+                            fields.Add(detail);
+                            named.Add("transition." + part.Key, detail);
+                        }
+
+                        continue;
+                    }
+
+                    FieldViewModel field = FieldFactory.Create(child, files);
+                    fields.Add(field);
+                    string key = component == "startCamera" ? "root." + child.Key : child.Key;
+                    named.Add(key, field);
+                }
+
+                if (component == "camera")
+                {
+                    LensViewModel? lens = LensViewModel.Create(named);
+                    if (lens is not null)
+                    {
+                        Header = "Lens";
+                        Body = lens;
+                    }
+                }
+                else if (component == "follow")
+                {
+                    FollowViewModel? follow = FollowViewModel.Create(named);
+                    if (follow is not null)
+                    {
+                        Body = follow;
+                    }
+                }
+                else if (component == "startCamera")
+                {
+                    StartCameraViewModel? start = StartCameraViewModel.Create(named);
+                    if (start is not null)
+                    {
+                        Header = "Start camera";
+                        Body = start;
+                    }
                 }
             }
             else
             {
-                fields.Add(FieldFactory.Create(whole, files));
+                foreach (JsonFieldValue child in whole.GetChildren())
+                {
+                    FieldViewModel field = FieldFactory.Create(child, files);
+                    fields.Add(field);
+                }
             }
         }
 
         Fields = fields;
-        Component = component;
     }
 
     /// <summary>The component's key in the scene file, such as <c>pointLight</c>.</summary>
@@ -55,6 +123,12 @@ public sealed partial class ComponentViewModel : ObservableObject
     public bool CanRemove => Component != "transform";
 
     public string Title { get; }
+
+    public string Header { get; }
+
+    public object Body { get; }
+
+    public BuildingViewModel? Building { get; }
 
     /// <summary>The module it comes from (Graphics, Physics, Camera), its place on the inspector's category rail.</summary>
     public string Category { get; }
@@ -73,6 +147,24 @@ public sealed partial class ComponentViewModel : ObservableObject
     {
         get
         {
+            LensViewModel? lens = Body as LensViewModel;
+            if (lens is not null)
+            {
+                return lens.Summary;
+            }
+
+            FollowViewModel? follow = Body as FollowViewModel;
+            if (follow is not null)
+            {
+                return follow.Target.Name;
+            }
+
+            StartCameraViewModel? start = Body as StartCameraViewModel;
+            if (start is not null)
+            {
+                return start.Summary;
+            }
+
             List<string> parts = [];
             foreach (FieldViewModel shown in Fields)
             {
@@ -98,6 +190,19 @@ public sealed partial class ComponentViewModel : ObservableObject
     {
         JsonFieldValue value = new(scene, entity, component, [key], fallback);
         return FieldFactory.Create(value, files);
+    }
+
+    internal static T? Take<T>(Dictionary<string, FieldViewModel> fields, string key, string? unit = null)
+        where T : FieldViewModel
+    {
+        T? field = fields.GetValueOrDefault(key) as T;
+        if (field is not null)
+        {
+            fields.Remove(key);
+            field.Unit = unit;
+        }
+
+        return field;
     }
 
     /// <summary>A field in a few words, or null when it has nothing short to say (vectors, lists, switched off, empty).</summary>
@@ -127,6 +232,11 @@ public sealed partial class ComponentViewModel : ObservableObject
         foreach (FieldViewModel field in Fields)
         {
             field.Refresh();
+        }
+
+        if (Building is not null)
+        {
+            Building.Refresh();
         }
     }
 }

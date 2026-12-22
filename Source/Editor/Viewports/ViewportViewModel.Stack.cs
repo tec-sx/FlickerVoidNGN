@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Viewports;
 
@@ -12,20 +13,6 @@ namespace Straylight.Editor.Viewports;
 public sealed partial class ViewportViewModel
 {
     private readonly List<ViewportLayer> _below = new List<ViewportLayer>();
-
-    private List<EditorPathStep> _path = new List<EditorPathStep>();
-
-    /// <summary>The editors under the one on top, from the scene up, which the bottom bar names and a click goes back to.</summary>
-    public IReadOnlyList<EditorPathStep> EditorPath
-    {
-        get { return _path; }
-    }
-
-    /// <summary>How many editors lie under the one on top: 0 in the scene.</summary>
-    public int StackDepth
-    {
-        get { return _below.Count; }
-    }
 
     /// <summary>Whether an editor is open over the scene, so the bottom bar shows; a building being drawn has its own Apply and Cancel.</summary>
     public bool ShowsEditorBar
@@ -39,23 +26,25 @@ public sealed partial class ViewportViewModel
         get { return GetModeName(Mode); }
     }
 
-    /// <summary>What Leave goes back to, as its tooltip says.</summary>
-    public string LeaveTip
+    public string? LeaveGesture
     {
         get
         {
-            int last = _below.Count - 1;
-            if (last < 0)
+            if (IsCreating)
             {
-                return string.Empty;
+                return "Esc";
             }
 
-            string name = GetModeName(_below[last].Mode);
-            return "Back to " + name + " (Escape)";
+            return GetGesture(ViewportBindings.Edit);
         }
     }
 
-    /// <summary>Leaves the editor on top for the one under it, as Escape does: a shape with holes asks to fill them first.</summary>
+    private void NotifyLeaveGesture()
+    {
+        OnPropertyChanged(nameof(LeaveGesture));
+    }
+
+    /// <summary>Leaves just the current editor: Tab in a shape or building, Escape in a creator.</summary>
     [RelayCommand]
     public void LeaveTop()
     {
@@ -65,21 +54,9 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        TryLeaveEntered();
-    }
-
-    /// <summary>Leaves editors from the top until <paramref name="depth"/> lie under the one left on top, stopping where one asks to stay.</summary>
-    [RelayCommand]
-    public void LeaveTo(int depth)
-    {
-        while (_below.Count > depth)
+        if (CanChangeMode())
         {
-            int before = _below.Count;
-            LeaveTop();
-            if (_below.Count == before)
-            {
-                return;
-            }
+            TryLeaveEntered();
         }
     }
 
@@ -171,21 +148,11 @@ public sealed partial class ViewportViewModel
 
     private void NotifyModes()
     {
-        List<EditorPathStep> path = new List<EditorPathStep>(_below.Count);
-        for (int index = 0; index < _below.Count; index++)
-        {
-            string name = GetModeName(_below[index].Mode);
-            path.Add(new EditorPathStep(name, index));
-        }
-
-        _path = path;
         NotifyArchitect();
         NotifyMesh();
         NotifyCreator();
-        OnPropertyChanged(nameof(EditorPath));
-        OnPropertyChanged(nameof(StackDepth));
         OnPropertyChanged(nameof(ShowsEditorBar));
         OnPropertyChanged(nameof(TopName));
-        OnPropertyChanged(nameof(LeaveTip));
+        NotifyLeaveGesture();
     }
 }

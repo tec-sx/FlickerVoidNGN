@@ -6,6 +6,7 @@
         xmlns:viewports="using:Straylight.Editor.Viewports"
         xmlns:scenes="using:Straylight.Editor.Scenes"
         xmlns:controls="using:Straylight.Editor.Controls"
+        xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
         xmlns:documents="using:Straylight.Editor.Documents"
         x:Class="Straylight.Editor.MainWindow"
         x:DataType="shell:MainWindowViewModel"
@@ -23,6 +24,23 @@
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
+  <Window.Resources>
+    <DataTemplate x:Key="DocumentLabel" DataType="documents:EditorDocument">
+      <DockPanel ToolTip.Tip="{Binding Key}">
+        <PathIcon DockPanel.Dock="Left" Margin="0,0,6,0" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                  Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
+        <Ellipse DockPanel.Dock="Right" Margin="6,0,0,0" Classes="unsavedDot" ToolTip.Tip="Unsaved changes" AutomationProperties.Name="Unsaved changes">
+          <Ellipse.IsVisible>
+            <MultiBinding Converter="{x:Static assets:UnsavedMarker.Instance}">
+              <Binding Path="FilePath" />
+              <Binding Path="$parent[Window].((shell:MainWindowViewModel)DataContext).UnsavedPaths" />
+            </MultiBinding>
+          </Ellipse.IsVisible>
+        </Ellipse>
+        <TextBlock Text="{Binding Title}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
+    </DataTemplate>
+  </Window.Resources>
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveShownCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAssetsCommand}" />
@@ -34,14 +52,19 @@
   <Grid RowDefinitions="30,*,24">
     <!-- The top bar: the project's menu and the document tabs, the command search in the middle, then what is unsaved, undo,
          Compile and Play. The empty bar behind them drags the window, whose own buttons are drawn over its right end. -->
-    <Border Classes="topBar">
-      <Grid ColumnDefinitions="*,Auto,*">
+    <Border Classes="topBar" Container.Name="TitleBar" Container.Sizing="Width">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" MinWidth="420" />
+        </Grid.ColumnDefinitions>
         <Border Grid.ColumnSpan="3" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
-        <StackPanel Orientation="Horizontal">
-          <Button Classes="quiet project" ToolTip.Tip="The project: open another, save, the material editor, the settings.">
+        <Grid ColumnDefinitions="Auto,Auto,*">
+          <Button Classes="quiet project" AutomationProperties.Name="{Binding ProjectName}" ToolTip.Tip="The project: open another, save, the material editor, the settings.">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Classes="logo" Data="{x:Static shell:LucideIcons.Logo}" />
-              <TextBlock Text="{Binding ProjectName}" Classes="title" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ProjectName}" Classes="title projectName" MaxWidth="128" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
             </StackPanel>
             <Button.Flyout>
@@ -80,15 +103,17 @@
             </Button.Flyout>
           </Button>
           <!-- The document tabs (rule R6): the level, then every editor opened in place. -->
-          <Button Classes="docTab" Classes.shown="{Binding Documents.IsLevelShown}" Command="{Binding Documents.ShowLevelCommand}"
-                  ToolTip.Tip="The level's viewport; the open editors stay in their tabs.">
+          <Button Grid.Column="1" Classes="docTab" Classes.shown="{Binding Documents.IsLevelShown}" Command="{Binding Documents.ShowLevelCommand}"
+                  AutomationProperties.Name="{Binding LevelName}" ToolTip.Tip="{Binding Viewport.Scene.ScenePath}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
-              <TextBlock Text="{Binding LevelName}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding LevelName}" Classes="levelName" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
               <Ellipse Classes="unsavedDot" IsVisible="{Binding IsLevelUnsaved}" ToolTip.Tip="The scene has unsaved edits (Ctrl+S)." />
             </StackPanel>
           </Button>
-          <ListBox Classes="docTabs" ItemsSource="{Binding Documents.Documents}" SelectedItem="{Binding Documents.Selected}">
+          <Border Grid.Column="2" Container.Name="Tabs" Container.Sizing="Width" IsVisible="{Binding Documents.HasDocuments}">
+          <Grid Classes="documents" Classes.crowded="{Binding Documents.NeedsOverflow}">
+          <ListBox Classes="docTabs" ItemsSource="{Binding Documents.Documents}" SelectedItem="{Binding Documents.Selected}" AutomationProperties.Name="Document tabs">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
@@ -97,9 +122,8 @@
             <ListBox.ItemTemplate>
               <DataTemplate DataType="documents:EditorDocument">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                  <Button Classes="icon small" Margin="2,0,-4,0" Focusable="False"
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DocumentLabel}" MaxWidth="150" />
+                  <Button Classes="icon small" Margin="2,0,-4,0" AutomationProperties.Name="Close tab"
                           Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).Documents.CloseCommand}" CommandParameter="{Binding}"
                           ToolTip.Tip="Close the tab; unsaved edits stay held until they are saved.">
                     <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
@@ -108,44 +132,79 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-        </StackPanel>
-        <Button Grid.Column="1" Classes="command" Click="HandleCommandClick" Focusable="False" ToolTip.Tip="Search every command and run it (Ctrl+K).">
+          <DockPanel Classes="documentPicker" HorizontalAlignment="Left" MaxWidth="320" Margin="4,0">
+            <Button DockPanel.Dock="Right" Classes="icon small" Command="{Binding Documents.CloseCommand}" CommandParameter="{Binding Documents.Selected}"
+                    IsVisible="{Binding !Documents.IsLevelShown}" AutomationProperties.Name="Close tab" ToolTip.Tip="Close the tab; unsaved edits stay held until they are saved.">
+              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+            </Button>
+            <ComboBox x:Name="DocumentOverflow" AutomationProperties.Name="Open documents" PlaceholderText="Open documents"
+                      ToolTip.Tip="Switch documents" ItemsSource="{Binding Documents.Documents}" SelectedItem="{Binding Documents.Selected, Mode=TwoWay}"
+                      SelectionBoxItemTemplate="{StaticResource DocumentLabel}" VerticalAlignment="Center">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="documents:EditorDocument">
+                  <TextBlock Text="{Binding Key}" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Key}" MaxWidth="480" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </DockPanel>
+          </Grid>
+          </Border>
+        </Grid>
+        <Button Grid.Column="1" Classes="command" Click="HandleCommandClick" AutomationProperties.Name="Command palette" ToolTip.Tip="Search or run a command (Ctrl+K).">
           <DockPanel>
             <PathIcon DockPanel.Dock="Left" Classes="small" Data="{x:Static shell:LucideIcons.Search}" Margin="0,0,8,0" />
             <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Text="Ctrl K" /></Border>
-            <TextBlock Text="Search or run a command" VerticalAlignment="Center" />
+            <TextBlock Classes="commandLabel" Text="Search or run a command" VerticalAlignment="Center" />
           </DockPanel>
         </Button>
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button Classes="quiet unsaved" Command="{Binding SaveEverythingCommand}" IsVisible="{Binding HasUnsavedChanges}" ToolTip.Tip="{Binding UnsavedTip}">
+          <Button x:Name="UnsavedFiles" Classes="quiet unsaved" IsVisible="{Binding HasUnsavedChanges}" ToolTip.Tip="{Binding UnsavedTip}"
+                  AutomationProperties.Name="{Binding UnsavedText}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{x:Static shell:LucideIcons.Unsaved}" />
               <TextBlock Text="{Binding UnsavedText}" VerticalAlignment="Center" />
             </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="340" Spacing="8">
+                  <TextBlock Text="Unsaved files" FontWeight="SemiBold" />
+                  <ListBox ItemsSource="{Binding UnsavedPaths}" MaxHeight="260" AutomationProperties.Name="Unsaved files">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <Button Classes="primary" Command="{Binding SaveEverythingCommand}" Content="Save All" HorizontalAlignment="Right"
+                          ToolTip.Tip="Save the scene and all edited assets." />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
           </Button>
           <Border Classes="vsep" IsVisible="{Binding HasUnsavedChanges}" />
-          <Button Classes="icon" Command="{Binding UndoCommand}" Focusable="False" ToolTip.Tip="{Binding UndoTip}">
+          <Button Classes="icon" Command="{Binding UndoCommand}" AutomationProperties.Name="Undo" ToolTip.Tip="{Binding UndoTip}">
             <PathIcon Data="{x:Static shell:LucideIcons.Undo}" />
           </Button>
-          <Button Classes="icon" Command="{Binding RedoCommand}" Focusable="False" ToolTip.Tip="{Binding RedoTip}">
+          <Button Classes="icon" Command="{Binding RedoCommand}" AutomationProperties.Name="Redo" ToolTip.Tip="{Binding RedoTip}">
             <PathIcon Data="{x:Static shell:LucideIcons.Redo}" />
           </Button>
           <Border Classes="vsep" />
-          <Button Classes="quiet" Command="{Binding CompileCommand}"
-                  ToolTip.Tip="Compile (Ctrl+Alt+F11): builds the project's code again and reloads it, keeping the scene's unsaved edits. Needs an open project.">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{x:Static shell:LucideIcons.Code}" />
-              <TextBlock Text="Compile" VerticalAlignment="Center" />
-            </StackPanel>
+          <Button Classes="icon" Command="{Binding CompileCommand}" AutomationProperties.Name="Compile and reload"
+                  ToolTip.Tip="Compile and reload (Ctrl+Alt+F11). Keeps unsaved scene edits. Needs an open project.">
+            <PathIcon Data="{x:Static shell:LucideIcons.Compile}" />
           </Button>
-          <!-- Play as one pill: the button plays the chosen way, the dots open the choice (owner's sketch, 2026-12-17). -->
+          <!-- The launch icon follows the selected target; the chevron opens the two choices. -->
           <Border Classes="playPill" Margin="2,0" IsVisible="{Binding !Viewport.IsPlaying}">
             <StackPanel Orientation="Horizontal">
-              <Button Classes="primary playMain" Command="{Binding PlayCommand}" Focusable="False" ToolTip.Tip="{Binding PlayTip}">
-                <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Play}" />
+              <Button Classes="primary playMain" Command="{Binding PlayCommand}" AutomationProperties.Name="{Binding PlayTip}" ToolTip.Tip="{Binding PlayTip}">
+                <Panel>
+                  <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.PlayInEditor}" IsVisible="{Binding IsPlayInEditor}" />
+                  <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.PlayStandalone}" IsVisible="{Binding IsPlayStandalone}"
+                            RenderTransform="scale(1.3)" />
+                </Panel>
               </Button>
-              <Button Classes="primary playMore" Focusable="False" ToolTip.Tip="Play options">
-                <PathIcon Data="{x:Static shell:LucideIcons.More}" RenderTransform="rotate(90deg)" />
+              <Button Classes="primary playMore" AutomationProperties.Name="Play options" ToolTip.Tip="Play options">
+                <PathIcon Classes="bold" Data="{x:Static shell:LucideIcons.Expand}" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuItem Header="In editor" Command="{Binding PlayInEditorCommand}" ToggleType="Radio" IsChecked="{Binding IsPlayInEditor, Mode=OneWay}"
@@ -154,6 +213,15 @@
                     </MenuItem>
                     <MenuItem Header="Standalone" Command="{Binding PlayStandaloneCommand}" ToggleType="Radio" IsChecked="{Binding IsPlayStandalone, Mode=OneWay}"
                               ToolTip.Tip="Plays the built game in a window of its own, from the saved scene.">
+                      <MenuItem.HeaderTemplate>
+                        <DataTemplate>
+                          <StackPanel>
+                            <TextBlock Text="Standalone" />
+                            <TextBlock Classes="small muted" Text="Uses the saved scene, not unsaved scene edits."
+                                       IsVisible="{Binding $parent[MenuItem].((shell:MainWindowViewModel)DataContext).HasUnsavedChanges}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </MenuItem.HeaderTemplate>
                       <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.OpenExternal}" /></MenuItem.Icon>
                     </MenuItem>
                   </MenuFlyout>
@@ -161,11 +229,11 @@
               </Button>
             </StackPanel>
           </Border>
-          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding Viewport.IsPlaying}" Focusable="False"
+          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding Viewport.IsPlaying}" AutomationProperties.Name="Stop"
                   CornerRadius="12" Padding="14,0" ToolTip.Tip="Stop (Shift+Escape): back to editing the scene as it was before Play.">
             <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Stop}" />
           </Button>
-          <Button Classes="icon" Click="HandleProjectSettingsClick" Margin="2,0,6,0"
+          <Button Classes="icon" Click="HandleProjectSettingsClick" Margin="2,0,6,0" AutomationProperties.Name="Settings"
                   ToolTip.Tip="Settings: the editor's and the project's.">
             <PathIcon Data="{x:Static shell:LucideIcons.Settings}" />
           </Button>
@@ -177,7 +245,7 @@
     <!-- The bottom strip: the docks' tabs, the last message, then the selection. -->
     <Border Grid.Row="2" Classes="strip">
       <DockPanel>
-        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding IsContentOpen}"
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding Docks.Content.IsShown, Mode=OneWay}" Command="{Binding ToggleContentCommand}"
                       ToolTip.Tip="Open or close the content drawer (Ctrl+Space): the files of the project.">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Data="{x:Static shell:LucideIcons.Folder}" />
@@ -185,7 +253,7 @@
             <Border Classes="kbd"><TextBlock Text="Ctrl Space" /></Border>
           </StackPanel>
         </ToggleButton>
-        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding IsDayDockOpen, Mode=OneWay}" Command="{Binding ToggleDayDockCommand}"
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding Docks.Day.IsShown, Mode=OneWay}" Command="{Binding ToggleDayDockCommand}"
                       ToolTip.Tip="Open or close the Day dock: the scene's environment over the day, edited under the viewport it lights.">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Data="{x:Static shell:LucideIcons.Sun}" />
@@ -262,7 +330,7 @@
         <ColumnDefinition Width="1" />
         <ColumnDefinition Width="{Binding SideWidth, Mode=TwoWay}" MinWidth="240" MaxWidth="900" />
       </Grid.ColumnDefinitions>
-      <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
+      <Grid x:Name="Workspace" RowDefinitions="*,Auto,Auto,Auto,Auto,Auto" SizeChanged="HandleWorkspaceSizeChanged">
         <Panel>
         <ContentControl Content="{Binding Documents.Selected.Content}" IsVisible="{Binding !Documents.IsLevelShown}" />
         <Border Classes="well viewport" IsVisible="{Binding Documents.IsLevelShown}">
@@ -317,11 +385,8 @@
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
             <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
           </Grid>
-          <!--
-            The editors open over the scene stack: the one on top shows and those under it wait. One bar at the bottom for every one:
-            the way down, each name going back to it, the top one's own buttons, and Leave.
-          -->
-          <Border Classes="viewportBar editorBar" Classes.character="{Binding Viewport.IsCharacter}" HorizontalAlignment="Center"
+          <!-- Only the current editor and its actions appear in the bottom bar. -->
+          <Border x:Name="EditorBar" Classes="viewportBar editorBar" Classes.character="{Binding Viewport.IsCharacter}" HorizontalAlignment="Center"
                   Height="34" Padding="6,3,4,3" IsVisible="{Binding Viewport.ShowsEditorBar}">
             <Border.Styles>
               <Style Selector="Border.editorBar">
@@ -333,79 +398,64 @@
                 <Setter Property="Margin" Value="{Binding Viewport.CharacterBarMargin}" />
               </Style>
             </Border.Styles>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <ItemsControl ItemsSource="{Binding Viewport.EditorPath}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="viewports:EditorPathStep">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Button Classes="viewportIcon text" Height="26" CommandParameter="{Binding Depth}"
-                              Command="{Binding $parent[ItemsControl].((shell:MainWindowViewModel)DataContext).Viewport.LeaveToCommand}"
-                              ToolTip.Tip="{Binding Name, StringFormat='Back to {0}'}">
-                        <TextBlock Text="{Binding Name}" Classes="faint" VerticalAlignment="Center" />
-                      </Button>
-                      <TextBlock Text="›" Classes="faint" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <PathIcon Classes="small" Data="{Binding EditorBarIcon}" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding EditorBarName}" VerticalAlignment="Center" FontWeight="Medium" Margin="0,0,4,0" />
-              <Border Classes="vsep" Margin="0" />
-              <Button Classes="viewportIcon text" Height="26" Content="Duplicate and Edit" Command="{Binding DuplicateAndEditCommand}"
-                      IsVisible="{Binding Viewport.IsCreating}"
-                      ToolTip.Tip="Carry on in a copy of the file, which this placed one then names; the first file keeps how it was saved." />
-              <Button Classes="viewportIcon text" Height="26" Command="{Binding Viewport.LeaveTopCommand}" ToolTip.Tip="{Binding Viewport.LeaveTip}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Classes="small" Data="{Binding EditorBarIcon}" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <Button x:Name="LeaveEditor" DockPanel.Dock="Right" Classes="viewportIcon text" Height="26" Command="{Binding Viewport.LeaveTopCommand}"
+                      IsEnabled="{Binding !Viewport.IsTransforming}" AutomationProperties.Name="Leave current editor" ToolTip.Tip="Leave the current editor">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="Leave" VerticalAlignment="Center" />
-                  <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
+                  <PathIcon Data="{x:Static shell:LucideIcons.LeaveEditor}" />
+                  <TextBlock Text="{Binding Viewport.LeaveGesture}" Classes="small" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-            </StackPanel>
+              <Border DockPanel.Dock="Right" Classes="vsep" Margin="8,0,4,0" />
+              <TextBlock Text="{Binding EditorBarName}" ToolTip.Tip="{Binding EditorBarName}" Classes="filePath" FontWeight="Medium" />
+            </DockPanel>
           </Border>
         </Panel>
         </Border>
         </Panel>
-        <!-- The Day dock: an opened environment's day, edited under the viewport it lights. -->
-        <Panel Grid.Row="1" IsVisible="{Binding IsDayDockOpen}">
-          <environments:EnvironmentEditorView x:Name="DayDock" DataContext="{Binding DayDock}"
-                                              Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).DayDockHeight}" />
+        <timelines:ButtonGroup Grid.Row="1" Height="{x:Static timelines:ButtonGroup.TabHeight}" IsVisible="{Binding Docks.IsTabbed}"
+                               ItemsSource="{Binding Docks.Open}" SelectedItem="{Binding Docks.Selected, Mode=TwoWay}" IsEnabled="{Binding !Assets.IsBusyInDrawer}">
+          <timelines:ButtonGroup.ItemTemplate>
+            <DataTemplate x:DataType="shell:DockPane"><TextBlock Text="{Binding Name}" /></DataTemplate>
+          </timelines:ButtonGroup.ItemTemplate>
+        </timelines:ButtonGroup>
+        <Panel Grid.Row="2" Height="{Binding Docks.Day.Height}" IsVisible="{Binding Docks.Day.IsShown}">
+          <environments:EnvironmentEditorView x:Name="DayDock" DataContext="{Binding DayDock}" />
           <controls:HeightGrip Value="{Binding DayDockHeight}"><Border /></controls:HeightGrip>
         </Panel>
-        <!-- The playback dock under the character while the Character Tool has a clip chosen (board 1). -->
         <!-- The music dock under the level: the mixer, the clip and what plays live, of the arrangement playing. -->
-        <Panel Grid.Row="2" IsVisible="{Binding IsMusicDockShown}">
-          <Border Height="{Binding Music.DockHeight, FallbackValue=236}" Background="{DynamicResource EditorPanelBrush}">
+        <Panel Grid.Row="3" Height="{Binding Docks.Music.Height}" IsVisible="{Binding Docks.Music.IsShown}">
+          <Border Background="{DynamicResource EditorPanelBrush}">
             <music:MusicDockView DataContext="{Binding Music}" />
           </Border>
           <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
         </Panel>
-        <Panel Grid.Row="3" IsVisible="{Binding HasClipDock}">
-          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+        <Panel Grid.Row="4" Height="{Binding Docks.Clip.Height}" IsVisible="{Binding Docks.Clip.IsShown}">
+          <Border Background="{DynamicResource EditorPanelBrush}">
             <clipViews:ClipDockView DataContext="{Binding ClipDock}" />
           </Border>
           <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
         </Panel>
         <!-- The Phases dock under the blend space while the Character Tool has one chosen (board 6). -->
-        <Panel Grid.Row="3" IsVisible="{Binding HasBlendSpace}">
-          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+        <Panel Grid.Row="4" Height="{Binding Docks.Phases.Height}" IsVisible="{Binding Docks.Phases.IsShown}">
+          <Border Background="{DynamicResource EditorPanelBrush}">
             <blendSpaceViews:BlendSpacePhasesView DataContext="{Binding PhaseDock}" />
           </Border>
           <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
         </Panel>
-        <Panel Grid.Row="4" IsVisible="{Binding IsContentOpen}">
-          <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
+        <Border Grid.Row="5" Height="{Binding Docks.ReservedHeight}" />
+        <Panel Grid.RowSpan="6" VerticalAlignment="Bottom" Height="{Binding Docks.Content.Height}" IsVisible="{Binding Docks.Content.IsShown}">
+          <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" />
           <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
         </Panel>
         <!-- The import popup over the viewport (board 14), its notch on the chosen model's tile in the drawer under it. -->
-        <Canvas x:Name="ImportLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Canvas x:Name="ImportLayer" Grid.RowSpan="6" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
           <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
           <Border x:Name="ImportNotch" Classes="importNotch" />
         </Canvas>
         <!-- The New character popover over the viewport (board 16). -->
-        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="6" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
           <characters:NewCharacterView x:Name="NewCharacter" DataContext="{Binding Assets.NewCharacter}" />
         </Canvas>
       </Grid>
@@ -541,26 +591,7 @@
                   <TextBlock Text="View" />
                 </StackPanel>
               </TabItem.Header>
-              <DockPanel>
-                <Border DockPanel.Dock="Top" Classes="entityHeader">
-                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Mood}" /></Border>
-                    <TextBlock Grid.Column="1" Text="{Binding MoodHeading}" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="The lighting mood the viewport draws with. Open a mood file in the content drawer to edit it." />
-                  </Grid>
-                </Border>
-                <ScrollViewer>
-                  <controls:PanelCard Header="View" Icon="{x:Static shell:LucideIcons.Visible}">
-                    <StackPanel>
-                      <controls:PanelRow Label="Canvas"
-                                         ToolTip.Tip="Draw the canvas the scene is painted on. Off hides it in the viewport only; the mood and lens keep it.">
-                        <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Viewport.ShowCanvas}" HorizontalAlignment="Left" />
-                      </controls:PanelRow>
-                      <ItemsControl ItemsSource="{Binding ViewSettings.Fields}" ItemTemplate="{StaticResource FieldRow}" />
-                    </StackPanel>
-                  </controls:PanelCard>
-                </ScrollViewer>
-              </DockPanel>
+              <viewports:ViewSettingsView />
             </TabItem>
             <TabItem IsVisible="{Binding Viewport.IsCreating}">
               <TabItem.Header>

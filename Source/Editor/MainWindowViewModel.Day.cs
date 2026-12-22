@@ -10,7 +10,6 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Environments;
 using Straylight.Editor.Core.Environments;
-using Straylight.Editor.Core.Undo;
 
 namespace Straylight.Editor;
 
@@ -29,19 +28,23 @@ public sealed partial class MainWindowViewModel
         get { return DayDock is not null; }
     }
 
-    /// <summary>Raised with an environment's path and its editor when the Day dock opens one.</summary>
-    public event Action<string, EnvironmentEditorViewModel>? EnvironmentRequested;
-
-    /// <summary>The undo history of an environment file the Day dock edits.</summary>
-    public UndoHistory GetEnvironmentHistory(string path)
-    {
-        return _content.GetHistory(path);
-    }
-
     /// <summary>The strip's Day tab: closes the Day dock, or opens it on the environment the scene names.</summary>
     [RelayCommand]
     public void ToggleDayDock()
     {
+        if (Assets.IsBusyInDrawer)
+        {
+            return;
+        }
+
+        bool wasHidden = IsDayDockOpen && !Docks.Day.IsShown;
+        DismissTemporaryContent();
+        if (wasHidden)
+        {
+            Docks.Selected = Docks.Day;
+            return;
+        }
+
         if (IsDayDockOpen)
         {
             CloseDayDock();
@@ -80,7 +83,7 @@ public sealed partial class MainWindowViewModel
     /// Edits the environment in the Day dock, its edits held unsaved, and draws the viewport with it at the dock's hour; reopened
     /// after an undo, it keeps the hour it was at.
     /// </summary>
-    private void OpenEnvironment(string path)
+    private void OpenEnvironment(string path, bool restoring = false)
     {
         EnvironmentDocument document;
         try
@@ -117,16 +120,25 @@ public sealed partial class MainWindowViewModel
             Viewport.Scene.EnvironmentOverride = path;
         }
 
-        ShowEnvironmentFile(path);
+        if (!restoring)
+        {
+            DismissTemporaryContent();
+            ShowEnvironmentFile(path);
+        }
+
         Viewport.Scene.SetHour(editor.Hour);
         DayDockPath = path;
         DayDock = editor;
-        EnvironmentRequested?.Invoke(path, editor);
+        if (!restoring)
+        {
+            Docks.Selected = Docks.Day;
+        }
     }
 
     partial void OnDayDockChanged(EnvironmentEditorViewModel? value)
     {
         OnPropertyChanged(nameof(IsDayDockOpen));
+        WatchHistory();
     }
 
     private void HandleEnvironmentChanged(object? sender, PropertyChangedEventArgs e)
@@ -144,6 +156,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void HandleContentChanged(string fullPath)
     {
+        FollowSetupEdit(fullPath);
         FollowCharacterEdit(fullPath);
         ReopenChangedMood(fullPath);
         if (Character is not null)
@@ -162,34 +175,19 @@ public sealed partial class MainWindowViewModel
 
     private void HandleContentRestored(string fullPath)
     {
-        ReopenRestoredMood(fullPath);
+        if (_mood is not null && _content.IsUnsaved(_mood.Path) && IsPath(_mood.Path, fullPath))
+        {
+            OpenMood(_mood.Path, true);
+        }
+
         ReopenData(fullPath);
         ReopenFlows(fullPath);
         ReopenMusic(fullPath);
         ReshowCharacterSetup(fullPath);
-        foreach (string setup in _openSetups.Keys.ToList())
-        {
-            if (IsPath(setup, fullPath))
-            {
-                OpenSetup(setup);
-            }
-        }
-
         ReopenSetupsOf(fullPath);
-        if (Character is not null)
+        if (DayDockPath is not null && IsPath(DayDockPath, fullPath))
         {
-            ShowCharacter(fullPath);
-        }
-
-        if (DayDockPath is null)
-        {
-            return;
-        }
-
-        string dockPath = _content.GetFullPath(DayDockPath);
-        if (string.Equals(dockPath, fullPath, StringComparison.OrdinalIgnoreCase))
-        {
-            OpenEnvironment(DayDockPath);
+            OpenEnvironment(DayDockPath, true);
         }
     }
 

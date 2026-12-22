@@ -6,8 +6,8 @@ using Avalonia.Media;
 namespace Straylight.Editor;
 
 /// <summary>
-/// Path data of the editor's icons on a 24 by 24 grid: one outline family, Lucide (ISC), drawn as strokes in the text colour by
-/// the theme's <c>PathIcon</c>. The Visual Studio logo is Simple Icons' (CC0) and is filled (<c>PathIcon.filled</c>).
+/// Icons on a 24 by 24 grid: Lucide (ISC) and the editor's own Architect and Play marks, drawn in the text colour by the
+/// theme's <c>PathIcon</c>. The Visual Studio logo is Simple Icons' (CC0) and is filled (<c>PathIcon.filled</c>).
 /// </summary>
 public static class LucideIcons
 {
@@ -30,6 +30,8 @@ public static class LucideIcons
     public static Geometry Grid { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M3 9h18 M3 15h18 M9 3v18 M15 3v18");
     public static Geometry DepthFade { get; } = Parse("M8 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z M2 15a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z");
     public static Geometry Play { get; } = Parse("M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z");
+    public static Geometry PlayInEditor { get; } = Parse("M5 1V23L23 12Z");
+    public static Geometry PlayStandalone { get; } = Parse("M1 4V20L13 12Z M15 3H24V12H21.5V7.3L16.8 12L15 10.2L19.7 5.5H15Z");
     public static Geometry Duplicate { get; } = Parse("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2");
     public static Geometry Delete { get; } = Parse("M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2");
     public static Geometry Save { get; } = Parse("M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7 M7 3v4a1 1 0 0 0 1 1h7");
@@ -54,6 +56,9 @@ public static class LucideIcons
     public static Geometry Refresh { get; } = Parse("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5");
     public static Geometry New { get; } = Parse("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z M14 2v5a1 1 0 0 0 1 1h5 M9 15h6 M12 18v-6");
     public static Geometry Rename { get; } = Parse("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4");
+    public static Geometry Compile { get; } = Parse("M3 18L12 9L15 12L6 21L3 21Z M8 6L12 2L16 3L22 9L18 13L14 9L12 11Z");
+    public static Geometry LeaveEditor { get; } = Parse("M10 3H3V21H10 M9 12H22 M16 6L22 12L16 18");
+    public static Geometry Shading { get; } = Parse("M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2Z M12 5A7 7 0 0 1 12 19Z");
     public static Geometry Expand { get; } = Parse("M6 9l6 6 6-6");
     public static Geometry Collapse { get; } = Parse("M18 15l-6-6-6 6");
     public static Geometry Folder { get; } = Parse("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z");
@@ -130,6 +135,8 @@ public static class LucideIcons
     public static Geometry Snap { get; } = Parse("M12 15l4 4 M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282z M5 8l4 4");
     public static Geometry Sun { get; } = Parse("M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41");
     public static Geometry Sky { get; } = Parse("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z");
+    public static Geometry Weather { get; } = Parse("M5 14A6 6 0 1 1 15 7H17A4 4 0 0 1 19 14 M9 14L7 19 M14 15L11 22 M18 17L16 21");
+    public static Geometry Export { get; } = Parse("M3 15V21H21V15 M12 16V2 M6 8L12 2L18 8");
     public static Geometry Fog { get; } = Parse("M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242 M16 17H7 M17 21H9");
     public static Geometry Grade { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M12 18a6 6 0 0 0 0-12v12z");
     public static Geometry Maximize { get; } = Parse("M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3");
@@ -152,9 +159,13 @@ public static class LucideIcons
     public static Geometry Tree { get; } = Parse("M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z M12 19v3");
 
     public static Geometry Building { get; } = Parse("M10 12h4 M10 8h4 M14 21v-3a2 2 0 0 0-4 0v3 M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2 M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16");
-    public static Geometry PushWall { get; } = Parse("M18 8l4 4-4 4 M2 12h20 M6 8l-4 4 4 4");
+    public static Geometry DrawWall { get; } = Parse("M2 9H22 M2 15H22 M2 6V18 M22 6V18");
+    public static Geometry PushWall { get; } = Parse("M3 10H21 M3 14H21 M12 7V1.5 M8.5 5L12 1.5L15.5 5 M12 17V22.5 M8.5 19L12 22.5L15.5 19");
     public static Geometry MoveCorner { get; } = Parse("M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M5 7v8a4 4 0 0 0 4 4h8");
-    public static Geometry SplitWall { get; } = Parse("M16 3h5v5 M8 3H3v5 M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3 M15 9l6-6");
+    public static Geometry SplitWall { get; } = Parse("M2 9H10 M14 9H22 M2 15H10 M14 15H22 M12 4V8.5 M12 15.5V20 M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z");
+    public static Geometry BendWall { get; } = Parse("M3 18Q12 -6 21 18 M1.5 18a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z M10.5 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z M19.5 18a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z");
+    public static Geometry CutOpening { get; } = Parse("M2 9H7V15H2 M22 9H17V15H22 M7 6V18 M17 6V18");
+    public static Geometry PlaceFitting { get; } = Parse("M2 15H6V19H2 M22 15H18V19H22 M6 15V3A12 12 0 0 1 18 15");
     public static Geometry Arc { get; } = Parse("M3 20a17 17 0 0 1 17-17 M3 20h0 M20 3h0");
     public static Geometry Wall { get; } = Parse("M12 20h9 M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z");
     public static Geometry Room { get; } = Parse("M5 3a2 2 0 0 0-2 2 M19 3a2 2 0 0 1 2 2 M21 19a2 2 0 0 1-2 2 M5 21a2 2 0 0 1-2-2 M9 3h1 M9 21h1 M14 3h1 M14 21h1 M3 9v1 M21 9v1 M3 14v1 M21 14v1");
@@ -270,6 +281,7 @@ public static class LucideIcons
     public static Geometry Anchor { get; } = Parse("M12 22V8 M5 12H2a10 10 0 0 0 20 0h-3 M9 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0");
 
     public static Geometry Link { get; } = Parse("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71");
+    public static Geometry Unlink { get; } = Parse("M15 3.3a4.5 4.5 0 0 1 6 6L17.8 13Q16.4 14.4 14 14M9 20.7a4.5 4.5 0 0 1-6-6L6.2 11Q7.6 9.6 10 10M10 3v3M4 5l2 2M14 21v-3M20 19l-2-2");
 
     public static Geometry Locate { get; } = Parse("M2 12h3 M19 12h3 M12 2v3 M12 19v3 M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0");
 
@@ -285,6 +297,8 @@ public static class LucideIcons
         [nameof(Grid)] = Grid,
         [nameof(DepthFade)] = DepthFade,
         [nameof(Play)] = Play,
+        [nameof(PlayInEditor)] = PlayInEditor,
+        [nameof(PlayStandalone)] = PlayStandalone,
         [nameof(Duplicate)] = Duplicate,
         [nameof(Delete)] = Delete,
         [nameof(Save)] = Save,
@@ -376,6 +390,8 @@ public static class LucideIcons
         [nameof(Snap)] = Snap,
         [nameof(Sun)] = Sun,
         [nameof(Sky)] = Sky,
+        [nameof(Weather)] = Weather,
+        [nameof(Export)] = Export,
         [nameof(Fog)] = Fog,
         [nameof(Grade)] = Grade,
         [nameof(Maximize)] = Maximize,
@@ -396,9 +412,13 @@ public static class LucideIcons
         [nameof(Restore)] = Restore,
         [nameof(Building)] = Building,
         [nameof(Tree)] = Tree,
+        [nameof(DrawWall)] = DrawWall,
         [nameof(PushWall)] = PushWall,
         [nameof(MoveCorner)] = MoveCorner,
         [nameof(SplitWall)] = SplitWall,
+        [nameof(BendWall)] = BendWall,
+        [nameof(CutOpening)] = CutOpening,
+        [nameof(PlaceFitting)] = PlaceFitting,
         [nameof(Arc)] = Arc,
         [nameof(Wall)] = Wall,
         [nameof(Room)] = Room,
@@ -501,6 +521,7 @@ public static class LucideIcons
         [nameof(Limb)] = Limb,
         [nameof(Anchor)] = Anchor,
         [nameof(Link)] = Link,
+        [nameof(Unlink)] = Unlink,
         [nameof(Locate)] = Locate,
     }.ToFrozenDictionary();
 

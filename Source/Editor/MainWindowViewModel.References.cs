@@ -47,6 +47,7 @@ public sealed partial class MainWindowViewModel
     private void RevealContentFile(string path)
     {
         IsContentOpen = true;
+        Docks.Selected = Docks.Content;
         if (Assets.Reveal(path) is null)
         {
             Viewport.Status = $"{path} is not in the content folder.";

@@ -6,6 +6,7 @@
              x:DataType="viewports:ToolRailViewModel">
   <!-- The tools of what is being edited, one column on the viewport's left edge: the chosen one, or the one whose key was pressed, is lit. -->
   <Border Classes="viewportBar" Height="NaN" Padding="3">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <ItemsControl ItemsSource="{Binding Groups}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="viewports:ToolGroup">
@@ -25,5 +26,6 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    </ScrollViewer>
   </Border>
 </UserControl>

@@ -1,10 +1,15 @@
 using System;
 using System.IO;
 
+using NSubstitute;
+
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Tests.Scenes;
+using Straylight.Editor.Persistence.Layout;
+using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests;
@@ -24,6 +29,30 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     private readonly EditorSceneTestsBuilder _scene = new EditorSceneTestsBuilder();
     private UnsavedContent? _content;
     private MainWindowViewModel? _viewModel;
+
+    public IGameLauncher Launcher { get; } = Substitute.For<IGameLauncher>();
+
+    public EditorLayout? Layout { get; private set; }
+
+    public MainWindowViewModelTestsBuilder WithLayout()
+    {
+        string path = Path.Combine(_scene.ContentFolder, "Layout.json");
+        Layout = new EditorLayout(path);
+        return this;
+    }
+
+    public MenuChoice Choice(string name)
+    {
+        foreach (MenuChoice choice in ViewModel.PaletteChoices)
+        {
+            if (choice.Name == name)
+            {
+                return choice;
+            }
+        }
+
+        throw new InvalidOperationException("No palette entry: " + name);
+    }
 
     public MainWindowViewModelTestsBuilder()
     {
@@ -107,7 +136,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         ViewportViewModel viewport = new ViewportViewModel(scene, false);
         ContentFileFinder files = new ContentFileFinder(_content);
         InspectorViewModel inspector = new InspectorViewModel(scene, files.Find);
-        return new MainWindowViewModel(viewport, inspector, _content, null, null, null, null);
+        return new MainWindowViewModel(viewport, inspector, _content, null, null, null, Layout, Launcher);
     }
 
     private void WriteFile(string path, string text)

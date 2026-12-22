@@ -32,6 +32,11 @@ internal sealed class ViewportViewModelGreyboxTestsBuilder : IDisposable
         return viewport;
     }
 
+    public string ReadSavedScene()
+    {
+        return _scene.ReadScene(Yard);
+    }
+
     /// <summary>Opens a character's editor over whatever the viewport has open, as the content drawer does.</summary>
     public CharacterStage OpenCharacter(ViewportViewModel viewport)
     {

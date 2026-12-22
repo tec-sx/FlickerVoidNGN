@@ -113,7 +113,11 @@ public sealed class TimeRuler : TimelineControl
         using DrawingContext.PushedState below = context.PushTransform(Matrix.CreateTranslation(0, strip));
 
         TimelineDrawing.ShadeOutsidePeriod(context, timeline, bounds, ThemeColors.Fade(colors.Deep, 0.6));
-        DrawTicks(context, timeline, bounds, colors);
+        double time = TimelineDrawing.PositionOf(timeline);
+        double x = timeline.Range.ToX(time);
+        bool showChip = ShowsPosition && x >= 0 && x <= bounds.Width;
+        double left = showChip ? TimelineDrawing.ChipLeft(x, bounds.Width) : double.NegativeInfinity;
+        DrawTicks(context, timeline, bounds, colors, left);
         if (ShowsRegions)
         {
             DrawLead(context, timeline, bounds, colors);
@@ -121,15 +125,13 @@ public sealed class TimeRuler : TimelineControl
         }
 
         TimelineDrawing.HorizontalLine(context, colors.Line, bounds.Height - 1, 0, bounds.Width);
-        if (!ShowsPosition)
+        if (!showChip)
         {
             return;
         }
 
-        double time = TimelineDrawing.PositionOf(timeline);
-        double x = timeline.Range.ToX(time);
         string label = timeline.Scale.Format(time);
-        TimelineDrawing.Position(context, x, bounds.Height, ChipTop, label, colors.Accent, colors.AccentInk);
+        TimelineDrawing.Position(context, x, bounds.Height, ChipTop, label, colors.Accent, colors.AccentInk, bounds.Width);
     }
 
     /// <summary>Writes the timeline's lead label over the time before its first region, in place of the bar numbers there.</summary>
@@ -294,7 +296,7 @@ public sealed class TimeRuler : TimelineControl
         context.DrawGeometry(TimelineDrawing.Brush(colors.Accent), null, handle);
     }
 
-    private void DrawTicks(DrawingContext context, TimelineViewModel timeline, Rect bounds, StyledColors colors)
+    private void DrawTicks(DrawingContext context, TimelineViewModel timeline, Rect bounds, StyledColors colors, double chipLeft)
     {
         timeline.Scale.GetTicks(timeline.Range, _ticks);
         foreach (TimeTick tick in _ticks)
@@ -325,7 +327,12 @@ public sealed class TimeRuler : TimelineControl
 
             TimelineDrawing.VerticalLine(context, line, x, LabelTop, bounds.Height);
             FormattedText label = GetLabel(tick.Label, text, weight);
-            context.DrawText(label, new Point(TimelineDrawing.Crisp(x) + 4, LabelTop - 1));
+            double left = TimelineDrawing.Crisp(x) + 4;
+            if (left + label.Width <= chipLeft - 2 || left >= chipLeft + TimelineDrawing.ChipWidth + 2)
+            {
+                Point origin = new Point(left, LabelTop - 1);
+                context.DrawText(label, origin);
+            }
         }
     }
 

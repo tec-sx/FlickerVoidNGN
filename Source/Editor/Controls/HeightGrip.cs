@@ -49,7 +49,8 @@ public sealed class HeightGrip : Border
             return;
         }
 
-        _startValue = Value;
+        Control? panel = Parent as Control;
+        _startValue = panel?.Bounds.Height ?? Value;
         _startY = e.GetPosition(top).Y;
         _dragging = true;
         e.Pointer.Capture(this);
@@ -67,7 +68,8 @@ public sealed class HeightGrip : Border
 
         double y = e.GetPosition(top).Y;
         double largest = Math.Max(Minimum, top.Bounds.Height * LargestShare);
-        Value = Math.Clamp(_startValue + _startY - y, Minimum, largest);
+        double height = Math.Clamp(_startValue + _startY - y, Minimum, largest);
+        SetCurrentValue(ValueProperty, height);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -75,5 +77,11 @@ public sealed class HeightGrip : Border
         base.OnPointerReleased(e);
         _dragging = false;
         e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        _dragging = false;
+        base.OnPointerCaptureLost(e);
     }
 }

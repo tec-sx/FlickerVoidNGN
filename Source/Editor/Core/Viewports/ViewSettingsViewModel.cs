@@ -2,17 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
+using CommunityToolkit.Mvvm.ComponentModel;
+
 using Straylight.Editor.Core.Inspector;
 using Straylight.Framework.Presentation.Direction.Moods;
 
 namespace Straylight.Editor.Core.Viewports;
 
-/// <summary>
-/// The look of the viewport: a field for every value of the lighting mood it draws the scene with, from the sun to the tonemapper,
-/// in the mood's own order, edited in place in the mood's values by name, files such as the canvas picked among those of their kind;
-/// <see cref="Edited"/> follows each edit.
-/// </summary>
-public sealed class ViewSettingsViewModel
+/// <summary>The base mood's fields in canonical order and a searchable, grouped presentation of the same editors.</summary>
+public sealed partial class ViewSettingsViewModel : ObservableObject
 {
     /// <param name="sparse">True for the default mood, which keeps only the values that differ from the Engine's defaults.</param>
     public ViewSettingsViewModel(JsonObject mood, bool sparse, FindContentFiles? files)
@@ -27,6 +25,8 @@ public sealed class ViewSettingsViewModel
         }
 
         Fields = fields;
+        Groups = MakeGroups();
+        UpdateSummaries();
     }
 
     public event Action? Edited;
@@ -36,8 +36,64 @@ public sealed class ViewSettingsViewModel
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
 
+    public IReadOnlyList<ViewSettingsGroup> Groups { get; }
+
+    [ObservableProperty]
+    public partial string? SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasMatches { get; private set; } = true;
+
+    partial void OnSearchTextChanged(string? value)
+    {
+        string text = value ?? "";
+        string[] terms = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        bool showChannels = false;
+        foreach (string term in terms)
+        {
+            if (term.Equals("rgb", StringComparison.OrdinalIgnoreCase) || term.Equals("red", StringComparison.OrdinalIgnoreCase) ||
+                term.Equals("green", StringComparison.OrdinalIgnoreCase) || term.Equals("blue", StringComparison.OrdinalIgnoreCase))
+            {
+                showChannels = true;
+                break;
+            }
+        }
+
+        bool found = false;
+        foreach (ViewSettingsGroup group in Groups)
+        {
+            group.Filter(terms, showChannels);
+            found |= group.IsVisible;
+        }
+
+        HasMatches = found;
+    }
+
+    internal void RestoreBrowsing(ViewSettingsViewModel previous)
+    {
+        for (int index = 0; index < Groups.Count; index++)
+        {
+            Groups[index].RestoreFold(previous.Groups[index]);
+        }
+
+        SearchText = previous.SearchText;
+    }
+
+    internal void Reveal(FieldViewModel field)
+    {
+        SearchText = "";
+        foreach (ViewSettingsGroup group in Groups)
+        {
+            if (group.Reveal(field))
+            {
+                break;
+            }
+        }
+    }
+
     private void RaiseEdited()
     {
+        UpdateSummaries();
         if (Edited is not null)
         {
             Edited();

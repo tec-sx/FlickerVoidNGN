@@ -199,9 +199,10 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         }
     }
 
-    private static bool Matches(AssetEntry entry, IReadOnlyList<AssetType> types, string text)
+    internal static bool Matches(AssetEntry entry, IReadOnlyList<AssetType> types, string text, bool matchPath = false)
     {
-        return entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase) && (types.Count == 0 || types.Contains(entry.Type));
+        string name = matchPath ? entry.Path : entry.Name;
+        return name.Contains(text, StringComparison.OrdinalIgnoreCase) && (types.Count == 0 || types.Contains(entry.Type));
     }
 
     /// <summary>The folder's visible files that no other file owns, each with the files it owns and its settings, sorted by name.</summary>
@@ -218,33 +219,50 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         }
 
         fileNames.Sort(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, string> owners = [];
+        Dictionary<string, string> keys = new Dictionary<string, string>(ContentManager.PathComparer);
         foreach (string fileName in fileNames)
         {
-            if (FindOwner(fileName, fileNames) is { } owner)
+            string key = GetKey(fileName);
+            keys.TryAdd(key, fileName);
+        }
+
+        HashSet<string> ownedFiles = new HashSet<string>(ContentManager.PathComparer);
+        Dictionary<string, List<string>> children = new Dictionary<string, List<string>>(ContentManager.PathComparer);
+        foreach (string fileName in fileNames)
+        {
+            string? owner = FindOwner(fileName, keys);
+            if (owner is not null)
             {
-                owners.Add(fileName, owner);
+                if (!children.TryGetValue(owner, out List<string>? names))
+                {
+                    names = new List<string>();
+                    children.Add(owner, names);
+                }
+
+                names.Add(fileName);
+                ownedFiles.Add(fileName);
             }
         }
 
         List<AssetEntry> groups = [];
         foreach (string fileName in fileNames)
         {
-            if (owners.ContainsKey(fileName))
+            if (ownedFiles.Contains(fileName))
             {
                 continue;
             }
 
             AssetEntry entry = CreateEntry(fullFolder, fileName);
+            if (!children.TryGetValue(fileName, out List<string>? members))
+            {
+                groups.Add(entry);
+                continue;
+            }
+
             List<AssetEntry> owned = [];
             List<AssetEntry> settings = [];
-            foreach (string ownedName in fileNames)
+            foreach (string ownedName in members)
             {
-                if (owners.GetValueOrDefault(ownedName) != fileName)
-                {
-                    continue;
-                }
-
                 AssetEntry file = CreateEntry(fullFolder, ownedName);
                 if (AssetTypes.IsSettings(ownedName))
                 {
@@ -266,21 +284,19 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
     /// The file that owns the named one: of the files whose key (<see cref="GetKey"/>) and a dot start its name, the one with the
     /// shortest key, shorter than its own, so the files of a group all start with the group's name.
     /// </summary>
-    private static string? FindOwner(string fileName, List<string> fileNames)
+    private static string? FindOwner(string fileName, Dictionary<string, string> keys)
     {
-        string? owner = null;
-        int ownerKeyLength = GetKey(fileName).Length;
-        foreach (string other in fileNames)
+        string key = GetKey(fileName);
+        for (int dot = key.IndexOf('.'); dot > 0; dot = key.IndexOf('.', dot + 1))
         {
-            string key = GetKey(other);
-            if (key.Length < ownerKeyLength && fileName.StartsWith(key + ".", StringComparison.OrdinalIgnoreCase))
+            string prefix = key.Substring(0, dot);
+            if (keys.TryGetValue(prefix, out string? owner))
             {
-                owner = other;
-                ownerKeyLength = key.Length;
+                return owner;
             }
         }
 
-        return owner;
+        return null;
     }
 
     /// <summary>What a file's owned files are named after: a creation's name without extensions, else the whole file name.</summary>
@@ -302,20 +318,12 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         string name = GetName(fileName);
         AssetType type = AssetTypes.Read(fullPath);
         string? thumbnail = null;
-        if (IsDrawnImage(fileName))
+        if (AssetThumbnails.Supports(fileName))
         {
             thumbnail = fullPath;
         }
 
         return new AssetEntry(path, name, type) { Thumbnail = thumbnail };
-    }
-
-    /// <summary>Whether the browser can decode the image for a thumbnail (the formats Avalonia reads).</summary>
-    private static bool IsDrawnImage(string fileName)
-    {
-        string extension = Path.GetExtension(fileName);
-        return extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase);
     }
 
     private AssetFolder ReadFolder(string fullFolder, string path, string name)

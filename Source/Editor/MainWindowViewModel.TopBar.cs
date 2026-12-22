@@ -46,11 +46,11 @@ public sealed partial class MainWindowViewModel
         get
         {
             string files = string.Join(Environment.NewLine, UnsavedPaths);
-            return "Unsaved; click to save all (Ctrl+S saves what is shown):" + Environment.NewLine + files;
+            return "Review unsaved files (Ctrl+S saves what is shown):" + Environment.NewLine + files;
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasUnsavedChanges))]
     public void SaveEverything()
     {
         SaveAll();
@@ -58,6 +58,8 @@ public sealed partial class MainWindowViewModel
 
     private void RaiseTopBarChanged()
     {
+        OnPropertyChanged(nameof(UnsavedPaths));
+        SaveEverythingCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(LevelName));
         OnPropertyChanged(nameof(IsLevelUnsaved));
         OnPropertyChanged(nameof(UnsavedCount));

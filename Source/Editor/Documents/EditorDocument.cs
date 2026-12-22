@@ -2,6 +2,8 @@ using System.Windows.Input;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Straylight.Editor.Core.Undo;
+
 namespace Straylight.Editor.Documents;
 
 /// <summary>
@@ -12,6 +14,21 @@ public sealed partial class EditorDocument(string key, string title, object cont
 {
     /// <summary>What makes it one tab: the file it edits, or the editor's name when it edits many.</summary>
     public string Key { get; } = key;
+
+    public bool IsFile { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilePath))]
+    public partial string? SelectedFile { get; set; }
+
+    public string? FilePath
+    {
+        get { return IsFile ? Key : SelectedFile; }
+    }
+
+    /// <summary>The history currently edited by the tab and its side column; null for a read-only tab.</summary>
+    [ObservableProperty]
+    public partial UndoHistory? History { get; set; }
 
     /// <summary>The tab's name; a tab that shows another file in place, as the references do, renames itself.</summary>
     [ObservableProperty]

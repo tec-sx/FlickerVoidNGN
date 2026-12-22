@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 
+using Avalonia.Media;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -26,15 +28,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     private bool _refreshing;
     private BuildingDrawType _nextDrawType;
     private int _fittingIndex = -1;
-    private int _partIndex = -1;
 
     public ArchitectToolsViewModel(ViewportViewModel viewport)
     {
         _viewport = viewport;
     }
-
-    /// <summary>The parts of the building entered, as the Parts list shows them.</summary>
-    public ObservableCollection<ArchitectPart> Parts { get; } = new ObservableCollection<ArchitectPart>();
 
     /// <summary>The names of the fittings the packs offer, for the Fitting tool's list.</summary>
     public ObservableCollection<string> FittingNames { get; } = new ObservableCollection<string>();
@@ -58,6 +56,39 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     public bool IsInside
     {
         get { return _viewport.IsArchitect; }
+    }
+
+    internal ArchitectMode? Mode
+    {
+        get { return _viewport.Architect; }
+    }
+
+    public Geometry PartIcon
+    {
+        get
+        {
+            if (ShowsDoor)
+            {
+                return LucideIcons.Door;
+            }
+
+            if (ShowsWindowGlass)
+            {
+                return LucideIcons.Window;
+            }
+
+            if (ShowsOpening)
+            {
+                return LucideIcons.CutOpening;
+            }
+
+            if (ShowsWall)
+            {
+                return IsCurved ? LucideIcons.BendWall : LucideIcons.DrawWall;
+            }
+
+            return LucideIcons.Building;
+        }
     }
 
     public string DrawSummary
@@ -190,6 +221,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
 
             if (wall is not null)
             {
+                if (wall.IsArc)
+                {
+                    return "Curved wall " + wall.Id.ToString(CultureInfo.InvariantCulture);
+                }
+
                 return ArchitectMode.WallName(wall);
             }
 
@@ -584,6 +620,18 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool LinksTop { get; set; } = true;
 
+    [ObservableProperty]
+    public partial bool LinksBottom { get; set; } = true;
+
+    public string ProfileName
+    {
+        get
+        {
+            CornerProfileType profile = (CornerProfileType)ProfileIndex;
+            return profile.ToString();
+        }
+    }
+
     /// <summary>The corners' profile: round, pointed, straight or scooped, as the profile list shows them.</summary>
     public int ProfileIndex
     {
@@ -600,7 +648,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         set
         {
             PlanOpening? opening = GetOpening();
-            if (opening is null || _refreshing || value < 0)
+            if (opening is null || _refreshing || value < 0 || value > (int)CornerProfileType.Scooped)
             {
                 return;
             }
@@ -609,6 +657,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             {
                 OpeningCorner corner = opening.Corners[i];
                 corner.Profile = (CornerProfileType)value;
+                // Zero is a round arc even when the profile is pointed. Keep a fitting's own lancet amount.
+                if (corner.Profile == CornerProfileType.Pointed && corner.Amount <= 0)
+                {
+                    corner.Amount = 1;
+                }
+
                 opening.Corners[i] = corner;
             }
 
@@ -817,29 +871,6 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         get { return _fittings.Count == 0; }
     }
 
-    /// <summary>The part picked in the Parts list, which picks it in the building.</summary>
-    public int PartIndex
-    {
-        get { return _partIndex; }
-        set
-        {
-            if (value == _partIndex)
-            {
-                return;
-            }
-
-            _partIndex = value;
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is not null && !_refreshing && value >= 0 && value < Parts.Count)
-            {
-                ArchitectPart part = Parts[value];
-                mode.Select(part.Type, part.Id);
-            }
-
-            OnPropertyChanged(nameof(PartIndex));
-        }
-    }
-
     [RelayCommand]
     public void ApplyDraw()
     {
@@ -902,7 +933,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Opening", ArchitectToolType.Opening, Core.Architect.ArchitectTools.Opening, Tools);
         AddToolChoice(choices, "Door or window", ArchitectToolType.Fitting, Core.Architect.ArchitectTools.Fitting, Tools);
         choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, GetGesture(ViewportBindings.Delete)));
-        choices.Add(new MenuChoice("Leave", _viewport.LeaveArchitect, Building, null, "Esc"));
+        choices.Add(new MenuChoice("Leave", _viewport.LeaveTop, Building, null, _viewport.LeaveGesture));
         return choices;
     }
 
@@ -923,13 +954,13 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 RefreshParts(mode);
                 FollowMode(mode);
             }
-            else if (Parts.Count > 0)
+            else if (Parts.Count > 0 && !_viewport.IsCreating)
             {
-                Parts.Clear();
-                _partIndex = -1;
+                ClearParts();
             }
 
             OnPropertyChanged(string.Empty);
+            RemoveListedPartCommand.NotifyCanExecuteChanged();
         }
         finally
         {
@@ -1007,23 +1038,8 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
 
         if (!same)
         {
-            Parts.Clear();
-            for (int i = 0; i < wanted.Count; i++)
-            {
-                Parts.Add(wanted[i]);
-            }
-        }
-
-        _partIndex = -1;
-        for (int i = 0; i < Parts.Count; i++)
-        {
-            ArchitectPart part = Parts[i];
-            bool isBuilding = part.Type == PlanPartType.None && mode.SelectedType == PlanPartType.None;
-            if (isBuilding || (part.Type == mode.SelectedType && part.Id == mode.SelectedId && part.Type != PlanPartType.None))
-            {
-                _partIndex = i;
-                break;
-            }
+            Parts = wanted;
+            FilterParts(true);
         }
     }
 
@@ -1102,9 +1118,10 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
 
         float size = (float)Math.Clamp(value, 0, 1);
         SetCornerSize(opening, index, size);
-        if (LinksTop && index < 2)
+        bool linked = index < 2 ? LinksTop : LinksBottom;
+        if (linked)
         {
-            SetCornerSize(opening, 1 - index, size);
+            SetCornerSize(opening, index ^ 1, size);
         }
 
         ApplyOpening("Set the opening's corners");
@@ -1220,7 +1237,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
 
     private static string Metres(float value)
     {
-        return value.ToString("0.00", CultureInfo.InvariantCulture);
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
     /// <summary>The two ends of a wall's line.</summary>

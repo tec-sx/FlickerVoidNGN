@@ -27,6 +27,7 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     /// <summary>The components the user folded or opened, by name, kept from one selection to the next.</summary>
     private readonly Dictionary<string, bool> _expanded = [];
+    private bool _scaleLinked;
 
     /// <param name="scene">The scene whose selection is inspected.</param>
     /// <param name="files">Finds the content files a field may name, to suggest them.</param>
@@ -42,6 +43,9 @@ public sealed partial class InspectorViewModel : ObservableObject
     /// <summary>The name of the selected entity's icon, the outline's.</summary>
     [ObservableProperty]
     public partial string Icon { get; set; } = NoIcon;
+
+    [ObservableProperty]
+    public partial string Kind { get; private set; } = "Entity";
 
     /// <summary>Where the selected entity is: its folder, then the entities it is nested under (Street / Inn); empty at the top.</summary>
     [ObservableProperty]
@@ -118,7 +122,13 @@ public sealed partial class InspectorViewModel : ObservableObject
             return true;
         }
 
-        if (component.Title.Contains(FilterText, StringComparison.OrdinalIgnoreCase))
+        if (component.Title.Contains(FilterText, StringComparison.OrdinalIgnoreCase)
+            || component.Header.Contains(FilterText, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (component.Building is not null && component.Building.Matches(FilterText))
         {
             return true;
         }
@@ -187,11 +197,26 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     private void Rebuild()
     {
+        foreach (ComponentViewModel previous in Components)
+        {
+            if (previous.Component == "transform")
+            {
+                foreach (FieldViewModel item in previous.Fields)
+                {
+                    if (item.HasLink)
+                    {
+                        _scaleLinked = item.IsLinked;
+                    }
+                }
+            }
+        }
+
         EditorScene world = _scene;
         if (_scene.Selection.Selected is not { } entity || !world.IsAlive(entity))
         {
             Title = NothingSelected;
             Icon = NoIcon;
+            Kind = "Entity";
             Place = "";
             Template = null;
             Components = [];
@@ -202,7 +227,9 @@ public sealed partial class InspectorViewModel : ObservableObject
 
         Title = entity.Name;
 
-        Icon = SceneIcons.For(entity);
+        bool building = entity.Entry["building"] is not null;
+        Icon = building ? "Building" : SceneIcons.For(entity);
+        Kind = building ? "Building" : "Entity";
         Place = DescribePlace(entity);
         Template = CreateTemplatePicker(entity);
         List<ComponentViewModel> components = [];
@@ -217,6 +244,17 @@ public sealed partial class InspectorViewModel : ObservableObject
             }
 
             ComponentViewModel shown = new(_scene, entity, component, _files);
+            if (component == "transform")
+            {
+                foreach (FieldViewModel item in shown.Fields)
+                {
+                    if (item.HasLink)
+                    {
+                        item.IsLinked = _scaleLinked;
+                    }
+                }
+            }
+
             shown.IsExpanded = _expanded.GetValueOrDefault(component, components.Count < OpenComponents);
             shown.PropertyChanged += (_, change) => RememberFolding(shown, change.PropertyName);
             components.Add(shown);

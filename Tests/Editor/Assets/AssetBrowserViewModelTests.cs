@@ -1,5 +1,10 @@
+using System.Diagnostics;
+
+using Avalonia.Threading;
+
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Music;
+using Straylight.Editor.Tests;
 
 namespace Straylight.Editor.Assets.Tests;
 
@@ -8,6 +13,151 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     private readonly AssetBrowserViewModelTestsBuilder _builder = new();
 
     public void Dispose() => _builder.Dispose();
+
+    [Fact]
+    public void ResolvingAChoiceIgnoresTheDrawersPreviousSearchAndType()
+    {
+        _builder.WithFile("Rooms/Cache.slscene");
+        _builder.WithFile("Props/Cache.glb");
+        AssetBrowserViewModel browser = _builder.Build();
+        browser.SearchText = "missing";
+        browser.SelectedFilter = browser.Filters[1];
+
+        AssetEntry? asset = browser.Reveal("Props/Cache.glb");
+
+        asset.Should().NotBeNull();
+        browser.SelectedAsset.Should().BeSameAs(asset);
+        browser.FolderName.Should().Be("Props");
+        browser.SearchText.Should().BeEmpty();
+        browser.SelectedFilter.IsAll.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DiskChangesRefreshTheLatestQueryAndDoNotInterruptDrawerActions()
+    {
+        await HeadlessEditor.Session.Dispatch(CheckIndex, CancellationToken.None);
+    }
+
+    private void CheckIndex()
+    {
+        _builder.WithFile("Art/Original.glb");
+        AssetBrowserViewModel browser = _builder.Build();
+        browser.StartIndex();
+        try
+        {
+            browser.SearchText = "Original";
+            WaitForResult("Art/Original.glb");
+            browser.IsInteracting = true;
+            _builder.WithFile("Art/Sub/Added.glb");
+            Dispatcher.UIThread.RunJobs();
+            browser.SelectedAsset = browser.Items[0];
+            browser.IsInteracting = false;
+            browser.SearchText = "Added";
+            WaitForResult("Art/Sub/Added.glb");
+            browser.FindFiles("Original").Should().ContainSingle();
+            browser.SearchText.Should().Be("Added");
+            browser.SelectedAsset.Should().BeNull();
+        }
+        finally
+        {
+            browser.StopIndex();
+        }
+
+        void WaitForResult(string path)
+        {
+            Stopwatch elapsed = Stopwatch.StartNew();
+            while (browser.Items.Count == 0 && elapsed.ElapsedMilliseconds < 5000)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(5);
+            }
+
+            browser.Items.Should().ContainSingle().Which.Path.Should().Be(path);
+        }
+    }
+
+    [Fact]
+    public void ScopedQueriesReuseThePaletteSnapshotUntilRefresh()
+    {
+        _builder.WithFile("Rooms/Cache.slscene");
+        _builder.WithFile("Props/Cache.glb");
+        AssetBrowserViewModel browser = _builder.Build();
+        IReadOnlyList<AssetEntry> files = browser.FindFiles();
+        browser.FindFiles("cache.glb").Should().ContainSingle().Which.Path.Should().Be("Props/Cache.glb");
+        browser.FindFiles("rooms/cache").Should().ContainSingle().Which.Path.Should().Be("Rooms/Cache.slscene");
+        browser.SelectedFolder = browser.Folders[0].Children[0];
+        browser.SearchText = "Cache";
+        browser.Assets.Should().ContainSingle().Which.Should().BeSameAs(files[0]);
+        _builder.WithFile("Props/Cache2.glb");
+        browser.Refresh();
+        browser.Assets.Should().HaveCount(2);
+        browser.FindFiles().Should().HaveCount(3);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DirtySidecarStopsTheWholeGroupEvenBeforeItsFirstSave(bool exists)
+    {
+        _builder.WithFile("Wall.png");
+        if (exists)
+        {
+            _builder.WithFile("Wall.png.sltexture");
+        }
+
+        AssetBrowserViewModel browser = _builder.Build(out UnsavedContent edits);
+        byte[] changed = new byte[] { 1 };
+        edits.Edit("Wall.png.sltexture", changed);
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.Rename("Floor");
+
+        browser.Status.Should().Contain("Save or discard");
+        _builder.Exists("Wall.png").Should().BeTrue();
+        _builder.Exists("Floor.png").Should().BeFalse();
+        edits.IsUnsaved("Wall.png.sltexture").Should().BeTrue();
+
+        edits.SaveAll();
+        browser.Rename("Floor");
+        _builder.Exists("Floor.png.sltexture").Should().BeTrue();
+        _builder.Exists("Wall.png.sltexture").Should().BeFalse();
+    }
+
+    [Fact]
+    public void ConfirmedDeleteOfAnImageAlsoDropsItsNeverSavedSettings()
+    {
+        _builder.WithFile("Wall.png");
+        AssetBrowserViewModel browser = _builder.Build(out UnsavedContent edits);
+        edits.Edit("Wall.png.sltexture", new byte[] { 1 });
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.Delete();
+        edits.SaveAll();
+
+        _builder.Exists("Wall.png.sltexture").Should().BeFalse();
+        edits.GetHistory("Wall.png.sltexture").CanUndo.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RefusesFolderMoveAndRenameButAllowsConfirmedDelete()
+    {
+        _builder.WithFile("Art/Wall.slmat");
+        AssetBrowserViewModel browser = _builder.Build(out UnsavedContent edits);
+        byte[] changed = new byte[] { 1 };
+        edits.Edit("Art/Wall.slmat", changed);
+
+        browser.MoveTo(browser.Items[0], "Other");
+        browser.Status.Should().Contain("Save or discard");
+        browser.SelectedFolder = browser.Folders[0].Children[0];
+        browser.Rename("Other");
+        browser.Status.Should().Contain("Save or discard");
+        _builder.Exists("Art/Wall.slmat").Should().BeTrue();
+        edits.HasUnsaved.Should().BeTrue();
+
+        browser.Delete();
+        edits.HasUnsaved.Should().BeFalse();
+        _builder.Exists("Art/Wall.slmat").Should().BeFalse();
+    }
 
     [Fact]
     public void ShowsTheContentFolderAndItsOwnFilesAtFirst()

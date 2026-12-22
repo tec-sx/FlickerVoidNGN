@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 using Straylight.Editor.Core.Setups.Files;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Characters;
@@ -7,6 +9,7 @@ using Straylight.Editor.Core.Setups.Graphs;
 using Straylight.Editor.Core.Setups.Live;
 using Straylight.Editor.Core.Setups.Timelines;
 using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Documents;
 using Straylight.Editor.Setups;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
@@ -37,6 +40,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_openSetups.Remove(path, out SetupEditorViewModel? editor))
         {
+            editor.PropertyChanged -= HandleSetupViewChanged;
             editor.Timelines.IsShown = false;
         }
     }
@@ -62,8 +66,73 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (_openSetups.TryGetValue(path, out SetupEditorViewModel? previous))
+        {
+            previous.PropertyChanged -= HandleSetupViewChanged;
+            previous.Timelines.IsShown = false;
+            editor.View = previous.View;
+            editor.Graph.View.ShowAs(previous.Graph.View);
+            editor.States.View.ShowAs(previous.States.View);
+        }
+
         _openSetups[path] = editor;
+        editor.PropertyChanged += HandleSetupViewChanged;
         SetupRequested?.Invoke(path, editor);
+    }
+
+    private void HandleSetupViewChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        SetupEditorViewModel? editor = sender as SetupEditorViewModel;
+        if (args.PropertyName != nameof(SetupEditorViewModel.View) || editor is null)
+        {
+            return;
+        }
+
+        if (editor == CharacterSetup)
+        {
+            WatchHistory();
+            return;
+        }
+
+        EditorDocument? tab = Documents.Find(editor.Path);
+        if (tab is not null)
+        {
+            tab.History = GetSetupHistory(editor.Path);
+        }
+    }
+
+    private void FollowSetupEdit(string fullPath)
+    {
+        EditorDocument? tab = Documents.Selected;
+        if (tab is null || !_openSetups.TryGetValue(tab.Key, out SetupEditorViewModel? editor) || !editor.IsMotionMap)
+        {
+            return;
+        }
+
+        if (IsPath(editor.Path, fullPath))
+        {
+            tab.History = GetSetupHistory(editor.Path);
+            return;
+        }
+
+        string? map = FindSetupMap(editor, fullPath);
+        if (map is not null)
+        {
+            tab.History = GetSetupHistory(map);
+        }
+    }
+
+    private string? FindSetupMap(SetupEditorViewModel editor, string fullPath)
+    {
+        foreach (string map in editor.Setup.PreviewMotions)
+        {
+            if (IsPath(map, fullPath))
+            {
+                return map;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The setup editor over the file, its live characters those given; null, with the problem in the status line, when it can't be read.</summary>
@@ -149,7 +218,7 @@ public sealed partial class MainWindowViewModel
     {
         foreach ((string setup, SetupEditorViewModel editor) in _openSetups.ToList())
         {
-            if (editor.Setup.PreviewMotions.Any(map => IsPath(map, fullPath)))
+            if (IsPath(setup, fullPath) || FindSetupMap(editor, fullPath) is not null)
             {
                 OpenSetup(setup);
             }

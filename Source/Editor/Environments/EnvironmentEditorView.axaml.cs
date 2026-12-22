@@ -6,7 +6,6 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 
 using Straylight.Editor.Core.Environments;
-using Straylight.Editor.Core.Undo;
 
 namespace Straylight.Editor.Environments;
 
@@ -25,12 +24,8 @@ public partial class EnvironmentEditorView : UserControl
     public EnvironmentEditorView()
     {
         InitializeComponent();
-        UndoShortcuts.Attach(this, () => History);
         DataContextChanged += HandleDataContextChanged;
     }
-
-    /// <summary>The environment file's undo and redo steps.</summary>
-    public UndoHistory? History { get; set; }
 
     /// <summary>Raised by Close.</summary>
     public event Action? CloseRequested;

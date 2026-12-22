@@ -129,7 +129,7 @@ public sealed partial class ViewportViewModel
         architect.Changed += NotifyArchitect;
         architect.Reported += Report;
         PushMode(architect, false);
-        Status = "Editing " + building.Name + ". Drag a wall to push it, a corner to move it; Escape leaves.";
+        Status = "Editing " + building.Name + ". Drag a wall to push it, a corner to move it.";
         return true;
     }
 
@@ -148,9 +148,9 @@ public sealed partial class ViewportViewModel
     }
 
     // Leaves the solid or building entered; false while the solid asks to fill its holes first.
-    private bool TryLeaveEntered()
+    private bool TryLeaveEntered(Action? leaveAfterFill = null)
     {
-        if (!FinishMesh())
+        if (!FinishMesh(leaveAfterFill))
         {
             return false;
         }
@@ -180,6 +180,11 @@ public sealed partial class ViewportViewModel
         architect.Dispose();
         ArchitectLabels.Clear();
         PopMode();
+        if (Scene.IsAlive(architect.Building))
+        {
+            Selection.Select(architect.Building);
+        }
+
         Status = "Left " + architect.Building.Name + ".";
     }
 
@@ -283,7 +288,11 @@ public sealed partial class ViewportViewModel
                 return true;
             }
 
-            LeaveArchitectCore();
+            if (architect.SelectedType != PlanPartType.None)
+            {
+                architect.Select(PlanPartType.None, -1);
+            }
+
             return true;
         }
 
@@ -309,8 +318,10 @@ public sealed partial class ViewportViewModel
     {
         switch (id)
         {
+            case ViewportBindings.SwitchMode:
+                return false;
             case ViewportBindings.Edit:
-                LeaveArchitectCore();
+                LeaveTop();
                 return true;
             case ViewportBindings.Delete:
             case ViewportBindings.DeleteSecond:

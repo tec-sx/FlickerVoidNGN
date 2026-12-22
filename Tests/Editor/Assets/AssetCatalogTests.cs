@@ -48,6 +48,9 @@ public sealed class AssetCatalogTests : IDisposable
     [Theory]
     [InlineData("Paper.png", true)]
     [InlineData("Brick.jpg", true)]
+    [InlineData("Light/Day.slenv", true)]
+    [InlineData("Stone.slmat", true)]
+    [InlineData("Fox.glb", true)]
     [InlineData("Wall.reb", false)]
     [InlineData("Rooms/Room.slscene", false)]
     public void AnImageTheBrowserCanDrawIsItsTilesThumbnail(string path, bool drawn)

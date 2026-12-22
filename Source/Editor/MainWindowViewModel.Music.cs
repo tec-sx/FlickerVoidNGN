@@ -59,6 +59,19 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     public void ToggleMusicDock()
     {
+        if (Assets.IsBusyInDrawer)
+        {
+            return;
+        }
+
+        bool wasHidden = IsMusicDockShown && !Docks.Music.IsShown;
+        DismissTemporaryContent();
+        if (wasHidden)
+        {
+            Docks.Selected = Docks.Music;
+            return;
+        }
+
         if (Music is { } music)
         {
             music.DockOpen = !music.DockOpen;
@@ -109,13 +122,26 @@ public sealed partial class MainWindowViewModel
 
         Viewport.Music = newValue;
         Viewport.MusicTint = newValue is null ? null : newValue.FindTint;
+        if (Focus == EditorFocus.Music)
+        {
+            WatchHistory();
+        }
     }
 
     private void HandleMusicChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MusicEditorViewModel.DockHeight))
+        {
+            UpdateMusicDock();
+        }
+
         if (args.PropertyName == nameof(MusicEditorViewModel.DockOpen))
         {
             OnPropertyChanged(nameof(IsMusicDockShown));
+            if (!IsMusicDockShown && Focus == EditorFocus.Music)
+            {
+                Focus = EditorFocus.Document;
+            }
         }
     }
 }

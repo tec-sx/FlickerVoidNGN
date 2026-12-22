@@ -55,16 +55,36 @@ public sealed class TextureEditorViewModelTests : IDisposable
         blue.Should().BeInRange(126, 129, "the blue half is tinted by half");
     }
 
-    [Fact]
-    public void DiscardGoesBackToTheSavedSettings()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiscardGoesBackToTheSavedSettings(bool global)
     {
         TextureEditorViewModel editor = _builder.WithImage("Wall.tga", 8, 4).Build("Wall.tga");
         NumberField(editor, "Max Size").Value = 4;
 
-        editor.DiscardCommand.Execute(null);
+        int reloads = 0;
+        editor.PropertyChanged += CountFields;
+        if (global)
+        {
+            _builder.Content.DiscardAll();
+        }
+        else
+        {
+            editor.DiscardCommand.Execute(null);
+        }
 
+        reloads.Should().Be(1);
         _builder.Content.IsUnsaved("Wall.tga.sltexture").Should().BeFalse();
         editor.Summary.Should().Be("8 × 4, BC7");
+
+        void CountFields(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(editor.Fields))
+            {
+                reloads++;
+            }
+        }
     }
 
     private static NumberFieldViewModel NumberField(TextureEditorViewModel editor, string label)

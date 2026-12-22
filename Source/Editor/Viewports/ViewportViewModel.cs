@@ -58,6 +58,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         CreateMeshTools();
         CreateArchitectTools();
         ToolRail = new ToolRailViewModel(this);
+        Tools.Bindings.Changed += NotifyLeaveGesture;
         Selection.Changed += HandleSelectionChanged;
         scene.Opened += HandleSceneOpened;
         Status = "Vulkan on " + scene.View.AdapterName + ".";
@@ -410,8 +411,8 @@ public sealed partial class ViewportViewModel : ObservableObject
     /// <summary>
     /// The keys as bound (<see cref="ViewportBindings"/>, by default Blender's), unless the right button is held, when they fly the
     /// camera: A, Alt+A and Ctrl+I select, H, Shift+H and Alt+H hide and show, X or Delete deletes, Shift+D duplicates, Numpad . and
-    /// Home frame, Numpad 0 toggles the game view, Tab enters the selected shape or building, Ctrl+Tab switches between Composition
-    /// and Greybox, where a tool's key adds its shape; Escape leaves the creator; an entered solid or building takes its keys first.
+    /// Home frame, Numpad 0 toggles the game view, Tab steps through Greybox and editing, Ctrl+Tab switches modes directly.
+    /// Escape cancels or deselects at the current level, or leaves a creator.
     /// True when the key was used.
     /// </summary>
     public bool KeyPressed(ViewportKey key, ViewportButtons held, ChordModifiers modifiers = ChordModifiers.None)
@@ -434,14 +435,30 @@ public sealed partial class ViewportViewModel : ObservableObject
 
         if (key == ViewportKey.Escape)
         {
-            LeaveCreator();
+            if (IsCreating)
+            {
+                LeaveCreator();
+            }
+            else if (!SceneMode.CancelDrag())
+            {
+                Selection.Select(null);
+            }
+
             return true;
         }
 
         KeyBindings bindings = Tools.Bindings;
         if (bindings.Is(ViewportBindings.SwitchMode, key, modifiers))
         {
-            IsGreybox = !IsGreybox;
+            if (IsGreybox)
+            {
+                ChooseComposition();
+            }
+            else
+            {
+                ChooseGreybox();
+            }
+
             return true;
         }
 
@@ -486,7 +503,19 @@ public sealed partial class ViewportViewModel : ObservableObject
                 GizmoMode = GizmoMode.Scale;
                 break;
             case ViewportBindings.Edit:
-                EditSelected();
+                if (IsComposition)
+                {
+                    ChooseGreybox();
+                }
+                else if (Selection.Selected is null)
+                {
+                    ChooseComposition();
+                }
+                else if (!SceneMode.IsDragging)
+                {
+                    EditSelected();
+                }
+
                 break;
             case ViewportBindings.SelectAll:
                 SelectAllEntities(false);
@@ -736,12 +765,12 @@ public sealed partial class ViewportViewModel : ObservableObject
     /// Adds an entity for a model file where it is dropped, drawing it: on the mesh under the mouse, else on the ground, else where the
     /// mouse's ray crosses the plane of the camera's pivot; then selects it.
     /// </summary>
-    public void DropAsset(string path, Vector2 pixel, int width, int height)
+    public bool DropAsset(string path, Vector2 pixel, int width, int height)
     {
         if (Scene.ScenePath is null)
         {
             Warn("Open a scene before adding models: double-click one in the content browser.");
-            return;
+            return false;
         }
 
         Ray ray = Camera.GetRay(pixel, width, height);
@@ -764,6 +793,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         Entity entity = Scene.AddEntity(entry);
         Selection.Select(entity);
         Status = $"Added {entity.Name}.";
+        return true;
     }
 
     private static bool TryCrossPlane(Ray ray, Vector3 point, Vector3 normal, out Vector3 crossed)
@@ -835,13 +865,33 @@ public sealed partial class ViewportViewModel : ObservableObject
     [RelayCommand]
     public void Save()
     {
-        if (!Scene.Save())
+        string? path = IsCreating ? CreatorFile : Scene.ScenePath;
+        SaveMode(Mode, path);
+    }
+
+    public bool SaveScene()
+    {
+        return SaveMode(SceneMode, Scene.ScenePath);
+    }
+
+    private bool SaveMode(IViewportMode mode, string? path)
+    {
+        try
         {
-            Warn("The world has no scene file to save into; open one in the content browser.");
-            return;
+            if (!mode.Save())
+            {
+                Warn("Nothing to save. Open a file in the content browser.");
+                return false;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Warn("Can't save " + path + ": " + exception.Message);
+            return false;
         }
 
-        Status = $"Saved {Scene.ScenePath}.";
+        Status = "Saved " + path + ".";
+        return true;
     }
 
     private void SetModeIf(bool chosen, GizmoMode mode)

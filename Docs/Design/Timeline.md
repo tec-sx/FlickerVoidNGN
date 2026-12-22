@@ -17,7 +17,7 @@ The design of everything with time in the editor (rule R28 of `EditorUi.md`, own
 ## Ruler
 
 - 24 px. Labels where they are 28 px apart or more (bars from 1, hours as `HH:00` from 90 px, seconds from 56 px); a phrase's first bar, midnight and the whole seconds bold. Beats and minor lines are drawn only 12 px or more apart, and snapping takes the finest line drawn.
-- The position chip: 44 by 15 px in the accent, the position's text in accent ink, over the position line. Times outside a repeating scale's period (before 00:00, after 24:00) are shaded.
+- The position chip: 44 by 15 px in the accent, the position's text in accent ink, over the position line. Keep the chip inside the ruler at either end. Omit tick text within 2 px of the chip, not the ticks or snap points. Times outside a repeating scale's period (before 00:00, after 24:00) are shaded.
 - Region tabs ride the ruler: a 78% wash of the region's tint with ink, its key, name and length.
 
 ## Lanes
@@ -55,3 +55,10 @@ The design of everything with time in the editor (rule R28 of `EditorUi.md`, own
 - Tabs: a 26 px bar on the base colour with a line under it, tabs 25 px with a hairline between them, the chosen one on the panel colour with a 2 px accent bar at its foot. With `chips`, 20 px rounded filters, the chosen one washed in the accent with an accent border.
 - Pills: 20 px, radius 10, on the raised colour with a line border, the count faint; the chosen one in the accent's wash with an accent border and a cross; the add pill dashed.
 - Lists: Ctrl adds, Shift takes the run, Ctrl+A takes all, a right-click on a chosen row keeps the choice; menus mark what the choice holds with a tick (all of it) or a dash (some of it).
+
+## Day dock
+
+- **Group tabs.** `OverlayBars` measures the `ButtonGroup` for Sun, Sky, Fog, Weather and Grade. When the labels no longer fit, keep all five icons and the selected name. Weather has a rain cloud. Check pointer and arrow-key selection at 300 and 228 px.
+- **Find a value.** In Ctrl+K the Day result names the environment file and cursor time. Select it to reveal the dock, group and existing field, retaining the hour and visible curves. The View result focuses the base mood instead. Neither action writes a key.
+- **Number curves.** Above the ruler, keep each visible curve's name, value at the cursor and numbered marker, even outside its group. Repeat the number on the line. A heavier stroke and bold name identify the active curve. Check that two crossing curves can be traced in greyscale after changing groups.
+- **Colour strips.** Show the field's display name (Sun Color, not `sunColor`) on solid backing so the label stays legible across the gradient.

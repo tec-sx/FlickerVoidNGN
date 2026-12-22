@@ -14,7 +14,8 @@
     <!-- A field's row: a panel row, its label beside the value, or above it, indented, when it holds fields of its own (nested
          objects and lists). -->
     <DataTemplate x:Key="FieldRow" DataType="inspector:FieldViewModel">
-      <controls:PanelRow Label="{Binding Label}" IsNested="{Binding IsNested}" Content="{Binding}" />
+      <controls:PanelRow Label="{Binding Label}" IsNested="{Binding IsNested}" Content="{Binding}"
+                         HasLink="{Binding HasLink}" IsLinked="{Binding IsLinked, Mode=TwoWay}" LinkName="{Binding LinkName}" />
     </DataTemplate>
     <!-- What the card of a data object holds: its values, then a card for each object and each list of objects in it. -->
     <DataTemplate x:Key="DataBody" DataType="data:DataObjectViewModel">
@@ -69,10 +70,10 @@
          after a click; X, Y and Z carry the axes' colours, every other number a yellow bar. -->
     <DataTemplate DataType="inspector:RangedNumberFieldViewModel">
       <shellInspector:DragNumberBox Value="{Binding Value}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}"
-                                    Step="{Binding DragStep}" IsReadOnly="{Binding IsReadOnly}" />
+                                    Step="{Binding DragStep}" IsReadOnly="{Binding IsReadOnly}" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label}" />
     </DataTemplate>
     <DataTemplate DataType="inspector:NumberFieldViewModel">
-      <shellInspector:DragNumberBox Value="{Binding Value}" IsReadOnly="{Binding IsReadOnly}" />
+      <shellInspector:DragNumberBox Value="{Binding Value}" IsReadOnly="{Binding IsReadOnly}" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label}" />
     </DataTemplate>
     <DataTemplate DataType="inspector:BoolFieldViewModel">
       <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Value}" IsEnabled="{Binding !IsReadOnly}" HorizontalAlignment="Left" />
@@ -179,24 +180,24 @@
                 HorizontalAlignment="Stretch" />
     </DataTemplate>
     <DataTemplate DataType="inspector:VectorFieldViewModel">
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="3">
-        <shellInspector:DragNumberBox Grid.Column="0" Value="{Binding X}" Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}" ToolTip.Tip="X" />
-        <shellInspector:DragNumberBox Grid.Column="1" Value="{Binding Y}" Axis="Y" AxisBrush="{StaticResource EditorAxisYBrush}" ToolTip.Tip="Y" />
-        <shellInspector:DragNumberBox Grid.Column="2" Value="{Binding Z}" Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}" ToolTip.Tip="Z" />
-      </Grid>
+      <controls:NumberStrip IsEnabled="{Binding !IsReadOnly}">
+        <shellInspector:DragNumberBox Value="{Binding X}" Axis="X" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} X'}" />
+        <shellInspector:DragNumberBox Value="{Binding Y}" Axis="Y" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} Y'}" />
+        <shellInspector:DragNumberBox Value="{Binding Z}" Axis="Z" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} Z'}" />
+      </controls:NumberStrip>
     </DataTemplate>
     <DataTemplate DataType="inspector:RotationFieldViewModel">
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="3">
-        <shellInspector:DragNumberBox Grid.Column="0" Value="{Binding X}" Step="0.5" Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}"
+      <controls:NumberStrip IsEnabled="{Binding !IsReadOnly}">
+        <shellInspector:DragNumberBox Value="{Binding X}" Step="0.5" Axis="X" Unit="°" AutomationProperties.Name="Rotation X"
                                       ToolTip.Tip="Pitch about X, in degrees" />
-        <shellInspector:DragNumberBox Grid.Column="1" Value="{Binding Y}" Step="0.5" Axis="Y" AxisBrush="{StaticResource EditorAxisYBrush}"
+        <shellInspector:DragNumberBox Value="{Binding Y}" Step="0.5" Axis="Y" Unit="°" AutomationProperties.Name="Rotation Y"
                                       ToolTip.Tip="Yaw about Y, in degrees" />
-        <shellInspector:DragNumberBox Grid.Column="2" Value="{Binding Z}" Step="0.5" Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}"
+        <shellInspector:DragNumberBox Value="{Binding Z}" Step="0.5" Axis="Z" Unit="°" AutomationProperties.Name="Rotation Z"
                                       ToolTip.Tip="Roll about Z, in degrees" />
-      </Grid>
+      </controls:NumberStrip>
     </DataTemplate>
     <DataTemplate DataType="inspector:ColorFieldViewModel">
-      <ColorPicker Color="{Binding Color, Converter={x:Static shellInspector:SrgbColorConverter.Instance}}" IsAlphaEnabled="False" HorizontalAlignment="Left" />
+      <shellInspector:ColorFieldView />
     </DataTemplate>
     <DataTemplate DataType="inspector:ReadOnlyFieldViewModel">
       <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Classes="muted" VerticalAlignment="Center" />

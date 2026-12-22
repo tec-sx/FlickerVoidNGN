@@ -69,14 +69,21 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     [RelayCommand]
     public void Save()
     {
-        _content.Save(_settingsPath);
+        try
+        {
+            _content.Save(_settingsPath);
+            Status = "";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Status = "Can't save " + _settingsPath + ": " + exception.Message;
+        }
     }
 
     [RelayCommand]
     public void Discard()
     {
         _content.Discard(_settingsPath);
-        Load();
     }
 
     public void Dispose()

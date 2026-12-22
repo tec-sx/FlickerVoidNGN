@@ -13,7 +13,7 @@ namespace Straylight.Editor;
 /// <summary>The flow graph editor: a flow file on its own canvas tab, held unsaved like the other content files.</summary>
 public sealed partial class MainWindowViewModel
 {
-    private readonly List<string> _openFlows = new List<string>();
+    private readonly Dictionary<string, FlowGraphViewModel> _openFlows = new Dictionary<string, FlowGraphViewModel>(ContentManager.PathComparer);
 
     /// <summary>Raised with a flow's path and its graph when one is opened; the window shows it in the file's tab.</summary>
     public event Action<string, FlowGraphViewModel>? FlowRequested;
@@ -48,24 +48,24 @@ public sealed partial class MainWindowViewModel
         ContentFileFinder files = new ContentFileFinder(_content);
         string title = Path.GetFileNameWithoutExtension(path);
         FlowGraphViewModel graph = new FlowGraphViewModel(title, document.File, types, document.Hold, files.Find, Viewport.Scene);
-        if (!_openFlows.Contains(path))
+        if (_openFlows.TryGetValue(path, out FlowGraphViewModel? previous))
         {
-            _openFlows.Add(path);
+            graph.View.ShowAs(previous.View);
         }
 
+        _openFlows[path] = graph;
         FlowRequested?.Invoke(path, graph);
     }
 
     /// <summary>An undo or a discard of an open flow's file shows the file as it is now.</summary>
     private void ReopenFlows(string fullPath)
     {
-        string[] open = _openFlows.ToArray();
-        for (int index = 0; index < open.Length; index++)
+        foreach (string path in _openFlows.Keys)
         {
-            string flowPath = _content.GetFullPath(open[index]);
-            if (string.Equals(flowPath, fullPath, StringComparison.OrdinalIgnoreCase))
+            if (IsPath(path, fullPath))
             {
-                OpenFlow(open[index]);
+                OpenFlow(path);
+                return;
             }
         }
     }

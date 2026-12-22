@@ -8,8 +8,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
-using Straylight.Editor.Assets.Materials;
-
 namespace Straylight.Editor.Materials;
 
 /// <summary>Shows a <see cref="MaterialEditorViewModel"/>: copies its preview pixels into a bitmap and turns the preview by drags.</summary>
@@ -27,10 +25,17 @@ public sealed partial class MaterialEditorView : UserControl
         _preview = this.FindControl<Image>("Preview")!;
         _previewArea = this.FindControl<Panel>("PreviewArea")!;
         _previewArea.SizeChanged += HandlePreviewAreaResized;
-        _preview.PointerPressed += HandlePreviewPressed;
-        _preview.PointerMoved += HandlePreviewMoved;
-        _preview.PointerReleased += HandlePreviewReleased;
-        UndoShortcuts.Attach(this, () => _viewModel?.History);
+        Image sample = this.FindControl<Image>("Sample")!;
+        EnableTurning(_preview);
+        EnableTurning(sample);
+    }
+
+    private void EnableTurning(Image image)
+    {
+        image.PointerPressed += HandlePreviewPressed;
+        image.PointerMoved += HandlePreviewMoved;
+        image.PointerReleased += HandlePreviewReleased;
+        image.PointerCaptureLost += HandleCaptureLost;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -104,7 +109,7 @@ public sealed partial class MaterialEditorView : UserControl
         _lastPointer = e.GetPosition(_preview);
         PointerPointProperties pressed = e.GetCurrentPoint(_preview).Properties;
         _turningLight = pressed.IsRightButtonPressed || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        e.Pointer.Capture(_preview);
+        e.Pointer.Capture((Image)sender!);
     }
 
     private void HandlePreviewMoved(object? sender, PointerEventArgs e)
@@ -131,5 +136,10 @@ public sealed partial class MaterialEditorView : UserControl
     {
         _lastPointer = null;
         e.Pointer.Capture(null);
+    }
+
+    private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        _lastPointer = null;
     }
 }

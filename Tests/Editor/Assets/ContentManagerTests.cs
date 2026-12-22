@@ -8,6 +8,47 @@ public sealed class ContentManagerTests : IDisposable
 {
     private readonly ContentManagerTestsBuilder _builder = new ContentManagerTestsBuilder();
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveAllKeepsFailedEditsAndHistoryForRetry(bool failSource)
+    {
+        ContentManager disk = _builder.Build();
+        UnsavedContent content = new UnsavedContent(disk);
+        byte[] before = Encoding.UTF8.GetBytes("before");
+        byte[] edited = Encoding.UTF8.GetBytes("edited");
+        disk.Write("Brick.slmat", before);
+        content.Edit("A.slmat", edited);
+        content.Edit("Brick.slmat", edited);
+        List<string> conflicts = new List<string>();
+        content.ChangedOnDisk += conflicts.Add;
+        string folder = failSource ? _builder.Source : _builder.Built;
+        string blocked = Path.Combine(folder, "Brick.slmat.tmp");
+        Directory.CreateDirectory(blocked);
+
+        Action save = content.SaveAll;
+        save.Should().Throw<IOException>().WithMessage("*Brick.slmat*");
+
+        conflicts.Should().BeEmpty();
+        content.UnsavedPaths.Should().Equal("Brick.slmat");
+        content.Read("Brick.slmat").Should().Equal(edited);
+        string source = Path.Combine(_builder.Source, "Brick.slmat");
+        string built = Path.Combine(_builder.Built, "Brick.slmat");
+        File.ReadAllBytes(source).Should().Equal(failSource ? before : edited);
+        File.ReadAllBytes(built).Should().Equal(before);
+        disk.NotifyChanged("Brick.slmat");
+        conflicts.Should().ContainSingle();
+        Directory.Delete(blocked);
+        content.SaveAll();
+
+        content.HasUnsaved.Should().BeFalse();
+        conflicts.Should().ContainSingle();
+        File.ReadAllBytes(source).Should().Equal(edited);
+        File.ReadAllBytes(built).Should().Equal(edited);
+        content.GetHistory("Brick.slmat").Undo().Should().BeTrue();
+        content.Read("Brick.slmat").Should().Equal(before);
+    }
+
     public void Dispose()
     {
         _builder.Dispose();

@@ -42,9 +42,9 @@ public sealed partial class SearchMenu : UserControl
     }
 
     /// <summary>Opens the command palette under the top of <paramref name="window"/>: the choices under their groups' headings.</summary>
-    public static void ShowPalette(Control window, IReadOnlyList<MenuChoice> choices)
+    public static void ShowPalette(Control window, IReadOnlyList<MenuChoice> choices, MainWindowViewModel main)
     {
-        SearchMenuViewModel menu = new(choices, MenuGrouping.Sections);
+        SearchMenuViewModel menu = new SearchMenuViewModel(choices, MenuGrouping.Sections, main.SearchFiles);
         SearchMenu view = new() { DataContext = menu, Classes = { "palette" } };
         view._search.PlaceholderText = "Search or run a command";
         Flyout flyout = new()
@@ -58,7 +58,14 @@ public sealed partial class SearchMenu : UserControl
         };
         view._flyout = flyout;
         flyout.Opened += (_, _) => view._search.Focus();
+        main.Assets.IndexChanged += menu.RefreshResults;
+        flyout.Closed += StopListening;
         flyout.ShowAt(window);
+
+        void StopListening(object? sender, EventArgs args)
+        {
+            main.Assets.IndexChanged -= menu.RefreshResults;
+        }
     }
 
     /// <summary>How far under the window's top the palette opens.</summary>

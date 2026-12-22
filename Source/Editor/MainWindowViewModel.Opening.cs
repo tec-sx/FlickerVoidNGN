@@ -4,11 +4,76 @@ using System.Diagnostics;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Setups;
+using Straylight.Editor.Documents;
 
 namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
 {
+    private void HandleContentRemoved(string root)
+    {
+        bool Removed(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+
+            string full = _content.GetFullPath(path);
+            return ContentManager.ContainsPath(root, full);
+        }
+
+        bool UsesRemovedMap(SetupEditorViewModel? setup)
+        {
+            if (setup is not null)
+            {
+                foreach (string map in setup.Setup.PreviewMotions)
+                {
+                    if (Removed(map))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        for (int index = Documents.Documents.Count - 1; index >= 0; index--)
+        {
+            EditorDocument document = Documents.Documents[index];
+            _openSetups.TryGetValue(document.Key, out SetupEditorViewModel? setup);
+            if (document.IsFile && (Removed(document.Key) || UsesRemovedMap(setup)))
+            {
+                Documents.Close(document);
+            }
+        }
+
+        if (Removed(_dataPath))
+        {
+            CloseData();
+        }
+
+        if (Removed(_mood?.Path))
+        {
+            ShowSceneMood();
+        }
+
+        if (Removed(DayDockPath))
+        {
+            CloseDayDock();
+            Viewport.Scene.EnvironmentOverride = null;
+        }
+
+        if (Character is not null && (Removed(Character.Document.Path) || Removed(Character.Clip?.Path)
+            || Removed(Character.BlendSpace?.Path) || Removed(Character.SetupPath) || Removed(ClipDock?.Compression?.Preset?.Path)
+            || UsesRemovedMap(CharacterSetup)))
+        {
+            Viewport.LeaveCreator();
+        }
+    }
+
     /// <summary>What draws the import popup's preview: the edited game's renderer, on a layer of its own.</summary>
     private IModelPreview? CreateModelPreview()
     {
@@ -32,6 +97,13 @@ public sealed partial class MainWindowViewModel
     /// <summary>Opens a scene in the viewport and code in its program; the other editors come back step by step.</summary>
     private void OpenAsset(AssetEntry asset)
     {
+        EditorDocument? open = Documents.Find(asset.Path);
+        if (open is not null && open.IsFile)
+        {
+            Documents.Show(open);
+            return;
+        }
+
         if (asset.Type == AssetTypes.Scene)
         {
             _ = OpenScene(asset.Path);
@@ -132,7 +204,10 @@ public sealed partial class MainWindowViewModel
             UnsavedAssetsChoice? choice = await AskUnsaved(unsaved);
             if (choice == UnsavedAssetsChoice.Save)
             {
-                Viewport.Save();
+                if (!Viewport.SaveScene())
+                {
+                    return;
+                }
             }
             else if (choice != UnsavedAssetsChoice.Discard)
             {

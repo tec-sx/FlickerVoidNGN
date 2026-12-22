@@ -67,6 +67,24 @@ public sealed class EditorLayoutTests : IDisposable
     }
 
     [Fact]
+    public void DragKeepsLiveSizesAndCommitsTheLatestPreferencesAtTheEnd()
+    {
+        EditorLayout layout = _builder.Build();
+        layout.BeginResize();
+        layout.DayDockHeight = 280;
+        layout.DayDockHeight = 250;
+        layout.SideWidth = 360;
+        layout.DayDockHeight.Should().Be(250);
+        _builder.Build().DayDockHeight.Should().Be(EditorLayout.DefaultDayDockHeight);
+        layout.EndResize();
+        EditorLayout next = _builder.Build();
+        next.DayDockHeight.Should().Be(250);
+        next.SideWidth.Should().Be(360);
+        layout.DayDockHeight = 310;
+        _builder.Build().DayDockHeight.Should().Be(310);
+    }
+
+    [Fact]
     public void KeepsTheAudioBufferChosenAndStartsAt1024Frames()
     {
         EditorLayout layout = _builder.Build();

@@ -3,6 +3,7 @@ using System.Diagnostics;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Blender;
 using Straylight.Editor.Assets.Characters;
@@ -87,7 +88,7 @@ public sealed partial class MainWindowViewModel
         OutlinerTab = PartsTab;
         WatchHistory();
         OnPropertyChanged(nameof(IsCreatorUnsaved));
-        Viewport.Status = $"Making {path}. Escape goes back to the level.";
+        Viewport.Status = "Making " + path + ". Press Escape to leave the Character Tool.";
     }
 
     /// <summary>
@@ -125,7 +126,7 @@ public sealed partial class MainWindowViewModel
         return true;
     }
 
-    /// <summary>Whether a file edited in the Character Tool has unsaved edits, as the breadcrumb's dot shows.</summary>
+    /// <summary>Whether a file edited in the Character Tool has unsaved edits.</summary>
     private bool IsCharacterUnsaved()
     {
         if (Character is null)
@@ -145,7 +146,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Notes an edit of a file the Character Tool shows, so Ctrl+Z undoes it, Ctrl+S saves it and the breadcrumb's dot shows it;
+    /// Notes an edit of a file the Character Tool shows, so Ctrl+Z undoes it, Ctrl+S saves it and the editor bar marks it;
     /// a change on disk or a discard is no edit.
     /// </summary>
     private void FollowCharacterEdit(string fullPath)
@@ -155,7 +156,8 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path, tool.SetupPath];
+        string? map = CharacterSetup is null ? null : FindSetupMap(CharacterSetup, fullPath);
+        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path, tool.SetupPath, map];
         foreach (string? path in shown)
         {
             if (path is not { Length: > 0 } || !IsPath(path, fullPath) || !_content.IsUnsaved(path))
@@ -310,7 +312,7 @@ public sealed partial class MainWindowViewModel
     private BlendSpaceToolViewModel? _watchedBlendSpace;
 
     /// <summary>The files edited in the Character Tool since it opened, which Ctrl+S saves together.</summary>
-    private readonly HashSet<string> _characterFiles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _characterFiles = new HashSet<string>(ContentManager.PathComparer);
 
     /// <summary>The file edited last in the Character Tool, whose history Ctrl+Z works on; null before an edit.</summary>
     private string? _characterEdited;
@@ -524,6 +526,7 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(ClipCompressionViewModel.Preset))
         {
             ShowPreset();
+            WatchHistory();
         }
     }
 
@@ -674,6 +677,7 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.Clip))
         {
             ShowClip();
+            WatchHistory();
             return;
         }
 
@@ -686,12 +690,14 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.BlendSpace))
         {
             ShowBlendSpace();
+            WatchHistory();
             return;
         }
 
         if (e.PropertyName == nameof(CharacterToolViewModel.SetupPath))
         {
             ShowCharacterSetup();
+            WatchHistory();
             return;
         }
 

@@ -128,8 +128,15 @@ public static class TimelineDrawing
         context.DrawGeometry(Brush(warning), null, corner);
     }
 
+    public static double ChipLeft(double x, double width)
+    {
+        double left = Math.Round(x - ChipWidth / 2);
+        double last = Math.Max(0, width - ChipWidth);
+        return Math.Clamp(left, 0, last);
+    }
+
     /// <summary>The position line and its chip: a 1 px accent line down the height and the time on a 44 by 15 accent chip.</summary>
-    public static void Position(DrawingContext context, double x, double height, double chipTop, string? label, Color accent, Color ink)
+    public static void Position(DrawingContext context, double x, double height, double chipTop, string? label, Color accent, Color ink, double width = double.PositiveInfinity)
     {
         VerticalLine(context, accent, x, 0, height);
         if (label is null)
@@ -137,7 +144,7 @@ public static class TimelineDrawing
             return;
         }
 
-        double chipLeft = Math.Max(0, Math.Round(x - (ChipWidth / 2)));
+        double chipLeft = ChipLeft(x, width);
         Rect chip = new(chipLeft, chipTop, ChipWidth, ChipHeight);
         IBrush fill = Brush(accent);
         context.DrawRectangle(fill, null, chip, ChipRadius, ChipRadius);

@@ -248,7 +248,16 @@ public sealed partial class AssetBrowserView : UserControl
 
         FilePickerFileType files = new(import.Name) { Patterns = import.Patterns };
         FilePickerOpenOptions options = new() { Title = $"Import {import.Name}", AllowMultiple = true, FileTypeFilter = [files] };
-        IReadOnlyList<IStorageFile> picked = await top.StorageProvider.OpenFilePickerAsync(options);
+        IReadOnlyList<IStorageFile> picked;
+        browser.IsInteracting = true;
+        try
+        {
+            picked = await top.StorageProvider.OpenFilePickerAsync(options);
+        }
+        finally
+        {
+            browser.IsInteracting = false;
+        }
         List<string> paths = GetLocalPaths(picked);
         if (paths.Count > 0)
         {
@@ -314,6 +323,12 @@ public sealed partial class AssetBrowserView : UserControl
 
     private void ShowRename(Control anchor, string name)
     {
+        AssetBrowserViewModel? browser = Browser;
+        if (browser is null)
+        {
+            return;
+        }
+
         TextBox box = new() { Text = name, Width = 180 };
         Flyout flyout = new() { Content = box, Placement = PlacementMode.Bottom };
         box.KeyDown += (_, e) =>
@@ -332,10 +347,17 @@ public sealed partial class AssetBrowserView : UserControl
         };
         flyout.Opened += (_, _) =>
         {
+            browser.IsInteracting = true;
             box.Focus();
             box.SelectAll();
         };
+        flyout.Closed += HandleRenameClosed;
         flyout.ShowAt(anchor);
+
+        void HandleRenameClosed(object? sender, EventArgs args)
+        {
+            browser.IsInteracting = false;
+        }
     }
 
     private void ShowDelete(Control anchor, string question)
@@ -403,7 +425,22 @@ public sealed partial class AssetBrowserView : UserControl
         AssetEntry asset = _pressedAsset;
         _pressed = null;
         _pressedAsset = null;
-        await AssetDrag.StartAsync(pressed, asset);
+        AssetBrowserViewModel? browser = Browser;
+        if (browser is null)
+        {
+            return;
+        }
+
+        DragDropEffects effects = DragDropEffects.None;
+        browser.IsInteracting = true;
+        try
+        {
+            effects = await AssetDrag.StartAsync(pressed, asset);
+        }
+        finally
+        {
+            browser.EndDrag(effects == DragDropEffects.Copy);
+        }
     }
 
     private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e)

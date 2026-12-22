@@ -52,6 +52,7 @@ public sealed partial class MainWindowViewModel
         }
 
         editor.IsBesideCharacter = true;
+        editor.PropertyChanged += HandleSetupViewChanged;
         editor.Graph.PropertyChanged += HandleCharacterSetupGraphChanged;
         CharacterSetup = editor;
         _setupTool = tool;
@@ -77,6 +78,7 @@ public sealed partial class MainWindowViewModel
         }
 
         editor.Live.IsLive = false;
+        editor.PropertyChanged -= HandleSetupViewChanged;
         editor.Graph.PropertyChanged -= HandleCharacterSetupGraphChanged;
         editor.Graph.Changed -= ShowCharacterSetupNodes;
         if (_setupTool is { } tool)
@@ -181,7 +183,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>Shows the setup beside the character again after an undo or redo changed its file, on the same page, view and side tab.</summary>
     private void ReshowCharacterSetup(string fullPath)
     {
-        if (CharacterSetup is not { } setup || !IsPath(setup.Path, fullPath))
+        SetupEditorViewModel? setup = CharacterSetup;
+        if (setup is null || (!IsPath(setup.Path, fullPath) && FindSetupMap(setup, fullPath) is null))
         {
             return;
         }

@@ -17,6 +17,8 @@ public sealed class UnsavedContent : IContentManager
     private readonly Dictionary<string, byte[]> _unsaved = new(ContentManager.PathComparer);
     private readonly Dictionary<string, object> _loaded = new(ContentManager.PathComparer);
     private readonly Dictionary<string, byte[]> _saved = new(ContentManager.PathComparer);
+    private string? _saving;
+    private List<string>? _diskChanges;
     private readonly Dictionary<string, UndoHistory> _histories = new(ContentManager.PathComparer);
 
     public UnsavedContent(IContentManager disk)
@@ -27,6 +29,9 @@ public sealed class UnsavedContent : IContentManager
 
     public event Action<string>? Changed;
 
+    /// <summary>The old full path of a file or folder successfully moved or deleted.</summary>
+    public event Action<string>? Removed;
+
     /// <summary>Raised when a file gets unsaved edits or loses them, by saving or discarding.</summary>
     public event Action? UnsavedChanged;
 
@@ -34,8 +39,7 @@ public sealed class UnsavedContent : IContentManager
     public event Action<string>? ChangedOnDisk;
 
     /// <summary>
-    /// Raised with a file's full path after an undo or redo put other contents in it, so whatever shows the file opens it again,
-    /// as after a discard.
+    /// Raised after undo, redo or discard replaced the contents of an open file.
     /// </summary>
     public event Action<string>? Restored;
 
@@ -78,6 +82,31 @@ public sealed class UnsavedContent : IContentManager
     {
         string fullPath = GetFullPath(path);
         return _unsaved.ContainsKey(fullPath);
+    }
+
+    internal bool HasEditsAt(string path)
+    {
+        string root = GetFullPath(path);
+        foreach (string edited in _unsaved.Keys)
+        {
+            if (ContentManager.ContainsPath(root, edited) || IsSidecar(root, edited))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsSidecar(string root, string path)
+    {
+        if (!AssetTypes.IsSettings(path))
+        {
+            return false;
+        }
+
+        string? owner = Path.ChangeExtension(path, null);
+        return ContentManager.PathComparer.Equals(owner, root);
     }
 
     /// <summary>The file's contents: its unsaved edits, or the file on disk.</summary>
@@ -166,7 +195,7 @@ public sealed class UnsavedContent : IContentManager
 
     private void ForgetHistory(string fullPath)
     {
-        if (_histories.Remove(fullPath, out UndoHistory? history))
+        if (_histories.TryGetValue(fullPath, out UndoHistory? history))
         {
             history.Clear();
         }
@@ -176,14 +205,24 @@ public sealed class UnsavedContent : IContentManager
     public void Save(string path)
     {
         string fullPath = GetFullPath(path);
-        if (!_unsaved.Remove(fullPath, out byte[]? contents))
+        if (!_unsaved.TryGetValue(fullPath, out byte[]? contents))
         {
             return;
         }
 
-        _loaded.Remove(fullPath);
+        _saving = fullPath;
+        try
+        {
+            _disk.Write(path, contents);
+        }
+        finally
+        {
+            _saving = null;
+        }
+
         _saved[fullPath] = contents;
-        _disk.Write(path, contents);
+        _loaded.Remove(fullPath);
+        _unsaved.Remove(fullPath);
         UnsavedChanged?.Invoke();
     }
 
@@ -199,16 +238,11 @@ public sealed class UnsavedContent : IContentManager
     public void Discard(string path)
     {
         string fullPath = GetFullPath(path);
-        ForgetHistory(fullPath);
-        if (!_unsaved.Remove(fullPath))
+        if (_unsaved.ContainsKey(fullPath))
         {
-            return;
+            ForgetHistory(fullPath);
+            Restore(path, null);
         }
-
-        _loaded.Remove(fullPath);
-        _disk.Unload(path);
-        Changed?.Invoke(fullPath);
-        UnsavedChanged?.Invoke();
     }
 
     public void DiscardAll()
@@ -256,13 +290,7 @@ public sealed class UnsavedContent : IContentManager
     /// <summary>Saves the file at once, in place of any unsaved edits.</summary>
     public void Write(string path, byte[] contents)
     {
-        string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Write(path, contents);
-        if (dropped)
-        {
-            UnsavedChanged?.Invoke();
-        }
+        Replace(path, contents, null);
     }
 
     public string GetSourcePath(string path) => _disk.GetSourcePath(path);
@@ -271,20 +299,54 @@ public sealed class UnsavedContent : IContentManager
 
     public void Delete(string path)
     {
-        string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Delete(path);
-        if (dropped)
-        {
-            UnsavedChanged?.Invoke();
-        }
+        Replace(path, null, null);
     }
 
     public void Move(string path, string newPath)
     {
+        Replace(path, null, newPath);
+    }
+
+    private void Replace(string path, byte[]? contents, string? newPath)
+    {
         string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Move(path, newPath);
+        // The disk reports changes synchronously. Publish them only after the operation commits.
+        List<string> changes = new List<string>();
+        _diskChanges = changes;
+        try
+        {
+            if (contents is not null)
+            {
+                _disk.Write(path, contents);
+            }
+            else if (newPath is not null)
+            {
+                _disk.Move(path, newPath);
+            }
+            else
+            {
+                _disk.Delete(path);
+            }
+        }
+        finally
+        {
+            _diskChanges = null;
+        }
+
+        bool dropped = _unsaved.Remove(fullPath);
+        _saved.Remove(fullPath);
+        _loaded.Remove(fullPath);
+        if (contents is null)
+        {
+            dropped |= DropUnsaved(fullPath);
+            Removed?.Invoke(fullPath);
+        }
+
+        foreach (string changed in changes)
+        {
+            HandleDiskChanged(changed);
+        }
+
         if (dropped)
         {
             UnsavedChanged?.Invoke();
@@ -330,40 +392,38 @@ public sealed class UnsavedContent : IContentManager
     /// <summary>Forgets the unsaved edits of the file at the full path, or of every file in the folder there.</summary>
     private bool DropUnsaved(string fullPath)
     {
-        string folder = Path.TrimEndingDirectorySeparator(fullPath) + Path.DirectorySeparatorChar;
-        List<string> dropped = [];
-        foreach (string unsaved in _unsaved.Keys)
+        bool dropped = false;
+        foreach (string history in _histories.Keys.ToArray())
         {
-            bool inside = ContentManager.PathComparer.Equals(unsaved, fullPath)
-                || unsaved.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
-            if (inside)
+            // A sidecar that was never saved is not in the browser's group.
+            if (ContentManager.ContainsPath(fullPath, history) || (IsSidecar(fullPath, history) && !File.Exists(history)))
             {
-                dropped.Add(unsaved);
+                dropped |= _unsaved.Remove(history);
+                _loaded.Remove(history);
+                _saved.Remove(history);
+                if (_histories.Remove(history, out UndoHistory? previous))
+                {
+                    previous.Clear();
+                }
             }
         }
 
-        foreach (string history in _histories.Keys.ToList())
-        {
-            bool inside = ContentManager.PathComparer.Equals(history, fullPath)
-                || history.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
-            if (inside)
-            {
-                ForgetHistory(history);
-            }
-        }
-
-        foreach (string unsaved in dropped)
-        {
-            _unsaved.Remove(unsaved);
-            _loaded.Remove(unsaved);
-            _saved.Remove(unsaved);
-        }
-
-        return dropped.Count > 0;
+        return dropped;
     }
 
     private void HandleDiskChanged(string fullPath)
     {
+        if (_diskChanges is not null)
+        {
+            _diskChanges.Add(fullPath);
+            return;
+        }
+
+        if (ContentManager.PathComparer.Equals(_saving, fullPath))
+        {
+            return;
+        }
+
         if (_saved.TryGetValue(fullPath, out byte[]? saved))
         {
             if (HoldsOnDisk(fullPath, saved))

@@ -9,6 +9,8 @@ public static class ComponentChoices
     private static readonly Dictionary<string, string> ByComponent = new()
     {
         ["camera"] = "Camera",
+        ["follow"] = "Crosshair",
+        ["startCamera"] = "Play",
         ["pointLight"] = "PointLight",
         ["spotLight"] = "SpotLight",
         ["probes"] = "Probe",
@@ -42,7 +44,8 @@ public static class ComponentChoices
     {
         ["Rendering"] = "Look",
         ["Graphics"] = "Look",
-        ["Camera"] = "Camera",
+        ["Camera"] = "Film",
+        ["Architect"] = "Building",
         ["Animation"] = "Character",
         ["Character"] = "Character",
         ["Navigation"] = "Behaviour",

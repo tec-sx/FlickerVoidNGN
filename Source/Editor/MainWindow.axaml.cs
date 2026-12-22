@@ -1,11 +1,15 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.BlendSpaces;
+using Straylight.Editor.Assets.Clips;
 using Straylight.Editor.Assets.References;
 using Straylight.Editor.Assets.Textures;
 using Straylight.Editor.Core.Setups;
@@ -13,7 +17,6 @@ using Straylight.Editor.Setups;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Controls;
-using Straylight.Editor.Core.Environments;
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Music;
@@ -39,6 +42,7 @@ namespace Straylight.Editor;
 public sealed partial class MainWindow : Window
 {
     private bool _closingDecided;
+    private Control? _resizeGrip;
 
     /// <summary>The project the editor reopens on once this window has closed, chosen with Open Project.</summary>
     private string? _reopenProject;
@@ -65,15 +69,48 @@ public sealed partial class MainWindow : Window
 
         if (e.KeyModifiers == KeyModifiers.None && DataContext is MainWindowViewModel editing)
         {
-            HandleMeshKeys(editing.Viewport.MeshTools, e);
+            DragNumberBox? number = e.Source as DragNumberBox;
+            if (number is not null && number.IsScrubbing)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Escape && !editing.Viewport.IsCaptured)
+            {
+                Visual? source = e.Source as Visual;
+                if (source is not null && (TopLevel.GetTopLevel(source) != this ||
+                    source.FindAncestorOfType<OverlayPopupHost>() is not null ||
+                    source.FindAncestorOfType<MenuBase>() is not null))
+                {
+                    return;
+                }
+
+                if (editing.Assets.IsBusyInDrawer)
+                {
+                    return;
+                }
+
+                if (editing.EscapeContent())
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            if (e.Source is ViewportControl || e.Source is TextBox)
+            {
+                return;
+            }
+
+            HandleMeshKeys(editing.Viewport, e);
             HandleBuildingKeys(editing.Viewport, e);
         }
     }
 
-    /// <summary>While a building is drawn, Escape takes a step back and Enter closes or keeps it, wherever the keyboard is.</summary>
+    /// <summary>While a building is drawn, Escape takes a step back and Enter closes or keeps it from the tool panels.</summary>
     private static void HandleBuildingKeys(ViewportViewModel viewport, KeyEventArgs e)
     {
-        if (e.Handled || viewport.BuildingDraw is null || e.Source is TextBox)
+        if (e.Handled || viewport.BuildingDraw is null)
         {
             return;
         }
@@ -90,28 +127,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Escape cancels a mesh tool waiting for Apply (or puts down one chosen on the rail) and Enter applies it, wherever the keyboard
-    /// is, as a click on the rail or the Tool tab takes it from the viewport; Enter in a text box still sets its number first.
-    /// </summary>
-    private static void HandleMeshKeys(MeshToolsViewModel tools, KeyEventArgs e)
+    /// <summary>Keep Escape and Enter working after the rail or the Tool tab takes focus from the viewport.</summary>
+    private static void HandleMeshKeys(ViewportViewModel viewport, KeyEventArgs e)
     {
+        MeshToolsViewModel tools = viewport.MeshTools;
         if (e.Key == Key.Escape)
         {
-            if (tools.IsDragging)
-            {
-                tools.CancelDrag();
-                e.Handled = true;
-            }
-            else if (tools.Disarm())
-            {
-                e.Handled = true;
-            }
-
+            e.Handled = viewport.CancelMeshTool();
             return;
         }
 
-        if (e.Key == Key.Enter && tools.IsDragging && e.Source is not TextBox)
+        if (e.Key == Key.Enter && tools.IsDragging)
         {
             tools.ConfirmDrag();
             e.Handled = true;
@@ -134,7 +160,7 @@ public sealed partial class MainWindow : Window
         choices.Insert(first, new MenuChoice("Materials", () => HandleMaterialsClick(null, new RoutedEventArgs()), "Commands", "Materials"));
         choices.Insert(first, new MenuChoice("Project settings", () => HandleProjectSettingsClick(null, new RoutedEventArgs()), "Commands", "Settings"));
         choices.Insert(first, new MenuChoice("Editor settings", () => HandleEditorSettingsClick(null, new RoutedEventArgs()), "Commands", "Keyboard"));
-        SearchMenu.ShowPalette(this, choices);
+        SearchMenu.ShowPalette(this, choices, viewModel);
     }
 
     private readonly ImportPopupPlacement _importPlacement;
@@ -145,8 +171,14 @@ public sealed partial class MainWindow : Window
         AvaloniaXamlLoader.Load(this);
         this.GetControl<SceneTreeView>("SceneTree").DeleteRequested += HandleOutlineDelete;
         this.GetControl<EntityTreeView>("EntityTree").DeleteRequested += HandleOutlineDelete;
+        AddHandler(GotFocusEvent, HandleEditorFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragNumberBox.DragStartedEvent, HandleEditorFocus);
         UndoShortcuts.Attach(this, FindHistory);
         AddHandler(KeyDownEvent, HandlePaletteKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, BeginPanelResize, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, FinishPanelResize, RoutingStrategies.Bubble, handledEventsToo: true);
+        ViewportControl viewport = this.GetControl<ViewportControl>("Viewport");
+        viewport.AddHandler(PointerReleasedEvent, HandleSceneClick, RoutingStrategies.Bubble, handledEventsToo: true);
 #if DEBUG
         RedrawDiagnostics.Attach(this);
 #endif
@@ -162,6 +194,49 @@ public sealed partial class MainWindow : Window
         blendSpacePane.SizeChanged += HandleGraphPaneResized;
         Border setupPane = this.GetControl<Border>("CharacterSetupPane");
         setupPane.SizeChanged += HandleGraphPaneResized;
+    }
+
+    private void BeginPanelResize(object? sender, PointerPressedEventArgs e)
+    {
+        Control? grip = e.Pointer.Captured as Control;
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        if (main is null || grip is not (HeightGrip or GridSplitter) || _resizeGrip is not null)
+        {
+            return;
+        }
+
+        _resizeGrip = grip;
+        grip.PointerCaptureLost += FinishPanelResize;
+        main.BeginPanelResize();
+    }
+
+    private void FinishPanelResize(object? sender, EventArgs e)
+    {
+        if (_resizeGrip is not null)
+        {
+            _resizeGrip.PointerCaptureLost -= FinishPanelResize;
+            _resizeGrip = null;
+            MainWindowViewModel? main = DataContext as MainWindowViewModel;
+            main?.EndPanelResize();
+        }
+    }
+
+    private void HandleSceneClick(object? sender, PointerReleasedEventArgs e)
+    {
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        if (main is not null && e.InitialPressMouseButton == MouseButton.Left)
+        {
+            main.DismissTemporaryContent();
+        }
+    }
+
+    private void HandleWorkspaceSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        if (main is not null)
+        {
+            main.Docks.AvailableHeight = e.NewSize.Height;
+        }
     }
 
     /// <summary>Tells the viewport how wide the graph shown beside the character is, so the character stands beside it.</summary>
@@ -189,28 +264,63 @@ public sealed partial class MainWindow : Window
             return null;
         }
 
-        TrackSidePanelFocus();
         return main.GetHistory();
     }
 
     /// <summary>Tells the view model whether the keyboard is in the context panel or the outliner, so the top bar's undo and redo follow it.</summary>
-    private void TrackSidePanelFocus()
+    private void HandleEditorFocus(object? sender, RoutedEventArgs args)
     {
-        if (DataContext is not MainWindowViewModel main)
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        Visual? focused = args.Source as Visual;
+        if (main is null || focused is null)
         {
             return;
         }
 
+        main.Focus = FindFocus(main, focused);
+    }
+
+    private EditorFocus FindFocus(MainWindowViewModel main, Visual focused)
+    {
         TabControl side = this.GetControl<TabControl>("SidePanel");
-        Visual? focused = null;
-        if (FocusManager is not null)
+        TabControl outliner = this.GetControl<TabControl>("Outliner");
+        if (side.IsVisualAncestorOf(focused))
         {
-            focused = FocusManager.GetFocusedElement() as Visual;
+            return EditorFocus.SidePanel;
         }
 
-        TabControl outliner = this.GetControl<TabControl>("Outliner");
-        main.SidePanelFocused = focused is not null && side.IsVisualAncestorOf(focused);
-        main.OutlinerFocused = focused is not null && outliner.IsVisualAncestorOf(focused);
+        if (outliner.IsVisualAncestorOf(focused))
+        {
+            return EditorFocus.Outliner;
+        }
+
+        if (focused.FindAncestorOfType<EnvironmentEditorView>(true) is not null)
+        {
+            return EditorFocus.Day;
+        }
+
+        if (main.IsMusicDockShown && main.Music is not null && focused.FindAncestorOfType<MusicDockView>(true) is not null)
+        {
+            return EditorFocus.Music;
+        }
+
+        if (main.HasClipDock && focused.FindAncestorOfType<ClipDockView>(true) is not null)
+        {
+            return EditorFocus.Clip;
+        }
+
+        if (main.HasBlendSpace && (focused.FindAncestorOfType<BlendSpacePhasesView>(true) is not null
+            || focused.FindAncestorOfType<BlendSpaceGraph>(true) is not null))
+        {
+            return EditorFocus.BlendSpace;
+        }
+
+        if (main.Documents.IsLevelShown && main.HasCharacterSetup && focused.FindAncestorOfType<SetupEditorView>(true) is not null)
+        {
+            return EditorFocus.CharacterSetup;
+        }
+
+        return EditorFocus.Document;
     }
 
     private void HandleOutlineDelete()
@@ -235,7 +345,12 @@ public sealed partial class MainWindow : Window
         switch (choice)
         {
             case UnsavedAssetsChoice.Save:
-                main.SaveAll();
+                if (!main.SaveAll())
+                {
+                    _reopenProject = null;
+                    return;
+                }
+
                 break;
             case UnsavedAssetsChoice.Discard:
                 main.DiscardAssets();
@@ -255,9 +370,10 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel main)
         {
             AddHandler(AssetPickerView.OpenRequestedEvent, HandleOpenAsset);
+            AttachSettingSearch(main);
+            main.Assets.StartIndex();
             main.AskUnsaved = AskUnsaved;
             main.Viewport.PropertyChanged += HandleViewportChanged;
-            main.EnvironmentRequested += ShowEnvironment;
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
             main.SetupRequested += ShowSetup;
@@ -265,30 +381,21 @@ public sealed partial class MainWindow : Window
             main.ReferencesRequested += ShowReferences;
             main.TextureRequested += ShowTexture;
             main.PropertyChanged += HandleMainChanged;
+            Grid workspace = this.GetControl<Grid>("Workspace");
+            main.Docks.AvailableHeight = workspace.Bounds.Height;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
         }
     }
 
-    /// <summary>Shows the environment in the Day dock under the viewport, undone through its file's history.</summary>
-    private void ShowEnvironment(string path, EnvironmentEditorViewModel editor)
-    {
-        MainWindowViewModel? main = DataContext as MainWindowViewModel;
-        if (main is null)
-        {
-            return;
-        }
-
-        EnvironmentEditorView dock = this.GetControl<EnvironmentEditorView>("DayDock");
-        dock.History = main.GetEnvironmentHistory(path);
-    }
-
     /// <summary>Starts the editor again on the project chosen with Open Project, as Unreal does, since a run loads one game's code.</summary>
     protected override void OnClosed(EventArgs e)
     {
+        FinishPanelResize(this, e);
         base.OnClosed(e);
         if (DataContext is MainWindowViewModel main)
         {
+            main.Assets.StopIndex();
             EditorDocument[] open = [.. main.Documents.Documents];
             foreach (EditorDocument document in open)
             {
@@ -402,7 +509,20 @@ public sealed partial class MainWindow : Window
         {
             MaterialEditorViewModel created = main.CreateMaterialEditor();
             MaterialEditorView view = new() { DataContext = created };
-            open = new EditorDocument(MaterialsKey, "Materials", view, created.Dispose, created.SaveCommand, "Materials");
+            EditorDocument tab = new EditorDocument(MaterialsKey, "Materials", view, created.Dispose, created.SaveCommand, "Materials");
+            tab.SelectedFile = created.SelectedMaterial;
+            tab.History = created.History;
+            created.PropertyChanged += FollowSelection;
+            open = tab;
+
+            void FollowSelection(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(MaterialEditorViewModel.SelectedMaterial))
+                {
+                    tab.SelectedFile = created.SelectedMaterial;
+                    tab.History = created.History;
+                }
+            }
         }
 
         main.Documents.Show(open);
@@ -428,13 +548,12 @@ public sealed partial class MainWindow : Window
                 shownSide.DataContext = graph;
             }
 
-            main.Documents.Show(document);
             return;
         }
 
         FlowEditorView view = new() { DataContext = graph, History = main.GetFlowHistory(path) };
         FlowSideView side = new() { DataContext = graph };
-        EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side };
+        EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side, IsFile = true, History = view.History };
         main.Documents.Show(created);
     }
 
@@ -454,7 +573,6 @@ public sealed partial class MainWindow : Window
                 shownSide.DataContext = editor;
             }
 
-            main.Documents.Show(document);
             return;
         }
 
@@ -462,7 +580,7 @@ public sealed partial class MainWindow : Window
         view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
         view.Status = text => main.Viewport.Status = text;
         SetupSideView side = new() { DataContext = editor };
-        EditorDocument created = new(path, editor.Title, view, () => main.CloseSetup(path), icon: "Network") { Side = side };
+        EditorDocument created = new(path, editor.Title, view, () => main.CloseSetup(path), icon: "Network") { Side = side, IsFile = true, History = view.History };
         main.Documents.Show(created);
     }
 
@@ -514,8 +632,7 @@ public sealed partial class MainWindow : Window
         }
 
         TextureEditorView view = new() { DataContext = editor };
-        UndoShortcuts.Attach(view, () => editor.History);
-        EditorDocument created = new(editor.Path, editor.Heading, view, editor.Dispose, editor.SaveCommand, "Texture");
+        EditorDocument created = new(editor.Path, editor.Heading, view, editor.Dispose, editor.SaveCommand, "Texture") { IsFile = true, History = editor.History };
         main.Documents.Show(created);
     }
 
@@ -540,13 +657,12 @@ public sealed partial class MainWindow : Window
                 shownSide.DataContext = editor;
             }
 
-            main.Documents.Show(document);
             return;
         }
 
-        MusicEditorView view = new() { DataContext = editor, History = main.GetMusicHistory(path) };
+        MusicEditorView view = new() { DataContext = editor };
         MusicSideView side = new() { DataContext = editor };
-        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: editor.Icon) { Side = side };
+        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: editor.Icon) { Side = side, IsFile = true, History = main.GetMusicHistory(path) };
         main.Documents.Show(created);
     }
 
@@ -592,6 +708,17 @@ public sealed partial class MainWindow : Window
     /// <summary>The setup shown beside the character is undone through its file's history.</summary>
     private void HandleMainChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.HasUnsavedChanges) && DataContext is MainWindowViewModel { HasUnsavedChanges: false })
+        {
+            Button button = this.GetControl<Button>("UnsavedFiles");
+            button.Flyout?.Hide();
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsContentOpen))
+        {
+            Dispatcher.UIThread.Post(FocusDrawer, DispatcherPriority.Loaded);
+        }
+
         if (e.PropertyName == nameof(MainWindowViewModel.Music))
         {
             RequestMusicFrame();
@@ -606,6 +733,28 @@ public sealed partial class MainWindow : Window
         view.History = main.GetSetupHistory(setup.Path);
         view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
         view.Status = text => main.Viewport.Status = text;
+    }
+
+    private void FocusDrawer()
+    {
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        if (main is null || main.Viewport.IsCaptured)
+        {
+            return;
+        }
+
+        if (main.Docks.Content.IsShown)
+        {
+            AssetBrowserView drawer = this.GetControl<AssetBrowserView>("ContentDrawer");
+            SearchBox search = drawer.GetControl<SearchBox>("FileSearch");
+            search.Focus();
+            search.SelectAll();
+        }
+        else if (!main.IsContentOpen && main.Documents.IsLevelShown && FocusManager?.GetFocusedElement() is null)
+        {
+            ViewportControl viewport = this.GetControl<ViewportControl>("Viewport");
+            viewport.Focus();
+        }
     }
 
     /// <summary>A played game takes the keys: the viewport gets the focus as play starts.</summary>

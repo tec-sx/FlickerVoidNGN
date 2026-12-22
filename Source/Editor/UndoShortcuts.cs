@@ -16,7 +16,7 @@ public static class UndoShortcuts
     public static void Attach(Control window, Func<UndoHistory?> findHistory)
     {
         UndoHistory? dragged = null;
-        window.AddHandler(InputElement.KeyDownEvent, (_, e) => HandleKeyDown(e, findHistory), RoutingStrategies.Bubble);
+        window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         window.AddHandler(DragNumberBox.DragStartedEvent, (_, _) =>
         {
             dragged = findHistory();
@@ -27,6 +27,32 @@ public static class UndoShortcuts
             dragged?.EndGroup();
             dragged = null;
         });
+        window.AddHandler(DragNumberBox.DragCancelledEvent, CancelDrag);
+
+        void OnKeyDown(object? sender, KeyEventArgs args)
+        {
+            // A committed number still has keyboard focus, but the edit belongs to the document, not the text buffer.
+            DragNumberBox? number = args.Source as DragNumberBox;
+            if (args.Route == RoutingStrategies.Tunnel)
+            {
+                if (number is null || number.IsScrubbing || number.HasPendingText)
+                {
+                    return;
+                }
+            }
+            else if (args.Source is TextBox)
+            {
+                return;
+            }
+
+            HandleKeyDown(args, findHistory);
+        }
+
+        void CancelDrag(object? sender, RoutedEventArgs args)
+        {
+            dragged?.CancelGroup();
+            dragged = null;
+        }
     }
 
     private static void HandleKeyDown(KeyEventArgs e, Func<UndoHistory?> findHistory)

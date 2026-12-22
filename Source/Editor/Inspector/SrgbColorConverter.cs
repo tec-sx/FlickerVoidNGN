@@ -18,7 +18,21 @@ public sealed class SrgbColorConverter : IValueConverter
             return null;
         }
 
-        return Color.FromRgb(ToByte(srgb.X), ToByte(srgb.Y), ToByte(srgb.Z));
+        byte red = ToByte(srgb.X);
+        byte green = ToByte(srgb.Y);
+        byte blue = ToByte(srgb.Z);
+        Color color = Color.FromRgb(red, green, blue);
+        if (parameter as string == "Brush")
+        {
+            return new SolidColorBrush(color);
+        }
+
+        if (parameter as string == "Hex")
+        {
+            return string.Format(CultureInfo.InvariantCulture, "#{0:X2}{1:X2}{2:X2}", red, green, blue);
+        }
+
+        return color;
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

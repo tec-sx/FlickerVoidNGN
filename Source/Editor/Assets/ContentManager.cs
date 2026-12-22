@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets;
 
@@ -45,7 +46,17 @@ public sealed class ContentManager : IContentManager
     }
 
     /// <summary>Compares full paths as the file system does: ignoring case on Windows.</summary>
-    public static StringComparer PathComparer { get; } = CreatePathComparer();
+    internal static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    public static StringComparer PathComparer { get; } = StringComparer.FromComparison(PathComparison);
+
+    internal static bool ContainsPath(string root, string path)
+    {
+        root = Path.TrimEndingDirectorySeparator(root);
+        return PathComparer.Equals(root, path)
+            || (path.Length > root.Length && path[root.Length] == Path.DirectorySeparatorChar && path.StartsWith(root, PathComparison));
+    }
 
     public event Action<string>? Changed;
 
@@ -89,10 +100,10 @@ public sealed class ContentManager : IContentManager
         string? sourcePath = FindSourcePath(fullPath);
         if (sourcePath is not null)
         {
-            WriteFile(sourcePath, contents);
+            WriteFile(sourcePath, contents, "source");
         }
 
-        WriteFile(fullPath, contents);
+        WriteFile(fullPath, contents, "built");
         NotifyChanged(path);
     }
 
@@ -222,15 +233,22 @@ public sealed class ContentManager : IContentManager
         }
     }
 
-    private static void WriteFile(string fullPath, byte[] contents)
+    private static void WriteFile(string fullPath, byte[] contents, string destination)
     {
-        string? folder = Path.GetDirectoryName(fullPath);
-        if (folder is not null)
+        try
         {
-            Directory.CreateDirectory(folder);
-        }
+            string? folder = Path.GetDirectoryName(fullPath);
+            if (folder is not null)
+            {
+                Directory.CreateDirectory(folder);
+            }
 
-        File.WriteAllBytes(fullPath, contents);
+            SafeFile.Write(fullPath, contents);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException("Can't write " + destination + " file " + fullPath + ": " + exception.Message, exception);
+        }
     }
 
     public string GetSourcePath(string path)
@@ -297,16 +315,6 @@ public sealed class ContentManager : IContentManager
         }
 
         return false;
-    }
-
-    private static StringComparer CreatePathComparer()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return StringComparer.OrdinalIgnoreCase;
-        }
-
-        return StringComparer.Ordinal;
     }
 
     private static T Read<T>(string fullPath, string path, JsonTypeInfo<T> typeInfo)

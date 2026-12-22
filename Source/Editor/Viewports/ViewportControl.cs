@@ -365,10 +365,18 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (pressed is not null)
         {
             ViewportKey key = pressed.Value;
-            _keys.Add(key);
+            bool firstPress = _keys.Add(key);
             if (viewModel is not null)
             {
                 ChordModifiers modifiers = ViewportKeys.GetModifiers(e.KeyModifiers);
+                if (!firstPress && (key == ViewportKey.Escape ||
+                    viewModel.Tools.Bindings.Is(ViewportBindings.Edit, key, modifiers) ||
+                    viewModel.Tools.Bindings.Is(ViewportBindings.SwitchMode, key, modifiers)))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 taken = viewModel.KeyPressed(key, _buttons, modifiers);
             }
         }
@@ -566,7 +574,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (viewModel.IsMeshEntered)
         {
             List<MenuChoice> tools = [.. viewModel.MeshTools.GetMenu()];
-            tools.Add(new MenuChoice("Leave", viewModel.LeaveMesh, "Mesh", null, "Esc"));
+            tools.Add(new MenuChoice("Leave", viewModel.LeaveTop, "Mesh", null, viewModel.LeaveGesture));
             AddUndoChoices(tools, viewModel.Scene.History);
             EditorMenus.ShowOptions(this, tools, MenuGrouping.Separators);
             return;
@@ -651,7 +659,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         Point position = e.GetPosition(this);
         PixelSize size = GetPixelSize();
         Vector2 pixel = ToPixels(position);
-        viewModel.DropAsset(asset, pixel, size.Width, size.Height);
+        bool added = viewModel.DropAsset(asset, pixel, size.Width, size.Height);
+        e.DragEffects = added ? DragDropEffects.Copy : DragDropEffects.None;
         Focus();
         e.Handled = true;
     }
