@@ -23,7 +23,7 @@
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" Assembly="Straylight.Engine.Managers.Graphics" OutputFolder="Engine/Rendering" />
     <!-- The Framework extensions' content goes to Extensions/<Name>, for a program that references the extension. -->
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Interface.Debug" OutputFolder="Extensions/Debug" />
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Architect/Content" Assembly="Straylight.Extensions.Gameplay.Architect" OutputFolder="Extensions/Architect" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Presentation/Architect/Content" Assembly="Straylight.Extensions.Presentation.Architect" OutputFolder="Extensions/Architect" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Biped/Content" Assembly="Straylight.Extensions.Gameplay.Biped" OutputFolder="Extensions/Biped" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Quadruped/Content" Assembly="Straylight.Extensions.Gameplay.Quadruped" OutputFolder="Extensions/Quadruped" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Volant/Content" Assembly="Straylight.Extensions.Gameplay.Volant" OutputFolder="Extensions/Volant" />

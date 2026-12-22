@@ -75,7 +75,7 @@ public sealed class CharacterExtension : GameModule
 
         if (game.Direction is not null && _trait is not null)
         {
-            _viewpoint = new ViewpointSystem(_trait, game.Direction);
+            _viewpoint = new ViewpointSystem(_trait, game);
             game.Frame.Add(FramePhaseType.Logic, _viewpoint);
         }
     }

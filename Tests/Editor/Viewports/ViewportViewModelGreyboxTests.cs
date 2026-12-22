@@ -10,7 +10,7 @@ using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Plans;
 using Straylight.Framework.Entities;
 using Straylight.Engine.Services.Mathematics;
 

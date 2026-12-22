@@ -9,8 +9,8 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Menus;
-using Straylight.Extensions.Gameplay.Architect.Making;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Making;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 namespace Straylight.Editor.Viewports;
 

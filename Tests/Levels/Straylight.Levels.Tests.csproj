@@ -2,7 +2,7 @@
   <!-- What holds for every level at once, tested over a game with every extension and kit. -->
   <ItemGroup>
     <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
-    <ProjectReference Include="../../Source/Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
     <ProjectReference Include="../../Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
     <ProjectReference Include="../../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <ProjectReference Include="../../Source/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.csproj" />

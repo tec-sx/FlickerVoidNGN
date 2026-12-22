@@ -1,7 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Direction;
 
 namespace Straylight.Extensions.Gameplay.Character;
 
@@ -9,24 +8,26 @@ namespace Straylight.Extensions.Gameplay.Character;
 public sealed class ViewpointSystem : GameSystem
 {
     private readonly CharacterTrait _trait;
-    private readonly DirectionManager _direction;
+    private readonly Game _game;
 
-    public ViewpointSystem(CharacterTrait trait, DirectionManager direction)
+    public ViewpointSystem(CharacterTrait trait, Game game)
         : base("character viewpoint")
     {
         _trait = trait;
-        _direction = direction;
+        _game = game;
         RunsWhilePaused = true;
         RunsWhileEditing = true;
     }
 
     public override void Update(in FrameTime time)
     {
-        if (_trait.ViewFromPicture && _direction.HasPicture)
+        if (!_trait.ViewFromPicture || _game.Direction is null || !_game.Direction.HasPicture)
         {
-            CameraSetup picture = _direction.Picture;
-            _trait.Viewpoint = picture.Position;
-            _trait.ViewDirection = new Vector3(-picture.View.M13, -picture.View.M23, -picture.View.M33);
+            return;
         }
+
+        CameraSetup picture = _game.Direction.Picture;
+        _trait.Viewpoint = picture.Position;
+        _trait.ViewDirection = new Vector3(-picture.View.M13, -picture.View.M23, -picture.View.M33);
     }
 }

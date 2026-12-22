@@ -15,8 +15,8 @@ using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Extensions.Gameplay.Architect.Making;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Making;
+using Straylight.Extensions.Presentation.Architect.Plans;
 using Straylight.Framework.Entities;
 
 using Entity = Straylight.Editor.Game.SceneEntity;

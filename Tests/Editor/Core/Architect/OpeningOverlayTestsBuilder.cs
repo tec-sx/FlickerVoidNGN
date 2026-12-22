@@ -3,7 +3,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Overlays;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 namespace Straylight.Editor.Core.Tests.Architect;
 

@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Gameplay.Architect;
+using Straylight.Extensions.Presentation.Architect;
 using Straylight.Framework;
 
 namespace Straylight.Editor.Tests;

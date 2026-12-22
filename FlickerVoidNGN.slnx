@@ -4,7 +4,7 @@
     <Project Path="Source/Editor/Straylight.Editor.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/">
-    <Project Path="Source/Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.csproj" />
+    <Project Path="Source/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
     <Project Path="Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
     <Project Path="Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <Project Path="Source/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.csproj" />
@@ -56,7 +56,7 @@
     <Project Path="Tests/Editor/Straylight.Editor.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Extensions/">
-    <Project Path="Tests/Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.Tests.csproj" />
+    <Project Path="Tests/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.Tests.csproj" />
