@@ -29,6 +29,7 @@
         <Grid Height="328" ClipToBounds="True" Background="{StaticResource WellBrush}">
           <ContentControl Style="{StaticResource LineIcon}" Width="40" Height="40" Content="{StaticResource Line.Image}"
                           Foreground="{StaticResource HudFaintBrush}" />
+          <Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
         <StackPanel Margin="22,16,22,18">
           <Grid>

@@ -101,6 +101,7 @@ public sealed class InterfaceKitTests
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
         builder.WithoutGamePage().Build();
+        builder.Game.Texts.Add(StringTable.Read("{ \"culture\": \"en\", \"texts\": { \"Scene.Start.Name\": \"The Inn\" } }"));
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
@@ -128,6 +129,8 @@ public sealed class InterfaceKitTests
         wasEmpty.Should().BeTrue();
         written.Should().BeTrue();
         listed.Should().Be("Save1");
+        load.Cards[0].Title.Should().Be("THE INN", "the place has a shown name");
+        load.Cards[0].Picture.Should().BeNull("a game without graphics has no picture");
         asked.Should().BeTrue("loading in a game loses what is not saved");
         builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
         builder.Game.Saves.Events.Length.Should().Be(1, "the save is laid back");

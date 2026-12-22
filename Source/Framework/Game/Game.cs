@@ -26,6 +26,7 @@ using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Presentation.Solids;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -240,6 +241,11 @@ public sealed class Game : IDisposable
             if (Direction is not null)
             {
                 Saves.Register(Direction.Section);
+            }
+
+            if (Graphics is not null)
+            {
+                Saves.Register(new PictureSection(Graphics.MainView.Renderer));
             }
 
             Frame = new Frame();

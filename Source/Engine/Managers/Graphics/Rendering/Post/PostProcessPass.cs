@@ -24,6 +24,7 @@ internal sealed class PostProcessPass : IDisposable
     private readonly GpuPipeline _composite;
     private readonly ColorTarget[] _output = new ColorTarget[1];
     private readonly LensFlarePass _flares;
+    private PostConstants _constants;
 
     public PostProcessPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat outputFormat, int framesInFlight)
     {
@@ -97,16 +98,6 @@ internal sealed class PostProcessPass : IDisposable
 
         uint canvas = LightGatherPass.GetIndexOrNone(context.Textures, context.Canvas);
         CanvasView canvasView = CanvasView.From(context.View, context.Camera.Projection, context.Height, mood.CanvasTiling);
-        GpuTexture output = context.ColorTarget;
-        commands.Barrier(output, ResourceState.RenderTarget);
-        _output[0] = new ColorTarget(output, LoadAction.DontCare);
-        commands.BeginRendering(_output);
-        int width = output.Description.Width;
-        int height = output.Description.Height;
-        Viewport viewport = new Viewport(0, 0, width, height);
-        commands.SetViewport(viewport);
-        commands.SetScissor(0, 0, width, height);
-        commands.SetPipeline(_composite);
         PostConstants constants = new PostConstants();
         constants.Grade = Grading.From(mood);
         constants.Bloom = mood.Bloom;
@@ -128,7 +119,23 @@ internal sealed class PostProcessPass : IDisposable
         constants.Dirt = dirt;
         constants.Flare = flareIndex;
         constants.VignetteColor = mood.VignetteColor;
-        commands.PushConstants(constants);
+        _constants = constants;
+        DrawAgain(commands, context.ColorTarget);
+    }
+
+    /// <summary>Grades the last scene drawn into a texture of its size and of the format the pass was made for; leaves it in the RenderTarget state.</summary>
+    public void DrawAgain(CommandList commands, GpuTexture output)
+    {
+        commands.Barrier(output, ResourceState.RenderTarget);
+        _output[0] = new ColorTarget(output, LoadAction.DontCare);
+        commands.BeginRendering(_output);
+        int width = output.Description.Width;
+        int height = output.Description.Height;
+        Viewport viewport = new Viewport(0, 0, width, height);
+        commands.SetViewport(viewport);
+        commands.SetScissor(0, 0, width, height);
+        commands.SetPipeline(_composite);
+        commands.PushConstants(_constants);
         commands.Draw(3);
         commands.EndRendering();
     }

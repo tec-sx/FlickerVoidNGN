@@ -116,28 +116,8 @@ public sealed class SaveManager
     public bool Load(string slot, out string problem)
     {
         CheckSlot(slot);
-        string path = slot + Extension;
-        string backup = path + BackupEnd;
-        if (!_folder.Exists(path) && !_folder.Exists(backup))
-        {
-            problem = "There is no save " + slot + ".";
-            return false;
-        }
-
-        byte[]? bytes = ReadWhole(path, slot, out problem);
-        if (bytes is null)
-        {
-            string backupProblem;
-            bytes = ReadWhole(backup, slot, out backupProblem);
-            if (bytes is null)
-            {
-                return false;
-            }
-
-            _log.Write(LogLevel.Warning, problem + " The save before it is loaded instead.");
-        }
-
-        if (!CheckSections(bytes, slot, out problem))
+        byte[]? bytes = ReadSave(slot, out problem);
+        if (bytes is null || !CheckSections(bytes, slot, out problem))
         {
             return false;
         }
@@ -174,6 +154,34 @@ public sealed class SaveManager
 
         found.Sort(CompareNewestFirst);
         return found.ToArray();
+    }
+
+    /// <summary>What the section wrote in the save, for a list to show without loading it; empty when the save can't be read or hasn't the section.</summary>
+    public ReadOnlySpan<byte> ReadSection(string slot, string section)
+    {
+        CheckSlot(slot);
+        string problem;
+        byte[]? bytes = ReadSave(slot, out problem);
+        if (bytes is null)
+        {
+            return default;
+        }
+
+        SaveReader reader = new SaveReader(bytes, _tags);
+        ReadHeader(ref reader, slot);
+        int count = reader.ReadInt();
+        for (int i = 0; i < count; i++)
+        {
+            string name = reader.ReadText();
+            reader.ReadInt();
+            ReadOnlySpan<byte> block = reader.ReadBytes();
+            if (string.Equals(name, section, StringComparison.Ordinal))
+            {
+                return block;
+            }
+        }
+
+        return default;
     }
 
     /// <summary>Who holds saving off, by tag (a cutscene, a conversation); saving is on again when no one does.</summary>
@@ -403,6 +411,24 @@ public sealed class SaveManager
 
         problem = string.Empty;
         return true;
+    }
+
+    // The save's bytes, or those of the one its slot held before when it is missing or broken; null with the problem when neither is whole.
+    private byte[]? ReadSave(string slot, out string problem)
+    {
+        string path = slot + Extension;
+        byte[]? bytes = ReadWhole(path, slot, out problem);
+        if (bytes is null)
+        {
+            string backupProblem;
+            bytes = ReadWhole(path + BackupEnd, slot, out backupProblem);
+            if (bytes is not null)
+            {
+                _log.Write(LogLevel.Warning, problem + " The save before it is read instead.");
+            }
+        }
+
+        return bytes;
     }
 
     // The file's bytes, or null with the problem when it can't be read or isn't what was written.

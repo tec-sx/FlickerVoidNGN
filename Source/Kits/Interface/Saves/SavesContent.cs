@@ -2,9 +2,11 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Framework;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
 
@@ -255,16 +257,17 @@ public sealed class SavesContent : MenuContent
             {
                 string empty = texts.Get(in SaveTexts.Empty);
                 string emptyLine = texts.Get(in SaveTexts.EmptyLine);
-                card.Fill(slot, save, true, chip, string.Empty, empty, emptyLine, string.Empty);
+                card.Fill(slot, save, true, chip, string.Empty, empty, emptyLine, string.Empty, null);
                 continue;
             }
 
             string when = DescribeWhen(save.Written, now);
-            string title = DescribeTitle(save);
-            string line = Path.GetFileNameWithoutExtension(save.Scene ?? string.Empty);
+            string title = DescribePlace(save);
+            string line = save.About;
             string played = DescribePlayed(save.PlaySeconds);
             string whenShown = when.ToUpperInvariant();
-            card.Fill(slot, save, false, chip, whenShown, title, line, played);
+            SmallPicture? picture = PictureSection.Find(_game.Saves, slot);
+            card.Fill(slot, save, false, chip, whenShown, title, line, played, picture);
         }
 
         SaveCard? chosen = null;
@@ -357,14 +360,13 @@ public sealed class SavesContent : MenuContent
         return local.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture);
     }
 
-    private string DescribeTitle(SaveInfo save)
+    // The place's shown name is the text "Scene.<file>.Name"; a scene without one shows its file's name.
+    private string DescribePlace(SaveInfo save)
     {
-        if (string.IsNullOrEmpty(save.About))
-        {
-            return _game.Texts.Get(in SaveTexts.Untitled);
-        }
-
-        return save.About.ToUpperInvariant();
+        string file = Path.GetFileNameWithoutExtension(save.Scene);
+        LocalizedText name = new LocalizedText("Scene." + file + ".Name", file, "The place's name, on a save's card.");
+        string shown = _game.Texts.Get(in name);
+        return shown.ToUpperInvariant();
     }
 
     private string DescribePlayed(double seconds)

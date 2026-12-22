@@ -143,6 +143,31 @@ public class SaveManagerTests
     }
 
     [Fact]
+    public void ASectionIsReadFromASaveWithoutLoadingIt()
+    {
+        using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
+        SaveManager saves = builder.Build();
+        SaveManagerTestsBuilder.CounterSection first = new SaveManagerTestsBuilder.CounterSection("first", 1);
+        SaveManagerTestsBuilder.CounterSection second = new SaveManagerTestsBuilder.CounterSection("second", 1);
+        first.Value = 1;
+        second.Value = 7;
+        saves.Register(first);
+        saves.Register(second);
+        saves.Write("Save1", SaveKindType.Manual);
+        saves.Update();
+        second.Value = 9;
+
+        byte[] section = saves.ReadSection("Save1", "second").ToArray();
+        int unknown = saves.ReadSection("Save1", "third").Length;
+        int missing = saves.ReadSection("Save2", "second").Length;
+
+        section.Should().Equal(7, 0, 0, 0);
+        unknown.Should().Be(0);
+        missing.Should().Be(0);
+        second.Value.Should().Be(9, "nothing was laid back");
+    }
+
+    [Fact]
     public void WhileSomethingHoldsSavingOffNothingIsWritten()
     {
         using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();

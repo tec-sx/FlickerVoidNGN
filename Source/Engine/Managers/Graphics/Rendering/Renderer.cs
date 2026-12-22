@@ -417,6 +417,24 @@ public sealed class Renderer : IDisposable
         _transition.Hold();
     }
 
+    /// <summary>
+    /// The last picture drawn as a small one so many pixels high, without its outlines, transition or passes added (so without an
+    /// interface); null before the first. It waits for the GPU, so it is for a moment that has time, such as a save, and never
+    /// called while a frame is recorded.
+    /// </summary>
+    public SmallPicture? TakePicture(int height)
+    {
+        if (!_drawn || Device.IsLost)
+        {
+            return null;
+        }
+
+        TextureDescription drawn = new TextureDescription(_targets.OutputWidth, _targets.OutputHeight, ColorFormat, TextureUsage.RenderTarget | TextureUsage.CopySource);
+        drawn.Name = "Small picture";
+        int width = Math.Clamp((int)((long)height * drawn.Width / drawn.Height), 1, height * 4);
+        return SmallPicture.Take(Device, _post, in drawn, width, height);
+    }
+
     public void Dispose()
     {
         for (int index = 0; index < _added.Count; index++)

@@ -147,7 +147,10 @@ public sealed class EntityManager
         return index < _nextIndex && _generations[index] == entity.Generation;
     }
 
-    /// <summary>An inactive entity is not simulated, drawn or heard. Entities start active.</summary>
+    /// <summary>
+    /// An inactive entity is not animated, drawn or heard; its body, its area and its place in the paths stay, and saves don't keep it.
+    /// What leaves the world is destroyed. Entities start active.
+    /// </summary>
     public void SetActive(Entity entity, bool active)
     {
         if (!IsAlive(entity))
