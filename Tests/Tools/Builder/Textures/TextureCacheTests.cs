@@ -33,7 +33,7 @@ public sealed class TextureCacheTests : IDisposable
 
         cache.Compress(red, 4, 4, PixelFormat.Bc7UNormSrgb);
         cache.Compress(blue, 4, 4, PixelFormat.Bc7UNormSrgb);
-        cache.Compress(red, 4, 4, PixelFormat.Bc7UNorm);
+        cache.Compress(red, 4, 4, PixelFormat.Bc4UNorm);
 
         cache.Hits.Should().Be(0);
         _builder.CountEntries().Should().Be(3);

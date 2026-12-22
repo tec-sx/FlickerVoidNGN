@@ -129,7 +129,7 @@ public static class DdsFile
             case PixelFormat.R8UNorm:
             case PixelFormat.Bgra8UNorm:
             case PixelFormat.Bgra8UNormSrgb:
-            case PixelFormat.Bc7UNorm:
+            case PixelFormat.Bc4UNorm:
             case PixelFormat.Bc7UNormSrgb:
                 return true;
             default:

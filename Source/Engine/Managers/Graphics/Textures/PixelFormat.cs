@@ -22,8 +22,10 @@ public enum PixelFormat
     Bgra8UNorm = 87,
     Bgra8UNormSrgb = 91,
 
+    /// <summary>BC4: 4x4 texel blocks of 8 bytes holding one channel, read as red.</summary>
+    Bc4UNorm = 80,
+
     /// <summary>BC7: 4x4 texel blocks of 16 bytes holding RGBA.</summary>
-    Bc7UNorm = 98,
     Bc7UNormSrgb = 99,
 }
 
