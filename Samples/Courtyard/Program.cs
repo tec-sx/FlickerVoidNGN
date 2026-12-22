@@ -8,6 +8,7 @@ using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character;
@@ -63,6 +64,10 @@ public static class Program
         defaults.StartScene = "Scenes/Courtyard.slscene";
         bool window = HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;
+        if (window)
+        {
+            defaults.SavesFolder = UserFolder.Get("Courtyard", "Saves");
+        }
 
         // In a window the log's own thread writes the lines, so none costs a frame a system call.
         defaults.Engine.Log.WriteBehind = window;

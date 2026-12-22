@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using AwesomeAssertions;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Direction.Moods;
 
@@ -192,5 +193,43 @@ public sealed class EnvironmentExtensionTests : IDisposable
             + "\"speed\": " + speed.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", \"startHour\": " + startHour.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", \"latitude\": 45 } } ] }";
+    }
+
+    [Fact]
+    public void AGameWithoutPresentationHasTheSameFactsOfTheHour()
+    {
+        _builder.WithoutPresentation().WithScene(Scene(3600, 9)).Build();
+
+        _builder.Run(1.5f);
+
+        _builder.Game.Facts.Get(_builder.Tag("Time.Hour")).AsInt.Should().Be(10);
+        _builder.Game.Facts.Get(_builder.Tag("Time.Day")).AsInt.Should().Be(1);
+    }
+
+    [Fact]
+    public void OfTwoDaysTheLastToStartIsSeenAndTheOneBeforeComesBackAsItLeaves()
+    {
+        string scene = """
+            { "entities": [
+              { "id": "0000000000000001", "name": "Yard", "sceneEnvironment": { "environment": "Environments/Yard.slenv", "speed": 60, "startHour": 12 } },
+              { "id": "0000000000000002", "name": "Dream", "sceneEnvironment": { "environment": "Environments/Dream.slenv", "speed": 0 } } ] }
+            """;
+        string dream = """{ "values": { "sunIntensity": { "keys": [ { "time": 0, "value": 9 } ] } } }""";
+        _builder.WithFile("Environments/Yard.slenv", Day).WithFile("Environments/Dream.slenv", dream).WithScene(scene).Build();
+        _builder.Game.Clock.Speed.Should().Be(0);
+        _builder.Run();
+        float dreamt = _builder.Direction.Mood.Current.SunIntensity;
+
+        _builder.Game.Entities.Destroy(_builder.Game.Names.Find(new EntityId(2)));
+        _builder.Run(0.1f);
+        float woken = _builder.Direction.Mood.Current.SunIntensity;
+        float speed = _builder.Game.Clock.Speed;
+        _builder.Game.Entities.Destroy(_builder.Game.Names.Find(new EntityId(1)));
+        _builder.Run(0.1f);
+
+        dreamt.Should().BeApproximately(9, 1e-3f);
+        woken.Should().BeApproximately(3, 0.1f);
+        speed.Should().Be(60);
+        _builder.Game.Clock.Speed.Should().Be(0, "it ran at none before a scene set one");
     }
 }

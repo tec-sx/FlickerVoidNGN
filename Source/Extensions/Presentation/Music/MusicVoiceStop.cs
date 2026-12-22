@@ -23,12 +23,7 @@ public readonly struct MusicVoiceStop : IEquatable<MusicVoiceStop>
 
     public override bool Equals(object? obj)
     {
-        if (obj is MusicVoiceStop other)
-        {
-            return Equals(other);
-        }
-
-        return false;
+        return obj is MusicVoiceStop && Equals((MusicVoiceStop)obj);
     }
 
     public override int GetHashCode()

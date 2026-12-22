@@ -11,4 +11,7 @@ public struct MusicStatistics
 
     /// <summary>The clips stretched to another tempo and kept.</summary>
     public int StretchedClips;
+
+    /// <summary>The frames ahead of the mixer changes are sent now.</summary>
+    public int Lookahead;
 }

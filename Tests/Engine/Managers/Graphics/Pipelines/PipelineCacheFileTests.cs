@@ -24,16 +24,6 @@ public sealed class PipelineCacheFileTests
     }
 
     [Fact]
-    public void KeepsTheCachesInTheUsersLocalData()
-    {
-        string folder = PipelineCacheFile.GetUserFolder();
-
-        string expected = Path.Combine("Straylight", "Cache", "Pipelines");
-        Path.IsPathRooted(folder).Should().BeTrue();
-        folder.Should().EndWith(expected);
-    }
-
-    [Fact]
     public void TakesBytesThatBeginAsThisDriversCacheDoes()
     {
         byte[] id = MakeId();

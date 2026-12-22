@@ -781,7 +781,8 @@ public sealed class PoseGraphInstance
     internal T GetState<T>(int node)
         where T : class, new()
     {
-        if (_states[node] is not T state)
+        T? state = _states[node] as T;
+        if (state is null)
         {
             state = new T();
             _states[node] = state;

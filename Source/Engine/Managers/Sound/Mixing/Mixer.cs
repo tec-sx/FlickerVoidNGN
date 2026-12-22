@@ -80,6 +80,8 @@ internal sealed unsafe class Mixer
     private float _targetWet;
 
     /// <summary>The mixer frame the block being mixed starts on.</summary>
+    private long _lateStarts;
+    private long _latestStart;
     private long _blockStart;
 
     /// <summary>The frames of <see cref="_out"/> not handed out yet.</summary>
@@ -105,6 +107,24 @@ internal sealed unsafe class Mixer
         get
         {
             return Volatile.Read(ref _position);
+        }
+    }
+
+    /// <summary>The voices kept on their grid (<see cref="VoiceDescription.CatchUp"/>) that were asked for after their start frame, so far.</summary>
+    public long LateStarts
+    {
+        get
+        {
+            return Volatile.Read(ref _lateStarts);
+        }
+    }
+
+    /// <summary>The most frames one of them missed.</summary>
+    public long LatestStart
+    {
+        get
+        {
+            return Volatile.Read(ref _latestStart);
         }
     }
 
@@ -1281,6 +1301,8 @@ internal sealed unsafe class Mixer
             return true;
         }
 
+        Volatile.Write(ref _lateStarts, _lateStarts + 1);
+        Volatile.Write(ref _latestStart, Math.Max(_latestStart, missed));
         ISoundSource? source = voices.Source[row];
         if (source == null)
         {

@@ -147,7 +147,7 @@ public sealed class LookNode : ProceduralNode
     {
         base.ReadFields(data, reader);
         Target = reader.ReadString(data, "target", Target);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
         LetGo = reader.ReadFloat(data, "letGo", LetGo);
     }
 }

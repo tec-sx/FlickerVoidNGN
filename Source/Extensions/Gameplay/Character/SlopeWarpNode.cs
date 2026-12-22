@@ -157,7 +157,7 @@ public sealed class SlopeWarpNode : ProceduralNode
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         base.ReadFields(data, reader);
-        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
+        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle, 0, 90);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
     }
 }

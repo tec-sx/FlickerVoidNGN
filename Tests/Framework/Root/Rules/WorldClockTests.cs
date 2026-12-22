@@ -92,4 +92,21 @@ public class WorldClockTests
         clock.Hour.Should().Be(6f);
         clock.Day.Should().Be(1);
     }
+
+    [Fact]
+    public void StaysWithinADayHoweverFarItIsMovedOn()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(1, 6f);
+
+        clock.Advance(1e30f);
+        float far = clock.Hour;
+        clock.Set(1, 23.9999999f);
+
+        far.Should().BeInRange(0f, 23.999998f);
+        clock.Hour.Should().BeLessThan(24f);
+        clock.Set(2, 50f);
+        clock.Day.Should().Be(4);
+        clock.Hour.Should().Be(2f);
+    }
 }

@@ -122,7 +122,7 @@ public sealed class StrideWarpNode : ProceduralNode
         base.ReadFields(data, reader);
         Speed = reader.ReadFloat(data, "speed", Speed);
         AuthoredSpeed = reader.ReadFloat(data, "authoredSpeed", AuthoredSpeed);
-        MinRatio = reader.ReadFloat(data, "minRatio", MinRatio);
-        MaxRatio = reader.ReadFloat(data, "maxRatio", MaxRatio);
+        MinRatio = reader.ReadFloat(data, "minRatio", MinRatio, 0, 100);
+        MaxRatio = reader.ReadFloat(data, "maxRatio", MaxRatio, 0, 100);
     }
 }

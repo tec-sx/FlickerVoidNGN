@@ -215,6 +215,11 @@ public sealed class Game : IDisposable
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
+            if (_window is not null && options.Saves is null && options.SavesFolder is null)
+            {
+                Engine.Log.Category("Saves").Write(LogLevel.Warning, "No folder for saves was given, so they are kept in memory and gone as the game closes; name one in GameOptions.SavesFolder.");
+            }
+
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
             Saves.Register(new FactSection(Facts));

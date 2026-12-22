@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
@@ -79,12 +80,27 @@ public sealed class AnimationReader
     public float ReadFloat(JsonElement data, string name, float fallback)
     {
         JsonElement value;
-        if (!Find(data, name, JsonValueKind.Number, out value))
+        float number;
+        if (!Find(data, name, JsonValueKind.Number, out value) || !TryReadNumber(name, value, out number))
         {
             return fallback;
         }
 
-        return value.GetSingle();
+        return number;
+    }
+
+    /// <summary>A number held between <paramref name="least"/> and <paramref name="most"/>.</summary>
+    public float ReadFloat(JsonElement data, string name, float fallback, float least, float most)
+    {
+        float number = ReadFloat(data, name, fallback);
+        if (number < least || number > most)
+        {
+            float held = Math.Clamp(number, least, most);
+            Problem(string.Format(CultureInfo.InvariantCulture, "{0} is {1}, outside {2} to {3}, so {4} is used.", name, number, least, most, held));
+            return held;
+        }
+
+        return number;
     }
 
     public int ReadInt(JsonElement data, string name, int fallback)
@@ -152,12 +168,13 @@ public sealed class AnimationReader
         }
 
         JsonElement value;
-        if (!Find(data, name, JsonValueKind.Number, out value))
+        float number;
+        if (!Find(data, name, JsonValueKind.Number, out value) || !TryReadNumber(name, value, out number))
         {
             return fallback;
         }
 
-        return value.GetSingle();
+        return number;
     }
 
     public bool? ReadOptionalBool(JsonElement data, string name, bool? fallback)
@@ -374,13 +391,14 @@ public sealed class AnimationReader
         List<float?> numbers = new List<float?>(value.GetArrayLength());
         foreach (JsonElement item in value.EnumerateArray())
         {
-            if (item.ValueKind == JsonValueKind.Number)
+            float number;
+            if (item.ValueKind == JsonValueKind.Number && TryReadNumber(name, item, out number))
             {
-                numbers.Add(item.GetSingle());
+                numbers.Add(number);
                 continue;
             }
 
-            if (item.ValueKind != JsonValueKind.Null)
+            if (item.ValueKind != JsonValueKind.Null && item.ValueKind != JsonValueKind.Number)
             {
                 Problem(name + " holds " + Describe(item.ValueKind) + " among its numbers.");
             }
@@ -499,9 +517,13 @@ public sealed class AnimationReader
         Dictionary<string, float> map = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (JsonProperty property in value.EnumerateObject())
         {
+            float number;
             if (property.Value.ValueKind == JsonValueKind.Number)
             {
-                map[property.Name] = property.Value.GetSingle();
+                if (TryReadNumber(property.Name, property.Value, out number))
+                {
+                    map[property.Name] = number;
+                }
             }
             else
             {
@@ -813,6 +835,18 @@ public sealed class AnimationReader
         return numbers;
     }
 
+    // A number beyond what is taken for one is told, and false.
+    private bool TryReadNumber(string name, JsonElement value, out float number)
+    {
+        if (FieldReader.TryReadNumber(value, out number))
+        {
+            return true;
+        }
+
+        Problem(name + " is " + value.GetRawText() + ", beyond what it holds, so it is left out.");
+        return false;
+    }
+
     private float[] ToFloats(string name, JsonElement array)
     {
         float[] numbers = new float[array.GetArrayLength()];
@@ -821,7 +855,7 @@ public sealed class AnimationReader
         {
             if (item.ValueKind == JsonValueKind.Number)
             {
-                numbers[at] = item.GetSingle();
+                TryReadNumber(name, item, out numbers[at]);
             }
             else
             {

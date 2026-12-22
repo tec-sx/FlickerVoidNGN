@@ -18,19 +18,24 @@ namespace Straylight.Extensions.Presentation.Music;
 /// </summary>
 public static class MusicReading
 {
-    /// <summary>The fastest tempo read, in beats a minute: anything faster is taken as this.</summary>
+    /// <summary>The slowest and the fastest tempo read, in beats a minute; one outside is taken as the nearer.</summary>
+    public const float MinTempo = 20;
     public const float MaxTempo = 960;
+
+    private const float MostGain = 8;
+    private const double MostBars = 10000;
+    private const double LeastBars = 0.001;
 
     public static MusicArrangement Read(JsonElement root, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
     {
         FieldReader fields = FieldReader.ForFile(root, path, problems);
         MusicArrangement arrangement = new MusicArrangement();
         arrangement.Path = path;
-        arrangement.BeatsPerMinute = fields.Number("tempo"u8, 120, 0, MaxTempo);
+        arrangement.BeatsPerMinute = ReadTempo(fields, 120);
         arrangement.BeatsPerBar = fields.Int("beatsPerBar"u8, 4, 1, 16);
         arrangement.PhraseBars = fields.Int("phraseBars"u8, 4, 1, 64);
         arrangement.TempoFromBelow = fields.Switch("tempoFromBelow"u8, false);
-        arrangement.Gain = fields.Number("gain"u8, 1);
+        arrangement.Gain = fields.Number("gain"u8, 1, 0, MostGain);
         AudioBusType bus;
         if (!AudioReading.TryReadBus(fields, "bus"u8, AudioBusType.Music, out bus))
         {
@@ -44,6 +49,11 @@ public static class MusicReading
             foreach (JsonElement item in list.EnumerateArray())
             {
                 FieldReader layerFields = fields.Over(item, path + "'s layer");
+                if (!layerFields.IsObject)
+                {
+                    continue;
+                }
+
                 MusicLayer layer = ReadLayer(layerFields, path, tags, rules, problems);
                 arrangement.Layers.Add(layer);
             }
@@ -61,8 +71,8 @@ public static class MusicReading
                     continue;
                 }
 
-                double bar = cueFields.Double("bar"u8, 1);
-                double bars = cueFields.Double("bars"u8, 4);
+                double bar = cueFields.Double("bar"u8, 1, 0, MostBars);
+                double bars = cueFields.Double("bars"u8, 4, LeastBars, MostBars);
                 MusicCue cue = new MusicCue(name, bar, bars);
                 cue.Leave = ReadLeave(cueFields, path, problems);
                 cue.Enter = MusicCueEnterType.Start;
@@ -89,7 +99,7 @@ public static class MusicReading
                 }
 
                 string layer = markerFields.Text("layer"u8, "");
-                double bar = markerFields.Double("bar"u8, 1);
+                double bar = markerFields.Double("bar"u8, 1, 0, MostBars);
                 MusicMarker marker = new MusicMarker(name, bar, layer);
                 arrangement.Markers.Add(marker);
             }
@@ -111,6 +121,18 @@ public static class MusicReading
         return arrangement;
     }
 
+    private static float ReadTempo(FieldReader fields, float fallback)
+    {
+        float tempo = fields.Number("tempo"u8, fallback, 0, MaxTempo);
+        if (tempo > 0 && tempo < MinTempo)
+        {
+            fields.Tell("tempo"u8, "is under 20 beats a minute and not 0, for none, so 20 is used.");
+            return MinTempo;
+        }
+
+        return tempo;
+    }
+
     private static MusicLayer ReadLayer(FieldReader fields, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
     {
         string name = fields.Text("name"u8, "");
@@ -122,8 +144,8 @@ public static class MusicReading
             {
                 FieldReader clipFields = fields.Over(item, path + "'s clip");
                 string sound = clipFields.Text("sound"u8, "");
-                double bar = clipFields.Double("bar"u8, 1);
-                double bars = clipFields.Double("bars"u8, 4);
+                double bar = clipFields.Double("bar"u8, 1, 0, MostBars);
+                double bars = clipFields.Double("bars"u8, 4, LeastBars, MostBars);
                 MusicClip clip = new MusicClip(sound, bar, bars);
                 layer.Clips.Add(clip);
             }
@@ -148,25 +170,14 @@ public static class MusicReading
             }
         }
 
-        layer.Tempo = fields.Number("tempo"u8, 0, 0, MaxTempo);
-        layer.Gain = fields.Number("gain"u8, 1);
+        layer.Tempo = ReadTempo(fields, 0);
+        layer.Gain = fields.Number("gain"u8, 1, 0, MostGain);
         layer.FadeIn = fields.Number("fadeIn"u8, 0, 0, 600);
         layer.FadeOut = fields.Number("fadeOut"u8, 0, 0, 600);
         layer.Bus = ReadOwnBus(fields, path, problems);
         fields.Tags("triggers"u8, tags, layer.Triggers);
-        JsonElement when;
-        if (fields.TryGet("when"u8, out when))
-        {
-            try
-            {
-                layer.When = rules.ReadConditions(when);
-            }
-            catch (Exception exception) when (exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException)
-            {
-                problems.Add(path + ": the layer " + layer.Name + "'s conditions can't be read, so it plays without them: " + exception.Message);
-            }
-        }
-
+        string? when;
+        layer.When = fields.Conditions("when"u8, rules, out when);
         FieldReader scatter = fields.Inside("scatter"u8);
         if (scatter.IsObject)
         {
@@ -174,10 +185,10 @@ public static class MusicReading
             scatter.Texts("sounds"u8, layer.ScatterSounds);
             layer.ScatterOrder = ReadOrder(scatter, path, problems);
             layer.ScatterSeed = scatter.Int("seed"u8, 0);
-            layer.EveryMin = scatter.Number("everyMin"u8, 10, 0, 3600);
-            layer.EveryMax = scatter.Number("everyMax"u8, 30, 0, 3600);
-            layer.NearDistance = scatter.Number("near"u8, 5);
-            layer.FarDistance = scatter.Number("far"u8, 15);
+            layer.EveryMin = scatter.Number("everyMin"u8, 10, 0.01f, 3600);
+            layer.EveryMax = scatter.Number("everyMax"u8, 30, 0.01f, 3600);
+            layer.NearDistance = scatter.Number("near"u8, 5, 0, 1000);
+            layer.FarDistance = scatter.Number("far"u8, 15, 0, 1000);
         }
 
         return layer;
@@ -194,17 +205,21 @@ public static class MusicReading
 
         string sound = fields.Text("sound"u8, "");
         MusicShot shot = new MusicShot(name, sound);
-        shot.Gain = fields.Number("gain"u8, 1);
+        shot.Gain = fields.Number("gain"u8, 1, 0, MostGain);
         shot.Bus = ReadOwnBus(fields, path, problems);
         JsonElement blocks;
         if (fields.TryGetList("blocks"u8, out blocks))
         {
             foreach (JsonElement block in blocks.EnumerateArray())
             {
-                if (block.ValueKind == JsonValueKind.Number)
+                float bar;
+                if (!FieldReader.TryReadNumber(block, out bar) || bar < 0 || bar > MostBars)
                 {
-                    shot.Blocks.Add(block.GetDouble());
+                    fields.Tell("blocks"u8, "has a bar that is no number from 0 to 10,000, so the block is left out.");
+                    continue;
                 }
+
+                shot.Blocks.Add(block.GetDouble());
             }
         }
 

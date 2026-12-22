@@ -67,6 +67,6 @@ public sealed class BlendNode : PoseNode
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
     }
 }

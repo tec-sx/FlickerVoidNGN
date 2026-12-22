@@ -27,6 +27,8 @@ public sealed class FlowManagerTestsBuilder : IDisposable
 
     public RuleTypes Rules { get; }
 
+    private FlowManager? _flow;
+
     public RuleChanges RuleChanges { get; }
 
     public FactDatabase Facts { get; }
@@ -49,6 +51,8 @@ public sealed class FlowManagerTestsBuilder : IDisposable
     public FlowManager Build()
     {
         FlowManager flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, Resources.Resources, Resources.Log.Category("Flow"));
+        _flow = flow;
+        flow.Nodes.Register("stop", ReadStop);
         flow.Nodes.Register("watch", ReadWatch);
         flow.Nodes.Register("choice", ReadChoice, new string[] { "first", "second" });
         flow.Nodes.Register("push", ReadPush);
@@ -87,6 +91,11 @@ public sealed class FlowManagerTestsBuilder : IDisposable
         Resources.Dispose();
     }
 
+    private FlowNode ReadStop(JsonElement data)
+    {
+        return new StopNode(Calls, _flow!);
+    }
+
     private FlowNode ReadWatch(JsonElement data)
     {
         return new WatchNode(Calls);
@@ -118,6 +127,35 @@ public sealed class FlowManagerTestsBuilder : IDisposable
             FlowNode ask = run.Graph.Find("ask")!;
             run.Continue(ask, 0);
             return FlowStatusType.Done;
+        }
+    }
+
+    /// <summary>Stops the run it is in as it is entered, as an effect may, and is done.</summary>
+    public sealed class StopNode : FlowNode
+    {
+        private readonly List<string> _calls;
+        private readonly FlowManager _flow;
+
+        public StopNode(List<string> calls, FlowManager flow)
+        {
+            _calls = calls;
+            _flow = flow;
+        }
+
+        public override void Enter(FlowRun run)
+        {
+            _calls.Add("stop.Enter");
+            _flow.Stop(run);
+        }
+
+        public override FlowStatusType Update(FlowRun run, float seconds)
+        {
+            return FlowStatusType.Done;
+        }
+
+        public override void Leave(FlowRun run)
+        {
+            _calls.Add("stop.Leave");
         }
     }
 

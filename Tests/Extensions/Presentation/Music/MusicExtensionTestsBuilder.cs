@@ -23,6 +23,9 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
 
     public const float FrameSeconds = 0.01f;
 
+    /// <summary>The frames ahead anything is scheduled in these tests, buffer included: short, so what is asked is heard soon.</summary>
+    public const int Lookahead = 1024;
+
     /// <summary>A bar at 480 beats a minute.</summary>
     public const int BarFrames = 24000;
 
@@ -31,7 +34,8 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         """;
 
     private readonly List<float> _heard = new List<float>();
-    private readonly float[] _frame = new float[FrameSamples * AudioFormat.Channels];
+    private int _frameSamples = FrameSamples;
+    private bool _ownLookahead;
     private string? _scene;
     private bool _presentation = true;
     private bool _sound = true;
@@ -166,6 +170,19 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>The lookahead a game has, in place of the tests' short one.</summary>
+    public MusicExtensionTestsBuilder WithTheGamesLookahead()
+    {
+        _ownLookahead = true;
+        return this;
+    }
+
+    /// <summary>How long the frames from now on last, in samples: 1,600 at 30 frames a second.</summary>
+    public void SetFrame(int samples)
+    {
+        _frameSamples = samples;
+    }
+
     public MusicExtensionTestsBuilder Editing()
     {
         _playing = false;
@@ -196,6 +213,11 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         options.StartScene = _scene;
         options.StartPlaying = _playing;
         _game = Game.Create(options);
+        if (Extension.Player is not null && !_ownLookahead)
+        {
+            Extension.Player.Lookahead = Lookahead - (AudioFormat.BlockFrames * 2);
+        }
+
         return _game;
     }
 
@@ -293,7 +315,7 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
 
     private void Frame()
     {
-        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(_frameSamples / (double)AudioFormat.SampleRate));
         _game.RunFrame();
         SoundManager? sound = _game.Engine.Sound;
         if (sound is null)
@@ -301,10 +323,11 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
             return;
         }
 
-        sound.Render(_frame);
-        for (int i = 0; i < _frame.Length; i += AudioFormat.Channels)
+        float[] frame = new float[_frameSamples * AudioFormat.Channels];
+        sound.Render(frame);
+        for (int i = 0; i < frame.Length; i += AudioFormat.Channels)
         {
-            _heard.Add(_frame[i]);
+            _heard.Add(frame[i]);
         }
     }
 

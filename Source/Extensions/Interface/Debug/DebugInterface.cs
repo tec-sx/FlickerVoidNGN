@@ -218,7 +218,7 @@ public sealed unsafe class DebugInterface : IDisposable
         ReadOnlySpan<char> typed = input.TypedText;
         for (int i = 0; i < typed.Length; i++)
         {
-            io.AddInputCharacter(typed[i]);
+            io.AddInputCharacterUTF16(typed[i]);
         }
     }
 
@@ -268,13 +268,12 @@ public sealed unsafe class DebugInterface : IDisposable
             ImGui.EndMenu();
         }
 
-        string rate = FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
-        string milliseconds = FrameMilliseconds.ToString("0.0", CultureInfo.InvariantCulture);
-        string summary = rate + " fps  " + milliseconds + " ms";
-        Vector2 size = ImGui.CalcTextSize(summary);
+        DebugText summary = DebugText.Line;
+        summary.Add(FramesPerSecond, "0").Add(" fps  ").Add(FrameMilliseconds, "0.0").Add(" ms");
+        Vector2 size = summary.Measure();
         float width = ImGui.GetWindowWidth();
         ImGui.SameLine(width - size.X - 16);
-        ImGui.TextUnformatted(summary);
+        summary.Draw();
         ImGui.EndMainMenuBar();
     }
 

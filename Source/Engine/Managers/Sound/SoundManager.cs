@@ -148,6 +148,38 @@ public sealed class SoundManager : IDisposable
         }
     }
 
+    /// <summary>The frames the device takes at a time; a block without one.</summary>
+    public int BufferFrames
+    {
+        get
+        {
+            if (_device is null)
+            {
+                return AudioFormat.BlockFrames;
+            }
+
+            return _device.BufferFrames;
+        }
+    }
+
+    /// <summary>The voices kept on a grid (<see cref="VoiceDescription.CatchUp"/>) that were asked for after their start frame and lost their beginning, so far.</summary>
+    public long LateStarts
+    {
+        get
+        {
+            return _mixer.LateStarts;
+        }
+    }
+
+    /// <summary>The most frames one of them missed.</summary>
+    public long LatestStart
+    {
+        get
+        {
+            return _mixer.LatestStart;
+        }
+    }
+
     /// <summary>The voices started and not yet told as ended.</summary>
     public int VoicesPlaying
     {

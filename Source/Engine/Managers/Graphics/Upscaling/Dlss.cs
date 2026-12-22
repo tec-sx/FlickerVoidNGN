@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Graphics.Upscaling;
@@ -48,13 +49,7 @@ internal sealed unsafe class Dlss : IDisposable
             engineVersion = version.ToString(3);
         }
 
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (localData.Length == 0)
-        {
-            localData = Path.GetTempPath();
-        }
-
-        DataPath = Path.Combine(localData, "Straylight", "Dlss");
+        DataPath = UserFolder.Get("Cache", "Dlss");
         Directory.CreateDirectory(DataPath);
         _strings = new nint[4];
         _strings[0] = Marshal.StringToCoTaskMemUTF8(ProjectId);

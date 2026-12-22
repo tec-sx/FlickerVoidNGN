@@ -1,4 +1,4 @@
-using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Managers.Graphics.Devices;
 
@@ -28,7 +28,7 @@ public sealed class GraphicsDeviceOptions
     /// run compiles none of them again: <c>Straylight/Cache/Pipelines</c> in the user's local application data unless a program
     /// names another. Null keeps no file.
     /// </summary>
-    public string? PipelineCacheFolder = PipelineCacheFile.GetUserFolder();
+    public string? PipelineCacheFolder = UserFolder.Get("Cache", "Pipelines");
 
     /// <summary>
     /// For tests on GPUs without DLSS: the device says it has <see cref="GraphicsFeatures.Dlss"/> and its upscalers stand in for it,

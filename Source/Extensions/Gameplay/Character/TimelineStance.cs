@@ -31,7 +31,7 @@ public sealed class TimelineStance : TimelineBlock
     {
         At = reader.ReadObject(data, "at", At);
         Limb = reader.ReadString(data, "limb", Limb);
-        Distance = reader.ReadFloat(data, "distance", Distance);
+        Distance = reader.ReadFloat(data, "distance", Distance, 0, 100);
     }
 
     /// <summary>Throws for a stance at a binding the timeline doesn't name, and tells of one that stands its player before itself.</summary>

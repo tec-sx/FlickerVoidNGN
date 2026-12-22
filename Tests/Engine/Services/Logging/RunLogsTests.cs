@@ -70,15 +70,6 @@ public sealed class RunLogsTests : IDisposable
         output.Should().BeNull();
     }
 
-    [Fact]
-    public void NamesAFolderForTheProgramInTheUsersData()
-    {
-        string folder = RunLogs.GetFolder("Courtyard");
-
-        folder.Should().EndWith(Path.Combine("Straylight", "Courtyard", "Logs"));
-        Path.IsPathRooted(folder).Should().BeTrue();
-    }
-
     private void WriteARun(string line)
     {
         FileLogOutput? output = RunLogs.TryOpen(_folder, "Game");

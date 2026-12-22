@@ -37,7 +37,10 @@ public sealed class GameOptions
     /// <summary>False: the editor's state, where looks are attached and nothing is simulated.</summary>
     public bool StartPlaying;
 
-    /// <summary>The folder on disk saves are written to; with neither this nor <see cref="Saves"/>, saves are kept in memory.</summary>
+    /// <summary>
+    /// The folder on disk saves are written to; with neither this nor <see cref="Saves"/>, saves are kept in memory and gone with the game, which a game in a window is warned of. A
+    /// game writes them in the player's own data: <c>UserFolder.Get("Bleeders", "Saves")</c>.
+    /// </summary>
     public string? SavesFolder;
 
     /// <summary>Where saves are written, in place of <see cref="SavesFolder"/>, as tests want.</summary>
@@ -81,26 +84,7 @@ public sealed class GameOptions
     /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--mood</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
     public static GameOptions FromArguments(string[] arguments, GameOptions defaults)
     {
-        GameOptions options = new GameOptions();
-        options.Engine = defaults.Engine;
-        options.ExistingEngine = defaults.ExistingEngine;
-        options.Modules = defaults.Modules;
-        options.TagsFile = defaults.TagsFile;
-        options.DataFolder = defaults.DataFolder;
-        options.TextsFolder = defaults.TextsFolder;
-        options.StartScene = defaults.StartScene;
-        options.Mood = defaults.Mood;
-        options.StartPlaying = defaults.StartPlaying;
-        options.SavesFolder = defaults.SavesFolder;
-        options.Saves = defaults.Saves;
-        options.Seed = defaults.Seed;
-        options.Navigation = defaults.Navigation;
-        options.FrameLimit = defaults.FrameLimit;
-        options.Presentation = defaults.Presentation;
-        options.MainView = defaults.MainView;
-        options.Interface = defaults.Interface;
-        options.InputMap = defaults.InputMap;
-        options.UserBindingsFile = defaults.UserBindingsFile;
+        GameOptions options = (GameOptions)defaults.MemberwiseClone();
         for (int i = 0; i + 1 < arguments.Length; i++)
         {
             string value = arguments[i + 1];

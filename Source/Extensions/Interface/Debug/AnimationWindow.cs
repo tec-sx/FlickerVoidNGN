@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hexa.NET.ImGui;
 using Straylight.Framework.Gameplay.Animation;
 
@@ -18,19 +17,14 @@ public sealed class AnimationWindow : DebugWindow
     public override void Draw()
     {
         AnimationStatistics statistics = _animation.Statistics;
-        ImGui.TextUnformatted("Animators " + statistics.Animators + ", animated " + statistics.Animated + ", posed " + statistics.Posed);
-        ImGui.TextUnformatted("Events " + statistics.Events + ", timelines " + statistics.Timelines);
-        ImGui.TextUnformatted("Actors made " + statistics.ActorsMade + ", files read " + statistics.FilesRead);
+        DebugText line = DebugText.Line;
+        line.Add("Animators ").Add(statistics.Animators).Add(", animated ").Add(statistics.Animated).Add(", posed ").Add(statistics.Posed).Draw();
+        line.Add("Events ").Add(statistics.Events).Add(", timelines ").Add(statistics.Timelines).Draw();
+        line.Add("Actors made ").Add(statistics.ActorsMade).Add(", files read ").Add(statistics.FilesRead).Draw();
         ImGui.Separator();
-        Row("Gather", statistics.GatherMilliseconds);
-        Row("Pose", statistics.PoseMilliseconds);
-        Row("Finish", statistics.FinishMilliseconds);
-        Row("Update", statistics.UpdateMilliseconds);
-    }
-
-    private static void Row(string name, double milliseconds)
-    {
-        string time = (milliseconds * 1000).ToString("0.0", CultureInfo.InvariantCulture);
-        ImGui.TextUnformatted(name.PadRight(8) + time.PadLeft(9) + " µs");
+        line.AddTime("Gather", statistics.GatherMilliseconds).Draw();
+        line.AddTime("Pose", statistics.PoseMilliseconds).Draw();
+        line.AddTime("Finish", statistics.FinishMilliseconds).Draw();
+        line.AddTime("Update", statistics.UpdateMilliseconds).Draw();
     }
 }

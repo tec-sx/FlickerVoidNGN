@@ -1,5 +1,3 @@
-using System.Globalization;
-using Hexa.NET.ImGui;
 using Straylight.Framework.Interface.UI;
 
 namespace Straylight.Extensions.Interface.Debug;
@@ -18,10 +16,11 @@ public sealed class InterfaceWindow : DebugWindow
     public override void Draw()
     {
         ref readonly UIStatistics statistics = ref _ui.Statistics;
-        ImGui.TextUnformatted("Layers " + statistics.Layers + ", markers " + statistics.Markers + ", moved " + statistics.MarkersMoved);
-        ImGui.TextUnformatted("Stages " + statistics.Stages + ", shown " + statistics.StagesShown);
-        ImGui.TextUnformatted("Update " + statistics.UpdateMilliseconds.ToString("0.00", CultureInfo.InvariantCulture) + " ms");
-        ImGui.TextUnformatted("Drawn again in " + statistics.Redrawn + " of " + statistics.Drawn + " frames, the last in " + statistics.DrawMilliseconds.ToString("0.00", CultureInfo.InvariantCulture) + " ms");
-        ImGui.TextUnformatted("Errors in its views and pages " + statistics.Errors);
+        DebugText line = DebugText.Line;
+        line.Add("Layers ").Add(statistics.Layers).Add(", markers ").Add(statistics.Markers).Add(", moved ").Add(statistics.MarkersMoved).Draw();
+        line.Add("Stages ").Add(statistics.Stages).Add(", shown ").Add(statistics.StagesShown).Draw();
+        line.Add("Update ").Add(statistics.UpdateMilliseconds, "0.00").Add(" ms").Draw();
+        line.Add("Drawn again in ").Add(statistics.Redrawn).Add(" of ").Add(statistics.Drawn).Add(" frames, the last in ").Add(statistics.DrawMilliseconds, "0.00").Add(" ms").Draw();
+        line.Add("Errors in its views and pages ").Add(statistics.Errors).Draw();
     }
 }

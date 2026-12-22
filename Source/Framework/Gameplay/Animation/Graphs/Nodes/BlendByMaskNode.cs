@@ -81,6 +81,6 @@ public sealed class BlendByMaskNode : PoseNode
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         Mask = reader.ReadString(data, "mask", Mask);
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
     }
 }

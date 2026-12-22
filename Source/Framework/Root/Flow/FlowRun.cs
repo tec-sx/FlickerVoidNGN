@@ -138,7 +138,7 @@ public sealed class FlowRun
         Follow(from.Index, output);
     }
 
-    /// <summary>Ends the run: every live node leaves.</summary>
+    /// <summary>Ends the run: every live node leaves, once the turn being taken is done.</summary>
     public void Finish()
     {
         if (_finished)
@@ -211,15 +211,6 @@ public sealed class FlowRun
         else if (_liveCount == 0)
         {
             _finished = true;
-        }
-    }
-
-    internal void Stop()
-    {
-        if (!_finished)
-        {
-            _finished = true;
-            LeaveAll();
         }
     }
 

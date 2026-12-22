@@ -307,6 +307,8 @@ public sealed class AudioManager : IDisposable
         statistics.Quiet = Emitters.CountQuiet();
         statistics.Refused = _refused;
         statistics.Voices = _sound.VoicesPlaying;
+        statistics.LateStarts = _sound.LateStarts;
+        statistics.LatestStart = _sound.LatestStart;
         statistics.Ears = _ears;
     }
 

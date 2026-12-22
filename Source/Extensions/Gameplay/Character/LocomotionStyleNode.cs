@@ -47,7 +47,7 @@ public sealed class LocomotionStyleNode : ProceduralNode
     public string Pelvis = "pelvis";
 
     /// <summary>The spine's joints from the pelvis up, the first three of which turn back against the pelvis and all lean.</summary>
-    public List<string> Spine = new List<string> { "spine_01", "spine_02", "spine_03" };
+    public List<string> Spine = new List<string>(new string[] { "spine_01", "spine_02", "spine_03" });
 
     public string LeftArm = "Arm.Left";
 
@@ -125,12 +125,14 @@ public sealed class LocomotionStyleNode : ProceduralNode
         float asymmetry = Math.Clamp(style.ArmAsymmetry, -1, 1);
         float leftShare = 1 - Math.Max(0, asymmetry);
         float rightShare = 1 + Math.Min(0, asymmetry);
-        if (rig.Limbs.TryGetValue(LeftArm, out RigLimb? left))
+        RigLimb? left;
+        if (rig.Limbs.TryGetValue(LeftArm, out left))
         {
             SwingArm(model, left, rest, state, 0, -swing, leftShare, style, energy, units, seconds, weight);
         }
 
-        if (rig.Limbs.TryGetValue(RightArm, out RigLimb? right))
+        RigLimb? right;
+        if (rig.Limbs.TryGetValue(RightArm, out right))
         {
             SwingArm(model, right, rest, state, 1, swing, rightShare, style, energy, units, seconds, weight);
         }
@@ -403,6 +405,6 @@ public sealed class LocomotionStyleNode : ProceduralNode
         Scope = reader.ReadString(data, "scope", Scope);
         PhaseOffset = reader.ReadFloat(data, "phaseOffset", PhaseOffset);
         Styles = reader.ReadObjects(data, "styles", Styles);
-        BlendTime = reader.ReadFloat(data, "blendTime", BlendTime);
+        BlendTime = reader.ReadFloat(data, "blendTime", BlendTime, 0, 60);
     }
 }

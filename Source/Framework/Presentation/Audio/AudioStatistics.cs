@@ -31,6 +31,12 @@ public struct AudioStatistics
     /// <summary>All the voices playing of the Engine's 64, the music's too.</summary>
     public int Voices;
 
+    /// <summary>The voices kept on a grid, the music's, that came after their start frame and lost their beginning.</summary>
+    public long LateStarts;
+
+    /// <summary>The most frames one of them missed.</summary>
+    public long LatestStart;
+
     /// <summary>Where the ears are.</summary>
     public Vector3 Ears;
 }

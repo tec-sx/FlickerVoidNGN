@@ -101,7 +101,7 @@ public sealed class SteeringWarpNode : ProceduralNode
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         base.ReadFields(data, reader);
-        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle);
-        MinSpeed = reader.ReadFloat(data, "minSpeed", MinSpeed);
+        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle, 0, 180);
+        MinSpeed = reader.ReadFloat(data, "minSpeed", MinSpeed, 0, 1000);
     }
 }

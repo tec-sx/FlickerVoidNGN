@@ -68,7 +68,7 @@ public sealed class FeetNode : ProceduralNode
     /// <summary>The seconds the feet take to ease out as they turn off past their distance, and back in.</summary>
     public float FadeSeconds = 0.25f;
 
-    /// <summary>How high above its rest height a foot stops tilting with the slope, in metres.</summary>
+    /// <summary>How high above its rest height a foot stops tilting with the slope, in metres; 0 tilts it at any height.</summary>
     public float AlignHeight = 0.25f;
 
     protected override int MemorySize
@@ -164,7 +164,12 @@ public sealed class FeetNode : ProceduralNode
             GroundHit ground = state.Ground[foot];
             if (feet.Align && ground.Found && ground.Normal.Y < Level)
             {
-                float tilt = weight * Math.Clamp(1 - (lifts[foot] / (AlignHeight * metre)), 0, 1);
+                float tilt = weight;
+                if (AlignHeight > 0)
+                {
+                    tilt *= Math.Clamp(1 - (lifts[foot] / (AlignHeight * metre)), 0, 1);
+                }
+
                 Quaternion slope = LimbSolver.FromTo(Vector3.UnitY, ground.Normal);
                 Quaternion turn = Quaternion.Slerp(Quaternion.Identity, slope, tilt);
                 model.Rotate(leg.End, turn);
@@ -262,12 +267,12 @@ public sealed class FeetNode : ProceduralNode
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         base.ReadFields(data, reader);
-        PlantHeight = reader.ReadFloat(data, "plantHeight", PlantHeight);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
-        MaxStep = reader.ReadFloat(data, "maxStep", MaxStep);
-        LockDrift = reader.ReadFloat(data, "lockDrift", LockDrift);
-        AlignHeight = reader.ReadFloat(data, "alignHeight", AlignHeight);
-        FadeSeconds = reader.ReadFloat(data, "fadeSeconds", FadeSeconds);
+        PlantHeight = reader.ReadFloat(data, "plantHeight", PlantHeight, 0, 10);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
+        MaxStep = reader.ReadFloat(data, "maxStep", MaxStep, 0, 10);
+        LockDrift = reader.ReadFloat(data, "lockDrift", LockDrift, 0, 10);
+        AlignHeight = reader.ReadFloat(data, "alignHeight", AlignHeight, 0, 10);
+        FadeSeconds = reader.ReadFloat(data, "fadeSeconds", FadeSeconds, 0, 60);
     }
 
     /// <summary>How far off the feet are, 0 on to 1 off, after <paramref name="seconds"/> more toward <paramref name="turningOff"/>.</summary>

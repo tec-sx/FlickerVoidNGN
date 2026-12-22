@@ -359,7 +359,7 @@ public sealed class MusicPlayerTests : IDisposable
     {
         string music = _builder.WithArrangement("Ambience", Bass, "\"tempo\": 0, \"bus\": \"ambience\"");
         _builder.Build();
-        _builder.Music.Lookahead = 9600;
+        _builder.Music.Lookahead = 9600 - (AudioFormat.BlockFrames * 2);
 
         _builder.Music.Play(_builder.Find(music));
         _builder.PlayFor(20000);
@@ -378,7 +378,7 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Music.Play(_builder.Find(music));
         _builder.PlayFor(40000);
 
-        long start = MusicPlayer.LookaheadFrames;
+        long start = MusicExtensionTestsBuilder.Lookahead;
         _builder.HeardAt(start + 12000).Should().BeApproximately(0.05f, 0.005f);
         _builder.HeardAt(start + 30000).Should().BeApproximately(0.1f, Close);
         _builder.Music.GetCurrent(AudioBusType.Ambience)!.Path.Should().Be(music);
@@ -429,7 +429,7 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Music.Play(_builder.Find(music));
         _builder.PlayFor(120000);
 
-        long start = MusicPlayer.LookaheadFrames;
+        long start = MusicExtensionTestsBuilder.Lookahead;
         _builder.HeardAt(start + (Bar * 2) + 6000).Should().Be(0, "bars 1 to 3 lie before the region");
         MathF.Abs(_builder.HeardAt(start + (Bar * 3) + 12000)).Should().BeGreaterThan(0);
     }
@@ -445,7 +445,7 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Music.Play(_builder.Find(music));
         _builder.PlayFor(48000);
 
-        _builder.HeardAt(MusicPlayer.LookaheadFrames + 12000).Should().Be(0);
+        _builder.HeardAt(MusicExtensionTestsBuilder.Lookahead + 12000).Should().Be(0);
     }
 
     [Fact]
@@ -559,7 +559,7 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.PlayFor(Bar * 2);
 
         _builder.Game.Saves.Load("Quick", out string problem).Should().BeTrue(problem);
-        long restored = _builder.Position + MusicPlayer.LookaheadFrames;
+        long restored = _builder.Position + MusicExtensionTestsBuilder.Lookahead;
         _builder.PlayFor(Bar * 2);
 
         _builder.Music.GetCurrent(AudioBusType.Music)!.Path.Should().Be(music);
@@ -597,10 +597,10 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Audio.WithScene("{ \"entities\": [ { \"id\": \"0000000000000001\", \"name\": \"Street Music\", \"sceneMusic\": { \"music\": \"" + music + "\", \"ambience\": \"" + ambience + "\" } } ] }");
         _builder.Build();
 
-        _builder.PlayFor(4800);
+        _builder.PlayFor(9600);
         string? playing = _builder.Music.GetCurrent(AudioBusType.Music)?.Path;
         string? bed = _builder.Music.GetCurrent(AudioBusType.Ambience)?.Path;
-        float heard = _builder.HeardAt(4000);
+        float heard = _builder.HeardAt(9000);
         _builder.Game.Entities.Destroy(_builder.Game.Names.Find(new EntityId(1)));
         _builder.PlayFor(Bar * 2);
 
@@ -791,6 +791,115 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Music.GetShotLevel(_builder.Tag("Music.Shot.Missing"), AudioBusType.Music, meters).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(480)]
+    [InlineData(1600)]
+    [InlineData(2400)]
+    public void ChangesTheCueWithItsFillOnTheBarHoweverLongTheFramesAre(int frame)
+    {
+        _builder.Audio.WithTheGamesLookahead().SetFrame(frame);
+        string shots = ", \"shots\": [ { \"name\": \"Music.Shot.Key\", \"sound\": \"FillIn.wav\", \"blocks\": [ 1.5 ] } ]";
+        string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues + shots);
+        _builder.Build();
+        _first = _builder.Position + 4800 + (AudioFormat.BlockFrames * 2);
+        _builder.Music.Play(_builder.Find(music));
+        PlayTo(1.2);
+        _builder.Music.Ask(_builder.Tag("Music.Street.Inn"));
+
+        // One frame of 100 ms just before the fill comes in and one before the bar line.
+        PlayTo(1.95);
+        Hitch(frame);
+        PlayTo(2.95);
+        Hitch(frame);
+        PlayTo(3.6);
+
+        _builder.HeardAtBar(_first, 1.999).Should().BeApproximately(0.1f, Close);
+        _builder.HeardAtBar(_first, 2.02).Should().BeApproximately(0.5f, Close);
+        _builder.HeardAtBar(_first, 2.98).Should().BeApproximately(0.5f, Close);
+        _builder.HeardAtBar(_first, 3.02).Should().BeApproximately(0.3f, Close);
+        _builder.Audio.Sound.LateStarts.Should().Be(0);
+    }
+
+    [Fact]
+    public void FollowsAGameWhoseFramesAreLongerThanItsLookaheadAndCountsWhatCameLate()
+    {
+        _builder.Audio.WithTheGamesLookahead();
+        string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues);
+        _builder.Build();
+        MusicStatistics statistics = new MusicStatistics();
+        _builder.Music.GetStatistics(ref statistics);
+        int shortest = statistics.Lookahead;
+        _builder.Music.Play(_builder.Find(music));
+
+        _builder.Audio.SetFrame(12000);
+        _builder.PlayFor(24000);
+        _builder.Music.GetStatistics(ref statistics);
+        int longest = statistics.Lookahead;
+        long late = _builder.Audio.Sound.LateStarts;
+        _builder.Music.Ask(_builder.Tag("Music.Street.Inn"));
+        _builder.PlayFor(96000);
+        long lateAfter = _builder.Audio.Sound.LateStarts;
+        _builder.Audio.SetFrame(480);
+        _builder.PlayFor(480000);
+        _builder.Music.GetStatistics(ref statistics);
+
+        shortest.Should().Be(4800 + 512);
+        longest.Should().Be(12000 + 512);
+        lateAfter.Should().Be(late, "the frames before told how long they are");
+        statistics.Lookahead.Should().Be(shortest, "long frames are forgotten in seconds");
+    }
+
+    [Fact]
+    public void ALayerRefusedAVoiceJoinsInStepWhenOneIsFree()
+    {
+        _builder.WithClip("Steps", 0.1f, 0.2f, 0.3f, 0.4f);
+        string music = _builder.WithArrangement("Street", MusicPlayerTestsBuilder.Layer("Steps", "Steps.wav", bars: 4));
+        _builder.Build();
+        SoundManager sound = _builder.Audio.Sound;
+        SoundClip taken = _builder.Audio.Audio.Library.FindClip("Bass.wav")!;
+        VoiceDescription silent = new VoiceDescription(AudioBusType.Effects);
+        silent.Left = 0;
+        silent.Right = 0;
+        silent.Loops = true;
+        VoiceHandle[] voices = new VoiceHandle[SoundManager.MaxVoices];
+        for (int i = 0; i < voices.Length; i++)
+        {
+            voices[i] = sound.Play(taken, in silent);
+        }
+
+        Start(music);
+        PlayTo(2.5);
+        float refused = _builder.HeardAtBar(_first, 2.4);
+        sound.Stop(voices[0], 0);
+        PlayTo(3.5);
+
+        refused.Should().Be(0);
+        _builder.HeardAtBar(_first, 2.9).Should().BeApproximately(0.2f, Close, "it plays the bar it would be at");
+        _builder.HeardAtBar(_first, 3.4).Should().BeApproximately(0.3f, Close);
+        _builder.Audio.CountWarnings().Should().Be(2, "the Engine tells of the voices and the music of its layer, once");
+    }
+
+    [Fact]
+    public void ALayerWhoseTempoIsTooFarFromTheMusicsPlaysAsItIsAndIsTold()
+    {
+        string music = _builder.WithArrangement("Street", MusicPlayerTestsBuilder.Layer("Bass", "Bass.wav", more: "\"tempo\": 40"));
+        _builder.Build();
+
+        Start(music);
+        PlayTo(1.5);
+
+        _builder.Music.StretchedClips.Should().Be(0);
+        _builder.HeardAtBar(_first, 1.3).Should().BeApproximately(0.1f, Close);
+        _builder.Audio.CountWarnings().Should().Be(1);
+    }
+
+    private void Hitch(int frame)
+    {
+        _builder.Audio.SetFrame(4800);
+        _builder.PlayFor(1);
+        _builder.Audio.SetFrame(frame);
+    }
+
     private string WithHub(string settings)
     {
         _builder.WithClip("Song", 0.6f);
@@ -802,7 +911,7 @@ public sealed class MusicPlayerTests : IDisposable
     /// <summary>Plays an arrangement through its first frame and keeps the frame it begins on.</summary>
     private void Start(string music)
     {
-        _first = _builder.Position + MusicPlayer.LookaheadFrames;
+        _first = _builder.Position + MusicExtensionTestsBuilder.Lookahead;
         _builder.Music.Play(_builder.Find(music));
         _builder.PlayFor(1);
     }

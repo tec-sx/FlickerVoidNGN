@@ -58,7 +58,8 @@ public readonly struct StanceBody
             front = MathF.Max(front, joint.Translation.Z * scale);
         }
 
-        if (rig is null || !rig.Limbs.TryGetValue(limb, out RigLimb? found))
+        RigLimb? found = null;
+        if (rig is null || !rig.Limbs.TryGetValue(limb, out found))
         {
             return new StanceBody(0, 0, 0, 0, front);
         }

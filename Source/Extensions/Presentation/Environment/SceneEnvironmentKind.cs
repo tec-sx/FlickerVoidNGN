@@ -13,8 +13,9 @@ namespace Straylight.Extensions.Presentation.Environment;
 /// "latitude": 45, "north": 0, "declination": 0 }</c>. As its scene plays the day's light is drawn from the file along the sun's
 /// path of the place (latitude in degrees north; north the way north lies, degrees turned clockwise seen from above from -Z;
 /// the sun's declination), the world clock runs at its speed (game hours to a real hour, 0 holding it), and a clock no scene or
-/// save has set yet starts at its hour of its start day (1 unless given; the moon's age follows the day, so day 1 has a new moon). It activates while editing too, so the editor shows the day's light. When no scene with one plays, the day has no light of its own. Not saved: the
-/// clock keeps its own time.
+/// save has set yet starts at its hour of its start day (1 unless given; the moon's age follows the day, so day 1 has a new moon). Of several that play, the day is the last one's to start, and as it leaves, that of the one before it; with none left the
+/// day has no light of its own and the clock runs at the speed it had. It activates while editing too, so the editor shows the day's
+/// light. Not saved: the clock keeps its own time.
 /// </summary>
 internal sealed class SceneEnvironmentKind : ComponentKind
 {
@@ -25,6 +26,8 @@ internal sealed class SceneEnvironmentKind : ComponentKind
     private readonly EntityMap _map = new EntityMap(4);
     private Row[] _rows;
     private int _active;
+    private long _activations;
+    private float _speedBefore;
 
     public SceneEnvironmentKind(DayLight? light, WorldClock clock)
         : base(Key, 53)
@@ -106,13 +109,13 @@ internal sealed class SceneEnvironmentKind : ComponentKind
             return;
         }
 
-        if (_rows[at].Active)
+        bool active = _rows[at].Active;
+        _rows[at] = _rows[moved];
+        _rows[moved] = default;
+        if (active)
         {
             Leave();
         }
-
-        _rows[at] = _rows[moved];
-        _rows[moved] = default;
     }
 
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
@@ -140,17 +143,18 @@ internal sealed class SceneEnvironmentKind : ComponentKind
 
             ref Row row = ref _rows[at];
             row.Active = true;
+            if (_active == 0)
+            {
+                _speedBefore = _clock.Speed;
+            }
+
             _active++;
-            _clock.Speed = row.Speed;
+            _activations++;
+            row.Activation = _activations;
+            Apply(in row);
             if (_clock.Day == 0 && _clock.Hour == 0)
             {
                 _clock.Set(row.StartDay, row.StartHour);
-            }
-
-            if (_light is not null)
-            {
-                _light.Set(row.Path);
-                _light.SetSunPath(in row.Sun);
             }
         }
     }
@@ -170,12 +174,40 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         }
     }
 
+    // The day goes back to that of the row that came before; with none left the clock runs as it did and the day has no light.
     private void Leave()
     {
         _active--;
-        if (_active == 0 && _light is not null)
+        if (_active == 0)
         {
-            _light.Clear();
+            _clock.Speed = _speedBefore;
+            if (_light is not null)
+            {
+                _light.Clear();
+            }
+
+            return;
+        }
+
+        int latest = -1;
+        for (int row = 0; row < _map.Count; row++)
+        {
+            if (_rows[row].Active && (latest < 0 || _rows[row].Activation > _rows[latest].Activation))
+            {
+                latest = row;
+            }
+        }
+
+        Apply(in _rows[latest]);
+    }
+
+    private void Apply(in Row row)
+    {
+        _clock.Speed = row.Speed;
+        if (_light is not null)
+        {
+            _light.Set(row.Path);
+            _light.SetSunPath(in row.Sun);
         }
     }
 
@@ -187,5 +219,6 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         public int StartDay;
         public SunPath Sun;
         public bool Active;
+        public long Activation;
     }
 }

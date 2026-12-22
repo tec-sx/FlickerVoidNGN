@@ -41,7 +41,7 @@ public sealed class LeanNode : PoseNode
     public float Weight = 1;
 
     /// <summary>The joints that lean, sharing it evenly.</summary>
-    public List<string> Joints = new List<string> { "pelvis" };
+    public List<string> Joints = new List<string>(new string[] { "pelvis" });
 
     /// <summary>The most it leans either way, in degrees.</summary>
     public float MaxAngle = 12;
@@ -171,11 +171,11 @@ public sealed class LeanNode : PoseNode
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
         Joints = reader.ReadStringList(data, "joints", Joints);
-        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle);
-        Steer = reader.ReadFloat(data, "steer", Steer);
-        Slope = reader.ReadFloat(data, "slope", Slope);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
+        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle, 0, 90);
+        Steer = reader.ReadFloat(data, "steer", Steer, 0, 10);
+        Slope = reader.ReadFloat(data, "slope", Slope, -10, 10);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
     }
 }

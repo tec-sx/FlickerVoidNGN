@@ -44,7 +44,7 @@ public sealed class OrientationWarpNode : PoseNode
     public string Pelvis = "pelvis";
 
     /// <summary>The joints that turn the upper body back, sharing the turn evenly.</summary>
-    public List<string> Spine = new List<string> { "spine_01", "spine_02", "spine_03" };
+    public List<string> Spine = new List<string>(new string[] { "spine_01", "spine_02", "spine_03" });
 
     protected override int MemorySize
     {
@@ -142,10 +142,10 @@ public sealed class OrientationWarpNode : PoseNode
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
         Direction = reader.ReadFloat(data, "direction", Direction);
-        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle);
-        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing);
+        MaxAngle = reader.ReadFloat(data, "maxAngle", MaxAngle, 0, 180);
+        Smoothing = reader.ReadFloat(data, "smoothing", Smoothing, 0, 60);
         Pelvis = reader.ReadString(data, "pelvis", Pelvis);
         Spine = reader.ReadStringList(data, "spine", Spine);
     }

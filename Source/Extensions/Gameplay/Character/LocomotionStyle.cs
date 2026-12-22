@@ -14,15 +14,7 @@ namespace Straylight.Extensions.Gameplay.Character;
 public sealed class LocomotionStyle : IAnimationData
 {
     /// <summary>The styles of the Unreal project's notes, by name.</summary>
-    public static IReadOnlyDictionary<string, LocomotionStyle> Presets { get; } = new Dictionary<string, LocomotionStyle>(StringComparer.Ordinal)
-    {
-        ["Masculine"] = new LocomotionStyle { HipSwing = 0.8f, ArmSwing = 0.8f, StepWidth = 0.2f, ArmStiffness = 0.6f, LegStiffness = 0.6f, Randomness = 0.08f },
-        ["Feminine"] = new LocomotionStyle { HipSwing = 1.5f, ArmSwing = 1, StepWidth = -0.3f, ArmStiffness = 0.35f, LegStiffness = 0.35f, Randomness = 0.12f },
-        ["Tired"] = new LocomotionStyle { HipSwing = 0.5f, ArmSwing = 0.4f, ArmStiffness = 0.25f, LegStiffness = 0.25f, Randomness = 0.15f, SpineLean = 0.3f, Energy = 0.6f },
-        ["Drunk"] = new LocomotionStyle { HipSwing = 1.6f, HipLateral = 1.6f, ArmSwing = 0.3f, StepWidth = 0.3f, ArmStiffness = 0.15f, LegStiffness = 0.15f, Randomness = 0.35f },
-        ["Alert"] = new LocomotionStyle { HipSwing = 0.6f, ArmSwing = 0.5f, StepWidth = 0.1f, ArmStiffness = 0.85f, LegStiffness = 0.85f, Randomness = 0.05f, SpineLean = 0.1f },
-        ["Military"] = new LocomotionStyle { HipSwing = 0.7f, ArmSwing = 0.9f, StepWidth = 0.3f, ArmStiffness = 0.95f, LegStiffness = 0.95f, Randomness = 0.02f },
-    };
+    public static IReadOnlyDictionary<string, LocomotionStyle> Presets { get; } = MakePresets();
 
     /// <summary>How much of the pelvis's turn away from its rest it keeps: 0 none, 1 as animated, above 1 exaggerated.</summary>
     public float HipSwing = 1;
@@ -91,18 +83,81 @@ public sealed class LocomotionStyle : IAnimationData
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
-        HipSwing = reader.ReadFloat(data, "hipSwing", HipSwing);
-        HipLateral = reader.ReadFloat(data, "hipLateral", HipLateral);
-        HipBob = reader.ReadFloat(data, "hipBob", HipBob);
-        SpineCompensation = reader.ReadFloat(data, "spineCompensation", SpineCompensation);
-        SpineLean = reader.ReadFloat(data, "spineLean", SpineLean);
-        ArmSwing = reader.ReadFloat(data, "armSwing", ArmSwing);
-        ArmStiffness = reader.ReadFloat(data, "armStiffness", ArmStiffness);
-        ArmAsymmetry = reader.ReadFloat(data, "armAsymmetry", ArmAsymmetry);
-        StepWidth = reader.ReadFloat(data, "stepWidth", StepWidth);
-        MinStepSeparation = reader.ReadFloat(data, "minStepSeparation", MinStepSeparation);
-        LegStiffness = reader.ReadFloat(data, "legStiffness", LegStiffness);
-        Randomness = reader.ReadFloat(data, "randomness", Randomness);
-        Energy = reader.ReadFloat(data, "energy", Energy);
+        HipSwing = reader.ReadFloat(data, "hipSwing", HipSwing, 0, 10);
+        HipLateral = reader.ReadFloat(data, "hipLateral", HipLateral, 0, 10);
+        HipBob = reader.ReadFloat(data, "hipBob", HipBob, 0, 10);
+        SpineCompensation = reader.ReadFloat(data, "spineCompensation", SpineCompensation, 0, 1);
+        SpineLean = reader.ReadFloat(data, "spineLean", SpineLean, -1, 1);
+        ArmSwing = reader.ReadFloat(data, "armSwing", ArmSwing, 0, 10);
+        ArmStiffness = reader.ReadFloat(data, "armStiffness", ArmStiffness, 0, 1);
+        ArmAsymmetry = reader.ReadFloat(data, "armAsymmetry", ArmAsymmetry, -1, 1);
+        StepWidth = reader.ReadFloat(data, "stepWidth", StepWidth, -1, 1);
+        MinStepSeparation = reader.ReadFloat(data, "minStepSeparation", MinStepSeparation, 0, 10);
+        LegStiffness = reader.ReadFloat(data, "legStiffness", LegStiffness, 0, 1);
+        Randomness = reader.ReadFloat(data, "randomness", Randomness, 0, 10);
+        Energy = reader.ReadFloat(data, "energy", Energy, 0, 10);
+    }
+
+    private static Dictionary<string, LocomotionStyle> MakePresets()
+    {
+        Dictionary<string, LocomotionStyle> presets = new Dictionary<string, LocomotionStyle>(StringComparer.Ordinal);
+        LocomotionStyle masculine = new LocomotionStyle();
+        masculine.HipSwing = 0.8f;
+        masculine.ArmSwing = 0.8f;
+        masculine.StepWidth = 0.2f;
+        masculine.ArmStiffness = 0.6f;
+        masculine.LegStiffness = 0.6f;
+        masculine.Randomness = 0.08f;
+        presets.Add("Masculine", masculine);
+
+        LocomotionStyle feminine = new LocomotionStyle();
+        feminine.HipSwing = 1.5f;
+        feminine.ArmSwing = 1;
+        feminine.StepWidth = -0.3f;
+        feminine.ArmStiffness = 0.35f;
+        feminine.LegStiffness = 0.35f;
+        feminine.Randomness = 0.12f;
+        presets.Add("Feminine", feminine);
+
+        LocomotionStyle tired = new LocomotionStyle();
+        tired.HipSwing = 0.5f;
+        tired.ArmSwing = 0.4f;
+        tired.ArmStiffness = 0.25f;
+        tired.LegStiffness = 0.25f;
+        tired.Randomness = 0.15f;
+        tired.SpineLean = 0.3f;
+        tired.Energy = 0.6f;
+        presets.Add("Tired", tired);
+
+        LocomotionStyle drunk = new LocomotionStyle();
+        drunk.HipSwing = 1.6f;
+        drunk.HipLateral = 1.6f;
+        drunk.ArmSwing = 0.3f;
+        drunk.StepWidth = 0.3f;
+        drunk.ArmStiffness = 0.15f;
+        drunk.LegStiffness = 0.15f;
+        drunk.Randomness = 0.35f;
+        presets.Add("Drunk", drunk);
+
+        LocomotionStyle alert = new LocomotionStyle();
+        alert.HipSwing = 0.6f;
+        alert.ArmSwing = 0.5f;
+        alert.StepWidth = 0.1f;
+        alert.ArmStiffness = 0.85f;
+        alert.LegStiffness = 0.85f;
+        alert.Randomness = 0.05f;
+        alert.SpineLean = 0.1f;
+        presets.Add("Alert", alert);
+
+        LocomotionStyle military = new LocomotionStyle();
+        military.HipSwing = 0.7f;
+        military.ArmSwing = 0.9f;
+        military.StepWidth = 0.3f;
+        military.ArmStiffness = 0.95f;
+        military.LegStiffness = 0.95f;
+        military.Randomness = 0.02f;
+        presets.Add("Military", military);
+
+        return presets;
     }
 }

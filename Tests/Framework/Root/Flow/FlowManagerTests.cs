@@ -328,4 +328,23 @@ public class FlowManagerTests
         lines = new List<string>(loaded.Resources.Lines);
         return after.Running[0];
     }
+
+    [Fact]
+    public void ARunStoppedByANodeOfItsOwnLeavesItsNodesOnceTheTurnIsDone()
+    {
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Quests/Stops.slflow", """
+            { "nodes": [ { "type": "start", "id": "start" }, { "type": "choice", "id": "ask" }, { "type": "stop", "id": "stop" },
+                { "type": "watch", "id": "after" } ],
+              "links": [ { "from": "start", "to": "ask" }, { "from": "start", "to": "stop" }, { "from": "stop", "to": "after" } ] }
+            """);
+        FlowManager flow = builder.Build();
+        FlowRun run = flow.Start(flow.Load("Quests/Stops.slflow"), builder.Context());
+
+        builder.Step(flow, 0.1f);
+        builder.Step(flow, 0.1f);
+
+        builder.Calls.Should().Equal("choice.Enter", "stop.Enter", "stop.Leave", "choice.Leave");
+        run.IsFinished.Should().BeTrue();
+        flow.Running.IsEmpty.Should().BeTrue();
+    }
 }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using Hexa.NET.ImGui;
 using Straylight.Engine.Managers.Sound;
@@ -21,11 +20,19 @@ public sealed class SoundWindow : DebugWindow
     {
         AudioStatistics statistics = new AudioStatistics();
         _audio.GetStatistics(ref statistics);
-        ImGui.TextUnformatted("Voices " + statistics.Voices + " of " + SoundManager.MaxVoices + ", sounds " + statistics.Sounds + ", refused " + statistics.Refused);
-        ImGui.TextUnformatted("Placed " + statistics.Placed + ", dulled by walls " + statistics.Occluded + ", rays " + statistics.Rays);
-        ImGui.TextUnformatted("Emitters " + statistics.Emitters + ", without a voice " + statistics.Quiet);
+        DebugText line = DebugText.Line;
+        line.Add("Voices ").Add(statistics.Voices).Add(" of ").Add(SoundManager.MaxVoices).Add(", sounds ").Add(statistics.Sounds).Add(", refused ").Add(statistics.Refused).Draw();
+        line.Add("Placed ").Add(statistics.Placed).Add(", dulled by walls ").Add(statistics.Occluded).Add(", rays ").Add(statistics.Rays).Draw();
+        line.Add("Emitters ").Add(statistics.Emitters).Add(", without a voice ").Add(statistics.Quiet).Draw();
+        line.Add("Started late ").Add(statistics.LateStarts).Add(", by at most ").Add(statistics.LatestStart * 1000.0 / AudioFormat.SampleRate, "0.0").Add(" ms").Draw();
         ImGui.Separator();
         Vector3 ears = statistics.Ears;
-        ImGui.TextUnformatted("Ears at " + ears.ToString("0.0", CultureInfo.InvariantCulture) + ", indoors " + _audio.IsIndoors);
+        line.Add("Ears at ").Add(ears.X, "0.0").Add(", ").Add(ears.Y, "0.0").Add(", ").Add(ears.Z, "0.0");
+        if (_audio.IsIndoors)
+        {
+            line.Add(", indoors");
+        }
+
+        line.Draw();
     }
 }

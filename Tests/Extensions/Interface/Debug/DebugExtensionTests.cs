@@ -1,3 +1,4 @@
+using System;
 using Straylight.Engine.Managers.Input;
 
 namespace Straylight.Extensions.Interface.Debug.Tests;
@@ -81,6 +82,23 @@ public sealed class DebugExtensionTests : IDisposable
         _builder.Extension.Pass.Should().NotBeNull();
         _builder.Extension.Pass!.Textures.Should().BeGreaterThan(0, "the font atlas went up");
         _builder.Errors().Should().Be(0);
+    }
+
+    [Fact]
+    public void AShownPageMakesNothingEachFrame()
+    {
+        _builder.WithGraphics().Shown().Build();
+        for (int i = 0; i < _builder.Page.Windows.Count; i++)
+        {
+            _builder.Page.Windows[i].IsOpen = true;
+        }
+
+        _builder.Run(60);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        _builder.Run(100);
+        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        made.Should().Be(0);
     }
 
     [Fact]

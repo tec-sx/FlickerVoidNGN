@@ -18,7 +18,8 @@ public sealed class StyleChoice : IAnimationData
             return Values;
         }
 
-        if (LocomotionStyle.Presets.TryGetValue(Preset, out LocomotionStyle? preset))
+        LocomotionStyle? preset;
+        if (LocomotionStyle.Presets.TryGetValue(Preset, out preset))
         {
             return preset;
         }
@@ -30,6 +31,11 @@ public sealed class StyleChoice : IAnimationData
     public void Read(JsonElement data, AnimationReader reader)
     {
         Preset = reader.ReadString(data, "preset", Preset);
+        if (Preset.Length > 0 && !LocomotionStyle.Presets.ContainsKey(Preset))
+        {
+            reader.Problem("preset " + Preset + " is no style, so the character walks as animated.");
+        }
+
         Values = reader.ReadOptionalObject(data, "values", Values);
     }
 }

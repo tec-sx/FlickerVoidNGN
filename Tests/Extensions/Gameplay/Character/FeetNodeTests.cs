@@ -250,9 +250,9 @@ public sealed class FeetNodeTests
         CharacterNodeTestsBuilder.Feet(instance).Ground[FeetState.FrontRight] = new GroundHit(true, new Vector3(-0.12f, right, 0.3f), Vector3.UnitY);
     }
 
-    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build()
+    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build(FeetNode? node = null)
     {
-        ProceduralNodeTestsBuilder builder = CharacterNodeTestsBuilder.Create().With(new FeetNode(CharacterNodeTestsBuilder.Trait));
+        ProceduralNodeTestsBuilder builder = CharacterNodeTestsBuilder.Create().With(node ?? new FeetNode(CharacterNodeTestsBuilder.Trait));
         return (builder, builder.BuildInstance());
     }
 
@@ -260,5 +260,18 @@ public sealed class FeetNodeTests
     {
         CharacterNodeTestsBuilder.Feet(instance).Ground[FeetState.Left] = new GroundHit(true, new Vector3(0.1f, left, 0), Vector3.UnitY);
         CharacterNodeTestsBuilder.Feet(instance).Ground[FeetState.Right] = new GroundHit(true, new Vector3(-0.1f, right, 0), Vector3.UnitY);
+    }
+
+    [Fact]
+    public void TiltsAFootFullyWhenItsAlignHeightIsNone()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build(new FeetNode(CharacterNodeTestsBuilder.Trait) { AlignHeight = 0 });
+        Vector3 normal = Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.2f));
+        CharacterNodeTestsBuilder.Feet(instance).Ground[FeetState.Left] = new GroundHit(true, new Vector3(0.1f, 0, 0), normal);
+
+        ModelPose pose = builder.Run(instance);
+
+        Vector3 up = Vector3.Transform(Vector3.UnitY, pose.GetRotation(builder.Joint("foot_l")));
+        up.Should().BeApproximately(normal, 1e-4f);
     }
 }

@@ -81,7 +81,7 @@ public sealed class MusicLibrary : IDisposable
     }
 
     /// <summary>Logs the text once for as long as the library keeps what it read.</summary>
-    private void Warn(string text)
+    internal void Warn(string text)
     {
         if (_warned.Add(text))
         {

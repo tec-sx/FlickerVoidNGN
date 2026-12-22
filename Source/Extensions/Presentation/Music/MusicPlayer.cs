@@ -22,8 +22,14 @@ namespace Straylight.Extensions.Presentation.Music;
 /// </summary>
 public sealed class MusicPlayer
 {
-    /// <summary>How far ahead of the mixer anything is scheduled by default, so the command is there before its frame.</summary>
-    public const int LookaheadFrames = 1024;
+    /// <summary>How far ahead of the mixer anything is scheduled by default, 100 ms, so the command is there before its frame.</summary>
+    public const int LookaheadFrames = 4800;
+
+    /// <summary>The most a sound is stretched or squeezed to another tempo.</summary>
+    private const double MostStretch = 4;
+
+    /// <summary>The longest frame the lookahead follows, half a second; after a longer one, such as a load, the music joins in step.</summary>
+    private const int LongestFollowed = 24000;
 
     /// <summary>The frames a stopped clip fades over at least, so it ends without a click.</summary>
     public const int DeclickFrames = 240;
@@ -35,8 +41,8 @@ public sealed class MusicPlayer
     private const int Buses = SoundManager.BusCount;
 
     /// <summary>
-    /// The frames ahead of the mixer anything is scheduled: more than the longest the program may stall between two updates plus
-    /// the device's buffer, or a late command starts its sound cut short.
+    /// The least frames ahead of the mixer anything is scheduled, the device's buffer added; a longer frame of the last few seconds is
+    /// taken in its place. What is sent later than its frame starts cut short (<see cref="SoundManager.LateStarts"/>).
     /// </summary>
     public int Lookahead = LookaheadFrames;
 
@@ -72,6 +78,8 @@ public sealed class MusicPlayer
     private long _askCount;
     private double _seconds;
     private int _told;
+    private long _position;
+    private long _longest;
     private int _scenes;
     private bool _sceneLeft;
 
@@ -124,7 +132,15 @@ public sealed class MusicPlayer
     {
         get
         {
-            return _sound.Position + Lookahead;
+            return _sound.Position + Ahead;
+        }
+    }
+
+    private int Ahead
+    {
+        get
+        {
+            return (int)Math.Max(Lookahead, _longest) + _sound.BufferFrames + AudioFormat.BlockFrames;
         }
     }
 
@@ -247,7 +263,7 @@ public sealed class MusicPlayer
         Count(_scriptAsks, tag, -1);
     }
 
-    /// <summary>Whether a script asks for the tag now.</summary>
+    /// <summary>Whether a script asks for the tag now; an area that asks for it does not count.</summary>
     public bool IsAsked(Tag tag)
     {
         return _scriptAsks.ContainsKey(tag);
@@ -544,6 +560,7 @@ public sealed class MusicPlayer
         statistics.Voices = _voiceCount;
         statistics.Arrangements = CountArrangements();
         statistics.StretchedClips = _stretched.Count;
+        statistics.Lookahead = Ahead;
     }
 
     /// <summary>
@@ -572,6 +589,12 @@ public sealed class MusicPlayer
         GatherAsked();
         RuleContext context = CreateContext();
         long position = _sound.Position;
+        long passed = position - _position;
+        _position = position;
+
+        // The longest frame is forgotten slower than the mixer plays, so the horizon never moves back over what was sent.
+        long forgotten = Math.Min(_longest / 128, passed / 8);
+        _longest = Math.Max(_longest - forgotten, Math.Min(passed, LongestFollowed));
         long horizon = Horizon;
         for (int bus = 0; bus < Buses; bus++)
         {
@@ -587,6 +610,7 @@ public sealed class MusicPlayer
             FireAskedShots(top);
             top.Sequencer.Advance(position, horizon, _output);
             Apply(top);
+            StartRefused(top);
             if (top.Shape != _shape)
             {
                 ApplyGains(top);
@@ -876,6 +900,12 @@ public sealed class MusicPlayer
         }
 
         double ratio = tempo / (double)arrangement.BeatsPerMinute;
+        if (ratio < 1 / MostStretch || ratio > MostStretch)
+        {
+            _library.Warn(arrangement.Path + ": a layer's own tempo is not within a quarter to four times the tempo it plays at, so its sounds play as they are.");
+            return clip;
+        }
+
         StretchKey key = new StretchKey(clip, ratio);
         SoundClip? stretched;
         if (!_stretched.TryGetValue(key, out stretched))
@@ -1085,60 +1115,91 @@ public sealed class MusicPlayer
         }
     }
 
+    /// <summary>Starts a voice a sequencer asked for; false when it got none, every one being taken.</summary>
+    private bool TryStart(Playing playing, in MusicVoiceStart start)
+    {
+        SoundClip? clip = ClipOf(playing, in start);
+        if (clip is null)
+        {
+            return true;
+        }
+
+        MusicArrangement arrangement = playing.Arrangement;
+        VoiceDescription description = new VoiceDescription(BusOf(arrangement, start.Layer, start.Shot));
+        float gain = GainOf(arrangement, start.Layer, start.Shot) * Shape(arrangement, start.Layer);
+        description.Left = gain;
+        description.Right = gain;
+        description.StartFrame = start.Frame;
+        description.FadeInFrames = start.FadeIn;
+        description.CatchUp = true;
+        ClipPatternSource? source = null;
+        VoiceHandle voice;
+        long end = long.MaxValue;
+        if (start.HasPattern)
+        {
+            source = TakeSource();
+            source.Set(clip, in start.Pattern, DeclickFrames);
+            voice = _sound.Play(source, in description);
+        }
+        else
+        {
+            end = start.Frame + clip.Frames;
+            if (end < _sound.Position)
+            {
+                return true;
+            }
+
+            voice = _sound.Play(clip, in description);
+        }
+
+        if (voice.IsNone)
+        {
+            if (source is not null)
+            {
+                _pool.Add(source);
+            }
+
+            return false;
+        }
+
+        Hold(voice, source);
+        playing.Voices.Add(new PlayedVoice(start.Id, voice, end, start.Layer, start.Shot, gain));
+        return true;
+    }
+
+    /// <summary>Asks again for the voices refused, now that some are free: each joins in where it would be.</summary>
+    private void StartRefused(Playing playing)
+    {
+        List<MusicVoiceStart> refused = playing.Refused;
+        for (int i = refused.Count - 1; i >= 0 && _sound.VoicesPlaying < SoundManager.MaxVoices; i--)
+        {
+            MusicVoiceStart start = refused[i];
+            if (TryStart(playing, in start))
+            {
+                refused.RemoveAt(i);
+            }
+        }
+    }
+
     /// <summary>Sends what a sequencer decided to the Sound Manager and its events to the list, and clears it.</summary>
     private void Apply(Playing playing)
     {
-        MusicArrangement arrangement = playing.Arrangement;
         List<MusicVoiceStart> starts = _output.Starts;
         for (int i = 0; i < starts.Count; i++)
         {
             MusicVoiceStart start = starts[i];
-            SoundClip? clip = ClipOf(playing, in start);
-            if (clip is null)
+            if (!TryStart(playing, in start))
             {
-                continue;
+                playing.Refused.Add(start);
+                _library.Warn(playing.Arrangement.Path + ": a layer got no voice, every one being taken; it joins in when one is free.");
             }
-
-            VoiceDescription description = new VoiceDescription(BusOf(arrangement, start.Layer, start.Shot));
-            float gain = GainOf(arrangement, start.Layer, start.Shot) * Shape(arrangement, start.Layer);
-            description.Left = gain;
-            description.Right = gain;
-            description.StartFrame = start.Frame;
-            description.FadeInFrames = start.FadeIn;
-            description.CatchUp = true;
-            ClipPatternSource? source = null;
-            VoiceHandle voice;
-            long end = long.MaxValue;
-            if (start.HasPattern)
-            {
-                source = TakeSource();
-                source.Set(clip, in start.Pattern, DeclickFrames);
-                voice = _sound.Play(source, in description);
-            }
-            else
-            {
-                voice = _sound.Play(clip, in description);
-                end = start.Frame + clip.Frames;
-            }
-
-            if (voice.IsNone)
-            {
-                if (source is not null)
-                {
-                    _pool.Add(source);
-                }
-
-                continue;
-            }
-
-            Hold(voice, source);
-            playing.Voices.Add(new PlayedVoice(start.Id, voice, end, start.Layer, start.Shot, gain));
         }
 
         List<MusicVoiceStop> stops = _output.Stops;
         for (int i = 0; i < stops.Count; i++)
         {
             MusicVoiceStop stop = stops[i];
+            playing.ForgetRefused(stop.Id);
             int at = playing.FindVoice(stop.Id);
             if (at >= 0)
             {
@@ -1429,12 +1490,7 @@ public sealed class MusicPlayer
 
         public override bool Equals(object? obj)
         {
-            if (obj is StretchKey other)
-            {
-                return Equals(other);
-            }
-
-            return false;
+            return obj is StretchKey && Equals((StretchKey)obj);
         }
 
         public override int GetHashCode()
@@ -1484,6 +1540,9 @@ public sealed class MusicPlayer
         public readonly List<PlayedVoice> Voices = new List<PlayedVoice>(Room * 2);
         public readonly ScatterState[] Scatters;
 
+        /// <summary>The voices asked for that found every one taken.</summary>
+        public readonly List<MusicVoiceStart> Refused = new List<MusicVoiceStart>();
+
         /// <summary>The cue set over the asks, or -1.</summary>
         public int PickedCue = -1;
 
@@ -1509,6 +1568,17 @@ public sealed class MusicPlayer
             Fills = fills;
             Shots = shots;
             Scatters = new ScatterState[arrangement.Layers.Count];
+        }
+
+        public void ForgetRefused(int id)
+        {
+            for (int i = Refused.Count - 1; i >= 0; i--)
+            {
+                if (Refused[i].Id == id)
+                {
+                    Refused.RemoveAt(i);
+                }
+            }
         }
 
         public int FindVoice(int id)

@@ -112,7 +112,7 @@ public abstract class ProceduralNode : PoseNode
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
-        Weight = reader.ReadFloat(data, "weight", Weight);
+        Weight = reader.ReadFloat(data, "weight", Weight, 0, 1);
         Mask = reader.ReadString(data, "mask", Mask);
         FarthestLod = reader.ReadInt(data, "farthestLod", FarthestLod);
         SkipOffScreen = reader.ReadBool(data, "skipOffScreen", SkipOffScreen);

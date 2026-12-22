@@ -109,10 +109,13 @@ public sealed class FlowManager
         return run;
     }
 
-    /// <summary>Ends the run at once: every live node leaves.</summary>
+    /// <summary>
+    /// Ends the run at once: every live node leaves. Asked in the turn of one of its own nodes, as by an effect, its nodes leave once
+    /// that turn is done.
+    /// </summary>
     public void Stop(FlowRun run)
     {
-        run.Stop();
+        run.Finish();
         _running.Remove(run);
     }
 
@@ -247,7 +250,7 @@ public sealed class FlowManager
     {
         for (int i = 0; i < _running.Count; i++)
         {
-            _running[i].Stop();
+            _running[i].Finish();
         }
 
         _running.Clear();
