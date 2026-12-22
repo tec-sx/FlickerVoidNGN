@@ -2,18 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
-
 using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Vulkan;
-
-using Viewport = Straylight.Engine.Managers.Graphics.Commands.Viewport;
 
 namespace Straylight.Engine.Managers.Graphics.Commands;
 

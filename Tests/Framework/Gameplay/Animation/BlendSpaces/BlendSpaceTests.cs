@@ -1,18 +1,12 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Numerics;
-using System.Text;
-using System.Text.Json.Nodes;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Playables;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using static Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces.BlendSpaceTestsBuilder;
+using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using static Straylight.Framework.Gameplay.Animation.Tests.Graphs.PoseGraphTestsBuilder;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;

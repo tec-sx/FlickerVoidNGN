@@ -1,5 +1,4 @@
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Bodies;

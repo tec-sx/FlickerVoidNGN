@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;

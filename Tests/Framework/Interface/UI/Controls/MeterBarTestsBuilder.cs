@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Interface.UI.Tests.Drawing;
 using Straylight.Framework.Interface.UI.Views;

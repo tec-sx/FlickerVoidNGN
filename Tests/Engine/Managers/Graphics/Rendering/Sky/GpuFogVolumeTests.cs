@@ -1,8 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Rendering.Sky;
 
-using AwesomeAssertions;
-
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Sky;
 

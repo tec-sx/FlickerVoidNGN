@@ -8,7 +8,6 @@ using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Presentation.Graphics.Looks;
 using Straylight.Framework.Presentation.Graphics.Views;
-
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -26,10 +25,8 @@ using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
-
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Viewports;
-
 using EditorCamera = Straylight.Editor.Core.Cameras.EditorCamera;
 
 namespace Straylight.Editor.Game;

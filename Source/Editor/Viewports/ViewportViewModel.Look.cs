@@ -1,7 +1,6 @@
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-
 using Straylight.Editor.Core.Viewports;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 
 namespace Straylight.Editor.Viewports;
 

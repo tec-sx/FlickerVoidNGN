@@ -1,4 +1,3 @@
-using System;
 using Straylight.Extensions.Gameplay.Biped.Tests;
 using Straylight.Framework;
 

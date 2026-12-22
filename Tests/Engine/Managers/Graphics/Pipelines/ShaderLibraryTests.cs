@@ -1,8 +1,4 @@
-using System;
 using System.Buffers.Binary;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Services.Resources;
 

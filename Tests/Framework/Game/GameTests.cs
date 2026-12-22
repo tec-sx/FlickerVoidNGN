@@ -1,4 +1,3 @@
-using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;

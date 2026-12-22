@@ -1,11 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
-
 using Microsoft.Extensions.Logging;
-
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 

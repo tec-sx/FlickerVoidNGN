@@ -1,12 +1,8 @@
-using System;
 using System.Numerics;
 using System.Reflection;
 using Straylight.Engine.Managers.Graphics.Rendering.Lens;
 using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 using Straylight.Engine.Managers.Graphics.Rendering.Post;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Lights;

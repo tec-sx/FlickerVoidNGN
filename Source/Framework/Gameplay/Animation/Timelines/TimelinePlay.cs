@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;

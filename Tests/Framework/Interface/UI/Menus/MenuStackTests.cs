@@ -1,5 +1,3 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Menus;

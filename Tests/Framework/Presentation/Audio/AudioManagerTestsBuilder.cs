@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;

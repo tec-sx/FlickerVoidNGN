@@ -1,12 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Extensions.Presentation.Music.Playing;
-using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Audio.Tempo;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 

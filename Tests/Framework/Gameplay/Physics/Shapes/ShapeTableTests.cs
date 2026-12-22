@@ -1,10 +1,8 @@
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Bodies;
 using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Rules;
-using Xunit;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests.Shapes;
 

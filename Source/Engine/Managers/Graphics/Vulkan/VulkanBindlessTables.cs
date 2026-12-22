@@ -1,9 +1,6 @@
 using System;
-
 using Silk.NET.Vulkan;
-
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Managers.Graphics.Vulkan;

@@ -1,9 +1,7 @@
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Navigation.Ground;
-using Xunit;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests.Ground;
 

@@ -1,10 +1,6 @@
-using System;
-using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Geometry;
 

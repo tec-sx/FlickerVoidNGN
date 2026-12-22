@@ -1,8 +1,4 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Scene;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Scene;

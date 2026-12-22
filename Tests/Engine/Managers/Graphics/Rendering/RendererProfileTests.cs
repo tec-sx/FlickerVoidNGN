@@ -1,7 +1,3 @@
-using System;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;

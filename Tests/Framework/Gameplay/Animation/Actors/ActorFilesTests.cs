@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using Straylight.Framework.Gameplay.Animation.Actors;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Actors;

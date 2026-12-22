@@ -1,5 +1,4 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 
 namespace Straylight.Extensions.Gameplay.Character.Stances;
 

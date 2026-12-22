@@ -1,4 +1,3 @@
-using System;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 

@@ -1,12 +1,9 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction;
 
 namespace Straylight.Extensions.Presentation.Camera.Tests;
 

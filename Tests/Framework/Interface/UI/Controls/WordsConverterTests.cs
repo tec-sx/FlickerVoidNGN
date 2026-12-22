@@ -1,6 +1,4 @@
-using System;
 using System.Globalization;
-using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Texts;
 

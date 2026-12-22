@@ -1,4 +1,3 @@
-using System.IO;
 using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Services.Tests.Common;

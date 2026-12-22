@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Extensions.Gameplay.Character.Stances;
-
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 

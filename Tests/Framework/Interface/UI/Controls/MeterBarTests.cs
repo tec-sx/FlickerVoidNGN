@@ -1,5 +1,3 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Tests;
 

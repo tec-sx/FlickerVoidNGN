@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Services.Tests.Resources;

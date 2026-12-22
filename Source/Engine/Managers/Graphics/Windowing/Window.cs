@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-
 using Microsoft.Extensions.Logging;
-using Silk.NET.Core.Native;
 using Silk.NET.SDL;
-
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
-
 using LogCategory = Straylight.Engine.Services.Logging.LogCategory;
 using SdlWindow = Silk.NET.SDL.Window;
 

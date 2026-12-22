@@ -1,11 +1,8 @@
 using System.Text.Json;
-
-using Straylight.Engine.Managers.Graphics.Textures;
 using FlickerVoid.Tools.Builder.Formats;
-using Straylight.Engine.Managers.Graphics.Materials;
 using FlickerVoid.Tools.Builder.Importing;
-
 using StbImageSharp;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace FlickerVoid.Tools.Builder.Textures;
 

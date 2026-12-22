@@ -1,8 +1,5 @@
-using System;
-using System.Linq;
 using System.Numerics;
 using Straylight.Extensions.Gameplay.Character.Styles;
-using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Tests;

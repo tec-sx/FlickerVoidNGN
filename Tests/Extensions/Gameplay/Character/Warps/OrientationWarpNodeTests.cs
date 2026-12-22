@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Numerics;
 using Straylight.Extensions.Gameplay.Character.Warps;
 using Straylight.Framework.Gameplay.Animation.Graphs;

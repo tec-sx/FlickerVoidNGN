@@ -2,14 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Extensions.Presentation.Music.Playing;
-
 using Straylight.Editor.Music.Files;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
 using Straylight.Framework.Presentation.Audio.Tempo;
 using Straylight.Framework.Rules;
-
 using EditorArrangement = Straylight.Editor.Music.Files.MusicArrangement;
 using EditorStackEntry = Straylight.Editor.Music.Files.MusicStackEntry;
 using EditorTag = Straylight.Editor.Music.Files.Tag;

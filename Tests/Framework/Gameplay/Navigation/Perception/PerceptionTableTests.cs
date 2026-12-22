@@ -1,8 +1,6 @@
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Navigation.Perception;
-using Xunit;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests.Perception;
 

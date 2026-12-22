@@ -1,9 +1,6 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction.Cameras;
-using Straylight.Framework.Presentation.Direction.Moods;
 
 namespace Straylight.Framework.Presentation.Direction.Tests;
 

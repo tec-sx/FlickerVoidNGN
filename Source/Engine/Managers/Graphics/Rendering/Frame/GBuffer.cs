@@ -1,6 +1,4 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
-
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Textures;
 

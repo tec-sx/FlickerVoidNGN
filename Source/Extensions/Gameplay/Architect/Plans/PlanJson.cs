@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Gameplay.Architect.Plans;

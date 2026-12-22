@@ -1,6 +1,3 @@
-using System;
-using AwesomeAssertions;
-
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
 /// <summary>One page of several shows; a new one slides in from the side its place gives while the old one slides out.</summary>

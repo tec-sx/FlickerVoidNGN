@@ -1,9 +1,5 @@
-using System;
-using Straylight.Engine.Managers.Graphics.Rendering.Debug;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Configuration;
 

@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Presentation.Graphics.Lights;
-
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Scenes;
@@ -9,6 +7,7 @@ using Straylight.Editor.Core.Tests.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Lights;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 

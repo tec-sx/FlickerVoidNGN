@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Views;

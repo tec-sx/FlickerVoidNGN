@@ -1,5 +1,3 @@
-using Straylight.Framework.Gameplay.Animation.Clips;
-
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>Where a model's normals come from as it is imported.</summary>

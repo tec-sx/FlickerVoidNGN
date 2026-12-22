@@ -2,8 +2,6 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Tests;
 
-using Straylight.Engine.Managers.Input;
-
 namespace Straylight.Engine.Managers.Input.Tests;
 
 public class InputManagerTests

@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Text;
-
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Materials;
 
 namespace FlickerVoid.Tools.Builder.Shaders;

@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;

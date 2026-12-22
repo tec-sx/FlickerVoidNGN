@@ -1,4 +1,3 @@
-using System;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Presentation.Audio.Tests;
 

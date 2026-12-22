@@ -1,15 +1,13 @@
 using System.Globalization;
 using System.Numerics;
-using Straylight.Extensions.Gameplay.Character.Feet;
-
 using CommunityToolkit.Mvvm.ComponentModel;
-
+using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
-using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Characters;
 

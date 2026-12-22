@@ -1,5 +1,3 @@
-using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
-
 namespace Straylight.Engine.Managers.Graphics.Rendering.Debug;
 
 /// <summary>What the renderer shows: the lit frame, or one of the G-buffer's targets or the depth in its place, to check them by eye.</summary>

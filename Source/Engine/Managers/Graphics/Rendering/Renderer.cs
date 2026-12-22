@@ -3,6 +3,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Buffers;
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Rendering.Frame;
 using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
@@ -12,23 +20,13 @@ using Straylight.Engine.Managers.Graphics.Rendering.Probes;
 using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 using Straylight.Engine.Managers.Graphics.Rendering.Sky;
-
-using Microsoft.Extensions.Logging;
-
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Materials;
-using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Logging;
-using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 

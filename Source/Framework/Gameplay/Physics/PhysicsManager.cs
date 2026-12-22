@@ -1,8 +1,3 @@
-using Straylight.Framework.Gameplay.Physics.Layers;
-using Straylight.Framework.Gameplay.Physics.Shapes;
-using Straylight.Framework.Gameplay.Physics.Triggers;
-using Straylight.Framework.Gameplay.Physics.Joints;
-using Straylight.Framework.Gameplay.Physics.Bodies;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -15,6 +10,11 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics.Bodies;
+using Straylight.Framework.Gameplay.Physics.Joints;
+using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 using Jolt = JoltPhysicsSharp;
 

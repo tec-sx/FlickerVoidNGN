@@ -1,11 +1,6 @@
-using System;
-using System.Collections.Generic;
 using Straylight.Extensions.Gameplay.Character.Feet;
-using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Tests;
-using Straylight.Framework.Gameplay.Animation.Tests.Procedural;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests.Feet;
 

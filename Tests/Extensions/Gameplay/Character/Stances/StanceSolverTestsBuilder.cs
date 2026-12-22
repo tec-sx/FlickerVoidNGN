@@ -3,8 +3,6 @@ using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 

@@ -1,7 +1,4 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Sound;
-using Xunit;
 
 namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
 

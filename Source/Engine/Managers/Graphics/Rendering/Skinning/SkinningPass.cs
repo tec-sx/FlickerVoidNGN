@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
-
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 

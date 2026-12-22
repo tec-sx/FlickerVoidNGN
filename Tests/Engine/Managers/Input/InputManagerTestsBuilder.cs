@@ -1,4 +1,3 @@
-using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Input.Tests;

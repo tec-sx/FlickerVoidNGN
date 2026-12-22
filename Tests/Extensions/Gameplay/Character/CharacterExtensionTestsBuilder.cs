@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;

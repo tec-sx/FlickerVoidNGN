@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Playables;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Procedural;

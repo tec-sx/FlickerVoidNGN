@@ -1,7 +1,3 @@
-using System;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Resources;

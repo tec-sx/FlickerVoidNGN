@@ -1,8 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Tests;
-
 using Silk.NET.SDL;
-
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
@@ -10,8 +7,8 @@ using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
-using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Tests;
 
 namespace Straylight.Engine.Tests;
 

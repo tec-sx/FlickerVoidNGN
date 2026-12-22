@@ -1,4 +1,3 @@
-using System;
 using Straylight.Extensions.Gameplay.Architect.Making;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 

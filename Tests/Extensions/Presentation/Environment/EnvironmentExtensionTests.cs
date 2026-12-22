@@ -1,8 +1,5 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Direction.Moods;
 
 namespace Straylight.Extensions.Presentation.Environment.Tests;

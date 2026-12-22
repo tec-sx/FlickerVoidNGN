@@ -1,5 +1,3 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;

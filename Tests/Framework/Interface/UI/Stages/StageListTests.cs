@@ -1,8 +1,5 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Presentation.Graphics.Views;

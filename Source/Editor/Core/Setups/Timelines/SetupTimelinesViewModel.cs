@@ -2,9 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-
 using CommunityToolkit.Mvvm.ComponentModel;
-
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Timelines;
@@ -12,7 +10,6 @@ using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Editor.Core.Setups.Files;
-
 using CompiledTimeline = Straylight.Framework.Gameplay.Animation.Timelines.Timeline;
 using KitLane = Straylight.Editor.Core.Timelines.TimelineLane;
 using TimelineLane = Straylight.Framework.Gameplay.Animation.Timelines.TimelineLane;

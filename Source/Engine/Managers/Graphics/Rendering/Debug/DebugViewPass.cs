@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering.Frame;
-
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;

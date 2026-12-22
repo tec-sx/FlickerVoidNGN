@@ -1,5 +1,3 @@
-using System;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Presentation.Graphics.Views;

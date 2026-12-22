@@ -1,17 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
-
 using Microsoft.Extensions.Logging;
-
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
-
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Vulkan;
-using Straylight.Engine.Services.Logging;
-
 using LogCategory = Straylight.Engine.Services.Logging.LogCategory;
 using VkSemaphore = Silk.NET.Vulkan.Semaphore;
 

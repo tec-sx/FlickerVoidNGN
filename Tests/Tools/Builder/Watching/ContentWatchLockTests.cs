@@ -1,9 +1,5 @@
-using AwesomeAssertions;
-
 using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Watching;
-
-using Xunit;
 
 namespace FlickerVoid.Tools.Builder.Tests.Watching;
 

@@ -1,6 +1,5 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Rendering.Sky;
-
 using Straylight.Engine.Managers.Graphics.Scene;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Sky;

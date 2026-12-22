@@ -1,7 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Rendering.Lens;
 using Straylight.Engine.Managers.Graphics.Rendering.Post;
-
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Mathematics;
 

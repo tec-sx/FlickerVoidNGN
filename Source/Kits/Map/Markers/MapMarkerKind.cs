@@ -5,7 +5,6 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Map.Markers;
 

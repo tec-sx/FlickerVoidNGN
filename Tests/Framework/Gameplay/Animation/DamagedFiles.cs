@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-
 namespace Straylight.Framework.Gameplay.Animation.Tests;
 
 /// <summary>Reads a built file cut short at every length and with each of its bytes' four turned wrong, as a disk or a stopped build leaves one.</summary>

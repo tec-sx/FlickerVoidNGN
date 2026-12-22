@@ -1,5 +1,3 @@
-using System;
-
 namespace Straylight.Tests;
 
 /// <summary>

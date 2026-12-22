@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering.Frame;
 

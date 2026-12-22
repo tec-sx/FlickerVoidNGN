@@ -1,12 +1,10 @@
 using System.Globalization;
-using Straylight.Extensions.Gameplay.Character.Feet;
-
 using CommunityToolkit.Mvvm.ComponentModel;
-
+using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Editor.Assets.Clips;
 using Straylight.Editor.Core.Timelines;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Editor.Assets.BlendSpaces;

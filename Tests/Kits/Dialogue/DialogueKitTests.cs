@@ -1,6 +1,4 @@
-using System;
 using Straylight.Engine.Managers.Input;
-using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Dialogue.Tests;
 

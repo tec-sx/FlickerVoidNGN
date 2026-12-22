@@ -1,4 +1,3 @@
-using System;
 using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework;
 

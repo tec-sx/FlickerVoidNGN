@@ -1,4 +1,3 @@
-using System;
 using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Framework.Tests.Sweeps;
 

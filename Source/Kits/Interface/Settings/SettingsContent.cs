@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Straylight.Framework;
 using Straylight.Framework.Interface.UI.Menus;
 
 namespace Straylight.Kits.Interface.Settings;

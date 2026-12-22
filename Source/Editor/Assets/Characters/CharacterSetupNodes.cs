@@ -1,8 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Core.Characters;
 using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Gameplay.Character.Styles;
-
-using Straylight.Editor.Core.Characters;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;

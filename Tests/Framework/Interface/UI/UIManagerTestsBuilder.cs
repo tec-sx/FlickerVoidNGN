@@ -1,11 +1,9 @@
-using System;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
 

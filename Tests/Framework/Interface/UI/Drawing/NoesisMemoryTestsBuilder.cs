@@ -1,4 +1,3 @@
-using System;
 using System.Text;
 using Silk.NET.Vulkan;
 using Straylight.Engine.Managers.Graphics.Commands;

@@ -1,7 +1,3 @@
-using System;
-using AwesomeAssertions;
-using Xunit;
-
 namespace Straylight.Framework.Presentation.Audio.Tempo.Tests;
 
 public sealed class ClipPatternSourceTests : IDisposable

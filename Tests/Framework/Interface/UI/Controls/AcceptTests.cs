@@ -1,5 +1,3 @@
-using AwesomeAssertions;
-
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
 /// <summary>The menus' Accept runs the command of the control in focus in place of what the control does; a click only clicks.</summary>

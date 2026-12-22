@@ -1,7 +1,5 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
-using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Extensions.Gameplay.Character.Styles;

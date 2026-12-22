@@ -1,8 +1,5 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Rendering.Debug;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Debug;

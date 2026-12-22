@@ -1,8 +1,6 @@
-using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Textures;
-
 using FlickerVoid.Tools.Builder.Formats;
+using FlickerVoid.Tools.Builder.Importing;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace FlickerVoid.Tools.Builder.Paintings;
 

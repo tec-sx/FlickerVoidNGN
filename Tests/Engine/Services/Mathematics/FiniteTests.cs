@@ -1,8 +1,4 @@
-using System;
 using System.Numerics;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Services.Tests.Mathematics;

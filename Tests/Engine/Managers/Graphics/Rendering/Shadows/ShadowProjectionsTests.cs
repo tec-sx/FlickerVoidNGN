@@ -1,12 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
 using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
-
-using AwesomeAssertions;
-
-using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Shadows;

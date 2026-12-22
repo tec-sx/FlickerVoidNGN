@@ -1,7 +1,5 @@
 using System;
-using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
-
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Configuration;
 

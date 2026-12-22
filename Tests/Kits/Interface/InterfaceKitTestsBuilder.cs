@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -8,7 +7,6 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
-using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;

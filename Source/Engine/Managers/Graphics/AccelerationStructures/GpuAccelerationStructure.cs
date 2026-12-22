@@ -1,11 +1,8 @@
 using System;
-
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
-
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Vulkan;
 
 namespace Straylight.Engine.Managers.Graphics.AccelerationStructures;

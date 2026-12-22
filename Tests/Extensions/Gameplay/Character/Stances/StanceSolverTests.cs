@@ -1,10 +1,6 @@
-using System;
 using System.Numerics;
 using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework.Gameplay.Animation.Tests;
-using Straylight.Framework.Gameplay.Animation.Tests.Procedural;
-using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests.Stances;
 

@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;

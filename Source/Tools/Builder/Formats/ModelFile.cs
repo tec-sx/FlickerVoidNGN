@@ -1,11 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
-
-
 using Straylight.Engine.Managers.Graphics.Meshes;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace FlickerVoid.Tools.Builder.Formats;
 

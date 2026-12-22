@@ -1,11 +1,8 @@
-using System.Collections.Generic;
-using AwesomeAssertions;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Extensions.Presentation.Music.Cues;
 using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework.Presentation.Audio.Tempo;
-using Xunit;
 
 namespace Straylight.Extensions.Presentation.Music.Tests.Playing;
 

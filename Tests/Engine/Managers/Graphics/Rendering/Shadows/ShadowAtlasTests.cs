@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
 using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
-
-using AwesomeAssertions;
 
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering.Shadows;

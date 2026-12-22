@@ -1,7 +1,5 @@
-using Straylight.Extensions.Gameplay.Character.Stances;
-using System;
-using System.IO;
 using System.Numerics;
+using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Tests;

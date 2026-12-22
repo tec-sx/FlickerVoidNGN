@@ -1,6 +1,4 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 

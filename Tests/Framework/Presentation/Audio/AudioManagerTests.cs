@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Sound;

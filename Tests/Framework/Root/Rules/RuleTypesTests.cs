@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Tests.Rules;
 

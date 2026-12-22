@@ -1,9 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-
 using BCnEncoder.Shared;
-using MemoryPropertyFlags = Silk.NET.Vulkan.MemoryPropertyFlags;
-
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
@@ -11,7 +8,7 @@ using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.ShaderCompiler;
+using MemoryPropertyFlags = Silk.NET.Vulkan.MemoryPropertyFlags;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 

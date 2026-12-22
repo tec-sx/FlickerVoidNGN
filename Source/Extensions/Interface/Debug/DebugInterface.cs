@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
 using Hexa.NET.ImGui;
 using Straylight.Engine.Managers.Input;

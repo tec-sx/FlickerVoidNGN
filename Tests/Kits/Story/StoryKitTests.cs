@@ -1,4 +1,3 @@
-using System;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 

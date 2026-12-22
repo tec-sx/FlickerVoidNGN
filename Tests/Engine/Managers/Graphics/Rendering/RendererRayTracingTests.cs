@@ -1,12 +1,8 @@
-using System;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering.Lights;
-using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 

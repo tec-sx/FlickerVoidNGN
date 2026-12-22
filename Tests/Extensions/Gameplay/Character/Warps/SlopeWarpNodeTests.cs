@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Gameplay.Character.Warps;

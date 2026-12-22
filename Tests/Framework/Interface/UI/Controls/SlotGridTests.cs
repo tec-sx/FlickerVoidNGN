@@ -1,5 +1,3 @@
-using AwesomeAssertions;
-
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
 /// <summary>Children sit in slots of one size, row after row, with the spacing between them; the grid is as wide as its columns.</summary>

@@ -1,6 +1,4 @@
 using System.Diagnostics;
-
-using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Threads.Tests;

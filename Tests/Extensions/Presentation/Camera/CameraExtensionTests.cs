@@ -1,8 +1,5 @@
-using System;
 using System.Numerics;
-using AwesomeAssertions;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Flow;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Camera.Tests;

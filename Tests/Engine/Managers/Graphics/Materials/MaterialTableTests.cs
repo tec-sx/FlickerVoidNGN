@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-
-using AwesomeAssertions;
-
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Textures;

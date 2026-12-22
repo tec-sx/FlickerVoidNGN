@@ -1,5 +1,3 @@
-using System;
-
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;

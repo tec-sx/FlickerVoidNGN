@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;

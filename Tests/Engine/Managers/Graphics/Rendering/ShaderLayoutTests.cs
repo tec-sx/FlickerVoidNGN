@@ -10,8 +10,6 @@ using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
 using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 using Straylight.Engine.Managers.Graphics.Rendering.Sky;
 
-using AwesomeAssertions;
-
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 

@@ -1,5 +1,3 @@
-using System;
-
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Pipelines;

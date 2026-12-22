@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Straylight.Engine.Services.Resources;

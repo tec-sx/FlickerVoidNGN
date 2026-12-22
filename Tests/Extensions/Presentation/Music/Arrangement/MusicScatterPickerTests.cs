@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using AwesomeAssertions;
 using Straylight.Extensions.Presentation.Music.Arrangement;
-using Xunit;
 
 namespace Straylight.Extensions.Presentation.Music.Tests.Arrangement;
 
