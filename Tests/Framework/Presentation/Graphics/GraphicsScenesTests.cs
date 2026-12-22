@@ -93,7 +93,7 @@ public sealed class GraphicsScenesTests : IDisposable
         Game game = _builder.Build();
         _builder.Run(2);
 
-        FogVolume fog = game.Graphics!.Volumes.GetFog(Find(game, 5));
+        FogVolume fog = game.Graphics!.Fog.Get(Find(game, 5));
         fog.Density.Should().Be(0);
         fog.EdgeSoftness.Should().Be(1);
         fog.HeightFalloff.Should().Be(0);
@@ -192,5 +192,37 @@ public sealed class GraphicsScenesTests : IDisposable
         }
 
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    [Fact]
+    public void OneVolumeTakesEveryReaderAndWritesEachBack()
+    {
+        string scene = """
+            { "entities": [ { "id": "0000000000000006", "name": "Hall", "transform": { },
+              "volume": { "size": [6, 3, 6] }, "fog": { "density": 0.4 }, "indoor": { "ambient": 0.25 }, "probes": { "counts": [3, 2, 3] } } ] }
+            """;
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(1);
+        Entity hall = Find(game, 6);
+
+        game.Components.Find("fog")!.Has(hall).Should().BeTrue();
+        game.Components.Find("indoor")!.Has(hall).Should().BeTrue();
+        game.Components.Find("probes")!.Has(hall).Should().BeTrue();
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("\"spotLight\": { }, \"pointLight\": { }", "spotLight can't share an entity with its pointLight")]
+    [InlineData("\"meshLook\": { \"mesh\": \"Models/Arm.glb\" }, \"solid\": { \"box\": [1, 1, 1] }", "meshLook can't share an entity with its solid")]
+    [InlineData("\"rigidBody\": { \"shape\": { \"box\": [1, 1, 1] } }, \"solid\": { \"box\": [1, 1, 1] }", "rigidBody can't share an entity with its solid")]
+    public void ARowThatCannotShareItsEntityIsToldAndLeftOut(string rows, string problem)
+    {
+        _builder.WithScene("Scenes/Yard.slscene", "{ \"entities\": [ { \"id\": \"0000000000000006\", \"name\": \"Two\", \"transform\": { }, " + rows + " } ] }");
+        _builder.Build();
+        _builder.Run(1);
+
+        _builder.CountWarnings().Should().Be(1);
+        new string(_builder.Output.GetText(_builder.Output.Count - 1)).Should().Contain(problem);
     }
 }

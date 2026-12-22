@@ -2,23 +2,28 @@ using System;
 
 namespace Straylight.Framework.Presentation.Graphics;
 
-/// <summary>An instance batch: its slot in the low 24 bits and the slot's generation in the high 8; zero for none.</summary>
+/// <summary>An instance batch: its slot in the low 20 bits and the slot's generation in the high 12; zero for none.</summary>
 public readonly struct BatchHandle : IEquatable<BatchHandle>
 {
+    public const int MostSlot = (1 << SlotBits) - 1;
+    public const int MostGeneration = (1 << (32 - SlotBits)) - 1;
+
+    private const int SlotBits = 20;
+
     public static readonly BatchHandle None;
 
     public readonly uint Value;
 
     public BatchHandle(int slot, int generation)
     {
-        Value = (uint)slot | ((uint)generation << 24);
+        Value = (uint)slot | ((uint)generation << SlotBits);
     }
 
     public int Slot
     {
         get
         {
-            return (int)(Value & 0xFFFFFF);
+            return (int)(Value & MostSlot);
         }
     }
 
@@ -26,7 +31,7 @@ public readonly struct BatchHandle : IEquatable<BatchHandle>
     {
         get
         {
-            return (int)(Value >> 24);
+            return (int)(Value >> SlotBits);
         }
     }
 

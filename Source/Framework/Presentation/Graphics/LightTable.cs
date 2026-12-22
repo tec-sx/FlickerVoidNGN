@@ -27,6 +27,7 @@ public sealed class LightTable
     private bool[] _on;
     private bool[] _inactive;
     private bool[] _changed;
+    private string[] _cookiePath;
 
     internal LightTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
     {
@@ -42,6 +43,7 @@ public sealed class LightTable
         _on = new bool[capacity];
         _inactive = new bool[capacity];
         _changed = new bool[capacity];
+        _cookiePath = new string[capacity];
     }
 
     public int Count
@@ -210,6 +212,17 @@ public sealed class LightTable
         return _sceneRow[row];
     }
 
+    /// <summary>The file its scene named the cookie by; empty for none.</summary>
+    internal string GetCookiePath(Entity entity)
+    {
+        return _cookiePath[RowOf(entity)];
+    }
+
+    internal void SetCookiePath(Entity entity, string path)
+    {
+        _cookiePath[RowOf(entity)] = path;
+    }
+
     internal bool WasChanged(Entity entity)
     {
         return _changed[RowOf(entity)];
@@ -290,6 +303,7 @@ public sealed class LightTable
         _on[row] = true;
         _inactive[row] = !_entities.IsActive(entity);
         _changed[row] = false;
+        _cookiePath[row] = string.Empty;
         return row;
     }
 
@@ -417,6 +431,7 @@ public sealed class LightTable
         _on[to] = _on[from];
         _inactive[to] = _inactive[from];
         _changed[to] = _changed[from];
+        _cookiePath[to] = _cookiePath[from];
     }
 
     private RenderScene SceneOf(int row)
@@ -445,5 +460,6 @@ public sealed class LightTable
         Array.Resize(ref _on, capacity);
         Array.Resize(ref _inactive, capacity);
         Array.Resize(ref _changed, capacity);
+        Array.Resize(ref _cookiePath, capacity);
     }
 }

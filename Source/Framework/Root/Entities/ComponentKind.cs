@@ -45,6 +45,7 @@ public abstract class ComponentKind
     private const int MaxKeyLength = 64;
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<string> _excluded = new List<string>();
     private string _start = string.Empty;
     private string _defaults = string.Empty;
 
@@ -145,6 +146,24 @@ public abstract class ComponentKind
         minimum = range[0];
         maximum = range[1];
         return true;
+    }
+
+    /// <summary>
+    /// Names a kind whose rows can't share an entity with this one's, as a point light's and a spot light's; each names the other.
+    /// The row read second is told and left out, and tools don't offer it.
+    /// </summary>
+    public void Exclude(string kind)
+    {
+        _excluded.Add(kind);
+    }
+
+    /// <summary>The kinds <see cref="Exclude"/> named.</summary>
+    public IReadOnlyList<string> Excluded
+    {
+        get
+        {
+            return _excluded;
+        }
     }
 
     /// <summary>Names a text field of the kind's rows that names an entity by its id, by the field's key; tools pick the entity.</summary>

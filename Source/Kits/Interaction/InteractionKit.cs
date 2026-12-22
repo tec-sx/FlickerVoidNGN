@@ -76,7 +76,7 @@ public sealed class InteractionKit : GameModule
         game.Rules.SetEntity(SetLockedEffect.LockName, RuleThing.EntityKey);
         game.Rules.SetEntity(SetLockedEffect.UnlockName, RuleThing.EntityKey);
         game.Rules.SetEntity(ToggleEffect.Name, RuleThing.EntityKey);
-        _system = new InteractionSystem(_interactions);
+        _system = new InteractionSystem(game, _interactions);
         game.Frame.Add(FramePhaseType.Logic, _system);
     }
 

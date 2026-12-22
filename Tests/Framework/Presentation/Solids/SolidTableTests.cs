@@ -157,13 +157,21 @@ public sealed class SolidTableTests : IDisposable
     [InlineData("""{ "box": [1, 0, 1] }""", "box is not three sizes above zero")]
     [InlineData("""{ "file": "Solids/None.slsolid" }""", "file Solids/None.slsolid can't be read")]
     [InlineData("""{ "points": [[0, 0, 0]], "faces": [] }""", "can't be read")]
-    [InlineData("""{ "box": [1, 1, 1], "body": "floating" }""", "body is not static")]
     public void TellsWhatIsWrongWithARowItCannotRead(string row, string told)
     {
         _builder.WithScene("{ \"id\": \"0000000000000005\", \"transform\": {}, \"solid\": " + row + " }").Build();
 
         _builder.Solids.Count.Should().Be(0);
         _builder.Warnings().Should().Contain(told);
+    }
+
+    [Fact]
+    public void ABodyThatIsNoneItKnowsIsToldAndStatic()
+    {
+        _builder.WithScene("{ \"id\": \"0000000000000005\", \"transform\": {}, \"solid\": { \"box\": [1, 1, 1], \"body\": \"floating\" } }").Build();
+
+        _builder.Solids.GetDescription(_builder.Find(5)).Body.Should().Be(SolidBodyType.Static);
+        _builder.Warnings().Should().Contain("body 'floating' is none of");
     }
 
     [Fact]

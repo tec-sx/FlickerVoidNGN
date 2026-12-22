@@ -336,4 +336,27 @@ public sealed class MeshLookTableTests : IDisposable
         game.Animation.Animators.IsOnScreen(near).Should().BeTrue();
         game.Animation.Animators.IsOnScreen(far).Should().BeFalse();
     }
+
+    [Fact]
+    public void AMaterialForAPartTheMeshLacksIsKeptForOneThatHasIt()
+    {
+        Game game = _builder.Build();
+        Entity crate = _builder.AddEntity(Vector3.Zero);
+        Mesh box = _builder.MakeBox("Crate", Vector3.One, 2);
+        Mesh chest = _builder.MakeBox("Chest", Vector3.One, 6);
+        Material wood = game.Engine.Resources.Load<Material>(Wood);
+        MeshLookTable looks = game.Graphics!.Meshes;
+        looks.Add(crate, box, ReadOnlySpan<Material>.Empty, MeshFlags.None);
+        MeshInstances rows = game.Graphics.GetScene(RenderLayers.World).Meshes;
+        int total = rows.MaterialTotal;
+
+        for (int i = 0; i < 1000; i++)
+        {
+            looks.SetMaterial(crate, 4, wood);
+        }
+
+        rows.MaterialTotal.Should().Be(total);
+        looks.SetMesh(crate, chest);
+        rows.GetMaterial(0, 4).Should().Be(wood.Handle);
+    }
 }

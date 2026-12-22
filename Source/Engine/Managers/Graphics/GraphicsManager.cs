@@ -215,12 +215,7 @@ public sealed class GraphicsManager : IDisposable
     /// </summary>
     public void EndFrame()
     {
-        CommandList? commands = _frame;
-        if (commands == null)
-        {
-            throw new InvalidOperationException("No frame was begun.");
-        }
-
+        CommandList commands = GetFrame();
         if (_target != null)
         {
             commands.Barrier(_target, ResourceState.Present);
@@ -239,9 +234,22 @@ public sealed class GraphicsManager : IDisposable
         {
             // The device recorded and logged its loss; the frame that met it is not shown.
         }
+        finally
+        {
+            _frame = null;
+            _target = null;
+        }
+    }
 
-        _frame = null;
-        _target = null;
+    /// <summary>
+    /// Ends a frame whose recording threw: what it left open is closed and what was recorded is still submitted and shown, so the
+    /// textures and buffers are in the states recorded for them and the next frame begins as any other.
+    /// </summary>
+    public void EndFailedFrame()
+    {
+        CommandList commands = GetFrame();
+        commands.EndOpen();
+        EndFrame();
     }
 
     public void Dispose()
@@ -267,6 +275,16 @@ public sealed class GraphicsManager : IDisposable
         {
             Window.Dispose();
         }
+    }
+
+    private CommandList GetFrame()
+    {
+        if (_frame == null)
+        {
+            throw new InvalidOperationException("No frame was begun.");
+        }
+
+        return _frame;
     }
 
     /// <summary>Says once that the window's surface was lost, until a frame has a back buffer again.</summary>

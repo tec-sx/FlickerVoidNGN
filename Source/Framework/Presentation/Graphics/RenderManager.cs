@@ -24,7 +24,9 @@ public sealed class RenderManager : IDisposable
 {
     public readonly MeshLookTable Meshes;
     public readonly LightTable Lights;
-    public readonly VolumeTable Volumes;
+    public readonly FogTable Fog;
+    public readonly IndoorTable Indoors;
+    public readonly ProbeTable Probes;
     public readonly InstanceBatchTable Batches;
     public readonly OutlineRequests Outlines;
     public readonly RenderView MainView;
@@ -54,7 +56,9 @@ public sealed class RenderManager : IDisposable
         Outlines = new OutlineRequests();
         Meshes = new MeshLookTable(transforms, entities, _scenes, Outlines, resources, graphics.Materials.Default, log);
         Lights = new LightTable(transforms, entities, _scenes);
-        Volumes = new VolumeTable(transforms, entities, _scenes);
+        Fog = new FogTable(transforms, entities, _scenes);
+        Indoors = new IndoorTable(transforms, entities, _scenes);
+        Probes = new ProbeTable(transforms, entities, _scenes);
         Batches = new InstanceBatchTable(transforms, entities, _scenes, graphics.Materials.Default);
         if (graphics.Swapchain is not null && !main.OffScreen)
         {
@@ -108,6 +112,29 @@ public sealed class RenderManager : IDisposable
     public RenderScene GetScene(int layer)
     {
         return _scenes.Get(layer);
+    }
+
+    /// <summary>Moves everything the entity is drawn with, its look, light, volumes and batch, to the layer.</summary>
+    public void SetLayer(Entity entity, int layer)
+    {
+        if (Meshes.Has(entity))
+        {
+            Meshes.SetLayer(entity, layer);
+        }
+
+        if (Lights.Has(entity))
+        {
+            Lights.SetLayer(entity, layer);
+        }
+
+        MoveVolume(Fog, entity, layer);
+        MoveVolume(Indoors, entity, layer);
+        MoveVolume(Probes, entity, layer);
+        BatchHandle batch = Batches.Get(entity);
+        if (!batch.IsNone)
+        {
+            Batches.SetLayer(batch, layer);
+        }
     }
 
     /// <summary>A view of its own size and layer, drawing into a texture a UI or another pass may sample; destroy it when done.</summary>
@@ -192,14 +219,16 @@ public sealed class RenderManager : IDisposable
             bool active = _entities.IsActive(entity);
             Meshes.SetActive(entity, active);
             Lights.SetActive(entity, active);
-            Volumes.SetActive(entity, active);
+            Fog.SetActive(entity, active);
+            Indoors.SetActive(entity, active);
+            Probes.SetActive(entity, active);
             Batches.SetActive(entity, active);
         }
 
         int moved = WriteMoved(_transforms.Moved);
         moved += WriteMoved(_transforms.Moving);
         Meshes.WriteOutlines();
-        Volumes.WriteCutaway();
+        Indoors.WriteCutaway();
         Meshes.TrimMaterials();
         Batches.TrimMaterials();
         Statistics.PosesChanged = Meshes.WritePoses(_animation.Animators, _stamp);
@@ -207,14 +236,15 @@ public sealed class RenderManager : IDisposable
         Statistics.MovedRows = moved;
         Statistics.Looks = Meshes.Count;
         Statistics.Lights = Lights.Count;
-        Statistics.Volumes = Volumes.Count;
+        Statistics.Volumes = Fog.Count + Indoors.Count + Probes.Count;
         Statistics.Batches = Batches.Count;
         Statistics.WriteMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
 
     /// <summary>
     /// Writes the frame (<see cref="Update"/>), then draws every enabled view, the created ones first and the main view last, and
-    /// tells each animated look's animator whether a view saw it. Nothing is drawn while the window is minimized.
+    /// tells each animated look's animator whether a view saw it. Nothing is drawn while the window is minimized. A view that throws
+    /// ends the frame with what was drawn, so the next frame draws again.
     /// </summary>
     public void Render()
     {
@@ -231,31 +261,14 @@ public sealed class RenderManager : IDisposable
             return;
         }
 
-        for (int i = 0; i < _viewArray.Length; i++)
+        try
         {
-            RenderView view = _viewArray[i];
-            if (view.Enabled)
-            {
-                Draw(commands, view, view.Target!);
-            }
+            DrawViews(commands, back);
         }
-
-        GpuTexture? target = MainView.Target;
-        if (target is null)
+        catch
         {
-            target = back;
-        }
-
-        if (target is not null)
-        {
-            if (MainView.Enabled)
-            {
-                Draw(commands, MainView, target);
-            }
-            else
-            {
-                MainView.Renderer.Render(commands, _empty, target);
-            }
+            _graphics.EndFailedFrame();
+            throw;
         }
 
         _graphics.EndFrame();
@@ -268,7 +281,9 @@ public sealed class RenderManager : IDisposable
     {
         Meshes.RemoveDestroyed(destroyed);
         Lights.RemoveDestroyed(destroyed);
-        Volumes.RemoveDestroyed(destroyed);
+        Fog.RemoveDestroyed(destroyed);
+        Indoors.RemoveDestroyed(destroyed);
+        Probes.RemoveDestroyed(destroyed);
         Batches.RemoveDestroyed(destroyed);
         Outlines.RemoveDestroyed(destroyed);
     }
@@ -290,6 +305,38 @@ public sealed class RenderManager : IDisposable
 
         _views.Clear();
         MainView.Dispose();
+    }
+
+    private void DrawViews(CommandList commands, GpuTexture? back)
+    {
+        for (int i = 0; i < _viewArray.Length; i++)
+        {
+            RenderView view = _viewArray[i];
+            if (view.Enabled)
+            {
+                Draw(commands, view, view.Target!);
+            }
+        }
+
+        GpuTexture? target = MainView.Target;
+        if (target is null)
+        {
+            target = back;
+        }
+
+        if (target is null)
+        {
+            return;
+        }
+
+        if (MainView.Enabled)
+        {
+            Draw(commands, MainView, target);
+        }
+        else
+        {
+            MainView.Renderer.Render(commands, _empty, target);
+        }
     }
 
     private RenderView MakeView(in RenderViewDescription description)
@@ -334,6 +381,14 @@ public sealed class RenderManager : IDisposable
         Statistics.Views++;
     }
 
+    private static void MoveVolume(VolumeTable volumes, Entity entity, int layer)
+    {
+        if (volumes.Has(entity))
+        {
+            volumes.SetLayer(entity, layer);
+        }
+    }
+
     private int WriteMoved(ReadOnlySpan<Entity> moved)
     {
         if (moved.Length == 0)
@@ -343,7 +398,9 @@ public sealed class RenderManager : IDisposable
 
         int written = Meshes.WriteMoved(moved, _stamp);
         written += Lights.WriteMoved(moved);
-        written += Volumes.WriteMoved(moved);
+        written += Fog.WriteMoved(moved);
+        written += Indoors.WriteMoved(moved);
+        written += Probes.WriteMoved(moved);
         written += Batches.WriteMoved(moved);
         return written;
     }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Interaction.Tests;
@@ -286,5 +287,18 @@ public sealed class InteractionKitTests : IDisposable
         turned.Should().BeTrue();
         on.Should().BeTrue();
         back.Should().BeTrue("it can be turned again once its effects were applied");
+    }
+
+    [Fact]
+    public void TheGameIsHeardFromThePlayersEyes()
+    {
+        _builder.WithAda("\"interactor\": { \"definition\": \"Interactor.Person\", \"player\": true }").WithSound().Build();
+        Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);
+
+        _builder.Run();
+
+        AudioManager audio = _builder.Game.Audio!;
+        audio.Listener.Should().Be(ada);
+        audio.ListenerPosition.Should().Be(_builder.Game.Transforms.GetWorldPosition(ada) + new Vector3(0, 1.6f, 0));
     }
 }

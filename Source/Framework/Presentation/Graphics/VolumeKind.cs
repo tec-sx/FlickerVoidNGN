@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Scene;
@@ -35,7 +34,7 @@ internal sealed class VolumeKind : ComponentKind
     private readonly VolumeShapes _shapes;
     private readonly ResourceManager _resources;
     private readonly int _volume;
-    private readonly Dictionary<IrradianceProbes, string> _baked = new Dictionary<IrradianceProbes, string>();
+    private readonly VolumeTable _volumes;
 
     public VolumeKind(RenderManager graphics, VolumeShapes shapes, ResourceManager resources, int volume)
         : base(Keys[volume], 43 + volume)
@@ -46,6 +45,7 @@ internal sealed class VolumeKind : ComponentKind
         _volume = volume;
         if (volume == Fog)
         {
+            _volumes = graphics.Fog;
             SetRange("density", 0, MaximumDensity);
             SetRange("edgeSoftness", 0, 1);
             SetMinimum("color", 0);
@@ -56,18 +56,19 @@ internal sealed class VolumeKind : ComponentKind
         }
         else if (volume == Indoor)
         {
+            _volumes = graphics.Indoors;
             SetRange("ambient", 0, 100);
             SetRange("outsideMuted", 0, 1);
         }
         else
         {
+            _volumes = graphics.Probes;
             SetRange("counts", 1, IrradianceProbes.MaxCount);
         }
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
-        VolumeTable volumes = _graphics.Volumes;
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
@@ -95,32 +96,31 @@ internal sealed class VolumeKind : ComponentKind
                     fog.Shape = FogShape.Ball;
                 }
 
-                volumes.AddFog(entity, in fog);
+                _graphics.Fog.Add(entity, in fog);
             }
             else if (_volume == Indoor)
             {
                 IndoorDescription indoor = new IndoorDescription(shape.Size, 0.2f, 0.8f);
                 indoor.Ambient = fields.Number("ambient"u8, indoor.Ambient);
                 indoor.OutsideMuted = fields.Number("outsideMuted"u8, indoor.OutsideMuted);
-                volumes.AddIndoor(entity, in indoor);
+                _graphics.Indoors.Add(entity, in indoor);
             }
             else
             {
                 ProbeDescription probes = ReadProbes(fields, shape.Size, context, i);
-                volumes.AddProbes(entity, in probes);
+                _graphics.Probes.Add(entity, in probes);
             }
 
-            volumes.SetLayer(entity, layer);
+            _volumes.SetLayer(entity, layer);
         }
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
     {
-        VolumeTable volumes = _graphics.Volumes;
         writer.WriteStartObject();
         if (_volume == Fog)
         {
-            FogVolume fog = volumes.GetFog(entity);
+            FogVolume fog = _graphics.Fog.Get(entity);
             writer.WriteNumber("density", fog.Density);
             GraphicsScenes.WriteVector(writer, "color", fog.Color);
             writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
@@ -131,41 +131,36 @@ internal sealed class VolumeKind : ComponentKind
         }
         else if (_volume == Indoor)
         {
-            IndoorDescription indoor = volumes.GetIndoor(entity);
+            IndoorDescription indoor = _graphics.Indoors.Get(entity);
             writer.WriteNumber("ambient", indoor.Ambient);
             writer.WriteNumber("outsideMuted", indoor.OutsideMuted);
         }
         else
         {
-            ProbeDescription probes = volumes.GetProbes(entity);
+            ProbeDescription probes = _graphics.Probes.Get(entity);
             writer.WriteStartArray("counts");
             writer.WriteNumberValue(probes.CountX);
             writer.WriteNumberValue(probes.CountY);
             writer.WriteNumberValue(probes.CountZ);
             writer.WriteEndArray();
-            string? baked;
-            if (probes.Baked is not null && _baked.TryGetValue(probes.Baked, out baked))
+            if (probes.BakedPath.Length > 0)
             {
-                writer.WriteString("baked", baked);
+                writer.WriteString("baked", probes.BakedPath);
             }
         }
 
-        GraphicsScenes.WriteLayer(writer, volumes.GetLayer(entity));
+        GraphicsScenes.WriteLayer(writer, _volumes.GetLayer(entity));
         writer.WriteEndObject();
     }
 
     public override bool Has(Entity entity)
     {
-        VolumeTable volumes = _graphics.Volumes;
-        return volumes.Has(entity) && volumes.GetKind(entity) == _volume;
+        return _volumes.Has(entity);
     }
 
     public override void Remove(Entity entity)
     {
-        if (Has(entity))
-        {
-            _graphics.Volumes.Remove(entity);
-        }
+        _volumes.Remove(entity);
     }
 
     // The Render Manager forgets destroyed entities in all its tables at once.
@@ -224,7 +219,7 @@ internal sealed class VolumeKind : ComponentKind
         }
 
         probes.Baked = read;
-        _baked[read] = baked;
+        probes.BakedPath = baked;
         return probes;
     }
 }

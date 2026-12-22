@@ -28,10 +28,13 @@ public sealed class InstanceBatchTable
     private MaterialHandle[] _handles = new MaterialHandle[16];
     private MaterialHandle[] _spare = Array.Empty<MaterialHandle>();
     private int[] _slotOfPlaced;
-    private byte[] _generation = new byte[16];
+    private ushort[] _generation = new ushort[16];
     private bool[] _used = new bool[16];
-    private int[] _free = new int[16];
-    private int _freeCount;
+
+    // The free slots in the order they were given back, each naming the next, so one is used again as late as can be.
+    private int[] _nextFree = new int[16];
+    private int _firstFree;
+    private int _lastFree;
     private int _slots = 1;
     private int _count;
     private Mesh?[] _mesh = new Mesh?[16];
@@ -129,7 +132,13 @@ public sealed class InstanceBatchTable
             Instance[]? local = _local[slot];
             if (local is null || local.Length < copies.Length)
             {
-                local = new Instance[copies.Length];
+                int held = 0;
+                if (local is not null)
+                {
+                    held = local.Length;
+                }
+
+                local = new Instance[Math.Max(held * 2, copies.Length)];
                 _local[slot] = local;
             }
 
@@ -398,7 +407,7 @@ public sealed class InstanceBatchTable
             return;
         }
 
-        _copies[slot] = new Instance[count];
+        _copies[slot] = new Instance[Math.Max(_copies[slot].Length * 2, count)];
         int sceneRow = _sceneRow[slot];
         if (sceneRow >= 0)
         {
@@ -513,14 +522,19 @@ public sealed class InstanceBatchTable
     private int TakeSlot()
     {
         int slot;
-        if (_freeCount > 0)
+        if (_firstFree > 0)
         {
-            _freeCount--;
-            slot = _free[_freeCount];
+            slot = _firstFree;
+            _firstFree = _nextFree[slot];
         }
         else
         {
             slot = _slots;
+            if (slot > BatchHandle.MostSlot)
+            {
+                throw new InvalidOperationException("No more than " + BatchHandle.MostSlot + " batches are drawn at once.");
+            }
+
             _slots++;
             if (slot == _used.Length)
             {
@@ -545,19 +559,23 @@ public sealed class InstanceBatchTable
         _local[slot] = null;
         _entity[slot] = Entity.None;
         int generation = _generation[slot] + 1;
-        if (generation > byte.MaxValue)
+        if (generation > BatchHandle.MostGeneration)
         {
             generation = 1;
         }
 
-        _generation[slot] = (byte)generation;
-        if (_freeCount == _free.Length)
+        _generation[slot] = (ushort)generation;
+        _nextFree[slot] = 0;
+        if (_firstFree == 0)
         {
-            Array.Resize(ref _free, _free.Length * 2);
+            _firstFree = slot;
+        }
+        else
+        {
+            _nextFree[_lastFree] = slot;
         }
 
-        _free[_freeCount] = slot;
-        _freeCount++;
+        _lastFree = slot;
         _count--;
     }
 
@@ -579,6 +597,7 @@ public sealed class InstanceBatchTable
     private void Grow(int capacity)
     {
         Array.Resize(ref _generation, capacity);
+        Array.Resize(ref _nextFree, capacity);
         Array.Resize(ref _used, capacity);
         Array.Resize(ref _mesh, capacity);
         Array.Resize(ref _materials, capacity);

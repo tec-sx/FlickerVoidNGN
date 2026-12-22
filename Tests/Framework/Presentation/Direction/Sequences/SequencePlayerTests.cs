@@ -332,4 +332,20 @@ public sealed class SequencePlayerTests : IDisposable
             Marks++;
         }
     }
+
+    [Theory]
+    [InlineData("\"duration\": 1e60, \"tracks\": []", "duration", 0)]
+    [InlineData("\"duration\": 100000, \"tracks\": []", "longer than a day", Sequence.MostSeconds)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 0, \"value\": 0 }, { \"time\": 1e60, \"value\": 1 } ] } } ]", "a key has no time", 0)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 1, \"value\": 1e60 } ] } } ]", "a key has no time", 0)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"marks\": [ { \"time\": 1e60, \"mark\": \"Cue.Door\" } ] } ]", "a mark has no time", 0)]
+    public void ASequenceEndsWhateverItsFileSays(string body, string problem, float seconds)
+    {
+        _builder.WithFile("Sequences/Long.slsequence", "{ " + body + " }").Build();
+
+        Sequence sequence = Find("Sequences/Long.slsequence");
+
+        sequence.Duration.Should().Be(seconds);
+        _builder.LogText().Should().Contain(problem);
+    }
 }

@@ -10,6 +10,9 @@ public sealed class Sequence
 {
     public const string Extension = ".slsequence";
 
+    /// <summary>The longest a sequence plays, a day.</summary>
+    public const float MostSeconds = 86400;
+
     public readonly string Path;
     public readonly float Duration;
     public readonly bool IsSkippable;

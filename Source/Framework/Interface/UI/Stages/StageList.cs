@@ -125,7 +125,10 @@ public sealed class StageList
         for (int i = 0; i < entities.Length; i++)
         {
             Entity entity = entities[i];
-            MoveToLayer(entity, layer);
+            if (_render is not null)
+            {
+                _render.SetLayer(entity, layer);
+            }
             if (_animation.Animators.Has(entity))
             {
                 _animation.Animators.SetRealTime(entity, true);
@@ -395,35 +398,6 @@ public sealed class StageList
         }
 
         return Entity.None;
-    }
-
-    private void MoveToLayer(Entity entity, int layer)
-    {
-        if (_render is null)
-        {
-            return;
-        }
-
-        if (_render.Meshes.Has(entity))
-        {
-            _render.Meshes.SetLayer(entity, layer);
-        }
-
-        if (_render.Lights.Has(entity))
-        {
-            _render.Lights.SetLayer(entity, layer);
-        }
-
-        if (_render.Volumes.Has(entity))
-        {
-            _render.Volumes.SetLayer(entity, layer);
-        }
-
-        BatchHandle batch = _render.Batches.Get(entity);
-        if (!batch.IsNone)
-        {
-            _render.Batches.SetLayer(batch, layer);
-        }
     }
 
     private MoodDirector? MakeMood(string path, Entity camera)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
@@ -18,7 +19,9 @@ namespace Straylight.Framework.Presentation.Graphics;
 internal sealed class GraphicsScenes
 {
     private readonly ResourceManager _resources;
-    private readonly Dictionary<Mesh, string> _sources = new Dictionary<Mesh, string>();
+
+    /// <summary>What each mesh is named by in scenes, for as long as the mesh is kept.</summary>
+    private readonly ConditionalWeakTable<Mesh, string> _sources = new ConditionalWeakTable<Mesh, string>();
     private readonly List<Material> _materials = new List<Material>();
 
     public GraphicsScenes(ResourceManager resources)

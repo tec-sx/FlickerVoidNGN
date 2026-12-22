@@ -27,6 +27,8 @@ internal sealed class SolidKind : ComponentKind
     public SolidKind(SolidTable solids, ResourceManager resources)
         : base(Key, 9)
     {
+        Exclude("meshLook");
+        Exclude("rigidBody");
         _solids = solids;
         _resources = resources;
         SetChoices("body", BodyNames);

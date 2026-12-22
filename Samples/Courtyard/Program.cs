@@ -204,11 +204,6 @@ public static class Program
             DirectTheYard(game.Direction, game.Names);
         }
 
-        if (game.Audio is not null)
-        {
-            HearFromTheYard(game.Audio);
-        }
-
         Entity bellEntity = game.Names.Find(new EntityId(1));
         FlowGraph bell = game.Flow.Load("Flows/Bell.slflow");
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, bellEntity));
@@ -337,13 +332,6 @@ public static class Program
         }
 
         return false;
-    }
-
-    // The ears stand in the middle of the yard at a person's height, turned as the camera looks (from the south-east).
-    private static void HearFromTheYard(AudioManager audio)
-    {
-        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4);
-        audio.SetListener(new Vector3(0, 1.6f, 0), turn, Entity.None);
     }
 
     // The scene's start camera (orthographic, 15 m high, on a boom from the south-east and above) is swung by a sequence; the day's

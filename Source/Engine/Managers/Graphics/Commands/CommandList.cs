@@ -66,6 +66,7 @@ public sealed unsafe class CommandList : IDisposable
     private readonly bool _timed;
     private int _timerCount;
     private int _openTimerCount;
+    private bool _drawing;
     private int _timingCount;
     private ulong _readSubmission;
     private bool _disposed;
@@ -145,6 +146,7 @@ public sealed unsafe class CommandList : IDisposable
             Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
         };
         VulkanResult.Check(_vk.BeginCommandBuffer(Handle, &info));
+        _drawing = false;
         _device.Bindless.Bind(Handle, PipelineBindPoint.Graphics);
         _device.Bindless.Bind(Handle, PipelineBindPoint.Compute);
         if (_timed)
@@ -161,6 +163,20 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         VulkanResult.Check(_vk.EndCommandBuffer(Handle));
+    }
+
+    /// <summary>Ends the drawing and the timers a recording that threw left open, so the list can still be ended.</summary>
+    internal void EndOpen()
+    {
+        if (_drawing)
+        {
+            EndRendering();
+        }
+
+        while (_openTimerCount > 0)
+        {
+            EndTimer();
+        }
     }
 
     /// <summary>Starts timing what is recorded until the matching <see cref="EndTimer"/>; timers nest, and those past the capacity time nothing.</summary>
@@ -337,6 +353,7 @@ public sealed unsafe class CommandList : IDisposable
         }
 
         _vk.CmdBeginRendering(Handle, &info);
+        _drawing = true;
     }
 
     /// <summary>Starts drawing into the color targets, all one size, with no depth.</summary>
@@ -346,10 +363,12 @@ public sealed unsafe class CommandList : IDisposable
         Extent2D extent = WriteColorAttachments(colorTargets, colors);
         RenderingInfo info = CreateRenderingInfo(extent, colorTargets.Length, colors);
         _vk.CmdBeginRendering(Handle, &info);
+        _drawing = true;
     }
 
     public void EndRendering()
     {
+        _drawing = false;
         _vk.CmdEndRendering(Handle);
     }
 

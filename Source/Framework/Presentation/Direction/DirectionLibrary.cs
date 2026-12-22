@@ -442,6 +442,12 @@ public sealed class DirectionLibrary : IDisposable
                 }
             }
 
+            if (duration > Sequence.MostSeconds)
+            {
+                _problems.Add(path + " lasts longer than a day, so it ends after one.");
+                duration = Sequence.MostSeconds;
+            }
+
             bool skippable = fields.Switch("skippable"u8, false);
             WarnProblems();
 

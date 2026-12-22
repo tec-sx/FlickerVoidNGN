@@ -1,49 +1,33 @@
 using System;
-using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
-/// Boxes that change how what is in them is drawn, one an entity: fog (turned with its entity), indoors and baked light (unturned
-/// boxes around it). Each is a row of its layer's render scene among those of its kind, kept in step as the looks' are; an inactive
-/// entity's volume leaves the scene until it is active again. One indoor volume at a time is the cutaway, the storey opened to the
-/// camera. Pattern: data-oriented table.
+/// Boxes that change how what is in them is drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/> and
+/// <see cref="ProbeTable"/>, so one volume may be all three. Each is a row of its layer's render scene, kept in step as the looks'
+/// are; an inactive entity's volume leaves the scene until it is active again. Pattern: data-oriented table.
 /// </summary>
-public sealed class VolumeTable
+public abstract class VolumeTable
 {
-    private const byte Fog = 0;
-    private const byte Indoor = 1;
-    private const byte Probes = 2;
-
-    private readonly EntityMap _map = new EntityMap(64);
-    private readonly TransformManager _transforms;
+    private protected readonly TransformManager Transforms;
+    private protected readonly LayerScenes Scenes;
+    private readonly EntityMap _map = new EntityMap(16);
     private readonly EntityManager _entities;
-    private readonly LayerScenes _scenes;
-    private readonly RowOwners[] _owners = new RowOwners[] { new RowOwners(), new RowOwners(), new RowOwners() };
-    private byte[] _kind;
-    private FogVolume[] _fog;
-    private IndoorDescription[] _indoor;
-    private ProbeDescription[] _probes;
+    private readonly RowOwners _owners = new RowOwners();
     private byte[] _layer;
     private int[] _sceneRow;
     private bool[] _inactive;
-    private Entity _cutaway;
 
-    internal VolumeTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
+    private protected VolumeTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
     {
-        _transforms = transforms;
+        Transforms = transforms;
+        Scenes = scenes;
         _entities = entities;
-        _scenes = scenes;
-        int capacity = _map.Capacity;
-        _kind = new byte[capacity];
-        _fog = new FogVolume[capacity];
-        _indoor = new IndoorDescription[capacity];
-        _probes = new ProbeDescription[capacity];
-        _layer = new byte[capacity];
-        _sceneRow = new int[capacity];
-        _inactive = new bool[capacity];
+        _layer = new byte[_map.Capacity];
+        _sceneRow = new int[_map.Capacity];
+        _inactive = new bool[_map.Capacity];
     }
 
     public int Count
@@ -54,37 +38,15 @@ public sealed class VolumeTable
         }
     }
 
-    /// <summary>The indoor volume opened to the camera, or none.</summary>
-    public Entity Cutaway
+    private protected int Capacity
     {
         get
         {
-            return _cutaway;
+            return _map.Capacity;
         }
     }
 
-    public void AddFog(Entity entity, in FogVolume fog)
-    {
-        int row = Begin(entity, Fog);
-        _fog[row] = fog;
-        AddSceneRow(row);
-    }
-
-    public void AddIndoor(Entity entity, in IndoorDescription indoor)
-    {
-        int row = Begin(entity, Indoor);
-        _indoor[row] = indoor;
-        AddSceneRow(row);
-    }
-
-    public void AddProbes(Entity entity, in ProbeDescription probes)
-    {
-        int row = Begin(entity, Probes);
-        _probes[row] = probes;
-        AddSceneRow(row);
-    }
-
-    public bool Remove(Entity entity)
+    public virtual bool Remove(Entity entity)
     {
         int row = _map.GetRow(entity);
         if (row < 0)
@@ -95,19 +57,16 @@ public sealed class VolumeTable
         RemoveSceneRow(row);
         int moved;
         _map.Remove(entity, out row, out moved);
+        MoveRow(moved, row);
         if (row != moved)
         {
-            MoveRow(moved, row);
+            _layer[row] = _layer[moved];
+            _sceneRow[row] = _sceneRow[moved];
+            _inactive[row] = _inactive[moved];
             if (_sceneRow[row] >= 0)
             {
-                _owners[_kind[row]].Set(_layer[row], _sceneRow[row], row);
+                _owners.Set(_layer[row], _sceneRow[row], row);
             }
-        }
-
-        _probes[moved].Baked = null;
-        if (entity == _cutaway)
-        {
-            _cutaway = Entity.None;
         }
 
         return true;
@@ -124,48 +83,6 @@ public sealed class VolumeTable
     public bool Has(Entity entity)
     {
         return _map.Has(entity);
-    }
-
-    public bool IsFog(Entity entity)
-    {
-        return _kind[RowOf(entity)] == Fog;
-    }
-
-    public bool IsIndoor(Entity entity)
-    {
-        return _kind[RowOf(entity)] == Indoor;
-    }
-
-    /// <summary>0 for fog, 1 for indoors, 2 for probes.</summary>
-    internal int GetKind(Entity entity)
-    {
-        return _kind[RowOf(entity)];
-    }
-
-    public FogVolume GetFog(Entity entity)
-    {
-        return _fog[RowOf(entity)];
-    }
-
-    public IndoorDescription GetIndoor(Entity entity)
-    {
-        return _indoor[RowOf(entity)];
-    }
-
-    public ProbeDescription GetProbes(Entity entity)
-    {
-        return _probes[RowOf(entity)];
-    }
-
-    /// <summary>The storey opened to the camera, an entity with an indoor volume; <see cref="Entity.None"/> closes it.</summary>
-    public void SetCutaway(Entity indoor)
-    {
-        if (!indoor.IsNone && _kind[RowOf(indoor)] != Indoor)
-        {
-            throw new ArgumentException("The cutaway is an indoor volume.", nameof(indoor));
-        }
-
-        _cutaway = indoor;
     }
 
     public int GetLayer(Entity entity)
@@ -187,7 +104,7 @@ public sealed class VolumeTable
         AddSceneRow(row);
     }
 
-    /// <summary>Its row among its layer's volumes of its kind, or -1 while its entity is inactive or for an entity without a volume.</summary>
+    /// <summary>Its row among its layer's volumes of its kind, or -1 while its entity is inactive or for an entity without one.</summary>
     public int GetRow(Entity entity)
     {
         int row = _map.GetRow(entity);
@@ -220,73 +137,53 @@ public sealed class VolumeTable
 
     internal int WriteMoved(ReadOnlySpan<Entity> moved)
     {
+        if (_map.Count == 0)
+        {
+            return 0;
+        }
+
         int written = 0;
         for (int i = 0; i < moved.Length; i++)
         {
             Entity entity = moved[i];
             int row = _map.GetRow(entity);
-            if (row < 0 || _sceneRow[row] < 0 || !_transforms.Has(entity))
+            if (row < 0 || _sceneRow[row] < 0 || !Transforms.Has(entity))
             {
                 continue;
             }
 
-            Write(row, entity, SceneOf(row), _sceneRow[row]);
+            Write(row, entity, Scenes.Find(_layer[row])!, _sceneRow[row]);
             written++;
         }
 
         return written;
     }
 
-    /// <summary>Every layer's cutaway: the row of the volume opened to the camera in its layer's scene, -1 in the others.</summary>
-    internal void WriteCutaway()
+    /// <summary>The entity's row in place of the one it had, in the world's layer, its values still to be set and <see cref="AddSceneRow"/> to be called.</summary>
+    private protected int Begin(Entity entity)
     {
-        int cutawayLayer = -1;
-        int cutawayRow = -1;
-        if (!_cutaway.IsNone)
-        {
-            int row = _map.GetRow(_cutaway);
-            cutawayLayer = _layer[row];
-            cutawayRow = _sceneRow[row];
-        }
-
-        for (int layer = 0; layer < RenderLayers.Count; layer++)
-        {
-            RenderScene? scene = _scenes.Find(layer);
-            if (scene is null)
-            {
-                continue;
-            }
-
-            scene.Cutaway = -1;
-            if (layer == cutawayLayer)
-            {
-                scene.Cutaway = cutawayRow;
-            }
-        }
-    }
-
-    private int Begin(Entity entity, byte kind)
-    {
-        if (!_transforms.Has(entity))
+        if (!Transforms.Has(entity))
         {
             throw new ArgumentException("A volume's entity has a transform.", nameof(entity));
         }
 
         Remove(entity);
         int row = _map.Add(entity);
-        if (row == _kind.Length)
+        if (row == _layer.Length)
         {
+            Array.Resize(ref _layer, _map.Capacity);
+            Array.Resize(ref _sceneRow, _map.Capacity);
+            Array.Resize(ref _inactive, _map.Capacity);
             Grow(_map.Capacity);
         }
 
-        _kind[row] = kind;
         _layer[row] = RenderLayers.World;
         _sceneRow[row] = -1;
         _inactive[row] = !_entities.IsActive(entity);
         return row;
     }
 
-    private void AddSceneRow(int row)
+    private protected void AddSceneRow(int row)
     {
         if (_inactive[row])
         {
@@ -295,50 +192,37 @@ public sealed class VolumeTable
 
         Entity entity = _map.GetEntity(row);
         int layer = _layer[row];
-        RenderScene scene = _scenes.Get(layer);
-        int sceneRow;
-        byte kind = _kind[row];
-        if (kind == Fog)
-        {
-            sceneRow = scene.FogVolumes.Add(Vector3.Zero, Quaternion.Identity, in _fog[row]);
-        }
-        else if (kind == Indoor)
-        {
-            IndoorDescription indoor = _indoor[row];
-            sceneRow = scene.Indoors.Add(Vector3.Zero, Vector3.Zero, indoor.Ambient, indoor.OutsideMuted);
-        }
-        else
-        {
-            ProbeDescription probes = _probes[row];
-            sceneRow = scene.ProbeVolumes.Add((int)entity.Value, Vector3.Zero, probes.Size, probes.CountX, probes.CountY, probes.CountZ);
-            scene.ProbeVolumes.Baked[sceneRow] = probes.Baked;
-        }
-
+        RenderScene scene = Scenes.Get(layer);
+        int sceneRow = AddTo(scene, entity, row);
         _sceneRow[row] = sceneRow;
-        _owners[kind].Set(layer, sceneRow, row);
+        _owners.Set(layer, sceneRow, row);
         Write(row, entity, scene, sceneRow);
     }
 
-    private void Write(int row, Entity entity, RenderScene scene, int sceneRow)
+    private protected int RowOf(Entity entity)
     {
-        Vector3 position = _transforms.GetWorldPosition(entity);
-        byte kind = _kind[row];
-        if (kind == Fog)
+        int row = _map.GetRow(entity);
+        if (row < 0)
         {
-            scene.FogVolumes.Position[sceneRow] = position;
-            scene.FogVolumes.Rotation[sceneRow] = _transforms.GetWorldRotation(entity);
+            throw new ArgumentException("The entity marks no such volume.", nameof(entity));
         }
-        else if (kind == Indoor)
-        {
-            Vector3 half = _indoor[row].Size / 2;
-            scene.Indoors.Min[sceneRow] = position - half;
-            scene.Indoors.Max[sceneRow] = position + half;
-        }
-        else
-        {
-            scene.ProbeVolumes.Center[sceneRow] = position;
-        }
+
+        return row;
     }
+
+    /// <summary>Adds the row's values to the render scene and answers their row there; where it stands is written after.</summary>
+    private protected abstract int AddTo(RenderScene scene, Entity entity, int row);
+
+    /// <summary>Writes where the entity stands.</summary>
+    private protected abstract void Write(int row, Entity entity, RenderScene scene, int sceneRow);
+
+    /// <summary>Takes a row out of the render scene, the last of its kind moved into its place, and answers which that was.</summary>
+    private protected abstract int RemoveFrom(RenderScene scene, int sceneRow);
+
+    /// <summary>Moves a row's values to the place of one removed (which may be itself) and lets go of what it held.</summary>
+    private protected abstract void MoveRow(int from, int to);
+
+    private protected abstract void Grow(int capacity);
 
     private void RemoveSceneRow(int row)
     {
@@ -349,89 +233,14 @@ public sealed class VolumeTable
         }
 
         int layer = _layer[row];
-        RenderScene scene = _scenes.Find(layer)!;
-        byte kind = _kind[row];
-        int last;
-        if (kind == Fog)
-        {
-            FogVolumes fog = scene.FogVolumes;
-            last = fog.Count - 1;
-            fog.Position[sceneRow] = fog.Position[last];
-            fog.Rotation[sceneRow] = fog.Rotation[last];
-            fog.Volume[sceneRow] = fog.Volume[last];
-            fog.Count = last;
-        }
-        else if (kind == Indoor)
-        {
-            IndoorVolumes indoors = scene.Indoors;
-            last = indoors.Count - 1;
-            indoors.Min[sceneRow] = indoors.Min[last];
-            indoors.Max[sceneRow] = indoors.Max[last];
-            indoors.Ambient[sceneRow] = indoors.Ambient[last];
-            indoors.OutsideMuted[sceneRow] = indoors.OutsideMuted[last];
-            indoors.Count = last;
-        }
-        else
-        {
-            ProbeVolumes probes = scene.ProbeVolumes;
-            last = probes.Count - 1;
-            probes.Id[sceneRow] = probes.Id[last];
-            probes.Center[sceneRow] = probes.Center[last];
-            probes.Size[sceneRow] = probes.Size[last];
-            probes.CountX[sceneRow] = probes.CountX[last];
-            probes.CountY[sceneRow] = probes.CountY[last];
-            probes.CountZ[sceneRow] = probes.CountZ[last];
-            probes.Baked[sceneRow] = probes.Baked[last];
-            probes.Baked[last] = null;
-            probes.Count = last;
-        }
-
+        int last = RemoveFrom(Scenes.Find(layer)!, sceneRow);
         if (sceneRow != last)
         {
-            RowOwners owners = _owners[kind];
-            int owner = owners.Get(layer, last);
-            owners.Set(layer, sceneRow, owner);
+            int owner = _owners.Get(layer, last);
+            _owners.Set(layer, sceneRow, owner);
             _sceneRow[owner] = sceneRow;
         }
 
         _sceneRow[row] = -1;
-    }
-
-    private void MoveRow(int from, int to)
-    {
-        _kind[to] = _kind[from];
-        _fog[to] = _fog[from];
-        _indoor[to] = _indoor[from];
-        _probes[to] = _probes[from];
-        _layer[to] = _layer[from];
-        _sceneRow[to] = _sceneRow[from];
-        _inactive[to] = _inactive[from];
-    }
-
-    private RenderScene SceneOf(int row)
-    {
-        return _scenes.Find(_layer[row])!;
-    }
-
-    private int RowOf(Entity entity)
-    {
-        int row = _map.GetRow(entity);
-        if (row < 0)
-        {
-            throw new ArgumentException("The entity marks no volume.", nameof(entity));
-        }
-
-        return row;
-    }
-
-    private void Grow(int capacity)
-    {
-        Array.Resize(ref _kind, capacity);
-        Array.Resize(ref _fog, capacity);
-        Array.Resize(ref _indoor, capacity);
-        Array.Resize(ref _probes, capacity);
-        Array.Resize(ref _layer, capacity);
-        Array.Resize(ref _sceneRow, capacity);
-        Array.Resize(ref _inactive, capacity);
     }
 }

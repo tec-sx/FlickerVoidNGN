@@ -201,7 +201,7 @@ public sealed class MeshLookTable
         return materials[part];
     }
 
-    /// <summary>The part's material, written where the row keeps it when the part has a place there.</summary>
+    /// <summary>The part's material; one for a part the mesh does not have is kept for a mesh that does.</summary>
     public void SetMaterial(Entity entity, int part, Material material)
     {
         if (part < 0)
@@ -226,7 +226,11 @@ public sealed class MeshLookTable
             return;
         }
 
-        PlaceMaterials(row, rows, sceneRow);
+        if (part < PartsOf(row))
+        {
+            _waste[_layer[row]] += rows.MaterialCount[sceneRow];
+            PlaceMaterials(row, rows, sceneRow);
+        }
     }
 
     public MeshFlags GetFlags(Entity entity)

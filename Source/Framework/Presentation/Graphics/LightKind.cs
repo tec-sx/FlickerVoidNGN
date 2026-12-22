@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Scene;
@@ -26,7 +25,6 @@ internal sealed class LightKind : ComponentKind
     private readonly RenderManager _graphics;
     private readonly ResourceManager _resources;
     private readonly bool _spot;
-    private readonly Dictionary<TextureHandle, string> _cookies = new Dictionary<TextureHandle, string>();
 
     public LightKind(RenderManager graphics, ResourceManager resources, bool spot)
         : base(NameOf(spot), OrderOf(spot))
@@ -42,6 +40,11 @@ internal sealed class LightKind : ComponentKind
         {
             SetRange("innerAngle", 0, 88);
             SetRange("outerAngle", 1, 89);
+            Exclude(PointKey);
+        }
+        else
+        {
+            Exclude(SpotKey);
         }
     }
 
@@ -69,8 +72,10 @@ internal sealed class LightKind : ComponentKind
             Entity entity = entities[i];
             if (_spot)
             {
-                SpotLight light = ReadSpot(fields, context, i);
+                string cookie;
+                SpotLight light = ReadSpot(fields, context, i, out cookie);
                 lights.AddSpot(entity, in light);
+                lights.SetCookiePath(entity, cookie);
             }
             else
             {
@@ -102,8 +107,8 @@ internal sealed class LightKind : ComponentKind
             writer.WriteNumber("outerAngle", light.OuterConeAngle);
             writer.WriteNumber("sourceRadius", light.SourceRadius);
             WriteShadows(writer, light.CastsShadows);
-            string? cookie;
-            if (!light.Cookie.IsNone && _cookies.TryGetValue(light.Cookie, out cookie))
+            string cookie = lights.GetCookiePath(entity);
+            if (cookie.Length > 0)
             {
                 writer.WriteString("cookie", cookie);
             }
@@ -234,7 +239,7 @@ internal sealed class LightKind : ComponentKind
         return light;
     }
 
-    private SpotLight ReadSpot(FieldReader fields, SceneContext context, int index)
+    private SpotLight ReadSpot(FieldReader fields, SceneContext context, int index, out string cookie)
     {
         SpotLight light = SpotLight.Default();
         light.Color = fields.Vector("color"u8, light.Color);
@@ -250,7 +255,7 @@ internal sealed class LightKind : ComponentKind
 
         light.SourceRadius = fields.Number("sourceRadius"u8, light.SourceRadius);
         light.CastsShadows = fields.Switch("castsShadows"u8, light.CastsShadows);
-        string cookie = fields.Text("cookie"u8, "");
+        cookie = fields.Text("cookie"u8, "");
         if (cookie.Length > 0)
         {
             Texture? texture;
@@ -258,11 +263,11 @@ internal sealed class LightKind : ComponentKind
             if (_resources.TryLoad<Texture>(cookie, out texture, out problem))
             {
                 light.Cookie = texture!.Handle;
-                _cookies[texture.Handle] = cookie;
             }
             else
             {
                 context.Problem(index, "its spot light's cookie " + cookie + " can't be read: " + problem);
+                cookie = "";
             }
         }
 

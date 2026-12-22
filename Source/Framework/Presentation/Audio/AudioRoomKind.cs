@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
@@ -16,10 +17,12 @@ internal sealed class AudioRoomKind : ComponentKind
     public const string Key = "audioRoom";
 
     private readonly RoomTable _rooms;
+    private readonly TriggerTable _triggers;
     private readonly TagRegistry _tags;
+    private readonly Tag _roomKind;
     private readonly Tag _indoors;
 
-    public AudioRoomKind(RoomTable rooms, TagRegistry tags, Tag indoors)
+    public AudioRoomKind(RoomTable rooms, TriggerTable triggers, TagRegistry tags, Tag roomKind, Tag indoors)
         : base(Key, 51)
     {
         BelongsToWorld = true;
@@ -27,7 +30,9 @@ internal sealed class AudioRoomKind : ComponentKind
         SetRange("size", 0, 1);
         SetRange("damping", 0, 1);
         _rooms = rooms;
+        _triggers = triggers;
         _tags = tags;
+        _roomKind = roomKind;
         _indoors = indoors;
     }
 
@@ -44,6 +49,12 @@ internal sealed class AudioRoomKind : ComponentKind
             if (mix.IsNone)
             {
                 mix = _indoors;
+            }
+
+            // Triggers are read before rooms.
+            if (!_triggers.Has(entities[i]) || !_tags.IsA(_triggers.GetKind(entities[i]), _roomKind))
+            {
+                context.Problem(i, "its audioRoom has no trigger of a kind under Room, so it is never heard.");
             }
 
             AudioRoom room = new AudioRoom(wet, size, damping, mix);

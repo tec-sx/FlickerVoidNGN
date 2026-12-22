@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
@@ -46,6 +47,7 @@ public sealed class InteractionKitTestsBuilder : IDisposable
     private Vector3 _bellPlace = new Vector3(0, 0, 1);
     private string _more = string.Empty;
     private readonly List<InteractionEvent> _seen = new List<InteractionEvent>();
+    private bool _sound;
     private Game? _game;
 
     public InteractionKitTestsBuilder()
@@ -76,6 +78,13 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         {
             return Kit.Interactions;
         }
+    }
+
+    /// <summary>A game that is heard, through no device.</summary>
+    public InteractionKitTestsBuilder WithSound()
+    {
+        _sound = true;
+        return this;
     }
 
     public InteractionKitTestsBuilder WithData(string path, string json)
@@ -130,7 +139,12 @@ public sealed class InteractionKitTestsBuilder : IDisposable
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.Presentation = false;
+        options.Presentation = _sound;
+        if (_sound)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         options.Interface = false;
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";

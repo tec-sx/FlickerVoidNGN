@@ -153,4 +153,47 @@ public sealed class InstanceBatchTableTests : IDisposable
         batches.IsVisible(moved).Should().BeTrue();
         batches.GetRow(moved).Should().Be(0);
     }
+
+    [Fact]
+    public void AHandleKeptPastItsBatchNamesNothingHoweverOftenBatchesAreMade()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle old = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        batches.Remove(old);
+
+        for (int i = 0; i < 1000; i++)
+        {
+            BatchHandle made = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+            batches.IsValid(old).Should().BeFalse();
+            batches.Remove(made);
+        }
+
+        batches.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void FreeSlotsAreUsedAgainInTheOrderTheyWereGivenBack()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle[] made = new BatchHandle[40];
+        for (int i = 0; i < made.Length; i++)
+        {
+            made[i] = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        }
+
+        batches.Remove(made[7]);
+        batches.Remove(made[3]);
+        batches.Remove(made[30]);
+
+        batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World).Slot.Should().Be(made[7].Slot);
+        batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World).Slot.Should().Be(made[3].Slot);
+        batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World).Slot.Should().Be(made[30].Slot);
+        batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World).Slot.Should().Be(41);
+    }
 }

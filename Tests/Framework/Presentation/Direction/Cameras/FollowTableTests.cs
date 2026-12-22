@@ -112,4 +112,15 @@ public sealed class FollowTableTests : IDisposable
 
         _builder.Game.Transforms.GetWorldPosition(camera).Should().Be(new Vector3(0, 9, 9), "the scene's place is what is edited");
     }
+
+    [Fact]
+    public void AnOffsetThatIsNoNumberChangesNothing()
+    {
+        _builder.WithScene(Yard).Build();
+        Entity camera = _builder.Find("00000000000000c1");
+
+        _builder.Direction.Follows.SetOffset(camera, new Vector3(0, float.NaN, 0));
+
+        _builder.Write(camera, "follow").Should().Contain("\"offset\":[0,5,10]");
+    }
 }

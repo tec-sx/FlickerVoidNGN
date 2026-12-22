@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
@@ -406,17 +408,19 @@ public sealed class Game : IDisposable
         // After the frame's end, so what a load, a travel or a destroy changed is presented, heard and drawn in the frame it happened.
         RunSystems(FramePhaseType.Settled, in time);
         RemoveDestroyed();
-        if (Audio is not null)
-        {
-            PlayTimelineSounds(Audio);
-            Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
-            Mark("Audio");
-        }
-
         if (Direction is not null)
         {
             Direction.Present(unscaled);
             Mark("Mood");
+        }
+
+        // After the picture, which the ears turn with, so a cut is heard in the frame it is seen.
+        if (Audio is not null)
+        {
+            TurnEars(Audio);
+            PlayTimelineSounds(Audio);
+            Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
+            Mark("Audio");
         }
 
         if (UI is not null)
@@ -617,6 +621,31 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>Plays the sounds the timelines asked for this frame: Audio does not know Animation, so the game passes them on.</summary>
+    private void TurnEars(AudioManager audio)
+    {
+        CameraSetup picture = default;
+        if (Graphics is not null)
+        {
+            picture = Graphics.MainView.Camera;
+        }
+        else if (Direction is not null)
+        {
+            picture = Direction.Picture;
+        }
+
+        // With no camera shown and nothing drawn the ears stay turned as they were.
+        Vector3 position = audio.ListenerPosition;
+        Quaternion turn = audio.ListenerRotation;
+        if (picture.IsWhole)
+        {
+            position = picture.Position;
+            Quaternion view = Quaternion.CreateFromRotationMatrix(picture.View);
+            turn = Quaternion.Conjugate(view);
+        }
+
+        audio.SetPicture(position, turn);
+    }
+
     private void PlayTimelineSounds(AudioManager audio)
     {
         ReadOnlySpan<AnimationSound> sounds = Animation.Timelines.Sounds;

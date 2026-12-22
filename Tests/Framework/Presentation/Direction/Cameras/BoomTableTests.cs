@@ -137,4 +137,20 @@ public sealed class BoomTableTests : IDisposable
         booms.GetPitch(camera).Should().Be(10);
         booms.GetLength(camera).Should().Be(6);
     }
+
+    [Fact]
+    public void ATurnOrALengthThatIsNoNumberChangesNothing()
+    {
+        _builder.WithScene(Yard).Build();
+        Entity camera = _builder.Find("00000000000000c1");
+        BoomTable booms = _builder.Direction.Booms;
+
+        booms.SetTurn(camera, float.NaN, 10);
+        booms.SetTurn(camera, 10, float.NaN);
+        booms.SetLength(camera, float.PositiveInfinity);
+
+        booms.GetYaw(camera).Should().Be(0);
+        booms.GetPitch(camera).Should().Be(30);
+        booms.GetLength(camera).Should().Be(4);
+    }
 }

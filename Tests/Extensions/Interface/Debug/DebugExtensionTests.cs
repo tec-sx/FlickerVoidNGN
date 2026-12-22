@@ -67,6 +67,8 @@ public sealed class DebugExtensionTests : IDisposable
     public void WithGraphicsDrawsTheShownPageOverTheMainView()
     {
         _builder.WithGraphics().Shown().Build();
+        _builder.Page.Windows[2].Title.Should().Be("Sound");
+        _builder.Page.Windows[2].IsOpen = true;
 
         _builder.Run(3);
 

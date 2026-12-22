@@ -759,14 +759,9 @@ public sealed class BuildingTable
             return;
         }
 
-        if (graphics.Volumes.Has(part))
-        {
-            graphics.Volumes.Remove(part);
-        }
-
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
-        graphics.Volumes.AddIndoor(part, in indoor);
+        graphics.Indoors.Add(part, in indoor);
     }
 
     private Entity MakePart(Entity building, Building record, EntityId id, string name, in Transform place)

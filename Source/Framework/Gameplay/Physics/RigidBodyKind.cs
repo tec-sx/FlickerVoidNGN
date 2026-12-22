@@ -27,6 +27,7 @@ internal sealed class RigidBodyKind : ComponentKind
     public RigidBodyKind(PhysicsManager physics, PhysicsScenes scenes)
         : base(Key, 10)
     {
+        Exclude("solid");
         BelongsToWorld = true;
         SetChoices("kind", KindNames);
         SetChoices("layer", LayerNames);

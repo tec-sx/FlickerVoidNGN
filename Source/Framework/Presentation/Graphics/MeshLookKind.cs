@@ -31,6 +31,7 @@ internal sealed class MeshLookKind : ComponentKind
     public MeshLookKind(RenderManager graphics, GraphicsScenes scenes, AnimatorTable animators)
         : base(Key, 40)
     {
+        Exclude("solid");
         _graphics = graphics;
         _scenes = scenes;
         _animators = animators;

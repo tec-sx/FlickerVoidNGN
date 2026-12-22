@@ -400,7 +400,7 @@ public sealed class SceneManager
         return true;
     }
 
-    // The kind's rows; one that is no object is told and left out, and so are those not read yet when reading throws: the entities
+    // The kind's rows; one that is no object or can't share its entity with a row already read is told and left out, and so are those not read yet when reading throws: the entities
     // are made and a travel has no scene to go back to, so the scene goes on.
     private void ReadRows(ComponentKind kind, BuildKind rows, EntityNames names, bool apart)
     {
@@ -411,13 +411,22 @@ public sealed class SceneManager
             int row = 0;
             while (row < count && !kind.ReadsAnyValue)
             {
-                if (rows.Data[row].ValueKind == JsonValueKind.Object)
+                if (rows.Data[row].ValueKind != JsonValueKind.Object)
                 {
-                    row++;
-                    continue;
+                    _context.Problem(row, "its " + kind.Name + " is not an object.");
+                }
+                else
+                {
+                    string? other = FindExcluded(kind, _build.Entities[rows.Places[row]]);
+                    if (other is null)
+                    {
+                        row++;
+                        continue;
+                    }
+
+                    _context.Problem(row, "its " + kind.Name + " can't share an entity with its " + other + ", so it is left out.");
                 }
 
-                _context.Problem(row, "its " + kind.Name + " is not an object.");
                 count--;
                 rows.Swap(row, count);
             }
@@ -434,6 +443,21 @@ public sealed class SceneManager
         {
             _context.End();
         }
+    }
+
+    private string? FindExcluded(ComponentKind kind, Entity entity)
+    {
+        IReadOnlyList<string> excluded = kind.Excluded;
+        for (int i = 0; i < excluded.Count; i++)
+        {
+            ComponentKind? other = _kinds.Find(excluded[i]);
+            if (other is not null && other.Has(entity))
+            {
+                return other.Name;
+            }
+        }
+
+        return null;
     }
 
     private Scene? FindScene(Entity entity)

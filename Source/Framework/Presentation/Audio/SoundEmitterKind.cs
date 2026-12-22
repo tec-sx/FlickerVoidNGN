@@ -9,7 +9,7 @@ namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
 /// Emitters in scene files: <c>"soundEmitter": { "sound": "Sounds/Hum.slsound", "playing": true, "volume": 1 }</c>, the last two
-/// left out for their defaults. Saves keep whether an emitter plays and how loud, once either changed since it was read.
+/// left out for their defaults. Saves keep whether an emitter plays, whether it played out and how loud, once any changed since it was read.
 /// </summary>
 internal sealed class SoundEmitterKind : ComponentKind
 {
@@ -63,7 +63,7 @@ internal sealed class SoundEmitterKind : ComponentKind
     {
         writer.WriteStartObject();
         writer.WriteString("sound", _emitters.GetSound(entity));
-        if (!_emitters.IsPlaying(entity))
+        if (!_emitters.PlaysFromStart(entity))
         {
             writer.WriteBoolean("playing", false);
         }
@@ -103,7 +103,8 @@ internal sealed class SoundEmitterKind : ComponentKind
             }
 
             writer.Write(names.GetId(entity));
-            writer.Write(_emitters.IsPlaying(entity));
+            writer.Write(_emitters.PlaysFromStart(entity));
+            writer.Write(_emitters.HasEnded(entity));
             writer.Write(_emitters.GetVolume(entity));
         }
     }
@@ -114,6 +115,7 @@ internal sealed class SoundEmitterKind : ComponentKind
         {
             EntityId id = reader.ReadId();
             bool playing = reader.ReadBool();
+            bool ended = reader.ReadBool();
             float volume = reader.ReadNumber();
             Entity entity = names.Find(id);
             if (entity.IsNone || !_emitters.Has(entity))
@@ -121,7 +123,7 @@ internal sealed class SoundEmitterKind : ComponentKind
                 continue;
             }
 
-            _emitters.Restore(entity, playing, volume);
+            _emitters.Restore(entity, playing, ended, volume);
         }
     }
 }

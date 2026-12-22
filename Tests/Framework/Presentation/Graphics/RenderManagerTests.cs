@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
@@ -187,6 +188,25 @@ public sealed class RenderManagerTests : IDisposable
         _builder.Run(1);
     }
 
+    [Fact]
+    public void AFrameWhosePassThrewIsEndedAndTheNextOneDraws()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+        CountingPass pass = new CountingPass();
+        game.Graphics!.AddOverlay(pass);
+        game.Graphics.MainView.Renderer.Profiling = true;
+        _builder.Run(2);
+        pass.Throws = true;
+
+        Action failed = () => _builder.Run(1);
+        failed.Should().Throw<NotSupportedException>();
+        pass.Throws = false;
+        _builder.Run(3);
+
+        pass.Executed.Should().Be(5);
+    }
+
     private void AddFloor(Game game)
     {
         Entity floor = _builder.AddEntity(Vector3.Zero);
@@ -201,6 +221,7 @@ public sealed class RenderManagerTests : IDisposable
     private sealed class CountingPass : IRenderPass
     {
         public int Executed;
+        public bool Throws;
 
         public string Name
         {
@@ -216,6 +237,16 @@ public sealed class RenderManagerTests : IDisposable
 
         public void Execute(RenderContext context)
         {
+            if (Throws)
+            {
+                // In the middle of its drawing, with its timer open.
+                ColorTarget[] colors = new ColorTarget[] { new ColorTarget(context.ColorTarget, LoadAction.Load, Vector4.Zero) };
+                context.Commands.Barrier(context.ColorTarget, ResourceState.RenderTarget);
+                context.Commands.BeginTimer("Half");
+                context.Commands.BeginRendering(colors);
+                throw new NotSupportedException("The pass fails.");
+            }
+
             Executed++;
         }
 

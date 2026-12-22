@@ -183,4 +183,46 @@ public sealed class CameraTableTests : IDisposable
         cameras.GetZoom(_builder.Find("00000000000000c1")).Should().Be(1.5f);
         cameras.GetZoom(_builder.Find("00000000000000c2")).Should().Be(1);
     }
+
+    [Theory]
+    [InlineData(float.NaN, 2)]
+    [InlineData(float.PositiveInfinity, 2)]
+    [InlineData(0, CameraTable.LeastZoom)]
+    [InlineData(1e30f, CameraTable.MostZoom)]
+    public void AZoomIsHeldInItsRangeAndOneThatIsNoNumberChangesNothing(float zoom, float expected)
+    {
+        _builder.Build();
+        CameraTable cameras = _builder.Direction.Cameras;
+        Entity camera = _builder.AddEntity(Vector3.Zero);
+        CameraDescription description = CameraDescription.CreateDefault();
+        cameras.Add(camera, in description);
+        cameras.SetZoom(camera, 2);
+
+        cameras.SetZoom(camera, zoom);
+        _builder.Run();
+
+        cameras.GetZoom(camera).Should().Be(expected);
+        cameras.GetSetup(camera).IsWhole.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AShakeMovesInEveryFrameAfterADay()
+    {
+        _builder.Build();
+        CameraTable cameras = _builder.Direction.Cameras;
+        Entity camera = _builder.AddEntity(Vector3.Zero);
+        CameraDescription description = CameraDescription.CreateDefault();
+        description.ShakeConstant = 0.5f;
+        cameras.Add(camera, in description);
+        cameras.Update(86400);
+        Vector3 last = cameras.GetShownPosition(camera);
+
+        for (int i = 0; i < 100; i++)
+        {
+            cameras.Update(1f / 120);
+            Vector3 now = cameras.GetShownPosition(camera);
+            now.Should().NotBe(last);
+            last = now;
+        }
+    }
 }
