@@ -121,32 +121,31 @@ public sealed class InteractionKit : GameModule
             _names = names;
         }
 
-        public LockedCondition ReadLocked(JsonElement data)
+        public LockedCondition ReadLocked(FieldReader fields)
         {
-            return LockedCondition.Read(_locks, _names, data);
+            return LockedCondition.Read(_locks, _names, fields);
         }
 
-        public ToggledCondition ReadToggled(JsonElement data)
+        public ToggledCondition ReadToggled(FieldReader fields)
         {
-            return ToggledCondition.Read(_toggles, _names, data);
+            return ToggledCondition.Read(_toggles, _names, fields);
         }
 
-        public SetLockedEffect ReadLock(JsonElement data)
+        public SetLockedEffect ReadLock(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
+            RuleThing thing = RuleThing.Read(fields);
             return new SetLockedEffect(_locks, _names, thing, true);
         }
 
-        public SetLockedEffect ReadUnlock(JsonElement data)
+        public SetLockedEffect ReadUnlock(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
+            RuleThing thing = RuleThing.Read(fields);
             return new SetLockedEffect(_locks, _names, thing, false);
         }
 
-        public ToggleEffect ReadToggle(JsonElement data)
+        public ToggleEffect ReadToggle(FieldReader fields)
         {
-            RuleThing thing = RuleThing.Read(data);
-            FieldReader fields = FieldReader.ForRule(data);
+            RuleThing thing = RuleThing.Read(fields);
             JsonElement value;
             bool flips = !fields.TryGet("to"u8, out value);
             bool to = fields.Switch("to"u8, false);

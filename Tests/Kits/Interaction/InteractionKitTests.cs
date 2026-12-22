@@ -346,6 +346,28 @@ public sealed class InteractionKitTests : IDisposable
     }
 
     [Fact]
+    public void AnAutomaticOfferDoneBeforeASaveIsNotDoneAgainByLoadingItInReach()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "automatic", "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run(1);
+        _builder.Save();
+
+        _builder.Load();
+        _builder.Run(1);
+        int stayed = _builder.Fact("Bell.Rung");
+        _builder.Move(InteractionKitTestsBuilder.Ada, new Vector3(0, 0, -5));
+        _builder.Run(1);
+        _builder.Move(InteractionKitTestsBuilder.Ada, Vector3.Zero);
+        _builder.Run(1);
+
+        stayed.Should().Be(1);
+        _builder.Fact("Bell.Rung").Should().Be(2);
+    }
+
+    [Fact]
     public void AThingWhoseInteractorIsGoneHalfWayIsFreeAgainAndTheEndIsTold()
     {
         _builder.WithBellData("""

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Kits.Interaction.Interactors;
@@ -60,6 +61,14 @@ public sealed class InteractorKind : ComponentKind
         row.Definition = definition;
         row.Mode = mode;
         row.Offer = -1;
+    }
+
+    public override bool IsSaved
+    {
+        get
+        {
+            return true;
+        }
     }
 
     public override void Activate(ReadOnlySpan<Entity> entities)
@@ -151,6 +160,40 @@ public sealed class InteractorKind : ComponentKind
         for (int i = 0; i < destroyed.Length; i++)
         {
             Table.Remove(destroyed[i]);
+        }
+    }
+
+    /// <summary>What an interactor did in reach, so a load does not have it done by itself again.</summary>
+    public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            int at;
+            if (!Table.TryGetRow(entities[i], out at) || Table.Rows[at].Done.IsNone)
+            {
+                continue;
+            }
+
+            writer.Write(names.GetId(entities[i]));
+            writer.Write(names.GetId(Table.Rows[at].Done));
+            writer.Write(Table.Rows[at].DoneOffers);
+        }
+    }
+
+    public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
+    {
+        while (!reader.IsAtEnd)
+        {
+            EntityId id = reader.ReadId();
+            EntityId done = reader.ReadId();
+            int offers = reader.ReadInt();
+            Entity entity = names.Find(id);
+            int at;
+            if (Table.TryGetRow(entity, out at))
+            {
+                Table.Rows[at].Done = names.Find(done);
+                Table.Rows[at].DoneOffers = offers;
+            }
         }
     }
 }

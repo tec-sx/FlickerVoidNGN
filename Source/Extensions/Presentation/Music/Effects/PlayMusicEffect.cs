@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework.Reading;
@@ -39,10 +38,9 @@ public sealed class PlayMusicEffect : Effect
         }
     }
 
-    internal static PlayMusicEffect Read(MusicPlayer? player, MusicLibrary? library, JsonElement data)
+    internal static PlayMusicEffect Read(MusicPlayer? player, MusicLibrary? library, FieldReader fields)
     {
         PlayMusicEffect effect = new PlayMusicEffect(player, library);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Music = fields.Text("music"u8, "");
         if (effect.Music.Length == 0)
         {

@@ -7,6 +7,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
@@ -183,28 +184,27 @@ public sealed class DefinitionLibrary
         return Read(json, null);
     }
 
-    /// <summary>One definition of the kind named, or of its <c>"type"</c> when none is; null when that kind was not declared.</summary>
+    /// <summary>One definition of the kind named, or of its <c>"type"</c> when none is; null when that kind was not declared; with neither it throws.</summary>
     public Definition? Read(string json, string? kindName)
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        string? name = kindName;
-        if (name is null)
+        FieldReader fields = FieldReader.ForFile(root, _file, _problems);
+        string? name = fields.Text("type"u8, string.Empty);
+        if (kindName is not null)
         {
-            JsonElement type;
-            if (!root.TryGetProperty("type", out type))
-            {
-                return null;
-            }
-
-            name = type.GetString();
+            name = kindName;
+        }
+        else if (name.Length == 0)
+        {
+            throw new JsonException("it names no kind in \"type\".");
         }
 
         Kind? kind;
-        if (name == null || !_byName.TryGetValue(name, out kind))
+        if (!_byName.TryGetValue(name, out kind))
         {
             string unknown = "The definition kind '" + name + "' was not declared by any module, so its files are left out.";
-            if (name is not null && !_problems.Contains(unknown))
+            if (!_problems.Contains(unknown))
             {
                 _problems.Add(unknown);
             }
@@ -212,7 +212,7 @@ public sealed class DefinitionLibrary
             return null;
         }
 
-        Definition definition = kind.Read(root);
+        Definition definition = kind.Read(fields);
         if (definition.Id.IsNone)
         {
             throw new JsonException("A definition of kind '" + name + "' has no id.");
@@ -226,6 +226,7 @@ public sealed class DefinitionLibrary
 
         kind.Add(definition);
         _loaded.Add(definition);
+        fields.TellUnread();
         return definition;
     }
 
@@ -478,7 +479,7 @@ public sealed class DefinitionLibrary
 
         public abstract JsonTypeInfo Json { get; }
 
-        public abstract Definition Read(JsonElement data);
+        public abstract Definition Read(FieldReader fields);
 
         public abstract void Add(Definition definition);
 
@@ -514,15 +515,9 @@ public sealed class DefinitionLibrary
             }
         }
 
-        public override Definition Read(JsonElement data)
+        public override Definition Read(FieldReader fields)
         {
-            T? definition = data.Deserialize(_json);
-            if (definition == null)
-            {
-                throw new JsonException("A definition was written as null.");
-            }
-
-            return definition;
+            return fields.Read(_json);
         }
 
         public override void Add(Definition definition)

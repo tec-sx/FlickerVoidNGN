@@ -333,9 +333,14 @@ public sealed class ComponentKindTests : IDisposable
         FindOddNumbers(where, saved.RootElement, cases, example.Kind, named, faults);
     }
 
-    // One number scales every way alike, and a fact takes any value.
+    // One number scales every way alike, a fact takes any value, and a scope, a parameter and a place have any name.
     private static bool IsTakenToo(string kind, SweepCase item)
     {
+        if (item.Value == Sweep.Misspelled && Regex.IsMatch(item.Path, "^(plays|parameters|places)\\.[A-Za-z]+$"))
+        {
+            return true;
+        }
+
         if (kind == "toggle" && item.Path.EndsWith("Effects.0.value", StringComparison.Ordinal))
         {
             return true;

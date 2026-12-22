@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Flow;
@@ -90,22 +90,22 @@ public sealed class FlowManagerTestsBuilder : IDisposable
         Resources.Dispose();
     }
 
-    private FlowNode ReadStop(JsonElement data)
+    private FlowNode ReadStop(FieldReader fields)
     {
         return new StopNode(Calls, _flow!);
     }
 
-    private FlowNode ReadWatch(JsonElement data)
+    private FlowNode ReadWatch(FieldReader fields)
     {
         return new WatchNode(Calls);
     }
 
-    private FlowNode ReadChoice(JsonElement data)
+    private FlowNode ReadChoice(FieldReader fields)
     {
         return new ChoiceNode(Calls);
     }
 
-    private FlowNode ReadPush(JsonElement data)
+    private FlowNode ReadPush(FieldReader fields)
     {
         return new PushNode(Calls);
     }

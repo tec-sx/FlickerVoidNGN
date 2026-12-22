@@ -13,6 +13,7 @@ namespace Straylight.Framework.Presentation.Direction;
 internal static class DirectionReading
 {
     private static readonly JsonDocumentOptions Options = CreateOptions();
+    private static readonly string[] EaseNames = new string[] { "smooth", "linear", "constant", "free" };
 
     /// <summary>Parses a whole file, comments and trailing commas allowed; a file that is not JSON throws <see cref="InvalidDataException"/>.</summary>
     public static JsonDocument Parse(Stream file, string path)
@@ -31,7 +32,7 @@ internal static class DirectionReading
     /// The curves of <c>{ "keys": [ { "time": 0, "value": 1, "ease": "smooth" } ] }</c>, one for each number a key's value holds
     /// (<paramref name="curves"/> long: a colour's three); a key whose value is not that many numbers is told and left out.
     /// </summary>
-    public static void ReadCurves(JsonElement data, float period, Curve[] curves, float lowest, float highest, string where, List<string> problems)
+    public static void ReadCurves(FieldReader fields, float period, Curve[] curves, float lowest, float highest)
     {
         int width = curves.Length;
         List<CurveKey>[] keys = new List<CurveKey>[width];
@@ -40,7 +41,6 @@ internal static class DirectionReading
             keys[i] = new List<CurveKey>();
         }
 
-        FieldReader fields = FieldReader.ForFile(data, where, problems);
         JsonElement list;
         if (fields.TryGetList("keys"u8, out list))
         {
@@ -48,20 +48,15 @@ internal static class DirectionReading
             Span<float> values = numbers.Slice(0, width);
             foreach (JsonElement item in list.EnumerateArray())
             {
-                FieldReader keyFields = fields.Over(item, where + "'s key");
+                FieldReader keyFields = fields.Over(item, fields.Where + "'s key");
                 float time = keyFields.Number("time"u8, float.NaN);
                 if (float.IsNaN(time) || !ReadKeyValue(keyFields, values, lowest, highest))
                 {
-                    problems.Add(where + ": a key has no time or no value of " + width + " numbers, so it is left out.");
+                    keyFields.TellWhole("has no time or no value of " + width + " numbers, so it is left out.");
                     continue;
                 }
 
-                CurveKeyType type;
-                if (!TryReadKeyType(keyFields, out type))
-                {
-                    problems.Add(where + ": a key's ease is none of smooth, linear, constant and free, so it is smooth.");
-                }
-
+                CurveKeyType type = (CurveKeyType)keyFields.Word("ease"u8, EaseNames, (int)CurveKeyType.Smooth);
                 float into = keyFields.Number("in"u8, 0);
                 float outOf = keyFields.Number("out"u8, 0);
                 for (int i = 0; i < width; i++)
@@ -113,36 +108,6 @@ internal static class DirectionReading
         }
 
         return FieldReader.TryReadNumbers(value, values);
-    }
-
-    private static bool TryReadKeyType(FieldReader key, out CurveKeyType type)
-    {
-        type = CurveKeyType.Smooth;
-        string text = key.Text("ease"u8, "");
-        if (text.Length == 0 || string.Equals(text, "smooth", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        if (string.Equals(text, "linear", StringComparison.OrdinalIgnoreCase))
-        {
-            type = CurveKeyType.Linear;
-            return true;
-        }
-
-        if (string.Equals(text, "constant", StringComparison.OrdinalIgnoreCase))
-        {
-            type = CurveKeyType.Constant;
-            return true;
-        }
-
-        if (string.Equals(text, "free", StringComparison.OrdinalIgnoreCase))
-        {
-            type = CurveKeyType.Free;
-            return true;
-        }
-
-        return false;
     }
 
     private static JsonDocumentOptions CreateOptions()

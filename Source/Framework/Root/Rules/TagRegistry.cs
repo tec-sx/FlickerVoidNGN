@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -74,20 +75,13 @@ public sealed class TagRegistry
     public void Read(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
-        JsonElement tags;
-        if (!document.RootElement.TryGetProperty("tags", out tags))
+        FieldReader fields = FieldReader.ForRule(document.RootElement, "the file");
+        List<string> names = new List<string>();
+        fields.Texts("tags"u8, names);
+        fields.TellUnread();
+        for (int i = 0; i < names.Count; i++)
         {
-            return;
-        }
-
-        foreach (JsonElement tag in tags.EnumerateArray())
-        {
-            if (tag.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException("the tags list holds " + tag.GetRawText() + ", which is no name.");
-            }
-
-            Declare(tag.GetString()!);
+            Declare(names[i]);
         }
     }
 

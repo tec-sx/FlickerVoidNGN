@@ -16,10 +16,12 @@ namespace Straylight.Framework.Rules;
 /// </summary>
 public sealed class RuleTypes
 {
+    private static readonly string[] ModeNames = new string[] { "all", "any" };
+
     private readonly TagRegistry _tags;
     private readonly EffectDepth _depth = new EffectDepth();
-    private readonly Dictionary<string, Func<JsonElement, Condition>> _conditions = new Dictionary<string, Func<JsonElement, Condition>>(StringComparer.Ordinal);
-    private readonly Dictionary<string, Func<JsonElement, Effect>> _effects = new Dictionary<string, Func<JsonElement, Effect>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<FieldReader, Condition>> _conditions = new Dictionary<string, Func<FieldReader, Condition>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<FieldReader, Effect>> _effects = new Dictionary<string, Func<FieldReader, Effect>>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
 
     public RuleTypes(TagRegistry tags)
@@ -80,10 +82,10 @@ public sealed class RuleTypes
 
     public void RegisterCondition<T>(string name, JsonTypeInfo<T> json) where T : Condition
     {
-        RegisterCondition(name, new JsonReader<T>(json).ReadCondition);
+        RegisterCondition(name, new JsonReader<T>(json).Read);
     }
 
-    public void RegisterCondition(string name, Func<JsonElement, Condition> read)
+    public void RegisterCondition(string name, Func<FieldReader, Condition> read)
     {
         if (!_conditions.TryAdd(name, read))
         {
@@ -93,10 +95,10 @@ public sealed class RuleTypes
 
     public void RegisterEffect<T>(string name, JsonTypeInfo<T> json) where T : Effect
     {
-        RegisterEffect(name, new JsonReader<T>(json).ReadEffect);
+        RegisterEffect(name, new JsonReader<T>(json).Read);
     }
 
-    public void RegisterEffect(string name, Func<JsonElement, Effect> read)
+    public void RegisterEffect(string name, Func<FieldReader, Effect> read)
     {
         if (!_effects.TryAdd(name, read))
         {
@@ -129,25 +131,33 @@ public sealed class RuleTypes
     public Condition ReadCondition(JsonElement data)
     {
         string type = ReadType(data);
-        Func<JsonElement, Condition>? read;
+        Func<FieldReader, Condition>? read;
         if (!_conditions.TryGetValue(type, out read))
         {
             throw new JsonException("No condition is named '" + type + "'.");
         }
 
-        return read(data);
+        FieldReader fields = FieldReader.ForRule(data, type);
+        fields.Skip("type"u8);
+        Condition condition = read(fields);
+        fields.TellUnread();
+        return condition;
     }
 
     public Effect ReadEffect(JsonElement data)
     {
         string type = ReadType(data);
-        Func<JsonElement, Effect>? read;
+        Func<FieldReader, Effect>? read;
         if (!_effects.TryGetValue(type, out read))
         {
             throw new JsonException("No effect is named '" + type + "'.");
         }
 
-        return read(data);
+        FieldReader fields = FieldReader.ForRule(data, type);
+        fields.Skip("type"u8);
+        Effect effect = read(fields);
+        fields.TellUnread();
+        return effect;
     }
 
     /// <summary>An array of conditions that must all hold, or <c>{ "mode": "any", "conditions": [ ... ] }</c>.</summary>
@@ -157,16 +167,14 @@ public sealed class RuleTypes
         JsonElement list = data;
         if (data.ValueKind == JsonValueKind.Object)
         {
-            JsonElement mode;
-            if (data.TryGetProperty("mode", out mode) && string.Equals(mode.GetString(), "any", StringComparison.OrdinalIgnoreCase))
+            FieldReader fields = FieldReader.ForRule(data, "A set of conditions");
+            set.Mode = (ConditionModeType)fields.Word("mode"u8, ModeNames, (int)ConditionModeType.All);
+            if (!fields.TryGetList("conditions"u8, out list))
             {
-                set.Mode = ConditionModeType.Any;
+                fields.TellWhole("has a list of them in \"conditions\".");
             }
 
-            if (!data.TryGetProperty("conditions", out list))
-            {
-                throw new JsonException("A set of conditions has a list of them in \"conditions\".");
-            }
+            fields.TellUnread();
         }
 
         Condition[] conditions = new Condition[list.GetArrayLength()];
@@ -207,7 +215,7 @@ public sealed class RuleTypes
     public Requirement ReadRequirement(JsonElement data)
     {
         Requirement requirement = new Requirement();
-        FieldReader fields = FieldReader.ForRule(data);
+        FieldReader fields = FieldReader.ForRule(data, "A requirement");
         JsonElement conditions;
         if (fields.TryGet("conditions"u8, out conditions))
         {
@@ -216,6 +224,7 @@ public sealed class RuleTypes
 
         requirement.Check = fields.KnownTag("check"u8, _tags);
         requirement.Needs = fields.Localized("needs"u8);
+        fields.TellUnread();
         return requirement;
     }
 
@@ -234,64 +243,33 @@ public sealed class RuleTypes
         throw new JsonException("A rule names its kind in \"type\".");
     }
 
-    private Condition ReadHasTag(JsonElement data)
+    private Condition ReadHasTag(FieldReader fields)
     {
-        return HasTag.Read(data, _tags);
+        return HasTag.Read(fields, _tags);
     }
 
-    private Condition ReadFactIs(JsonElement data)
+    private Condition ReadFactIs(FieldReader fields)
     {
-        return FactIs.Read(data, _tags);
+        return FactIs.Read(fields, _tags);
     }
 
-    private Effect ReadSetFact(JsonElement data)
+    private Effect ReadSetFact(FieldReader fields)
     {
-        return SetFact.Read(data, _tags);
+        return SetFact.Read(fields, _tags);
     }
 
-    private Effect ReadAddFact(JsonElement data)
+    private Effect ReadAddFact(FieldReader fields)
     {
-        return AddFact.Read(data, _tags);
+        return AddFact.Read(fields, _tags);
     }
 
-    private Effect ReadGrantTag(JsonElement data)
+    private Effect ReadGrantTag(FieldReader fields)
     {
-        return GrantTag.Read(data, _tags, false);
+        return GrantTag.Read(fields, _tags, false);
     }
 
-    private Effect ReadRevokeTag(JsonElement data)
+    private Effect ReadRevokeTag(FieldReader fields)
     {
-        return GrantTag.Read(data, _tags, true);
-    }
-
-    private sealed class JsonReader<T> where T : class
-    {
-        private readonly JsonTypeInfo<T> _json;
-
-        public JsonReader(JsonTypeInfo<T> json)
-        {
-            _json = json;
-        }
-
-        public Condition ReadCondition(JsonElement data)
-        {
-            return (Condition)(object)Read(data);
-        }
-
-        public Effect ReadEffect(JsonElement data)
-        {
-            return (Effect)(object)Read(data);
-        }
-
-        private T Read(JsonElement data)
-        {
-            T? value = data.Deserialize(_json);
-            if (value == null)
-            {
-                throw new JsonException("A rule was written as null.");
-            }
-
-            return value;
-        }
+        return GrantTag.Read(fields, _tags, true);
     }
 }

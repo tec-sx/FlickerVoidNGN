@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Scenes;
@@ -16,7 +18,11 @@ public sealed class SceneContext
     public readonly ResourceManager Resources;
     public readonly TagRegistry Tags;
 
+    /// <summary>What was asked for of the rows being read.</summary>
+    internal readonly AskedFields Fields = new AskedFields(default);
+
     private readonly LogCategory _log;
+    private readonly List<string> _unread = new List<string>();
     private SceneBuild? _build;
     private EntityNames _names;
     private bool _apart;
@@ -102,6 +108,7 @@ public sealed class SceneContext
     /// <summary>Tells of a problem with the row, with the file and the entity's name and id.</summary>
     public void Problem(int row, string text)
     {
+        Fields.Refuse(row);
         SceneBuild build = Build;
         int place = _places[row];
         string? name = build.Names[place];
@@ -129,12 +136,27 @@ public sealed class SceneContext
         return false;
     }
 
-    internal void Begin(SceneBuild build, int[] places, EntityNames names, bool apart)
+    internal void Begin(SceneBuild build, BuildKind rows, EntityNames names, bool apart)
     {
         _build = build;
         _names = names;
         _apart = apart;
-        _places = places;
+        _places = rows.Places;
+        Fields.Begin(rows.Data);
+    }
+
+    /// <summary>Tells the fields of the first rows that nothing asked for, as the kind's reader is done with them.</summary>
+    internal void TellUnread(string kind, int count)
+    {
+        for (int row = 0; row < count; row++)
+        {
+            _unread.Clear();
+            Fields.FindUnread(row, _unread);
+            for (int i = 0; i < _unread.Count; i++)
+            {
+                Problem(row, "its " + kind + " has a field '" + _unread[i] + "' that nothing reads.");
+            }
+        }
     }
 
     internal void End()

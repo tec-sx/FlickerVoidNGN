@@ -33,17 +33,18 @@ public sealed class StringTable
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        string culture = FieldReader.ForRule(root).Text("culture"u8, "");
+        FieldReader fields = FieldReader.ForRule(root, "the table");
+        string culture = fields.Text("culture"u8, "");
         if (culture.Length == 0)
         {
-            throw new InvalidDataException("the table names no \"culture\", such as pl.");
+            fields.TellWhole("names no \"culture\", such as pl.");
         }
 
         Dictionary<string, string> texts = new Dictionary<string, string>();
-        JsonElement entries;
-        if (root.TryGetProperty("texts", out entries))
+        FieldReader entries = fields.Inside("texts"u8);
+        if (entries.IsObject)
         {
-            foreach (JsonProperty entry in entries.EnumerateObject())
+            foreach (JsonProperty entry in entries.Data.EnumerateObject())
             {
                 JsonElement text = entry.Value;
                 if (text.ValueKind == JsonValueKind.Object)
@@ -60,6 +61,7 @@ public sealed class StringTable
             }
         }
 
+        fields.TellUnread();
         return new StringTable(culture, texts);
     }
 

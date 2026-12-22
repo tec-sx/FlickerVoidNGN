@@ -79,6 +79,7 @@ public sealed class InputMap
         }
 
         map.World = world;
+        fields.TellUnread();
         document.Dispose();
         return map;
     }

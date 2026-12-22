@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
@@ -8,6 +7,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Layers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
@@ -795,9 +795,9 @@ public sealed class AudioManager : IDisposable
             _audio = audio;
         }
 
-        public PlaySoundEffect ReadPlaySound(JsonElement data)
+        public PlaySoundEffect ReadPlaySound(FieldReader fields)
         {
-            return PlaySoundEffect.Read(_audio, data);
+            return PlaySoundEffect.Read(_audio, fields);
         }
     }
 }

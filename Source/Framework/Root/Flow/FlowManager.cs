@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -274,35 +275,35 @@ public sealed class FlowManager
         _running.Clear();
     }
 
-    private FlowNode ReadStart(JsonElement data)
+    private FlowNode ReadStart(FieldReader fields)
     {
         return new StartNode();
     }
 
-    private FlowNode ReadEnd(JsonElement data)
+    private FlowNode ReadEnd(FieldReader fields)
     {
         return new EndNode();
     }
 
-    private FlowNode ReadWaitFor(JsonElement data)
+    private FlowNode ReadWaitFor(FieldReader fields)
     {
         WaitForNode node = new WaitForNode();
-        node.Conditions = ReadConditions(data);
+        node.Conditions = ReadConditions(fields);
         return node;
     }
 
-    private FlowNode ReadBranch(JsonElement data)
+    private FlowNode ReadBranch(FieldReader fields)
     {
         BranchNode node = new BranchNode();
-        node.Conditions = ReadConditions(data);
+        node.Conditions = ReadConditions(fields);
         return node;
     }
 
-    private FlowNode ReadApplyEffects(JsonElement data)
+    private FlowNode ReadApplyEffects(FieldReader fields)
     {
         ApplyEffectsNode node = new ApplyEffectsNode();
         JsonElement effects;
-        if (data.TryGetProperty("effects", out effects))
+        if (fields.TryGet("effects"u8, out effects))
         {
             node.Effects = _rules.ReadEffects(effects);
         }
@@ -310,10 +311,10 @@ public sealed class FlowManager
         return node;
     }
 
-    private ConditionSet ReadConditions(JsonElement data)
+    private ConditionSet ReadConditions(FieldReader fields)
     {
         JsonElement conditions;
-        if (data.TryGetProperty("conditions", out conditions))
+        if (fields.TryGet("conditions"u8, out conditions))
         {
             return _rules.ReadConditions(conditions);
         }

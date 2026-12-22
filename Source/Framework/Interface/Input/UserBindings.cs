@@ -196,6 +196,7 @@ public sealed class UserBindings
             }
         }
 
+        file.TellUnread();
         document.Dispose();
         return map;
     }

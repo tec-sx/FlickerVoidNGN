@@ -3,6 +3,7 @@ using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Cameras;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Presentation.Audio.Tests;
 
@@ -256,6 +257,18 @@ public sealed class AudioManagerTests : IDisposable
     }
 
     [Fact]
+    public void ASoundsGroupIsTheEditorsOwnSoItIsNotTold()
+    {
+        _builder.WithFile("Hit.wav", WavFile.Constant(4800, 0.5f));
+        _builder.WithFile("Hit.slsound", "{ \"clips\": [ \"Hit.wav\" ], \"group\": \"Sound.Hits\" }");
+        _builder.Build();
+
+        _builder.FindSound("Hit.slsound");
+
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
     public void FindsNoSoundItCannotPlayAndTellsOnce()
     {
         _builder.WithFile("Broken.slsound", "{ \"clips\": [ \"Missing.wav\" ] }");
@@ -478,5 +491,39 @@ public sealed class AudioManagerTests : IDisposable
 
         _builder.Audio.IsPlaying(loop).Should().BeFalse();
         _builder.Audio.IsPlaying(once).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Case.slsound", """
+        { "clips": [ "Sounds/Drip0.wav" ], "bus": "effects", "volume": 1, "volumeSpread": 0.1, "pitch": 1, "pitchSpread": 0.1, "spatial": true, "near": 1, "range": 20,
+          "loops": false, "occluded": true, "throttle": 0.1 }
+        """)]
+    [InlineData("Case.slmix", """
+        { "states": [ { "name": "Mix.Talk", "fade": 0.3, "ducks": [ { "bus": "music", "gain": 0.5, "cutoff": 800 } ] } ] }
+        """)]
+    public void NoWrongValueInASoundFilePassesUntold(string path, string sample)
+    {
+        SweepResult result = Sweep.Run(sample, item => ReadsWithAWord(path, item), TimeSpan.FromSeconds(10));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadsWithAWord(string path, SweepCase item)
+    {
+        using AudioManagerTestsBuilder builder = new AudioManagerTestsBuilder().WithFile(path, item.Json);
+        builder.WithSound("Drip", "", 0.5f);
+        builder.Build();
+        if (path.EndsWith(".slmix", StringComparison.Ordinal))
+        {
+            builder.Audio.Mix.Load(path);
+        }
+        else
+        {
+            builder.Audio.Library.FindSound(path);
+        }
+
+        return builder.CountWarnings() > 0;
     }
 }

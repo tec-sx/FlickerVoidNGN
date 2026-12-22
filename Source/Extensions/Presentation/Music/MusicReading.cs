@@ -120,6 +120,7 @@ public static class MusicReading
             }
         }
 
+        fields.TellUnread();
         return arrangement;
     }
 
@@ -138,6 +139,8 @@ public static class MusicReading
     private static MusicLayer ReadLayer(FieldReader fields, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
     {
         string name = fields.Text("name"u8, "");
+        fields.Skip("icon"u8);
+        fields.Skip("group"u8);
         MusicLayer layer = new MusicLayer(name);
         JsonElement list;
         if (fields.TryGetList("clips"u8, out list))

@@ -4,6 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Cameras;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Presentation.Direction.Tests.Sequences;
 
@@ -335,9 +336,9 @@ public sealed class SequencePlayerTests : IDisposable
     [Theory]
     [InlineData("\"duration\": 1e60, \"tracks\": []", "duration", 0)]
     [InlineData("\"duration\": 100000, \"tracks\": []", "longer than a day", Sequence.MostSeconds)]
-    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 0, \"value\": 0 }, { \"time\": 1e60, \"value\": 1 } ] } } ]", "a key has no time", 0)]
-    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 1, \"value\": 1e60 } ] } } ]", "a key has no time", 0)]
-    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"marks\": [ { \"time\": 1e60, \"mark\": \"Cue.Door\" } ] } ]", "a mark has no time", 0)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 0, \"value\": 0 }, { \"time\": 1e60, \"value\": 1 } ] } } ]", "'s key has no time", 0)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"value\": { \"keys\": [ { \"time\": 1, \"value\": 1e60 } ] } } ]", "'s key has no time", 0)]
+    [InlineData("\"tracks\": [ { \"target\": \"Track.Position.X\", \"marks\": [ { \"time\": 1e60, \"mark\": \"Cue.Door\" } ] } ]", "'s mark has no time", 0)]
     public void ASequenceEndsWhateverItsFileSays(string body, string problem, float seconds)
     {
         _builder.WithFile("Sequences/Long.slsequence", "{ " + body + " }").Build();
@@ -346,5 +347,38 @@ public sealed class SequencePlayerTests : IDisposable
 
         sequence.Duration.Should().Be(seconds);
         _builder.LogText().Should().Contain(problem);
+    }
+
+    [Theory]
+    [InlineData("Case.slsequence", """
+        { "duration": 2, "skippable": true, "tracks": [ { "target": "Track.Position.X", "subject": "00000000000000a1", "time": { "keys": [ { "time": 0, "value": 0 } ] },
+          "value": { "keys": [ { "time": 0, "value": 1, "ease": "free", "in": 1, "out": 1 } ] }, "marks": [ { "time": 1, "mark": "Cue.Door" } ] } ] }
+        """)]
+    [InlineData("Case.slflare", """
+        { "ghosts": [ { "scale": 1, "color": [1, 1, 1] } ], "chromaShift": 0.1, "haloRadius": 0.4, "glareIntensity": 0.2, "centerColor": [1, 1, 1] }
+        """)]
+    public void NoWrongValueInADirectionFilePassesUntold(string path, string sample)
+    {
+        SweepResult result = Sweep.Run(sample, item => ReadsWithAWord(path, item), TimeSpan.FromSeconds(10));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadsWithAWord(string path, SweepCase item)
+    {
+        using DirectionManagerTestsBuilder builder = new DirectionManagerTestsBuilder().WithFile(path, item.Json);
+        builder.Build();
+        if (path.EndsWith(".slflare", StringComparison.Ordinal))
+        {
+            builder.Direction.Library.FindFlare(path);
+        }
+        else
+        {
+            builder.Direction.Library.FindSequence(path);
+        }
+
+        return builder.CountWarnings() > 0;
     }
 }

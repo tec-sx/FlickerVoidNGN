@@ -3,6 +3,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Tests.Flow;
 
@@ -346,5 +347,40 @@ public class FlowManagerTests
         builder.Calls.Should().Equal("choice.Enter", "stop.Enter", "stop.Leave", "choice.Leave");
         run.IsFinished.Should().BeTrue();
         flow.Running.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void NoWrongValueInAGraphPassesUntold()
+    {
+        const string Sample = """
+            { "start": "begin",
+              "nodes": [ { "id": "begin", "type": "applyEffects", "was": [ "first" ], "effects": [ { "type": "addFact", "fact": "Bell.Rung", "amount": 2 } ] },
+                { "id": "ask", "type": "waitFor", "conditions": { "mode": "any", "conditions": [ { "type": "hasTag", "tag": "Status.Drunk", "on": "target" } ] } },
+                { "id": "rest", "type": "wait", "seconds": 1 } ],
+              "links": [ { "from": "begin", "to": "rest", "output": 0 } ] }
+            """;
+
+        SweepResult result = Sweep.Run(Sample, ReadsWithAWord, TimeSpan.FromSeconds(5));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadsWithAWord(SweepCase item)
+    {
+        using FlowManagerTestsBuilder builder = new FlowManagerTestsBuilder().WithFile("Flows/Case.slflow", item.Json);
+        builder.Tags.Declare("Bell.Rung");
+        builder.Tags.Declare("Status.Drunk");
+        FlowManager flow = builder.Build();
+        try
+        {
+            flow.Load("Flows/Case.slflow");
+            return false;
+        }
+        catch (ResourceException)
+        {
+            return true;
+        }
     }
 }

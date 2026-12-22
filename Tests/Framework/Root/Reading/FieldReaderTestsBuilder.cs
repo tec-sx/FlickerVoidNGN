@@ -24,11 +24,11 @@ internal sealed class FieldReaderTestsBuilder : IDisposable
         return FieldReader.Silent(_document.RootElement);
     }
 
-    public FieldReader ReadRule(string json)
+    public FieldReader ReadRule(string json, string where)
     {
         _document?.Dispose();
         _document = JsonDocument.Parse(json);
-        return FieldReader.ForRule(_document.RootElement);
+        return FieldReader.ForRule(_document.RootElement, where);
     }
 
     public void Dispose()

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
@@ -19,6 +18,7 @@ using Straylight.Framework.Gameplay.Animation.Tasks;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation;
@@ -681,18 +681,18 @@ public sealed class AnimationManager : IDisposable
         }
     }
 
-    private BehaviourTask ReadPlayTimelineTask(JsonElement data)
+    private BehaviourTask ReadPlayTimelineTask(FieldReader fields)
     {
-        return PlayTimelineTask.Read(this, _tags, data);
+        return PlayTimelineTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadSetParameterTask(JsonElement data)
+    private BehaviourTask ReadSetParameterTask(FieldReader fields)
     {
-        return SetParameterTask.Read(this, data);
+        return SetParameterTask.Read(this, fields);
     }
 
-    private Effect ReadPlayTimelineEffect(JsonElement data)
+    private Effect ReadPlayTimelineEffect(FieldReader fields)
     {
-        return PlayTimelineEffect.Read(this, data);
+        return PlayTimelineEffect.Read(this, fields);
     }
 }

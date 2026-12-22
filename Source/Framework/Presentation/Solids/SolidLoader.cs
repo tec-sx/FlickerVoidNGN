@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Presentation.Solids;
 
@@ -39,6 +41,16 @@ internal sealed class SolidLoader : IResourceLoader<Solid>
             if (!SolidJson.TryRead(document.RootElement, out solid, out problem))
             {
                 throw new ResourceException(path, path + ": " + problem, null);
+            }
+
+            List<string> problems = new List<string>();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, problems);
+            fields.Skip("points"u8);
+            fields.Skip("faces"u8);
+            fields.TellUnread();
+            if (problems.Count > 0)
+            {
+                throw new ResourceException(path, problems[0], null);
             }
 
             return solid!;

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -43,10 +42,9 @@ public sealed class AskMusicEffect : Effect
         }
     }
 
-    internal static AskMusicEffect Read(MusicPlayer? player, TagRegistry tags, JsonElement data, bool releases)
+    internal static AskMusicEffect Read(MusicPlayer? player, TagRegistry tags, FieldReader fields, bool releases)
     {
         AskMusicEffect effect = new AskMusicEffect(player);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Releases = releases;
         effect.Tag = fields.Tag("tag"u8, tags);
         if (effect.Tag.IsNone)

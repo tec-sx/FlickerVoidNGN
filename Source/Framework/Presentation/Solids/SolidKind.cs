@@ -165,6 +165,8 @@ internal sealed class SolidKind : ComponentKind
             return true;
         }
 
+        fields.Skip("points"u8);
+        fields.Skip("faces"u8);
         Solid? solid;
         string found;
         if (!SolidJson.TryRead(fields.Data, out solid, out found))

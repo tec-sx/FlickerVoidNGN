@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
@@ -31,50 +32,48 @@ public readonly ref struct FieldReader
     private readonly SceneContext? _context;
     private readonly int _row;
     private readonly List<string>? _problems;
+    private readonly AskedFields? _fields;
     private readonly string _where;
 
-    private FieldReader(JsonElement data, ComponentKind? kind, SceneContext? context, int row, List<string>? problems, string where)
+    private FieldReader(JsonElement data, ComponentKind? kind, SceneContext? context, int row, List<string>? problems, AskedFields? fields, string where)
     {
         Data = data;
         _kind = kind;
         _context = context;
         _row = row;
         _problems = problems;
+        _fields = fields;
         _where = where;
     }
 
     /// <summary>A scene row of the kind, whose ranges (<see cref="ComponentKind.SetRange"/>) hold its numbers, told through the scene.</summary>
     public static FieldReader ForRow(JsonElement data, ComponentKind kind, SceneContext context, int row)
     {
-        return new FieldReader(data, kind, context, row, null, kind.Name);
+        return new FieldReader(data, kind, context, row, null, context.Fields, kind.Name);
     }
 
     /// <summary>A part of a file, its problems added to the list after <paramref name="where"/>, such as the file's path.</summary>
     public static FieldReader ForFile(JsonElement data, string where, List<string> problems)
     {
-        return new FieldReader(data, null, null, -1, problems, where);
+        AskedFields fields = new AskedFields(data);
+        fields.ProblemsBefore = problems.Count;
+        return new FieldReader(data, null, null, -1, problems, fields, where);
     }
 
     /// <summary>
-    /// A rule: a condition, an effect, a task or a node. The first wrong value throws a <see cref="JsonException"/> naming the rule and
-    /// the field, so whoever reads the file the rule is in tells it and leaves the rule out.
+    /// A rule, a tree or a graph, named <paramref name="where"/>. The first wrong value throws a <see cref="JsonException"/> naming it
+    /// and the field, so whoever reads the file it is in tells it and leaves it out.
     /// </summary>
-    public static FieldReader ForRule(JsonElement data)
+    public static FieldReader ForRule(JsonElement data, string where)
     {
-        string where = "rule";
-        JsonElement type;
-        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("type"u8, out type) && type.ValueKind == JsonValueKind.String)
-        {
-            where = type.GetString()!;
-        }
-
-        return new FieldReader(data, null, null, ThrowsRow, null, where);
+        AskedFields fields = new AskedFields(data);
+        return new FieldReader(data, null, null, ThrowsRow, null, fields, where);
     }
 
     /// <summary>Reads as the others do but tells nothing, for what is told where it is read again.</summary>
     public static FieldReader Silent(JsonElement data)
     {
-        return new FieldReader(data, null, null, -1, null, string.Empty);
+        return new FieldReader(data, null, null, -1, null, null, string.Empty);
     }
 
     /// <summary>The object of a field, read the same way and told as part of this one (<c>light's shape</c>); a field that is not an object is told and reads as left out.</summary>
@@ -88,7 +87,7 @@ public readonly ref struct FieldReader
         }
 
         string where = _where + "'s " + Encoding.UTF8.GetString(name);
-        return new FieldReader(value, null, _context, _row, _problems, where);
+        return new FieldReader(value, null, _context, _row, _problems, _fields, where);
     }
 
     /// <summary>
@@ -97,7 +96,7 @@ public readonly ref struct FieldReader
     /// </summary>
     public FieldReader Over(JsonElement data, string where)
     {
-        FieldReader over = new FieldReader(data, null, _context, _row, _problems, where);
+        FieldReader over = new FieldReader(data, null, _context, _row, _problems, _fields, where);
         if (data.ValueKind != JsonValueKind.Object)
         {
             string found = Describe(data);
@@ -105,6 +104,15 @@ public readonly ref struct FieldReader
         }
 
         return over;
+    }
+
+    /// <summary>What problems are told under: the file, the rule or the kind, and the way to this object.</summary>
+    public string Where
+    {
+        get
+        {
+            return _where;
+        }
     }
 
     public bool IsObject
@@ -119,7 +127,75 @@ public readonly ref struct FieldReader
     public bool TryGet(ReadOnlySpan<byte> name, out JsonElement value)
     {
         value = default;
-        return Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out value) && value.ValueKind != JsonValueKind.Null;
+        if (Data.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        bool found = Data.TryGetProperty(name, out value);
+        if (_fields is not null)
+        {
+            int row = Math.Max(_row, 0);
+            if (found)
+            {
+                _fields.Add(row, value);
+            }
+            else
+            {
+                _fields.Open(row, Data);
+            }
+        }
+
+        return found && value.ValueKind != JsonValueKind.Null;
+    }
+
+    /// <summary>
+    /// Tells each field nothing asked for, such as a misspelled name, unless something was told as wrong and may have cut the reading
+    /// short; called once a file or a rule is read, as the scene does for its rows. A name that starts with <c>$</c> is a note to
+    /// people and is let be.
+    /// </summary>
+    public void TellUnread()
+    {
+        if (_fields is null || (_problems is not null && _problems.Count > _fields.ProblemsBefore))
+        {
+            return;
+        }
+
+        List<string> unread = new List<string>();
+        _fields.FindUnread(0, unread);
+        for (int i = 0; i < unread.Count; i++)
+        {
+            TellWhole("has a field '" + unread[i] + "' that nothing reads.");
+        }
+    }
+
+    /// <summary>The field is a tool's own, such as where an editor drew a node, so it is not told as unread.</summary>
+    public void Skip(ReadOnlySpan<byte> name)
+    {
+        JsonElement value;
+        TryGet(name, out value);
+    }
+
+    /// <summary>The whole object through generated JSON code; a wrong value throws a <see cref="JsonException"/>.</summary>
+    public T Read<T>(JsonTypeInfo<T> json) where T : class
+    {
+        if (_fields is not null)
+        {
+            _fields.Add(Math.Max(_row, 0), Data, json);
+        }
+
+        T? value = null;
+        if (IsObject)
+        {
+            value = Data.Deserialize(json);
+        }
+
+        if (value is null)
+        {
+            throw new JsonException(_where + " is not an object.");
+        }
+
+        return value;
     }
 
     /// <summary>A list field's value; false when left out, and told when it is not a list.</summary>

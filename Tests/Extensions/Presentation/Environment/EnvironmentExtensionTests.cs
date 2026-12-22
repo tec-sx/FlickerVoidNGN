@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Moods;
 
@@ -228,5 +229,16 @@ public sealed class EnvironmentExtensionTests : IDisposable
         woken.Should().BeApproximately(3, 0.1f);
         speed.Should().Be(60);
         _builder.Game.Clock.Speed.Should().Be(0, "it ran at none before a scene set one");
+    }
+
+    [Fact]
+    public void AContentCheckReadsAnEnvironmentNoSceneNames()
+    {
+        _builder.WithFile("Environments/Lost.slenv", "{ \"nobodyReads\": 1 }").Build();
+
+        long problems = ContentCheck.Run(_builder.Game);
+
+        problems.Should().Be(1);
+        _builder.LogText().Should().Contain("Environments/Lost.slenv");
     }
 }

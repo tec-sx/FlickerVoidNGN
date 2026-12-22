@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Behaviour;
@@ -89,7 +89,7 @@ public sealed class BehaviourManagerTestsBuilder : IDisposable
         Resources.Dispose();
     }
 
-    private BehaviourTask ReadRecord(JsonElement data)
+    private BehaviourTask ReadRecord(FieldReader fields)
     {
         return new RecordTask(Calls);
     }

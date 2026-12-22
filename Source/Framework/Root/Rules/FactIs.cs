@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
@@ -34,10 +33,9 @@ public sealed class FactIs : Condition
         return Comparison.Holds(Compare, have, wanted);
     }
 
-    public static FactIs Read(JsonElement data, TagRegistry tags)
+    public static FactIs Read(FieldReader fields, TagRegistry tags)
     {
         FactIs condition = new FactIs();
-        FieldReader fields = FieldReader.ForRule(data);
         condition.Fact = fields.KnownTag("fact"u8, tags);
         condition.Compare = (CompareType)fields.Word("compare"u8, CompareNames, (int)CompareType.Equal);
         condition.Value = FactValue.Read(fields, "value"u8, tags, FactValue.From(true));

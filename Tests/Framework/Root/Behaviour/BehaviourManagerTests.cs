@@ -4,6 +4,7 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Tests.Behaviour;
 
@@ -424,5 +425,40 @@ public class BehaviourManagerTests
         bool set = behaviour.SetValue(builder.CreateAgent(1), builder.Tags.Get("Resident.Home"), BehaviourValue.From(3));
 
         set.Should().BeFalse();
+    }
+
+    [Fact]
+    public void NoWrongValueInATreePassesUntold()
+    {
+        const string Sample = """
+            { "turnSeconds": 0.5, "keys": [ "Guard.Post", "Guard.Mood" ], "targetKey": "Guard.Post",
+              "states": [ { "name": "Guard.Idle", "conditions": [ { "type": "hasTag", "tag": "Status.Drunk", "on": "target" } ],
+                "tasks": [ { "type": "setValue", "key": "Guard.Mood", "number": 2 } ],
+                "transitions": [ { "to": "Guard.Walk", "on": "completed", "conditions": [ { "type": "hasTag", "tag": "Status.Drunk" } ] } ],
+                "children": [ { "name": "Guard.Walk", "tasks": [ { "type": "wait", "seconds": 1 } ], "transitions": [ { "to": "root", "signal": "Bell.Rung" } ] } ] } ] }
+            """;
+
+        SweepResult result = Sweep.Run(Sample, ReadsWithAWord, TimeSpan.FromSeconds(5));
+
+        result.Thrown.Should().BeEmpty(result.ToString());
+        result.Hung.Should().BeEmpty(result.ToString());
+        result.SilentWrongKinds.Should().BeEmpty(result.ToString());
+    }
+
+    private static bool ReadsWithAWord(SweepCase item)
+    {
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Case.slstates", item.Json);
+        builder.Tags.Declare("Bell.Rung");
+        builder.Tags.Declare("Status.Drunk");
+        BehaviourManager behaviour = builder.Build();
+        try
+        {
+            behaviour.LoadTree("Trees/Case.slstates");
+            return false;
+        }
+        catch (ResourceException)
+        {
+            return true;
+        }
     }
 }

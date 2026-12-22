@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Timelines;
@@ -114,10 +113,9 @@ public sealed class PlayTimelineTask : BehaviourTask
         }
     }
 
-    internal static PlayTimelineTask Read(AnimationManager animation, TagRegistry tags, JsonElement data)
+    internal static PlayTimelineTask Read(AnimationManager animation, TagRegistry tags, FieldReader fields)
     {
         PlayTimelineTask task = new PlayTimelineTask(animation);
-        FieldReader fields = FieldReader.ForRule(data);
         task.Timeline = fields.Text("timeline"u8, "");
         if (task.Timeline.Length == 0)
         {

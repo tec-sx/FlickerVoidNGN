@@ -67,6 +67,28 @@ public sealed class DirectionLibrary : IDisposable
         _resources.Changed -= HandleChanged;
     }
 
+    /// <summary>Reads the file when it is one of the library's, for a check of all the content; false for any other.</summary>
+    public bool Check(string path)
+    {
+        switch (Path.GetExtension(path))
+        {
+            case MoodFile.Extension:
+                FindMood(path);
+                return true;
+            case Lens.Extension:
+                FindLens(path);
+                return true;
+            case FlareExtension:
+                FindFlare(path);
+                return true;
+            case Sequence.Extension:
+                FindSequence(path);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public MoodFile? FindMood(string path)
     {
         MoodFile? mood;
@@ -372,7 +394,7 @@ public sealed class DirectionLibrary : IDisposable
                 {
                     if (count == LensFlare.MaxGhosts)
                     {
-                        Warn(path + ": a flare draws at most " + LensFlare.MaxGhosts + " ghosts, so the rest are left out.");
+                        fields.Tell("ghosts"u8, "has more than the " + LensFlare.MaxGhosts + " a flare draws, so the rest are left out.");
                         break;
                     }
 
@@ -399,6 +421,7 @@ public sealed class DirectionLibrary : IDisposable
             flare.GlareLength = fields.Number("glareLength"u8, flare.GlareLength);
             flare.GlareWidth = fields.Number("glareWidth"u8, flare.GlareWidth);
             flare.GlareAngle = fields.Number("glareAngle"u8, flare.GlareAngle);
+            fields.TellUnread();
             WarnProblems();
             return flare;
         }
@@ -423,7 +446,8 @@ public sealed class DirectionLibrary : IDisposable
                 int index = 0;
                 foreach (JsonElement item in list.EnumerateArray())
                 {
-                    SequenceTrack? track = ReadTrack(path, item, index);
+                    FieldReader trackFields = fields.Over(item, path + ": track " + index);
+                    SequenceTrack? track = ReadTrack(trackFields);
                     if (track is not null)
                     {
                         tracks.Add(track);
@@ -450,20 +474,18 @@ public sealed class DirectionLibrary : IDisposable
             }
 
             bool skippable = fields.Switch("skippable"u8, false);
+            fields.TellUnread();
             WarnProblems();
-
             return new Sequence(path, duration, skippable, tracks.ToArray());
         }
     }
 
-    private SequenceTrack? ReadTrack(string path, JsonElement item, int index)
+    private SequenceTrack? ReadTrack(FieldReader fields)
     {
-        string where = path + ": track " + index;
-        FieldReader fields = FieldReader.ForFile(item, where, _problems);
         Tag target = fields.Tag("target"u8, _tags);
         if (target.IsNone)
         {
-            _problems.Add(where + " names no target, so it is left out.");
+            fields.TellWhole("names no target, so it is left out.");
             return null;
         }
 
@@ -473,7 +495,7 @@ public sealed class DirectionLibrary : IDisposable
         FieldReader curve = fields.Inside("time"u8);
         if (curve.IsObject)
         {
-            DirectionReading.ReadCurves(curve.Data, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s time", _problems);
+            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity);
             time = one[0];
         }
 
@@ -481,7 +503,7 @@ public sealed class DirectionLibrary : IDisposable
         curve = fields.Inside("value"u8);
         if (curve.IsObject)
         {
-            DirectionReading.ReadCurves(curve.Data, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s value", _problems);
+            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity);
             value = one[0];
         }
 
@@ -491,12 +513,12 @@ public sealed class DirectionLibrary : IDisposable
         {
             foreach (JsonElement mark in list.EnumerateArray())
             {
-                FieldReader markFields = fields.Over(mark, where + "'s mark");
+                FieldReader markFields = fields.Over(mark, fields.Where + "'s mark");
                 float at = markFields.Number("time"u8, float.NaN);
                 Tag tag = markFields.Tag("mark"u8, _tags);
                 if (float.IsNaN(at) || tag.IsNone)
                 {
-                    _problems.Add(where + ": a mark has no time or no tag, so it is left out.");
+                    markFields.TellWhole("has no time or no tag, so it is left out.");
                     continue;
                 }
 

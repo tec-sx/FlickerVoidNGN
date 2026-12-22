@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
@@ -74,39 +73,38 @@ public sealed class MapKit : GameModule
             _names = names;
         }
 
-        public DiscoveredCondition ReadDiscovered(JsonElement data)
+        public DiscoveredCondition ReadDiscovered(FieldReader fields)
         {
             DiscoveredCondition condition = new DiscoveredCondition(_maps, _names);
-            condition.Marker = ReadMarker(data);
+            condition.Marker = ReadMarker(fields);
             return condition;
         }
 
-        public MapEffect ReadDiscover(JsonElement data)
+        public MapEffect ReadDiscover(FieldReader fields)
         {
-            return Read(data, MapRuleType.Discover);
+            return Read(fields, MapRuleType.Discover);
         }
 
-        public MapEffect ReadTrack(JsonElement data)
+        public MapEffect ReadTrack(FieldReader fields)
         {
-            return Read(data, MapRuleType.Track);
+            return Read(fields, MapRuleType.Track);
         }
 
-        public MapEffect ReadClear(JsonElement data)
+        public MapEffect ReadClear(FieldReader fields)
         {
-            return Read(data, MapRuleType.ClearWaypoint);
+            return Read(fields, MapRuleType.ClearWaypoint);
         }
 
-        private MapEffect Read(JsonElement data, MapRuleType type)
+        private MapEffect Read(FieldReader fields, MapRuleType type)
         {
             MapEffect effect = new MapEffect(_maps, _names);
             effect.Type = type;
-            effect.Marker = ReadMarker(data);
+            effect.Marker = ReadMarker(fields);
             return effect;
         }
 
-        private static EntityId ReadMarker(JsonElement data)
+        private static EntityId ReadMarker(FieldReader fields)
         {
-            FieldReader fields = FieldReader.ForRule(data);
             return fields.Id("marker"u8);
         }
     }

@@ -556,6 +556,68 @@ public class GameTests
         told.Should().Contain("Tags.slscene").And.Contain("Scenes/Broken.slscene").And.Contain("Broken.slentity").And.Contain("Broken.slflow").And.Contain("Broken.slstates");
     }
 
+    [Theory]
+    [InlineData("Sounds/Lost.slsound")]
+    [InlineData("Sounds/Lost.slmix")]
+    [InlineData("Moods/Lost.slmood")]
+    [InlineData("Moods/Lost.sllens")]
+    [InlineData("Moods/Lost.slflare")]
+    [InlineData("Sequences/Lost.slsequence")]
+    [InlineData("Actors/Lost.slactor")]
+    [InlineData("Actors/Lost.slanim")]
+    [InlineData("Actors/Lost.slmotions")]
+    [InlineData("Actors/Lost.slblend")]
+    [InlineData("Actors/Lost.slskeleton")]
+    [InlineData("Actors/Lost.slclip")]
+    [InlineData("Solids/Lost.slsolid")]
+    public void ACheckReadsAFileNoSceneNames(string path)
+    {
+        GameTestsBuilder builder = new GameTestsBuilder().WithSound();
+        builder.WithFile(path, "{");
+        using Game game = builder.Build();
+
+        long problems = ContentCheck.Run(game);
+
+        problems.Should().Be(1, Told(builder));
+        Told(builder).Should().Contain(path);
+    }
+
+    [Fact]
+    public void ACheckAsksTheModulesAboutTheFilesNoPartReads()
+    {
+        CheckingModule module = new CheckingModule();
+        GameTestsBuilder builder = new GameTestsBuilder().WithModule(module);
+        builder.WithFile("Weather/Rain.slrain", "{}").WithFile("Weather/Notes.txt", "").WithFile("Sounds/Bell.slsound", "{}").WithFile("Flows/Good.slflow", "{}");
+        using Game game = builder.Build();
+
+        ContentCheck.Run(game);
+
+        module.Asked.Should().Contain("Weather/Rain.slrain").And.Contain("Weather/Notes.txt").And.NotContain("Flows/Good.slflow");
+    }
+
+    private sealed class CheckingModule : GameModule
+    {
+        public readonly List<string> Asked = new List<string>();
+
+        public override string Name
+        {
+            get
+            {
+                return "Checking";
+            }
+        }
+
+        public override void Load(Game game)
+        {
+        }
+
+        public override bool Check(Game game, string path)
+        {
+            Asked.Add(path);
+            return path.EndsWith(".slrain", StringComparison.Ordinal);
+        }
+    }
+
     private static string Told(GameTestsBuilder builder)
     {
         StringBuilder told = new StringBuilder();

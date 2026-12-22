@@ -310,18 +310,24 @@ internal sealed class RendererTestsBuilder : IDisposable
         return thrown;
     }
 
-    /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it.</summary>
+    /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it: the least of a few frames, as <see cref="Allocations"/> says why.</summary>
     public long MeasureRender()
     {
         CommandList commands = _commands!;
-        commands.Begin();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        _renderer!.Render(commands, Scene, _target!);
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        commands.End();
-        Graphics.Device.Submit(commands);
-        Graphics.Device.WaitIdle();
-        return after - before;
+        long least = long.MaxValue;
+        for (int i = 0; i < 4 && least > 0; i++)
+        {
+            commands.Begin();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            _renderer!.Render(commands, Scene, _target!);
+            long made = GC.GetAllocatedBytesForCurrentThread() - before;
+            least = Math.Min(least, made);
+            commands.End();
+            Graphics.Device.Submit(commands);
+            Graphics.Device.WaitIdle();
+        }
+
+        return least;
     }
 
     public static uint Pixel(uint[] pixels, int x, int y)

@@ -25,6 +25,12 @@ public abstract class GameModule
     {
     }
 
+    /// <summary>Reads the file when it is of a kind the module reads, for <see cref="ContentCheck"/>; false for any other.</summary>
+    public virtual bool Check(Game game, string path)
+    {
+        return false;
+    }
+
     /// <summary>When the game is taken down, in the reverse of the load order.</summary>
     public virtual void Unload(Game game)
     {

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -33,9 +32,8 @@ public readonly struct RuleThing
         return context.Get(On);
     }
 
-    public static RuleThing Read(JsonElement data)
+    public static RuleThing Read(FieldReader fields)
     {
-        FieldReader fields = FieldReader.ForRule(data);
         EntityId id = fields.Id("entity"u8);
         RuleSubjectType on = fields.Subject(RuleSubjectType.Target);
         return new RuleThing(id, on);

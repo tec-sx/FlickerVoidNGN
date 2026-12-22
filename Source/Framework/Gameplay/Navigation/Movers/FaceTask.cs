@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation.Movers;
@@ -87,10 +87,10 @@ public sealed class FaceTask : BehaviourTask
         }
     }
 
-    internal static FaceTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
+    internal static FaceTask Read(NavigationManager navigation, TagRegistry tags, FieldReader fields)
     {
         FaceTask task = new FaceTask(navigation);
-        task.Key = NavigationTasks.ReadKey(tags, data, "face");
+        task.Key = NavigationTasks.ReadKey(tags, fields);
         return task;
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
@@ -31,46 +30,44 @@ internal sealed class StoryRuleReader
         rules.RegisterEffect("completeObjective", ReadCompleteObjective);
     }
 
-    private Condition ReadQuestIs(JsonElement data)
+    private Condition ReadQuestIs(FieldReader fields)
     {
         QuestIsCondition condition = new QuestIsCondition(_quests, _definitions);
-        FieldReader fields = FieldReader.ForRule(data);
         condition.Id = ReadTag(fields, "quest"u8);
         condition.State = (QuestStateType)fields.Word("state"u8, StateNames, (int)QuestStateType.Active);
         condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
-    private Effect ReadStart(JsonElement data)
+    private Effect ReadStart(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Start, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Start, "quest"u8);
     }
 
-    private Effect ReadComplete(JsonElement data)
+    private Effect ReadComplete(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Complete, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Complete, "quest"u8);
     }
 
-    private Effect ReadFail(JsonElement data)
+    private Effect ReadFail(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Fail, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Fail, "quest"u8);
     }
 
-    private Effect ReadTrack(JsonElement data)
+    private Effect ReadTrack(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.Track, "quest"u8);
+        return ReadEffect(fields, QuestRuleType.Track, "quest"u8);
     }
 
-    private Effect ReadCompleteObjective(JsonElement data)
+    private Effect ReadCompleteObjective(FieldReader fields)
     {
-        return ReadEffect(data, QuestRuleType.CompleteObjective, "objective"u8);
+        return ReadEffect(fields, QuestRuleType.CompleteObjective, "objective"u8);
     }
 
-    private QuestEffect ReadEffect(JsonElement data, QuestRuleType type, ReadOnlySpan<byte> key)
+    private QuestEffect ReadEffect(FieldReader fields, QuestRuleType type, ReadOnlySpan<byte> key)
     {
         QuestEffect effect = new QuestEffect(_quests, _definitions);
         effect.Type = type;
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Id = ReadTag(fields, key);
         return effect;
     }

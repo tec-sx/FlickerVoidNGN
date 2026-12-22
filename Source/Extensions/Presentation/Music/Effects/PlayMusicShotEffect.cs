@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -30,10 +29,9 @@ public sealed class PlayMusicShotEffect : Effect
         }
     }
 
-    internal static PlayMusicShotEffect Read(MusicPlayer? player, TagRegistry tags, JsonElement data)
+    internal static PlayMusicShotEffect Read(MusicPlayer? player, TagRegistry tags, FieldReader fields)
     {
         PlayMusicShotEffect effect = new PlayMusicShotEffect(player);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Shot = fields.Tag("shot"u8, tags);
         if (effect.Shot.IsNone)
         {

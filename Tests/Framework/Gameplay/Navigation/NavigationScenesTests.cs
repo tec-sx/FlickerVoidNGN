@@ -55,7 +55,7 @@ public sealed class NavigationScenesTests
     }
 
     [Fact]
-    public void EntriesThatCannotBeReadAreToldAndLeftOut()
+    public void EntriesThatCannotBeReadAreTold()
     {
         string scene = """
             {
@@ -70,10 +70,10 @@ public sealed class NavigationScenesTests
 
         string told = builder.Told();
         told.Should().Contain("its mover is not an object.");
-        told.Should().Contain("its perceivable's kind is not a declared tag.");
+        told.Should().Contain("its perceivable's kind 'Nobody.Knows' was never declared.");
         told.Should().Contain("A mover's body is kinematic.");
         game.Navigation.Movers.Count.Should().Be(0);
-        game.Navigation.Perception.PerceivableCount.Should().Be(0);
+        game.Navigation.Perception.PerceivableCount.Should().Be(1);
     }
 
     [Fact]
@@ -204,6 +204,6 @@ public sealed class NavigationScenesTests
         NavigationScenesTestsBuilder builder = new NavigationScenesTestsBuilder().WithScene("Scenes/Sweep.slscene", scene);
         using Game game = builder.Build("Scenes/Sweep.slscene");
         NavigationScenesTestsBuilder.Run(game, 0.1f);
-        return builder.Told().Contains("Warning", StringComparison.Ordinal) || builder.Told().Contains("Keeper (", StringComparison.Ordinal);
+        return builder.Told().Contains("no part declared", StringComparison.Ordinal) || builder.Told().Contains("Keeper (", StringComparison.Ordinal);
     }
 }

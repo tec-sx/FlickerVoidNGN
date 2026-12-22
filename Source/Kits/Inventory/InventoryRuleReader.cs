@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Inventory.Items;
@@ -33,59 +32,58 @@ internal sealed class InventoryRuleReader
         rules.RegisterEffect("pickUp", ReadPickUp);
     }
 
-    private InventoryCondition ReadCarries(JsonElement data)
+    private InventoryCondition ReadCarries(FieldReader fields)
     {
-        return ReadCondition(data, InventoryRuleType.Carries);
+        return ReadCondition(fields, InventoryRuleType.Carries);
     }
 
-    private InventoryCondition ReadCarriesTagged(JsonElement data)
+    private InventoryCondition ReadCarriesTagged(FieldReader fields)
     {
-        return ReadCondition(data, InventoryRuleType.CarriesTagged);
+        return ReadCondition(fields, InventoryRuleType.CarriesTagged);
     }
 
-    private InventoryCondition ReadHasMoney(JsonElement data)
+    private InventoryCondition ReadHasMoney(FieldReader fields)
     {
-        return ReadCondition(data, InventoryRuleType.HasMoney);
+        return ReadCondition(fields, InventoryRuleType.HasMoney);
     }
 
-    private InventoryCondition ReadWearing(JsonElement data)
+    private InventoryCondition ReadWearing(FieldReader fields)
     {
-        return ReadCondition(data, InventoryRuleType.Wearing);
+        return ReadCondition(fields, InventoryRuleType.Wearing);
     }
 
-    private InventoryEffect ReadGiveItem(JsonElement data)
+    private InventoryEffect ReadGiveItem(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.GiveItem);
+        return ReadEffect(fields, InventoryRuleType.GiveItem);
     }
 
-    private InventoryEffect ReadTakeItem(JsonElement data)
+    private InventoryEffect ReadTakeItem(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.TakeItem);
+        return ReadEffect(fields, InventoryRuleType.TakeItem);
     }
 
-    private InventoryEffect ReadGiveMoney(JsonElement data)
+    private InventoryEffect ReadGiveMoney(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.GiveMoney);
+        return ReadEffect(fields, InventoryRuleType.GiveMoney);
     }
 
-    private InventoryEffect ReadTakeMoney(JsonElement data)
+    private InventoryEffect ReadTakeMoney(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.TakeMoney);
+        return ReadEffect(fields, InventoryRuleType.TakeMoney);
     }
 
-    private InventoryEffect ReadTakeAll(JsonElement data)
+    private InventoryEffect ReadTakeAll(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.TakeAll);
+        return ReadEffect(fields, InventoryRuleType.TakeAll);
     }
 
-    private InventoryEffect ReadPickUp(JsonElement data)
+    private InventoryEffect ReadPickUp(FieldReader fields)
     {
-        return ReadEffect(data, InventoryRuleType.PickUp);
+        return ReadEffect(fields, InventoryRuleType.PickUp);
     }
 
-    private InventoryCondition ReadCondition(JsonElement data, InventoryRuleType type)
+    private InventoryCondition ReadCondition(FieldReader fields, InventoryRuleType type)
     {
-        FieldReader fields = FieldReader.ForRule(data);
         InventoryCondition condition = new InventoryCondition(_inventories, _tags);
         condition.Type = type;
         condition.On = fields.Subject(RuleSubjectType.Instigator);
@@ -96,9 +94,8 @@ internal sealed class InventoryRuleReader
         return condition;
     }
 
-    private InventoryEffect ReadEffect(JsonElement data, InventoryRuleType type)
+    private InventoryEffect ReadEffect(FieldReader fields, InventoryRuleType type)
     {
-        FieldReader fields = FieldReader.ForRule(data);
         InventoryEffect effect = new InventoryEffect(_inventories);
         effect.Type = type;
         effect.On = fields.Subject(RuleSubjectType.Instigator);

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -30,11 +29,11 @@ public sealed class LockedCondition : Condition
         return _locks.IsLocked(entity);
     }
 
-    public static LockedCondition Read(LockKind locks, EntityNames names, JsonElement data)
+    public static LockedCondition Read(LockKind locks, EntityNames names, FieldReader fields)
     {
-        RuleThing thing = RuleThing.Read(data);
+        RuleThing thing = RuleThing.Read(fields);
         LockedCondition condition = new LockedCondition(locks, names, thing);
-        condition.FailureText = FieldReader.ForRule(data).Localized("failureText"u8);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

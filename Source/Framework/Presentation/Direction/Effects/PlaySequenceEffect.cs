@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Reading;
@@ -43,10 +42,9 @@ public sealed class PlaySequenceEffect : Effect
         _direction.Sequences.Play(sequence, on);
     }
 
-    internal static PlaySequenceEffect Read(DirectionManager? direction, JsonElement data)
+    internal static PlaySequenceEffect Read(DirectionManager? direction, FieldReader fields)
     {
         PlaySequenceEffect effect = new PlaySequenceEffect(direction);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Sequence = fields.Text("sequence"u8, "");
         if (effect.Sequence.Length == 0)
         {

@@ -430,7 +430,7 @@ public sealed class SceneManager
     // are made and a travel has no scene to go back to, so the scene goes on.
     private void ReadRows(ComponentKind kind, BuildKind rows, EntityNames names, bool apart)
     {
-        _context.Begin(_build, rows.Places, names, apart);
+        _context.Begin(_build, rows, names, apart);
         try
         {
             int count = rows.Count;
@@ -460,6 +460,7 @@ public sealed class SceneManager
             ReadOnlySpan<Entity> entities = Gather(rows, null).Slice(0, count);
             ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, count);
             kind.Read(entities, data, _context);
+            _context.TellUnread(kind.Name, count);
         }
         catch (Exception exception)
         {

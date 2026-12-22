@@ -54,6 +54,28 @@ public sealed class MusicExtensionTests : IDisposable
     }
 
     [Fact]
+    public void ALayersIconAndGroupAreTheEditorsOwnSoNoneIsTold()
+    {
+        _builder.WithFile("Street.slmusic", "{ \"layers\": [ { \"name\": \"Bass\", \"icon\": \"guitar\", \"group\": \"Sound.Bass\" } ] }");
+        _builder.Build();
+
+        _builder.Library.Find("Street.slmusic").Should().NotBeNull();
+
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
+    public void AContentCheckReadsMusicNoSceneNames()
+    {
+        _builder.WithFile("Lost.slmusic", "{ \"nobodyReads\": 1 }");
+        _builder.Build();
+
+        long problems = ContentCheck.Run(_builder.Game);
+
+        problems.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
     public void TheEffectsPlayAskReleaseAndTriggerShots()
     {
         _builder.WithBars("Bass", 0.1f);

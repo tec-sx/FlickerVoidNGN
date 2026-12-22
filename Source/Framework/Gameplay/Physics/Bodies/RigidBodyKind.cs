@@ -52,24 +52,10 @@ internal sealed class RigidBodyKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
-
-            BodyKindType kind = BodyKindType.Static;
-            int kindIndex;
-            if (!TryReadName(row, "kind"u8, KindNames, out kindIndex))
-            {
-                context.Problem(i, "its body's kind is not static, kinematic or dynamic.");
-                continue;
-            }
-
-            if (kindIndex >= 0)
-            {
-                kind = (BodyKindType)kindIndex;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            BodyKindType kind = (BodyKindType)fields.Word("kind"u8, KindNames, (int)BodyKindType.Static);
             ShapeHandle shape;
-            if (!_scenes.TryReadShape(row, context, i, out shape))
+            if (!_scenes.TryReadShape(fields, out shape))
             {
                 continue;
             }
@@ -78,18 +64,7 @@ internal sealed class RigidBodyKind : ComponentKind
             description.Mass = fields.Number("mass"u8, 0);
             description.Friction = fields.Number("friction"u8, description.Friction);
             description.Restitution = fields.Number("restitution"u8, 0);
-            int layer;
-            if (!TryReadName(row, "layer"u8, LayerNames, out layer))
-            {
-                context.Problem(i, "its body's layer is not static, moving, character or debris.");
-                continue;
-            }
-
-            if (layer >= 0)
-            {
-                description.Layer = (PhysicsLayerType)layer;
-            }
-
+            description.Layer = (PhysicsLayerType)fields.Word("layer"u8, LayerNames, (int)description.Layer);
             description.IsObstacle = fields.Switch("obstacle"u8, description.IsObstacle);
             try
             {
@@ -199,32 +174,5 @@ internal sealed class RigidBodyKind : ComponentKind
             _physics.SetVelocity(entity, new Vector3(x, y, z));
             _physics.SetAngularVelocity(entity, new Vector3(tx, ty, tz));
         }
-    }
-
-    // -1 when the name is not written; false when it is written and is none of the names.
-    private static bool TryReadName(JsonElement row, ReadOnlySpan<byte> property, string[] names, out int index)
-    {
-        index = -1;
-        JsonElement value;
-        if (!row.TryGetProperty(property, out value))
-        {
-            return true;
-        }
-
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (value.ValueEquals(names[i]))
-            {
-                index = i;
-                return true;
-            }
-        }
-
-        return false;
     }
 }

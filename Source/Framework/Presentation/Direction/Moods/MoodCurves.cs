@@ -1,7 +1,7 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Presentation.Direction.Moods;
 
@@ -19,10 +19,10 @@ public static class MoodCurves
     /// each number a key's value holds (<paramref name="curves"/> long: a colour's three); a key that can't be read is told and left
     /// out, and a number key outside the value's range is told and held inside it.
     /// </summary>
-    public static void Read(JsonElement data, int value, float period, Curve[] curves, string where, List<string> problems)
+    public static void Read(FieldReader fields, int value, float period, Curve[] curves)
     {
         float lowest = MoodValues.GetLowest(value);
         float highest = MoodValues.GetHighest(value);
-        DirectionReading.ReadCurves(data, period, curves, lowest, highest, where, problems);
+        DirectionReading.ReadCurves(fields, period, curves, lowest, highest);
     }
 }

@@ -1,8 +1,7 @@
-using System.IO;
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation.Movers;
@@ -10,15 +9,15 @@ namespace Straylight.Framework.Gameplay.Navigation.Movers;
 /// <summary>What the navigation tasks share: the value key they read, and the point a value names.</summary>
 internal static class NavigationTasks
 {
-    public static Tag ReadKey(TagRegistry tags, JsonElement data, string task)
+    public static Tag ReadKey(TagRegistry tags, FieldReader fields)
     {
-        JsonElement key;
-        if (!data.TryGetProperty("to"u8, out key) || key.ValueKind != JsonValueKind.String)
+        Tag key = fields.Tag("to"u8, tags);
+        if (key.IsNone)
         {
-            throw new InvalidDataException("A " + task + " task names the value it goes to in its to.");
+            fields.Tell("to"u8, "is left out.");
         }
 
-        return tags.Declare(key.GetString()!);
+        return key;
     }
 
     /// <summary>A point value's point, or where an entity value's entity is; false for any other value.</summary>

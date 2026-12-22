@@ -57,7 +57,7 @@ public sealed class PhysicsScenesTests
     }
 
     [Fact]
-    public void ABodyWithAnUnknownKindOrNoShapeIsToldAndLeftOut()
+    public void ABodyOfAnUnknownKindIsStaticAndOneWithNoShapeIsLeftOut()
     {
         _builder.WithScene("Scenes/Bad.slscene", """
             {
@@ -71,10 +71,10 @@ public sealed class PhysicsScenesTests
 
         using Game game = _builder.Build("Scenes/Bad.slscene");
 
-        game.Physics.BodyCount.Should().Be(0);
+        game.Physics.BodyCount.Should().Be(1);
         game.Physics.Triggers.Count.Should().Be(0);
         string told = _builder.Told();
-        told.Should().Contain("Floating").And.Contain("Shapeless").And.Contain("Nowhere");
+        told.Should().Contain("'floating' is none of static, kinematic, dynamic, so static is used").And.Contain("Shapeless").And.Contain("Nowhere");
     }
 
     [Fact]
@@ -210,8 +210,8 @@ public sealed class PhysicsScenesTests
     }
 
     [Theory]
-    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": 4 }", "kind is not a declared tag")]
-    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": \"Area.Yard\", \"activatedBy\": [] }", "activatedBy is not a declared tag")]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": 4 }", "kind is a number, not a text")]
+    [InlineData("\"trigger\": { \"shape\": { \"sphere\": 1 }, \"kind\": \"Area.Yard\", \"activatedBy\": [] }", "needs a declared tag as its kind, and as its activatedBy")]
     [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 }, \"restitution\": 1e30 }", "restitution")]
     [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1e30 } }", "10 km")]
     [InlineData("\"rigidBody\": { \"kind\": \"dynamic\", \"shape\": { \"sphere\": 1 } }, \"joint\": { \"type\": {} }", "type")]

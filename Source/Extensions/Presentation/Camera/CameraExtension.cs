@@ -1,10 +1,10 @@
-using System.Text.Json;
 using Straylight.Extensions.Presentation.Camera.Cues;
 using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Presentation.Camera;
@@ -132,25 +132,25 @@ public sealed class CameraExtension : GameModule
             _names = names;
         }
 
-        public SwitchCameraEffect ReadSwitch(JsonElement data)
+        public SwitchCameraEffect ReadSwitch(FieldReader fields)
         {
-            return SwitchCameraEffect.Read(_director, _names, data);
+            return SwitchCameraEffect.Read(_director, _names, fields);
         }
 
-        public FadeScreenEffect ReadFade(JsonElement data)
+        public FadeScreenEffect ReadFade(FieldReader fields)
         {
-            return FadeScreenEffect.Read(_director, data);
+            return FadeScreenEffect.Read(_director, fields);
         }
 
-        public CameraNode ReadSwitchNode(JsonElement data)
+        public CameraNode ReadSwitchNode(FieldReader fields)
         {
-            SwitchCameraEffect effect = SwitchCameraEffect.Read(_director, _names, data);
+            SwitchCameraEffect effect = SwitchCameraEffect.Read(_director, _names, fields);
             return new CameraNode(_director, effect, null);
         }
 
-        public CameraNode ReadFadeNode(JsonElement data)
+        public CameraNode ReadFadeNode(FieldReader fields)
         {
-            FadeScreenEffect effect = FadeScreenEffect.Read(_director, data);
+            FadeScreenEffect effect = FadeScreenEffect.Read(_director, fields);
             return new CameraNode(_director, null, effect);
         }
     }

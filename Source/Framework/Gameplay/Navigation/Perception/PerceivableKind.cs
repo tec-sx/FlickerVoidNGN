@@ -30,21 +30,8 @@ internal sealed class PerceivableKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
-
-            Tag kind = Tag.None;
-            JsonElement name;
-            if (row.TryGetProperty("kind"u8, out name))
-            {
-                string? text = name.ValueKind == JsonValueKind.String ? name.GetString() : null;
-                if (text is null || !context.Tags.TryGet(text, out kind))
-                {
-                    context.Problem(i, "its perceivable's kind is not a declared tag.");
-                    continue;
-                }
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            Tag kind = fields.KnownTag("kind"u8, context.Tags);
             float height = fields.Number("height"u8, 1);
             _perception.AddPerceivable(entities[i], height, kind);
         }

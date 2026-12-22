@@ -75,8 +75,18 @@ public class DefinitionLibraryTests
         Definition? read = library.Read(Quest);
 
         read.Should().BeNull();
-        library.Read("{\"id\":\"Quest.Cellar\"}").Should().BeNull();
         library.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void AFileThatNamesNoKindThrows()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        DefinitionLibrary library = builder.Build();
+
+        Action read = () => library.Read("""{ "id": "Quest.Cellar", "typ": "quest" }""");
+
+        read.Should().Throw<System.Text.Json.JsonException>().WithMessage("*names no kind*");
     }
 
     [Fact]

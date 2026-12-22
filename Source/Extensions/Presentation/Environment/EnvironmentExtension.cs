@@ -1,3 +1,4 @@
+using System.IO;
 using Straylight.Framework;
 using Straylight.Framework.Presentation.Direction;
 
@@ -54,6 +55,17 @@ public sealed class EnvironmentExtension : GameModule
         game.Components.Register(new SceneEnvironmentKind(_light, game.Clock));
         _system = new EnvironmentSystem(game, _light);
         game.Frame.Add(FramePhaseType.Settled, _system);
+    }
+
+    public override bool Check(Game game, string path)
+    {
+        if (_library is null || Path.GetExtension(path) != EnvironmentFile.Extension)
+        {
+            return false;
+        }
+
+        _library.Find(path);
+        return true;
     }
 
     /// <summary>The light leaves the frame and the mood, and the library lets go of its files.</summary>

@@ -126,7 +126,6 @@
       },
       "camera": {
         "projection": "perspective",
-        "height": 15,
         "far": 100
       },
       "boom": {
@@ -154,7 +153,6 @@
       },
       "camera": {
         "projection": "perspective",
-        "height": 6,
         "far": 100
       },
       "boom": {

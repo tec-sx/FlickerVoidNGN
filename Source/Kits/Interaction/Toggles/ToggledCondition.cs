@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -27,11 +26,11 @@ public sealed class ToggledCondition : Condition
         return _toggles.IsOn(entity);
     }
 
-    public static ToggledCondition Read(ToggleKind toggles, EntityNames names, JsonElement data)
+    public static ToggledCondition Read(ToggleKind toggles, EntityNames names, FieldReader fields)
     {
-        RuleThing thing = RuleThing.Read(data);
+        RuleThing thing = RuleThing.Read(fields);
         ToggledCondition condition = new ToggledCondition(toggles, names, thing);
-        condition.FailureText = FieldReader.ForRule(data).Localized("failureText"u8);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

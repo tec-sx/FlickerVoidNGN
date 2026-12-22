@@ -5,8 +5,8 @@ namespace Straylight.Framework.Tests.Sweeps;
 
 /// <summary>
 /// Sweeps wrong values through what reads a sample: every field of the sample (inside objects too, and the first item of a list of
-/// objects) is given each of the 18 wrong values in turn and is taken out once, and each case is run anew under a watchdog, counting
-/// what threw, hung, was told and passed without a word. Every level's tests use it with their own files and rows (GI63).
+/// objects) is given each of the 18 wrong values in turn, is taken out once and misspelled once, and each case is run anew under a
+/// watchdog, counting what threw, hung, was told and passed without a word. Every level's tests use it with their own files and rows (GI63).
 /// </summary>
 public static class Sweep
 {
@@ -17,9 +17,12 @@ public static class Sweep
         "-1", "0", "0.5", "1.5", "1e30", "-1e30", "1e60", "1e-30", "2147483648", "-2147483649",
     };
 
+    /// <summary>The value of a case whose field is there under a name nothing reads.</summary>
+    public const string Misspelled = "(misspelled)";
+
     private const string TakenOut = "(taken out)";
 
-    /// <summary>The cases of a sample: each field with each wrong value, and taken out.</summary>
+    /// <summary>The cases of a sample: each field with each wrong value, taken out, and misspelled, which is to be told as a wrong kind is.</summary>
     public static List<SweepCase> Cases(string sample)
     {
         JsonNode root = JsonNode.Parse(sample)!;
@@ -41,6 +44,12 @@ public static class Sweep
             JsonNode without = root.DeepClone();
             Remove(without, path);
             cases.Add(new SweepCase(path, TakenOut, without.ToJsonString(), false));
+            if (char.IsLetter(path[path.LastIndexOf('.') + 1]))
+            {
+                JsonNode value = Find(root, path)!.DeepClone();
+                Set(without, path + "x", value);
+                cases.Add(new SweepCase(path, Misspelled, without.ToJsonString(), true));
+            }
         }
 
         return cases;

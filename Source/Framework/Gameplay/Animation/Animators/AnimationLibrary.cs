@@ -87,6 +87,34 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         _resources.Changed -= HandleChanged;
     }
 
+    /// <summary>Reads the file when it is one of the library's, for a check of all the content; false for any other.</summary>
+    public bool Check(string path)
+    {
+        switch (Path.GetExtension(path))
+        {
+            case ActorFile.Extension:
+                FindActor(path);
+                return true;
+            case PoseGraphFile.Extension:
+                FindSetupFile(path);
+                return true;
+            case MotionMapFile.Extension:
+                FindMotions(path);
+                return true;
+            case BlendSpaceFile.Extension:
+                FindBlendSpace(path);
+                return true;
+            case SkeletonFile.Extension:
+                FindSkeleton(path);
+                return true;
+            case ClipExtension:
+                FindClip(path);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The model's rig (<c>Model.slrig</c> beside it), or null for a model without one.</summary>
     public Rig? FindRig(string model)
     {

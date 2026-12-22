@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
@@ -39,10 +38,9 @@ public sealed class FadeScreenEffect : Effect
         return _director.FadeScreen(Color, Amount, Seconds);
     }
 
-    internal static FadeScreenEffect Read(CameraDirector? director, JsonElement data)
+    internal static FadeScreenEffect Read(CameraDirector? director, FieldReader fields)
     {
         FadeScreenEffect effect = new FadeScreenEffect(director);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Amount = fields.Number("amount"u8, effect.Amount, 0, 1);
         effect.Seconds = fields.Number("seconds"u8, effect.Seconds, 0, CameraTransition.MostSeconds);
         Vector3 color = fields.Vector("color"u8, Vector3.Zero);

@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
@@ -97,11 +96,10 @@ public sealed class MoveToTask : BehaviourTask
         }
     }
 
-    internal static MoveToTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
+    internal static MoveToTask Read(NavigationManager navigation, TagRegistry tags, FieldReader fields)
     {
         MoveToTask task = new MoveToTask(navigation);
-        task.Key = NavigationTasks.ReadKey(tags, data, "moveTo");
-        FieldReader fields = FieldReader.ForRule(data);
+        task.Key = NavigationTasks.ReadKey(tags, fields);
         task.Near = fields.Number("near"u8, 0, 0, FieldReader.MostNumber);
         task.Run = fields.Switch("run"u8, false);
         return task;

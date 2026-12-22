@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
@@ -9,6 +8,7 @@ using Straylight.Framework.Gameplay.Navigation.Ground;
 using Straylight.Framework.Gameplay.Navigation.Movers;
 using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation;
@@ -88,17 +88,17 @@ public sealed class NavigationManager
         Proximity.RemoveDestroyed(destroyed);
     }
 
-    private BehaviourTask ReadMoveTo(JsonElement data)
+    private BehaviourTask ReadMoveTo(FieldReader fields)
     {
-        return MoveToTask.Read(this, _tags, data);
+        return MoveToTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadFace(JsonElement data)
+    private BehaviourTask ReadFace(FieldReader fields)
     {
-        return FaceTask.Read(this, _tags, data);
+        return FaceTask.Read(this, _tags, fields);
     }
 
-    private BehaviourTask ReadStop(JsonElement data)
+    private BehaviourTask ReadStop(FieldReader fields)
     {
         return new StopTask(this);
     }

@@ -110,7 +110,7 @@ public sealed class FieldReaderTests : IDisposable
 
         SweepResult result = Sweep.Run(sample, ReadEverything, TimeSpan.FromSeconds(5));
 
-        result.Cases.Should().Be(7 * 19);
+        result.Cases.Should().Be(7 * 20);
         result.Thrown.Should().BeEmpty(result.ToString());
         result.Hung.Should().BeEmpty(result.ToString());
         result.SilentWrongKinds.Should().BeEmpty(result.ToString());
@@ -127,6 +127,7 @@ public sealed class FieldReaderTests : IDisposable
         fields.Int("count"u8, 0, 0, 16);
         FieldReader shake = fields.Inside("shake"u8);
         shake.Number("position"u8, 0);
+        fields.TellUnread();
         return builder.Problems.Count > 0;
     }
 
@@ -146,11 +147,76 @@ public sealed class FieldReaderTests : IDisposable
     [Fact]
     public void ARuleThrowsAtItsFirstWrongValueNamingItselfAndTheField()
     {
-        Action read = () => _builder.ReadRule("""{ "type": "shakeCamera", "seconds": "long" }""").Number("seconds"u8, 1);
-        Action inside = () => _builder.ReadRule("""{ "type": "switchCamera", "transition": { "seconds": -1 } }""").Inside("transition"u8).Number("seconds"u8, 1, 0, 60);
+        Action read = () => _builder.ReadRule("""{ "seconds": "long" }""", "shakeCamera").Number("seconds"u8, 1);
+        Action inside = () => _builder.ReadRule("""{ "transition": { "seconds": -1 } }""", "switchCamera").Inside("transition"u8).Number("seconds"u8, 1, 0, 60);
 
         read.Should().Throw<JsonException>().WithMessage("shakeCamera's seconds is a text, not a number*");
         inside.Should().Throw<JsonException>().WithMessage("switchCamera's transition's seconds -1 is outside*");
+    }
+
+    [Fact]
+    public void TellsEachFieldNothingAskedForWithTheWayToIt()
+    {
+        FieldReader fields = _builder.Read("""
+            { "range": 1, "rage": 2, "$note": "for people", "drawnAt": 3, "nothing": null, "loops": null,
+              "shape": { "box": 1, "ball": 2 }, "parts": [ { "name": "Door" }, { "name": "Wall", "nme": 1 } ], "free": { "Any": { "thing": 1 } } }
+            """);
+        fields.Number("range"u8, 0);
+        fields.Switch("loops"u8, false);
+        fields.Skip("drawnAt"u8);
+        fields.Inside("shape"u8).Number("box"u8, 0);
+        JsonElement value;
+        fields.TryGet("free"u8, out value);
+        fields.TryGetList("parts"u8, out value);
+        foreach (JsonElement part in value.EnumerateArray())
+        {
+            fields.Over(part, "part").Text("name"u8);
+        }
+
+        fields.TellUnread();
+
+        _builder.Problems.Should().Equal(
+            "Moods/Dusk.slmood has a field 'rage' that nothing reads.",
+            "Moods/Dusk.slmood has a field 'nothing' that nothing reads.",
+            "Moods/Dusk.slmood has a field 'shape.ball' that nothing reads.",
+            "Moods/Dusk.slmood has a field 'parts[1].nme' that nothing reads.");
+    }
+
+    [Fact]
+    public void AnObjectAskedOnlyForWhatItDoesNotHaveIsToldToo()
+    {
+        FieldReader fields = _builder.Read("""{ "rnge": 1 }""");
+        fields.Number("range"u8, 0);
+
+        fields.TellUnread();
+
+        _builder.Problems.Should().ContainSingle().Which.Should().Contain("'rnge'");
+    }
+
+    [Fact]
+    public void TellsNoUnreadFieldWhereSomethingElseIsWrongAsTheRestMayNotHaveBeenRead()
+    {
+        FieldReader fields = _builder.Read("""{ "range": "far", "rage": 2 }""");
+        fields.Number("range"u8, 0);
+
+        fields.TellUnread();
+
+        _builder.Problems.Should().ContainSingle().Which.Should().Contain("range is a text");
+    }
+
+    [Fact]
+    public void ARuleWithAFieldNothingReadsThrows()
+    {
+        Action tell = () => _builder.ReadRule("""{ "secnds": 1 }""", "shakeCamera").TellUnread();
+        Action read = () =>
+        {
+            FieldReader fields = _builder.ReadRule("""{ "seconds": 1, "secnds": 1 }""", "shakeCamera");
+            fields.Number("seconds"u8, 1);
+            fields.TellUnread();
+        };
+
+        tell.Should().NotThrow("nobody read it by name");
+        read.Should().Throw<JsonException>().WithMessage("shakeCamera has a field 'secnds' that nothing reads.");
     }
 
     [Fact]

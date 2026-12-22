@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
@@ -14,10 +13,9 @@ public sealed class AddFact : Effect
         context.Facts.Add(Fact, Amount);
     }
 
-    public static AddFact Read(JsonElement data, TagRegistry tags)
+    public static AddFact Read(FieldReader fields, TagRegistry tags)
     {
         AddFact effect = new AddFact();
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Fact = fields.KnownTag("fact"u8, tags);
         if (effect.Fact.IsNone)
         {

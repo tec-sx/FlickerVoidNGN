@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -12,6 +11,7 @@ using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -435,19 +435,19 @@ public sealed class DirectionManager : IDisposable
             _direction = direction;
         }
 
-        public ShakeCameraEffect ReadShake(JsonElement data)
+        public ShakeCameraEffect ReadShake(FieldReader fields)
         {
-            return ShakeCameraEffect.Read(_direction, data);
+            return ShakeCameraEffect.Read(_direction, fields);
         }
 
-        public PunchCameraEffect ReadPunch(JsonElement data)
+        public PunchCameraEffect ReadPunch(FieldReader fields)
         {
-            return PunchCameraEffect.Read(_direction, data);
+            return PunchCameraEffect.Read(_direction, fields);
         }
 
-        public PlaySequenceEffect ReadPlay(JsonElement data)
+        public PlaySequenceEffect ReadPlay(FieldReader fields)
         {
-            return PlaySequenceEffect.Read(_direction, data);
+            return PlaySequenceEffect.Read(_direction, fields);
         }
     }
 }

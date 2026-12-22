@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Shapes;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -39,33 +40,28 @@ internal sealed class TriggerKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             Entity entity = entities[i];
             ShapeHandle shape;
             VolumeShape volume;
             JsonElement own;
             bool ofVolume = false;
-            if (!row.TryGetProperty("shape"u8, out own) && _volumes.TryGet(entity, out volume))
+            if (!fields.TryGet("shape"u8, out own) && _volumes.TryGet(entity, out volume))
             {
                 shape = _scenes.GetVolumeShape(in volume);
                 ofVolume = true;
             }
-            else if (!_scenes.TryReadShape(row, context, i, out shape))
+            else if (!_scenes.TryReadShape(fields, out shape))
             {
                 continue;
             }
 
-            Tag kind;
-            if (!TryReadTag(row, "kind"u8, context.Tags, out kind) || kind.IsNone)
+            Tag kind = fields.KnownTag("kind"u8, context.Tags);
+            Tag activatedBy = fields.KnownTag("activatedBy"u8, context.Tags);
+            JsonElement named;
+            if (kind.IsNone || (activatedBy.IsNone && fields.TryGet("activatedBy"u8, out named)))
             {
-                context.Problem(i, "its trigger's kind is not a declared tag.");
-                continue;
-            }
-
-            Tag activatedBy;
-            if (!TryReadTag(row, "activatedBy"u8, context.Tags, out activatedBy))
-            {
-                context.Problem(i, "its trigger's activatedBy is not a declared tag.");
+                fields.TellWhole("needs a declared tag as its kind, and as its activatedBy when it has one, so it is left out.");
                 continue;
             }
 
@@ -123,24 +119,5 @@ internal sealed class TriggerKind : ComponentKind
         {
             _ofVolume.Remove(destroyed[i]);
         }
-    }
-
-    // None when the property is left out; false when it names no declared tag.
-    private static bool TryReadTag(JsonElement row, ReadOnlySpan<byte> property, TagRegistry tags, out Tag tag)
-    {
-        tag = Tag.None;
-        JsonElement value;
-        if (!row.TryGetProperty(property, out value))
-        {
-            return true;
-        }
-
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        string name = value.GetString()!;
-        return tags.TryGet(name, out tag);
     }
 }

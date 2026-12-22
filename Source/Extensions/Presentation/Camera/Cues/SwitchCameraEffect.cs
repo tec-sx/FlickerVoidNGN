@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
@@ -50,10 +49,9 @@ public sealed class SwitchCameraEffect : Effect
         return _director.Request(Switch, camera, in Transition);
     }
 
-    internal static SwitchCameraEffect Read(CameraDirector? director, EntityNames names, JsonElement data)
+    internal static SwitchCameraEffect Read(CameraDirector? director, EntityNames names, FieldReader fields)
     {
         SwitchCameraEffect effect = new SwitchCameraEffect(director, names);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Switch = CameraReading.ReadSwitchType(fields);
         effect.Camera = fields.Id("camera"u8);
         if (effect.Camera.IsNone && effect.Switch != CameraSwitchType.Pop)

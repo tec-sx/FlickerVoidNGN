@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Behaviour;
@@ -21,6 +22,7 @@ public sealed class StateTree
     public const float DefaultTurnSeconds = 0.5f;
 
     private static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
+    private static readonly string[] TriggerNames = new string[] { "turn", "succeeded", "failed", "completed" };
 
     public readonly string Path;
 
@@ -210,55 +212,32 @@ public sealed class StateTree
 
     private static StateTree Read(JsonElement root, string path, BehaviourTaskTypes types, RuleTypes rules, TagRegistry tags)
     {
+        FieldReader fields = FieldReader.ForRule(root, "a state tree");
         JsonElement states;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("states", out states) || states.ValueKind != JsonValueKind.Array || states.GetArrayLength() == 0)
+        if (!fields.TryGetList("states"u8, out states) || states.GetArrayLength() == 0)
         {
-            throw new InvalidDataException(path + ": a state tree has a list of states.");
+            fields.TellWhole("has a list of states.");
         }
 
-        float turnSeconds = DefaultTurnSeconds;
-        JsonElement turn;
-        if (root.TryGetProperty("turnSeconds", out turn) && turn.ValueKind == JsonValueKind.Number)
-        {
-            turnSeconds = turn.GetSingle();
-        }
-
-        Tag[] keys = ReadKeys(root, tags);
+        float turnSeconds = fields.Number("turnSeconds"u8, DefaultTurnSeconds, 0, FieldReader.MostNumber);
+        List<Tag> keys = new List<Tag>();
+        fields.Tags("keys"u8, tags, keys);
         int targetKey = -1;
-        JsonElement target;
-        if (root.TryGetProperty("targetKey", out target) && target.ValueKind == JsonValueKind.String)
+        Tag target = fields.Tag("targetKey"u8, tags);
+        if (!target.IsNone)
         {
-            Tag key = tags.Declare(target.GetString()!);
-            targetKey = Array.IndexOf(keys, key);
+            targetKey = keys.IndexOf(target);
             if (targetKey < 0)
             {
-                throw new InvalidDataException(path + ": the target key '" + target.GetString() + "' is not one of the tree's keys.");
+                fields.Tell("targetKey"u8, "'" + tags.GetName(target) + "' is not one of the tree's keys.");
             }
         }
 
         Building building = new Building(path, types, rules, tags);
-        building.ReadStates(states, -1, 0);
+        building.ReadStates(fields, states, -1, 0);
         building.FirstTask.Add(building.Tasks.Count);
-        return new StateTree(path, turnSeconds, keys, targetKey, building);
-    }
-
-    private static Tag[] ReadKeys(JsonElement root, TagRegistry tags)
-    {
-        JsonElement list;
-        if (!root.TryGetProperty("keys", out list) || list.ValueKind != JsonValueKind.Array)
-        {
-            return Array.Empty<Tag>();
-        }
-
-        Tag[] keys = new Tag[list.GetArrayLength()];
-        int i = 0;
-        foreach (JsonElement key in list.EnumerateArray())
-        {
-            keys[i] = tags.Declare(key.GetString() ?? string.Empty);
-            i++;
-        }
-
-        return keys;
+        fields.TellUnread();
+        return new StateTree(path, turnSeconds, keys.ToArray(), targetKey, building);
     }
 
     private static int ResolveTarget(Building building, string to)
@@ -325,7 +304,7 @@ public sealed class StateTree
             _tags = tags;
         }
 
-        public void ReadStates(JsonElement list, int parent, int depth)
+        public void ReadStates(FieldReader tree, JsonElement list, int parent, int depth)
         {
             if (depth >= MaxDepth)
             {
@@ -334,125 +313,97 @@ public sealed class StateTree
 
             foreach (JsonElement data in list.EnumerateArray())
             {
-                ReadState(data, parent, depth);
+                FieldReader fields = tree.Over(data, "state " + States.Count);
+                ReadState(fields, parent, depth);
             }
         }
 
         // A state's tasks and transitions are read before its children's, so each state's are one run, in state order.
-        private void ReadState(JsonElement data, int parent, int depth)
+        private void ReadState(FieldReader fields, int parent, int depth)
         {
-            JsonElement nameValue;
-            if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("name", out nameValue) || nameValue.ValueKind != JsonValueKind.String)
+            Tag named = fields.Tag("name"u8, _tags);
+            if (named.IsNone)
             {
-                throw new InvalidDataException(Path + ": state " + States.Count + " has no name.");
+                fields.Tell("name"u8, "is left out.");
             }
 
-            string name = nameValue.GetString()!;
+            string name = _tags.GetName(named);
             int state = States.Count;
             if (!ByName.TryAdd(name, state))
             {
                 throw new InvalidDataException(Path + ": two states are named '" + name + "'.");
             }
 
-            States.Add(_tags.Declare(name));
+            States.Add(named);
             Parents.Add(parent);
             Depths.Add(depth);
             Ends.Add(state + 1);
-            Conditions.Add(ReadConditions(data));
+            ConditionSet conditions = ReadConditions(fields);
+            Conditions.Add(conditions);
             FirstTask.Add(Tasks.Count);
             JsonElement tasks;
-            if (data.TryGetProperty("tasks", out tasks) && tasks.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("tasks"u8, out tasks))
             {
-                foreach (JsonElement task in tasks.EnumerateArray())
+                foreach (JsonElement data in tasks.EnumerateArray())
                 {
-                    Tasks.Add(ReadTask(task));
+                    FieldReader task = fields.Over(data, "a task of the state " + name);
+                    string type = task.Text("type"u8, string.Empty);
+                    task = fields.Over(data, "the task " + type + " of the state " + name);
+                    BehaviourTask read = _types.Read(type, task);
+                    Tasks.Add(read);
                 }
             }
 
             TransitionFirst.Add(Transitions.Count);
             JsonElement transitions;
-            if (data.TryGetProperty("transitions", out transitions) && transitions.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("transitions"u8, out transitions))
             {
-                foreach (JsonElement transition in transitions.EnumerateArray())
+                foreach (JsonElement data in transitions.EnumerateArray())
                 {
-                    Transitions.Add(ReadTransition(transition));
+                    FieldReader part = fields.Over(data, "a transition of the state " + name);
+                    PendingTransition transition = ReadTransition(part);
+                    Transitions.Add(transition);
                 }
             }
 
             JsonElement children;
-            if (data.TryGetProperty("children", out children) && children.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("children"u8, out children))
             {
-                ReadStates(children, state, depth + 1);
+                ReadStates(fields, children, state, depth + 1);
             }
 
             Ends[state] = States.Count;
         }
 
-        private BehaviourTask ReadTask(JsonElement data)
+        private PendingTransition ReadTransition(FieldReader fields)
         {
-            JsonElement type;
-            if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("type", out type) || type.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException(Path + ": a task in state " + (States.Count - 1) + " has no type.");
-            }
-
-            return _types.Read(type.GetString()!, data);
-        }
-
-        private PendingTransition ReadTransition(JsonElement data)
-        {
-            JsonElement to;
-            if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("to", out to) || to.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException(Path + ": a transition in state " + (States.Count - 1) + " has no target.");
-            }
-
             PendingTransition transition = new PendingTransition();
-            transition.To = to.GetString()!;
-            transition.Trigger = TransitionTriggerType.Turn;
-            transition.Conditions = ReadConditions(data);
-            JsonElement on;
-            bool hasOn = data.TryGetProperty("on", out on);
-            JsonElement signal;
-            bool hasSignal = data.TryGetProperty("signal", out signal);
-            if (hasOn && hasSignal)
+            transition.To = fields.Text("to"u8, string.Empty);
+            if (transition.To.Length == 0)
             {
-                throw new InvalidDataException(Path + ": a transition waits for an end or a signal, not both.");
+                fields.Tell("to"u8, "is left out.");
             }
 
-            if (hasOn)
+            transition.Trigger = (TransitionTriggerType)fields.Word("on"u8, TriggerNames, (int)TransitionTriggerType.Turn);
+            transition.Signal = fields.Tag("signal"u8, _tags);
+            transition.Conditions = ReadConditions(fields);
+            if (!transition.Signal.IsNone)
             {
-                transition.Trigger = ReadTrigger(on.GetString());
-            }
+                if (transition.Trigger != TransitionTriggerType.Turn)
+                {
+                    fields.TellWhole("waits for an end or a signal, not both.");
+                }
 
-            if (hasSignal)
-            {
                 transition.Trigger = TransitionTriggerType.Signal;
-                transition.Signal = _tags.Declare(signal.GetString() ?? string.Empty);
             }
 
             return transition;
         }
 
-        private TransitionTriggerType ReadTrigger(string? on)
-        {
-            switch (on)
-            {
-                case "succeeded":
-                    return TransitionTriggerType.Succeeded;
-                case "failed":
-                    return TransitionTriggerType.Failed;
-                case "completed":
-                    return TransitionTriggerType.Completed;
-                default:
-                    throw new InvalidDataException(Path + ": a transition is on succeeded, failed or completed, not '" + on + "'.");
-            }
-        }
-
-        private ConditionSet ReadConditions(JsonElement data)
+        private ConditionSet ReadConditions(FieldReader fields)
         {
             JsonElement conditions;
-            if (data.TryGetProperty("conditions", out conditions))
+            if (fields.TryGet("conditions"u8, out conditions))
             {
                 return _rules.ReadConditions(conditions);
             }

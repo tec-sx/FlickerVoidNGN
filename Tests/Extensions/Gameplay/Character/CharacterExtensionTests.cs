@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Extensions.Gameplay.Character.Styles;
@@ -343,6 +344,18 @@ public sealed class CharacterExtensionTests : IDisposable
         _builder.Frame(0.1f);
 
         _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AContentCheckReadsACharacterNoSceneNames()
+    {
+        GameOptions options = CharacterExtensionTestsBuilder.CreateOptions(new CharacterExtension());
+        MemoryFileSource files = new MemoryFileSource("content");
+        files.Add("Lost.slcharacter", "{ \"nobodyReads\": 1 }");
+        options.Engine.Resources.Sources = new IFileSource[] { files };
+        using Game game = Game.Create(options);
+
+        ContentCheck.Run(game).Should().Be(1);
     }
 
     [Fact]

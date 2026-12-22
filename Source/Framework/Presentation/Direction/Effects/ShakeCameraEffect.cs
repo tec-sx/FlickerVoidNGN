@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -40,10 +39,9 @@ public sealed class ShakeCameraEffect : Effect
         }
     }
 
-    internal static ShakeCameraEffect Read(DirectionManager? direction, JsonElement data)
+    internal static ShakeCameraEffect Read(DirectionManager? direction, FieldReader fields)
     {
         ShakeCameraEffect effect = new ShakeCameraEffect(direction);
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Strength = fields.Number("strength"u8, effect.Strength, 0, 1);
         effect.Seconds = fields.Number("seconds"u8, effect.Seconds, 0.001f, 3600);
         effect.Camera = fields.Id("camera"u8);

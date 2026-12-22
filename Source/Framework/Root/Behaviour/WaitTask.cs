@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Behaviour;
 
@@ -23,16 +24,15 @@ public sealed class WaitTask : BehaviourTask
         }
     }
 
-    internal static BehaviourTask Read(JsonElement data)
+    internal static BehaviourTask Read(FieldReader fields)
     {
         WaitTask task = new WaitTask();
-        JsonElement seconds;
-        if (!data.TryGetProperty("seconds", out seconds) || seconds.ValueKind != JsonValueKind.Number)
+        task.Seconds = fields.Number("seconds"u8, -1, 0, FieldReader.MostNumber);
+        if (task.Seconds < 0)
         {
-            throw new InvalidDataException("A wait task has its seconds.");
+            fields.Tell("seconds"u8, "is left out.");
         }
 
-        task.Seconds = seconds.GetSingle();
         return task;
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
@@ -22,10 +21,9 @@ public sealed class GrantTag : Effect
         }
     }
 
-    public static GrantTag Read(JsonElement data, TagRegistry tags, bool revoke)
+    public static GrantTag Read(FieldReader fields, TagRegistry tags, bool revoke)
     {
         GrantTag effect = new GrantTag();
-        FieldReader fields = FieldReader.ForRule(data);
         effect.Tag = fields.KnownTag("tag"u8, tags);
         if (effect.Tag.IsNone)
         {

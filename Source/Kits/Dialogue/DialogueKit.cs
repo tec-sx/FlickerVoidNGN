@@ -77,39 +77,28 @@ public sealed class DialogueKit : GameModule
         }
     }
 
-    private FlowNode ReadLine(JsonElement data)
+    private FlowNode ReadLine(FieldReader fields)
     {
-        LineNode? node = data.Deserialize(_json!.LineNode);
-        if (node is null)
-        {
-            throw new JsonException("A line node holds nothing.");
-        }
-
+        LineNode node = fields.Read(_json!.LineNode);
         node.Conversations = _conversations;
         return node;
     }
 
-    private FlowNode ReadChoice(JsonElement data)
+    private FlowNode ReadChoice(FieldReader fields)
     {
-        ChoiceNode? node = data.Deserialize(_json!.ChoiceNode);
-        if (node is null)
-        {
-            throw new JsonException("A choice node holds nothing.");
-        }
-
+        ChoiceNode node = fields.Read(_json!.ChoiceNode);
         node.Conversations = _conversations;
         return node;
     }
 
-    private Effect ReadTalk(JsonElement data)
+    private Effect ReadTalk(FieldReader fields)
     {
         return new TalkEffect(_conversations!);
     }
 
-    private Condition ReadInConversation(JsonElement data)
+    private Condition ReadInConversation(FieldReader fields)
     {
         InConversationCondition condition = new InConversationCondition(_conversations!);
-        FieldReader fields = FieldReader.ForRule(data);
         condition.WithTarget = fields.Switch("withTarget"u8, false);
         return condition;
     }

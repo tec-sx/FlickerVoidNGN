@@ -107,6 +107,23 @@ public sealed class AudioLibrary : IDisposable
         return clip;
     }
 
+    /// <summary>Reads the file when it is one of the library's, for a check of all the content; false for any other.</summary>
+    public bool Check(string path)
+    {
+        switch (Path.GetExtension(path))
+        {
+            case SoundDefinition.Extension:
+                FindSound(path);
+                return true;
+            case MixExtension:
+                List<MixState> states = new List<MixState>();
+                ReadMix(path, states);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The states of a <c>.slmix</c> file, added to <paramref name="into"/>; false, logged once, when it can't be read.</summary>
     internal bool ReadMix(string path, List<MixState> into)
     {
@@ -139,6 +156,7 @@ public sealed class AudioLibrary : IDisposable
                 }
             }
 
+            fields.TellUnread();
             WarnProblems();
             return true;
         }
@@ -206,6 +224,8 @@ public sealed class AudioLibrary : IDisposable
             sound.Throttle = fields.Number("throttle"u8, 0, 0, float.PositiveInfinity);
             List<string> paths = new List<string>();
             fields.Texts("clips"u8, paths);
+            fields.Skip("group"u8);
+            fields.TellUnread();
             WarnProblems();
             return ReadClips(paths, sound);
         }
@@ -257,7 +277,7 @@ public sealed class AudioLibrary : IDisposable
         Tag name = fields.Tag("name"u8, _tags);
         if (name.IsNone)
         {
-            Warn(path + ": a state has no name, so it is left out.");
+            fields.TellWhole("has no name, so it is left out.");
             return null;
         }
 
@@ -271,7 +291,7 @@ public sealed class AudioLibrary : IDisposable
                 AudioBusType bus;
                 if (!AudioReading.TryReadBus(duck, "bus"u8, AudioBusType.Master, out bus))
                 {
-                    Warn(path + ": a duck's bus is none of music, ambience, effects, dialogue and interface, so it is left out.");
+                    duck.Tell("bus"u8, "is none of music, ambience, effects, dialogue and interface, so the duck is left out.");
                     continue;
                 }
 

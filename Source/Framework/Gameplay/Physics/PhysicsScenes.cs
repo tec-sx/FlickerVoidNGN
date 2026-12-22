@@ -23,34 +23,34 @@ internal sealed class PhysicsScenes
         _shapes = shapes;
     }
 
-    public bool TryReadShape(JsonElement data, SceneContext context, int row, out ShapeHandle shape)
+    public bool TryReadShape(FieldReader fields, out ShapeHandle shape)
     {
         shape = ShapeHandle.None;
-        JsonElement shapeData;
-        if (!data.TryGetProperty("shape"u8, out shapeData) || shapeData.ValueKind != JsonValueKind.Object)
+        FieldReader form = fields.Inside("shape"u8);
+        if (!form.IsObject)
         {
-            context.Problem(row, "it has no shape.");
+            fields.TellWhole("has no shape, so it is left out.");
             return false;
         }
 
         Span<float> numbers = stackalloc float[3];
         JsonElement part;
         Vector4 key;
-        if (shapeData.TryGetProperty("box"u8, out part) && FieldReader.TryReadNumbers(part, numbers))
+        if (form.TryGet("box"u8, out part) && FieldReader.TryReadNumbers(part, numbers))
         {
             key = new Vector4(numbers[0], numbers[1], numbers[2], (float)ShapeKindType.Box);
         }
-        else if (shapeData.TryGetProperty("sphere"u8, out part) && part.ValueKind == JsonValueKind.Number)
+        else if (form.TryGet("sphere"u8, out part) && part.ValueKind == JsonValueKind.Number)
         {
             key = new Vector4(part.GetSingle(), 0, 0, (float)ShapeKindType.Sphere);
         }
-        else if (shapeData.TryGetProperty("capsule"u8, out part) && FieldReader.TryReadNumbers(part, numbers.Slice(0, 2)))
+        else if (form.TryGet("capsule"u8, out part) && FieldReader.TryReadNumbers(part, numbers.Slice(0, 2)))
         {
             key = new Vector4(numbers[0], numbers[1], 0, (float)ShapeKindType.Capsule);
         }
         else
         {
-            context.Problem(row, "its shape is not a box of three half sizes, a sphere's radius or a capsule's radius and height.");
+            form.TellWhole("is not a box of three half sizes, a sphere's radius or a capsule's radius and height.");
             return false;
         }
 
@@ -65,7 +65,7 @@ internal sealed class PhysicsScenes
         }
         catch (ArgumentException exception)
         {
-            context.Problem(row, exception.Message);
+            form.TellWhole("can't be made: " + exception.Message);
             return false;
         }
 

@@ -53,6 +53,7 @@ public sealed class SkeletonFile
                 fields.Texts("translated"u8, skeleton.Translated);
             }
 
+            fields.TellUnread();
             return skeleton;
         }
     }

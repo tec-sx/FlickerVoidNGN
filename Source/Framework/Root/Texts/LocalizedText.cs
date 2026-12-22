@@ -57,8 +57,10 @@ public readonly struct LocalizedText
             throw new InvalidDataException("a text is an object with a key and a text, not " + data.GetRawText() + ".");
         }
 
-        FieldReader fields = FieldReader.ForRule(data);
-        return Read(fields);
+        FieldReader fields = FieldReader.ForRule(data, "text");
+        LocalizedText read = Read(fields);
+        fields.TellUnread();
+        return read;
     }
 
     /// <summary>The text the reader is over, what is wrong in it told.</summary>
