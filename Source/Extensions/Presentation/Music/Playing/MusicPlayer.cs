@@ -284,16 +284,7 @@ public sealed class MusicPlayer
         }
 
         Playing top = stack[stack.Count - 1];
-        List<MusicCue> cues = top.Arrangement.Cues;
-        top.PickedCue = -1;
-        for (int i = 0; i < cues.Count; i++)
-        {
-            if (!cue.IsNone && cues[i].Name == cue)
-            {
-                top.PickedCue = i;
-            }
-        }
-
+        Pick(top, cue);
         GatherAsked();
         UpdateWants(top, CreateContext());
     }
@@ -632,7 +623,7 @@ public sealed class MusicPlayer
         _told = _events.Count;
     }
 
-    /// <summary>What a save keeps: the tags scripts asked for, then each stack bottom up with the bar it is at.</summary>
+    /// <summary>What a save keeps: the tags scripts asked for, then each stack bottom up with the bar it is at and the cue set over the asks.</summary>
     internal void Save(SaveWriter writer)
     {
         writer.Write(_scriptAsks.Count);
@@ -655,9 +646,16 @@ public sealed class MusicPlayer
                     bar = Math.Floor(playing.HeldBar);
                 }
 
+                Tag cue = Tag.None;
+                if (playing.PickedCue >= 0)
+                {
+                    cue = playing.Arrangement.Cues[playing.PickedCue].Name;
+                }
+
                 writer.Write(playing.Arrangement.Path);
                 writer.Write(bus);
                 writer.Write(bar);
+                writer.Write(cue);
             }
         }
     }
@@ -685,6 +683,7 @@ public sealed class MusicPlayer
             string path = reader.ReadText();
             int bus = reader.ReadInt();
             double bar = reader.ReadDouble();
+            Tag cue = reader.ReadTag();
             MusicArrangement? arrangement = _library.Find(path);
             if (arrangement is null || bus < 0 || bus >= Buses)
             {
@@ -706,6 +705,7 @@ public sealed class MusicPlayer
 
             Playing playing = CreatePlaying(arrangement);
             playing.StartBar = Math.Max(1, bar);
+            Pick(playing, cue);
             Begin(playing, start, playing.StartBar, false);
             stack.Add(playing);
         }
@@ -1081,6 +1081,19 @@ public sealed class MusicPlayer
         {
             playing.ChosenCue = cue;
             playing.Sequencer.Want(cue);
+        }
+    }
+
+    private static void Pick(Playing playing, Tag cue)
+    {
+        List<MusicCue> cues = playing.Arrangement.Cues;
+        playing.PickedCue = -1;
+        for (int i = 0; i < cues.Count; i++)
+        {
+            if (!cue.IsNone && cues[i].Name == cue)
+            {
+                playing.PickedCue = i;
+            }
         }
     }
 

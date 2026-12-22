@@ -589,6 +589,27 @@ public sealed class MusicPlayerTests : IDisposable
     }
 
     [Fact]
+    public void SavesTheCueSetOverTheAsks()
+    {
+        string music = _builder.WithArrangement("Street", LongBass, TwoCues);
+        _builder.Audio.WithScene(Floor);
+        _builder.Build();
+        Tag inn = _builder.Tag("Music.Street.Inn");
+        Start(music);
+        PlayTo(1.2);
+        _builder.Music.SetCue(inn, AudioBusType.Music);
+        PlayTo(1.5);
+        _builder.Game.Saves.Write("Quick", SaveKindType.Quick);
+        _builder.PlayFor(1);
+        _builder.Music.StopNow(AudioBusType.Music);
+
+        _builder.Game.Saves.Load("Quick", out string problem).Should().BeTrue(problem);
+        _builder.PlayFor(Bar);
+
+        _builder.Music.GetCue(AudioBusType.Music).Should().Be(inn);
+    }
+
+    [Fact]
     public void PlaysASceneMusicsArrangementsAsPlayBeginsAndStopsThemWhenNoneIsLeft()
     {
         string music = _builder.WithArrangement("Street", Bass);
