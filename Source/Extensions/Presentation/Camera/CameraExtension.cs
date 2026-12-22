@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Straylight.Extensions.Presentation.Camera.Cues;
+using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;

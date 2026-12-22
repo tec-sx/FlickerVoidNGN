@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Presentation.Camera;

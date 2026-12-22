@@ -1,3 +1,4 @@
+using Straylight.Extensions.Presentation.Camera.Cues;
 using Straylight.Framework;
 using Straylight.Framework.Gameplay.Physics.Triggers;
 

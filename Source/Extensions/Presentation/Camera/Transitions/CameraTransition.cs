@@ -4,7 +4,7 @@ using System.Text.Json;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Reading;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Presentation.Camera.Transitions;
 
 /// <summary>
 /// How a switch looks: <c>{ "type": "blend", "seconds": 1, "ease": "easeInOut" }</c>, <c>{ "type": "fade", "seconds": 0.4,

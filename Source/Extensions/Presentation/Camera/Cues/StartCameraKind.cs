@@ -1,10 +1,11 @@
 using System;
 using System.Text.Json;
+using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Extensions.Presentation.Camera;
+namespace Straylight.Extensions.Presentation.Camera.Cues;
 
 /// <summary>
 /// The camera a scene starts on: <c>"startCamera": { "transition": { "type": "fade", "seconds": 0, "inSeconds": 1 } }</c> on an
