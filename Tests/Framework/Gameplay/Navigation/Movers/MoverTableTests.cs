@@ -1,11 +1,13 @@
 using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Tests.Ground;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Tests;
 using Xunit;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests;
+namespace Straylight.Framework.Gameplay.Navigation.Tests.Movers;
 
 /// <summary>Movers told where to go, walking their ways, steered, turning, and blocked.</summary>
 public sealed class MoverTableTests

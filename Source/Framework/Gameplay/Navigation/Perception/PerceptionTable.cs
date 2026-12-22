@@ -7,7 +7,7 @@ using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Perception;
 
 /// <summary>
 /// Who sees and hears whom. A perceiver looks at its own interval, the perceivers spread over it: it asks the near-by grid for the

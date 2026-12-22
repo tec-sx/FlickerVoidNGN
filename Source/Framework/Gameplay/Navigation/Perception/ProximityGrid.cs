@@ -5,7 +5,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Perception;
 
 /// <summary>
 /// What is near a point, by kind, without asking physics: tracked entities in square cells over the ground, found by the cells a

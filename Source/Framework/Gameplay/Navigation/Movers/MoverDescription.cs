@@ -1,6 +1,6 @@
 using System;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>What a mover is made with: how fast it walks, runs and turns, how high its place stands over the ground, and whether its clips move it.</summary>
 public struct MoverDescription

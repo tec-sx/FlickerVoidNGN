@@ -6,7 +6,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>
 /// Walks each agent to what one of its values names, a point or an entity, and succeeds on arriving:

@@ -2,10 +2,12 @@ using System.Numerics;
 using System.Text;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
-using Xunit;
 using Straylight.Framework.Tests.Sweeps;
+using Xunit;
 
 namespace Straylight.Framework.Gameplay.Navigation.Tests;
 

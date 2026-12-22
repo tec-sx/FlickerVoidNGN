@@ -6,7 +6,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>
 /// Movers in scene files: <c>"mover": { "speed": 1.4, "runSpeed": 2.8, "turnSpeed": 360, "groundOffset": 0.9, "rootMotion": false }</c>,

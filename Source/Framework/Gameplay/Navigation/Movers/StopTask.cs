@@ -2,7 +2,7 @@ using System;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>Stops each agent where it stands as it enters, and succeeds: <c>{ "type": "stop" }</c>.</summary>
 public sealed class StopTask : BehaviourTask

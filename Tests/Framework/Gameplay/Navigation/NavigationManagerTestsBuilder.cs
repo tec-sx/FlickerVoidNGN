@@ -3,6 +3,8 @@ using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Movers;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Bodies;
 using Straylight.Framework.Gameplay.Physics.Layers;

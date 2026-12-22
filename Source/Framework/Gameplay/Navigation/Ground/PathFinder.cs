@@ -12,7 +12,7 @@ using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Gameplay.Physics.Triggers;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Ground;
 
 /// <summary>
 /// Finds ways over the walkable ground, round the bodies marked as obstacles. The ground is tiles on one grid over the world, each

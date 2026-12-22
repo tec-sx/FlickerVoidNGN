@@ -2,7 +2,7 @@ using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Perception;
 
 /// <summary>Something was seen, lost from sight or heard: who perceived, whom (the noise's source for a noise), where, and its kind.</summary>
 public readonly struct PerceptionEvent

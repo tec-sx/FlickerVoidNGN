@@ -9,7 +9,7 @@ using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
-using Straylight.Framework.Gameplay.Navigation;
+using Straylight.Framework.Gameplay.Navigation.Movers;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
 

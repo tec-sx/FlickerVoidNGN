@@ -6,7 +6,7 @@ using DotRecast.Core.Numerics;
 using DotRecast.Recast;
 using Straylight.Framework.Gameplay.Physics.Shapes;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Ground;
 
 /// <summary>
 /// Builds one tile's polygons from the triangles of the ground around it, with Recast: the triangles are laid into a grid of cells,

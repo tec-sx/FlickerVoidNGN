@@ -1,10 +1,11 @@
 using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Perception;
 using Straylight.Framework.Rules;
 using Xunit;
 
-namespace Straylight.Framework.Gameplay.Navigation.Tests;
+namespace Straylight.Framework.Gameplay.Navigation.Tests.Perception;
 
 /// <summary>What is near a point, by kind, from the grid's cells.</summary>
 public sealed class ProximityGridTests

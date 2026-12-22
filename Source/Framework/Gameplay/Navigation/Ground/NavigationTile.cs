@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Ground;
 
 /// <summary>
 /// One square of the walkable ground: convex polygons of up to six corners, each edge a wall, a way into another polygon of the

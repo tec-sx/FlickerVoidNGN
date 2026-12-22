@@ -5,7 +5,7 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>
 /// Turns each agent in place to face what one of its values names, a point or an entity, and succeeds once it does:

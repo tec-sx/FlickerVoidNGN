@@ -3,10 +3,11 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Navigation.Ground;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Bodies;
 
-namespace Straylight.Framework.Gameplay.Navigation;
+namespace Straylight.Framework.Gameplay.Navigation.Movers;
 
 /// <summary>
 /// Everything that walks. Being told where to go is a plain call that takes effect at the next update; having arrived, faced or
