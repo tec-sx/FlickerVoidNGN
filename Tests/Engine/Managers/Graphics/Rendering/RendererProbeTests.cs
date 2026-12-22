@@ -1,5 +1,8 @@
 using System.Numerics;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Buffers;
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Rendering.Lights;
@@ -91,6 +94,44 @@ public sealed class RendererProbeTests : IDisposable
     }
 
     [Fact]
+    public void ABigVolumesProbesTakeTurns()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        PlaceRoom(renderer);
+        _builder.Scene.ProbeVolumes.Center[0] = Vector3.Zero;
+        _builder.Scene.ProbeVolumes.Size[0] = new Vector3(0.5f, 1, 0.5f);
+        _builder.Scene.ProbeVolumes.CountX[0] = 33;
+        _builder.Scene.ProbeVolumes.CountZ[0] = 32;
+        IrradianceProbes grid = new IrradianceProbes(33, 2, 32);
+        int first = grid.GetIndex(16, 1, 16);
+        int last = grid.GetIndex(16, 1, 31);
+
+        _builder.Render();
+        IrradianceProbes one = ReadLive(renderer);
+        _builder.Render();
+        IrradianceProbes two = ReadLive(renderer);
+
+        Reach(one, first).Should().BeLessThan(1, "the probe above the floor sees it");
+        Reach(one, last).Should().Be(1, "a frame traces " + ProbePass.MostTraced + " probes at most");
+        Reach(two, last).Should().BeLessThan(1);
+        Reach(two, first).Should().Be(Reach(one, first), "the second frame traced the probes left");
+    }
+
+    // How far the probe sees on average, as a share of its reach.
+    private static float Reach(IrradianceProbes probes, int probe)
+    {
+        int texels = probes.Distances.Length / probes.Probes.Length;
+        float sum = 0;
+        for (int texel = 0; texel < texels; texel++)
+        {
+            sum += probes.Distances[(probe * texels) + texel].X;
+        }
+
+        return sum / texels;
+    }
+
+    [Fact]
     public void LightsWithAnotherRenderersLiveProbes()
     {
         Renderer renderer = _builder.Build();
@@ -151,6 +192,24 @@ public sealed class RendererProbeTests : IDisposable
     /// The white floor, a red wall standing at its east edge facing west, lit by a sun shining east that no floor faces, and a
     /// volume of 4 by 2 by 4 probes over the floor; no ambient light, so all else is dark.
     /// </summary>
+    private IrradianceProbes ReadLive(Renderer renderer)
+    {
+        GraphicsDevice device = _builder.Graphics.Device;
+        IrradianceProbes probes = new IrradianceProbes(33, 2, 32);
+        BufferDescription description = new BufferDescription(probes.ByteCount, BufferUsage.CopyDestination, MemoryLocation.Readback);
+        using GpuBuffer readback = device.CreateBuffer(description);
+        using CommandList commands = device.CreateCommandList();
+        commands.Begin();
+        renderer.ProbePass.CopyProbes(commands, readback);
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        byte[] bytes = new byte[probes.ByteCount];
+        readback.Read(bytes);
+        probes.ReadFrom(bytes);
+        return probes;
+    }
+
     private void PlaceRoom(Renderer renderer)
     {
         renderer.Mood.SunDirection = Vector3.UnitX;

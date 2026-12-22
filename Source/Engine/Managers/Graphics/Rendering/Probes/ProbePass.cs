@@ -15,10 +15,11 @@ namespace Straylight.Engine.Managers.Graphics.Rendering.Probes;
 
 /// <summary>
 /// Finds the probes a frame lights with, and while the frame traces rays traces the scene's first irradiance volume's probes live,
-/// as dynamic diffuse global illumination does (Majercik et al. 2019): every frame each probe sends rays over the sphere, finds the
-/// light each meets (ProbeRays.hlsl), lit by the probes themselves too so light bounces on from frame to frame, and folds them
-/// into its light and its map of distances, keeping most of the frames before. Otherwise a frame lights with another renderer's
-/// live probes or with those baked for the scene's first volume that has them. Its pipelines and buffers exist only while it traces.
+/// as dynamic diffuse global illumination does (Majercik et al. 2019): every frame each probe, or the next
+/// <see cref="MostTraced"/> of a bigger volume, sends rays over the sphere, finds the light each meets (ProbeRays.hlsl), lit by the
+/// probes themselves too so light bounces on from frame to frame, and folds them into its light and its map of distances, keeping
+/// most of the frames before. Otherwise a frame lights with another renderer's live probes or with those baked for the scene's
+/// first volume that has them. Its pipelines and buffers exist only while it traces.
 /// </summary>
 internal sealed class ProbePass : IDisposable
 {
@@ -27,6 +28,12 @@ internal sealed class ProbePass : IDisposable
 
     /// <summary>The rays each probe traces a bounce while baking.</summary>
     public const int BakeRays = 1024;
+
+    /// <summary>
+    /// The most probes a frame traces: those of a bigger volume take turns, so neither the cost nor the rays' memory (8 MB live,
+    /// 64 MB baking) grows with it.
+    /// </summary>
+    public const int MostTraced = 2048;
 
     // How much of its light and distances a live probe keeps from the frames before.
     private const float Hysteresis = 0.97f;
@@ -46,6 +53,7 @@ internal sealed class ProbePass : IDisposable
     private bool _traces;
     private bool _history;
     private uint _number;
+    private int _next;
     private ProbeGrid _bake;
     private bool _bakes;
     private IrradianceProbes? _uploaded;
@@ -72,8 +80,8 @@ internal sealed class ProbePass : IDisposable
     }
 
     /// <summary>
-    /// Bakes the grid in place of the scene's volumes while frames trace rays: each frame traces it with <see cref="BakeRays"/> rays
-    /// a probe and keeps nothing of the frame before but the light the rays meet, so each adds a bounce; starts from dark probes.
+    /// Bakes the grid in place of the scene's volumes while frames trace rays: each round traces it with <see cref="BakeRays"/> rays
+    /// a probe and keeps nothing of the round before but the light the rays meet, so each adds a bounce; starts from dark probes.
     /// </summary>
     public void StartBake(in ProbeGrid grid)
     {
@@ -127,20 +135,27 @@ internal sealed class ProbePass : IDisposable
         constants.RayCount = (uint)rays;
         constants.Number = _number;
         constants.Hysteresis = hysteresis;
+        constants.First = (uint)_next;
+        int traced = Math.Min(MostTraced, _live.Count - _next);
         CommandList commands = context.Commands;
         commands.Barrier(probes, ResourceState.ShaderRead);
         commands.Barrier(rayBuffer, ResourceState.ShaderWrite);
         commands.SetPipeline(_trace!);
         commands.PushConstants(constants);
-        commands.Dispatch((rays + GroupSize - 1) / GroupSize, _live.Count);
+        commands.Dispatch((rays + GroupSize - 1) / GroupSize, traced);
         commands.Barrier(rayBuffer, ResourceState.ShaderRead);
         commands.Barrier(probes, ResourceState.ShaderWrite);
         commands.SetPipeline(_update!);
         commands.PushConstants(constants);
-        commands.Dispatch(_live.Count);
+        commands.Dispatch(traced);
         commands.Barrier(probes, ResourceState.ShaderRead);
-        _history = true;
         _number++;
+        _next += traced;
+        if (_next == _live.Count)
+        {
+            _next = 0;
+            _history = true;
+        }
     }
 
     /// <summary>Records a copy of the traced probes, laid out as <see cref="IrradianceProbes.WriteTo"/> lays them out, into the buffer.</summary>
@@ -309,6 +324,7 @@ internal sealed class ProbePass : IDisposable
             _live.Buffer = _device.CreateBuffer(description, bytes);
             _hasLive = true;
             _history = false;
+            _next = 0;
         }
 
         int rayCount = LiveRays;
@@ -317,7 +333,7 @@ internal sealed class ProbePass : IDisposable
             rayCount = BakeRays;
         }
 
-        long raysSize = (long)grid.Count * rayCount * RaySize;
+        long raysSize = (long)Math.Min(grid.Count, MostTraced) * rayCount * RaySize;
         EnsureRays(raysSize);
         EnsurePipelines();
         _traces = true;

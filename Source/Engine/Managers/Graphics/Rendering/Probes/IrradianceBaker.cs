@@ -12,8 +12,9 @@ namespace Straylight.Engine.Managers.Graphics.Rendering.Probes;
 
 /// <summary>
 /// Bakes an irradiance volume's probes with the rays live probes are traced with, but <see cref="ProbePass.BakeRays"/> of them a
-/// probe: each bounce is a frame of its own renderer, whose rays find the scene lit directly and by the probes of the bounce
-/// before. Needs a GPU with ray queries.
+/// probe: each bounce is a round of frames of its own renderer (one, or more for a volume of over
+/// <see cref="ProbePass.MostTraced"/>), whose rays find the scene lit directly and by the probes of the bounce before. Needs a GPU
+/// with ray queries.
 /// </summary>
 public sealed class IrradianceBaker : IDisposable
 {
@@ -43,7 +44,7 @@ public sealed class IrradianceBaker : IDisposable
     /// <summary>The renderer whose frames trace the probes; give it the game's mood.</summary>
     public Renderer Renderer { get; }
 
-    /// <summary>Bakes the probes of the scene's volume in that row, a frame a bounce; waits for the GPU after each.</summary>
+    /// <summary>Bakes the probes of the scene's volume in that row; waits for the GPU after each frame.</summary>
     public IrradianceProbes Bake(RenderScene scene, int volume, int bounces)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(bounces, 1);
@@ -61,11 +62,13 @@ public sealed class IrradianceBaker : IDisposable
         pass.StartBake(grid);
         try
         {
-            for (int bounce = 1; bounce <= bounces; bounce++)
+            int round = (grid.Count + ProbePass.MostTraced - 1) / ProbePass.MostTraced;
+            int frames = bounces * round;
+            for (int frame = 1; frame <= frames; frame++)
             {
                 _commands.Begin();
                 Renderer.Render(_commands, scene, _color, camera);
-                if (bounce == bounces)
+                if (frame == frames)
                 {
                     pass.CopyProbes(_commands, readback);
                 }

@@ -280,6 +280,31 @@ public sealed unsafe class CommandList : IDisposable
         buffer.State = state;
     }
 
+    /// <summary>
+    /// One wait for every buffer at once, for a pass with many of its own: what was done with any of them as <paramref name="before"/>
+    /// is over before any is used as <paramref name="after"/>. The buffers' own states stay as they were.
+    /// </summary>
+    public void Barrier(ResourceState before, ResourceState after)
+    {
+        VulkanResourceStates from = VulkanResourceStates.For(before);
+        VulkanResourceStates to = VulkanResourceStates.For(after);
+        MemoryBarrier2 barrier = new MemoryBarrier2
+        {
+            SType = StructureType.MemoryBarrier2,
+            SrcStageMask = from.Stages,
+            SrcAccessMask = from.Access,
+            DstStageMask = to.Stages,
+            DstAccessMask = to.Access,
+        };
+        DependencyInfo dependency = new DependencyInfo
+        {
+            SType = StructureType.DependencyInfo,
+            MemoryBarrierCount = 1,
+            PMemoryBarriers = &barrier,
+        };
+        _vk.CmdPipelineBarrier2(Handle, &dependency);
+    }
+
     public void CopyBuffer(GpuBuffer source, long sourceOffset, GpuBuffer destination, long destinationOffset, long size)
     {
         BufferCopy region = new BufferCopy((ulong)sourceOffset, (ulong)destinationOffset, (ulong)size);

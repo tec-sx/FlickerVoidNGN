@@ -151,7 +151,10 @@ internal sealed class InstancingPass : IDisposable
         }
     }
 
-    /// <summary>Clears the tally, then culls the copies of each batch the camera sees, once the frame is written.</summary>
+    /// <summary>
+    /// Clears the tally, then culls the copies of the batches the camera sees, once the frame is written: every batch's cull goes
+    /// before the first finish, so the GPU works on all of them at once and waits between the two alone, for all the buffers together, not after each batch.
+    /// </summary>
     public void Execute(RenderContext context)
     {
         CommandList commands = context.Commands;
@@ -165,40 +168,32 @@ internal sealed class InstancingPass : IDisposable
         commands.Dispatch(1);
         _counting[context.FrameSlot] = true;
         ReadOnlySpan<BatchDraw> batches = context.Batches;
+        commands.Barrier(ResourceState.ShaderRead, ResourceState.ShaderWrite);
+        commands.Barrier(ResourceState.IndirectArgument, ResourceState.ShaderWrite);
+        commands.SetPipeline(_cull);
         for (int index = 0; index < batches.Length; index++)
         {
-            BatchDraw batch = batches[index];
-            if (!batch.InView)
+            ref readonly BatchDraw batch = ref batches[index];
+            if (batch.InView)
             {
-                continue;
+                int groups = (batch.CopyCount + GroupSize - 1) / GroupSize;
+                Dispatch(context, in batch, counted, groups);
             }
-
-            ReadOnlySpan<MeshPart> parts = _meshes.GetParts(batch.Mesh);
-            InstanceCullConstants constants = new InstanceCullConstants();
-            constants.Frame = context.FrameBuffer;
-            constants.Copies = batch.Copies.BindlessIndex;
-            constants.Visible = batch.Visible.BindlessIndex;
-            constants.Arguments = batch.Arguments.BindlessIndex;
-            constants.Count = (uint)batch.CopyCount;
-            constants.Parts = (uint)parts.Length;
-            constants.Counted = counted.BindlessIndex;
-            constants.Scales = batch.Scales;
-            constants.Center = batch.Sphere.Center;
-            constants.Radius = batch.Sphere.Radius;
-            commands.Barrier(batch.Visible, ResourceState.ShaderWrite);
-            commands.Barrier(batch.Arguments, ResourceState.ShaderWrite);
-            commands.SetPipeline(_cull);
-            commands.PushConstants(constants);
-            int groups = (batch.CopyCount + GroupSize - 1) / GroupSize;
-            commands.Dispatch(groups);
-            commands.Barrier(batch.Arguments, ResourceState.ShaderWrite);
-            commands.Barrier(counted, ResourceState.ShaderWrite);
-            commands.SetPipeline(_finish);
-            commands.PushConstants(constants);
-            commands.Dispatch(1);
-            commands.Barrier(batch.Arguments, ResourceState.IndirectArgument);
-            commands.Barrier(batch.Visible, ResourceState.ShaderRead);
         }
+
+        commands.Barrier(ResourceState.ShaderWrite, ResourceState.ShaderWrite);
+        commands.SetPipeline(_finish);
+        for (int index = 0; index < batches.Length; index++)
+        {
+            ref readonly BatchDraw batch = ref batches[index];
+            if (batch.InView)
+            {
+                Dispatch(context, in batch, counted, 1);
+            }
+        }
+
+        commands.Barrier(ResourceState.ShaderWrite, ResourceState.ShaderRead);
+        commands.Barrier(ResourceState.ShaderWrite, ResourceState.IndirectArgument);
     }
 
     public void Dispose()
@@ -217,6 +212,24 @@ internal sealed class InstancingPass : IDisposable
         _clear.Dispose();
         _finish.Dispose();
         _cull.Dispose();
+    }
+
+    private void Dispatch(RenderContext context, in BatchDraw batch, GpuBuffer counted, int groups)
+    {
+        ReadOnlySpan<MeshPart> parts = _meshes.GetParts(batch.Mesh);
+        InstanceCullConstants constants = new InstanceCullConstants();
+        constants.Frame = context.FrameBuffer;
+        constants.Copies = batch.Copies.BindlessIndex;
+        constants.Visible = batch.Visible.BindlessIndex;
+        constants.Arguments = batch.Arguments.BindlessIndex;
+        constants.Count = (uint)batch.CopyCount;
+        constants.Parts = (uint)parts.Length;
+        constants.Counted = counted.BindlessIndex;
+        constants.Scales = batch.Scales;
+        constants.Center = batch.Sphere.Center;
+        constants.Radius = batch.Sphere.Radius;
+        context.Commands.PushConstants(constants);
+        context.Commands.Dispatch(groups);
     }
 
     /// <summary>How far the box is from the point: none from inside it.</summary>
