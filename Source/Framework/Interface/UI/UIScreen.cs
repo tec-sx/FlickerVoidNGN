@@ -115,6 +115,7 @@ internal sealed class UIScreen : IDisposable
     /// <summary>Hands the frame's mouse to the controls, and to a text box in focus the keys and the typed text.</summary>
     public void ReadDevices(InputManager input)
     {
+        bool typing = HasTextFocus();
         Vector2 position = input.MousePosition;
         int x = (int)position.X;
         int y = (int)position.Y;
@@ -145,13 +146,15 @@ internal sealed class UIScreen : IDisposable
             View.MouseWheel(x, y, (int)(scroll * 120));
         }
 
-        if (CapturesKeyboard)
+        if (typing)
         {
             SendKeys(input);
         }
 
         IsPointerOver = IsOverControl(x, y);
-        CapturesKeyboard = HasTextFocus();
+
+        // The keys of a frame go to one: a text box that gave its focus back on one of them had them all.
+        CapturesKeyboard = typing || HasTextFocus();
     }
 
     /// <summary>Moves the controls' time on: bindings, layout, animations; a screen that had no layers and has none does nothing.</summary>

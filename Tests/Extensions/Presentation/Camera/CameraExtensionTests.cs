@@ -295,6 +295,37 @@ public sealed class CameraExtensionTests : IDisposable
     }
 
     [Theory]
+    [InlineData("switch", "switch")]
+    [InlineData("switch", "push")]
+    [InlineData("push", "switch")]
+    [InlineData("push", "push")]
+    public void WhereTwoAreasOverlapTheOneStillVisitedKeepsItsCamera(string first, string second)
+    {
+        string scene = WithRoomCue("\"switch\": \"" + first + "\", \"on\": \"both\"");
+        scene = scene.Replace("\"position\": [20, 1, 0]", "\"position\": [3, 1, 0]");
+        scene = scene.Replace("\"camera\": \"00000000000000c3\", \"switch\": \"push\"", "\"camera\": \"00000000000000c3\", \"switch\": \"" + second + "\"");
+        _builder.WithScene(scene).Build();
+        _builder.Game.Facts.Set(_builder.Tag("Found.Key"), FactValue.From(true));
+        _builder.Run();
+
+        _builder.Walk(Walker, Inside);
+        _builder.Run(0.1f);
+        _builder.Walk(Walker, new Vector3(1.5f, 0.9f, 0));
+        _builder.Run(0.1f);
+        Entity both = _builder.Director.Live;
+        _builder.Walk(Walker, new Vector3(4, 0.9f, 0));
+        _builder.Run(0.1f);
+        Entity next = _builder.Director.Live;
+        _builder.Walk(Walker, Outside);
+        _builder.Run(0.1f);
+
+        both.Should().Be(_builder.Find("00000000000000c3"));
+        next.Should().Be(_builder.Find("00000000000000c3"), "the walker still stands in the second area");
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"));
+        _builder.Director.Count.Should().Be(1);
+    }
+
+    [Theory]
     [InlineData("enter")]
     [InlineData("exit")]
     public void APushThatNothingPopsIsToldAndReadAsASwitch(string on)

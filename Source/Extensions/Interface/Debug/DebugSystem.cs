@@ -53,13 +53,13 @@ public sealed class DebugSystem : GameSystem
 
         if (_page.WantsMouse != _toldMouse)
         {
-            actions.Pointer.IsOverInterface = _page.WantsMouse;
+            actions.Pointer.TellOver(_page.WantsMouse);
             _toldMouse = _page.WantsMouse;
         }
 
         if (_page.WantsKeyboard != _toldKeyboard)
         {
-            actions.KeyboardCaptured = _page.WantsKeyboard;
+            actions.CaptureKeyboard(_page.WantsKeyboard);
             _toldKeyboard = _page.WantsKeyboard;
         }
     }

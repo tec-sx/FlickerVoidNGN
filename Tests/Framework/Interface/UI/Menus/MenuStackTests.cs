@@ -163,4 +163,32 @@ public sealed class MenuStackTests
         make.Should().Throw<ArgumentException>();
         wide.Should().Throw<ArgumentException>("the player sees three of anything at most");
     }
+
+    [Fact]
+    public void KeysHeldAsAMenuOpensNeitherAcceptNorMoveUntilPressedAgain()
+    {
+        using MenuStackTestsBuilder builder = new MenuStackTestsBuilder();
+        MenuStack menus = builder.Build();
+        ButtonsModel model = new ButtonsModel();
+        Menu menu = builder.Single("Talk", model);
+        builder.Game.Press(Key.Enter);
+        builder.Game.Press(Key.Down);
+        builder.Game.Frame();
+
+        menus.Open(menu);
+        for (int i = 0; i < 60; i++)
+        {
+            builder.Game.Frame();
+        }
+
+        builder.Game.Release(Key.Enter);
+        builder.Game.Release(Key.Down);
+        builder.Game.Frame();
+        int held = model.First.Runs + model.Second.Runs + model.Third.Runs;
+        builder.Tap(Key.Down);
+        builder.Tap(Key.Enter);
+
+        held.Should().Be(0);
+        (model.First.Runs + model.Second.Runs + model.Third.Runs).Should().Be(1);
+    }
 }

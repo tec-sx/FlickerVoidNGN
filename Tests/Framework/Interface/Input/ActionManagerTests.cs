@@ -325,7 +325,7 @@ public sealed class ActionManagerTests : IDisposable
     public void KeysUnderAKeyboardCaptureAreLeftToIt()
     {
         _builder.Build();
-        _builder.Input.KeyboardCaptured = true;
+        _builder.Input.CaptureKeyboard(true);
 
         _builder.Press(Key.E);
         _builder.Press(MouseButton.Left);
@@ -339,7 +339,7 @@ public sealed class ActionManagerTests : IDisposable
     public void MouseButtonsAndTheWheelOverTheInterfaceAreLeftToIt()
     {
         _builder.Build();
-        _builder.Input.Pointer.IsOverInterface = true;
+        _builder.Input.Pointer.TellOver(true);
 
         _builder.Press(MouseButton.Left);
         _builder.Scroll(1);
@@ -445,6 +445,194 @@ public sealed class ActionManagerTests : IDisposable
         for (int i = 0; i < events.Length; i++)
         {
             if (events[i].Action == action && events[i].Phase == phase)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    [Theory]
+    [InlineData("push")]
+    [InlineData("pop")]
+    [InlineData("capture")]
+    [InlineData("start")]
+    public void AKeyHeldBeforeItsActionIsReadIsDownButNotPressedUntilItWasLetGo(string change)
+    {
+        _builder.Build();
+        Tag hub = _builder.Tag("Input.Context.Hub");
+        Tag action = _builder.Tag("Input.Interact");
+        if (change == "push")
+        {
+            action = _builder.Tag("Input.NextPage");
+        }
+        else if (change == "pop")
+        {
+            _builder.Input.PushContext(hub);
+        }
+        else if (change == "capture")
+        {
+            _builder.Input.CaptureKeyboard(true);
+        }
+        else
+        {
+            _builder.Input.PushContext(_builder.Tag("Input.Context.Cutscene"));
+        }
+
+        _builder.Press(Key.E);
+        _builder.Frame();
+        switch (change)
+        {
+            case "push":
+                _builder.Input.PushContext(hub);
+                break;
+            case "pop":
+                _builder.Input.PopContext(hub);
+                break;
+            case "capture":
+                _builder.Input.CaptureKeyboard(false);
+                break;
+            default:
+                _builder.Input.PopContext(_builder.Tag("Input.Context.Cutscene"));
+                break;
+        }
+
+        int presses = 0;
+        bool down = false;
+        for (int i = 0; i < 5; i++)
+        {
+            _builder.Frame();
+            down = _builder.Input.IsDown(action);
+            presses += CountEvents(action);
+        }
+
+        _builder.Release(Key.E);
+        _builder.Frame();
+        presses += CountEvents(action);
+        bool released = _builder.Input.IsDown(action);
+        _builder.Press(Key.E);
+        _builder.Frame();
+
+        down.Should().BeTrue("the key is down");
+        released.Should().BeFalse();
+        presses.Should().Be(0, "nothing befell the action while it was quiet");
+        _builder.Input.WasPressed(action).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AHoldAndATapNeedAPressOfTheirOwn()
+    {
+        _builder.Build();
+        Tag skip = _builder.Tag("Input.Skip");
+        Tag hub = _builder.Tag("Input.Context.Hub");
+        _builder.Input.PushContext(hub);
+        _builder.Press(Key.Space);
+        _builder.Frame();
+
+        _builder.Input.PopContext(hub);
+        _builder.Run(1);
+        bool held = _builder.Input.IsHeld(skip);
+        _builder.Release(Key.Space);
+        _builder.Frame();
+
+        held.Should().BeFalse();
+        CountEvents(skip).Should().Be(0);
+    }
+
+    [Fact]
+    public void AHeldMoveGoesOnThroughAPushAndAPop()
+    {
+        _builder.Build();
+        Tag move = _builder.Tag("Input.Move");
+        Tag hub = _builder.Tag("Input.Context.Hub");
+        _builder.Press(Key.W);
+        _builder.Frame();
+        _builder.Input.PushContext(hub);
+        _builder.Frame();
+
+        _builder.Input.PopContext(hub);
+        _builder.Frame();
+
+        _builder.Input.GetVector(move).Should().Be(new Vector2(0, 1));
+        _builder.Input.IsDown(move).Should().BeTrue();
+        _builder.Input.WasPressed(move).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ThePressThatPushedAContextIsSpentForTheRestOfTheFrame()
+    {
+        _builder.Build();
+        Tag back = _builder.Tag("Input.Back");
+        _builder.Press(Key.Escape);
+        _builder.Frame();
+
+        bool before = _builder.Input.WasPressed(back);
+        _builder.Input.PushContext(_builder.Tag("Input.Context.Hub"));
+
+        before.Should().BeTrue();
+        _builder.Input.WasPressed(back).Should().BeFalse("the hub reads Back too, and would close at once");
+        _builder.Input.IsDown(back).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AMousePressBelongsToWhereItBeganUntilItIsLetGo()
+    {
+        _builder.Build();
+        Tag use = _builder.Tag("Input.Use");
+        _builder.Input.Pointer.TellOver(true);
+        _builder.Press(MouseButton.Left);
+        _builder.Frame();
+        _builder.Input.Pointer.TellOver(false);
+        _builder.Frame();
+        bool slidOff = _builder.Input.IsDown(use);
+        _builder.Release(MouseButton.Left);
+        _builder.Frame();
+
+        _builder.Press(MouseButton.Left);
+        _builder.Frame();
+        int presses = CountEvents(use);
+        _builder.Input.Pointer.TellOver(true);
+        _builder.Frame();
+        bool across = _builder.Input.IsDown(use);
+        _builder.Input.Pointer.TellOver(false);
+        _builder.Frame();
+        presses += CountEvents(use);
+
+        slidOff.Should().BeFalse("the press was the interface's");
+        across.Should().BeTrue("the press is the world's");
+        presses.Should().Be(1);
+    }
+
+    [Fact]
+    public void TwoThatTakeTheMouseOrTheKeyboardLetGoEachForItself()
+    {
+        _builder.Build();
+        _builder.Input.CaptureKeyboard(true);
+        _builder.Input.CaptureKeyboard(true);
+        _builder.Input.Pointer.TellOver(true);
+        _builder.Input.Pointer.TellOver(true);
+
+        _builder.Input.CaptureKeyboard(false);
+        _builder.Input.Pointer.TellOver(false);
+        bool stillKeys = _builder.Input.KeyboardCaptured;
+        bool stillOver = _builder.Input.Pointer.IsOverInterface;
+        _builder.Input.CaptureKeyboard(false);
+        _builder.Input.Pointer.TellOver(false);
+
+        stillKeys.Should().BeTrue();
+        stillOver.Should().BeTrue();
+        _builder.Input.KeyboardCaptured.Should().BeFalse();
+        _builder.Input.Pointer.IsOverInterface.Should().BeFalse();
+    }
+
+    private int CountEvents(Tag action)
+    {
+        int count = 0;
+        ReadOnlySpan<ActionEvent> events = _builder.Input.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            if (events[i].Action == action)
             {
                 count++;
             }

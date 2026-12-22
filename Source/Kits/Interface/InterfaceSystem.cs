@@ -16,7 +16,6 @@ public sealed class InterfaceSystem : GameSystem
     private readonly InterfaceKit _kit;
     private readonly Game _game;
     private readonly Tag _worldContext;
-    private bool _openOnNextFrame;
 
     public InterfaceSystem(InterfaceKit kit, Game game)
         : base("interface kit")
@@ -41,13 +40,6 @@ public sealed class InterfaceSystem : GameSystem
 
         bool menuOpen = ui.Menus.IsAnyOpen;
         ActionManager? input = _game.Input;
-        if (!menuOpen && _openOnNextFrame)
-        {
-            _kit.OpenBackMenu();
-            menuOpen = true;
-        }
-
-        _openOnNextFrame = false;
         // Another context over the world's (a conversation) owns the keys: the hub waits until it is let go.
         if (!menuOpen && input is not null && input.Context == _worldContext)
         {
@@ -58,8 +50,8 @@ public sealed class InterfaceSystem : GameSystem
             }
             else if (input.WasPressed(_kit.BackInput))
             {
-                // The menus read Back later in this frame, so a hub opened now would close at once.
-                _openOnNextFrame = true;
+                _kit.OpenBackMenu();
+                menuOpen = true;
             }
         }
 

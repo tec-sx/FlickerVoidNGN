@@ -187,6 +187,33 @@ public sealed class CameraDirector
         return Begin(in transition);
     }
 
+    /// <summary>Puts another camera in the place of one that waits under the live one, or takes it out for none; false when it does not wait there.</summary>
+    internal bool ReplaceUnder(Entity camera, Entity by)
+    {
+        for (int i = _count - 2; i >= 0; i--)
+        {
+            if (_stack[i] != camera)
+            {
+                continue;
+            }
+
+            if (!by.IsNone)
+            {
+                Set(i, by);
+                return true;
+            }
+
+            _count--;
+            Array.Copy(_stack, i + 1, _stack, i, _count - i);
+            Array.Copy(_ids, i + 1, _ids, i, _count - i);
+            _stack[_count] = Entity.None;
+            _ids[_count] = EntityId.None;
+            return true;
+        }
+
+        return false;
+    }
+
     public int Request(CameraSwitchType type, Entity camera, in CameraTransition transition)
     {
         switch (type)

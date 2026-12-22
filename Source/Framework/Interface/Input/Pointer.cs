@@ -17,6 +17,8 @@ namespace Straylight.Framework.Interface.Input;
 /// </summary>
 public sealed class Pointer
 {
+    private const int MouseButtons = 8;
+
     private readonly InputManager _input;
     private readonly PhysicsManager? _physics;
     private readonly DirectionManager? _direction;
@@ -26,9 +28,8 @@ public sealed class Pointer
     private int _hoverFrame;
     private RayHit _hover;
     private int _casts;
-
-    /// <summary>Set by the interface while the pointer is over one of its views: mouse buttons and the wheel then drive no action, and nothing is hovered.</summary>
-    public bool IsOverInterface;
+    private int _overs;
+    private int _interfaceButtons;
 
     /// <summary>The bodies and areas <see cref="Hovered"/> finds.</summary>
     public LayerMask HoverLayers;
@@ -42,6 +43,15 @@ public sealed class Pointer
         _height = 720;
         _hoverFrame = -1;
         HoverLayers = LayerMask.All;
+    }
+
+    /// <summary>Over a view of the interface or another page over the game: a press begun there and the wheel then drive no action, and nothing is hovered.</summary>
+    public bool IsOverInterface
+    {
+        get
+        {
+            return _overs > 0;
+        }
     }
 
     /// <summary>In pixels from the window's top left.</summary>
@@ -103,6 +113,28 @@ public sealed class Pointer
         get
         {
             return _casts;
+        }
+    }
+
+    /// <summary>A bit for each mouse button whose press began over the interface: it is the interface's until it is let go, wherever the pointer goes.</summary>
+    internal int InterfaceButtons
+    {
+        get
+        {
+            return _interfaceButtons;
+        }
+    }
+
+    /// <summary>Told true once by whatever interface the pointer comes over and false once as it leaves it, so several may lie over the game.</summary>
+    public void TellOver(bool over)
+    {
+        if (over)
+        {
+            _overs++;
+        }
+        else
+        {
+            _overs--;
         }
     }
 
@@ -220,6 +252,18 @@ public sealed class Pointer
     {
         _frame++;
         _casts = 0;
+        for (int code = 1; code < MouseButtons; code++)
+        {
+            MouseButton button = (MouseButton)code;
+            if (_input.WasPressed(button) && IsOverInterface)
+            {
+                _interfaceButtons |= 1 << code;
+            }
+            else if (_input.WasPressed(button) || !_input.IsDown(button))
+            {
+                _interfaceButtons &= ~(1 << code);
+            }
+        }
     }
 
     private void FindHover()

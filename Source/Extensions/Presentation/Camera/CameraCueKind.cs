@@ -336,19 +336,65 @@ internal sealed class CameraCueKind : ComponentKind
         }
 
         row.Undoes = false;
-        if (row.Switch == CameraSwitchType.Push)
-        {
-            _director!.Pop(in row.ExitTransition);
-            return;
-        }
-
         EntityId back = row.ExitCamera;
         if (back.IsNone)
         {
             back = row.Back;
         }
 
+        if (LeaveUnder(in row, back, names))
+        {
+            return;
+        }
+
+        if (row.Switch == CameraSwitchType.Push)
+        {
+            _director!.Pop(in row.ExitTransition);
+            return;
+        }
+
         _director!.Switch(names.Find(back), in row.ExitTransition);
+    }
+
+    /// <summary>
+    /// Whether a later cue covers this one, as when the next area was entered before this one was left: then no camera changes now, and
+    /// the later cue goes back to where this one would have.
+    /// </summary>
+    private bool LeaveUnder(in Row row, EntityId back, EntityNames names)
+    {
+        bool pushed = row.Switch == CameraSwitchType.Push;
+        Entity by = Entity.None;
+        if (!pushed)
+        {
+            by = names.Find(back);
+        }
+
+        if (_director!.ReplaceUnder(names.Find(row.Camera), by))
+        {
+            return true;
+        }
+
+        for (int at = 0; at < _map.Count; at++)
+        {
+            ref Row later = ref _rows[at];
+            if (!later.Undoes || later.Switch == CameraSwitchType.Push || later.Back != row.Camera)
+            {
+                continue;
+            }
+
+            later.Back = back;
+            if (pushed)
+            {
+                // It took the pushed camera's place, so the camera that waits under it is where it goes back to.
+                Entity under = _director.GetCamera(1);
+                later.Back = names.GetId(under);
+                _director.ReplaceUnder(under, Entity.None);
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>False when it changed no camera.</summary>

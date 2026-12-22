@@ -39,7 +39,6 @@ public sealed unsafe class DebugInterface : IDisposable
         ImGui.SetCurrentContext(_context);
         ImGuiIOPtr io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
-        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.IniFilename = null;
         ImGui.StyleColorsDark();
         ImGui.SetCurrentContext(previous);
@@ -166,7 +165,7 @@ public sealed unsafe class DebugInterface : IDisposable
         _drawData = ImGui.GetDrawData();
         _hasDrawData = true;
         WantsMouse = io.WantCaptureMouse;
-        WantsKeyboard = io.WantCaptureKeyboard;
+        WantsKeyboard = io.WantTextInput;
         ImGui.SetCurrentContext(previous);
     }
 

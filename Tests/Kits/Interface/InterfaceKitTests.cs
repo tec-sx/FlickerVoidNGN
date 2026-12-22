@@ -173,7 +173,7 @@ public sealed class InterfaceKitTests
 
         builder.Tap(Key.Escape);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("it opens the frame after Back, which the menus read too");
+        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("the press that opened it does not close it again");
         FlowContent flow = builder.Shown<FlowContent>();
         flow.ShowsNow.Should().BeTrue();
         flow.Actions[0].Title.Should().Be("Resume");

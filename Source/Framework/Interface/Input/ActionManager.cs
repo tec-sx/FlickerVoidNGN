@@ -30,9 +30,6 @@ public sealed class ActionManager : IDisposable
     public readonly KeyHints Hints;
     public readonly UserBindings Bindings;
 
-    /// <summary>Set by whatever has the keyboard, such as a text field: keys then drive no action.</summary>
-    public bool KeyboardCaptured;
-
     private const int KeyWords = 4;
 
     private readonly InputManager _input;
@@ -83,6 +80,9 @@ public sealed class ActionManager : IDisposable
     private Tag[] _held;
     private int _heldCount;
     private ulong[] _read;
+    private ulong[] _fresh;
+    private int _captures;
+    private bool _wasCaptured;
     private ActionEvent[] _events;
     private int _eventCount;
     private bool _listening;
@@ -135,6 +135,7 @@ public sealed class ActionManager : IDisposable
         _world = -1;
         _held = new Tag[8];
         _read = Array.Empty<ulong>();
+        _fresh = Array.Empty<ulong>();
         _events = new ActionEvent[32];
         _waitingKeys = new ulong[KeyWords];
         Pointer = new Pointer(input, physics, direction);
@@ -201,6 +202,15 @@ public sealed class ActionManager : IDisposable
         get
         {
             return new ReadOnlySpan<Tag>(_held, 0, _heldCount);
+        }
+    }
+
+    /// <summary>Something has the keyboard, such as a text field: keys then drive no action.</summary>
+    public bool KeyboardCaptured
+    {
+        get
+        {
+            return _captures > 0;
         }
     }
 
@@ -308,9 +318,23 @@ public sealed class ActionManager : IDisposable
         return FindHeld(context) >= 0;
     }
 
+    /// <summary>Told true once by whatever takes the keyboard and false once as it gives it back, so several may have it at a time.</summary>
+    public void CaptureKeyboard(bool captured)
+    {
+        if (captured)
+        {
+            _captures++;
+        }
+        else
+        {
+            _captures--;
+        }
+    }
+
     /// <summary>
     /// Holds a context innermost from now until it is popped or another is pushed; pushing one already held makes it innermost. Only
-    /// its actions are read from now (none for a context the map lacks); a held action it does not read is released next frame.
+    /// its actions are read from now (none for a context the map lacks); a held action it does not read is released next frame, and one it begins to read with its
+    /// key down is down, but not pressed until the key was let go. This frame's presses are spent on what pushed it.
     /// </summary>
     public void PushContext(Tag context)
     {
@@ -328,6 +352,7 @@ public sealed class ActionManager : IDisposable
         _held[_heldCount] = context;
         _heldCount++;
         LayOutRead();
+        SpendPresses();
     }
 
     /// <summary>Lets the context go, wherever it is among those held.</summary>
@@ -341,6 +366,7 @@ public sealed class ActionManager : IDisposable
 
         RemoveHeld(found);
         LayOutRead();
+        SpendPresses();
     }
 
     /// <summary>
@@ -415,21 +441,24 @@ public sealed class ActionManager : IDisposable
             ForgetLetGo();
         }
 
+        bool captured = KeyboardCaptured;
+        if (_wasCaptured && !captured)
+        {
+            Array.Fill(_fresh, ulong.MaxValue);
+        }
+
+        _wasCaptured = captured;
         Array.Clear(_down);
         Array.Clear(_pressed);
         Array.Clear(_values);
         if (!_listening)
         {
-            if (!KeyboardCaptured)
+            if (!captured)
             {
                 ReadKeys();
             }
 
-            if (!Pointer.IsOverInterface)
-            {
-                ReadButtons();
-            }
-
+            ReadButtons();
             ReadPads();
             ReadAnalogs(Pointer.IsOverInterface);
         }
@@ -452,8 +481,10 @@ public sealed class ActionManager : IDisposable
                 continue;
             }
 
-            Advance(ref state, row, down, pressed, seconds);
+            Advance(ref state, row, down, pressed, (_fresh[word] & bit) != 0, seconds);
         }
+
+        Array.Clear(_fresh);
     }
 
     public void GetStatistics(ref InputStatistics statistics)
@@ -676,6 +707,7 @@ public sealed class ActionManager : IDisposable
         }
 
         _read = new ulong[words];
+        _fresh = new ulong[words];
         LayOutRead();
         _mapVersion++;
     }
@@ -684,6 +716,11 @@ public sealed class ActionManager : IDisposable
     // A context the map lacks, or a world it names but does not list, reads nothing.
     private void LayOutRead()
     {
+        for (int word = 0; word < _words; word++)
+        {
+            _fresh[word] |= ~_read[word];
+        }
+
         int context = _world;
         if (_heldCount > 0)
         {
@@ -822,7 +859,7 @@ public sealed class ActionManager : IDisposable
             int row = binding.Row;
             ulong bit = 1UL << row;
             int word = row >> 6;
-            if ((_waitingButtons & (1 << binding.Code)) != 0)
+            if (((_waitingButtons | Pointer.InterfaceButtons) & (1 << binding.Code)) != 0)
             {
                 continue;
             }
@@ -942,9 +979,28 @@ public sealed class ActionManager : IDisposable
     }
 
     // A press is a rise, or a press and a release within the frame; a hold is reached by the seconds counted from the frame after.
-    private void Advance(ref ActionState state, int row, bool down, bool pressed, float seconds)
+    // What was down before the action began to be read is quiet: down, and nothing more until it was let go.
+    private void Advance(ref ActionState state, int row, bool down, bool pressed, bool fresh, float seconds)
     {
         bool was = state.Down;
+        if (!was)
+        {
+            state.Quiet = fresh && down && !pressed;
+        }
+
+        if (state.Quiet)
+        {
+            if (!pressed)
+            {
+                state.Down = down;
+                state.Quiet = down;
+                return;
+            }
+
+            state.Quiet = false;
+            was = false;
+        }
+
         bool rose = !was && (down || pressed);
         bool fell = (was && !down) || (rose && !down);
         float hold = _holds[row];
@@ -982,6 +1038,14 @@ public sealed class ActionManager : IDisposable
         }
 
         state.Down = down;
+    }
+
+    private void SpendPresses()
+    {
+        for (int row = 0; row < _actionCount; row++)
+        {
+            _states[row].Pressed = false;
+        }
     }
 
     private void AddEvent(int row, ActionPhaseType phase)
@@ -1129,5 +1193,6 @@ public sealed class ActionManager : IDisposable
         public bool Pressed;
         public bool Released;
         public bool Held;
+        public bool Quiet;
     }
 }

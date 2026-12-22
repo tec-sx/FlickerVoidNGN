@@ -87,4 +87,15 @@ public sealed class DebugExtensionTests : IDisposable
         _builder.Page.HasDrawData.Should().BeFalse();
         _builder.Extension.Pass!.Textures.Should().Be(0);
     }
+
+    [Fact]
+    public void AShownPageLeavesTheGameItsKeys()
+    {
+        _builder.WithGraphics().Shown().Build();
+
+        _builder.Run(5);
+
+        _builder.Page.HasDrawData.Should().BeTrue();
+        _builder.Game.Input!.KeyboardCaptured.Should().BeFalse("no text field of the page has the focus");
+    }
 }

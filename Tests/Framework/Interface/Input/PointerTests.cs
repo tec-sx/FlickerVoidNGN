@@ -70,11 +70,11 @@ public sealed class PointerTests : IDisposable
         _builder.Frame();
         _builder.Input.Pointer.Hovered.IsNone.Should().BeFalse();
 
-        _builder.Input.Pointer.IsOverInterface = true;
+        _builder.Input.Pointer.TellOver(true);
         _builder.Frame();
         _builder.Input.Pointer.Hovered.IsNone.Should().BeTrue();
 
-        _builder.Input.Pointer.IsOverInterface = false;
+        _builder.Input.Pointer.TellOver(false);
         _builder.Game.Direction!.Show(Entity.None);
         _builder.Frame();
         _builder.Input.Pointer.TryGetRay(out Ray _).Should().BeFalse();

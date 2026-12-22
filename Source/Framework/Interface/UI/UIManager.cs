@@ -170,14 +170,14 @@ public sealed class UIManager : IDisposable
         bool over = _screen.IsPointerOver;
         if (over != _toldOver)
         {
-            pointer.IsOverInterface = over;
+            pointer.TellOver(over);
             _toldOver = over;
         }
 
         bool captures = _screen.CapturesKeyboard;
         if (captures != _toldCaptures)
         {
-            _actions.KeyboardCaptured = captures;
+            _actions.CaptureKeyboard(captures);
             _toldCaptures = captures;
         }
     }
