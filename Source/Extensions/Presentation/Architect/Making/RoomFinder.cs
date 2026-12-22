@@ -22,66 +22,40 @@ public sealed class RoomFinder
     private readonly Dictionary<long, PlanWall> _edgeWalls = new Dictionary<long, PlanWall>();
     private readonly List<Vector2> _path = new List<Vector2>();
     private PlanStorey? _storey;
-    private Vector2[] _buffer = new Vector2[16];
 
-    /// <summary>The bounds across the floor of the smallest loop of walls around the room's point; false when no loop closes it.</summary>
-    public bool TryFind(PlanStorey storey, PlanRoom room, out Vector2 min, out Vector2 max)
+    /// <summary>The bounds across the floor of the smallest of the areas around the room's point; false when none closes it.</summary>
+    public static bool TryFind(List<RoomArea> areas, PlanRoom room, out Vector2 min, out Vector2 max)
     {
-        min = Vector2.Zero;
-        max = Vector2.Zero;
-        BuildGraph(storey);
         Vector2 point = new Vector2(room.X, room.Z);
         float best = float.MaxValue;
-        bool found = false;
-        _walked.Clear();
-        for (int from = 0; from < _out.Count; from++)
+        RoomArea? around = null;
+        for (int i = 0; i < areas.Count; i++)
         {
-            List<int> leaving = _out[from];
-            for (int e = 0; e < leaving.Count; e++)
+            Vector2[] points = areas[i].Points;
+            float area = PlanGeometry.SignedArea(points);
+            if (area < best && PlanGeometry.Contains(points, point))
             {
-                int to = leaving[e];
-                if (_walked.Contains(Key(from, to)))
-                {
-                    continue;
-                }
-
-                WalkFace(from, to);
-                int count = _face.Count;
-                if (count < 3)
-                {
-                    continue;
-                }
-
-                if (_buffer.Length < count)
-                {
-                    _buffer = new Vector2[count * 2];
-                }
-
-                for (int i = 0; i < count; i++)
-                {
-                    _buffer[i] = _face[i];
-                }
-
-                ReadOnlySpan<Vector2> face = new ReadOnlySpan<Vector2>(_buffer, 0, count);
-                float area = PlanGeometry.SignedArea(face);
-                if (area <= 0 || area >= best || !PlanGeometry.Contains(face, point))
-                {
-                    continue;
-                }
-
                 best = area;
-                found = true;
-                min = new Vector2(float.MaxValue, float.MaxValue);
-                max = new Vector2(float.MinValue, float.MinValue);
-                for (int i = 0; i < count; i++)
-                {
-                    min = Vector2.Min(min, face[i]);
-                    max = Vector2.Max(max, face[i]);
-                }
+                around = areas[i];
             }
         }
 
-        return found;
+        min = Vector2.Zero;
+        max = Vector2.Zero;
+        if (around is null)
+        {
+            return false;
+        }
+
+        min = around.Points[0];
+        max = min;
+        for (int i = 1; i < around.Points.Length; i++)
+        {
+            min = Vector2.Min(min, around.Points[i]);
+            max = Vector2.Max(max, around.Points[i]);
+        }
+
+        return true;
     }
 
     /// <summary>Adds every loop of walls that closes a space, its points walked round it counter-clockwise, as tools list rooms.</summary>

@@ -39,6 +39,9 @@ public sealed class ShapeTable : IDisposable
     private int[]?[] _solids;
     private int[] _holders;
     private bool[] _released;
+    private Jolt.IndexedTriangle[] _triangles = new Jolt.IndexedTriangle[64];
+    private Vector3[] _sparePoints = Array.Empty<Vector3>();
+    private int[] _spareIndices = Array.Empty<int>();
 
     internal ShapeTable()
     {
@@ -142,27 +145,33 @@ public sealed class ShapeTable : IDisposable
         }
 
         Bounds bounds = BoundsOf(points);
-        Vector3[] vertices = points.ToArray();
-        Jolt.IndexedTriangle[] triangles = new Jolt.IndexedTriangle[indices.Length / 3];
-        for (int t = 0; t < triangles.Length; t++)
+        int count = indices.Length / 3;
+        if (_triangles.Length < count)
+        {
+            _triangles = new Jolt.IndexedTriangle[count * 2];
+        }
+
+        for (int t = 0; t < count; t++)
         {
             int a = indices[t * 3];
             int b = indices[t * 3 + 1];
             int c = indices[t * 3 + 2];
-            if ((uint)a >= (uint)vertices.Length || (uint)b >= (uint)vertices.Length || (uint)c >= (uint)vertices.Length)
+            if ((uint)a >= (uint)points.Length || (uint)b >= (uint)points.Length || (uint)c >= (uint)points.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(indices), "An index names no point.");
             }
 
-            triangles[t] = new Jolt.IndexedTriangle(in a, in b, in c, 0, 0);
+            _triangles[t] = new Jolt.IndexedTriangle(in a, in b, in c, 0, 0);
         }
 
-        Jolt.MeshShapeSettings settings = new Jolt.MeshShapeSettings(vertices, triangles);
+        Vector3[] keptPoints = Copy(points, ref _sparePoints);
+        Span<Jolt.IndexedTriangle> triangles = new Span<Jolt.IndexedTriangle>(_triangles, 0, count);
+        Jolt.MeshShapeSettings settings = new Jolt.MeshShapeSettings(keptPoints, triangles);
         try
         {
             Jolt.Shape shape = settings.Create();
-            int[] kept = indices.ToArray();
-            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero, bounds, vertices, kept);
+            int[] keptIndices = Copy(indices, ref _spareIndices);
+            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero, bounds, keptPoints, keptIndices);
         }
         finally
         {
@@ -321,6 +330,12 @@ public sealed class ShapeTable : IDisposable
     {
         Jolt.Shape? kept = _shapes[slot];
         Jolt.BodyCreationSettings? settings = _settings[slot];
+        if (_kinds[slot] == ShapeKindType.Triangles)
+        {
+            _sparePoints = _points[slot]!;
+            _spareIndices = _indices[slot]!;
+        }
+
         int gap;
         int moved;
         _map.Remove(shape.Value, out gap, out moved);
@@ -390,6 +405,20 @@ public sealed class ShapeTable : IDisposable
         }
 
         return slot;
+    }
+
+    // The numbers in an array of their own: the last released shape's when it had as many, as a solid's have while it is edited.
+    private static T[] Copy<T>(ReadOnlySpan<T> from, ref T[] spare)
+    {
+        T[] into = spare;
+        if (into.Length != from.Length)
+        {
+            return from.ToArray();
+        }
+
+        spare = Array.Empty<T>();
+        from.CopyTo(into);
+        return into;
     }
 
     private ShapeHandle Keep(Jolt.Shape shape, ShapeKindType kind, Vector3 size, Bounds bounds, Vector3[]? points, int[]? indices)

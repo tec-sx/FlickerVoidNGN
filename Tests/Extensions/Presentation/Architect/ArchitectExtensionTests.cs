@@ -4,6 +4,7 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Presentation.Architect.Making;
 using Straylight.Extensions.Presentation.Architect.Plans;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Solids;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Presentation.Architect.Tests;
@@ -298,6 +299,93 @@ public sealed class ArchitectExtensionTests
         builder.Run();
         builder.FindPart("wall.7").IsNone.Should().BeFalse();
         builder.FindPart("wall.5").Should().Be(wall);
+    }
+
+    [Fact]
+    public void AnEditLeavesThePartsItDoesNotTouchAsTheyAre()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        builder.WithBuilding(ArchitectExtensionTestsBuilder.TwoRooms(true), string.Empty).Build();
+        SolidTable solids = builder.Game.Solids;
+        Entity moved = builder.FindPart("wall.6");
+        Entity left = builder.FindPart("wall.8");
+        Solid movedBefore = solids.Get(moved);
+        Solid leftBefore = solids.Get(left);
+
+        BuildingPlan plan = builder.Buildings.GetPlan(builder.Building);
+        plan.Storeys[0].Corners[1].X = 7;
+        plan.Storeys[0].Corners[2].X = 7;
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+
+        solids.Get(left).Should().BeSameAs(leftBefore, "the far wall comes out as it was");
+        solids.Get(moved).Should().NotBeSameAs(movedBefore);
+        solids.Get(moved).GetBounds().Max.X.Should().BeGreaterThan(7);
+        builder.FindPart("wall.6").Should().Be(moved);
+    }
+
+    [Fact]
+    public void AnEditElsewhereLeavesADoorOpenAndOneOfItsOwnHangsItAgain()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1.2, \"height\": 2.1, \"anchor\": \"bottom\", " +
+            "\"door\": { \"leaves\": 1, \"motion\": \"swing\", \"hinge\": \"right\", \"opens\": \"out\", \"angle\": 90 } }";
+        builder.WithBuilding(ArchitectExtensionTestsBuilder.Room(opening), string.Empty).Build();
+        builder.Run();
+        builder.Buildings.OpenDoor(builder.Building, 11, true);
+        builder.Run(2);
+
+        BuildingPlan plan = builder.Buildings.GetPlan(builder.Building);
+        plan.Storeys[0].Corners[2].Z = 5;
+        plan.Storeys[0].Corners[3].Z = 5;
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+        builder.Run();
+        float open = builder.CastAlongZ(3, 1, -2, 20);
+        builder.Buildings.OpenDoor(builder.Building, 11, false);
+        builder.Run(2);
+        float shut = builder.CastAlongZ(3, 1, -2, 20);
+        builder.Buildings.OpenDoor(builder.Building, 11, true);
+        builder.Run(2);
+        plan.Storeys[0].Openings[0].Along = 4;
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+        builder.Run();
+        float moved = builder.CastAlongZ(4, 1, -2, 20);
+
+        open.Should().BeApproximately(6.85f, 0.02f, "the back wall went a metre back and the leaf stayed open");
+        shut.Should().BeLessThan(2.1f, "its joint still turns it");
+        moved.Should().BeLessThan(2.1f, "a door moved along its wall is hung anew, shut");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void APartTakenAwayAndBroughtBackInOneFrameIsMadeAgain()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        builder.WithBuilding(ArchitectExtensionTestsBuilder.TwoRooms(true), string.Empty).Build();
+        BuildingPlan plan = builder.Buildings.GetPlan(builder.Building);
+        PlanWall wall = plan.Storeys[0].Walls[6];
+
+        plan.Storeys[0].Walls.RemoveAt(6);
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+        plan.Storeys[0].Walls.Add(wall);
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+        builder.Run();
+
+        builder.FindPart("wall.13").IsNone.Should().BeFalse("several edits of a drag come in one frame");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void AnotherMaterialOfThePlanIsPutOnItsWalls()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        builder.WithBuilding(ArchitectExtensionTestsBuilder.Room(string.Empty), string.Empty).Build();
+        BuildingPlan plan = builder.Buildings.GetPlan(builder.Building);
+
+        plan.Material = "Materials/Brick.slmat";
+        builder.Buildings.Set(builder.Building, plan, new List<string>());
+
+        Entity wall = builder.FindPart("wall.5");
+        builder.Game.Solids.GetDescription(wall).Material.Should().Be("Materials/Brick.slmat");
     }
 
     [Fact]

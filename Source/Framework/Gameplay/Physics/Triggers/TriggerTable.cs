@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Engine.Services.Common;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Rules;
@@ -459,7 +460,7 @@ public sealed class TriggerTable
     // The areas over the point's cell, but for the loose ones.
     private ReadOnlySpan<int> GetCell(Vector3 point)
     {
-        long key = GridCell.Key(GridCell.Of(point.X, CellSize), GridCell.Of(point.Z, CellSize));
+        long key = PairKey.Of(GridCell.Of(point.X, CellSize), GridCell.Of(point.Z, CellSize));
         int cell;
         if (!_cells.TryGetValue(key, out cell))
         {
@@ -604,7 +605,7 @@ public sealed class TriggerTable
                 {
                     for (int z = lowZ; z <= highZ; z++)
                     {
-                        long key = GridCell.Key(x, z);
+                        long key = PairKey.Of(x, z);
                         if (pass == 0)
                         {
                             int slot;

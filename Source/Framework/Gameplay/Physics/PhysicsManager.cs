@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
@@ -76,7 +77,7 @@ public sealed class PhysicsManager : IDisposable
     private readonly int[] _rowOfBody;
     private readonly LayerMaskFilter _layerFilter;
     private readonly Lock _contactLock = new Lock();
-    private readonly Dictionary<ulong, TouchPair> _pairs = new Dictionary<ulong, TouchPair>();
+    private readonly Dictionary<long, TouchPair> _pairs = new Dictionary<long, TouchPair>();
     private readonly List<Jolt.RayCastResult> _rayHits = new List<Jolt.RayCastResult>();
     private readonly List<Jolt.ShapeCastResult> _castHits = new List<Jolt.ShapeCastResult>();
     private readonly List<Jolt.CollideShapeResult> _overlaps = new List<Jolt.CollideShapeResult>();
@@ -1199,12 +1200,14 @@ public sealed class PhysicsManager : IDisposable
 
     private void AddTouch(in RawContact raw)
     {
-        ulong key = PairKey(raw.A, raw.B);
+        long key = KeyOf(raw.A, raw.B);
         bool exists;
         ref TouchPair pair = ref CollectionsMarshal.GetValueRefOrAddDefault(_pairs, key, out exists);
         if (!exists)
         {
             pair.Count = 1;
+            pair.BodyA = raw.A;
+            pair.BodyB = raw.B;
             Begin(ref pair, in raw);
             return;
         }
@@ -1221,7 +1224,7 @@ public sealed class PhysicsManager : IDisposable
 
     private void RemoveTouch(in RawContact raw)
     {
-        ulong key = PairKey(raw.A, raw.B);
+        long key = KeyOf(raw.A, raw.B);
         ref TouchPair pair = ref CollectionsMarshal.GetValueRefOrNullRef(_pairs, key);
         if (Unsafe.IsNullRef(ref pair) || pair.Dozing)
         {
@@ -1300,15 +1303,15 @@ public sealed class PhysicsManager : IDisposable
     private void Sweep()
     {
         _sweep = false;
-        foreach (KeyValuePair<ulong, TouchPair> entry in _pairs)
+        foreach (KeyValuePair<long, TouchPair> entry in _pairs)
         {
             if (!entry.Value.Dozing)
             {
                 continue;
             }
 
-            uint a = (uint)(entry.Key >> 32);
-            uint b = (uint)entry.Key;
+            uint a = entry.Value.BodyA;
+            uint b = entry.Value.BodyB;
             if (!HasParted(a) && !HasParted(b))
             {
                 continue;
@@ -1417,14 +1420,14 @@ public sealed class PhysicsManager : IDisposable
         _contactCount++;
     }
 
-    private static ulong PairKey(uint a, uint b)
+    private static long KeyOf(uint a, uint b)
     {
         if (a < b)
         {
-            return ((ulong)a << 32) | b;
+            return PairKey.Of((int)a, (int)b);
         }
 
-        return ((ulong)b << 32) | a;
+        return PairKey.Of((int)b, (int)a);
     }
 
     // Called on whichever thread runs Jolt's narrow phase job; the bodies are locked for reading.
@@ -1678,6 +1681,8 @@ public sealed class PhysicsManager : IDisposable
         public int Count;
         public TouchType Type;
         public bool Dozing;
+        public uint BodyA;
+        public uint BodyB;
         public Entity A;
         public Entity B;
     }

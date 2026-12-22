@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Straylight.Engine.Services.Mathematics;
 
 namespace Straylight.Framework.Presentation.Solids;
@@ -13,6 +13,8 @@ namespace Straylight.Framework.Presentation.Solids;
 /// </summary>
 public sealed class Solid
 {
+    private const int MostOnStack = 128;
+
     private readonly Vector3[] _points;
     private readonly int[] _corners;
     private readonly int[] _starts;
@@ -74,6 +76,14 @@ public sealed class Solid
         {
             return _corners;
         }
+    }
+
+    /// <summary>Whether the other has the same points and faces in the same order.</summary>
+    public bool IsSame(Solid other)
+    {
+        ReadOnlySpan<int> points = MemoryMarshal.Cast<Vector3, int>(_points);
+        ReadOnlySpan<int> others = MemoryMarshal.Cast<Vector3, int>(other._points);
+        return points.SequenceEqual(others) && _corners.AsSpan().SequenceEqual(other._corners) && _starts.AsSpan().SequenceEqual(other._starts);
     }
 
     public Vector3 GetPoint(int point)
@@ -390,7 +400,13 @@ public sealed class Solid
     private static string? FindProblem(int pointCount, ReadOnlySpan<int> corners, int[] starts, out string? openEdge)
     {
         openEdge = null;
-        HashSet<long> edges = new HashSet<long>(corners.Length);
+        Span<ulong> ways = stackalloc ulong[MostOnStack];
+        if (corners.Length > MostOnStack)
+        {
+            ways = new ulong[corners.Length];
+        }
+
+        ways = ways.Slice(0, corners.Length);
         int faceCount = starts.Length - 1;
         for (int face = 0; face < faceCount; face++)
         {
@@ -416,22 +432,45 @@ public sealed class Solid
                     return "The solid's face " + face + " names point " + point + " twice in a row.";
                 }
 
-                if (!edges.Add(SolidEdge.KeyOf(point, next)))
+                // The edge's two points in order, then the way the face runs along it: sorted, the two ways of an edge stand together.
+                ulong way = ((ulong)point << 33) | ((ulong)next << 1);
+                if (point > next)
                 {
-                    return "The solid has a face turned the wrong way: two faces run from point " + point + " to point " + next + ".";
+                    way = ((ulong)next << 33) | ((ulong)point << 1) | 1;
                 }
+
+                ways[corner] = way;
             }
         }
 
-        foreach (long edge in edges)
+        ways.Sort();
+        for (int i = 0; i < ways.Length; i++)
         {
-            int from = (int)(edge >> 32);
-            int to = (int)(edge & 0xFFFFFFFF);
-            long back = SolidEdge.KeyOf(to, from);
-            if (!edges.Contains(back))
+            ulong way = ways[i];
+            int from = (int)(way >> 33);
+            int to = (int)((way >> 1) & int.MaxValue);
+            if ((way & 1) != 0)
+            {
+                int upper = to;
+                to = from;
+                from = upper;
+            }
+
+            if (i > 0 && ways[i - 1] == way)
+            {
+                return "The solid has a face turned the wrong way: two faces run from point " + from + " to point " + to + ".";
+            }
+
+            ulong back = way ^ 1;
+            bool met = i > 0 && ways[i - 1] == back;
+            if (!met && i + 1 < ways.Length)
+            {
+                met = ways[i + 1] == back;
+            }
+
+            if (!met && openEdge is null)
             {
                 openEdge = "The solid is open: only one face meets the edge from point " + from + " to point " + to + ".";
-                return null;
             }
         }
 

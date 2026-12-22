@@ -7,6 +7,7 @@ using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Services.Common;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering.Geometry;
 
@@ -125,7 +126,7 @@ internal sealed class MeshStructures : IDisposable
     /// </summary>
     public GpuAccelerationStructure? GetPosed(int id, int partNumber, in MeshPart part, in VertexPlace vertices, in MeshPlace place)
     {
-        long key = ((long)id << 32) | (uint)partNumber;
+        long key = PairKey.Of(id, partNumber);
         Entry? entry;
         if (!_posed.TryGetValue(key, out entry))
         {

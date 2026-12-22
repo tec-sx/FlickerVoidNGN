@@ -1,4 +1,5 @@
 using System;
+using Straylight.Engine.Services.Common;
 
 namespace Straylight.Framework.Presentation.Solids;
 
@@ -24,7 +25,7 @@ public readonly struct SolidEdge : IEquatable<SolidEdge>
         return new SolidEdge(second, first);
     }
 
-    /// <summary>The edge as one number, for sets and maps: its first point in the high half.</summary>
+    /// <summary>The edge as one number, for sets and maps.</summary>
     public long Key
     {
         get
@@ -36,7 +37,7 @@ public readonly struct SolidEdge : IEquatable<SolidEdge>
     /// <summary>The way from one point to another as one number; the way back is another.</summary>
     public static long KeyOf(int from, int to)
     {
-        return ((long)from << 32) | (uint)to;
+        return PairKey.Of(from, to);
     }
 
     /// <summary>The point at the other end from the one given.</summary>

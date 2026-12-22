@@ -15,33 +15,23 @@ namespace Straylight.Extensions.Presentation.Architect.Making;
 public sealed class FloorMaker
 {
     private readonly ShellBuilder _shells = new ShellBuilder();
-    private readonly RoomFinder _finder = new RoomFinder();
-    private readonly List<RoomArea> _areas = new List<RoomArea>();
     private Vector2[] _grown = new Vector2[16];
     private float[] _distances = new float[16];
     private Vector3[] _loop = new Vector3[16];
 
-    /// <summary>The areas the storey's walls close, as the last <see cref="Make"/> found them.</summary>
-    public IReadOnlyList<RoomArea> Areas
-    {
-        get { return _areas; }
-    }
-
-    /// <summary>Adds a slab for each closed area, the floors under the level or the ceilings over the walls; none when no area is closed.</summary>
-    public void Make(BuildingPlan plan, PlanStorey storey, bool ceiling, List<Solid> into)
+    /// <summary>Makes a slab for each of the storey's closed areas, the floors under the level or the ceilings over the walls.</summary>
+    public void Make(BuildingPlan plan, PlanStorey storey, List<RoomArea> areas, bool ceiling, List<Solid> into)
     {
         into.Clear();
-        _areas.Clear();
-        _finder.FindAreas(storey, _areas);
         float bottom = storey.Level - plan.Floor;
         if (ceiling)
         {
             bottom = storey.Level + storey.Height;
         }
 
-        for (int a = 0; a < _areas.Count; a++)
+        for (int a = 0; a < areas.Count; a++)
         {
-            Solid? slab = MakeSlab(plan, _areas[a], bottom);
+            Solid? slab = MakeSlab(plan, areas[a], bottom);
             if (slab is not null)
             {
                 into.Add(slab);

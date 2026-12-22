@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Time;
@@ -448,7 +449,7 @@ public sealed class PathFinder
     private NavigationTile? TileAt(int x, int z)
     {
         int slot;
-        if (!_slots.TryGetValue(GridCell.Key(x, z), out slot))
+        if (!_slots.TryGetValue(PairKey.Of(x, z), out slot))
         {
             return null;
         }
@@ -468,7 +469,7 @@ public sealed class PathFinder
         {
             for (int x = first; x <= last; x++)
             {
-                long key = GridCell.Key(x, z);
+                long key = PairKey.Of(x, z);
                 int slot;
                 if (!_slots.TryGetValue(key, out slot))
                 {
@@ -644,7 +645,7 @@ public sealed class PathFinder
     private int AddRelink(int x, int z, int count)
     {
         int slot;
-        if (!_slots.TryGetValue(GridCell.Key(x, z), out slot))
+        if (!_slots.TryGetValue(PairKey.Of(x, z), out slot))
         {
             return count;
         }

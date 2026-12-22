@@ -17,8 +17,8 @@ namespace Straylight.Extensions.Presentation.Architect;
 /// The buildings of the loaded scenes: each entity's plan and the parts made from it. A part is an entity under its building with a
 /// solid (the floor, each wall open where its openings are, a ceiling) or an indoor volume (a room); its id is the building's combined
 /// with the part's own, the same on every run, and its name says what it is (<c>wall.9</c>, <c>floor</c>, <c>room.Hall</c>). Parts are
-/// made when the plan is read and never saved. Each fitting is kept in its opening. Changing the plan remakes the parts, keeping the
-/// entities of those still there.
+/// made when the plan is read and never saved. Each fitting is kept in its opening. Changing the plan remakes the parts that come out
+/// otherwise than before, in the entities they had; the others stay as they are, a door open that was.
 /// </summary>
 public sealed class BuildingTable
 {
@@ -51,9 +51,9 @@ public sealed class BuildingTable
     private readonly DoorMaker _doors = new DoorMaker();
     private readonly DoorLeaf[] _leaves = new DoorLeaf[2];
     private readonly RoomFinder _rooms = new RoomFinder();
+    private readonly List<RoomArea> _areas = new List<RoomArea>();
     private readonly PillarMaker _pillars = new PillarMaker();
     private readonly List<OpeningShape> _cut = new List<OpeningShape>();
-    private readonly List<Entity> _kept = new List<Entity>();
     private readonly List<Entity> _dead = new List<Entity>();
     private OpeningShape[] _cutArray = new OpeningShape[8];
     private EntityId _buildingId;
@@ -273,7 +273,7 @@ public sealed class BuildingTable
                 {
                     int at = record.Parts.IndexOf(entity);
                     record.Parts.RemoveAt(at);
-                    record.PartIds.RemoveAt(at);
+                    record.Made.RemoveAt(at);
                 }
             }
         }
@@ -354,12 +354,17 @@ public sealed class BuildingTable
         }
 
         record.Parts.Clear();
-        record.PartIds.Clear();
+        record.Made.Clear();
     }
 
     private void Make(Entity building, Building record, List<string> problems)
     {
-        _kept.Clear();
+        for (int i = 0; i < record.Made.Count; i++)
+        {
+            record.Made[i].Kept = false;
+        }
+
+        record.Next = 0;
         record.OpeningIds.Clear();
         record.Doors.Clear();
         _buildingId = _game.Names.GetId(building);
@@ -369,7 +374,9 @@ public sealed class BuildingTable
         {
             PlanStorey storey = plan.Storeys[s];
             ulong storeyNumber = (ulong)s;
-            _floors.Make(plan, storey, false, _slabs);
+            _areas.Clear();
+            _rooms.FindAreas(storey, _areas);
+            _floors.Make(plan, storey, _areas, false, _slabs);
             if (_slabs.Count == 0)
             {
                 problems.Add("its walls close no area, so storey " + s + " has no floor.");
@@ -377,15 +384,15 @@ public sealed class BuildingTable
 
             for (int f = 0; f < _slabs.Count; f++)
             {
-                PlaceSolid(building, record, PartId(FloorPart, storeyNumber, (ulong)f), PartName("floor", s, SlabNumber(f)), _slabs[f]);
+                PlaceSolid(building, record, PartId(FloorPart, storeyNumber, (ulong)f), "floor", s, SlabNumber(f), _slabs[f]);
             }
 
             if (storey.Ceiling)
             {
-                _floors.Make(plan, storey, true, _slabs);
+                _floors.Make(plan, storey, _areas, true, _slabs);
                 for (int c = 0; c < _slabs.Count; c++)
                 {
-                    PlaceSolid(building, record, PartId(CeilingPart, storeyNumber, (ulong)c), PartName("ceiling", s, SlabNumber(c)), _slabs[c]);
+                    PlaceSolid(building, record, PartId(CeilingPart, storeyNumber, (ulong)c), "ceiling", s, SlabNumber(c), _slabs[c]);
                 }
             }
 
@@ -403,7 +410,7 @@ public sealed class BuildingTable
                 if (made is not null)
                 {
                     string number = wall.Id.ToString(CultureInfo.InvariantCulture);
-                    PlaceSolid(building, record, PartId(WallPart, storeyNumber, (ulong)wall.Id), PartName("wall", s, number), made);
+                    PlaceSolid(building, record, PartId(WallPart, storeyNumber, (ulong)wall.Id), "wall", s, number, made);
                 }
             }
 
@@ -418,13 +425,14 @@ public sealed class BuildingTable
         // Parts the plan no longer makes go.
         for (int i = record.Parts.Count - 1; i >= 0; i--)
         {
-            Entity part = record.Parts[i];
-            if (!_kept.Contains(part))
+            if (!record.Made[i].Kept)
             {
+                Entity part = record.Parts[i];
                 _owners.Remove(part);
                 _game.Entities.Destroy(part);
+                _game.Names.Remove(part);
                 record.Parts.RemoveAt(i);
-                record.PartIds.RemoveAt(i);
+                record.Made.RemoveAt(i);
             }
         }
     }
@@ -540,7 +548,8 @@ public sealed class BuildingTable
         if (frame is not null)
         {
             EntityId id = PartId(FramePart, storey, number);
-            PlacePart(building, record, parent, id, PartName("frame", storeyIndex, what), frame, in framePlace, material, SolidBodyType.None, 0);
+            SolidDescription description = LookOf(frame, material);
+            PlacePart(building, record, parent, id, "frame", storeyIndex, what, in framePlace, in description);
         }
 
         if (look.Window && look.Glass && look.Door is null)
@@ -549,7 +558,8 @@ public sealed class BuildingTable
             if (pane is not null)
             {
                 EntityId id = PartId(PanePart, storey, number);
-                PlacePart(building, record, parent, id, PartName("glass", storeyIndex, what), pane, in framePlace, GlassMaterial, SolidBodyType.None, 0);
+                SolidDescription description = LookOf(pane, GlassMaterial);
+                PlacePart(building, record, parent, id, "glass", storeyIndex, what, in framePlace, in description);
             }
         }
 
@@ -589,14 +599,16 @@ public sealed class BuildingTable
 
             float volume = (leaf.High - leaf.Low) * (leaf.Top - leaf.Bottom) * (leaf.Far - leaf.Near);
             EntityId leafId = PartId(LeafPart, storey, leafNumber);
-            Entity part = PlacePart(building, record, parent, leafId, PartName("door", storeyIndex, leafName), made, in local, material, SolidBodyType.Dynamic,
-                volume * LeafDensity);
-            JointHandle joint = AddJoint(part, in leaf);
+            SolidDescription body = LookOf(made, material);
+            body.Body = SolidBodyType.Dynamic;
+            body.Mass = volume * LeafDensity;
+            MadePart hung = PlaceLeaf(building, record, parent, leafId, storeyIndex, leafName, in place, in local, in body, in leaf);
+            Entity part = hung.Entity;
             DoorPart kept = new DoorPart();
             kept.Opening = openingId;
             kept.Fitting = fitting;
             kept.Leaf = part;
-            kept.Joint = joint;
+            kept.Joint = hung.Joint;
             kept.Open = leaf.Open;
             kept.Speed = PlanDoor.Speed;
             if (leaf.Slides)
@@ -609,8 +621,8 @@ public sealed class BuildingTable
             if (glass is not null)
             {
                 EntityId glassId = PartId(LeafGlassPart, storey, leafNumber);
-                PlacePart(building, record, part, glassId, PartName("door", storeyIndex, leafName + ".glass"), glass, Transform.Identity, GlassMaterial,
-                    SolidBodyType.None, 0);
+                SolidDescription description = LookOf(glass, GlassMaterial);
+                PlacePart(building, record, part, glassId, "door", storeyIndex, leafName + ".glass", Transform.Identity, in description);
             }
         }
     }
@@ -637,55 +649,102 @@ public sealed class BuildingTable
         return joints.AddHinge(leaf, Entity.None, hinge);
     }
 
-    // A part of the opening with a solid of its own, under the parent at the place: made anew in its kept entity, so a body and its
-    // joint start again from the place.
-    private Entity PlacePart(Entity building, Building record, Entity parent, EntityId id, string name, Solid solid, in Transform place, string material,
-        SolidBodyType body, float mass)
+    // A leaf hangs by its joint, which goes with its body: it is hung again when either comes out otherwise than before, or its opening
+    // stands elsewhere.
+    private MadePart PlaceLeaf(Entity building, Building record, Entity parent, EntityId id, int storey, string what, in Transform opening, in Transform place,
+        in SolidDescription body, in DoorLeaf leaf)
     {
-        SolidTable solids = _game.Solids;
-        TransformManager transforms = _game.Transforms;
-        Entity part = FindPart(record, id);
-        if (part.IsNone)
+        JointTable joints = _game.Physics.Joints;
+        MadePart? before = FindPart(record, id);
+        if (before is not null)
         {
-            part = MakePart(parent, record, building, id, name, in place);
-        }
-        else
-        {
-            solids.Remove(part);
-            if (transforms.GetParent(part) != parent)
+            bool hangs = joints.Contains(before.Joint) && before.Axis == leaf.Axis && before.Open == leaf.Open && before.Slides == leaf.Slides;
+            if (!hangs || !IsSame(in before.Opening, in opening))
             {
-                transforms.SetParent(part, parent);
+                _game.Solids.Remove(before.Entity);
             }
-
-            transforms.SetLocal(part, in place);
         }
 
-        SolidDescription description = SolidDescription.Of(solid);
-        description.Material = material;
-        description.Body = body;
-        description.Mass = mass;
-        description.IsObstacle = false;
-        solids.Add(part, in description);
-        _kept.Add(part);
+        MadePart part = PlacePart(building, record, parent, id, "door", storey, what, in place, in body);
+        if (!joints.Contains(part.Joint))
+        {
+            part.Joint = AddJoint(part.Entity, in leaf);
+            part.Opening = opening;
+            part.Axis = leaf.Axis;
+            part.Open = leaf.Open;
+            part.Slides = leaf.Slides;
+        }
+
         return part;
     }
 
-    private void PlaceSolid(Entity building, Building record, EntityId id, string name, Solid solid)
+    // A part with a solid of its own, under the parent at the place. One that comes out as it was stays as it is; another is made
+    // anew in its entity, so a body starts again from the place.
+    private MadePart PlacePart(Entity building, Building record, Entity parent, EntityId id, string kind, int storey, string what, in Transform place, in SolidDescription description)
     {
-        Entity part = FindPart(record, id);
         SolidTable solids = _game.Solids;
-        if (!part.IsNone && solids.Has(part))
+        TransformManager transforms = _game.Transforms;
+        MadePart? part = FindPart(record, id);
+        if (part is null)
         {
-            solids.Set(part, solid);
-            _kept.Add(part);
-            return;
+            string name = PartName(kind, storey, what);
+            part = MakePart(parent, record, building, id, name, in place);
+            solids.Add(part.Entity, in description);
+            return part;
         }
 
-        part = MakePart(building, record, id, name, Transform.Identity);
+        part.Kept = true;
+        Entity entity = part.Entity;
+        bool moved = transforms.GetParent(entity) != parent;
+        if (moved)
+        {
+            transforms.SetParent(entity, parent);
+        }
+
+        bool alike = false;
+        if (solids.Has(entity))
+        {
+            SolidDescription made = solids.GetDescription(entity);
+            alike = made.Material == description.Material && made.Body == description.Body && made.Mass == description.Mass;
+            if (alike && !moved && IsSame(in part.Place, in place) && made.Shape.IsSame(description.Shape))
+            {
+                return part;
+            }
+        }
+
+        part.Place = place;
+        transforms.SetLocal(entity, in place);
+        if (alike)
+        {
+            solids.Set(entity, description.Shape);
+            return part;
+        }
+
+        solids.Remove(entity);
+        solids.Add(entity, in description);
+        return part;
+    }
+
+    private void PlaceSolid(Entity building, Building record, EntityId id, string kind, int storey, string what, Solid solid)
+    {
         SolidDescription description = SolidDescription.Of(solid);
         description.Material = record.Plan.Material;
-        solids.Add(part, in description);
-        _kept.Add(part);
+        PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
+    }
+
+    private static bool IsSame(in Transform place, in Transform other)
+    {
+        return place.Position == other.Position && place.Rotation == other.Rotation && place.Scale == other.Scale;
+    }
+
+    // A solid that is only seen: nothing stands on it or walks round it.
+    private static SolidDescription LookOf(Solid solid, string material)
+    {
+        SolidDescription description = SolidDescription.Of(solid);
+        description.Material = material;
+        description.Body = SolidBodyType.None;
+        description.IsObstacle = false;
+        return description;
     }
 
     // The storey's pillars, and a square one at each outside corner when it has corner pillars.
@@ -700,7 +759,7 @@ public sealed class BuildingTable
             if (made is not null)
             {
                 string number = pillar.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), PartName("pillar", storeyIndex, number), made);
+                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), "pillar", storeyIndex, number, made);
             }
         }
 
@@ -722,7 +781,7 @@ public sealed class BuildingTable
             if (made is not null)
             {
                 string number = corner.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), PartName("corner", storeyIndex, number), made);
+                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), "corner", storeyIndex, number, made);
             }
         }
     }
@@ -732,7 +791,7 @@ public sealed class BuildingTable
     {
         Vector2 min;
         Vector2 max;
-        if (!_rooms.TryFind(storey, room, out min, out max))
+        if (!RoomFinder.TryFind(_areas, room, out min, out max))
         {
             problems.Add("its room " + room.Name + " is closed by no walls.");
             return;
@@ -743,17 +802,18 @@ public sealed class BuildingTable
         Transform place = Transform.Identity;
         place.Position = new Vector3(middle.X, storey.Level + (storey.Height / 2), middle.Y);
         EntityId id = PartId(RoomPart, (ulong)storeyIndex, (ulong)index);
-        Entity part = FindPart(record, id);
-        if (part.IsNone)
+        MadePart? part = FindPart(record, id);
+        if (part is null)
         {
-            part = MakePart(building, record, id, PartName("room", storeyIndex, room.Name), place);
+            string name = PartName("room", storeyIndex, room.Name);
+            part = MakePart(building, record, building, id, name, in place);
         }
         else
         {
-            _game.Transforms.SetLocal(part, in place);
+            part.Kept = true;
+            _game.Transforms.SetLocal(part.Entity, in place);
         }
 
-        _kept.Add(part);
         RenderManager? graphics = _game.Graphics;
         if (graphics is null)
         {
@@ -762,34 +822,40 @@ public sealed class BuildingTable
 
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
-        graphics.Indoors.Add(part, in indoor);
+        graphics.Indoors.Add(part.Entity, in indoor);
     }
 
-    private Entity MakePart(Entity building, Building record, EntityId id, string name, in Transform place)
-    {
-        return MakePart(building, record, building, id, name, in place);
-    }
-
-    private Entity MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)
+    private MadePart MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)
     {
         Entity part = _game.Entities.Create();
         _game.Transforms.Add(part, in place, parent);
         _game.Names.Set(part, id, name);
+        MadePart made = new MadePart();
+        made.Entity = part;
+        made.Id = id;
+        made.Place = place;
+        made.Kept = true;
         record.Parts.Add(part);
-        record.PartIds.Add(id);
+        record.Made.Add(made);
         _owners[part] = building;
-        return part;
+        return made;
     }
 
-    private static Entity FindPart(Building record, EntityId id)
+    // Parts are asked for in the order they were made, so the one after the last found is looked at first.
+    private static MadePart? FindPart(Building record, EntityId id)
     {
-        int at = record.PartIds.IndexOf(id);
-        if (at < 0)
+        List<MadePart> made = record.Made;
+        for (int i = 0; i < made.Count; i++)
         {
-            return Entity.None;
+            int at = (record.Next + i) % made.Count;
+            if (made[at].Id == id)
+            {
+                record.Next = at + 1;
+                return made[at];
+            }
         }
 
-        return record.Parts[at];
+        return null;
     }
 
     private EntityId PartId(ulong kind, ulong storey, ulong number)
@@ -827,16 +893,33 @@ public sealed class BuildingTable
         return name;
     }
 
-    /// <summary>One building: its entity, plan, parts with their ids, and the fitting of each opening.</summary>
+    /// <summary>One building: its entity, plan, parts with what they were made with, and the fitting of each opening.</summary>
     private sealed class Building
     {
         public Entity Entity;
         public BuildingPlan Plan = new BuildingPlan();
         public readonly List<Entity> Parts = new List<Entity>();
-        public readonly List<EntityId> PartIds = new List<EntityId>();
+        public readonly List<MadePart> Made = new List<MadePart>();
         public readonly List<Entity> Fittings = new List<Entity>();
         public readonly List<int> OpeningIds = new List<int>();
         public readonly List<DoorPart> Doors = new List<DoorPart>();
+
+        /// <summary>The number among the parts the next is looked for at first.</summary>
+        public int Next;
+    }
+
+    /// <summary>A part as it was made: the place it was given, which a door's leaf leaves as it opens, and a leaf's joint and its opening's place; kept while the plan still makes it.</summary>
+    private sealed class MadePart
+    {
+        public Entity Entity;
+        public EntityId Id;
+        public Transform Place;
+        public bool Kept;
+        public JointHandle Joint;
+        public Transform Opening;
+        public Vector3 Axis;
+        public float Open;
+        public bool Slides;
     }
 
     /// <summary>A door's leaf as made: its opening, the fitting it is under (or none), its joint and how far it opens, at what speed.</summary>
