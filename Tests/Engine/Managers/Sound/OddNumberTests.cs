@@ -24,6 +24,8 @@ public sealed class OddNumberTests : IDisposable
     [InlineData("voice right")]
     [InlineData("voice cutoff")]
     [InlineData("voice cutoff below 0")]
+    [InlineData("pitch")]
+    [InlineData("pitch of 0")]
     [InlineData("direction")]
     [InlineData("direction gain")]
     [InlineData("bus gain")]
@@ -56,6 +58,12 @@ public sealed class OddNumberTests : IDisposable
                 break;
             case "voice cutoff below 0":
                 sound.SetVoice(voice, 1, 1, -200);
+                break;
+            case "pitch":
+                sound.SetPitch(voice, float.NaN);
+                break;
+            case "pitch of 0":
+                sound.SetPitch(voice, 0);
                 break;
             case "direction":
                 sound.SetDirection(voice, new Vector3(0, float.NaN, -1), 1);

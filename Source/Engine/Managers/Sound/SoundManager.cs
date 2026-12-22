@@ -57,12 +57,14 @@ public sealed class SoundManager : IDisposable
     private int _waitingCount;
     private int _waited;
 
-    // The latest volumes and direction of each voice that found the queue full, a bit for each slot that has one: sent at the next
+    // The latest volumes, direction and pitch of each voice that found the queue full, a bit for each slot that has one: sent at the next
     // Update, so a sender that sends only changes is not left with a voice where it was.
     private readonly MixerCommand[] _lateVoice = new MixerCommand[MaxVoices];
     private readonly MixerCommand[] _lateDirection = new MixerCommand[MaxVoices];
     private ulong _lateVoices;
     private ulong _lateDirections;
+    private readonly MixerCommand[] _latePitch = new MixerCommand[MaxVoices];
+    private ulong _latePitches;
     private int _odd;
     private string _oddCall = "";
     private bool _refusedTold;
@@ -223,7 +225,7 @@ public sealed class SoundManager : IDisposable
     /// </summary>
     public VoiceHandle Play(SoundClip clip, in VoiceDescription voice)
     {
-        if (!Finite.Is(voice.Pitch) || voice.Pitch <= 0)
+        if (!IsPitch(voice.Pitch))
         {
             Refuse("Play, given a pitch that is not finite or not above 0");
             return VoiceHandle.None;
@@ -289,6 +291,30 @@ public sealed class SoundManager : IDisposable
         command.B = direction.Y;
         command.C = direction.Z;
         command.D = gain;
+        Send(in command);
+    }
+
+    /// <summary>
+    /// How fast a clip's voice plays from now, as <see cref="VoiceDescription.Pitch"/>, reached over a few blocks so it glides: an engine
+    /// that follows its speed, a sound that passes by. A sound source plays at its own rate.
+    /// </summary>
+    public void SetPitch(VoiceHandle voice, float pitch)
+    {
+        if (!_slots.IsCurrent(voice))
+        {
+            return;
+        }
+
+        if (!IsPitch(pitch))
+        {
+            Refuse("SetPitch, given a pitch that is not finite or not above 0");
+            return;
+        }
+
+        MixerCommand command = new MixerCommand();
+        command.Kind = MixerCommandKind.SetPitch;
+        command.Slot = voice.Slot;
+        command.A = pitch;
         Send(in command);
     }
 
@@ -425,6 +451,7 @@ public sealed class SoundManager : IDisposable
         SendWaiting();
         SendLate(_lateVoice, ref _lateVoices);
         SendLate(_lateDirection, ref _lateDirections);
+        SendLate(_latePitch, ref _latePitches);
         _finishedCount = 0;
         int slot;
         while (_mixer.Ended.TryTake(out slot))
@@ -633,6 +660,11 @@ public sealed class SoundManager : IDisposable
         return Finite.Is(value);
     }
 
+    private static bool IsPitch(float value)
+    {
+        return Finite.Is(value) && value > 0;
+    }
+
     /// <summary>A low-pass cutoff in hertz: finite and not below 0, where the filter would grow without end.</summary>
     private static bool IsCutoff(float value)
     {
@@ -652,7 +684,7 @@ public sealed class SoundManager : IDisposable
 
     /// <summary>
     /// Puts a command in the queue to the sound thread. While the queue is full (the sound thread took none for a moment: a
-    /// device that opened again, a breakpoint), a voice's volumes and direction are let go, as they come again, and so is a voice
+    /// device that opened again, a breakpoint), a voice's volumes, direction and pitch are let go, as they come again, and so is a voice
     /// to start, which the caller is told of; a command that changes the mix for good (a stop, a bus, the room, the limiter) waits
     /// in <see cref="_waiting"/>, and so does every such command after it, so they arrive in their order.
     /// </summary>
@@ -669,6 +701,12 @@ public sealed class SoundManager : IDisposable
         if (kind == MixerCommandKind.SetDirection)
         {
             SendOrKeepLate(in command, _lateDirection, ref _lateDirections);
+            return true;
+        }
+
+        if (kind == MixerCommandKind.SetPitch)
+        {
+            SendOrKeepLate(in command, _latePitch, ref _latePitches);
             return true;
         }
 
@@ -735,6 +773,7 @@ public sealed class SoundManager : IDisposable
         ulong bit = 1UL << slot;
         _lateVoices &= ~bit;
         _lateDirections &= ~bit;
+        _latePitches &= ~bit;
     }
 
     /// <summary>
@@ -935,7 +974,7 @@ public sealed class SoundManager : IDisposable
         {
             string message = string.Format(
                 CultureInfo.InvariantCulture,
-                "The sound thread took none of {0} sound commands, so the queue was full: {1} voices to start were let go, and {2} commands wait and are sent again each frame (of a voice's volumes and direction, only the latest).",
+                "The sound thread took none of {0} sound commands, so the queue was full: {1} voices to start were let go, and {2} commands wait and are sent again each frame (of a voice's volumes, direction and pitch, only the latest).",
                 Mixer.CommandCapacity,
                 _dropped,
                 _waited);

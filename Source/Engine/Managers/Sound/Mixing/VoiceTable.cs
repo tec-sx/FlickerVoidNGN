@@ -36,6 +36,7 @@ internal sealed unsafe class VoiceTable
 
     /// <summary>The clip's frames one mixer frame moves on: its pitch times its rate over the mixer's.</summary>
     public readonly double[] Step = new double[Capacity];
+    public readonly double[] TargetStep = new double[Capacity];
     public readonly bool[] Loops = new bool[Capacity];
 
     /// <summary>A source voice's source, called once a block; null for a clip voice.</summary>
@@ -96,6 +97,7 @@ internal sealed unsafe class VoiceTable
             Frames[row] = Frames[last];
             Position[row] = Position[last];
             Step[row] = Step[last];
+            TargetStep[row] = TargetStep[last];
             Loops[row] = Loops[last];
             Source[row] = Source[last];
             SkipLeft[row] = SkipLeft[last];

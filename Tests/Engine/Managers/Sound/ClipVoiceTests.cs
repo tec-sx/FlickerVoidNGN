@@ -84,6 +84,41 @@ public sealed class ClipVoiceTests : IDisposable
     }
 
     [Fact]
+    public void GlidesToANewPitchAndBackWithoutAJump()
+    {
+        SoundClip clip = _builder.Ramp(200_000);
+        VoiceHandle voice = _builder.Play(clip, left: 0.0001f, right: 0.0001f);
+        _builder.Render(AudioFormat.BlockFrames);
+
+        _builder.Sound.SetPitch(voice, 2);
+        float[] rising = SoundManagerTestsBuilder.LeftOf(_builder.Render(AudioFormat.BlockFrames * 40));
+        _builder.Sound.SetPitch(voice, 1);
+        float[] falling = SoundManagerTestsBuilder.LeftOf(_builder.Render(AudioFormat.BlockFrames * 40));
+
+        // The clip counts up by a thousandth a frame, heard at a ten thousandth: a step of 1e-7 at its own pitch.
+        StepsOf(rising)[^1].Should().BeApproximately(2, 0.05f);
+        StepsOf(rising).Should().OnlyContain(step => step > 0.9f && step < 2.1f);
+        StepsOf(rising)[0].Should().BeLessThan(1.4f, "a pitch is reached over a few blocks, not at once");
+        StepsOf(falling)[^1].Should().BeApproximately(1, 0.05f);
+        StepsOf(falling).Should().OnlyContain(step => step > 0.9f && step < 2.1f);
+    }
+
+    [Fact]
+    public void ASourcePlaysOnAtItsOwnPitch()
+    {
+        CountingSource source = new CountingSource(100_000);
+        VoiceDescription description = new VoiceDescription(AudioBusType.Effects);
+        VoiceHandle voice = _builder.Sound.Play(source, in description);
+        _builder.Render(AudioFormat.BlockFrames);
+        int before = source.Calls;
+
+        _builder.Sound.SetPitch(voice, 2);
+        _builder.Render(AudioFormat.BlockFrames * 4);
+
+        (source.Calls - before).Should().Be(4);
+    }
+
+    [Fact]
     public void PullsASoundSourceABlockAtATime()
     {
         CountingSource source = new CountingSource(600);
@@ -238,6 +273,18 @@ public sealed class ClipVoiceTests : IDisposable
     }
 
     /// <summary>Reads a clip from its start to its end, once.</summary>
+    /// <summary>How many of a <see cref="SoundManagerTestsBuilder.Ramp"/>'s frames each frame heard moved on, at the gain it was played.</summary>
+    private static float[] StepsOf(float[] heard)
+    {
+        float[] steps = new float[heard.Length - 1];
+        for (int frame = 0; frame < steps.Length; frame++)
+        {
+            steps[frame] = (heard[frame + 1] - heard[frame]) * 10_000_000;
+        }
+
+        return steps;
+    }
+
     private sealed class ClipSource : ISoundSource
     {
         private int _position;

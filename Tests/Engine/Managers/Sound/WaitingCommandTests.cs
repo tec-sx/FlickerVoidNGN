@@ -54,6 +54,20 @@ public sealed class WaitingCommandTests : IDisposable
     }
 
     [Fact]
+    public void APitchSetOnceWhileTheQueueIsFullStillReachesTheVoice()
+    {
+        SoundClip clip = _builder.Constant(AudioFormat.BlockFrames * 80);
+        VoiceHandle voice = _builder.Play(clip);
+        _builder.Render(AudioFormat.BlockFrames);
+        FillTheQueue();
+
+        _sound.SetPitch(voice, 8);
+        RenderOverFrames(24);
+
+        _sound.IsPlaying(voice).Should().BeFalse("at eight times the pitch it is through its 80 blocks in some 14");
+    }
+
+    [Fact]
     public void AVolumeSentAfterOneThatWaitedStands()
     {
         FillTheQueue();
