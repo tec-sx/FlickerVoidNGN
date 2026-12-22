@@ -10,7 +10,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Looks;
 
 /// <summary>
 /// Looks in scene files: <c>"meshLook": { "mesh": "Models/Cart.glb", "materials": [ "Materials/Wood.slmat" ], "flags": [ "uncut" ],

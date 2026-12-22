@@ -4,9 +4,11 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Looks;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Presentation.Graphics.Tests.Looks;
 
 public sealed class OutlineRequestsTests : IDisposable
 {

@@ -11,6 +11,7 @@ using Straylight.Framework.Presentation.Direction.Effects;
 using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 

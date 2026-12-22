@@ -1,7 +1,7 @@
 using System;
 using Straylight.Engine.Managers.Graphics.Scene;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Views;
 
 /// <summary>The render scene of each layer in use, made the first time a row or a view asks for its layer.</summary>
 internal sealed class LayerScenes

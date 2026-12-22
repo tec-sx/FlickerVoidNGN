@@ -4,7 +4,7 @@ using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Looks;
 
 /// <summary>
 /// Who wants which entity outlined, by reason: the pointer over it, the focus on it, a quest pointing at it. The newest request

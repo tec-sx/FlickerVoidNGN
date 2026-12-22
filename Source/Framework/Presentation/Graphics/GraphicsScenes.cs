@@ -6,6 +6,7 @@ using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 

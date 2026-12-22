@@ -2,7 +2,7 @@ using System;
 using AwesomeAssertions;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Stages;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Framework.Interface.UI.Tests.Stages;
 

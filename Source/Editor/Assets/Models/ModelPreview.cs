@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 using FlickerVoid.Tools.Builder.Formats;
 
@@ -12,7 +13,6 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
 
 using Straylight.Editor.Core.Scenes;

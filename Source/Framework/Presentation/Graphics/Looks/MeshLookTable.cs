@@ -10,8 +10,9 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Looks;
 
 /// <summary>
 /// Which mesh and materials an entity is drawn with, on which layer, with which flags. Each look is a row of its layer's render

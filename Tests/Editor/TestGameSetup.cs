@@ -5,7 +5,6 @@ using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Architect;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics;
 
 namespace Straylight.Editor.Tests;
 

@@ -5,7 +5,7 @@ using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Saves;
 
 namespace Straylight.Extensions.Presentation.Camera;

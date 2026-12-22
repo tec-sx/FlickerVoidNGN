@@ -1,14 +1,14 @@
 using System;
 using System.IO;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Microsoft.Extensions.Logging;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Extensions.Interface.Debug.Tests;
 

@@ -2,8 +2,9 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Lights;
 
 /// <summary>
 /// The lights entities carry, a point or a spot each, shining from where the entity stands (a spot along its -Z). A light that is

@@ -10,7 +10,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Batches;
 
 /// <summary>
 /// Batches standing on entities in scene files: <c>"instanceBatch": { "mesh": "Models/Tuft.glb", "materials": [ ... ], "minScale": 0.8,

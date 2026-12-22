@@ -4,8 +4,10 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Batches;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Presentation.Graphics.Tests.Batches;
 
 public sealed class InstanceBatchTableTests : IDisposable
 {

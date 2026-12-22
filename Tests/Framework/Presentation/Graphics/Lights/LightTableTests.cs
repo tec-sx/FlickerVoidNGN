@@ -2,8 +2,10 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Lights;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Presentation.Graphics.Tests.Lights;
 
 public sealed class LightTableTests : IDisposable
 {

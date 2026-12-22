@@ -10,6 +10,11 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Presentation.Graphics.Batches;
+using Straylight.Framework.Presentation.Graphics.Lights;
+using Straylight.Framework.Presentation.Graphics.Looks;
+using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Presentation.Graphics.Volumes;
 
 namespace Straylight.Framework.Presentation.Graphics;
 

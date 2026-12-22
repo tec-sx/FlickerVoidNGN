@@ -4,8 +4,9 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Batches;
 
 /// <summary>
 /// Many copies of one mesh drawn as one row: grass, scattered plants, a crowd's props. A batch is a slot reached by a

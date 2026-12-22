@@ -19,7 +19,7 @@ using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Scenes;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;

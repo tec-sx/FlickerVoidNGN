@@ -15,6 +15,7 @@ using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Framework.Presentation.Graphics.Tests;
 

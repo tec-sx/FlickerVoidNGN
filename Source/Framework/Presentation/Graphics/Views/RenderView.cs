@@ -4,7 +4,7 @@ using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
 
-namespace Straylight.Framework.Presentation.Graphics;
+namespace Straylight.Framework.Presentation.Graphics.Views;
 
 /// <summary>
 /// One picture of the world: the game's, a stage in a menu, an editor's viewport. It draws one layer's scene through its camera with

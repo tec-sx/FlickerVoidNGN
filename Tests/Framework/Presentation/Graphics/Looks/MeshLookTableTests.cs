@@ -5,8 +5,10 @@ using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Looks;
+using Straylight.Framework.Presentation.Graphics.Views;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Presentation.Graphics.Tests.Looks;
 
 public sealed class MeshLookTableTests : IDisposable
 {

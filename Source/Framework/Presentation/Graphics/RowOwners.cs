@@ -1,4 +1,5 @@
 using System;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Framework.Presentation.Graphics;
 

@@ -10,6 +10,7 @@ using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Interface.UI.Stages;

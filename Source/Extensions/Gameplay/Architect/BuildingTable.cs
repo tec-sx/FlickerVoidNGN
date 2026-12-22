@@ -8,6 +8,7 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Joints;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Volumes;
 using Straylight.Framework.Presentation.Solids;
 
 namespace Straylight.Extensions.Gameplay.Architect;

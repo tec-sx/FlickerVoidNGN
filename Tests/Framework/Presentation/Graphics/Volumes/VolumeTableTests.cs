@@ -2,8 +2,10 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Presentation.Graphics.Volumes;
 
-namespace Straylight.Framework.Presentation.Graphics.Tests;
+namespace Straylight.Framework.Presentation.Graphics.Tests.Volumes;
 
 public sealed class VolumeTableTests : IDisposable
 {

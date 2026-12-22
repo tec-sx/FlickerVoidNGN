@@ -11,7 +11,7 @@ using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Graphics.Views;
 
 namespace Straylight.Extensions.Gameplay.Biped.Tests;
 
