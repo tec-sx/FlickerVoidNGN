@@ -390,7 +390,12 @@ public sealed class SceneManager
             _context.End();
         }
 
-        if ((_playing || kind.ActivatesWhileEditing) && kind.Has(entity))
+        scene.ForgetKept(id, kindName);
+        if (!kind.Has(entity))
+        {
+            scene.Kept.Add(new KeptRow(id, kindName, row.Clone()));
+        }
+        else if (_playing || kind.ActivatesWhileEditing)
         {
             kind.Activate(entities);
         }
@@ -421,7 +426,8 @@ public sealed class SceneManager
 
     /// <summary>
     /// Writes the scene's file entries as they are now, for the editor: a placed copy writes only what differs from its template, and
-    /// the rows of kinds nobody declared are written back as they were read. Parts, spawned copies and travellers are not written.
+    /// the rows of kinds nobody declared and those their kinds refused are written back as they were read. Parts, spawned copies and
+    /// travellers are not written.
     /// </summary>
     public void Save(Scene scene, string path)
     {
@@ -845,7 +851,7 @@ public sealed class SceneManager
                 continue;
             }
 
-            ReadOnlySpan<Entity> entities = Gather(rows);
+            ReadOnlySpan<Entity> entities = Gather(rows, null);
             ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, rows.Count);
             _context.Begin(_build, rows.Places);
             try
@@ -858,33 +864,38 @@ public sealed class SceneManager
             }
         }
 
-        KeepUnknownKinds(scene);
+        KeepRows(scene);
         for (int i = 0; i < _build.Problems.Count; i++)
         {
             _log.Write(LogLevel.Warning, _build.Path + ": " + _build.Problems[i]);
         }
     }
 
-    private void KeepUnknownKinds(Scene? scene)
+    // The rows no table holds once every kind has read: of kinds nobody declared, and those their kinds refused.
+    private void KeepRows(Scene? scene)
     {
         List<string>? unknown = null;
         for (int i = 0; i < _build.Kinds.Count; i++)
         {
             BuildKind rows = _build.Kinds[i];
-            if (rows.Count == 0 || _kinds.Find(rows.Name) is not null)
+            if (rows.Count == 0)
             {
                 continue;
             }
 
-            if (unknown is null)
+            ComponentKind? kind = _kinds.Find(rows.Name);
+            if (kind is null)
             {
-                unknown = new List<string>();
-            }
+                if (unknown is null)
+                {
+                    unknown = new List<string>();
+                }
 
-            unknown.Add(rows.Name);
-            if (!_kinds.IsLeftOut(rows.Name))
-            {
-                _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+                unknown.Add(rows.Name);
+                if (!_kinds.IsLeftOut(rows.Name))
+                {
+                    _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+                }
             }
 
             if (scene is null)
@@ -895,9 +906,14 @@ public sealed class SceneManager
             for (int row = 0; row < rows.Count; row++)
             {
                 int place = rows.Places[row];
-                if (_build.Origins[place] == SceneOriginType.Authored)
+                if (_build.Origins[place] != SceneOriginType.Authored)
                 {
-                    scene.Unknown.Add(new UnknownRow(_build.Ids[place], rows.Name, rows.Data[row]));
+                    continue;
+                }
+
+                if (kind is null || !kind.Has(_build.Entities[place]))
+                {
+                    scene.Kept.Add(new KeptRow(_build.Ids[place], rows.Name, rows.Data[row]));
                 }
             }
         }
@@ -922,25 +938,32 @@ public sealed class SceneManager
             BuildKind? rows = _build.FindKind(kinds[k].Name);
             if (rows is not null)
             {
-                ReadOnlySpan<Entity> entities = Gather(rows);
+                ReadOnlySpan<Entity> entities = Gather(rows, kinds[k]);
                 kinds[k].Activate(entities);
             }
         }
     }
 
-    private ReadOnlySpan<Entity> Gather(BuildKind rows)
+    // The rows' entities; given the kind, only those whose rows it took.
+    private ReadOnlySpan<Entity> Gather(BuildKind rows, ComponentKind? taker)
     {
         if (_scratch.Length < rows.Count)
         {
             Array.Resize(ref _scratch, Math.Max(rows.Count, _scratch.Length * 2));
         }
 
+        int count = 0;
         for (int i = 0; i < rows.Count; i++)
         {
-            _scratch[i] = _build.Entities[rows.Places[i]];
+            Entity entity = _build.Entities[rows.Places[i]];
+            if (taker is null || taker.Has(entity))
+            {
+                _scratch[count] = entity;
+                count++;
+            }
         }
 
-        return new ReadOnlySpan<Entity>(_scratch, 0, rows.Count);
+        return new ReadOnlySpan<Entity>(_scratch, 0, count);
     }
 
     // The entities of every loaded scene with a row of the kind, into _scratch.
@@ -1190,36 +1213,48 @@ public sealed class SceneManager
             rowWriter.Flush();
             Utf8JsonReader reader = new Utf8JsonReader(rowBuffer.WrittenSpan);
             JsonElement value = JsonElement.ParseValue(ref reader);
-            if (template is not null)
-            {
-                JsonElement under = TemplateRootRow(template, kind.Name, 0);
-                if (under.ValueKind != JsonValueKind.Undefined)
-                {
-                    JsonElement? changed = JsonFiles.Diff(under, value);
-                    if (!changed.HasValue)
-                    {
-                        continue;
-                    }
-
-                    value = changed.Value;
-                }
-            }
-
-            entry.WritePropertyName(kind.Name);
-            value.WriteTo(entry);
+            WriteRow(entry, kind.Name, value, template);
         }
 
-        for (int i = 0; i < scene.Unknown.Count; i++)
+        for (int i = 0; i < scene.Kept.Count; i++)
         {
-            UnknownRow unknown = scene.Unknown[i];
-            if (unknown.Entity == id)
+            KeptRow kept = scene.Kept[i];
+            if (kept.Entity != id)
             {
-                entry.WritePropertyName(unknown.Kind);
-                unknown.Data.WriteTo(entry);
+                continue;
+            }
+
+            // A row given since by code is written already, in place of the one refused.
+            ComponentKind? kind = _kinds.Find(kept.Kind);
+            if (kind is null || !kind.Has(entity))
+            {
+                WriteRow(entry, kept.Kind, kept.Data, template);
             }
         }
 
         entry.WriteEndObject();
+    }
+
+    // A placed copy's row is written as what differs from its template's, and not at all when nothing does.
+    private void WriteRow(Utf8JsonWriter entry, string kind, JsonElement value, EntityTemplate? template)
+    {
+        if (template is not null)
+        {
+            JsonElement under = TemplateRootRow(template, kind, 0);
+            if (under.ValueKind != JsonValueKind.Undefined)
+            {
+                JsonElement? changed = JsonFiles.Diff(under, value);
+                if (!changed.HasValue)
+                {
+                    return;
+                }
+
+                value = changed.Value;
+            }
+        }
+
+        entry.WritePropertyName(kind);
+        value.WriteTo(entry);
     }
 
     // A template root's row of the kind, laid over the row of the template it was placed from; undefined when it has none.

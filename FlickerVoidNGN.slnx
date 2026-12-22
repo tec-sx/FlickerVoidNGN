@@ -49,7 +49,9 @@
     <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
     <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Levels/Straylight.Levels.Tests.csproj" />
+  </Folder>
   <Folder Name="/Tests/Editor/">
     <Project Path="Tests/Editor/Straylight.Editor.Tests.csproj" />
   </Folder>

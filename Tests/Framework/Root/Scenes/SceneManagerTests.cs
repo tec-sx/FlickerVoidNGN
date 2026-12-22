@@ -649,6 +649,103 @@ public class SceneManagerTests
         builder.CountWarnings("Scenes/Inn.slscene: Lamp (00000000000000a3): its target is not loaded").Should().Be(1);
     }
 
+    [Fact]
+    public void ARowItsKindRefusedIsWrittenBackAsItWasRead()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\", \"locked\": true }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+
+        scenes.Save(scene, "Scenes/InnCopy.slscene");
+
+        builder.Swings.Has(builder.Find(0xa2)).Should().BeFalse();
+        SceneFile copy = ReadWritten(builder, "Scenes/InnCopy.slscene");
+        int door = copy.Find(new EntityId(0xa2));
+        copy.GetRow(door, "doorSwing").GetRawText().Should().Be("{\"angle\":\"wide\",\"locked\":true}");
+    }
+
+    [Fact]
+    public void ARefusedRowIsNotActivatedAsItsSceneComesWhilePlaying()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Play();
+
+        scenes.Load("Scenes/Inn.slscene");
+
+        builder.Calls.Should().Equal("doorSwing.Read 2", "target.Read 1", "doorSwing.Activate 1", "target.Activate 1");
+    }
+
+    [Fact]
+    public void ARefusedRowOfAPlacedCopyIsWrittenBackAsWhatDiffersFromItsTemplate()
+    {
+        string street = Street.Replace("{ \"locked\": true }", "{ \"locked\": \"yes\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Door.slentity", Door)
+            .WithFile("Scenes/Street.slscene", street);
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Street.slscene");
+
+        scenes.Save(scene, "Scenes/StreetCopy.slscene");
+
+        SceneFile copy = ReadWritten(builder, "Scenes/StreetCopy.slscene");
+        int door = copy.Find(new EntityId(0xb1));
+        copy.GetRow(door, "doorSwing").GetRawText().Should().Be("{\"locked\":\"yes\"}");
+    }
+
+    [Fact]
+    public void ARefusedRowReadAgainRightIsWrittenOnceAsItIsNow()
+    {
+        string inn = Inn.Replace("{ \"angle\": 90, \"locked\": true }", "{ \"angle\": \"wide\" }");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        Entity door = builder.Find(0xa2);
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 45, \"locked\": false }");
+
+        scenes.ReadAgain(door, "doorSwing", row.RootElement);
+        scenes.Save(scene, "Scenes/Right.slscene");
+        builder.Swings.Remove(door);
+        scenes.Save(scene, "Scenes/Removed.slscene");
+
+        SceneFile right = ReadWritten(builder, "Scenes/Right.slscene");
+        int at = right.Find(new EntityId(0xa2));
+        right.GetRow(at, "doorSwing").GetProperty("angle").GetSingle().Should().Be(45);
+        SceneFile removed = ReadWritten(builder, "Scenes/Removed.slscene");
+        at = removed.Find(new EntityId(0xa2));
+        removed.GetRow(at, "doorSwing").ValueKind.Should().Be(JsonValueKind.Undefined, "a row taken off on purpose does not come back");
+    }
+
+    [Fact]
+    public void ARowReadAgainWrongIsKeptInPlaceOfTheOneItHad()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        Entity door = builder.Find(0xa2);
+        using (JsonDocument first = JsonDocument.Parse("{ \"angle\": \"wide\" }"))
+        {
+            scenes.ReadAgain(door, "doorSwing", first.RootElement);
+        }
+
+        using (JsonDocument second = JsonDocument.Parse("{ \"angle\": \"narrow\" }"))
+        {
+            scenes.ReadAgain(door, "doorSwing", second.RootElement);
+        }
+
+        scenes.Save(scene, "Scenes/InnCopy.slscene");
+
+        SceneFile copy = ReadWritten(builder, "Scenes/InnCopy.slscene");
+        int at = copy.Find(new EntityId(0xa2));
+        copy.GetRow(at, "doorSwing").GetRawText().Should().Be("{\"angle\":\"narrow\"}");
+    }
+
     private static SceneFile ReadWritten(SceneManagerTestsBuilder builder, string path)
     {
         byte[] bytes = builder.Resources.Resources.ReadBytes(path);

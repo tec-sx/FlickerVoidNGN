@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -33,14 +34,20 @@ public sealed class DialogueKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            SpeakerDefinition? speaker = null;
-            string? name = ReadText(item, "speaker"u8);
-            if (name is not null)
+            if (item.ValueKind != JsonValueKind.Object)
             {
-                Tag id;
-                if (!_tags.TryGet(name, out id) || !_definitions.TryGet<SpeakerDefinition>(id, out speaker))
+                context.Problem(i, "its dialogue is not an object.");
+                continue;
+            }
+
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            SpeakerDefinition? speaker = null;
+            string? name = fields.Text("speaker"u8);
+            if (name is not null && name.Length > 0)
+            {
+                speaker = fields.Definition<SpeakerDefinition>("speaker"u8, _definitions, _tags);
+                if (speaker is null)
                 {
-                    context.Problem(i, "its dialogue names the speaker '" + name + "', which is not among the data read.");
                     continue;
                 }
             }
@@ -48,7 +55,7 @@ public sealed class DialogueKind : ComponentKind
             Table.Remove(entities[i]);
             ref Participant row = ref Table.Add(entities[i]);
             row.Speaker = speaker;
-            row.Conversation = ReadText(item, "conversation"u8) ?? string.Empty;
+            row.Conversation = fields.Text("conversation"u8, string.Empty);
         }
     }
 
@@ -94,16 +101,5 @@ public sealed class DialogueKind : ComponentKind
         {
             Table.Remove(destroyed[i]);
         }
-    }
-
-    private static string? ReadText(JsonElement item, ReadOnlySpan<byte> name)
-    {
-        JsonElement value;
-        if (item.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString();
-        }
-
-        return null;
     }
 }

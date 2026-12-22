@@ -1,0 +1,151 @@
+using System;
+using System.IO;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Architect;
+using Straylight.Extensions.Gameplay.Biped;
+using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Quadruped;
+using Straylight.Extensions.Gameplay.Volant;
+using Straylight.Extensions.Interface.Debug;
+using Straylight.Extensions.Presentation.Camera;
+using Straylight.Extensions.Presentation.Environment;
+using Straylight.Extensions.Presentation.Music;
+using Straylight.Framework;
+using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Scenes;
+using Straylight.Kits.Dialogue;
+using Straylight.Kits.Interaction;
+using Straylight.Kits.Interface;
+using Straylight.Kits.Inventory;
+using Straylight.Kits.Map;
+using Straylight.Kits.Story;
+
+namespace Straylight.Levels.Tests;
+
+/// <summary>
+/// A game with every extension and every kit, as an editor holds it: drawing off screen, with sound and no device, an interface and
+/// nothing simulated, so its scenes are written back as they were read. It has the definitions the rows of <see cref="KindExamples"/>
+/// name. A build skips the test where there is no Vulkan 1.3 GPU.
+/// </summary>
+public sealed class ComponentKindTestsBuilder : IDisposable
+{
+    public const string ScenePath = "Scenes/Examples.slscene";
+
+    private const string Tags = """
+        { "tags": [ "Role.Keeper", "Status.Tired", "Area.Yard", "Perceivable.Person", "Mix.Cellar", "Found.Key", "Found.Inn", "Lamp.Lit", "Item.Ale", "Item.Coat",
+          "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring", "Thing.Bell", "Marker.Inn", "Speaker.Keeper" ] }
+        """;
+
+    private Game? _game;
+
+    public ComponentKindTestsBuilder()
+    {
+        Files.Add("Tags.sltags", Tags);
+        Files.Add("Data/Ale.sldata", "{ \"type\": \"item\", \"id\": \"Item.Ale\", \"name\": { \"key\": \"Ale\", \"text\": \"Ale\" }, \"category\": \"Item.Drink\", \"weight\": 0.5, \"maxStack\": 5 }");
+        Files.Add("Data/Coat.sldata", "{ \"type\": \"item\", \"id\": \"Item.Coat\", \"name\": { \"key\": \"Coat\", \"text\": \"Coat\" }, \"weight\": 2, \"slot\": \"Slot.Coat\" }");
+        Files.Add("Data/Person.sldata", "{ \"type\": \"interactor\", \"id\": \"Interactor.Person\", \"reach\": 1.5, \"range\": 4, \"angle\": 60 }");
+        Files.Add("Data/Bell.sldata", "{ \"type\": \"interactable\", \"id\": \"Interactable.Bell\", \"name\": { \"key\": \"Bell\", \"text\": \"Bell\" }, \"kind\": \"Thing.Bell\", \"offers\": [ ] }");
+        Files.Add("Data/Inn.sldata", "{ \"type\": \"marker\", \"id\": \"Marker.Inn\", \"name\": { \"key\": \"Inn\", \"text\": \"Inn\" } }");
+        Files.Add("Data/Keeper.slspeaker", "{ \"id\": \"Speaker.Keeper\", \"name\": { \"key\": \"Keeper\", \"text\": \"The keeper\" } }");
+        Files.Add("Flows/Keeper.slflow", "{ \"nodes\": [ { \"id\": \"start\", \"type\": \"start\" }, { \"id\": \"end\", \"type\": \"end\" } ], \"links\": [ { \"from\": \"start\", \"to\": \"end\" } ] }");
+        Files.Add("Solids/Wedge.slsolid", "{ \"points\": [[0, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]], \"faces\": [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]] }");
+        Files.Add("Cameras/Main.sllens", "{ \"values\": { } }");
+        Files.Add("Environments/Yard.slenv", "{ \"values\": { } }");
+    }
+
+    public MemoryFileSource Files { get; } = new MemoryFileSource("content");
+
+    public MemoryLogOutput Output { get; } = new MemoryLogOutput(256, 65536);
+
+    public Game Game
+    {
+        get
+        {
+            return _game!;
+        }
+    }
+
+    /// <summary>The game, with the scene's entries loaded.</summary>
+    public Game Build(string entries)
+    {
+        Files.Add(ScenePath, "{ \"entities\": [ " + entries + " ] }");
+        GameOptions options = new GameOptions();
+        options.Engine.ManualTime = true;
+        options.Engine.Workers = 0;
+        options.Engine.Input = true;
+        options.Engine.Sound = new SoundOptions();
+        options.Engine.Log.Outputs = new ILogOutput[] { Output };
+        options.Engine.Resources.Sources = new IFileSource[] { new FolderSource(Path.Combine(AppContext.BaseDirectory, "Content")), Files };
+        GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
+        graphics.VSync = false;
+        options.Engine.Graphics = graphics;
+        options.MainView = new RenderViewDescription(64, 64, RenderLayers.World);
+        options.Interface = true;
+        options.TagsFile = "Tags.sltags";
+        options.DataFolder = "Data";
+        options.Seed = 5;
+        options.StartPlaying = false;
+        options.Modules = new GameModule[]
+        {
+            new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(),
+            new VolantExtension(), new ArchitectExtension(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(),
+            new StoryKit(), new InterfaceKit(false, "0.1"),
+        };
+        try
+        {
+            _game = Game.Create(options);
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Assert.Skip(exception.Message);
+            throw;
+        }
+
+        _game.Engine.Resources.Save("Light/Hall.slprobes", new IrradianceProbes(2, 1, 1));
+        _game.Scenes.Load(ScenePath);
+        return _game;
+    }
+
+    /// <summary>The scene's file after a save.</summary>
+    public string Save()
+    {
+        Scene scene = _game!.Scenes.Loaded[0];
+        _game.Scenes.Save(scene, ScenePath);
+        using Stream file = Files.OpenRead(ScenePath);
+        using StreamReader reader = new StreamReader(file, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>The warnings and errors logged so far, a line each.</summary>
+    public string Warnings()
+    {
+        _game!.Engine.Log.Flush();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < Output.Count; i++)
+        {
+            if (Output.GetLevel(i) >= LogLevel.Warning)
+            {
+                text.Append(Output.GetText(i)).Append('\n');
+            }
+        }
+
+        return text.ToString();
+    }
+
+    public void Dispose()
+    {
+        if (_game is not null)
+        {
+            _game.Dispose();
+        }
+    }
+}

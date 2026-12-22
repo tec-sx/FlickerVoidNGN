@@ -31,7 +31,7 @@ internal sealed class CameraCueKind : ComponentKind
         SetChoices("type", CameraTransition.TypeNames);
         SetEntity("camera");
         SetEntity("exitCamera");
-        SetDefaults("{ \"camera\": \"\", \"switch\": \"switch\", \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"on\": \"enter\", \"exitCamera\": \"\", \"exitTransition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"once\": false }");
+        SetDefaults("{ \"camera\": \"\", \"switch\": \"switch\", \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"on\": \"enter\", \"exitCamera\": \"\", \"exitTransition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"once\": false, \"when\": [] }");
         SetChoices("on", new string[] { "enter", "exit", "both" });
         _director = director;
         _rules = rules;
@@ -110,6 +110,7 @@ internal sealed class CameraCueKind : ComponentKind
             if (item.TryGetProperty("when"u8, out when))
             {
                 row.When = _rules.ReadConditions(when);
+                row.WhenText = when.GetRawText();
             }
 
             Entity entity = entities[i];
@@ -160,6 +161,12 @@ internal sealed class CameraCueKind : ComponentKind
             if (row.Once)
             {
                 writer.WriteBoolean("once", true);
+            }
+
+            if (row.WhenText is not null)
+            {
+                writer.WritePropertyName("when");
+                writer.WriteRawValue(row.WhenText);
             }
         }
 
@@ -321,6 +328,7 @@ internal sealed class CameraCueKind : ComponentKind
         public CameraTransition Transition;
         public CameraTransition ExitTransition;
         public ConditionSet When;
+        public string? WhenText;
         public bool Once;
         public bool Fired;
         public bool Entered;

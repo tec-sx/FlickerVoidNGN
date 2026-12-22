@@ -14,7 +14,7 @@ public sealed class Scene
 
     internal readonly List<EntityId> Destroyed = new List<EntityId>();
     internal readonly List<SpawnRecord> Spawned = new List<SpawnRecord>();
-    internal readonly List<UnknownRow> Unknown = new List<UnknownRow>();
+    internal readonly List<KeptRow> Kept = new List<KeptRow>();
 
     private readonly EntityNames _names;
     private readonly EntityMap _map;
@@ -117,6 +117,18 @@ public sealed class Scene
     internal int GetRow(Entity entity)
     {
         return _map.GetRow(entity);
+    }
+
+    /// <summary>The row kept of the kind for the entity goes, as its kind takes the entity's row again or another is kept in its place.</summary>
+    internal void ForgetKept(EntityId entity, string kind)
+    {
+        for (int i = Kept.Count - 1; i >= 0; i--)
+        {
+            if (Kept[i].Entity == entity && string.Equals(Kept[i].Kind, kind, StringComparison.Ordinal))
+            {
+                Kept.RemoveAt(i);
+            }
+        }
     }
 
     internal void SetUnknownKinds(string[] kinds)
