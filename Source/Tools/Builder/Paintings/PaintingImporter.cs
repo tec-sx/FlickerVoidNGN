@@ -1,8 +1,8 @@
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Importing;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Paintings;
+namespace Straylight.Tools.Builder.Paintings;
 
 /// <summary>
 /// Turns a Rebelle painting (<c>Name.reb</c>) into a texture, <c>Name.dds</c>: its visible layers laid over each other, as

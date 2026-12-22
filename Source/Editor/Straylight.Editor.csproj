@@ -22,7 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />
     <!-- The content build's manifest and status files, which the asset browser reads. -->
-    <ProjectReference Include="../Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
+    <ProjectReference Include="../Tools/Builder/Straylight.Tools.Builder.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
     <ProjectReference Include="../Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
@@ -36,9 +36,9 @@
   </ItemGroup>
   <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->
   <ItemGroup>
-    <FlickerVoidContent Include="Core/Shaders" OutputFolder="Editor" />
-    <FlickerVoidContent Include="Core/Icons" OutputFolder="Editor/Icons" />
+    <StraylightContent Include="Core/Shaders" OutputFolder="Editor" />
+    <StraylightContent Include="Core/Icons" OutputFolder="Editor/Icons" />
     <None Remove="Core/Shaders/**;Core/Icons/**" />
   </ItemGroup>
-  <Import Project="../Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

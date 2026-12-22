@@ -1,9 +1,9 @@
 using System.Numerics;
 
 using Straylight.Framework.Gameplay.Animation.Clips;
-using FlickerVoid.Tools.Builder.Animation;
+using Straylight.Tools.Builder.Animation;
 
-namespace FlickerVoid.Tools.Builder.Tests.Animation;
+namespace Straylight.Tools.Builder.Tests.Animation;
 
 public sealed class ClipImporterTests : IDisposable
 {

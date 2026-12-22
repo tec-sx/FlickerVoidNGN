@@ -1,8 +1,8 @@
-using FlickerVoid.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 public sealed class TextureCacheTests : IDisposable
 {

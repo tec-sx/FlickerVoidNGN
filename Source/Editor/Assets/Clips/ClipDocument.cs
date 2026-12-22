@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Undo;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Clips;

@@ -1,7 +1,7 @@
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Watching;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Watching;
 
-namespace FlickerVoid.Tools.Builder.Tests.Watching;
+namespace Straylight.Tools.Builder.Tests.Watching;
 
 public sealed class ContentWatchLockTests
 {

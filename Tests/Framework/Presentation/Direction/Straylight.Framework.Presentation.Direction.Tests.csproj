@@ -5,5 +5,5 @@
     <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content beside the tests, for the view a camera is shown in. -->
-  <Import Project="../../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

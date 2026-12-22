@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// Triangles of a model that share a material, in the model's space and wound clockwise seen from the front. Skinned parts

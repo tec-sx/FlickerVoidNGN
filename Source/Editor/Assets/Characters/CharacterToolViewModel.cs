@@ -7,7 +7,7 @@ using Straylight.Editor.Assets.Characters.Prototypes;
 using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Clips;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;

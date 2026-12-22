@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>Reads and writes a <see cref="Vector3"/> as <c>[x, y, z]</c>.</summary>
 public sealed class Vector3JsonConverter : JsonConverter<Vector3>

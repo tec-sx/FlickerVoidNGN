@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>A vertex as the scene shader reads it from a bindless buffer: 32 bytes.</summary>
 [StructLayout(LayoutKind.Sequential)]

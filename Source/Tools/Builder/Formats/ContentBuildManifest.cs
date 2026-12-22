@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// Names the builder and the source folders a development build's content came from, so the running game can keep them built.

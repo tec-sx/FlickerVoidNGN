@@ -1,6 +1,6 @@
 using Straylight.Editor.Assets.Clips;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Clips;
 

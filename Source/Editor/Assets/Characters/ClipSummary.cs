@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Editor.Assets;
 

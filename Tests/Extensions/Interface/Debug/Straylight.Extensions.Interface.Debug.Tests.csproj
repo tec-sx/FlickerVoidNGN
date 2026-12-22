@@ -3,7 +3,7 @@
     <ProjectReference Include="../../../../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content and the extension's shaders beside the tests, for the view the page is drawn over. -->
-  <Import Project="../../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
   <ItemGroup>
     <Compile Include="../../../Allocations.cs" Link="Allocations.cs" />
   </ItemGroup>

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace FlickerVoid.Tools.ShaderCompiler;
+namespace Straylight.Tools.ShaderCompiler;
 
 /// <summary>
 /// Null-terminated wchar_t strings in native memory: UTF-16 on Windows, UTF-32 elsewhere.

@@ -6,5 +6,5 @@
     <EmbeddedResource Include="Templates.xaml" LogicalName="Tests/Templates.xaml" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content (the shaders the interface is laid over the frame with) beside the tests. -->
-  <Import Project="../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using FlickerVoid.Tools.Builder.Shaders;
+using Straylight.Tools.Builder.Shaders;
 
-namespace FlickerVoid.Tools.Builder.Caching;
+namespace Straylight.Tools.Builder.Caching;
 
 /// <summary>Source-generated JSON for the builder's files: comments and trailing commas allowed, unknown properties rejected.</summary>
 [JsonSourceGenerationOptions(

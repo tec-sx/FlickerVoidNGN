@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Characters;
 

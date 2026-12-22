@@ -1,10 +1,10 @@
 using System.Numerics;
 
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 public sealed class ModelImporterTests : IDisposable
 {

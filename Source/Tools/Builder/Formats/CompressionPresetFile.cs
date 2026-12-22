@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// A <c>Name.slcompression</c> file: a compression preset clips name, its tolerance (the largest error in millimetres, measured

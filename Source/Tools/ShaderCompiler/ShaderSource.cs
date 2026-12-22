@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.ShaderCompiler;
+namespace Straylight.Tools.ShaderCompiler;
 
 /// <summary>HLSL source and the entry point to compile from it.</summary>
 public sealed record ShaderSource(string Code, string EntryPoint, ShaderStage Stage)

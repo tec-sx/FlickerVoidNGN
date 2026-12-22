@@ -2,7 +2,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Editor.Assets.Clips;

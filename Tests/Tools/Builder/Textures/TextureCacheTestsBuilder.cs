@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 /// <summary>Makes caches over a new temporary folder, deleted when disposed.</summary>
 internal sealed class TextureCacheTestsBuilder : IDisposable

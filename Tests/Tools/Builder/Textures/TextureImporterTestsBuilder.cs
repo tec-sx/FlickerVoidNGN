@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 /// <summary>
 /// Builds an asset builder with the texture importer under test, over new temporary source and output folders that are

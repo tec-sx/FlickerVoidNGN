@@ -5,7 +5,7 @@ using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.BlendSpaces;
 

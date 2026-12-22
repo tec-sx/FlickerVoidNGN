@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Models;
 

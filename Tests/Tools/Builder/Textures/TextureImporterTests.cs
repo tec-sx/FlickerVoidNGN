@@ -3,10 +3,10 @@ using System.Runtime.InteropServices;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Textures;
+namespace Straylight.Tools.Builder.Tests.Textures;
 
 public sealed class TextureImporterTests : IDisposable
 {

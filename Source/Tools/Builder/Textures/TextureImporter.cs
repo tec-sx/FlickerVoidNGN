@@ -1,10 +1,10 @@
 using System.Text.Json;
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Importing;
 using StbImageSharp;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Makes an image (PNG, JPEG, TGA or BMP) an sRGB texture with its full mip chain, in <c>Name.dds</c>: as its

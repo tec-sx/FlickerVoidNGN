@@ -2,13 +2,13 @@ using System.Text.Json;
 
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Tools.Builder.Animation;
+namespace Straylight.Tools.Builder.Animation;
 
 /// <summary>
 /// Bakes a clip file (<c>Walk.slclip</c>) into <c>Walk.slclip.bin</c>: the take it names, sampled from its model at the rate the

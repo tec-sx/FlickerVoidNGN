@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Straylight.Engine.Managers.Graphics.Materials;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
 /// Writes the HLSL the content build compiles for a master: the scene shader's surface code, the master's parameters as a

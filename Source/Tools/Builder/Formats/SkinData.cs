@@ -1,6 +1,6 @@
 using Straylight.Engine.Managers.Graphics.Meshes;
 
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// The joints that move a skinned part's vertices and how much each counts, as the skinning shaders read them: per vertex,

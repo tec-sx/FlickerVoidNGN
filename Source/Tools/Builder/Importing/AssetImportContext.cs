@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Importing;
+namespace Straylight.Tools.Builder.Importing;
 
 /// <summary>One file's import: where its source is, and what it reads and writes, which the build cache records.</summary>
 public sealed class AssetImportContext

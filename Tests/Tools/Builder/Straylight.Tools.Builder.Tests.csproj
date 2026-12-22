@@ -3,6 +3,6 @@
     <PackageReference Include="SharpGLTF.Toolkit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
+    <ProjectReference Include="../../../Source/Tools/Builder/Straylight.Tools.Builder.csproj" />
   </ItemGroup>
 </Project>

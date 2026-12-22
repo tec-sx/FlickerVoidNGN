@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder;
+namespace Straylight.Tools.Builder;
 
 /// <summary>The endings of the Straylight files the builder reads and writes.</summary>
 public static class ContentFiles

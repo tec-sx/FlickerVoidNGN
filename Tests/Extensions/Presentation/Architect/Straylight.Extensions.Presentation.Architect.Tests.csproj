@@ -3,5 +3,5 @@
     <ProjectReference Include="../../../../Source/Extensions/Presentation/Architect/Straylight.Extensions.Presentation.Architect.csproj" />
   </ItemGroup>
   <!-- Builds the extension's plain pack into Content/Extensions/Architect beside the tests. -->
-  <Import Project="../../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>
 /// An imported model: its mesh parts and the names of its morphs, which the parts' morph entries number and a pose weighs in the

@@ -3,17 +3,17 @@ using System.Numerics;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Models;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
 
 using SharpGLTF.Schema2;
 
 using SkinMethod = Straylight.Engine.Managers.Graphics.Meshes.SkinMethod;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 public sealed class GltfImporterTests
 {

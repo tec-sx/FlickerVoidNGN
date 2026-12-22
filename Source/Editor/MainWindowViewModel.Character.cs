@@ -9,7 +9,7 @@ using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Assets.Clips;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Undo;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;

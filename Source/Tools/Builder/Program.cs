@@ -1,25 +1,25 @@
 using System.Diagnostics;
 using System.Globalization;
-using FlickerVoid.Tools.Builder.Animation;
-using FlickerVoid.Tools.Builder.Formats;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.Tools.Builder.Paintings;
-using FlickerVoid.Tools.Builder.Shaders;
-using FlickerVoid.Tools.Builder.Textures;
-using FlickerVoid.Tools.Builder.Watching;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Tools.Builder.Animation;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Models;
+using Straylight.Tools.Builder.Paintings;
+using Straylight.Tools.Builder.Shaders;
+using Straylight.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Watching;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder;
+namespace Straylight.Tools.Builder;
 
 /// <summary>
-/// Builds a content folder: <c>FlickerVoid.Tools.Builder &lt;source folder&gt; &lt;output folder&gt;</c>, exiting with 1 when a
+/// Builds a content folder: <c>Straylight.Tools.Builder &lt;source folder&gt; &lt;output folder&gt;</c>, exiting with 1 when a
 /// file fails. With <c>--watch &lt;manifest&gt; [--parent &lt;process id&gt;]</c> it keeps the manifest's folders built while they
 /// change, until the parent exits.
 /// </summary>
 internal static class Program
 {
-    private const string Usage = "Usage: FlickerVoid.Tools.Builder <source folder> <output folder>, or --watch <manifest> [--parent <process id>]";
+    private const string Usage = "Usage: Straylight.Tools.Builder <source folder> <output folder>, or --watch <manifest> [--parent <process id>]";
 
     private static int Main(string[] args)
     {

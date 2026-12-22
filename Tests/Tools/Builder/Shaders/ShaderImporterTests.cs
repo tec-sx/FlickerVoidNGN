@@ -1,10 +1,10 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
 using Straylight.Engine.Managers.Graphics.Materials;
 
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 public sealed class ShaderImporterTests : IDisposable
 {

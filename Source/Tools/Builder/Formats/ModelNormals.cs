@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Formats;
+namespace Straylight.Tools.Builder.Formats;
 
 /// <summary>Where a model's normals come from as it is imported.</summary>
 public enum ModelNormals

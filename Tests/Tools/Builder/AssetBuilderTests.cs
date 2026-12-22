@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Tests;
+namespace Straylight.Tools.Builder.Tests;
 
 public sealed class AssetBuilderTests : IDisposable
 {

@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 public sealed class MasterImporterTests : IDisposable
 {

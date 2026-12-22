@@ -17,8 +17,8 @@
   </ItemGroup>
   <!-- The editor's grid, overlay and icon shaders and its icons, built to Content/Editor as beside the editor. -->
   <ItemGroup>
-    <FlickerVoidContent Include="../../Source/Editor/Core/Shaders" OutputFolder="Editor" />
-    <FlickerVoidContent Include="../../Source/Editor/Core/Icons" OutputFolder="Editor/Icons" />
+    <StraylightContent Include="../../Source/Editor/Core/Shaders" OutputFolder="Editor" />
+    <StraylightContent Include="../../Source/Editor/Core/Icons" OutputFolder="Editor/Icons" />
   </ItemGroup>
   <!-- The body extensions' skeletons, where a game's content holds them, for the prototype characters' tests. -->
   <ItemGroup>
@@ -27,5 +27,5 @@
     <None Include="../../Source/Extensions/Gameplay/Volant/Content/Volant.slskeleton" Link="Content/Extensions/Volant/Volant.slskeleton" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the viewport's tests. -->
-  <Import Project="../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

@@ -4,9 +4,9 @@ using Straylight.Engine.Managers.Graphics.Textures;
 
 using StbImageSharp;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Reads an image as a mask: every channel as 16 bits (an 8-bit image widened), kept linear in half floats, one level. A grey

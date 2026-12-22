@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.ShaderCompiler;
+namespace Straylight.Tools.ShaderCompiler;
 
 /// <summary>The pipeline stage a shader entry point runs in.</summary>
 public enum ShaderStage : byte

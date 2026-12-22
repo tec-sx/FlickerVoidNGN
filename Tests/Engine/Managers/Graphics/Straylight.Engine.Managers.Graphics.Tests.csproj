@@ -7,8 +7,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../../Source/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
-    <ProjectReference Include="../../../../Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
+    <ProjectReference Include="../../../../Source/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.csproj" />
   </ItemGroup>
   <!-- Builds the engine's graphics content (shaders, masters, starter materials) into Content/Engine/Rendering beside the tests. -->
-  <Import Project="../../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

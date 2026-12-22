@@ -5,9 +5,9 @@ using Straylight.Engine.Managers.Graphics.Textures;
 
 using StbImageSharp;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Keeps each texture <see cref="TextureCompressor"/> made in a folder by a hash of what it was made from, so building the same

@@ -2,9 +2,9 @@ using System.Text.Json;
 
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Editor.Assets;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 

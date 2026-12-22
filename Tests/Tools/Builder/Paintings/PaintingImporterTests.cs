@@ -1,10 +1,10 @@
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using Straylight.Engine.Managers.Graphics.Textures;
 
-namespace FlickerVoid.Tools.Builder.Tests.Paintings;
+namespace Straylight.Tools.Builder.Tests.Paintings;
 
 public sealed class PaintingImporterTests : IDisposable
 {

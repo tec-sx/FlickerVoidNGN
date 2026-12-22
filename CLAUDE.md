@@ -40,7 +40,7 @@ The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the leve
 - Work TDD: write the tests first, as the spec. Use xUnit v3, AwesomeAssertions and NSubstitute. Each class under test is built by `<Class>TestsBuilder.cs` beside its tests.
 - Tests follow the performance rules where they measure; the style rules don't bind them.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
-- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/FlickerVoid.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
+- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/Straylight.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
 - `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off by default, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) and `--profile` (per-pass CPU and GPU ms).
 
 ## Work

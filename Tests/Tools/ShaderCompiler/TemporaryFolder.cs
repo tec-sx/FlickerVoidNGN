@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.ShaderCompiler.Tests;
+namespace Straylight.Tools.ShaderCompiler.Tests;
 
 /// <summary>A new folder under the temporary path for a test's files, deleted when disposed.</summary>
 internal sealed class TemporaryFolder : IDisposable

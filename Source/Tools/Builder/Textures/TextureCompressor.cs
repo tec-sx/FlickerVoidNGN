@@ -1,11 +1,11 @@
 using BCnEncoder.Encoder;
 using BCnEncoder.Shared;
-using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Formats;
 using StbImageSharp;
 using EncoderPixelFormat = BCnEncoder.Encoder.PixelFormat;
 using PixelFormat = Straylight.Engine.Managers.Graphics.Textures.PixelFormat;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>Decodes images (PNG, JPEG, TGA, BMP), or takes raw texels, and compresses them to BC7 with their full mip chain, as sRGB color unless told otherwise.</summary>
 public static class TextureCompressor

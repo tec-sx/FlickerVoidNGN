@@ -1,12 +1,12 @@
 using System.Numerics;
-using FlickerVoid.Tools.Builder.Animation;
-using FlickerVoid.Tools.Builder.Tests.Models;
 using SharpGLTF.Schema2;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Tools.Builder.Animation;
+using Straylight.Tools.Builder.Tests.Models;
 
-namespace FlickerVoid.Tools.Builder.Tests.Animation;
+namespace Straylight.Tools.Builder.Tests.Animation;
 
 /// <summary>
 /// Builds an asset builder with the clip importer under test, over new temporary source and output folders that are deleted

@@ -1,8 +1,8 @@
-using FlickerVoid.Tools.Builder.Caching;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Caching;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder;
+namespace Straylight.Tools.Builder;
 
 /// <summary>
 /// Builds a source content folder into an output folder: each file goes through the first importer that takes its extension,
