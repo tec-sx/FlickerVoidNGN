@@ -149,8 +149,8 @@ public sealed class CourtyardHud : GameSystem
 
         Tag accept = game.Tags.Declare(DialogueKit.AcceptAction);
         Tag back = game.Tags.Declare(DialogueKit.BackAction);
-        Conversation.ContinueHint.Show(game.Input.Hints.Get(accept), game.Texts.Get(in CourtyardTexts.Continue));
-        Conversation.LeaveHint.Show(game.Input.Hints.Get(back), game.Texts.Get(in CourtyardTexts.Leave));
+        Conversation.ContinueHint.Show(game.Input.Hints.Get(accept), CourtyardTexts.Continue);
+        Conversation.LeaveHint.Show(game.Input.Hints.Get(back), CourtyardTexts.Leave);
     }
 
     private void UpdateTalk()

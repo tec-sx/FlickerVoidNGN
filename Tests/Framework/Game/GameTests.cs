@@ -291,8 +291,7 @@ public class GameTests
 
         asked.Should().BeTrue();
         builder.CountSaves(game).Should().Be(1);
-        Span<SaveInfo> saves = new SaveInfo[1];
-        game.Saves.List(saves);
+        SaveInfo[] saves = game.Saves.List();
         saves[0].Scene.Should().Be("Scenes/Start.slscene");
         game.Facts.Get(found).AsBool.Should().BeTrue();
         game.Clock.Day.Should().Be(2);

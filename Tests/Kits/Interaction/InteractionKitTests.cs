@@ -301,4 +301,121 @@ public sealed class InteractionKitTests : IDisposable
         audio.Listener.Should().Be(ada);
         audio.ListenerPosition.Should().Be(_builder.Game.Transforms.GetWorldPosition(ada) + new Vector3(0, 1.6f, 0));
     }
+
+    [Theory]
+    [InlineData("automatic")]
+    [InlineData("hover")]
+    public void AnOfferDoneByItselfIsDoneAgainOnlyOnceTheInteractorLeftAndCameBack(string gesture)
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "GESTURE", "seconds": 0.2, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """.Replace("GESTURE", gesture, StringComparison.Ordinal)).Build();
+
+        _builder.Run(2);
+        int stayed = _builder.Fact("Bell.Rung");
+        _builder.Move(InteractionKitTestsBuilder.Ada, new Vector3(0, 0, -5));
+        _builder.Run(1);
+        _builder.Move(InteractionKitTestsBuilder.Ada, Vector3.Zero);
+        _builder.Run(2);
+
+        stayed.Should().Be(1);
+        _builder.Fact("Bell.Rung").Should().Be(2);
+    }
+
+    [Fact]
+    public void AnAutomaticOfferIsNotDoneAgainByTurningAwayAndBackWhileInReach()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "automatic", "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        _builder.Move(InteractionKitTestsBuilder.Bell, new Vector3(0, 0, -1));
+        _builder.Run();
+        Entity behind = _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada));
+        _builder.Move(InteractionKitTestsBuilder.Bell, new Vector3(0, 0, 1));
+        _builder.Run();
+
+        behind.IsNone.Should().BeTrue();
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void AThingWhoseInteractorIsGoneHalfWayIsFreeAgainAndTheEndIsTold()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "action": "Interaction.Action.Ring", "gesture": "hold", "seconds": 0.5, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).WithEntries("""
+            { "id": "00000000000000a2", "name": "Bo", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Person" } },
+            """).Build();
+        _builder.Run();
+        Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);
+        Entity bo = _builder.Find("00000000000000a2");
+        Entity bell = _builder.Find(InteractionKitTestsBuilder.Bell);
+        Tag use = _builder.Tag("Input.Use");
+
+        _builder.Interactions.Request(ada, bell, use);
+        _builder.Run(0.2f);
+        bool taken = _builder.Interactions.Request(bo, bell, use);
+        _builder.Game.Entities.Destroy(ada);
+        _builder.Run(0.04f);
+        InteractionEndType end = _builder.LastEnd();
+        bool free = _builder.Interactions.Request(bo, bell, use);
+        _builder.Run(1);
+
+        taken.Should().BeFalse();
+        end.Should().Be(InteractionEndType.Removed);
+        free.Should().BeTrue();
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(3.5f)]
+    [InlineData(-3.5f)]
+    public void AThingAFloorAboveOrBelowIsNeitherFocusedNorDone(float height)
+    {
+        _builder.WithBellAt(new Vector3(0, height, 1)).Build();
+        _builder.Run();
+        Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);
+        Entity bell = _builder.Find(InteractionKitTestsBuilder.Bell);
+
+        _builder.Interactions.Request(ada, bell, _builder.Tag("Input.Use"));
+        _builder.Run();
+
+        _builder.Interactions.GetFocus(ada).IsNone.Should().BeTrue();
+        _builder.Fact("Bell.Rung").Should().Be(0);
+    }
+
+    [Fact]
+    public void AWideThingIsReachedAtItsNearestSide()
+    {
+        _builder.WithBellAt(new Vector3(3, 0, 1)).WithBell("\"rigidBody\": { \"kind\": \"static\", \"shape\": { \"box\": [7, 1, 0.5] } }, \"interactable\": { \"definition\": \"Interactable.Bell\" }").Build();
+        _builder.Run();
+
+        Entity focus = _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada));
+        _builder.Tap();
+
+        focus.Should().Be(_builder.Find(InteractionKitTestsBuilder.Bell));
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void AHoldAskedForGoesOnToItsEndWithNoKeyDown()
+    {
+        _builder.WithBellAt(new Vector3(0, 0, 3)).WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "hold", "seconds": 0.5, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        _builder.Tap();
+        _builder.Move(InteractionKitTestsBuilder.Ada, new Vector3(0, 0, 2));
+        _builder.Run(0.7f);
+
+        _builder.Fact("Bell.Rung").Should().Be(1);
+        _builder.LastEnd().Should().Be(InteractionEndType.Succeeded);
+    }
 }

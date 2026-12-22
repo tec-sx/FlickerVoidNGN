@@ -25,18 +25,15 @@ public sealed class FlowContent : MenuContent
     private string _tracked = string.Empty;
     private string _played = string.Empty;
 
-    public FlowContent(Game game, TitleAction[] actions, FlowLabels labels, bool isTitle, string version)
+    public FlowContent(Game game, TitleAction[] actions, bool isTitle, string version)
     {
         _game = game;
         Actions = actions;
-        Labels = labels;
         IsTitle = isTitle;
         Version = version;
     }
 
     public TitleAction[] Actions { get; }
-
-    public FlowLabels Labels { get; }
 
     public bool IsTitle { get; }
 

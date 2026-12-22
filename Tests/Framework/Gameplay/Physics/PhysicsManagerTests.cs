@@ -576,4 +576,24 @@ public sealed class PhysicsManagerTests : IDisposable
         point.Distance.Should().BeApproximately(5, 0.02f);
         found[0].Should().Be(floor);
     }
+
+    [Fact]
+    public void TheNearestPointIsOnTheTurnedBoxOfTheBodyAndTheEntitysPlaceWithoutOne()
+    {
+        PhysicsManager physics = _builder.Build();
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        Entity bar = _builder.Place(new Vector3(0, 0, 5), turn, Entity.None);
+        ShapeHandle shape = physics.Shapes.AddBox(new Vector3(4, 1, 0.5f));
+        BodyDescription description = BodyDescription.Of(BodyKindType.Static, shape);
+        physics.AddBody(bar, description);
+        Entity bare = _builder.Place(new Vector3(7, 0, 0));
+
+        Vector3 near = physics.GetNearestPoint(bar, Vector3.Zero);
+        Vector3 inside = physics.GetNearestPoint(bar, new Vector3(0.2f, 0, 3));
+        Vector3 place = physics.GetNearestPoint(bare, Vector3.Zero);
+
+        Vector3.Distance(near, new Vector3(0, 0, 1)).Should().BeLessThan(0.001f);
+        Vector3.Distance(inside, new Vector3(0.2f, 0, 3)).Should().BeLessThan(0.001f);
+        place.Should().Be(new Vector3(7, 0, 0));
+    }
 }

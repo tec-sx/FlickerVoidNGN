@@ -155,8 +155,8 @@ public sealed class SaveManager
         DeleteFile(path + BackupEnd);
     }
 
-    /// <summary>The saves there are, newest first, as many as fit; returns how many were given. Broken saves are left out.</summary>
-    public int List(Span<SaveInfo> saves)
+    /// <summary>The saves there are, newest first, each read from its header. Broken saves are left out.</summary>
+    public SaveInfo[] List()
     {
         _paths.Clear();
         _folder.List(string.Empty, "*" + Extension, _paths);
@@ -173,13 +173,7 @@ public sealed class SaveManager
         }
 
         found.Sort(CompareNewestFirst);
-        int count = Math.Min(found.Count, saves.Length);
-        for (int i = 0; i < count; i++)
-        {
-            saves[i] = found[i];
-        }
-
-        return count;
+        return found.ToArray();
     }
 
     /// <summary>Who holds saving off, by tag (a cutscene, a conversation); saving is on again when no one does.</summary>

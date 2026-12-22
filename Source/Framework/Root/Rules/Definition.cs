@@ -13,7 +13,10 @@ public abstract class Definition
     /// <summary>The file it was read from, for what is told of it.</summary>
     internal string File = string.Empty;
 
-    /// <summary>Called once its load's references were found: work out what it derives from its fields and what they name.</summary>
+    /// <summary>
+    /// Called once its load's references were found: work out what it derives from its fields and what they name, and tell what is
+    /// wrong in it (<see cref="DefinitionLibrary.Tell"/>).
+    /// </summary>
     public virtual void OnLoaded(DefinitionLibrary library)
     {
     }

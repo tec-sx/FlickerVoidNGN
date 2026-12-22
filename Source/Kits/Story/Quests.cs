@@ -134,10 +134,10 @@ public sealed class Quests
         return End(quest, QuestStateType.Failed);
     }
 
-    /// <summary>Does an objective of a quest that goes on; false when the quest does not go on or the objective was done.</summary>
+    /// <summary>Does an objective of a quest that goes on; false when the quest does not go on, has no such objective or did it before.</summary>
     public bool CompleteObjective(QuestDefinition quest, int objective)
     {
-        if (GetState(quest) != QuestStateType.Active || IsDone(quest.Objectives[objective]))
+        if (objective < 0 || objective >= quest.Objectives.Length || GetState(quest) != QuestStateType.Active || IsDone(quest.Objectives[objective]))
         {
             return false;
         }

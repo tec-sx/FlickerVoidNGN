@@ -23,6 +23,7 @@ public sealed class Maps
     private MapDefinition? _map;
     private int _layer = -1;
     private Entity _tracked;
+    private EntityId _trackedId;
     private bool _hasPoint;
     private Vector3 _point;
 
@@ -70,7 +71,7 @@ public sealed class Maps
         }
     }
 
-    /// <summary>The marker tracked as the waypoint; none when there is none or the waypoint is a point.</summary>
+    /// <summary>The marker tracked as the waypoint; none when there is none, its scene is not loaded or the waypoint is a point.</summary>
     public Entity Tracked
     {
         get
@@ -167,6 +168,7 @@ public sealed class Maps
     {
         Discover(marker);
         _tracked = marker;
+        _trackedId = _game.Names.GetId(marker);
         _hasPoint = false;
         Tell(MapEventType.WaypointChanged, marker);
     }
@@ -175,6 +177,7 @@ public sealed class Maps
     public void SetWaypoint(Vector3 point)
     {
         _tracked = Entity.None;
+        _trackedId = default;
         _hasPoint = true;
         _point = point;
         Tell(MapEventType.WaypointChanged, Entity.None);
@@ -182,8 +185,9 @@ public sealed class Maps
 
     public void ClearWaypoint()
     {
-        bool had = _hasPoint || !_tracked.IsNone;
+        bool had = _hasPoint || !_tracked.IsNone || !_trackedId.IsNone;
         _tracked = Entity.None;
+        _trackedId = default;
         _hasPoint = false;
         if (had)
         {
@@ -202,6 +206,7 @@ public sealed class Maps
         }
 
         FindMap(hasPlace, place);
+        FindTracked();
         Span<MapMarker> rows = Markers.Table.Rows;
         ReadOnlySpan<Entity> entities = Markers.Table.Entities;
         for (int i = 0; i < rows.Length; i++)
@@ -210,8 +215,10 @@ public sealed class Maps
             if (hasPlace && rows[i].Enabled && !rows[i].Discovered)
             {
                 Vector3 to = _game.Transforms.GetWorldPosition(marker) - place;
+                float height = rows[i].Definition.DiscoverHeight;
+                bool level = height <= 0 || MathF.Abs(to.Y) <= height;
                 to.Y = 0;
-                if (to.Length() <= rows[i].Definition.DiscoverRadius)
+                if (level && to.Length() <= rows[i].Definition.DiscoverRadius)
                 {
                     Discover(marker);
                     rows = Markers.Table.Rows;
@@ -237,6 +244,17 @@ public sealed class Maps
                 Tell(type, marker);
             }
         }
+    }
+
+    /// <summary>Finds the tracked marker again as its scene is loaded once more, by its id.</summary>
+    private void FindTracked()
+    {
+        if (_trackedId.IsNone || _game.Entities.IsAlive(_tracked))
+        {
+            return;
+        }
+
+        _tracked = _game.Names.Find(_trackedId);
     }
 
     private void FindMap(bool hasPlace, Vector3 place)
@@ -400,8 +418,7 @@ public sealed class Maps
     /// <summary>The waypoint for a save: the tracked marker's id, else the point.</summary>
     public void Save(Straylight.Framework.Saves.SaveWriter writer)
     {
-        EntityId id = _game.Names.GetId(_tracked);
-        writer.Write(id);
+        writer.Write(_trackedId);
         writer.Write(_hasPoint);
         writer.Write(_point.X);
         writer.Write(_point.Y);
@@ -410,8 +427,8 @@ public sealed class Maps
 
     public void Load(ref Straylight.Framework.Saves.SaveReader reader)
     {
-        EntityId id = reader.ReadId();
-        _tracked = _game.Names.Find(id);
+        _trackedId = reader.ReadId();
+        _tracked = _game.Names.Find(_trackedId);
         _hasPoint = reader.ReadBool();
         float x = reader.ReadNumber();
         float y = reader.ReadNumber();
@@ -422,6 +439,7 @@ public sealed class Maps
     public void Reset()
     {
         _tracked = Entity.None;
+        _trackedId = default;
         _hasPoint = false;
         _map = null;
         _layer = -1;

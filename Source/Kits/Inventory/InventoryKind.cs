@@ -73,9 +73,9 @@ public sealed class InventoryKind : ComponentKind
 
             Table.Remove(entities[i]);
             Inventory inventory = Add(entities[i]);
-            inventory.Capacity = fields.Int("capacity"u8, 0);
-            inventory.MaxWeight = fields.Number("maxWeight"u8, 0);
-            inventory.Money = fields.Int("money"u8, 0);
+            inventory.Capacity = fields.Int("capacity"u8, 0, 0, int.MaxValue);
+            inventory.MaxWeight = fields.Number("maxWeight"u8, 0, 0, FieldReader.MostNumber);
+            inventory.Money = fields.Int("money"u8, 0, 0, Inventory.MostMoney);
             JsonElement items;
             if (fields.TryGetList("items"u8, out items))
             {
@@ -83,7 +83,7 @@ public sealed class InventoryKind : ComponentKind
                 {
                     FieldReader stackFields = fields.Over(stack, "inventory's stack");
                     ItemDefinition? definition = stackFields.Definition<ItemDefinition>("item"u8, _definitions, _tags);
-                    int count = stackFields.Int("count"u8, 1);
+                    int count = stackFields.Int("count"u8, 1, 1, Inventory.MostCount);
                     if (definition is not null)
                     {
                         inventory.Add(definition, count);

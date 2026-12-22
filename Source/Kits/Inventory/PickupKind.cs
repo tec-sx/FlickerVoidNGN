@@ -52,7 +52,7 @@ public sealed class PickupKind : ComponentKind
             Table.Remove(entities[i]);
             ref Pickup row = ref Table.Add(entities[i]);
             row.Item = definition;
-            row.Count = fields.Int("count"u8, 1);
+            row.Count = fields.Int("count"u8, 1, 1, Inventory.MostCount);
         }
     }
 

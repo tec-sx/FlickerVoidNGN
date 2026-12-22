@@ -26,7 +26,7 @@ public sealed class CourtyardHudTests
         actions.Prompt.Offers[0].Name.Should().Be("Ring");
         actions.Prompt.Offers[0].Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         actions.Prompt.Offers[1].IsShown.Should().BeFalse();
-        builder.Kit.Hud!.HubHint.Label.Should().Be("Hub");
+        builder.Kit.Hud!.HubHint.Label.Text.Should().Be("Hub");
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class CourtyardHudTests
         flow.ShowsNow.Should().BeTrue();
         flow.Place.Should().Be("Town");
         flow.PlaceLine.Should().Be("Streets");
-        flow.Actions[0].Title.Should().Be("Resume");
+        flow.Actions[0].Title.Text.Should().Be("Resume");
         builder.Kit.HubMenu.Path.Should().Be("GAME");
         builder.Tap(Key.R);
         builder.Kit.HubMenu.Path.Should().Be("ITEMS");

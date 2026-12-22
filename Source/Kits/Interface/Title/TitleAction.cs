@@ -1,11 +1,12 @@
 using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Title;
 
 /// <summary>One of the big choices of the GAME page: its number, its name, the line under it and what it does.</summary>
 public sealed class TitleAction
 {
-    public TitleAction(string number, string title, string line, UICommand take)
+    public TitleAction(string number, LocalizedText title, LocalizedText line, UICommand take)
     {
         Number = number;
         Title = title;
@@ -15,9 +16,9 @@ public sealed class TitleAction
 
     public string Number { get; }
 
-    public string Title { get; }
+    public LocalizedText Title { get; }
 
-    public string Line { get; }
+    public LocalizedText Line { get; }
 
     public UICommand TakeCommand { get; }
 

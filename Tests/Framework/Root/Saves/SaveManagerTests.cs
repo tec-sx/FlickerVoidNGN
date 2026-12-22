@@ -129,11 +129,10 @@ public class SaveManagerTests
         saves.PlaySeconds = 90;
         saves.Write("Auto", SaveKindType.Automatic);
         saves.Update();
-        SaveInfo[] list = new SaveInfo[4];
 
-        int count = saves.List(list);
+        SaveInfo[] list = saves.List();
 
-        count.Should().Be(2);
+        list.Length.Should().Be(2);
         list[0].Slot.Should().Be("Auto");
         list[0].Kind.Should().Be(SaveKindType.Automatic);
         list[0].About.Should().Be("Upstairs");
@@ -174,7 +173,7 @@ public class SaveManagerTests
         saves.Delete("Save1");
 
         builder.Folder.Exists("Save1.slsave").Should().BeFalse();
-        saves.List(new SaveInfo[2]).Should().Be(0);
+        saves.List().Should().BeEmpty();
     }
 
     [Fact]
@@ -265,14 +264,13 @@ public class SaveManagerTests
         saves.Write("Save1", SaveKindType.Manual);
         saves.Update();
         byte[] whole = builder.ReadBytes("Save1.slsave");
-        SaveInfo[] list = new SaveInfo[2];
         List<int> loaded = new List<int>();
 
         for (int at = 0; at < whole.Length; at++)
         {
             builder.WriteBytes("Save1.slsave", whole);
             builder.Damage("Save1.slsave", at);
-            saves.List(list);
+            saves.List();
             if (saves.Load("Save1", out string problem))
             {
                 loaded.Add(at);
@@ -324,7 +322,7 @@ public class SaveManagerTests
             saves.Update();
         }
 
-        int count = saves.List(new SaveInfo[8]);
+        int count = saves.List().Length;
         saves.Load("Auto-3", out string problem);
         saves.Update();
 

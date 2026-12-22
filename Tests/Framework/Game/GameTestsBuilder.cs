@@ -215,7 +215,6 @@ public sealed class GameTestsBuilder
     /// <summary>The saves written, by slot.</summary>
     public int CountSaves(Game game)
     {
-        Span<SaveInfo> saves = new SaveInfo[8];
-        return game.Saves.List(saves);
+        return game.Saves.List().Length;
     }
 }

@@ -17,14 +17,11 @@ public sealed class SaveCard : Model
     private readonly SavesContent _page;
     private bool _chosen;
 
-    public SaveCard(SavesContent page, string playedLabel)
+    public SaveCard(SavesContent page)
     {
         _page = page;
-        PlayedLabel = playedLabel;
         TakeCommand = new UICommand(Take);
     }
-
-    public string PlayedLabel { get; }
 
     public UICommand TakeCommand { get; }
 

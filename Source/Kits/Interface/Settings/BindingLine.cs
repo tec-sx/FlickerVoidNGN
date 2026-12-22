@@ -20,7 +20,7 @@ public sealed class BindingLine : Model
     private readonly KeyBindingsContent _page;
     private readonly TextManager _texts;
 
-    public BindingLine(KeyBindingsContent page, Tag action, string name, Vector2[] ways, TextManager texts)
+    public BindingLine(KeyBindingsContent page, Tag action, LocalizedText name, Vector2[] ways, TextManager texts)
     {
         _page = page;
         _texts = texts;
@@ -38,7 +38,7 @@ public sealed class BindingLine : Model
 
     public Tag Action { get; }
 
-    public string Name { get; }
+    public LocalizedText Name { get; }
 
     public Vector2[] Ways { get; }
 

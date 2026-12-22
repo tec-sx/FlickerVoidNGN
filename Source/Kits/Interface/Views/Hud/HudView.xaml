@@ -21,7 +21,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Style="{StaticResource Strong}" Text="{Binding Label}" Margin="10,0,0,0" VerticalAlignment="Center" />
+          <TextBlock Style="{StaticResource Strong}" Text="{Binding Label, Converter={StaticResource Words}}" Margin="10,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
       </DataTemplate>
 
@@ -35,7 +35,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Style="{StaticResource Label}" Text="{Binding Label}" Margin="10,0,0,0" VerticalAlignment="Center" />
+          <TextBlock Style="{StaticResource Label}" Text="{Binding Label, Converter={StaticResource Words}}" Margin="10,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
       </DataTemplate>
 

@@ -67,7 +67,6 @@ public sealed class InteractableKind : ComponentKind
         ref Interactable row = ref Table.Add(entity);
         row.Definition = definition;
         row.Enabled = enabled;
-        row.Busy = false;
         row.CooldownLeft = 0;
         int count = Math.Min(definition.Offers.Length, InteractableDefinition.MaxOffers);
         for (int i = 0; i < InteractableDefinition.MaxOffers; i++)
@@ -167,7 +166,7 @@ public sealed class InteractableKind : ComponentKind
             row.Enabled = enabled;
             row.CooldownLeft = cooldown;
             row.Uses = uses;
-            row.Busy = false;
+            row.User = Entity.None;
         }
     }
 }

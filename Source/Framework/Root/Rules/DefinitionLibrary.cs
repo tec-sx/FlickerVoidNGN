@@ -51,6 +51,12 @@ public sealed class DefinitionLibrary
         }
     }
 
+    /// <summary>Tells what a definition found wrong in itself once loaded (<see cref="Definition.OnLoaded"/>), with its file.</summary>
+    public void Tell(Definition definition, string text)
+    {
+        _problems.Add(definition.File + ": " + text);
+    }
+
     /// <summary>What the last loads found wrong, such as a reference to no definition; a line each.</summary>
     public IReadOnlyList<string> Problems
     {

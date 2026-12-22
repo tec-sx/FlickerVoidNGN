@@ -319,6 +319,11 @@ public sealed class Menu : INotifyPropertyChanged
         Focusing.First(View.Root);
     }
 
+    internal void FocusAgain()
+    {
+        _focusPending = true;
+    }
+
     internal void TellSelectionChanged()
     {
         MenuNode? page = Root.Selected;

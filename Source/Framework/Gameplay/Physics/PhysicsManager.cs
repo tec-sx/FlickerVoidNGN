@@ -400,6 +400,24 @@ public sealed class PhysicsManager : IDisposable
         return _table.Shapes[RowOf(entity)];
     }
 
+    /// <summary>The point nearest to the one given in the box round the entity's shape, turned with its body; the entity's place when it has no body.</summary>
+    public Vector3 GetNearestPoint(Entity entity, Vector3 point)
+    {
+        int row = _table.Map.GetRow(entity);
+        if (row < 0)
+        {
+            return _transforms.GetWorldPosition(entity);
+        }
+
+        Vector3 position = _table.Positions[row];
+        Quaternion rotation = _table.Rotations[row];
+        Quaternion back = Quaternion.Conjugate(rotation);
+        Vector3 local = Vector3.Transform(point - position, back);
+        Bounds box = Shapes.GetBounds(_table.Shapes[row]);
+        Vector3 nearest = Vector3.Clamp(local, box.Min, box.Max);
+        return position + Vector3.Transform(nearest, rotation);
+    }
+
     /// <summary>What the body was made with.</summary>
     public BodyDescription GetDescription(Entity entity)
     {

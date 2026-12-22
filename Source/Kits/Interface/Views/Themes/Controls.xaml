@@ -266,9 +266,9 @@
             <StackPanel Margin="28,0,26,0" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Number" Style="{StaticResource Index}" Text="{Binding Number}" VerticalAlignment="Bottom" Margin="0,0,16,10" />
-                <TextBlock x:Name="Name" Style="{StaticResource Display}" Text="{Binding Title}" />
+                <TextBlock x:Name="Name" Style="{StaticResource Display}" Text="{Binding Title, Converter={StaticResource Words}}" />
               </StackPanel>
-              <TextBlock x:Name="Line" Style="{StaticResource Small}" Text="{Binding Line}" Margin="38,-2,0,0" TextWrapping="NoWrap" />
+              <TextBlock x:Name="Line" Style="{StaticResource Small}" Text="{Binding Line, Converter={StaticResource Words}}" Margin="38,-2,0,0" TextWrapping="NoWrap" />
             </StackPanel>
           </Grid>
           <ControlTemplate.Triggers>
@@ -491,12 +491,12 @@
             </Grid.ColumnDefinitions>
             <Border x:Name="OffBox" Grid.Column="0" Background="{StaticResource HudTintBrush}" BorderBrush="{StaticResource HudTintBrush}"
                     BorderThickness="1">
-              <TextBlock x:Name="OffText" Text="{Binding Off}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
+              <TextBlock x:Name="OffText" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Settings.Off}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
                          Foreground="{StaticResource InkBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <Border x:Name="OnBox" Grid.Column="1" Background="Transparent" BorderBrush="{StaticResource HudFaintBrush}"
                     BorderThickness="0,1,1,1">
-              <TextBlock x:Name="OnText" Text="{Binding On}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
+              <TextBlock x:Name="OnText" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Settings.On}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
                          Foreground="{StaticResource HudFaintBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <RepeatButton Grid.Column="0" Style="{StaticResource SliderGap}" Command="Slider.DecreaseSmall" />

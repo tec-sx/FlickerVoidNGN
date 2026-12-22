@@ -160,6 +160,30 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         return shown!;
     }
 
+    /// <summary>The texts drawn in the view, one a line.</summary>
+    public static string Drawn(Noesis.Visual visual)
+    {
+        StringBuilder drawn = new StringBuilder();
+        AddDrawn(visual, drawn);
+        return drawn.ToString();
+    }
+
+    private static void AddDrawn(Noesis.Visual visual, StringBuilder drawn)
+    {
+        Noesis.TextBlock? text = visual as Noesis.TextBlock;
+        if (text is not null)
+        {
+            drawn.Append(text.Text);
+            drawn.Append('\n');
+        }
+
+        int count = Noesis.VisualTreeHelper.GetChildrenCount(visual);
+        for (int i = 0; i < count; i++)
+        {
+            AddDrawn((Noesis.Visual)Noesis.VisualTreeHelper.GetChild(visual, i), drawn);
+        }
+    }
+
     public void Frame()
     {
         _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));

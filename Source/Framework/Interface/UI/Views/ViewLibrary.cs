@@ -22,6 +22,7 @@ public sealed class ViewLibrary
 
     private readonly List<Assembly> _sources = new List<Assembly>();
     private readonly List<string> _added = new List<string>();
+    private readonly List<View> _views = new List<View>();
     private string? _theme;
     private int _loaded;
 
@@ -134,8 +135,7 @@ public sealed class ViewLibrary
             throw new InvalidOperationException(path + " holds no element to show.");
         }
 
-        _loaded++;
-        return new View(path, root, viewModel);
+        return Keep(path, root, viewModel);
     }
 
     /// <summary>A view of XAML given as text, for views made in code and tests.</summary>
@@ -148,8 +148,29 @@ public sealed class ViewLibrary
             throw new InvalidOperationException("The XAML holds no element to show.");
         }
 
+        return Keep("(text)", root, viewModel);
+    }
+
+    private View Keep(string path, Noesis.FrameworkElement root, object viewModel)
+    {
+        View view = new View(path, root, viewModel, this);
+        _views.Add(view);
         _loaded++;
-        return new View("(text)", root, viewModel);
+        return view;
+    }
+
+    /// <summary>Lets every view not disposed read its bindings again, those in no layer now too.</summary>
+    internal void Rebind()
+    {
+        for (int i = 0; i < _views.Count; i++)
+        {
+            _views[i].Rebind();
+        }
+    }
+
+    internal void Forget(View view)
+    {
+        _views.Remove(view);
     }
 
     /// <summary>Takes away the sources this library added, as its interface goes.</summary>

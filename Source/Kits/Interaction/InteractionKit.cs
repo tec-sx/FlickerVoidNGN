@@ -3,6 +3,7 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Interaction;
@@ -141,15 +142,10 @@ public sealed class InteractionKit : GameModule
         public ToggleEffect ReadToggle(JsonElement data)
         {
             RuleThing thing = RuleThing.Read(data);
-            bool flips = true;
-            bool to = false;
+            FieldReader fields = FieldReader.ForRule(data);
             JsonElement value;
-            if (data.TryGetProperty("to"u8, out value))
-            {
-                flips = false;
-                to = value.ValueKind == JsonValueKind.True;
-            }
-
+            bool flips = !fields.TryGet("to"u8, out value);
+            bool to = fields.Switch("to"u8, false);
             return new ToggleEffect(_toggles, _names, thing, flips, to);
         }
     }

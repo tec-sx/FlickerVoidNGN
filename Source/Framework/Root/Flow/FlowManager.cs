@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
@@ -92,6 +93,23 @@ public sealed class FlowManager
     public FlowGraph Load(string path)
     {
         return _resources.Load<FlowGraph>(path);
+    }
+
+    /// <summary>The graph of a path as <see cref="Load"/>; false, with what is wrong, for a missing or broken file.</summary>
+    public bool TryLoad(string path, [NotNullWhen(true)] out FlowGraph? graph, out string problem)
+    {
+        problem = string.Empty;
+        try
+        {
+            graph = Load(path);
+            return true;
+        }
+        catch (ResourceException exception)
+        {
+            graph = null;
+            problem = exception.Message;
+            return false;
+        }
     }
 
     /// <summary>A context about whom a run is, over the root's facts and tags.</summary>

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Straylight.Framework;
 using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Settings;
 
@@ -22,13 +21,9 @@ public sealed class SettingsContent : MenuContent
     private int _askedIndex;
     private string _askedFrom = string.Empty;
 
-    public SettingsContent(TextManager texts, SettingGroup[] groups)
+    public SettingsContent(SettingGroup[] groups)
     {
         Groups = groups;
-        SettingLabel = texts.Get(in SettingTexts.Setting);
-        CostLabel = texts.Get(in SettingTexts.Cost);
-        NeedsLabel = texts.Get(in SettingTexts.Needs);
-        WithoutLabel = texts.Get(in SettingTexts.Without);
         int count = 0;
         for (int i = 0; i < groups.Length; i++)
         {
@@ -50,14 +45,6 @@ public sealed class SettingsContent : MenuContent
     }
 
     public SettingGroup[] Groups { get; }
-
-    public string SettingLabel { get; }
-
-    public string CostLabel { get; }
-
-    public string NeedsLabel { get; }
-
-    public string WithoutLabel { get; }
 
     /// <summary>How many rows it has; a part with none can't be opened.</summary>
     public int Count

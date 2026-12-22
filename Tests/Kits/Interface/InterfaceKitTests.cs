@@ -1,6 +1,7 @@
 using System;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Settings;
@@ -21,7 +22,7 @@ public sealed class InterfaceKitTests
         hud.Bottom.Should().BeSameAs(builder.Part);
         hud.Top.Should().BeNull("the game put nothing in the top strip");
         hud.ShowsCorner.Should().BeFalse("the top right panel has no part and no notes");
-        hud.HubHint.Label.Should().Be("Hub");
+        hud.HubHint.Label.Text.Should().Be("Hub");
         hud.HubHint.Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
     }
@@ -134,6 +135,38 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void EveryLabelFollowsALanguageChangedInTheMenuItself()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        string json = """
+            { "culture": "pl", "texts": {
+              "Interface.Menu.Paused": "PAUZA", "Interface.Page.Settings": "USTAWIENIA", "Interface.Settings.Language": "JEZYK",
+              "Interface.Settings.Text": "TEKST", "Interface.Settings.Setting": "OPCJA", "Interface.Settings.TextLanguage": "Jezyk",
+              "Interface.Menu.Back": "Wroc", "Interface.Hud.Hub": "Menu" } }
+            """;
+        builder.Game.Texts.Add(StringTable.Read(json));
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
+        builder.Kit.PauseMenu.Menu.Go(settings.Children[0].Children[2]);
+        builder.Run(0.5f);
+        Noesis.FrameworkElement root = builder.Kit.PauseMenu.Menu.View.Root;
+        string before = InterfaceKitTestsBuilder.Drawn(root);
+
+        builder.Game.Engine.Configuration.FindVariable(TextManager.CultureVariable)!.Set("pl");
+        builder.Run(0.5f);
+
+        string after = InterfaceKitTestsBuilder.Drawn(root);
+        before.Should().ContainAll("PAUSED", "LANGUAGE", "TEXT", "SETTING", "Back");
+        after.Should().ContainAll("PAUZA", "JEZYK", "TEKST", "OPCJA", "Wroc", "USTAWIENIA");
+        after.Should().NotContainAny("PAUSED", "LANGUAGE", "TEXT", "SETTING");
+        InterfaceKitTestsBuilder.Drawn(builder.Kit.HudView!.Root).Should().Contain("Menu");
+        builder.Game.UI!.Menus.Top.Should().BeSameAs(builder.Kit.PauseMenu.Menu);
+    }
+
+    [Fact]
     public void TheSectionKeysChooseASectionOfThePageShown()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
@@ -176,7 +209,7 @@ public sealed class InterfaceKitTests
         builder.Kit.HubMenu!.IsOpen.Should().BeTrue("the press that opened it does not close it again");
         FlowContent flow = builder.Shown<FlowContent>();
         flow.ShowsNow.Should().BeTrue();
-        flow.Actions[0].Title.Should().Be("Resume");
+        flow.Actions[0].Title.Text.Should().Be("Resume");
         builder.Kit.HubMenu.Path.Should().Be("GAME");
         builder.Kit.GameFlow!.SetNow("Town", "Streets", "Inn");
         flow.Place.Should().Be("Town");
@@ -325,10 +358,10 @@ public sealed class InterfaceKitTests
         builder.Tap(Key.F);
 
         bindings.Groups.Length.Should().Be(2, "the talk context reads only Back, which the world's column has");
-        bindings.Groups[0].Title.Should().Be("WORLD");
-        bindings.Groups[1].Title.Should().Be("MENU");
-        hub.Name.Should().Be("Hub");
-        next.Name.Should().Be("Next page");
+        bindings.Groups[0].Title.Text.Should().Be("WORLD");
+        bindings.Groups[1].Title.Text.Should().Be("MENU");
+        hub.Name.Text.Should().Be("Hub");
+        next.Name.Text.Should().Be("Next page");
         before.Should().Be("TAB");
         bound.Should().Be("H");
         hub.Keys[0].Should().Be("H", "Back's key keeps the old one");

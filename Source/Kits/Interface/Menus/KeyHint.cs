@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interface.Menus;
 
@@ -10,7 +11,7 @@ public sealed class KeyHint : Model
 
     private string[] _keys = System.Array.Empty<string>();
     private string _key = string.Empty;
-    private string _label = string.Empty;
+    private LocalizedText _label;
 
     public string[] Keys
     {
@@ -20,7 +21,7 @@ public sealed class KeyHint : Model
         }
     }
 
-    public string Label
+    public LocalizedText Label
     {
         get
         {
@@ -29,7 +30,7 @@ public sealed class KeyHint : Model
     }
 
     /// <summary>Shows one key cap and the label; a key left empty shows none.</summary>
-    public void Show(string key, string label)
+    public void Show(string key, LocalizedText label)
     {
         if (!string.Equals(_key, key, System.StringComparison.Ordinal))
         {
@@ -46,15 +47,17 @@ public sealed class KeyHint : Model
             Notify(KeysChanged);
         }
 
-        Set(ref _label, label, LabelChanged);
+        _label = label;
+        Notify(LabelChanged);
     }
 
     /// <summary>Shows a key cap for each key, and the label.</summary>
-    public void Show(string[] keys, string label)
+    public void Show(string[] keys, LocalizedText label)
     {
         _key = string.Join(" ", keys);
         _keys = keys;
         Notify(KeysChanged);
-        Set(ref _label, label, LabelChanged);
+        _label = label;
+        Notify(LabelChanged);
     }
 }

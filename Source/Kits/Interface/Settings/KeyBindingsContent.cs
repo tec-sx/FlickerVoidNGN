@@ -49,10 +49,9 @@ public sealed class KeyBindingsContent : MenuContent
             for (int i = 0; i < layout.GroupCount && groups.Count < MaxGroups; i++)
             {
                 LocalizedText named = layout.GetTitle(i);
-                string title = _texts.Get(in named);
                 string[] actions = layout.GetActions(i);
                 Tag[] tags = Find(actions);
-                AddGroup(groups, all, title, tags);
+                AddGroup(groups, all, named, tags);
             }
         }
         else
@@ -190,8 +189,8 @@ public sealed class KeyBindingsContent : MenuContent
         Tag clash = _input.Map.FindClash(line.Action, in heard);
         if (!clash.IsNone)
         {
-            string name = NameOf(clash);
-            line.ShowClash(name);
+            LocalizedText name = NameOf(clash);
+            line.ShowClash(_texts.Get(in name));
             _input.Listen();
             return;
         }
@@ -278,9 +277,8 @@ public sealed class KeyBindingsContent : MenuContent
 
             string leaf = LeafOf(context.Context);
             LocalizedText title = new LocalizedText(_tags.GetName(context.Context), leaf.ToUpperInvariant(), null);
-            string shown = _texts.Get(in title);
             Tag[] array = tags.ToArray();
-            AddGroup(groups, all, shown, array);
+            AddGroup(groups, all, title, array);
         }
     }
 
@@ -306,7 +304,7 @@ public sealed class KeyBindingsContent : MenuContent
         return false;
     }
 
-    private void AddGroup(List<BindingGroup> groups, List<BindingLine> all, string title, Tag[] actions)
+    private void AddGroup(List<BindingGroup> groups, List<BindingLine> all, LocalizedText title, Tag[] actions)
     {
         InputMap project = _input.Bindings.Project;
         List<BindingLine> lines = new List<BindingLine>();
@@ -324,7 +322,7 @@ public sealed class KeyBindingsContent : MenuContent
                 continue;
             }
 
-            string name = NameOf(actions[i]);
+            LocalizedText name = NameOf(actions[i]);
             BindingLine line = new BindingLine(this, actions[i], name, ways, _texts);
             lines.Add(line);
             all.Add(line);
@@ -354,19 +352,18 @@ public sealed class KeyBindingsContent : MenuContent
     }
 
     /// <summary>The action's name: the game's, or keyed by its id, the last part of the id in words (<c>Input.NextPage</c>: "Next page").</summary>
-    private string NameOf(Tag action)
+    private LocalizedText NameOf(Tag action)
     {
         string id = _tags.GetName(action);
         LocalizedText given;
         if (_layout.TryGetName(id, out given))
         {
-            return _texts.Get(in given);
+            return given;
         }
 
         string leaf = LeafOf(action);
         string words = ToWords(leaf);
-        LocalizedText text = new LocalizedText(id, words, null);
-        return _texts.Get(in text);
+        return new LocalizedText(id, words, null);
     }
 
     private string LeafOf(Tag tag)

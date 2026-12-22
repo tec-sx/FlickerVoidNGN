@@ -143,4 +143,62 @@ public sealed class DialogueKitTests
         talking.Should().BeGreaterThan(start);
         builder.Game.RuleChanges.Number.Should().BeGreaterThan(talking);
     }
+
+    [Fact]
+    public void AChoiceWithEveryOptionLockedEndsTheConversation()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Files.Add("Flows/Mara.slflow", """
+            { "nodes": [ { "id": "start", "type": "start" },
+                { "id": "ask", "type": "choice", "options": [ { "text": { "key": "Mara.Pay", "text": "Here." }, "conditions": [ { "type": "fact", "fact": "Ada.Rich" } ] } ] } ],
+              "links": [ { "from": "start", "to": "ask" } ] }
+            """);
+        builder.Build();
+        builder.Frame();
+
+        builder.Talk();
+        builder.Frame();
+
+        builder.Conversations.IsActive.Should().BeFalse();
+        builder.Conversations.Choices.Length.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ \"nodes\": 5 }")]
+    public void AConversationThatCannotBeReadIsToldWithItsSceneAndNothingIsSaid(string? file)
+    {
+        DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Files.Delete("Flows/Mara.slflow");
+        if (file is not null)
+        {
+            builder.Files.Add("Flows/Mara.slflow", file);
+        }
+
+        builder.Build();
+        builder.Frame();
+        string atStart = builder.Warnings();
+
+        builder.Talk();
+        string told = builder.Warnings();
+
+        atStart.Should().Contain("Mara").And.Contain("Flows/Mara.slflow");
+        told.Should().Contain("Mara has nothing to say");
+        builder.Conversations.IsActive.Should().BeFalse();
+        builder.Game.Dispose();
+    }
+
+    [Fact]
+    public void AConversationEndsAsTheOneWhoStartedItIsGone()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+
+        builder.Game.Entities.Destroy(builder.Find(DialogueKitTestsBuilder.Ada));
+        builder.Frame();
+
+        builder.Conversations.IsActive.Should().BeFalse();
+    }
 }

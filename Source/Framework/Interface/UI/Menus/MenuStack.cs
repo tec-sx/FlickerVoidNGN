@@ -190,6 +190,16 @@ public sealed class MenuStack
         }
     }
 
+    /// <summary>Hands the top menu's focus to its first control again, as its controls were made anew.</summary>
+    internal void FocusAgain()
+    {
+        Menu? top = Top;
+        if (top is not null)
+        {
+            top.FocusAgain();
+        }
+    }
+
     internal void Dispose()
     {
         _texts.CultureChanged -= OnCultureChanged;

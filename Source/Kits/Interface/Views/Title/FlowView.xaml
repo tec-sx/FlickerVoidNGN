@@ -41,15 +41,15 @@
       </ItemsControl>
       <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Width="560" Margin="0,88,0,0" Spacing="6"
                   Visibility="{Binding ShowsNow, Converter={StaticResource Visible}}">
-        <TextBlock Style="{StaticResource Label}" Text="{Binding Labels.Now}" />
+        <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Game.Now}" />
         <controls:HudFrame Padding="22,16" Chamfer="14">
           <StackPanel>
             <TextBlock Style="{StaticResource Title}" Text="{Binding Place}" />
             <TextBlock Style="{StaticResource Muted}" Text="{Binding PlaceLine}" Margin="0,0,0,12" />
             <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,8" />
-            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Labels.Time}" Content="{Binding Time}" />
-            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Labels.Tracked}" Content="{Binding Tracked}" />
-            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Labels.Played}" Content="{Binding Played}" />
+            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Game.Time}" Content="{Binding Time}" />
+            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Game.Tracked}" Content="{Binding Tracked}" />
+            <HeaderedContentControl Style="{StaticResource NowRow}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Game.Played}" Content="{Binding Played}" />
           </StackPanel>
         </controls:HudFrame>
       </StackPanel>

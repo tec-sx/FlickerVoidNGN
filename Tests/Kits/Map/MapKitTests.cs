@@ -152,4 +152,54 @@ public sealed class MapKitTests : IDisposable
         calm.Should().Be(start);
         _builder.Game.RuleChanges.Number.Should().BeGreaterThan(calm);
     }
+
+    [Fact]
+    public void LayersWithNoGroundAreLeftOutAndEdgesGivenTheWrongWayRoundAreTurned()
+    {
+        _builder.WithData("Town.sldata", """
+            { "type": "map", "id": "Map.Town", "layers": [ { "name": "Short", "bounds": [ -5, 5 ] }, { "name": "Flat", "bounds": [ 0, 0, 0, 5 ] },
+              { "name": "Far", "bounds": [ -1e60, 0, 5, 5 ] }, { "name": "Turned", "bounds": [ 50, 50, -50, -50 ] } ] }
+            """).Build();
+
+        _builder.Run();
+
+        _builder.Maps.Layer!.Name.Should().Be("Turned");
+        _builder.Maps.Map!.Layers.Length.Should().Be(1);
+        IReadOnlyList<string> problems = _builder.Game.Definitions.Problems;
+        problems.Count.Should().Be(4);
+        problems[0].Should().Contain("Town.sldata").And.Contain("'Short' is left out");
+        problems[3].Should().Contain("'Turned'").And.Contain("are turned");
+    }
+
+    [Fact]
+    public void AMarkerAFloorAboveIsNotDiscoveredFromBelow()
+    {
+        _builder.Build();
+        _builder.Move(Ada, new Vector3(9, 3.5f, 0));
+        _builder.Run();
+        bool above = _builder.Maps.IsDiscovered(_builder.Find(Well));
+
+        _builder.Move(Ada, new Vector3(9, 0, 0));
+        _builder.Run();
+
+        above.Should().BeFalse();
+        _builder.Maps.IsDiscovered(_builder.Find(Well)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AWaypointIsFoundAgainAsItsSceneIsLoadedOnceMore()
+    {
+        _builder.Build();
+        _builder.Run();
+        _builder.Maps.Track(_builder.Find(Inn));
+
+        _builder.Game.Scenes.Travel("Start.slscene", default);
+        _builder.Run(0.1f);
+        Vector3 point;
+        bool has = _builder.Maps.TryGetWaypoint(out point);
+
+        has.Should().BeTrue();
+        point.Should().Be(new Vector3(0, 0, -20));
+        _builder.Maps.Tracked.Should().Be(_builder.Find(Inn));
+    }
 }

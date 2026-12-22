@@ -175,4 +175,19 @@ public sealed class StoryKitTests
 
         builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);
     }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(99)]
+    public void AnObjectiveTheQuestDoesNotHaveIsNotDone(int objective)
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+
+        bool done = builder.Quests.CompleteObjective(builder.Quest("Quest.Well"), objective);
+
+        done.Should().BeFalse();
+    }
 }

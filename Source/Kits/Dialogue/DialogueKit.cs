@@ -54,7 +54,7 @@ public sealed class DialogueKit : GameModule
             game.Tags.Declare(ChooseActions[i]);
         }
 
-        DialogueKind kind = new DialogueKind(game.Definitions, game.Tags);
+        DialogueKind kind = new DialogueKind(game.Definitions, game.Tags, game.Flow);
         game.Components.Register(kind);
         EventList<DialogueEvent> events = game.Events.Declare<DialogueEvent>(this);
         _conversations = new Conversations(game, kind, events);

@@ -1,4 +1,6 @@
 using System;
+using Microsoft.Extensions.Logging;
+using Straylight.Engine.Services.Logging;
 using Straylight.Framework;
 using Straylight.Framework.Events;
 using Straylight.Framework.Entities;
@@ -126,7 +128,7 @@ public sealed class Conversations
         }
     }
 
-    /// <summary>Starts the owner's conversation with the instigator; false while another runs or when the owner has none.</summary>
+    /// <summary>Starts the owner's conversation with the instigator; false while another runs, when the owner has none or when its file can't be read, which is told.</summary>
     public bool Start(Entity instigator, Entity owner)
     {
         int at;
@@ -141,7 +143,16 @@ public sealed class Conversations
             return false;
         }
 
-        FlowGraph graph = _game.Flow.Load(path);
+        FlowGraph? graph;
+        string problem;
+        if (!_game.Flow.TryLoad(path, out graph, out problem))
+        {
+            string name = _game.Names.GetName(owner);
+            LogCategory log = _game.Engine.Log.Category("Dialogue");
+            log.Write(LogLevel.Error, name + " has nothing to say: " + problem);
+            return false;
+        }
+
         _active = true;
         _instigator = instigator;
         _owner = owner;
@@ -203,7 +214,7 @@ public sealed class Conversations
         _owner = Entity.None;
     }
 
-    /// <summary>Once a frame: ends the conversation whose graph finished or whose owner is gone.</summary>
+    /// <summary>Once a frame: ends the conversation whose graph finished or whose owner or instigator is gone.</summary>
     public void Update()
     {
         if (!_active)
@@ -212,7 +223,8 @@ public sealed class Conversations
         }
 
         bool finished = _run is null || _run.IsFinished;
-        if (finished || !_game.Entities.IsAlive(_owner))
+        bool left = !_instigator.IsNone && !_game.Entities.IsAlive(_instigator);
+        if (finished || left || !_game.Entities.IsAlive(_owner))
         {
             End();
         }

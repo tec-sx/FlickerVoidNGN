@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Flow;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
@@ -9,7 +10,7 @@ namespace Straylight.Kits.Dialogue;
 
 /// <summary>
 /// The scene kind <c>"dialogue": { "speaker": "Speaker.Keeper", "conversation": "Flows/Keeper.slflow" }</c>: who the entity speaks as
-/// and the conversation talking to it starts. Its rows never change while playing, so saves leave it out.
+/// and the conversation talking to it starts, read with the scene so a broken one is told then. Its rows never change while playing, so saves leave it out.
 /// </summary>
 public sealed class DialogueKind : ComponentKind
 {
@@ -19,14 +20,16 @@ public sealed class DialogueKind : ComponentKind
 
     private readonly DefinitionLibrary _definitions;
     private readonly TagRegistry _tags;
+    private readonly FlowManager _flow;
 
-    public DialogueKind(DefinitionLibrary definitions, TagRegistry tags)
+    public DialogueKind(DefinitionLibrary definitions, TagRegistry tags, FlowManager flow)
         : base(Key, 77)
     {
         SetFiles("conversation", new string[] { ".slflow" });
         SetDefaults("{ \"speaker\": \"\", \"conversation\": \"\" }");
         _definitions = definitions;
         _tags = tags;
+        _flow = flow;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
@@ -49,6 +52,12 @@ public sealed class DialogueKind : ComponentKind
             ref Participant row = ref Table.Add(entities[i]);
             row.Speaker = speaker;
             row.Conversation = fields.Text("conversation"u8, string.Empty);
+            FlowGraph? graph;
+            string problem;
+            if (row.Conversation.Length > 0 && !_flow.TryLoad(row.Conversation, out graph, out problem))
+            {
+                fields.Tell("conversation"u8, "can't be read, so talking does nothing: " + problem);
+            }
         }
     }
 

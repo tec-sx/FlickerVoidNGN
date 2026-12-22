@@ -19,6 +19,26 @@ public sealed class MapLayer
     public float MinHeight = -10;
     public float MaxHeight = 10;
 
+    /// <summary>Whether the bounds are four finite edges with ground between them, whichever way round.</summary>
+    internal bool HasBounds()
+    {
+        float[]? edges = Bounds;
+        if (edges is null || edges.Length != 4)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (!float.IsFinite(edges[i]))
+            {
+                return false;
+            }
+        }
+
+        return edges[0] != edges[2] && edges[1] != edges[3];
+    }
+
     public bool ContainsGround(Vector3 point)
     {
         return point.X >= Bounds[0] && point.X <= Bounds[2] && point.Z >= Bounds[1] && point.Z <= Bounds[3];
@@ -39,11 +59,6 @@ public sealed class MapLayer
     {
         float width = Bounds[2] - Bounds[0];
         float depth = Bounds[3] - Bounds[1];
-        if (width <= 0 || depth <= 0)
-        {
-            return new Vector2(0.5f, 0.5f);
-        }
-
         return new Vector2((point.X - Bounds[0]) / width, (point.Z - Bounds[1]) / depth);
     }
 
