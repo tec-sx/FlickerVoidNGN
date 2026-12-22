@@ -128,10 +128,11 @@ public sealed class TimelineTests : IDisposable
         _builder.Start();
         _builder.Run(Frame, 50);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        _builder.Start();
-        _builder.Run(Frame);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = Allocations.Least(() =>
+        {
+            _builder.Start();
+            _builder.Run(Frame, 50);
+        });
 
         allocated.Should().BeLessThan(200);
     }

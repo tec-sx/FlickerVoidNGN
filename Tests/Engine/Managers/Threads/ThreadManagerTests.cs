@@ -1,4 +1,3 @@
-using Straylight.Tests;
 
 namespace Straylight.Engine.Managers.Threads.Tests;
 

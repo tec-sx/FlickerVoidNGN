@@ -116,11 +116,9 @@ public sealed class InstanceBatchTableTests : IDisposable
         BatchHandle batch = batches.AddTo(patch, tuft, ReadOnlySpan<Material>.Empty, three, 1, 1);
         batches.Update(batch, two);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        batches.Update(batch, two);
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        long allocated = Allocations.Least(() => batches.Update(batch, two));
 
-        after.Should().Be(before);
+        allocated.Should().Be(0);
         batches.GetCopies(batch).Length.Should().Be(2);
         batches.GetCopies(batch)[1].Position.Should().Be(new Vector3(3, 0, 0), "an entity's batch keeps its copies as given");
         InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;

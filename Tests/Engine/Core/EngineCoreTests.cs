@@ -8,7 +8,6 @@ using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Resources;
-using Straylight.Tests;
 
 namespace Straylight.Engine.Tests;
 

@@ -9,7 +9,7 @@ internal static class Allocations
     public static long Least(Action run)
     {
         long least = long.MaxValue;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 4 && least > 0; i++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             run();

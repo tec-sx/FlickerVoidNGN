@@ -1,5 +1,4 @@
 using Straylight.Engine.Managers.Sound.Mixing;
-using Straylight.Tests;
 
 namespace Straylight.Engine.Managers.Sound.Tests;
 

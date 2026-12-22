@@ -3,7 +3,6 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics.Shapes;
 using Straylight.Framework.Gameplay.Physics.Triggers;
 using Straylight.Framework.Rules;
-using Straylight.Tests;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests.Triggers;
 

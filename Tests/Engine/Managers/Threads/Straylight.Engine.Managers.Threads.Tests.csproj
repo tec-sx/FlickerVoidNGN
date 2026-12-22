@@ -5,7 +5,4 @@
   <ItemGroup>
     <ProjectReference Include="../../../../Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../../../Allocations.cs" Link="Allocations.cs" />
-  </ItemGroup>
 </Project>

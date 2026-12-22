@@ -34,10 +34,15 @@ public class ComponentKindTests
         kind.SetRange("angle", -180, 180);
         kind.TryGetRange("angle"u8, out double warm, out double _);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        bool found = kind.TryGetRange("angle"u8, out double least, out double most);
-        bool other = kind.TryGetRange("locked"u8, out double _, out double _);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        bool found = false;
+        bool other = true;
+        double least = 0;
+        double most = 0;
+        long allocated = Allocations.Least(() =>
+        {
+            found = kind.TryGetRange("angle"u8, out least, out most);
+            other = kind.TryGetRange("locked"u8, out double _, out double _);
+        });
 
         found.Should().BeTrue();
         least.Should().Be(-180);

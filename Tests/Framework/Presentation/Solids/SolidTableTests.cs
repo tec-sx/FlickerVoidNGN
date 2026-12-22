@@ -101,17 +101,14 @@ public sealed class SolidTableTests : IDisposable
         Solid high = Solid.Cylinder(0.5f, 2, 500);
         _builder.WithScene(Couch).Build();
         Entity pillar = _builder.Find(1);
-        long least = long.MaxValue;
-        for (int round = 0; round < 5; round++)
+
+        long allocated = Allocations.Least(() =>
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
             _builder.Solids.Set(pillar, low);
             _builder.Solids.Set(pillar, high);
-            long made = GC.GetAllocatedBytesForCurrentThread() - before;
-            least = Math.Min(least, made);
-        }
+        });
 
-        least.Should().BeLessThan(4096, "a dragged corner sets a solid every frame, and its 1,996 triangles are 24 KB of indices alone");
+        allocated.Should().BeLessThan(4096, "a dragged corner sets a solid every frame, and its 1,996 triangles are 24 KB of indices alone");
         _builder.Solids.Get(pillar).Should().BeSameAs(high);
     }
 

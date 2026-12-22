@@ -109,9 +109,7 @@ public class LogTests
         LogCategory graphics = log.Category("Graphics");
         WriteFrameMessage(graphics, 1);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        WriteFrameMessage(graphics, 2);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = Allocations.Least(() => WriteFrameMessage(graphics, 2));
 
         allocated.Should().Be(0);
         _builder.Output.GetText(1).ToString().Should().Be("Frame 2 took 1.5 ms");

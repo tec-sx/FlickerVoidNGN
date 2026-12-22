@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using Straylight.Tests;
 
 namespace Straylight.Engine.Managers.Input.Tests;
 

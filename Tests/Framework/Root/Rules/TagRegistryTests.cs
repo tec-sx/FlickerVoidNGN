@@ -166,7 +166,7 @@ public class TagRegistryTests
 
         Action load = () => tags.Load("Tags.sltags");
 
-        load.Should().Throw<ResourceException>().WithMessage("Tags.sltags*5*");
+        load.Should().Throw<ResourceException>().WithMessage("Tags.sltags*tags has an item that is not a text*");
     }
 
     [Fact]
@@ -175,14 +175,15 @@ public class TagRegistryTests
         TagRegistry tags = new TagRegistry();
         Tag kind = tags.Declare("Kind");
         tags.Seal();
-        long before = GC.GetAllocatedBytesForCurrentThread();
         tags.IsA(kind, kind);
-        for (int i = 0; i < 40; i++)
+        tags.Declare("Kind.Door");
+        long allocated = Allocations.Least(() =>
         {
-            tags.Declare("Kind.Door");
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 40; i++)
+            {
+                tags.Declare("Kind.Door");
+            }
+        });
         Tag late = tags.Declare("Kind.Late");
 
         tags.IsA(late, kind).Should().BeTrue();

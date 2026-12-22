@@ -8,7 +8,4 @@
     <!-- The sweep helper of every level's tests (GI63). -->
     <Compile Include="../../Root/Sweeps/Sweep.cs;../../Root/Sweeps/SweepCase.cs;../../Root/Sweeps/SweepResult.cs" LinkBase="Sweeps" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../../../Allocations.cs" Link="Allocations.cs" />
-  </ItemGroup>
 </Project>

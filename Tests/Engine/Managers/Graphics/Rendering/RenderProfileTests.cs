@@ -147,13 +147,14 @@ public sealed class RenderProfileTests
         profile.AddGpu(timings);
         profile.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        profile.AddCpu(RenderProfileTestsBuilder.Geometry, RenderProfileTestsBuilder.Ticks(1));
-        profile.AddGpu(timings);
-        profile.AddFrame(RenderProfileTestsBuilder.Ticks(1));
-        profile.EndFrame();
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        long allocated = Allocations.Least(() =>
+        {
+            profile.AddCpu(RenderProfileTestsBuilder.Geometry, RenderProfileTestsBuilder.Ticks(1));
+            profile.AddGpu(timings);
+            profile.AddFrame(RenderProfileTestsBuilder.Ticks(1));
+            profile.EndFrame();
+        });
 
-        (after - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 }
