@@ -70,11 +70,7 @@ public sealed class VolumeShapeKind : ComponentKind
         }
 
         writer.WriteString("shape", name);
-        writer.WriteStartArray("size");
-        writer.WriteNumberValue(shape.Size.X);
-        writer.WriteNumberValue(shape.Size.Y);
-        writer.WriteNumberValue(shape.Size.Z);
-        writer.WriteEndArray();
+        FieldWriter.Vector(writer, "size"u8, shape.Size);
         writer.WriteEndObject();
     }
 

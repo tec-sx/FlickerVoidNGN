@@ -1,12 +1,13 @@
+using System;
 using System.Numerics;
 using System.Text.Json;
 
-namespace Straylight.Framework.Gameplay.Animation;
+namespace Straylight.Framework.Reading;
 
-/// <summary>Writing the vectors and rotations of the animation kinds' scene entries.</summary>
-internal static class AnimationScenes
+/// <summary>Writes the vectors and rotations that <see cref="FieldReader"/> reads, as arrays of their parts.</summary>
+public static class FieldWriter
 {
-    public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 value)
+    public static void Vector(Utf8JsonWriter writer, ReadOnlySpan<byte> name, Vector3 value)
     {
         writer.WriteStartArray(name);
         writer.WriteNumberValue(value.X);
@@ -15,7 +16,7 @@ internal static class AnimationScenes
         writer.WriteEndArray();
     }
 
-    public static void WriteRotation(Utf8JsonWriter writer, string name, Quaternion value)
+    public static void Rotation(Utf8JsonWriter writer, ReadOnlySpan<byte> name, Quaternion value)
     {
         writer.WriteStartArray(name);
         writer.WriteNumberValue(value.X);

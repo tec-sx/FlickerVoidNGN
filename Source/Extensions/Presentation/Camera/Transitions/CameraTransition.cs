@@ -125,7 +125,7 @@ public struct CameraTransition
         if (Type == CameraTransitionType.Fade)
         {
             writer.WriteNumber("inSeconds", InSeconds);
-            CameraReading.WriteVector(writer, "color", Color);
+            FieldWriter.Vector(writer, "color"u8, Color);
         }
         else
         {

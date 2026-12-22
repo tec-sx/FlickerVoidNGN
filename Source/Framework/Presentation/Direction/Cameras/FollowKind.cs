@@ -65,7 +65,7 @@ internal sealed class FollowKind : ComponentKind
         DirectionReading.WriteEntity(writer, "target", description.Target, _names);
         if (description.Offset != default)
         {
-            DirectionReading.WriteVector(writer, "offset", description.Offset);
+            FieldWriter.Vector(writer, "offset"u8, description.Offset);
         }
 
         if (description.InTargetSpace)
@@ -94,7 +94,7 @@ internal sealed class FollowKind : ComponentKind
 
         if (description.LookOffset != default)
         {
-            DirectionReading.WriteVector(writer, "lookOffset", description.LookOffset);
+            FieldWriter.Vector(writer, "lookOffset"u8, description.LookOffset);
         }
 
         if (description.TurnSettle != 0)

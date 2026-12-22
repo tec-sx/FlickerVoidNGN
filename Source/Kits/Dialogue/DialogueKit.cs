@@ -2,6 +2,7 @@ using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Dialogue;
@@ -108,12 +109,8 @@ public sealed class DialogueKit : GameModule
     private Condition ReadInConversation(JsonElement data)
     {
         InConversationCondition condition = new InConversationCondition(_conversations!);
-        JsonElement value;
-        if (data.TryGetProperty("withTarget"u8, out value) && value.ValueKind == JsonValueKind.True)
-        {
-            condition.WithTarget = true;
-        }
-
+        FieldReader fields = FieldReader.ForRule(data);
+        condition.WithTarget = fields.Switch("withTarget"u8, false);
         return condition;
     }
 }

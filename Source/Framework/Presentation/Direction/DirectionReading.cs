@@ -80,15 +80,6 @@ internal static class DirectionReading
         }
     }
 
-    public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 vector)
-    {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(vector.X);
-        writer.WriteNumberValue(vector.Y);
-        writer.WriteNumberValue(vector.Z);
-        writer.WriteEndArray();
-    }
-
     /// <summary>The id an entity is written with; none for none.</summary>
     public static void WriteEntity(Utf8JsonWriter writer, string name, Entity entity, EntityNames names)
     {

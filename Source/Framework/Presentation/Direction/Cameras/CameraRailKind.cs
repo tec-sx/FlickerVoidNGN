@@ -131,7 +131,7 @@ internal sealed class CameraRailKind : ComponentKind
 
         if (description.LookOffset != defaults.LookOffset)
         {
-            DirectionReading.WriteVector(writer, "lookOffset", description.LookOffset);
+            FieldWriter.Vector(writer, "lookOffset"u8, description.LookOffset);
         }
 
         if (description.Settle != 0)

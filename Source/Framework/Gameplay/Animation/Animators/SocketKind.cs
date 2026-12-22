@@ -69,8 +69,8 @@ internal sealed class SocketKind : ComponentKind
             writer.WriteString("carrier", id.ToString());
         }
 
-        AnimationScenes.WriteVector(writer, "offset", _sockets.GetOffset(entity));
-        AnimationScenes.WriteRotation(writer, "rotation", _sockets.GetTurn(entity));
+        FieldWriter.Vector(writer, "offset"u8, _sockets.GetOffset(entity));
+        FieldWriter.Rotation(writer, "rotation"u8, _sockets.GetTurn(entity));
         writer.WriteEndObject();
     }
 

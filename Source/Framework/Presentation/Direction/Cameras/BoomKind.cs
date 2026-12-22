@@ -82,12 +82,7 @@ internal sealed class BoomKind : ComponentKind
         Quaternion turn = description.CameraRotation;
         if (turn != defaults.CameraRotation)
         {
-            writer.WriteStartArray("cameraRotation");
-            writer.WriteNumberValue(turn.X);
-            writer.WriteNumberValue(turn.Y);
-            writer.WriteNumberValue(turn.Z);
-            writer.WriteNumberValue(turn.W);
-            writer.WriteEndArray();
+            FieldWriter.Rotation(writer, "cameraRotation"u8, turn);
         }
 
         WriteNumber(writer, "yaw", description.Yaw, defaults.Yaw);

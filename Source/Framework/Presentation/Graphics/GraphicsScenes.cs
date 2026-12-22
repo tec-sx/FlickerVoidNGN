@@ -141,13 +141,4 @@ internal sealed class GraphicsScenes
             writer.WriteNumber("layer", layer);
         }
     }
-
-    public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 value)
-    {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(value.X);
-        writer.WriteNumberValue(value.Y);
-        writer.WriteNumberValue(value.Z);
-        writer.WriteEndArray();
-    }
 }

@@ -105,7 +105,7 @@ internal sealed class PhysicsScenes
         writer.WriteStartObject("shape");
         if (kind == ShapeKindType.Box)
         {
-            WriteVector(writer, "box", size);
+            FieldWriter.Vector(writer, "box"u8, size);
         }
         else if (kind == ShapeKindType.Sphere)
         {
@@ -120,15 +120,6 @@ internal sealed class PhysicsScenes
         }
 
         writer.WriteEndObject();
-    }
-
-    public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 value)
-    {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(value.X);
-        writer.WriteNumberValue(value.Y);
-        writer.WriteNumberValue(value.Z);
-        writer.WriteEndArray();
     }
 
     private ShapeHandle Make(Vector4 key)

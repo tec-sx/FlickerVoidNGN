@@ -62,19 +62,19 @@ internal sealed class ReachKind : ComponentKind
         ReachPoint point;
         _reaches.TryGet(entity, out point);
         writer.WriteStartObject();
-        AnimationScenes.WriteVector(writer, "point", point.Point);
+        FieldWriter.Vector(writer, "point"u8, point.Point);
         writer.WriteNumber("span", point.Span);
-        AnimationScenes.WriteVector(writer, "face", point.Face);
+        FieldWriter.Vector(writer, "face"u8, point.Face);
         writer.WriteBoolean("twoSided", point.TwoSided);
         if (point.HasStand)
         {
-            AnimationScenes.WriteVector(writer, "stand", point.Stand);
+            FieldWriter.Vector(writer, "stand"u8, point.Stand);
         }
 
         if (point.HasSweep)
         {
             writer.WriteStartObject("sweep");
-            AnimationScenes.WriteVector(writer, "pivot", point.Pivot);
+            FieldWriter.Vector(writer, "pivot"u8, point.Pivot);
             writer.WriteNumber("radius", point.Radius);
             writer.WriteBoolean("front", point.SweepsFront);
             writer.WriteEndObject();
@@ -85,8 +85,8 @@ internal sealed class ReachKind : ComponentKind
         for (int i = 0; i < places.Length; i++)
         {
             writer.WriteStartObject(places[i].Name);
-            AnimationScenes.WriteVector(writer, "position", places[i].Position);
-            AnimationScenes.WriteRotation(writer, "rotation", places[i].Rotation);
+            FieldWriter.Vector(writer, "position"u8, places[i].Position);
+            FieldWriter.Rotation(writer, "rotation"u8, places[i].Rotation);
             writer.WriteEndObject();
         }
 

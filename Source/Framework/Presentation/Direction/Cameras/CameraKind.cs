@@ -163,12 +163,12 @@ internal sealed class CameraKind : ComponentKind
             writer.WriteStartObject("limits");
             if (description.LimitMin != defaults.LimitMin)
             {
-                DirectionReading.WriteVector(writer, "min", description.LimitMin);
+                FieldWriter.Vector(writer, "min"u8, description.LimitMin);
             }
 
             if (description.LimitMax != defaults.LimitMax)
             {
-                DirectionReading.WriteVector(writer, "max", description.LimitMax);
+                FieldWriter.Vector(writer, "max"u8, description.LimitMax);
             }
 
             writer.WriteEndObject();

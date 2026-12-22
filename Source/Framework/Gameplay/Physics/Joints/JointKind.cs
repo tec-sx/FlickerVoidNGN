@@ -172,10 +172,10 @@ internal sealed class JointKind : ComponentKind
 
         if (hinge)
         {
-            PhysicsScenes.WriteVector(writer, "point", point);
+            FieldWriter.Vector(writer, "point"u8, point);
         }
 
-        PhysicsScenes.WriteVector(writer, "axis", axis);
+        FieldWriter.Vector(writer, "axis"u8, axis);
         writer.WriteNumber("min", min * unit);
         writer.WriteNumber("max", max * unit);
         writer.WriteNumber("maxForce", limit);

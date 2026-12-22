@@ -85,11 +85,7 @@ internal sealed class SolidKind : ComponentKind
         }
         else if (description.Box != Vector3.Zero)
         {
-            writer.WriteStartArray("box");
-            writer.WriteNumberValue(description.Box.X);
-            writer.WriteNumberValue(description.Box.Y);
-            writer.WriteNumberValue(description.Box.Z);
-            writer.WriteEndArray();
+            FieldWriter.Vector(writer, "box"u8, description.Box);
         }
         else
         {

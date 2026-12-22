@@ -100,7 +100,7 @@ internal sealed class LightKind : ComponentKind
         if (_spot)
         {
             SpotLight light = lights.GetSpot(entity);
-            GraphicsScenes.WriteVector(writer, "color", light.Color);
+            FieldWriter.Vector(writer, "color"u8, light.Color);
             writer.WriteNumber("intensity", light.Intensity);
             writer.WriteNumber("range", light.Range);
             writer.WriteNumber("innerAngle", light.InnerConeAngle);
@@ -116,7 +116,7 @@ internal sealed class LightKind : ComponentKind
         else
         {
             PointLight light = lights.GetPoint(entity);
-            GraphicsScenes.WriteVector(writer, "color", light.Color);
+            FieldWriter.Vector(writer, "color"u8, light.Color);
             writer.WriteNumber("intensity", light.Intensity);
             writer.WriteNumber("range", light.Range);
             writer.WriteNumber("sourceRadius", light.SourceRadius);

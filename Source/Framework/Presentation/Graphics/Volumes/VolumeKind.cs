@@ -122,7 +122,7 @@ internal sealed class VolumeKind : ComponentKind
         {
             FogVolume fog = _graphics.Fog.Get(entity);
             writer.WriteNumber("density", fog.Density);
-            GraphicsScenes.WriteVector(writer, "color", fog.Color);
+            FieldWriter.Vector(writer, "color"u8, fog.Color);
             writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
             writer.WriteNumber("heightFalloff", fog.HeightFalloff);
             writer.WriteNumber("noise", fog.Noise);

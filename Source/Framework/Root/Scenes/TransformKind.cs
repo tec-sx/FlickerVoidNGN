@@ -64,22 +64,9 @@ public sealed class TransformKind : ComponentKind
     {
         Transform local = _transforms.GetLocal(entity);
         writer.WriteStartObject();
-        writer.WriteStartArray("position");
-        writer.WriteNumberValue(local.Position.X);
-        writer.WriteNumberValue(local.Position.Y);
-        writer.WriteNumberValue(local.Position.Z);
-        writer.WriteEndArray();
-        writer.WriteStartArray("rotation");
-        writer.WriteNumberValue(local.Rotation.X);
-        writer.WriteNumberValue(local.Rotation.Y);
-        writer.WriteNumberValue(local.Rotation.Z);
-        writer.WriteNumberValue(local.Rotation.W);
-        writer.WriteEndArray();
-        writer.WriteStartArray("scale");
-        writer.WriteNumberValue(local.Scale.X);
-        writer.WriteNumberValue(local.Scale.Y);
-        writer.WriteNumberValue(local.Scale.Z);
-        writer.WriteEndArray();
+        FieldWriter.Vector(writer, "position"u8, local.Position);
+        FieldWriter.Rotation(writer, "rotation"u8, local.Rotation);
+        FieldWriter.Vector(writer, "scale"u8, local.Scale);
         writer.WriteEndObject();
     }
 
