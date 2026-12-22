@@ -26,6 +26,16 @@ public abstract class BackgroundJob
         }
     }
 
+    /// <summary>Whether it was started and is not done yet, so may not be started again.</summary>
+    public bool IsBusy
+    {
+        get
+        {
+            int state = Volatile.Read(ref _state);
+            return state == Queued || state == Running;
+        }
+    }
+
     /// <summary>What <see cref="Execute"/> threw, once done; null when it went well.</summary>
     public Exception? Failure
     {
@@ -61,8 +71,7 @@ public abstract class BackgroundJob
 
     internal void Queue()
     {
-        int state = Volatile.Read(ref _state);
-        if (state == Queued || state == Running)
+        if (IsBusy)
         {
             throw new InvalidOperationException("The job was started and is not done.");
         }

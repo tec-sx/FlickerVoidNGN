@@ -5,6 +5,7 @@ using System.IO;
 using System.Numerics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
@@ -30,9 +31,11 @@ public sealed class SceneManager
     private readonly TagTable _entityTags;
     private readonly RuleChanges _ruleChanges;
     private readonly ResourceManager _resources;
+    private readonly ThreadManager _threads;
     private readonly LogCategory _log;
     private readonly SceneBuild _build;
     private readonly SceneContext _context;
+    private readonly SceneReadJob _reading;
     private readonly List<Entity> _travellers = new List<Entity>();
     private Scene[] _loaded = new Scene[4];
     private int _loadedCount;
@@ -57,6 +60,7 @@ public sealed class SceneManager
         TagTable entityTags,
         RuleChanges ruleChanges,
         ResourceManager resources,
+        ThreadManager threads,
         LogCategory log)
     {
         _entities = entities;
@@ -66,9 +70,11 @@ public sealed class SceneManager
         _entityTags = entityTags;
         _ruleChanges = ruleChanges;
         _resources = resources;
+        _threads = threads;
         _log = log;
         _build = new SceneBuild(this);
         _context = new SceneContext(resources, tags, names, log);
+        _reading = new SceneReadJob(resources);
         SceneFileLoader sceneLoader = new SceneFileLoader();
         EntityTemplateLoader templateLoader = new EntityTemplateLoader();
         resources.Register(ResourceType.Binary<SceneFile>("scene", sceneLoader, new string[] { ".slscene" }));
@@ -124,7 +130,7 @@ public sealed class SceneManager
         }
     }
 
-    /// <summary>Whether a travel waits for the frame's end.</summary>
+    /// <summary>Whether a travel was asked for and has not come yet: its scene is being read, or the frame has not ended.</summary>
     public bool IsTravelling
     {
         get
@@ -197,7 +203,8 @@ public sealed class SceneManager
     }
 
     /// <summary>
-    /// At the frame's end every loaded scene goes and the scene of the path comes; travellers and everything under them are carried
+    /// Reads the scene of the path in the background, while the game goes on; at the end of the frame it is read in, every loaded scene
+    /// goes and it comes. A travel asked for before that takes this one's place. Travellers and everything under them are carried
     /// over and stand where the first entity of the new scene carrying <paramref name="arrival"/> stands. One the new scene's file holds
     /// itself takes that entry's place, and stands there when no arrival is given; any other stays where it was. A scene that can't
     /// be loaded leaves the game where it is.
@@ -206,6 +213,7 @@ public sealed class SceneManager
     {
         _travelPath = path;
         _travelArrival = arrival;
+        ReadAhead(path);
     }
 
     /// <summary>A traveller is carried over by a travel, with everything under it.</summary>
@@ -321,15 +329,33 @@ public sealed class SceneManager
     {
         _eventCount = 0;
         Publish();
-        if (_travelPath is not null)
+        if (_travelPath is null || !ReadAhead(_travelPath))
         {
-            string path = _travelPath;
-            Tag arrival = _travelArrival;
-            _travelPath = null;
-            _travelArrival = Tag.None;
-            DoTravel(path, arrival);
-            Publish();
+            return;
         }
+
+        Tag arrival = _travelArrival;
+        _travelPath = null;
+        _travelArrival = Tag.None;
+        DoTravel(arrival);
+        Publish();
+    }
+
+    /// <summary>Whether the scene to travel to is read; if it is not being read yet, that begins once the one before is done.</summary>
+    private bool ReadAhead(string path)
+    {
+        if (!string.Equals(_reading.Path, path, StringComparison.Ordinal))
+        {
+            if (_reading.IsBusy)
+            {
+                return false;
+            }
+
+            _reading.Path = path;
+            _threads.Start(_reading);
+        }
+
+        return _reading.IsDone;
     }
 
     /// <summary>At the frame's end, before the tables remove their rows: the scenes forget the destroyed and remember the authored ones among them.</summary>
@@ -752,6 +778,7 @@ public sealed class SceneManager
         ActivateScene(scene);
 
         AddEvent(SceneEventType.Loaded, scene, Tag.None);
+        LetGo(file!);
     }
 
     private static SpawnRecord ReadSpawned(ref SaveReader reader)
@@ -891,7 +918,9 @@ public sealed class SceneManager
         }
 
         problem = string.Empty;
-        return MakeScene(names, apart);
+        Scene scene = MakeScene(names, apart);
+        LetGo(file);
+        return scene;
     }
 
     // The scene of the build, finished and free of clashes.
@@ -1181,11 +1210,14 @@ public sealed class SceneManager
         return true;
     }
 
-    private void DoTravel(string path, Tag arrival)
+    // To the scene the job read.
+    private void DoTravel(Tag arrival)
     {
-        SceneFile? file;
-        string? problem;
-        if (!_resources.TryLoad(path, out file, out problem))
+        string path = _reading.Path;
+        SceneFile? file = _reading.File;
+        string? problem = _reading.Problem;
+        _reading.Clear();
+        if (file is null)
         {
             _log.Write(LogLevel.Error, "No travel: " + problem);
             return;
@@ -1212,7 +1244,7 @@ public sealed class SceneManager
         }
 
         _build.Begin(path);
-        _build.AddFile(file!, SceneOriginType.Authored);
+        _build.AddFile(file, SceneOriginType.Authored);
         _build.LeaveOut(carriedIds);
         if (!_build.Finish(_names, carried, out problem) || !IdsAreFree(_names, true, out problem))
         {
@@ -1258,6 +1290,14 @@ public sealed class SceneManager
         }
 
         AddEvent(SceneEventType.Travelled, scene, arrival);
+        LetGo(file);
+    }
+
+    // A scene's file is read again when it is asked for again, so its text and rows are not kept beside the entities made of them.
+    private void LetGo(SceneFile file)
+    {
+        _build.Begin(string.Empty);
+        _resources.Forget(file.Path, file);
     }
 
     // The entity let go of its parent, standing where it stood.

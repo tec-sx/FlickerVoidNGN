@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Straylight.Engine.Managers.Threads;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -22,7 +23,8 @@ public sealed class RailTableTestsBuilder : IDisposable
         Kinds.Register(new TransformKind(Transforms));
         Kinds.Register(new TagKind(EntityTags, Tags));
         Kinds.Register(new RailKind(Rails));
-        Scenes = new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, new RuleChanges(), Resources.Resources, Resources.Log.Category("Scenes"));
+        ThreadManager threads = new ThreadManager(0, Resources.Log.Category("Threads"));
+        Scenes = new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, new RuleChanges(), Resources.Resources, threads, Resources.Log.Category("Scenes"));
     }
 
     public TestResources Resources { get; }

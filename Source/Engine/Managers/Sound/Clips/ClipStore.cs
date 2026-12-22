@@ -29,7 +29,6 @@ internal sealed class ClipStore
     private readonly Lock _lock = new Lock();
     private readonly ClipFillJob _fill;
     private int _nextToFill;
-    private bool _fillStarted;
 
     public ClipStore(MemoryManager memory, ResourceManager resources, ThreadManager threads, LogCategory log)
     {
@@ -118,9 +117,8 @@ internal sealed class ClipStore
     {
         lock (_lock)
         {
-            if (_unfilled.Count > 0 && (!_fillStarted || _fill.IsDone))
+            if (_unfilled.Count > 0 && !_fill.IsBusy)
             {
-                _fillStarted = true;
                 _threads.Start(_fill);
             }
         }
@@ -286,7 +284,7 @@ internal sealed class ClipStore
             _unfilled.Clear();
         }
 
-        if (_fillStarted)
+        if (_fill.IsBusy)
         {
             _fill.Wait();
         }

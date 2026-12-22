@@ -155,7 +155,7 @@ public sealed class Game : IDisposable
             Components.Register(new VolumeShapeKind(Volumes));
             Rails = new RailTable(Transforms);
             Components.Register(new RailKind(Rails));
-            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, RuleChanges, resources, Engine.Log.Category("Scenes"));
+            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, RuleChanges, resources, Engine.Threads, Engine.Log.Category("Scenes"));
             Flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Volumes, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));

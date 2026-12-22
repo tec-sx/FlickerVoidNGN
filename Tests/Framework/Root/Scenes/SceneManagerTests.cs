@@ -442,6 +442,65 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void ReadsTheSceneTravelledToWhileTheOneBeforeGoesOn()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door)
+            .WithWorkers(1);
+        SceneManager scenes = builder.Build();
+        Scene street = scenes.Load("Scenes/Street.slscene");
+        builder.EndFrame(scenes);
+        using GateJob gate = new GateJob();
+        builder.Threads!.Start(gate);
+
+        scenes.Travel("Scenes/Cellar.slscene", Tag.None);
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+        builder.EndFrame(scenes);
+        bool travelling = scenes.IsTravelling;
+        bool stillThere = street.IsLoaded;
+        gate.Open();
+        bool travelled = SpinWait.SpinUntil(
+            () =>
+            {
+                builder.EndFrame(scenes);
+                return !scenes.IsTravelling;
+            },
+            TimeSpan.FromSeconds(20));
+
+        travelling.Should().BeTrue();
+        stillThere.Should().BeTrue();
+        travelled.Should().BeTrue();
+        street.IsLoaded.Should().BeFalse();
+        scenes.Main!.Path.Should().Be("Scenes/Inn.slscene", "the travel asked for last counts");
+        builder.Resources.Lines.Should().NotContain(line => line.Contains("Cellar.slscene", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void KeepsNoSceneFileOnceItsEntitiesAreMade()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door);
+        SceneManager scenes = builder.Build();
+
+        scenes.Load("Scenes/Street.slscene");
+        builder.EndFrame(scenes);
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+
+        bool street = builder.Resources.Resources.Unload("Scenes/Street.slscene");
+        bool inn = builder.Resources.Resources.Unload("Scenes/Inn.slscene");
+        bool door = builder.Resources.Resources.Unload("Door.slentity");
+        street.Should().BeFalse();
+        inn.Should().BeFalse();
+        door.Should().BeTrue("a template is spawned again and again");
+    }
+
+    [Fact]
     public void SavingASceneWritesWhatLoadsTheSameAgain()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
