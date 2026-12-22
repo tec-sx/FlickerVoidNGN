@@ -56,6 +56,20 @@ internal static unsafe partial class NoesisVulkan
         LinuxSetRenderPass(handle, renderPass, sampleCount);
     }
 
+    /// <summary>Makes the pipelines of every look a view can have in the render pass, so none is made in the frame that first shows it.</summary>
+    public static void WarmUpRenderPass(Noesis.RenderDevice device, nint renderPass, uint sampleCount)
+    {
+        Noesis.RenderDeviceVK? vulkan = device as Noesis.RenderDeviceVK;
+        if (vulkan is not null)
+        {
+            vulkan.WarmUpRenderPass(renderPass, sampleCount);
+            return;
+        }
+
+        nint handle = Noesis.BaseComponent.getCPtr(device).Handle;
+        LinuxWarmUpRenderPass(handle, renderPass, sampleCount);
+    }
+
     [LibraryImport(Library, EntryPoint = "_Z28Noesis_RenderDeviceVK_CreatebPKN9NoesisApp9VKFactory12InstanceInfoE")]
     private static partial nint LinuxCreate([MarshalAs(UnmanagedType.U1)] bool srgb, Noesis.RenderDeviceVK.InstanceInfo* info);
 
@@ -64,4 +78,7 @@ internal static unsafe partial class NoesisVulkan
 
     [LibraryImport(Library, EntryPoint = "_Z35Noesis_RenderDeviceVK_SetRenderPassPvP14VkRenderPass_Tj")]
     private static partial void LinuxSetRenderPass(nint device, nint renderPass, uint sampleCount);
+
+    [LibraryImport(Library, EntryPoint = "_Z38Noesis_RenderDeviceVK_WarmUpRenderPassPvP14VkRenderPass_Tj")]
+    private static partial void LinuxWarmUpRenderPass(nint device, nint renderPass, uint sampleCount);
 }

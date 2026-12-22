@@ -113,9 +113,10 @@ public sealed class MenuStack
             return;
         }
 
+        // Off the stack first: a page that closes its menu as it hides closes nothing more.
+        _open.RemoveAt(index);
         menu.Shut();
         _layers.Remove(menu.View);
-        _open.RemoveAt(index);
         if (!menu.InputContext.IsNone)
         {
             _actions.PopContext(menu.InputContext);

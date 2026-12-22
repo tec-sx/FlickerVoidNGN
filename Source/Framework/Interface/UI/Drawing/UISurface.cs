@@ -37,6 +37,9 @@ internal sealed class UISurface : IDisposable
         _pass = new ExternalPass(device, Format, device.StencilFormat);
         _renderer = view.Renderer;
         _renderer.Init(_renderDevice);
+
+        // Only the views' own pass: what is drawn apart first (an element's opacity, a mask) has pipelines made as one first shows.
+        NoesisVulkan.WarmUpRenderPass(_renderDevice, _pass.RenderPass, 1);
     }
 
     /// <summary>The last drawing, or null before the first.</summary>

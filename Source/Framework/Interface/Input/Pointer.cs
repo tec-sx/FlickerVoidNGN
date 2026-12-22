@@ -6,14 +6,13 @@ using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Direction.Cameras;
 
 namespace Straylight.Framework.Interface.Input;
 
 /// <summary>
-/// The mouse's pointer and what is under it: a ray from the camera shown through the pointer's pixel (straight on for an orthographic
-/// camera, spreading by its field for a perspective one), worked out from the pose the camera was last shown with, so it goes through
-/// what the player saw when they clicked. What it hovers is cast once a frame, and only when asked.
+/// The mouse's pointer and what is under it: a ray through the pointer's pixel of the picture last shown, blends between cameras
+/// included (straight on for an orthographic lens, spreading by its field for a perspective one), so it goes through what the player
+/// saw when they clicked. What it hovers is cast once a frame, and only when asked.
 /// </summary>
 public sealed class Pointer
 {
@@ -148,39 +147,43 @@ public sealed class Pointer
         }
     }
 
-    /// <summary>The ray through the pointer from the camera shown; false with no camera shown.</summary>
+    /// <summary>The ray through the pointer into the picture shown; false with no camera shown.</summary>
     public bool TryGetRay(out Ray ray)
     {
         return TryGetRay(_input.MousePosition, out ray);
     }
 
-    /// <summary>The ray through a pixel from the camera shown, from its near plane; false with no camera shown.</summary>
+    /// <summary>The ray through a pixel of the picture shown, from its near plane; false with no camera shown.</summary>
     public bool TryGetRay(Vector2 pixel, out Ray ray)
     {
         ray = default;
-        CameraPose camera;
-        if (!TryGetCamera(out camera))
+        CameraSetup camera;
+        if (!TryGetPicture(out camera))
         {
             return false;
         }
 
+        // The view's columns are the camera's ways: across, up and back.
+        Vector3 right = new Vector3(camera.View.M11, camera.View.M21, camera.View.M31);
+        Vector3 up = new Vector3(camera.View.M12, camera.View.M22, camera.View.M32);
+        Vector3 forward = new Vector3(-camera.View.M13, -camera.View.M23, -camera.View.M33);
         float across = ((2 * pixel.X) / _width) - 1;
         float upward = 1 - ((2 * pixel.Y) / _height);
         float aspect = (float)_width / _height;
         if (camera.Projection.Kind == ProjectionKind.Orthographic)
         {
             float half = camera.Projection.OrthographicHeight * 0.5f;
-            Vector3 side = camera.Right * (across * half * aspect);
-            Vector3 lift = camera.Up * (upward * half);
-            Vector3 near = camera.Forward * camera.Projection.NearPlane;
-            ray = new Ray(camera.Position + side + lift + near, camera.Forward);
+            Vector3 side = right * (across * half * aspect);
+            Vector3 lift = up * (upward * half);
+            Vector3 near = forward * camera.Projection.NearPlane;
+            ray = new Ray(camera.Position + side + lift + near, forward);
             return true;
         }
 
         float spread = MathF.Tan(camera.Projection.FieldOfView * (MathF.PI / 360));
-        Vector3 sideways = camera.Right * (across * spread * aspect);
-        Vector3 raised = camera.Up * (upward * spread);
-        Vector3 direction = Vector3.Normalize(camera.Forward + sideways + raised);
+        Vector3 sideways = right * (across * spread * aspect);
+        Vector3 raised = up * (upward * spread);
+        Vector3 direction = Vector3.Normalize(forward + sideways + raised);
         ray = new Ray(camera.Position, direction);
         return true;
     }
@@ -209,14 +212,14 @@ public sealed class Pointer
     {
         pixel = default;
         behind = false;
-        CameraPose camera;
-        if (!TryGetCamera(out camera))
+        CameraSetup camera;
+        if (!TryGetPicture(out camera))
         {
             return false;
         }
 
-        Vector3 offset = point - camera.Position;
-        float ahead = Vector3.Dot(offset, camera.Forward);
+        Vector3 seen = Vector3.Transform(point, camera.View);
+        float ahead = -seen.Z;
         behind = ahead < camera.Projection.NearPlane;
         float aspect = (float)_width / _height;
         float halfHeight = camera.Projection.OrthographicHeight * 0.5f;
@@ -226,8 +229,8 @@ public sealed class Pointer
             halfHeight = depth * MathF.Tan(camera.Projection.FieldOfView * (MathF.PI / 360));
         }
 
-        float across = Vector3.Dot(offset, camera.Right) / (halfHeight * aspect);
-        float upward = Vector3.Dot(offset, camera.Up) / halfHeight;
+        float across = seen.X / (halfHeight * aspect);
+        float upward = seen.Y / halfHeight;
         pixel = new Vector2((across + 1) * 0.5f * _width, (1 - upward) * 0.5f * _height);
         return true;
     }
@@ -242,10 +245,8 @@ public sealed class Pointer
             return false;
         }
 
-        Entity camera = _direction!.Shown;
-        CameraProjection projection = _direction.Cameras.GetShownProjection(camera);
         _casts++;
-        return _physics.Raycast(in ray, projection.FarPlane, layers, out hit);
+        return _physics.Raycast(in ray, _direction!.Picture.Projection.FarPlane, layers, out hit);
     }
 
     internal void Advance()
@@ -287,37 +288,15 @@ public sealed class Pointer
         }
     }
 
-    private bool TryGetCamera(out CameraPose pose)
+    private bool TryGetPicture(out CameraSetup picture)
     {
-        pose = default;
-        if (_direction is null)
+        picture = default;
+        if (_direction is null || !_direction.HasPicture)
         {
             return false;
         }
 
-        Entity camera = _direction.Shown;
-        CameraTable cameras = _direction.Cameras;
-        if (camera.IsNone || !cameras.Has(camera))
-        {
-            return false;
-        }
-
-        Quaternion rotation = cameras.GetShownRotation(camera);
-        pose.Position = cameras.GetShownPosition(camera);
-        pose.Projection = cameras.GetShownProjection(camera);
-        pose.Forward = Vector3.Transform(-Vector3.UnitZ, rotation);
-        pose.Right = Vector3.Transform(Vector3.UnitX, rotation);
-        pose.Up = Vector3.Transform(Vector3.UnitY, rotation);
+        picture = _direction.Picture;
         return true;
-    }
-
-    /// <summary>The camera shown as last shown: where it stands, its three ways, and how it sees.</summary>
-    private struct CameraPose
-    {
-        public Vector3 Position;
-        public Vector3 Forward;
-        public Vector3 Right;
-        public Vector3 Up;
-        public CameraProjection Projection;
     }
 }

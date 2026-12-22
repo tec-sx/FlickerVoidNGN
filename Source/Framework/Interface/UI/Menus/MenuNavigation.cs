@@ -11,6 +11,7 @@ namespace Straylight.Framework.Interface.UI.Menus;
 internal sealed class MenuNavigation
 {
     private const float DeadZone = 0.5f;
+    private const float LeastInterval = 0.02f;
 
     private Noesis.Key _held = Noesis.Key.None;
     private float _repeatIn;
@@ -130,7 +131,13 @@ internal sealed class MenuNavigation
         if (_repeatIn <= 0)
         {
             view.KeyDown(direction);
-            _repeatIn += keys.RepeatInterval;
+            float interval = MathF.Max(keys.RepeatInterval, LeastInterval);
+            _repeatIn += interval;
+            if (_repeatIn <= 0)
+            {
+                // A long frame leaves no debt of moves.
+                _repeatIn = interval;
+            }
         }
     }
 }

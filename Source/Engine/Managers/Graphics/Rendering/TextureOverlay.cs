@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
@@ -39,6 +40,12 @@ public sealed class TextureOverlay : IDisposable
     /// <summary>Draws the texture over the target with its top left corner at a pixel of the target, which may lie off it.</summary>
     public void Draw(CommandList commands, GpuTexture target, GpuTexture texture, int x, int y)
     {
+        Draw(commands, target, texture, x, y, texture.Description.Width, texture.Description.Height);
+    }
+
+    /// <summary>Draws the texture stretched over a width and a height in pixels of the target, each taking its nearest pixel.</summary>
+    public void Draw(CommandList commands, GpuTexture target, GpuTexture texture, int x, int y, int width, int height)
+    {
         if (target.Description.Format != _targetFormat)
         {
             throw new ArgumentException("The overlay was made for " + _targetFormat + " targets.", nameof(target));
@@ -48,8 +55,8 @@ public sealed class TextureOverlay : IDisposable
         int targetHeight = target.Description.Height;
         int left = Math.Max(x, 0);
         int top = Math.Max(y, 0);
-        int right = Math.Min(x + texture.Description.Width, targetWidth);
-        int bottom = Math.Min(y + texture.Description.Height, targetHeight);
+        int right = Math.Min(x + width, targetWidth);
+        int bottom = Math.Min(y + height, targetHeight);
         if (right <= left || bottom <= top)
         {
             return;
@@ -73,7 +80,8 @@ public sealed class TextureOverlay : IDisposable
             srgbTexture = 1;
         }
 
-        OverlayConstants constants = new OverlayConstants(texture.BindlessIndex, _linearOutput, x, y, srgbTexture);
+        Vector2 scale = new Vector2((float)texture.Description.Width / width, (float)texture.Description.Height / height);
+        OverlayConstants constants = new OverlayConstants(texture.BindlessIndex, _linearOutput, x, y, scale, srgbTexture);
         commands.PushConstants(constants);
         commands.Draw(3);
         commands.EndRendering();

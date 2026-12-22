@@ -174,7 +174,14 @@ public sealed class Question : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, AnsweredChanged);
         if (answer is not null)
         {
-            answer();
+            try
+            {
+                answer();
+            }
+            catch (Exception exception)
+            {
+                NoesisHost.Report("The answer to a menu's question threw", exception);
+            }
         }
 
         Menu? menu = _menu;

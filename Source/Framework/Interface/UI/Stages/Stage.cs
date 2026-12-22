@@ -36,6 +36,9 @@ public sealed class Stage
     /// <summary>Set the frame after it was shown: its actors were posed once, so its view draws.</summary>
     internal bool Ready;
 
+    /// <summary>Frames its stage view stood at the size it has.</summary>
+    internal int StillFrames;
+
     internal RenderView? DrawnBy;
     internal bool Destroyed;
 
@@ -161,6 +164,12 @@ public sealed class Stage
     {
         _x = x;
         _y = y;
+        StillFrames++;
+        if (width != _width || height != _height)
+        {
+            StillFrames = 0;
+        }
+
         _width = width;
         _height = height;
     }

@@ -10,7 +10,13 @@ public sealed class InputMapTestsBuilder
 
     public List<string> Problems { get; } = new List<string>();
 
+    /// <summary>The map of a text that is a JSON object.</summary>
     public InputMap Read(string json)
+    {
+        return TryRead(json)!;
+    }
+
+    public InputMap? TryRead(string json)
     {
         Problems.Clear();
         return InputMap.Read(json, "Controls.slinput", Tags, Problems);

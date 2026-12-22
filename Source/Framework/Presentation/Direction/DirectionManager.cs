@@ -49,6 +49,7 @@ public sealed class DirectionManager : IDisposable
     private float _weight;
     private float _lensSeconds;
     private bool _between;
+    private bool _hasPicture;
     private RenderView?[] _views = new RenderView?[2];
     private Entity[] _viewCameras = new Entity[2];
     private EntityId[] _viewIds = new EntityId[2];
@@ -114,7 +115,16 @@ public sealed class DirectionManager : IDisposable
         }
     }
 
-    /// <summary>The main picture as it was last given to the view: where it was seen from and through which lens.</summary>
+    /// <summary>Whether <see cref="Picture"/> was seen in the last frame: a camera was shown.</summary>
+    public bool HasPicture
+    {
+        get
+        {
+            return _hasPicture;
+        }
+    }
+
+    /// <summary>The main picture as it was last given to the view, part way between two in a blend: where it was seen from and through which lens.</summary>
     public CameraSetup Picture
     {
         get
@@ -285,7 +295,8 @@ public sealed class DirectionManager : IDisposable
             Show(Entity.None);
         }
 
-        if (!_shown.IsNone)
+        _hasPicture = !_shown.IsNone;
+        if (_hasPicture)
         {
             string path = Cameras.GetLens(_shown);
             Lens? lens = null;

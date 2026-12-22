@@ -22,6 +22,9 @@ namespace Straylight.Framework.Interface.UI.Stages;
 /// </summary>
 public sealed class StageList
 {
+    /// <summary>Frames a stage view keeps its new size before the stage's picture is made at it; until then the old one is stretched.</summary>
+    internal const int SettleFrames = 4;
+
     /// <summary>The turntables of every scene, which only a stage turns.</summary>
     public readonly ComponentTable<Turntable> Turntables = new ComponentTable<Turntable>();
 
@@ -237,7 +240,7 @@ public sealed class StageList
             RenderView? view = stage.DrawnBy;
             if (view is not null && view.Enabled)
             {
-                overlay.Draw(commands, target, view.Target!, stage.X, stage.Y);
+                overlay.Draw(commands, target, view.Target!, stage.X, stage.Y, stage.Width, stage.Height);
             }
         }
     }
@@ -327,7 +330,7 @@ public sealed class StageList
         }
     }
 
-    /// <summary>Gives the stage's view its camera's pose of this frame, made again first when its stage view's size changed.</summary>
+    /// <summary>Gives the stage's view its camera's pose of this frame, made again first once its stage view stood at another size for some frames, and the main view's settings.</summary>
     private void Direct(Stage stage)
     {
         if (_render is null)
@@ -336,11 +339,20 @@ public sealed class StageList
         }
 
         RenderView? view = stage.DrawnBy;
-        if (view is null || view.Target!.Description.Width != stage.Width || view.Target.Description.Height != stage.Height)
+        bool fits = view is not null && view.Target!.Description.Width == stage.Width && view.Target.Description.Height == stage.Height;
+        if (view is null || (!fits && stage.StillFrames >= SettleFrames))
         {
             DestroyView(stage);
             view = MakeView(stage);
         }
+
+        Renderer main = _render.MainView.Renderer;
+        view.Renderer.RayTracing = main.RayTracing;
+        view.Renderer.RayReconstruction = main.RayReconstruction;
+        view.Renderer.Probes = main.Probes;
+        view.Renderer.LiveProbes = main.LiveProbes;
+        view.Renderer.LocalLights = main.LocalLights;
+        view.Renderer.FlatLook = main.FlatLook;
 
         view.Enabled = stage.Ready;
         if (_direction is not null && _direction.Cameras.Has(stage.Camera))
@@ -353,13 +365,6 @@ public sealed class StageList
     {
         RenderViewDescription description = new RenderViewDescription(stage.Width, stage.Height, stage.Layer);
         RenderView view = _render!.CreateView(in description);
-        Renderer main = _render.MainView.Renderer;
-        view.Renderer.RayTracing = main.RayTracing;
-        view.Renderer.RayReconstruction = main.RayReconstruction;
-        view.Renderer.Probes = main.Probes;
-        view.Renderer.LiveProbes = main.LiveProbes;
-        view.Renderer.LocalLights = main.LocalLights;
-        view.Renderer.FlatLook = main.FlatLook;
         view.Cut = true;
         if (stage.Mood is not null)
         {

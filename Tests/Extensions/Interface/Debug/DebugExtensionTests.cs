@@ -12,16 +12,18 @@ public sealed class DebugExtensionTests : IDisposable
     }
 
     [Fact]
-    public void ListsTheFrameAndTheAnimationUnderTheirMenus()
+    public void ListsItsWindowsUnderTheirMenus()
     {
         _builder.Build();
 
         _builder.Extension.Name.Should().Be("Debug");
-        _builder.Page.Windows.Should().HaveCount(2);
+        _builder.Page.Windows.Should().HaveCount(3);
         _builder.Page.Windows[0].Title.Should().Be("Frame");
         _builder.Page.Windows[0].Menu.Should().Be("Engine");
         _builder.Page.Windows[1].Title.Should().Be("Animation");
         _builder.Page.Windows[1].Menu.Should().Be("Framework");
+        _builder.Page.Windows[2].Title.Should().Be("Interface");
+        _builder.Page.Windows[2].Menu.Should().Be("Framework");
     }
 
     [Fact]
@@ -69,6 +71,8 @@ public sealed class DebugExtensionTests : IDisposable
         _builder.WithGraphics().Shown().Build();
         _builder.Page.Windows[2].Title.Should().Be("Sound");
         _builder.Page.Windows[2].IsOpen = true;
+        _builder.Page.Windows[3].Title.Should().Be("Interface");
+        _builder.Page.Windows[3].IsOpen = true;
 
         _builder.Run(3);
 

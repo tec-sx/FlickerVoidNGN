@@ -169,24 +169,47 @@ public sealed class CountingContent : MenuContent
     public int Backs;
     public int TakesBack;
 
+    /// <summary>The call that throws: Show, Hide, Refresh or HandleBack.</summary>
+    public string? Throws;
+
+    /// <summary>Closed as this hides.</summary>
+    public Menu? ClosesAsItHides;
+
+    private void Do(string call)
+    {
+        if (call == Throws)
+        {
+            throw new InvalidOperationException("The page's " + call + " went wrong.");
+        }
+    }
+
     public override void Show()
     {
         Shows++;
+        Do(nameof(Show));
     }
 
     public override void Hide()
     {
         Hides++;
+        if (ClosesAsItHides is not null)
+        {
+            ClosesAsItHides.Close();
+        }
+
+        Do(nameof(Hide));
     }
 
     public override void Refresh()
     {
         Refreshes++;
+        Do(nameof(Refresh));
     }
 
     public override bool HandleBack()
     {
         Backs++;
+        Do(nameof(HandleBack));
         if (TakesBack > 0)
         {
             TakesBack--;

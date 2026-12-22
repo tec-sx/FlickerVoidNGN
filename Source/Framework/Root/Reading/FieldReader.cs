@@ -168,10 +168,18 @@ public readonly ref struct FieldReader
         Texts(name, names);
         for (int i = 0; i < names.Count; i++)
         {
-            if (names[i].Length > 0)
+            if (names[i].Length == 0)
             {
-                into.Add(tags.Declare(names[i]));
+                continue;
             }
+
+            if (!TagRegistry.IsName(names[i]))
+            {
+                Tell(name, "'" + names[i] + "' is not a tag name, words joined by single dots, so it is left out.");
+                continue;
+            }
+
+            into.Add(tags.Declare(names[i]));
         }
     }
 
@@ -197,6 +205,11 @@ public readonly ref struct FieldReader
     public double Double(ReadOnlySpan<byte> name, double fallback)
     {
         return ReadDouble(name, fallback, double.NegativeInfinity, double.PositiveInfinity, true);
+    }
+
+    public double Double(ReadOnlySpan<byte> name, double fallback, double least, double most)
+    {
+        return ReadDouble(name, fallback, least, most, true);
     }
 
     /// <summary>A whole number, held inside the range the row's kind names for the field; one with a fraction is a wrong value.</summary>
@@ -595,7 +608,8 @@ public readonly ref struct FieldReader
         }
     }
 
-    private void TellWhole(string text)
+    /// <summary>Tells a problem with the whole object, such as naming nothing there is.</summary>
+    public void TellWhole(string text)
     {
         if (_context is not null)
         {

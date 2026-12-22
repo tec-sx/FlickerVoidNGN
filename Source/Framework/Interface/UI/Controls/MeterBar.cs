@@ -5,10 +5,13 @@ namespace Straylight.Framework.Interface.UI.Controls;
 /// <summary>
 /// A bar that shows a value against its most, such as health or a scan's progress: <see cref="Fill"/> over <see cref="Background"/>,
 /// from the left, or from the bottom when it stands, whole or in <see cref="Segments"/> with gaps between them. It draws itself in
-/// a few rectangles, only when a value changes.
+/// a few rectangles, only when a value changes, and makes no garbage as it moves.
 /// </summary>
 public sealed class MeterBar : Noesis.FrameworkElement
 {
+    /// <summary>The most segments drawn, or one a unit of the bar's length when that is fewer.</summary>
+    public const int MostSegments = 256;
+
     public static readonly Noesis.DependencyProperty ValueProperty = Noesis.DependencyProperty.Register(
         nameof(Value),
         typeof(float),
@@ -55,11 +58,11 @@ public sealed class MeterBar : Noesis.FrameworkElement
     {
         get
         {
-            return (float)GetValue(ValueProperty);
+            return NativeValues.GetFloat(this, ValueProperty);
         }
         set
         {
-            SetValue(ValueProperty, value);
+            NativeValues.SetFloat(this, ValueProperty, value);
         }
     }
 
@@ -67,7 +70,7 @@ public sealed class MeterBar : Noesis.FrameworkElement
     {
         get
         {
-            return (float)GetValue(MaximumProperty);
+            return NativeValues.GetFloat(this, MaximumProperty);
         }
         set
         {
@@ -105,7 +108,7 @@ public sealed class MeterBar : Noesis.FrameworkElement
     {
         get
         {
-            return (int)GetValue(SegmentsProperty);
+            return NativeValues.GetInt(this, SegmentsProperty);
         }
         set
         {
@@ -118,7 +121,7 @@ public sealed class MeterBar : Noesis.FrameworkElement
     {
         get
         {
-            return (float)GetValue(GapProperty);
+            return NativeValues.GetFloat(this, GapProperty);
         }
         set
         {
@@ -131,7 +134,7 @@ public sealed class MeterBar : Noesis.FrameworkElement
     {
         get
         {
-            return (Noesis.Orientation)GetValue(OrientationProperty);
+            return (Noesis.Orientation)NativeValues.GetInt(this, OrientationProperty);
         }
         set
         {
@@ -150,7 +153,13 @@ public sealed class MeterBar : Noesis.FrameworkElement
                 return 0;
             }
 
-            return Math.Clamp(Value / maximum, 0, 1);
+            float fraction = Value / maximum;
+            if (float.IsNaN(fraction))
+            {
+                return 0;
+            }
+
+            return Math.Clamp(fraction, 0, 1);
         }
     }
 
@@ -173,7 +182,8 @@ public sealed class MeterBar : Noesis.FrameworkElement
         Noesis.Brush? fill = Fill;
         Noesis.Brush? background = Background;
         float fraction = Fraction;
-        int segments = Math.Max(Segments, 1);
+        int most = Math.Max((int)MathF.Min(length, MostSegments), 1);
+        int segments = Math.Clamp(Segments, 1, most);
         float gap = 0;
         if (segments > 1)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Framework.Interface.Input.Tests;
 
@@ -36,7 +37,7 @@ public sealed class UserBindingsTests : IDisposable
     public void ReadsThePlayersBindingsOverTheProjects()
     {
         _builder.WithPlayersBindings("""
-            { "actions": [ { "id": "Input.Interact", "bindings": [ { "key": "G" } ] } ] }
+            { "changes": [ { "action": "Input.Interact", "was": { "key": "E" }, "is": { "key": "G" } } ] }
             """);
         _builder.Build();
         Tag interact = _builder.Tag("Input.Interact");
@@ -56,9 +57,9 @@ public sealed class UserBindingsTests : IDisposable
     {
         _builder.WithPlayersBindings("""
             {
-              "actions": [
-                { "id": "Input.Fly", "bindings": [ { "key": "Space" } ] },
-                { "id": "Input.Interact", "bindings": [ { "key": "G" } ] }
+              "changes": [
+                { "action": "Input.Fly", "is": { "key": "Space" } },
+                { "action": "Input.Interact", "was": { "key": "E" }, "is": { "key": "G" } }
               ]
             }
             """);
@@ -127,18 +128,84 @@ public sealed class UserBindingsTests : IDisposable
     }
 
     [Fact]
-    public void BindsAWayThePlayersBindingsLackSuchAsOneTheGameAddedSince()
+    public void WhatTheProjectBindsLaterReachesThePlayer()
+    {
+        string map = ActionManagerTestsBuilder.Map.Replace("\"Input.Interact\", \"bindings\": [ { \"key\": \"E\" } ]", "\"Input.Interact\", \"bindings\": [ { \"gamepad\": \"West\" }, { \"key\": \"E\" } ]", StringComparison.Ordinal);
+        _builder.WithMap(map);
+        _builder.WithPlayersBindings("""
+            { "changes": [ { "action": "Input.Interact", "was": { "key": "E" }, "is": { "key": "G" } } ] }
+            """);
+
+        _builder.Build();
+
+        _builder.Input.Map.FindAction(_builder.Tag("Input.Interact"))!.Bindings.Should().Equal(
+            InputBinding.OfGamepadButton(GamepadButton.West), InputBinding.OfKey(Key.G));
+    }
+
+    [Fact]
+    public void AChangeToABindingTheProjectHasNoMoreTakesThePlaceOfAnotherOfItsWay()
     {
         _builder.WithPlayersBindings("""
-            { "actions": [ { "id": "Input.Move", "bindings": [ { "key": "I", "value": [0, 1] }, { "key": "K", "value": [0, -1] } ] } ] }
+            { "changes": [ { "action": "Input.Move", "was": { "key": "Up", "value": [0, 1] }, "is": { "key": "I", "value": [0, 1] } } ] }
             """);
+
+        _builder.Build();
+
+        List<InputBinding> bindings = _builder.Input.Map.FindAction(_builder.Tag("Input.Move"))!.Bindings;
+        bindings[0].Should().Be(InputBinding.OfKey(Key.I, Up));
+        bindings.Count.Should().Be(5);
+    }
+
+    [Fact]
+    public void WaysThatDifferByAHairAreOne()
+    {
         _builder.Build();
         Tag move = _builder.Tag("Input.Move");
 
-        _builder.Input.Bindings.Bind(move, Left, InputBinding.OfKey(Key.J));
+        _builder.Input.Bindings.Bind(move, new Vector2(0, 0.999f), InputBinding.OfKey(Key.Up));
 
-        _builder.Input.Map.FindAction(move)!.Bindings.Should().Equal(
-            InputBinding.OfKey(Key.I, Up), InputBinding.OfKey(Key.K, new Vector2(0, -1)), InputBinding.OfKey(Key.J, Left));
+        _builder.Input.Map.FindAction(move)!.Bindings.Count.Should().Be(5);
+        _builder.Input.Map.FindAction(move)!.Bindings[0].Should().Be(InputBinding.OfKey(Key.Up, Up));
+    }
+
+    [Fact]
+    public void AStickOrTheWheelTakesOnlyThePlaceOfItsOwnKind()
+    {
+        _builder.Build();
+        Tag move = _builder.Tag("Input.Move");
+        InputBinding right = InputBinding.OfGamepadStick(GamepadStickType.Right, Vector2.One);
+
+        bool toMove = _builder.Input.Bindings.CanBind(move, in right);
+        bool toInteract = _builder.Input.Bindings.CanBind(_builder.Tag("Input.Interact"), in right);
+        _builder.Input.Bindings.Bind(move, Up, in right);
+
+        toMove.Should().BeTrue();
+        toInteract.Should().BeFalse("nothing presses with a stick");
+        _builder.Input.Map.FindAction(move)!.Bindings[4].Should().Be(right);
+    }
+
+    [Fact]
+    public void NoDamagedFileOfThePlayersStopsTheGameFromStarting()
+    {
+        const string File = """
+            { "changes": [ { "action": "Input.Move", "was": { "key": "W", "value": [0, 1] }, "is": { "key": "I", "value": [0, 1], "travel": 0.5 } } ] }
+            """;
+
+        // On this thread, as the interface's library stays on the one that started it.
+        List<string> silent = new List<string>();
+        foreach (SweepCase item in Sweep.Cases(File))
+        {
+            using ActionManagerTestsBuilder builder = new ActionManagerTestsBuilder();
+            builder.WithPlayersBindings(item.Json);
+            builder.Build();
+            builder.Input.Map.Actions.Count.Should().Be(9);
+            if (item.WrongKind && builder.Warnings().Length == 0)
+            {
+                silent.Add(item.ToString());
+            }
+        }
+
+        silent.Should().BeEmpty();
     }
 
     [Fact]
@@ -186,7 +253,7 @@ public sealed class UserBindingsTests : IDisposable
         _builder.Build();
 
         problem.Should().BeNull();
-        saved.Should().Contain("Input.Move").And.NotContain("Input.Interact").And.NotContain("contexts");
+        saved.Should().Contain("\"was\"").And.Contain("Input.Move").And.NotContain("Input.Interact").And.NotContain("\"A\"", "only what changed is written");
         _builder.Input.Map.FindAction(_builder.Tag("Input.Move"))!.Bindings[0].Should().Be(InputBinding.OfKey(Key.Up, Up));
     }
 

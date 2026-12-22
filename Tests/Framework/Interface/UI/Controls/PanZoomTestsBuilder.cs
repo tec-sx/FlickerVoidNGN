@@ -55,6 +55,13 @@ public sealed class PanZoomTestsBuilder : IDisposable
         _view.Frame();
     }
 
+    /// <summary>Whether a press at the place is the interface's.</summary>
+    public bool IsOver(Vector2 at)
+    {
+        Build();
+        return _view.Game.UI.IsOverView(at);
+    }
+
     public void Frame()
     {
         Build();

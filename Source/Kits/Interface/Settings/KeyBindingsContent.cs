@@ -181,6 +181,12 @@ public sealed class KeyBindingsContent : MenuContent
             return;
         }
 
+        if (!_input.Bindings.CanBind(line.Action, in heard))
+        {
+            _input.Listen();
+            return;
+        }
+
         Tag clash = _input.Map.FindClash(line.Action, in heard);
         if (!clash.IsNone)
         {

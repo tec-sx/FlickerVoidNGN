@@ -210,7 +210,10 @@ public sealed class UIManager : IDisposable
         {
             Statistics.Redrawn = _pass.Redrawn;
             Statistics.Drawn = _pass.Drawn;
+            Statistics.DrawMilliseconds = _pass.DrawMilliseconds;
         }
+
+        Statistics.Errors = NoesisHost.Errors;
 
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }

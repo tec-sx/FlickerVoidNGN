@@ -189,6 +189,22 @@ public sealed class ActionManagerTestsBuilder : IDisposable
         _game!.Engine.Input!.Events.Add(InputEvent.GamepadAxisMoved(0, axis, value));
     }
 
+    /// <summary>A gamepad plugged in at the number.</summary>
+    public void Connect(int gamepad)
+    {
+        _game!.Engine.Input!.Events.ConnectGamepad(gamepad, "Pad " + gamepad);
+    }
+
+    public void Press(GamepadButton button, int gamepad)
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.GamepadButtonDown(gamepad, button));
+    }
+
+    public void Release(GamepadButton button, int gamepad)
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.GamepadButtonUp(gamepad, button));
+    }
+
     /// <summary>The pointer to a place in pixels from the window's top left.</summary>
     public void Point(float x, float y)
     {

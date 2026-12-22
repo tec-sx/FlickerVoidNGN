@@ -54,7 +54,8 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Use", "Input.Hub", "Input.Back" ] },
-            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] }
+            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] },
+            { "id": "Input.Context.Dialogue", "actions": [ "Input.Accept", "Input.Back" ] }
           ],
           "world": "Input.Context.World"
         }

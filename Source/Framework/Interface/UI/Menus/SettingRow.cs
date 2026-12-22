@@ -140,7 +140,7 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
     }
 
-    /// <summary>An amount's value; set, it is held between the least and the most and sets the variable.</summary>
+    /// <summary>An amount's value; set, it is held between the least and the most, whichever is the smaller, and sets the variable; what is no number is refused.</summary>
     public float Amount
     {
         get
@@ -149,12 +149,14 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
         set
         {
-            if (_kind != SettingKindType.Amount)
+            if (_kind != SettingKindType.Amount || !float.IsFinite(value))
             {
                 return;
             }
 
-            float held = Math.Clamp(value, Minimum, Maximum);
+            float least = MathF.Min(Minimum, Maximum);
+            float most = MathF.Max(Minimum, Maximum);
+            float held = Math.Clamp(value, least, most);
             if (Variable.Kind == ConfigValueKind.Integer)
             {
                 int whole = (int)MathF.Round(held);

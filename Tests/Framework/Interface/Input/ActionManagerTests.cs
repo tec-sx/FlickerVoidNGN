@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Interface.Input.Tests;
@@ -361,8 +362,9 @@ public sealed class ActionManagerTests : IDisposable
         _builder.Frame();
         _builder.Input.Device.Should().Be(InputDeviceType.Gamepad);
 
+        _builder.Release(GamepadButton.South);
         _builder.Point(0, 0);
-        _builder.Point(5, 5);
+        _builder.Point(15, 5);
         _builder.Frame();
         _builder.Input.Device.Should().Be(InputDeviceType.Keyboard, "moving the mouse is using it");
     }
@@ -639,5 +641,151 @@ public sealed class ActionManagerTests : IDisposable
         }
 
         return count;
+    }
+
+    [Fact]
+    public void ANudgedMouseOrOneMovedWhileTheGamepadIsHeldIsNotUsed()
+    {
+        _builder.Build();
+        _builder.Point(100, 100);
+        _builder.Press(GamepadButton.South);
+        _builder.Frame();
+        InputDeviceType pressed = _builder.Input.Device;
+
+        _builder.Point(200, 100);
+        _builder.Frame();
+        InputDeviceType held = _builder.Input.Device;
+        _builder.Release(GamepadButton.South);
+        _builder.Frame();
+        _builder.Point(201, 100);
+        _builder.Frame();
+        InputDeviceType nudged = _builder.Input.Device;
+        _builder.Point(206, 100);
+        _builder.Frame();
+        _builder.Point(212, 100);
+        _builder.Frame();
+
+        pressed.Should().Be(InputDeviceType.Gamepad);
+        held.Should().Be(InputDeviceType.Gamepad);
+        nudged.Should().Be(InputDeviceType.Gamepad);
+        _builder.Input.Device.Should().Be(InputDeviceType.Keyboard, "the mouse was moved on");
+    }
+
+    [Fact]
+    public void TheGamepadUsedLastDrivesTheActions()
+    {
+        _builder.Build();
+        _builder.Connect(0);
+        _builder.Connect(1);
+        Tag use = _builder.Tag("Input.Use");
+
+        _builder.Press(GamepadButton.South, 1);
+        _builder.Frame();
+        bool second = _builder.Input.WasPressed(use);
+        _builder.Release(GamepadButton.South, 1);
+        _builder.Frame();
+        _builder.Press(GamepadButton.South, 0);
+        _builder.Frame();
+
+        second.Should().BeTrue();
+        _builder.Input.WasPressed(use).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnAxisIsDownPastTheTravelOfItsBinding()
+    {
+        _builder.WithMap("""
+            { "actions": [ { "id": "Input.Light", "bindings": [ { "axis": "LeftTrigger", "travel": 0.2 } ] }, { "id": "Input.Heavy", "bindings": [ { "axis": "LeftTrigger" } ] } ] }
+            """);
+        _builder.Build();
+
+        _builder.Move(GamepadAxis.LeftTrigger, 0.4f);
+        _builder.Frame();
+
+        _builder.Input.IsDown(_builder.Tag("Input.Light")).Should().BeTrue();
+        _builder.Input.IsDown(_builder.Tag("Input.Heavy")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(GamepadAxis.LeftTrigger, BindingKindType.GamepadAxis)]
+    [InlineData(GamepadAxis.RightY, BindingKindType.GamepadStick)]
+    public void HearsATriggerOrAStickOnceItIsPushedAnewAndLeavesItQuietUntilItIsBack(GamepadAxis axis, BindingKindType kind)
+    {
+        _builder.Build();
+        _builder.Move(axis, 1);
+        _builder.Frame();
+        _builder.Input.Listen();
+        _builder.Frame();
+        bool heldBefore = _builder.Input.Heard.IsNone;
+
+        _builder.Move(axis, 0);
+        _builder.Frame();
+        _builder.Move(axis, 0.9f);
+        _builder.Frame();
+        InputBinding heard = _builder.Input.Heard;
+        _builder.Input.StopListening();
+        _builder.Frame();
+        Vector2 looked = _builder.Input.GetVector(_builder.Tag("Input.Look"));
+
+        heldBefore.Should().BeTrue();
+        heard.Kind.Should().Be(kind);
+        looked.Should().Be(Vector2.Zero);
+    }
+
+    [Fact]
+    public void HearsTheWheel()
+    {
+        _builder.Build();
+        _builder.Input.Listen();
+        _builder.Frame();
+
+        _builder.Scroll(1);
+        _builder.Frame();
+
+        _builder.Input.Heard.Kind.Should().Be(BindingKindType.Scroll);
+    }
+
+    [Fact]
+    public void AGameWhoseMapCannotBeReadDoesNotStart()
+    {
+        _builder.WithMap("{ not json");
+
+        Action start = Start;
+
+        start.Should().Throw<ResourceException>().WithMessage("*" + ActionManagerTestsBuilder.MapPath + "*");
+    }
+
+    [Theory]
+    [InlineData("{ \"actions\": [ { \"id\": \"Inp")]
+    [InlineData("{}")]
+    public void AMapSavedHalfWhilePlayingLeavesTheActionsAsTheyWere(string half)
+    {
+        _builder.Build();
+
+        _builder.Game.Engine.Resources.WriteText(ActionManagerTestsBuilder.MapPath, half);
+        _builder.Frame();
+        _builder.Press(Key.E);
+        _builder.Frame();
+
+        _builder.Input.WasPressed(_builder.Tag("Input.Interact")).Should().BeTrue();
+        _builder.Warnings().Should().Contain("stay as they were");
+    }
+
+    [Fact]
+    public void AContextTheMapLacksIsToldOnce()
+    {
+        _builder.Build();
+        Tag lacking = _builder.Game.Tags.Declare("Input.Context.Missing");
+
+        _builder.Input.PushContext(lacking);
+        _builder.Input.PopContext(lacking);
+        _builder.Input.PushContext(lacking);
+
+        _builder.Warnings().Split("Input.Context.Missing").Length.Should().Be(2);
+    }
+
+    private void Start()
+    {
+        _builder.Build();
     }
 }

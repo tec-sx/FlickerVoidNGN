@@ -1,9 +1,11 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Presentation.Direction;
 
 namespace Straylight.Framework.Interface.Input.Tests;
 
@@ -108,6 +110,7 @@ public sealed class PointerTests : IDisposable
         bool above = _builder.Input.Pointer.TryGetPixel(new Vector3(2.5f, 0.5f, 0), out Vector2 straight);
         bool behind = _builder.Input.Pointer.TryGetPixel(new Vector3(0, 12, 0), out Vector2 _);
         _builder.Game.Direction!.Show(Find("00000000000000c2"));
+        _builder.Frame();
         _builder.Input.Pointer.TryGetPixel(new Vector3(5, 0, -5), out Vector2 spread);
         _builder.Input.Pointer.TryGetRay(spread, out Ray back);
 
@@ -168,5 +171,34 @@ public sealed class PointerTests : IDisposable
     private static bool Close(Vector3 actual, Vector3 expected)
     {
         return Vector3.Distance(actual, expected) < 0.001f;
+    }
+
+    [Fact]
+    public void PointsIntoThePictureShownWhileOneCameraBlendsIntoAnother()
+    {
+        const string Two = """
+            {
+              "entities": [
+                { "id": "00000000000000c1", "transform": { "position": [0, 0, 10] }, "camera": { "projection": "orthographic", "height": 10, "near": 0.1, "far": 50 } },
+                { "id": "00000000000000c2", "transform": { "position": [30, 0, 10] }, "camera": { "projection": "orthographic", "height": 10, "near": 0.1, "far": 50 } }
+              ]
+            }
+            """;
+        _builder.WithScene(Two);
+        _builder.Build();
+        DirectionManager direction = _builder.Game.Direction!;
+        direction.Show(Find("00000000000000c1"));
+        _builder.Input.Pointer.SetScreen(100, 100);
+        _builder.Point(50, 50);
+        _builder.Frame();
+        CameraSetup from = direction.Picture;
+
+        direction.ShowBetween(in from, Find("00000000000000c2"), 0.5f, 0);
+        _builder.Frame();
+        _builder.Input.Pointer.TryGetRay(out Ray ray);
+        _builder.Input.Pointer.TryGetPixel(new Vector3(15, 0, 0), out Vector2 pixel);
+
+        ray.Origin.X.Should().BeApproximately(15, 0.001f);
+        Vector2.Distance(pixel, new Vector2(50, 50)).Should().BeLessThan(0.01f);
     }
 }

@@ -132,18 +132,7 @@ public sealed class Menu : INotifyPropertyChanged
             throw new ArgumentException("The node is not in this menu.", nameof(node));
         }
 
-        // From the top down, so each level shows as it is chosen and none in between shows twice.
-        Stack<MenuNode> way = new Stack<MenuNode>();
-        for (MenuNode step = node; step.Parent is not null; step = step.Parent)
-        {
-            way.Push(step);
-        }
-
-        while (way.Count > 0)
-        {
-            MenuNode step = way.Pop();
-            step.Parent!.Select(step);
-        }
+        ChooseDown(node);
     }
 
     public void NextPage()
@@ -175,7 +164,7 @@ public sealed class Menu : INotifyPropertyChanged
         }
 
         MenuContent? content = FindContent();
-        if (content is not null && content.HandleBack())
+        if (content is not null && content.TakeBack())
         {
             return;
         }
@@ -299,7 +288,7 @@ public sealed class Menu : INotifyPropertyChanged
         MenuContent? content = FindContent();
         if (content is not null)
         {
-            content.Read(actions);
+            content.ReadActions(actions);
         }
     }
 
@@ -312,9 +301,9 @@ public sealed class Menu : INotifyPropertyChanged
         }
 
         MenuContent? content = FindContent();
-        if (content is not null && content.IsShown)
+        if (content is not null)
         {
-            content.Refresh();
+            content.KeepUp();
         }
     }
 
@@ -345,6 +334,19 @@ public sealed class Menu : INotifyPropertyChanged
             _current = current;
             PropertyChanged?.Invoke(this, CurrentChanged);
         }
+    }
+
+    /// <summary>Chooses from the top down, so each level shows as it is chosen and none in between shows twice.</summary>
+    private static void ChooseDown(MenuNode node)
+    {
+        MenuNode? parent = node.Parent;
+        if (parent is null)
+        {
+            return;
+        }
+
+        ChooseDown(parent);
+        parent.Select(node);
     }
 
     /// <summary>The content of the node shown deepest that has one.</summary>

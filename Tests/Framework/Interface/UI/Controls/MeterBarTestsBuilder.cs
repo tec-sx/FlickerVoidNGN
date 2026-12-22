@@ -1,5 +1,7 @@
 using System;
+using Straylight.Framework.Interface.UI.Controls;
 using Straylight.Framework.Interface.UI.Tests.Drawing;
+using Straylight.Framework.Interface.UI.Views;
 
 namespace Straylight.Framework.Interface.UI.Tests.Controls;
 
@@ -10,7 +12,7 @@ namespace Straylight.Framework.Interface.UI.Tests.Controls;
 public sealed class MeterBarTestsBuilder : IDisposable
 {
     private const string Xaml = "<Grid " + ControlView.Namespaces + ">"
-        + "<ui:MeterBar Height=\"8\" VerticalAlignment=\"Top\" Value=\"{Binding Value}\" Fill=\"#FFFF0000\" Background=\"#FF0000FF\" />"
+        + "<ui:MeterBar x:Name=\"First\" Height=\"8\" VerticalAlignment=\"Top\" Value=\"{Binding Value}\" Fill=\"#FFFF0000\" Background=\"#FF0000FF\" />"
         + "<ui:MeterBar Height=\"8\" VerticalAlignment=\"Top\" Margin=\"0,16,0,0\" Value=\"0.5\" Segments=\"4\" Gap=\"4\" Fill=\"#FFFF0000\" Background=\"#FF0000FF\" />"
         + "<ui:MeterBar Width=\"16\" Height=\"32\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Bottom\" Orientation=\"Vertical\" Value=\"0.25\" Fill=\"#FFFF0000\" Background=\"#FF0000FF\" />"
         + "</Grid>";
@@ -23,8 +25,22 @@ public sealed class MeterBarTestsBuilder : IDisposable
     public void Build()
     {
         _drawing.Build();
-        _drawing.Show(Xaml, Model);
+        View view = _drawing.Show(Xaml, Model);
+        First = UIManagerTestsBuilder.Find<MeterBar>(view, "First");
         Draw();
+    }
+
+    /// <summary>The whole bar.</summary>
+    public MeterBar First { get; private set; } = null!;
+
+    /// <summary>Frames in each of which the bar's value goes on a little.</summary>
+    public void Move(MeterBar bar, int frames)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            bar.Value = (i % 97) / 97f;
+            _drawing.Run(1);
+        }
     }
 
     public void Draw()

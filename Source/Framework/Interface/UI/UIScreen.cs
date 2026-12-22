@@ -21,6 +21,7 @@ internal sealed class UIScreen : IDisposable
     private int _width;
     private int _height;
     private float _scale = 1;
+    private float _wheel;
     private int _layers = -1;
 
     public UIScreen(int width, int height)
@@ -143,7 +144,14 @@ internal sealed class UIScreen : IDisposable
         float scroll = input.ScrollDelta;
         if (scroll != 0)
         {
-            View.MouseWheel(x, y, (int)(scroll * 120));
+            // Whole parts of a notch (120) go to the views; what is less waits for the next frames, as a touchpad scrolls by little.
+            _wheel += scroll * 120;
+            int turned = (int)_wheel;
+            _wheel -= turned;
+            if (turned != 0)
+            {
+                View.MouseWheel(x, y, turned);
+            }
         }
 
         if (typing)

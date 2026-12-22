@@ -2,20 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Text;
+using System.Text.Json;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Interface.Input;
 
 /// <summary>
-/// The player's bindings: the actions the player bound apart from the project's map, kept as a map of only those actions in the
-/// player's file (a path for the Resource Manager, in a writable folder of the player's) and read over the project's. Binding or
-/// putting back changes the actions at once; <see cref="Save"/> once the player is done, such as when a bindings screen closes.
+/// The player's bindings: what the player bound in place of the project's bindings, or beside them, kept in the player's file (a path
+/// for the Resource Manager, in a writable folder of the player's) and laid over the project's map, so what the project binds later
+/// reaches the player too: <c>{ "changes": [ { "action": "Input.Use", "was": { "key": "E" }, "is": { "key": "F" } } ] }</c>, with no
+/// <c>was</c> for one beside them. Binding or putting back changes the actions at once; <see cref="Save"/> once the player is done.
 /// </summary>
 public sealed class UserBindings
 {
     /// <summary>The player's file, beside their settings; null keeps the bindings only while the game runs.</summary>
     public readonly string? Path;
+
+    /// <summary>Ways nearer to each other than this are one way.</summary>
+    private const float WayTolerance = 0.01f;
 
     private readonly ActionManager _manager;
     private readonly TagRegistry _tags;
@@ -43,7 +50,8 @@ public sealed class UserBindings
     /// <summary>
     /// Binds the input to the action's way: the first of its keys or buttons on the same device (the keyboard with the mouse, or a
     /// gamepad) whose value is the way (up for moving, one across for a plain press), or a new binding when it has none, such as a way
-    /// the game added after the player bound the action. Nothing changes for an action the map lacks.
+    /// the game added after the player bound the action. A stick, the wheel or the mouse's movement takes the place of the action's
+    /// own of that kind with its value. Nothing changes for an action the map lacks.
     /// </summary>
     public void Bind(Tag action, Vector2 way, in InputBinding input)
     {
@@ -54,21 +62,30 @@ public sealed class UserBindings
             return;
         }
 
-        InputBinding made = new InputBinding(input.Kind, input.Code, way);
         List<InputBinding> bindings = bound.Bindings;
-        for (int i = 0; i < bindings.Count; i++)
+        int found = FindReplaced(bindings, way, in input);
+        if (found < 0)
         {
-            InputBinding binding = bindings[i];
-            if (binding.IsPressable && binding.Device == input.Device && binding.Value == way)
-            {
-                bindings[i] = made;
-                _manager.Apply(map);
-                return;
-            }
+            bindings.Add(new InputBinding(input.Kind, input.Code, way, input.Travel));
+        }
+        else
+        {
+            bindings[found] = new InputBinding(input.Kind, input.Code, bindings[found].Value, input.Travel);
         }
 
-        bindings.Add(made);
         _manager.Apply(map);
+    }
+
+    /// <summary>Whether the input can drive the action: a key, a button or an axis any action, the rest one that has a binding of that kind.</summary>
+    public bool CanBind(Tag action, in InputBinding input)
+    {
+        ActionBindings? bound = _manager.Map.FindAction(action);
+        if (bound is null)
+        {
+            return false;
+        }
+
+        return input.IsPressable || FindReplaced(bound.Bindings, Vector2.Zero, in input) >= 0;
     }
 
     /// <summary>Puts the action's bindings back to the project's.</summary>
@@ -111,7 +128,7 @@ public sealed class UserBindings
         return _manager.Map.FindClash(action, in input);
     }
 
-    /// <summary>Writes the actions bound apart from the project's to the player's file, or deletes it when none are; why it could not, or null.</summary>
+    /// <summary>Writes what the player bound apart from the project's map to the player's file, or deletes it when that is nothing; why it could not, or null.</summary>
     public string? Save()
     {
         if (Path is null)
@@ -119,19 +136,10 @@ public sealed class UserBindings
             return "The key bindings have no file to be kept in, so they last until the game ends.";
         }
 
-        InputMap player = new InputMap();
-        List<ActionBindings> actions = _manager.Map.Actions;
-        for (int i = 0; i < actions.Count; i++)
-        {
-            if (IsChanged(actions[i].Action))
-            {
-                player.Actions.Add(actions[i].Copy());
-            }
-        }
-
+        string? json = Write();
         try
         {
-            if (player.Actions.Count == 0)
+            if (json is null)
             {
                 if (_resources.Exists(Path))
                 {
@@ -141,7 +149,6 @@ public sealed class UserBindings
                 return null;
             }
 
-            string json = player.Write(_tags);
             _resources.WriteText(Path, json);
             return null;
         }
@@ -172,21 +179,147 @@ public sealed class UserBindings
             return map;
         }
 
-        InputMap player = InputMap.Read(json, Path, _tags, problems);
-        for (int i = 0; i < player.Actions.Count; i++)
+        JsonDocument? document = InputMap.Parse(json, Path, problems);
+        if (document is null)
         {
-            ActionBindings bound = player.Actions[i];
-            ActionBindings? action = map.FindAction(bound.Action);
-            if (action is null)
+            return map;
+        }
+
+        FieldReader file = FieldReader.ForFile(document.RootElement, Path, problems);
+        JsonElement list;
+        if (file.TryGetList("changes"u8, out list))
+        {
+            foreach (JsonElement item in list.EnumerateArray())
             {
-                problems.Add(Path + ": " + _tags.GetName(bound.Action) + " is not an action of the game's map, so its bindings were left out.");
+                FieldReader fields = file.Over(item, Path + ": a change");
+                LoadChange(in fields, map);
+            }
+        }
+
+        document.Dispose();
+        return map;
+    }
+
+    /// <summary>Puts one change in place: over the binding it was made to, over another of the same way when the project has that one no more, or beside them.</summary>
+    private void LoadChange(in FieldReader fields, InputMap map)
+    {
+        if (!fields.IsObject)
+        {
+            return;
+        }
+
+        Tag tag = fields.Tag("action"u8, _tags);
+        ActionBindings? action = map.FindAction(tag);
+        if (action is null)
+        {
+            fields.Tell("action"u8, "is '" + _tags.GetName(tag) + "', which is not an action of the game's map, so the change is left out.");
+            return;
+        }
+
+        FieldReader made = fields.Inside("is"u8);
+        InputBinding binding = InputMap.ReadBinding(in made);
+        if (binding.IsNone)
+        {
+            return;
+        }
+
+        int found = -1;
+        JsonElement given;
+        if (fields.TryGet("was"u8, out given))
+        {
+            FieldReader before = fields.Inside("was"u8);
+            InputBinding was = InputMap.ReadBinding(in before);
+            found = action.Bindings.IndexOf(was);
+            if (found < 0)
+            {
+                found = FindReplaced(action.Bindings, binding.Value, in binding);
+            }
+        }
+
+        if (found < 0)
+        {
+            action.Bindings.Add(binding);
+            return;
+        }
+
+        action.Bindings[found] = binding;
+    }
+
+    /// <summary>The binding the input takes the place of: the first on its device with the way, or of its kind for what is never pressed; -1 for none.</summary>
+    private static int FindReplaced(List<InputBinding> bindings, Vector2 way, in InputBinding input)
+    {
+        for (int i = 0; i < bindings.Count; i++)
+        {
+            InputBinding binding = bindings[i];
+            if (!input.IsPressable)
+            {
+                if (binding.Kind == input.Kind)
+                {
+                    return i;
+                }
+
                 continue;
             }
 
-            action.Bindings.Clear();
-            action.Bindings.AddRange(bound.Bindings);
+            if (binding.IsPressable && binding.Device == input.Device && Vector2.Distance(binding.Value, way) < WayTolerance)
+            {
+                return i;
+            }
         }
 
-        return map;
+        return -1;
+    }
+
+    /// <summary>
+    /// The changes as the file writes them; null with none. A binding stays where the project's it took the place of was, and those
+    /// beside them come after, so the two lists side by side tell which was made to which.
+    /// </summary>
+    private string? Write()
+    {
+        JsonWriterOptions options = new JsonWriterOptions();
+        options.Indented = true;
+        MemoryStream stream = new MemoryStream();
+        Utf8JsonWriter writer = new Utf8JsonWriter(stream, options);
+        writer.WriteStartObject();
+        writer.WriteStartArray("changes"u8);
+        bool any = false;
+        List<ActionBindings> actions = _manager.Map.Actions;
+        for (int i = 0; i < actions.Count; i++)
+        {
+            List<InputBinding> bindings = actions[i].Bindings;
+            ActionBindings? project = _project.FindAction(actions[i].Action);
+            for (int b = 0; b < bindings.Count; b++)
+            {
+                bool replaces = project is not null && b < project.Bindings.Count;
+                if (replaces && project!.Bindings[b] == bindings[b])
+                {
+                    continue;
+                }
+
+                any = true;
+                writer.WriteStartObject();
+                writer.WriteString("action"u8, _tags.GetName(actions[i].Action));
+                if (replaces)
+                {
+                    writer.WritePropertyName("was"u8);
+                    InputMap.WriteBinding(writer, project!.Bindings[b]);
+                }
+
+                writer.WritePropertyName("is"u8);
+                InputMap.WriteBinding(writer, bindings[b]);
+                writer.WriteEndObject();
+            }
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+        writer.Dispose();
+        if (!any)
+        {
+            return null;
+        }
+
+        byte[] bytes = stream.ToArray();
+        return Encoding.UTF8.GetString(bytes);
     }
 }

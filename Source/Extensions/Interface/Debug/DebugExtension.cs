@@ -64,6 +64,11 @@ public sealed class DebugExtension : GameModule
             _page.Add(new SoundWindow(game.Audio));
         }
 
+        if (game.UI is not null)
+        {
+            _page.Add(new InterfaceWindow(game.UI));
+        }
+
         _system = new DebugSystem(game, _page);
         game.Frame.Add(FramePhaseType.Settled, _system);
         RenderManager? render = game.Graphics;

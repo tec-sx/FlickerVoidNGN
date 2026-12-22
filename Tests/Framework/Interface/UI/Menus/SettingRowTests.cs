@@ -119,4 +119,19 @@ public sealed class SettingRowTests
         row.NameText.Should().Be("Synchro verticale");
         row.AboutText.Should().Be("Waits for the screen to draw each frame");
     }
+
+    [Fact]
+    public void AnAmountWithItsLimitsTurnedRoundOrGivenNoNumberStaysANumber()
+    {
+        using SettingRowTestsBuilder builder = new SettingRowTestsBuilder();
+        ConfigVariable gain = builder.Add(ConfigVariable.CreateNumber("audio.Test", "A gain", 0.5f));
+        SettingRow row = builder.Row(gain);
+        row.Minimum = 1;
+        row.Maximum = 0;
+
+        row.Increase();
+        row.Amount = float.NaN;
+
+        gain.Number.Should().BeApproximately(0.6f, 0.001f);
+    }
 }
