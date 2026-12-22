@@ -10,7 +10,7 @@ using Straylight.Editor.Controls.Timelines;
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Inspector;
 using Straylight.Editor.Viewports;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 namespace Straylight.Editor.Tests.Viewports;
 

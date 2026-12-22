@@ -5,8 +5,8 @@ using Avalonia;
 using Avalonia.Media;
 
 using Straylight.Editor.Core.Architect;
-using Straylight.Extensions.Gameplay.Architect.Making;
-using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Extensions.Presentation.Architect.Making;
+using Straylight.Extensions.Presentation.Architect.Plans;
 
 namespace Straylight.Editor.Viewports;
 
