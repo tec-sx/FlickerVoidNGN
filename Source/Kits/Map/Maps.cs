@@ -20,7 +20,6 @@ public sealed class Maps
     public readonly EventList<MapEvent> Events;
 
     private readonly Game _game;
-    private Entity _navigator;
     private MapDefinition? _map;
     private int _layer = -1;
     private Entity _tracked;
@@ -33,20 +32,6 @@ public sealed class Maps
         _game = game;
         Markers = markers;
         Events = events;
-    }
-
-    /// <summary>The one whose place the maps are read from; none for nobody.</summary>
-    public Entity Navigator
-    {
-        get
-        {
-            return _navigator;
-        }
-
-        set
-        {
-            _navigator = value;
-        }
     }
 
     /// <summary>The map in use; null where none covers the navigator.</summary>
@@ -199,11 +184,11 @@ public sealed class Maps
     /// <summary>One frame: the map in use, markers found by coming near, and which show.</summary>
     public void Update()
     {
-        bool hasPlace = !_navigator.IsNone && _game.Entities.IsAlive(_navigator);
+        bool hasPlace = !_game.Player.IsNone && _game.Entities.IsAlive(_game.Player);
         Vector3 place = Vector3.Zero;
         if (hasPlace)
         {
-            place = _game.Transforms.GetWorldPosition(_navigator);
+            place = _game.Transforms.GetWorldPosition(_game.Player);
         }
 
         FindMap(hasPlace, place);
@@ -229,7 +214,7 @@ public sealed class Maps
             bool visible = rows[i].Enabled && rows[i].Discovered;
             if (visible)
             {
-                RuleContext context = new RuleContext(_navigator, marker, _game.Facts, _game.EntityTags, _game.Entities);
+                RuleContext context = new RuleContext(_game.Player, marker, _game.Facts, _game.EntityTags, _game.Entities);
                 visible = rows[i].Definition.VisibleWhen.Evaluate(in context);
             }
 
@@ -265,7 +250,7 @@ public sealed class Maps
         if (hasPlace)
         {
             ReadOnlySpan<MapDefinition> maps = _game.Definitions.All<MapDefinition>();
-            RuleContext context = new RuleContext(_navigator, Entity.None, _game.Facts, _game.EntityTags, _game.Entities);
+            RuleContext context = new RuleContext(_game.Player, Entity.None, _game.Facts, _game.EntityTags, _game.Entities);
             for (int i = 0; i < maps.Length; i++)
             {
                 MapDefinition map = maps[i];
@@ -341,12 +326,12 @@ public sealed class Maps
     /// </summary>
     public int GetCompass(Span<CompassMark> into, Vector3 facing)
     {
-        if (_navigator.IsNone || !_game.Entities.IsAlive(_navigator))
+        if (_game.Player.IsNone || !_game.Entities.IsAlive(_game.Player))
         {
             return 0;
         }
 
-        Vector3 place = _game.Transforms.GetWorldPosition(_navigator);
+        Vector3 place = _game.Transforms.GetWorldPosition(_game.Player);
         float heading = GetBearing(facing);
         int count = 0;
         Span<MapMarker> rows = Markers.Table.Rows;

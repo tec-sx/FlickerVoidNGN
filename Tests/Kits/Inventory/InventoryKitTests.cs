@@ -140,7 +140,7 @@ public sealed class InventoryKitTests : IDisposable
     {
         _builder.WithData("AleInteractable.sldata", """
             { "type": "interactable", "id": "Interactable.Ale", "offers": [ { "effects": [ { "type": "pickUp" } ] } ] }
-            """).WithAda("\"inventory\": { }, \"interactor\": { \"definition\": \"Interactor.Person\" }")
+            """).WithAda("\"inventory\": { }, \"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }")
             .WithChest("\"pickup\": { \"item\": \"Item.Ale\", \"count\": 2 }, \"interactable\": { \"definition\": \"Interactable.Ale\" }").Build();
         _builder.Run();
         Entity chest = _builder.Find(Chest);

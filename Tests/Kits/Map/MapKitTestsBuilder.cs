@@ -76,7 +76,7 @@ public sealed class MapKitTestsBuilder : IDisposable
     public Game Build()
     {
         string scene = "{ \"entities\": [ " + _more
-            + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, \"mapNavigator\": { } }, "
+            + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, \"player\": { } }, "
             + "{ \"id\": \"" + Inn + "\", \"name\": \"Inn\", \"transform\": { \"position\": [0, 0, -20] }, \"mapMarker\": { \"definition\": \"Marker.Inn\", \"label\": { \"key\": \"Inn.Lantern\", \"text\": \"The Lantern\" } } }, "
             + "{ \"id\": \"" + Well + "\", \"name\": \"Well\", \"transform\": { \"position\": [10, 0, 0] }, \"mapMarker\": { \"definition\": \"Marker.Well\", \"discoveredFact\": \"Found.Well\" } } ] }";
         Files.Add("Start.slscene", scene);

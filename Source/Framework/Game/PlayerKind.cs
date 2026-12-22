@@ -3,27 +3,27 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Scenes;
 
-namespace Straylight.Kits.Map;
+namespace Straylight.Framework;
 
-/// <summary>The scene kind <c>"mapNavigator": { }</c>: the one whose place the maps and the compass are read from, the protagonist. The last one read wins.</summary>
-public sealed class MapNavigatorKind : ComponentKind
+/// <summary>The scene kind <c>"player": { }</c>: whom the player plays (<see cref="Game.Player"/>). The last one read wins.</summary>
+public sealed class PlayerKind : ComponentKind
 {
-    public const string Key = "mapNavigator";
+    public const string Key = "player";
 
-    private readonly Maps _maps;
+    private readonly Game _game;
 
-    public MapNavigatorKind(Maps maps)
-        : base(Key, 81)
+    public PlayerKind(Game game)
+        : base(Key, 5)
     {
         BelongsToWorld = true;
-        _maps = maps;
+        _game = game;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            _maps.Navigator = entities[i];
+            _game.Player = entities[i];
         }
     }
 
@@ -35,14 +35,14 @@ public sealed class MapNavigatorKind : ComponentKind
 
     public override bool Has(Entity entity)
     {
-        return _maps.Navigator == entity && !entity.IsNone;
+        return _game.Player == entity && !entity.IsNone;
     }
 
     public override void Remove(Entity entity)
     {
-        if (_maps.Navigator == entity)
+        if (_game.Player == entity)
         {
-            _maps.Navigator = Entity.None;
+            _game.Player = Entity.None;
         }
     }
 

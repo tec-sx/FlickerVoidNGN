@@ -218,9 +218,9 @@
       "meshLook": {},
       "interactor": {
         "definition": "Interactor.Keeper",
-        "player": true
+        "focus": "nearest"
       },
-      "mapNavigator": {},
+      "player": {},
       "dialogue": {
         "speaker": "Speaker.Ada"
       },

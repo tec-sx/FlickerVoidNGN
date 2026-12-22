@@ -138,7 +138,7 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
     {
         string scene = "{ \"entities\": [ "
             + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, "
-            + "\"interactor\": { \"definition\": \"Interactor.Person\", \"player\": true }, \"mapNavigator\": { }, "
+            + "\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }, \"player\": { }, "
             + "\"inventory\": { \"money\": 12, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 3 }, { \"item\": \"Item.Coat\" } ] } }, "
             + "{ \"id\": \"" + Bell + "\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 0, 1] }, \"interactable\": { \"definition\": \"Interactable.Bell\" }, "
             + "\"dialogue\": { \"speaker\": \"Speaker.Bell\", \"conversation\": \"Flows/Bell.slflow\" } }, "

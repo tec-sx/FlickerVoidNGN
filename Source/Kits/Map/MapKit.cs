@@ -8,8 +8,8 @@ using Straylight.Kits.Map.Markers;
 namespace Straylight.Kits.Map;
 
 /// <summary>
-/// The map kit, a module a game lists: the data <c>map</c> and <c>marker</c>; the scene kinds <c>mapMarker</c> and
-/// <c>mapNavigator</c>; the condition <c>discovered</c>; the effects <c>discoverMarker</c>, <c>trackMarker</c> and
+/// The map kit, a module a game lists: the data <c>map</c> and <c>marker</c>; the scene kind <c>mapMarker</c>; the
+/// condition <c>discovered</c>; the effects <c>discoverMarker</c>, <c>trackMarker</c> and
 /// <c>clearWaypoint</c>; the event list of <see cref="MapEvent"/>; its share of a save; and the system that runs them.
 /// </summary>
 public sealed class MapKit : GameModule
@@ -42,7 +42,6 @@ public sealed class MapKit : GameModule
         EventList<MapEvent> events = game.Events.Declare<MapEvent>(this);
         _maps = new Maps(game, markers, events);
         game.Components.Register(markers);
-        game.Components.Register(new MapNavigatorKind(_maps));
         game.Tags.Declare("Map");
         game.Tags.Declare("Marker");
         Reader reader = new Reader(_maps, game.Names);

@@ -57,7 +57,7 @@ public sealed class Interactions
         }
     }
 
-    /// <summary>The player's actions, read for the interactors marked as the player's; null for none.</summary>
+    /// <summary>The player's actions, which drive the interactor of <see cref="Game.Player"/>; null for none.</summary>
     public ActionManager? Input
     {
         get
@@ -69,22 +69,6 @@ public sealed class Interactions
         {
             _input = value;
         }
-    }
-
-    /// <summary>The first interactor marked as the player's; none when there is none.</summary>
-    public Entity FindPlayer()
-    {
-        Span<Interactor> rows = Interactors.Table.Rows;
-        ReadOnlySpan<Entity> entities = Interactors.Table.Entities;
-        for (int i = 0; i < rows.Length; i++)
-        {
-            if (rows[i].IsPlayer)
-            {
-                return entities[i];
-            }
-        }
-
-        return Entity.None;
     }
 
     public Entity GetFocus(Entity interactor)
@@ -281,7 +265,7 @@ public sealed class Interactions
         Entity focus = FindFocus(interactor, ref row);
         ChangeFocus(interactor, ref row, focus);
         ForgetDone(interactor, ref row);
-        if (row.IsPlayer && _input is not null)
+        if (interactor == _game.Player && _input is not null)
         {
             ReadInput(interactor, at);
         }

@@ -150,7 +150,7 @@ public sealed class StoryKitTests
         using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
         builder.Build();
         Entity player = builder.Game.Entities.Create();
-        builder.Quests.Player = player;
+        builder.Game.Player = player;
         builder.Quests.Start(builder.Quest("Quest.Oath"));
         builder.Settle();
 
@@ -170,7 +170,7 @@ public sealed class StoryKitTests
         builder.Quests.Start(builder.Quest("Quest.Oath"));
         builder.Settle();
 
-        builder.Quests.Player = sworn;
+        builder.Game.Player = sworn;
         builder.Settle();
 
         builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);

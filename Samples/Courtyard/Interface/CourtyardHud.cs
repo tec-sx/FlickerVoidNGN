@@ -74,7 +74,7 @@ public sealed class CourtyardHud : GameSystem
         kit.SetHudPart(HudPartType.Bottom, Actions);
         if (inventories is not null)
         {
-            Items = new ItemsContent(game, inventories, interactions);
+            Items = new ItemsContent(game, inventories);
             ItemsNode = kit.AddHubPage(ItemsPage, Items);
             kit.HubKeyPage = ItemsNode;
         }
@@ -225,11 +225,6 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        if (_interactions is not null)
-        {
-            _quests.Player = _interactions.FindPlayer();
-        }
-
         long number = _game.RuleChanges.Number;
         if (number == _questsSeen)
         {
@@ -298,7 +293,7 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        Entity player = _interactions.FindPlayer();
+        Entity player = _game.Player;
         Entity focus = _interactions.GetFocus(player);
         Entity thing = _interactions.FindInteractable(focus);
         int at;
@@ -361,13 +356,8 @@ public sealed class CourtyardHud : GameSystem
 
     private void UpdateWays()
     {
-        Entity navigator = Entity.None;
-        if (_maps is not null)
-        {
-            navigator = _maps.Navigator;
-        }
-
-        if (navigator.IsNone || !_game.Entities.IsAlive(navigator))
+        Entity player = _game.Player;
+        if (_maps is null || player.IsNone)
         {
             Span<CompassMark> none = Span<CompassMark>.Empty;
             Compass.Update(false, 0, none);
@@ -377,12 +367,12 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        Vector3 place = _game.Transforms.GetWorldPosition(navigator);
-        Quaternion rotation = _game.Transforms.GetWorldRotation(navigator);
+        Vector3 place = _game.Transforms.GetWorldPosition(player);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(player);
         Vector3 facing = Vector3.Transform(Vector3.UnitZ, rotation);
         float heading = Maps.GetBearing(facing);
         Span<CompassMark> marks = _marks;
-        int count = _maps!.GetCompass(marks, facing);
+        int count = _maps.GetCompass(marks, facing);
         ReadOnlySpan<CompassMark> read = marks.Slice(0, count);
         Compass.Update(true, heading, read);
         ShowCompass(true);

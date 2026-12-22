@@ -33,7 +33,7 @@ public sealed class DefinitionKindTestsBuilder
 
     private const string Scene = """
         { "entities": [
-          { "id": "00000000000000a1", "name": "Ada", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Ada" }, "mapNavigator": { },
+          { "id": "00000000000000a1", "name": "Ada", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Ada", "focus": "nearest" }, "player": { },
             "inventory": { "items": [ { "item": "Item.Ale", "count": 3 } ], "money": 5 } },
           { "id": "00000000000000b1", "name": "Bell", "transform": { "position": [0, 0, 1] }, "interactable": { "definition": "Interactable.Bell" },
             "mapMarker": { "definition": "Marker.Bell" }, "dialogue": { "speaker": "Speaker.Bell", "conversation": "" } } ] }

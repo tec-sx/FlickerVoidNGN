@@ -178,7 +178,7 @@ public sealed class InteractionKitTests : IDisposable
     {
         _builder.WithData("Dog.sldata", """
             { "type": "interactor", "id": "Interactor.Dog", "kind": "Interactor.Dog", "blockedActions": [ "Interaction.Action.Kick" ] }
-            """).WithAda("\"interactor\": { \"definition\": \"Interactor.Dog\" }").WithBellData("""
+            """).WithAda("\"interactor\": { \"definition\": \"Interactor.Dog\", \"focus\": \"nearest\" }").WithBellData("""
             { "type": "interactable", "id": "Interactable.Bell", "offers": [ { "action": "Interaction.Action.Kick", "effects": [ { "type": "addFact", "fact": "Bell.Kicked" } ] } ] }
             """).Build();
         _builder.Run();
@@ -295,7 +295,7 @@ public sealed class InteractionKitTests : IDisposable
     [Fact]
     public void TheGameIsHeardFromThePlayersEyes()
     {
-        _builder.WithAda("\"interactor\": { \"definition\": \"Interactor.Person\", \"player\": true }").WithSound().Build();
+        _builder.WithAda("\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }, \"player\": { }").WithSound().Build();
         Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);
 
         _builder.Run();
@@ -352,7 +352,7 @@ public sealed class InteractionKitTests : IDisposable
             { "type": "interactable", "id": "Interactable.Bell", "offers": [
               { "action": "Interaction.Action.Ring", "gesture": "hold", "seconds": 0.5, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
             """).WithEntries("""
-            { "id": "00000000000000a2", "name": "Bo", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Person" } },
+            { "id": "00000000000000a2", "name": "Bo", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Person", "focus": "nearest" } },
             """).Build();
         _builder.Run();
         Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);

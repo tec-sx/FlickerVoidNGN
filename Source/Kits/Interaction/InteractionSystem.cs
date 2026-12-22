@@ -26,7 +26,7 @@ public sealed class InteractionSystem : GameSystem
 
     private void HearFromPlayer()
     {
-        Entity player = _interactions.FindPlayer();
+        Entity player = _game.Player;
         if (_game.Audio is null || player == _ears)
         {
             return;

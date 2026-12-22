@@ -40,7 +40,7 @@ public sealed class InteractionKitTestsBuilder : IDisposable
           { "action": "Interaction.Action.Ring", "display": { "key": "Bell.Ring", "text": "Ring" }, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
         """;
 
-    private string _ada = "\"interactor\": { \"definition\": \"Interactor.Person\" }";
+    private string _ada = "\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }";
     private string _bell = "\"interactable\": { \"definition\": \"Interactable.Bell\" }";
     private Vector3 _bellPlace = new Vector3(0, 0, 1);
     private string _more = string.Empty;

@@ -8,8 +8,8 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Kits.Interaction.Interactors;
 
 /// <summary>
-/// The scene kind <c>"interactor": { "definition": "Interactor.Player", "focus": "pointer", "player": true }</c> (<c>focus</c>:
-/// <c>pointer</c>, <c>nearest</c> or <c>script</c>; <c>nearest</c> when not written). Playing, its entity carries the definition's
+/// The scene kind <c>"interactor": { "definition": "Interactor.Player", "focus": "pointer" }</c> (<c>focus</c>:
+/// <c>pointer</c>, <c>nearest</c> or <c>script</c>, the one when not written, which looks for nothing by itself). Playing, its entity carries the definition's
 /// granted tags.
 /// </summary>
 public sealed class InteractorKind : ComponentKind
@@ -17,6 +17,8 @@ public sealed class InteractorKind : ComponentKind
     public const string Key = "interactor";
 
     public readonly ComponentTable<Interactor> Table = new ComponentTable<Interactor>(4);
+
+    private static readonly string[] FocusNames = new string[] { "pointer", "nearest", "script" };
 
     private readonly DefinitionLibrary _definitions;
     private readonly TagRegistry _tags;
@@ -26,8 +28,8 @@ public sealed class InteractorKind : ComponentKind
         : base(Key, 71)
     {
         BelongsToWorld = true;
-        SetDefaults("{ \"definition\": \"\", \"focus\": \"nearest\", \"player\": false }");
-        SetChoices("focus", new string[] { "nearest", "pointer", "script" });
+        SetDefaults("{ \"definition\": \"\", \"focus\": \"script\" }");
+        SetChoices("focus", FocusNames);
         _definitions = definitions;
         _tags = tags;
         _carried = carried;
@@ -45,34 +47,18 @@ public sealed class InteractorKind : ComponentKind
                 continue;
             }
 
-            string? focus = fields.Text("focus"u8);
-            FocusModeType mode = FocusModeType.Nearest;
-            if (focus == "pointer")
-            {
-                mode = FocusModeType.Pointer;
-            }
-            else if (focus == "script")
-            {
-                mode = FocusModeType.Script;
-            }
-            else if (focus is not null && focus != "nearest")
-            {
-                context.Problem(i, "its interactor's focus \"" + focus + "\" is none of pointer, nearest and script.");
-            }
-
-            bool player = fields.Switch("player"u8, false);
-            Add(entities[i], definition, mode, player);
+            int mode = fields.Word("focus"u8, FocusNames, (int)FocusModeType.Script);
+            Add(entities[i], definition, (FocusModeType)mode);
         }
     }
 
     /// <summary>Makes the entity an interactor of the definition, looking at nothing.</summary>
-    public void Add(Entity entity, InteractorDefinition definition, FocusModeType mode, bool isPlayer)
+    public void Add(Entity entity, InteractorDefinition definition, FocusModeType mode)
     {
         Table.Remove(entity);
         ref Interactor row = ref Table.Add(entity);
         row.Definition = definition;
         row.Mode = mode;
-        row.IsPlayer = isPlayer;
         row.Offer = -1;
     }
 
@@ -136,18 +122,9 @@ public sealed class InteractorKind : ComponentKind
         {
             Interactor row = Table.Rows[at];
             writer.WriteString("definition", _tags.GetName(row.Definition.Id));
-            if (row.Mode == FocusModeType.Pointer)
+            if (row.Mode != FocusModeType.Script)
             {
-                writer.WriteString("focus", "pointer");
-            }
-            else if (row.Mode == FocusModeType.Script)
-            {
-                writer.WriteString("focus", "script");
-            }
-
-            if (row.IsPlayer)
-            {
-                writer.WriteBoolean("player", true);
+                writer.WriteString("focus", FocusNames[(int)row.Mode]);
             }
         }
 

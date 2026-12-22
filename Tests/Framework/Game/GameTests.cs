@@ -113,6 +113,27 @@ public class GameTests
     }
 
     [Fact]
+    public void TheScenesPlayerIsTheGamesUntilTheyAreGone()
+    {
+        using Game game = new GameTestsBuilder()
+            .WithFile("Scenes/Hall.slscene", "{ \"entities\": [ { \"id\": \"00000000000000a1\", \"name\": \"Ada\", \"player\": { } } ] }")
+            .Build();
+        long before = game.RuleChanges.Number;
+
+        game.Scenes.Load("Scenes/Hall.slscene");
+        Entity ada = game.Player;
+        long after = game.RuleChanges.Number;
+        Entity named = game.Names.Find(new EntityId(0xa1));
+        game.Entities.Destroy(ada);
+        GameTestsBuilder.Step(game, 0.02f);
+
+        ada.IsNone.Should().BeFalse();
+        ada.Should().Be(named);
+        after.Should().BeGreaterThan(before, "rules that ask about the player are asked again");
+        game.Player.IsNone.Should().BeTrue();
+    }
+
+    [Fact]
     public void WhileNotPlayingOnlyTheSystemsThatRunWhileEditingRunAndTimeStands()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().NotPlaying();

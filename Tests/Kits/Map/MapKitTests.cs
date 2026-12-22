@@ -17,7 +17,7 @@ public sealed class MapKitTests : IDisposable
     }
 
     [Fact]
-    public void TheMapInUseIsTheOneUnderTheNavigatorAndAnAvailableInteriorWins()
+    public void TheMapInUseIsTheOneUnderThePlayerAndAnAvailableInteriorWins()
     {
         _builder.Build();
         _builder.Run();
@@ -35,7 +35,7 @@ public sealed class MapKitTests : IDisposable
     }
 
     [Fact]
-    public void AMarkerToDiscoverShowsOnlyOnceTheNavigatorCameNearAndSetsItsFact()
+    public void AMarkerToDiscoverShowsOnlyOnceThePlayerCameNearAndSetsItsFact()
     {
         _builder.Build();
         _builder.Run();

@@ -103,6 +103,7 @@ public sealed class Game : IDisposable
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
     private readonly int _loadedModules;
+    private Entity _player;
     private bool _playing;
     private int _stopped;
     private int _collectIn;
@@ -161,6 +162,7 @@ public sealed class Game : IDisposable
 
             Components.Register(new TransformKind(Transforms));
             Components.Register(new TagKind(EntityTags, Tags));
+            Components.Register(new PlayerKind(this));
             Volumes = new VolumeShapes();
             Components.Register(new VolumeShapeKind(Volumes));
             Rails = new RailTable(Transforms);
@@ -308,6 +310,27 @@ public sealed class Game : IDisposable
         get
         {
             return _playing;
+        }
+    }
+
+    /// <summary>
+    /// Whom the player plays, as the scene's <c>player</c> says or the game sets: whose offers and actions the input drives, whom rules with
+    /// no one else to ask are asked about, where maps are read from. None while there is nobody.
+    /// </summary>
+    public Entity Player
+    {
+        get
+        {
+            return _player;
+        }
+
+        set
+        {
+            if (_player != value)
+            {
+                _player = value;
+                RuleChanges.Move();
+            }
         }
     }
 

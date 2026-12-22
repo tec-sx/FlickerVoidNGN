@@ -10,7 +10,7 @@ namespace Straylight.Kits.Story;
 /// The quests of the data read: starts them by their conditions or by effects, does their objectives and completes them as facts
 /// change, fails them, and follows the one the player tracks. Every state lives in facts (a quest's id holds its state, an
 /// objective's id is true once done, <c>Story.Tracked</c> names the tracked quest), so saves keep it all. Conditions are checked for
-/// <see cref="Player"/>, which the game sets. It makes nothing each frame.
+/// <see cref="Game.Player"/>. It makes nothing each frame.
 /// </summary>
 public sealed class Quests
 {
@@ -23,7 +23,6 @@ public sealed class Quests
     private readonly EventList<QuestEvent> _events;
     private readonly Tag _tracked;
     private bool _changed;
-    private Entity _player;
 
     public Quests(Game game, EventList<QuestEvent> events)
     {
@@ -37,24 +36,6 @@ public sealed class Quests
         get
         {
             return _events;
-        }
-    }
-
-    /// <summary>Whom the quests' conditions are checked for and their effects applied to, as the instigator.</summary>
-    public Entity Player
-    {
-        get
-        {
-            return _player;
-        }
-
-        set
-        {
-            if (_player != value)
-            {
-                _player = value;
-                _game.RuleChanges.Move();
-            }
         }
     }
 
@@ -301,7 +282,7 @@ public sealed class Quests
 
     private RuleContext CreateContext()
     {
-        return _game.Flow.CreateContext(Player, Entity.None);
+        return _game.Flow.CreateContext(_game.Player, Entity.None);
     }
 
     private void Tell(QuestEventType type, QuestDefinition? quest, int objective)
