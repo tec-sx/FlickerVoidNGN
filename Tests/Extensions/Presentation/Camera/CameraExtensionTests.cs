@@ -112,6 +112,17 @@ public sealed class CameraExtensionTests : IDisposable
     }
 
     [Fact]
+    public void AWrongValueInsideACuesTransitionIsToldWithItsEntity()
+    {
+        string wrong = Room.Replace("\"camera\": \"00000000000000c2\", \"on\": \"both\"", "\"camera\": \"00000000000000c2\", \"exitTransition\": { \"type\": \"blend\", \"seconds\": -1 }");
+
+        _builder.WithScene(wrong).Build();
+        _builder.Run();
+
+        _builder.LogText().Should().Contain("Room Cue (00000000000000a1): its cameraCue's exitTransition's seconds -1 is outside what it takes (at least 0), so 0 is used.");
+    }
+
+    [Fact]
     public void TheEffectsSwitchPushPopAndFade()
     {
         _builder.WithScene(Room).Build();

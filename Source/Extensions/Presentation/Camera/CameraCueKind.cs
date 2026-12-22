@@ -83,13 +83,9 @@ internal sealed class CameraCueKind : ComponentKind
                 context.Problem(i, "its cameraCue names no camera.");
             }
 
-            JsonElement transition;
-            item.TryGetProperty("transition"u8, out transition);
-            row.Transition = CameraTransition.Read(transition, out problem);
+            row.Transition = CameraTransition.Read(fields, "transition"u8, out problem);
             Tell(context, i, problem);
-            JsonElement exitTransition;
-            item.TryGetProperty("exitTransition"u8, out exitTransition);
-            row.ExitTransition = CameraTransition.Read(exitTransition, out problem);
+            row.ExitTransition = CameraTransition.Read(fields, "exitTransition"u8, out problem);
             Tell(context, i, problem);
             string on = fields.Text("on"u8, "enter");
             switch (on)

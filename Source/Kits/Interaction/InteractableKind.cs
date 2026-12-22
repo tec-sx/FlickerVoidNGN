@@ -61,7 +61,8 @@ public sealed class InteractableKind : ComponentKind
                 context.Problem(i, "its interactable has more than four offers; the rest are left out.");
             }
 
-            Add(entities[i], definition, fields.Switch("enabled"u8, true));
+            bool enabled = fields.Switch("enabled"u8, true);
+            Add(entities[i], definition, enabled);
         }
     }
 

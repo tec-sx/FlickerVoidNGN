@@ -351,6 +351,23 @@ public sealed class DirectionManagerTests : IDisposable
     }
 
     [Fact]
+    public void AListOfAKindThatIsNotOneIsTold()
+    {
+        _builder.WithScene("""
+            {
+              "entities": [
+                { "id": "00000000000000c1", "name": "Wide", "camera": { }, "boom": { "layers": "world" } }
+              ]
+            }
+            """)
+            .Build();
+
+        _builder.Run();
+
+        _builder.LogText().Should().Contain("Wide (00000000000000c1): its boom's layers is a text, not a list, so it is left out.");
+    }
+
+    [Fact]
     public void ShowingAfterABlendToTheSameCameraIsNoCut()
     {
         _builder.WithScene(Yard).WithGraphics().Build();

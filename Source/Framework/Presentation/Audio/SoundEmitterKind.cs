@@ -52,7 +52,8 @@ internal sealed class SoundEmitterKind : ComponentKind
             }
 
             Entity entity = entities[i];
-            _emitters.Add(entity, sound, fields.Switch("playing"u8, true));
+            bool playing = fields.Switch("playing"u8, true);
+            _emitters.Add(entity, sound, playing);
             float volume = fields.Number("volume"u8, 1);
             if (volume != 1)
             {

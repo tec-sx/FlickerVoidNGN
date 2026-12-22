@@ -37,6 +37,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: bash .github/scripts/install-newer-lavapipe.sh
+      # The SDK comes from the action's cache, which keeps its files but not the registry's list of layers.
+      - name: Register the validation layer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $layer = Get-ChildItem "$env:VULKAN_SDK\Bin" -Filter VkLayer_khronos_validation.json | Select-Object -First 1
+          if (-not $layer) { throw "The Vulkan SDK in $env:VULKAN_SDK has no validation layer." }
+          New-Item -Path HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers -Force | Out-Null
+          New-ItemProperty -Path HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers -Name $layer.FullName -Value 0 -PropertyType DWord -Force | Out-Null
       # Beside the tests and samples, NGX finds no DLSS on these GPUs, so the devices turn it off as on every GPU without it.
       - name: Build the engine's DLSS library
         shell: bash
@@ -79,6 +88,8 @@ jobs:
           # llvmpipe's linear rasterizer reads push constants past the first 16 bytes as zero on full-rectangle draws.
           LP_PERF: no_rast_linear
           FLICKERVOID_REQUIRE_MANIFOLD: "1"
+          # The editor's tests start dotnet for a project, which builds against the engine this names.
+          FLICKERVOID_ENGINE: ${{ github.workspace }}
       - name: Report a stalled test run
         if: failure()
         shell: bash

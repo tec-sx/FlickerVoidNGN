@@ -60,22 +60,24 @@ public struct CameraTransition
         return transition;
     }
 
-    /// <summary>The transition in a file's object; a cut when it is left out, and null with the problem when it can't be read.</summary>
-    public static CameraTransition Read(JsonElement data, out string? problem)
+    /// <summary>The transition a field holds; a cut when it is left out, or, with the problem, when it can't be read.</summary>
+    public static CameraTransition Read(FieldReader owner, ReadOnlySpan<byte> name, out string? problem)
     {
         problem = null;
         CameraTransition transition = new CameraTransition();
-        FieldReader fields = FieldReader.Silent(data);
-        if (data.ValueKind != JsonValueKind.Object)
+        JsonElement data;
+        if (!owner.TryGet(name, out data))
         {
-            if (data.ValueKind != JsonValueKind.Undefined && data.ValueKind != JsonValueKind.Null)
-            {
-                problem = "its transition is not an object.";
-            }
-
             return transition;
         }
 
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            problem = "its transition is not an object.";
+            return transition;
+        }
+
+        FieldReader fields = owner.Inside(name);
         string type = fields.Text("type"u8, "cut");
         switch (type)
         {

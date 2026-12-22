@@ -54,7 +54,8 @@ internal sealed class PerceiverKind : ComponentKind
             PerceiverDescription description = PerceiverDescription.Default();
             description.SightRange = fields.Number("sightRange"u8, description.SightRange);
             float angle = NavigationScenes.ToDegrees(description.SightAngle);
-            description.SightAngle = NavigationScenes.ToRadians(fields.Number("sightAngle"u8, angle));
+            angle = fields.Number("sightAngle"u8, angle);
+            description.SightAngle = NavigationScenes.ToRadians(angle);
             description.HearingRange = fields.Number("hearingRange"u8, description.HearingRange);
             description.EyeHeight = fields.Number("eyeHeight"u8, description.EyeHeight);
             description.NeedsLineOfSight = fields.Switch("lineOfSight"u8, description.NeedsLineOfSight);

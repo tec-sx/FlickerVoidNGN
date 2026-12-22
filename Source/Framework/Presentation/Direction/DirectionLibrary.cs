@@ -364,7 +364,7 @@ public sealed class DirectionLibrary : IDisposable
             FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             LensFlare flare = new LensFlare();
             JsonElement ghosts;
-            if (fields.TryGet("ghosts"u8, out ghosts) && ghosts.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("ghosts"u8, out ghosts))
             {
                 int count = 0;
                 foreach (JsonElement ghost in ghosts.EnumerateArray())
@@ -417,7 +417,7 @@ public sealed class DirectionLibrary : IDisposable
             FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             List<SequenceTrack> tracks = new List<SequenceTrack>();
             JsonElement list;
-            if (fields.TryGet("tracks"u8, out list) && list.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("tracks"u8, out list))
             {
                 int index = 0;
                 foreach (JsonElement item in list.EnumerateArray())
@@ -463,23 +463,24 @@ public sealed class DirectionLibrary : IDisposable
         EntityId subject = fields.Id("subject"u8);
         Curve[] one = new Curve[1];
         Curve time = Curve.Empty;
-        JsonElement curve;
-        if (fields.TryGet("time"u8, out curve) && curve.ValueKind == JsonValueKind.Object)
+        FieldReader curve = fields.Inside("time"u8);
+        if (curve.IsObject)
         {
-            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s time", _problems);
+            DirectionReading.ReadCurves(curve.Data, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s time", _problems);
             time = one[0];
         }
 
         Curve value = Curve.Empty;
-        if (fields.TryGet("value"u8, out curve) && curve.ValueKind == JsonValueKind.Object)
+        curve = fields.Inside("value"u8);
+        if (curve.IsObject)
         {
-            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s value", _problems);
+            DirectionReading.ReadCurves(curve.Data, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s value", _problems);
             value = one[0];
         }
 
         List<SequenceMark> marks = new List<SequenceMark>();
         JsonElement list;
-        if (fields.TryGet("marks"u8, out list) && list.ValueKind == JsonValueKind.Array)
+        if (fields.TryGetList("marks"u8, out list))
         {
             foreach (JsonElement mark in list.EnumerateArray())
             {

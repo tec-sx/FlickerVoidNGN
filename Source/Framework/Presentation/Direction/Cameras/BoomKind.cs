@@ -63,7 +63,7 @@ internal sealed class BoomKind : ComponentKind
             description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
             description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle, 0, float.MaxValue);
             JsonElement layers;
-            if (fields.TryGet("layers"u8, out layers) && layers.ValueKind == JsonValueKind.Array)
+            if (fields.TryGetList("layers"u8, out layers))
             {
                 description.Layers = ReadLayers(layers, context, i);
             }

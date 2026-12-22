@@ -66,7 +66,8 @@ public sealed class InteractorKind : ComponentKind
                 context.Problem(i, "its interactor's focus \"" + focus + "\" is none of pointer, nearest and script.");
             }
 
-            Add(entities[i], definition, mode, fields.Switch("player"u8, false));
+            bool player = fields.Switch("player"u8, false);
+            Add(entities[i], definition, mode, player);
         }
     }
 

@@ -63,9 +63,7 @@ public sealed class SwitchCameraEffect : Effect
             throw new InvalidDataException("A switchCamera names its camera.");
         }
 
-        JsonElement transition;
-        data.TryGetProperty("transition"u8, out transition);
-        effect.Transition = CameraTransition.Read(transition, out problem);
+        effect.Transition = CameraTransition.Read(fields, "transition"u8, out problem);
         Throw(problem);
         return effect;
     }

@@ -214,10 +214,10 @@ internal sealed class AnimatorKind : ComponentKind
         description.Fade = fields.Number("fade"u8, description.Fade);
         description.Speed = fields.Number("speed"u8, description.Speed);
         description.MeasureMotion = fields.Switch("measureMotion"u8, description.MeasureMotion);
-        JsonElement plays;
-        if (fields.TryGet("plays"u8, out plays) && plays.ValueKind == JsonValueKind.Object)
+        FieldReader plays = fields.Inside("plays"u8);
+        if (plays.IsObject)
         {
-            foreach (JsonProperty play in plays.EnumerateObject())
+            foreach (JsonProperty play in plays.Data.EnumerateObject())
             {
                 if (play.Value.ValueKind == JsonValueKind.String)
                 {

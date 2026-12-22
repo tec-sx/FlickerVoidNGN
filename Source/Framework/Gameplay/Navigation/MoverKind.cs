@@ -52,7 +52,8 @@ internal sealed class MoverKind : ComponentKind
             MoverDescription description = MoverDescription.Of(speed);
             description.RunSpeed = fields.Number("runSpeed"u8, description.RunSpeed);
             float turnDegrees = NavigationScenes.ToDegrees(description.TurnSpeed);
-            description.TurnSpeed = NavigationScenes.ToRadians(fields.Number("turnSpeed"u8, turnDegrees));
+            turnDegrees = fields.Number("turnSpeed"u8, turnDegrees);
+            description.TurnSpeed = NavigationScenes.ToRadians(turnDegrees);
             description.GroundOffset = fields.Number("groundOffset"u8, 0);
             description.UsesRootMotion = fields.Switch("rootMotion"u8, false);
             try

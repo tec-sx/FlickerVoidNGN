@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Presentation.Camera;
@@ -38,10 +39,9 @@ internal sealed class StartCameraKind : ComponentKind
                 continue;
             }
 
-            JsonElement transitionData;
-            row.TryGetProperty("transition"u8, out transitionData);
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
             string? problem;
-            CameraTransition transition = CameraTransition.Read(transitionData, out problem);
+            CameraTransition transition = CameraTransition.Read(fields, "transition"u8, out problem);
             if (problem is not null)
             {
                 context.Problem(i, problem);

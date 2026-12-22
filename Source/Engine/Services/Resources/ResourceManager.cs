@@ -712,8 +712,10 @@ public sealed class ResourceManager : IDisposable
         return typed;
     }
 
-    /// <summary>Keeps a freshly read object, unless another thread kept one first, which wins.</summary>
-    /// <summary>Keeps what a load read, unless changes were delivered while it read: its caller has it, and the next load reads anew.</summary>
+    /// <summary>
+    /// Keeps what a load read, unless another thread kept one first, which wins, or changes were delivered while it read: then only
+    /// its caller has it, and the next load reads anew.
+    /// </summary>
     private T Keep<T>(string normal, T resource, int deliveries)
         where T : class
     {
