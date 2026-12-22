@@ -44,6 +44,7 @@ public sealed class PoseGraphInstance
     private Vector3 _move;
     private float _moveShare;
     private float _moveTotal;
+    private float _sinceEvaluated;
 
     public PoseGraphInstance(PoseGraph graph)
     {
@@ -93,7 +94,7 @@ public sealed class PoseGraphInstance
     /// </summary>
     public bool HasChanges => _changed;
 
-    /// <summary>The seconds of the last update.</summary>
+    /// <summary>The seconds of the last update; while the pose is worked out, those since it last was.</summary>
     public float DeltaTime { get; private set; }
 
     /// <summary>The pose the last <see cref="Evaluate"/> gave, owned by the instance; the rest pose before the first.</summary>
@@ -377,6 +378,7 @@ public sealed class PoseGraphInstance
     {
         _changed = false;
         DeltaTime = seconds;
+        _sinceEvaluated += seconds;
         _frameLod = _lod;
         _events.Clear();
         _warps.Clear();
@@ -423,6 +425,8 @@ public sealed class PoseGraphInstance
     /// <summary>Works out the pose from the nodes the last update read, inputs first, and gives it.</summary>
     public PoseBuffer Evaluate()
     {
+        DeltaTime = _sinceEvaluated;
+        _sinceEvaluated = 0;
         foreach (GraphStep step in _graph.Steps)
         {
             if (_active[step.Node])

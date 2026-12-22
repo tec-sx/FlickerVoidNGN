@@ -108,22 +108,20 @@ public sealed class SkinPaletteTests
     }
 
     [Fact]
-    public void RemembersWhichPosesTheFrameBeforeSaw()
+    public void AFrameBeginsWithNoPoseSeenOrDrawn()
     {
         SkinPalette skins = new SkinPalette();
         skins.Begin();
-        int seen = skins.Reserve(1, false, true, 0);
-        int unseen = skins.Reserve(1, false, true, 0);
-        skins.WasSeen(unseen).Should().BeTrue("no view was drawn the frame before, so nothing put it off screen");
-        skins.MarkDrawn();
-        skins.Seen[seen] = true;
+        int before = skins.Reserve(1, false, true, 0);
+        skins.Seen[before] = true;
+        skins.Drawn[before] = true;
 
         skins.Begin();
+        int pose = skins.Reserve(1, false, true, 0);
 
-        skins.WasSeen(seen).Should().BeTrue();
-        skins.WasSeen(unseen).Should().BeFalse("the frame's view did not see it");
-        skins.WasSeen(5).Should().BeTrue("the frame before had no such pose");
-        skins.Count.Should().Be(0);
+        skins.Seen[pose].Should().BeFalse();
+        skins.Drawn[pose].Should().BeFalse();
+        skins.Count.Should().Be(1);
         skins.Frame.Should().Be(2);
     }
 

@@ -9,7 +9,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// One actor's logic over its setup, on the calling thread each frame: fills the bound parameters from the world, then steps
+/// One actor's logic over its setup, stepped each frame on a worker, or on the main thread while its motions may play timelines: fills the bound parameters from the world, then steps
 /// each machine, taking the first transition whose conditions have held long enough (unless its state queues them until what it
 /// plays is done, a transition between motions with it), and plays into the machine's scope what its state asks, the motion
 /// maps' entry for the actor's tags, a transition between motions first when the maps have one, changing entry when a change
@@ -105,6 +105,23 @@ public sealed class ActorLogic : IAnimationView
     }
 
     public MotionStack Motions => _motions;
+
+    /// <summary>Whether a step may start or cut a timeline, which other actors may share, so it is taken on the main thread.</summary>
+    internal bool UsesTimelines
+    {
+        get
+        {
+            for (int index = 0; index < _runs.Length; index++)
+            {
+                if (_runs[index].Timeline.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return _motions.HasTimelines;
+        }
+    }
 
     /// <summary>Whether what the state being checked plays is done, its transition between motions too.</summary>
     private bool IsCheckedDone

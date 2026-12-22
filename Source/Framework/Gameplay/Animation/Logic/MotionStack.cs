@@ -18,8 +18,12 @@ public sealed class MotionStack
         for (int map = 0; map < _maps.Length; map++)
         {
             _maps[map] = maps[map];
+            HasTimelines |= PlaysTimelines(maps[map]);
         }
     }
+
+    /// <summary>Whether an entry of the maps plays a timeline.</summary>
+    public readonly bool HasTimelines;
 
     public static readonly MotionStack Empty = new MotionStack(Array.Empty<MotionMapFile>());
 
@@ -79,6 +83,22 @@ public sealed class MotionStack
         }
 
         return best;
+    }
+
+    private static bool PlaysTimelines(MotionMapFile map)
+    {
+        foreach (KeyValuePair<string, List<MotionEntry>> motion in map.Motions)
+        {
+            foreach (MotionEntry entry in motion.Value)
+            {
+                if (entry.Timeline.Length > 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static bool HoldsAll(List<Tag> tags, Func<Tag, bool> holds)

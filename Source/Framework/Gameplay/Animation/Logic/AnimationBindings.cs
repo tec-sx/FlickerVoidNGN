@@ -5,7 +5,7 @@ namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
 /// The sources setups' bindings fill parameters from, by name (<c>Mover.Speed</c>): each module or game adds those of its own
-/// components, as no reflection reads them. A game service.
+/// components, as no reflection reads them. A source is asked on the Engine's workers, for several actors at once, so it only reads. A game service.
 /// </summary>
 public sealed class AnimationBindings
 {

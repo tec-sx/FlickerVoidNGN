@@ -75,7 +75,7 @@ public sealed class PhysicsManager : IDisposable
     private readonly PhysicsJobs _jobs;
     private readonly BodyTable _table;
     private readonly int[] _rowOfBody;
-    private readonly LayerMaskFilter _layerFilter;
+    private readonly LayerMaskFilter[] _layerFilters;
     private readonly Lock _contactLock = new Lock();
     private readonly Dictionary<long, TouchPair> _pairs = new Dictionary<long, TouchPair>();
     private readonly List<Jolt.RayCastResult> _rayHits = new List<Jolt.RayCastResult>();
@@ -158,7 +158,12 @@ public sealed class PhysicsManager : IDisposable
         _asleep = new bool[MaxBodies];
         _dozing = new int[MaxBodies];
         _checked = new int[MaxBodies];
-        _layerFilter = new LayerMaskFilter();
+        _layerFilters = new LayerMaskFilter[LayerMask.All.Bits];
+        for (int bits = 0; bits < _layerFilters.Length; bits++)
+        {
+            _layerFilters[bits] = new LayerMaskFilter((uint)bits);
+        }
+
         Vector3 unit = Vector3.One;
         _unitBox = new Jolt.BoxShape(in unit, 0);
         _raySettings = new Jolt.RayCastSettings();
@@ -601,7 +606,7 @@ public sealed class PhysicsManager : IDisposable
         rotation = Quaternion.Slerp(_table.PreviousRotations[row], _table.Rotations[row], alpha);
     }
 
-    /// <summary>The nearest hit along the ray within the distance, of a body or area on the layers.</summary>
+    /// <summary>The nearest hit along the ray within the distance, of a body or area on the layers. Any thread, while nothing changes a body.</summary>
     public bool Raycast(in Ray ray, float distance, LayerMask layers, out RayHit hit)
     {
         hit = default;
@@ -817,7 +822,11 @@ public sealed class PhysicsManager : IDisposable
         _jobs.Dispose();
         ClearCastSpheres();
         _unitBox.Dispose();
-        _layerFilter.Dispose();
+        for (int bits = 0; bits < _layerFilters.Length; bits++)
+        {
+            _layerFilters[bits].Dispose();
+        }
+
         Shapes.Dispose();
         _layers.Dispose();
     }
@@ -1543,13 +1552,13 @@ public sealed class PhysicsManager : IDisposable
 
     private LayerMaskFilter? FilterFor(LayerMask layers)
     {
-        if (layers.Bits == LayerMask.All.Bits)
+        uint bits = layers.Bits & LayerMask.All.Bits;
+        if (bits == LayerMask.All.Bits)
         {
             return null;
         }
 
-        _layerFilter.Bits = layers.Bits;
-        return _layerFilter;
+        return _layerFilters[bits];
     }
 
     private void ClearCastSpheres()

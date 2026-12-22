@@ -336,6 +336,8 @@ public sealed class MeshLookTableTests : IDisposable
 
         game.Animation.Animators.IsOnScreen(near).Should().BeTrue();
         game.Animation.Animators.IsOnScreen(far).Should().BeFalse();
+        game.Animation.Animators.IsDrawn(near).Should().BeTrue();
+        game.Animation.Animators.IsDrawn(far).Should().BeFalse("no shadow of it falls in the view either");
     }
 
     [Fact]

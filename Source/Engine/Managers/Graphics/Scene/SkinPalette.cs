@@ -38,6 +38,9 @@ public sealed class SkinPalette
     /// <summary>Whether a view drew the pose's mesh this frame; set by the renderer.</summary>
     public bool[] Seen = Array.Empty<bool>();
 
+    /// <summary>Whether anything read the pose this frame, a view, a shadow or the rays; set by the renderer.</summary>
+    public bool[] Drawn = Array.Empty<bool>();
+
     /// <summary>Every pose's joints, two float4s each, in order; <see cref="JointTotal"/> joints are in use.</summary>
     public Vector4[] Joints = new Vector4[512];
     public int JointTotal;
@@ -55,23 +58,12 @@ public sealed class SkinPalette
     public float[] Morphs = new float[64];
     public int MorphTotal;
 
-    private bool[] _wasSeen = Array.Empty<bool>();
-    private int _wasCount;
-    private bool _drawn;
-    private bool _wasDrawn;
-
     /// <summary>Counts the frames begun, so the renderer can tell a new frame's poses from those it has uploaded.</summary>
     public int Frame;
 
-    /// <summary>Starts a frame: no pose yet, and what was seen this frame becomes what was seen the frame before.</summary>
+    /// <summary>Starts a frame: no pose yet.</summary>
     public void Begin()
     {
-        bool[] swapped = _wasSeen;
-        _wasSeen = Seen;
-        Seen = swapped;
-        _wasCount = Count;
-        _wasDrawn = _drawn;
-        _drawn = false;
         Count = 0;
         JointTotal = 0;
         ScaleTotal = 0;
@@ -241,6 +233,7 @@ public sealed class SkinPalette
 
         Changed[pose] = changed;
         Seen[pose] = false;
+        Drawn[pose] = false;
         Count = pose + 1;
         return pose;
     }
@@ -275,26 +268,6 @@ public sealed class SkinPalette
         return new Span<float>(Morphs, start, MorphCount[pose]);
     }
 
-    /// <summary>Tells the palette a view was drawn from it this frame, so the poses it did not see were off screen.</summary>
-    public void MarkDrawn()
-    {
-        _drawn = true;
-    }
-
-    /// <summary>
-    /// Whether a view saw the pose of that number in the frame before this one; true when no view was drawn then, as nothing put it
-    /// off screen, and for a number beyond that frame's poses.
-    /// </summary>
-    public bool WasSeen(int pose)
-    {
-        if (!_wasDrawn || pose >= _wasCount)
-        {
-            return true;
-        }
-
-        return _wasSeen[pose];
-    }
-
     /// <summary>Grows the arrays outside a frame, so reserving never allocates.</summary>
     public void EnsureCapacity(int poses, int joints, int scales, int morphs)
     {
@@ -304,7 +277,7 @@ public sealed class SkinPalette
         TableArrays.Resize(ref Morphs, morphs);
     }
 
-    /// <summary>Holds the poses <paramref name="other"/> holds, as its frame; what was seen stays this palette's own.</summary>
+    /// <summary>Holds the poses <paramref name="other"/> holds, as its frame, none of them seen or drawn yet.</summary>
     public void CopyFrom(SkinPalette other)
     {
         int count = other.Count;
@@ -321,6 +294,7 @@ public sealed class SkinPalette
         TableArrays.Copy(other.Morphs, ref Morphs, other.MorphTotal);
         EnsurePoses(JointStart.Length);
         Array.Clear(Seen, 0, count);
+        Array.Clear(Drawn, 0, count);
         Count = count;
         LentCount = other.LentCount;
         JointTotal = other.JointTotal;
@@ -340,6 +314,6 @@ public sealed class SkinPalette
         TableArrays.Resize(ref LentJoints, poses);
         TableArrays.Resize(ref LentScales, poses);
         TableArrays.Resize(ref Seen, poses);
-        TableArrays.Resize(ref _wasSeen, poses);
+        TableArrays.Resize(ref Drawn, poses);
     }
 }

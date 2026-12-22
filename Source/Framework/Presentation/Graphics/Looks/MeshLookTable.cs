@@ -487,20 +487,24 @@ public sealed class MeshLookTable
         return changed;
     }
 
-    /// <summary>Tells each animator with a skinned look whether a view drew it this frame.</summary>
+    /// <summary>Tells each animator with a skinned look whether a view saw it this frame, and whether anything drew it, a shadow too.</summary>
     internal void TellSeen(AnimatorTable animators, ReadOnlySpan<bool> drawn)
     {
         for (int i = 0; i < _posedCount; i++)
         {
             int pose = _posedPose[i];
-            bool seen = false;
+            bool isSeen = false;
+            bool isDrawn = false;
             int layer = _posedLayer[i];
             if (pose >= 0 && drawn[layer])
             {
-                seen = _scenes.Find(layer)!.Skins.Seen[pose];
+                SkinPalette skins = _scenes.Find(layer)!.Skins;
+                isSeen = skins.Seen[pose];
+                isDrawn = skins.Drawn[pose];
             }
 
-            animators.SetOnScreen(_posed[i], seen);
+            animators.SetOnScreen(_posed[i], isSeen);
+            animators.SetDrawn(_posed[i], isDrawn);
         }
     }
 

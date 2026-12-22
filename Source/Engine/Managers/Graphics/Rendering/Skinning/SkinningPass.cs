@@ -62,7 +62,7 @@ internal sealed class SkinningPass : IDisposable
         _pipeline = device.CreateComputePipeline(description);
     }
 
-    /// <summary>Uploads the palette's joints for its frame and tells it a view is drawn from it.</summary>
+    /// <summary>Uploads the palette's joints for its frame.</summary>
     public void Prepare(RenderContext context)
     {
         _frame++;
@@ -71,7 +71,6 @@ internal sealed class SkinningPass : IDisposable
         SkinPalette skins = context.Scene.Skins;
         _joints.Upload(skins);
         _oddPoses = !skins.IsWhole();
-        skins.MarkDrawn();
         context.Joints = _joints.Current;
         context.PreviousJoints = _joints.Previous;
     }
@@ -160,10 +159,8 @@ internal sealed class SkinningPass : IDisposable
         }
 
         context.Statistics.Posed++;
-        if (inView)
-        {
-            skins.Seen[pose] = true;
-        }
+        skins.Drawn[pose] = true;
+        skins.Seen[pose] |= inView;
 
         return true;
     }
@@ -243,11 +240,8 @@ internal sealed class SkinningPass : IDisposable
             _copies.Add(mesh, partNumber, material, outline, flags, maxWeights, copy, reach, seen);
         }
 
-        if (inView)
-        {
-            skins.Seen[pose] = true;
-        }
-
+        skins.Drawn[pose] = true;
+        skins.Seen[pose] |= inView;
         context.Statistics.InstancedSkins++;
         return true;
     }
