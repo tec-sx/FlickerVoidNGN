@@ -20,6 +20,7 @@ internal sealed class ClipStore
     {
         _memory = memory;
         _resources = resources;
+        _resources.Changed += OnFileChanged;
     }
 
     public int Count
@@ -104,6 +105,22 @@ internal sealed class ClipStore
         _resources.Forget(path, clip);
     }
 
+    // The Resource Manager dropped what it kept of the file, so its clip is let go here, once the voices playing it have ended.
+    private void OnFileChanged(string path)
+    {
+        lock (_lock)
+        {
+            for (int index = _clips.Count - 1; index >= 0; index--)
+            {
+                SoundClip clip = _clips[index];
+                if (ResourcePath.Comparer.Equals(clip.Path, path))
+                {
+                    clip.Dispose();
+                }
+            }
+        }
+    }
+
     // A sample that is not finite would end the mix it reached, so it is silence here, as in a clip read from a file.
     private static void Silence(Span<float> samples)
     {
@@ -129,6 +146,7 @@ internal sealed class ClipStore
     /// <summary>Frees every clip left, whoever still holds it.</summary>
     public void FreeAll()
     {
+        _resources.Changed -= OnFileChanged;
         SoundClip[] left;
         lock (_lock)
         {

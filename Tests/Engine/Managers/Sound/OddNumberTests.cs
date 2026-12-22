@@ -284,6 +284,8 @@ public sealed class OddNumberTests : IDisposable
             _value = value;
         }
 
+        public SoundClip? Clip => null;
+
         public int Read(Span<float> stereo)
         {
             stereo.Fill(_value);

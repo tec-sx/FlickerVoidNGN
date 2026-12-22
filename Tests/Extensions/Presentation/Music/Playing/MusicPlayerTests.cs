@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Services.Memory;
 using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework.Entities;
@@ -889,6 +890,55 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Music.StretchedClips.Should().Be(0);
         _builder.HeardAtBar(_first, 1.3).Should().BeApproximately(0.1f, Close);
         _builder.Audio.CountWarnings().Should().Be(1);
+    }
+
+    [Fact]
+    public void AChangedSoundIsHeardFromItsNextStartAndTheOldOneIsLetGo()
+    {
+        _builder.WithClip("Song", 0.6f);
+        string music = _builder.WithArrangement("Street", MusicPlayerTestsBuilder.Layer("Song", "Song.wav", bars: 4), TwoCues);
+        _builder.Build();
+        SoundClip old = _builder.Audio.Audio.Library.FindClip("Song.wav")!;
+        Start(music);
+        PlayTo(1.5);
+
+        _builder.WithClip("Song", 0.3f);
+        _builder.Game.Engine.Resources.NotifyChanged("Song.wav");
+        _builder.Game.Engine.Resources.DeliverChanges();
+        PlayTo(1.8);
+        bool keptWhilePlaying = !old.Samples.IsEmpty;
+        _builder.Music.Ask(_builder.Tag("Music.Street.Inn"));
+        PlayTo(5.8);
+
+        keptWhilePlaying.Should().BeTrue();
+        _builder.HeardAtBar(_first, 1.7).Should().BeApproximately(0.6f, Close, "what plays is heard to its end");
+        _builder.HeardAtBar(_first, 5.5).Should().BeApproximately(0.3f, Close);
+        old.Samples.IsEmpty.Should().BeTrue();
+        _builder.Audio.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
+    public void AChangedSoundsStretchIsMadeAgainAndTheOldOneIsLetGo()
+    {
+        _builder.WithClip("Song", 0.6f);
+        string music = _builder.WithArrangement("Street", MusicPlayerTestsBuilder.Layer("Song", "Song.wav", bars: 4, more: "\"tempo\": 240"), TwoCues);
+        _builder.Build();
+        MemoryStatistics statistics = new MemoryStatistics();
+        Start(music);
+        PlayTo(2);
+        _builder.Game.Engine.Memory.GetStatistics(ref statistics);
+        long before = statistics.GetNativeBytes(MemoryTagType.Sound);
+
+        _builder.WithClip("Song", 0.3f);
+        _builder.Game.Engine.Resources.NotifyChanged("Song.wav");
+        _builder.Game.Engine.Resources.DeliverChanges();
+        _builder.Music.Ask(_builder.Tag("Music.Street.Inn"));
+        PlayTo(5.8);
+        _builder.Game.Engine.Memory.GetStatistics(ref statistics);
+
+        _builder.HeardAtBar(_first, 5.25).Should().BeApproximately(0.3f, Close);
+        _builder.Music.StretchedClips.Should().Be(1);
+        statistics.GetNativeBytes(MemoryTagType.Sound).Should().Be(before, "the old sound and its stretch gave their memory back");
     }
 
     private void Hitch(int frame)

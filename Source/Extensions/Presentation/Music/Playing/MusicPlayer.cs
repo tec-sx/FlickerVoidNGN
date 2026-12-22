@@ -85,6 +85,9 @@ public sealed class MusicPlayer
     private int _scenes;
     private bool _sceneLeft;
 
+    /// <summary>The Audio library's version the clips held were read at.</summary>
+    private int _files;
+
     internal MusicPlayer(AudioManager audio, SoundManager sound, MusicLibrary library, TagRegistry tags, FactDatabase facts, TagTable entityTags, EntityManager entities, WorldClock clock, ulong seed)
     {
         _audio = audio;
@@ -572,6 +575,7 @@ public sealed class MusicPlayer
     internal void Update(float seconds, bool simulating)
     {
         ReleaseFinished();
+        FollowFiles();
         _events.RemoveRange(0, _told);
         if (simulating)
         {
@@ -845,19 +849,25 @@ public sealed class MusicPlayer
             _pool.Add(new ClipPatternSource());
         }
 
-        SoundClip?[][] clips = new SoundClip?[layers][];
-        SoundClip?[][] fills = new SoundClip?[layers][];
-        for (int i = 0; i < layers; i++)
+        MusicSequencer sequencer = new MusicSequencer(arrangement, lengths, DeclickFrames);
+        Playing playing = new Playing(arrangement, sequencer, lengths);
+        LoadClips(playing);
+        return playing;
+    }
+
+    private void LoadClips(Playing playing)
+    {
+        MusicArrangement arrangement = playing.Arrangement;
+        MusicLengths lengths = playing.Lengths;
+        for (int i = 0; i < playing.Clips.Length; i++)
         {
             MusicLayer layer = arrangement.Layers[i];
-            clips[i] = new SoundClip?[layer.Clips.Count];
-            fills[i] = new SoundClip?[layer.Fills.Count];
             if (!layer.Scatters)
             {
                 for (int c = 0; c < layer.Clips.Count; c++)
                 {
                     SoundClip? clip = LoadClip(arrangement, layer.Tempo, layer.Clips[c].Sound);
-                    clips[i][c] = clip;
+                    playing.Clips[i][c] = clip;
                     lengths.Clips[i][c] = Length(clip);
                 }
             }
@@ -865,21 +875,45 @@ public sealed class MusicPlayer
             for (int f = 0; f < layer.Fills.Count; f++)
             {
                 SoundClip? fill = LoadClip(arrangement, layer.Tempo, layer.Fills[f].Sound);
-                fills[i][f] = fill;
+                playing.Fills[i][f] = fill;
                 lengths.Fills[i][f] = Length(fill);
             }
         }
 
-        SoundClip?[] shots = new SoundClip?[arrangement.Shots.Count];
-        for (int s = 0; s < shots.Length; s++)
+        for (int s = 0; s < playing.Shots.Length; s++)
         {
             SoundClip? shot = LoadClip(arrangement, 0, arrangement.Shots[s].Sound);
-            shots[s] = shot;
+            playing.Shots[s] = shot;
             lengths.Shots[s] = Length(shot);
         }
+    }
 
-        MusicSequencer sequencer = new MusicSequencer(arrangement, lengths, DeclickFrames);
-        return new Playing(arrangement, sequencer, clips, fills, shots);
+    /// <summary>Once a sound file changed: the stretches of the clips the Engine let go are let go too, and what plays takes the new clips for its next starts.</summary>
+    private void FollowFiles()
+    {
+        if (_files == _sounds.Version)
+        {
+            return;
+        }
+
+        _files = _sounds.Version;
+        foreach (KeyValuePair<StretchKey, SoundClip> pair in _stretched)
+        {
+            if (pair.Key.Clip.IsDisposed)
+            {
+                pair.Value.Dispose();
+                _stretched.Remove(pair.Key);
+            }
+        }
+
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            List<Playing> stack = _stacks[bus];
+            for (int i = 0; i < stack.Count; i++)
+            {
+                LoadClips(stack[i]);
+            }
+        }
     }
 
     private static long Length(SoundClip? clip)
@@ -1536,6 +1570,7 @@ public sealed class MusicPlayer
     {
         public readonly MusicArrangement Arrangement;
         public readonly MusicSequencer Sequencer;
+        public readonly MusicLengths Lengths;
         public readonly SoundClip?[][] Clips;
         public readonly SoundClip?[][] Fills;
         public readonly SoundClip?[] Shots;
@@ -1562,14 +1597,22 @@ public sealed class MusicPlayer
         /// <summary>The tool's mute, solo and scales last applied to its voices.</summary>
         public int Shape;
 
-        public Playing(MusicArrangement arrangement, MusicSequencer sequencer, SoundClip?[][] clips, SoundClip?[][] fills, SoundClip?[] shots)
+        public Playing(MusicArrangement arrangement, MusicSequencer sequencer, MusicLengths lengths)
         {
             Arrangement = arrangement;
             Sequencer = sequencer;
-            Clips = clips;
-            Fills = fills;
-            Shots = shots;
-            Scatters = new ScatterState[arrangement.Layers.Count];
+            Lengths = lengths;
+            int layers = arrangement.Layers.Count;
+            Clips = new SoundClip?[layers][];
+            Fills = new SoundClip?[layers][];
+            for (int i = 0; i < layers; i++)
+            {
+                Clips[i] = new SoundClip?[lengths.Clips[i].Length];
+                Fills[i] = new SoundClip?[lengths.Fills[i].Length];
+            }
+
+            Shots = new SoundClip?[lengths.Shots.Length];
+            Scatters = new ScatterState[layers];
         }
 
         public void ForgetRefused(int id)

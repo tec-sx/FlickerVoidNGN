@@ -16,7 +16,8 @@ namespace Straylight.Engine.Services.Resources;
 /// <summary>
 /// Every file the engine and the game read or write, through one set of relative paths over its sources (a later source wins), each
 /// object kept once by path. A change, from a write here or a file saved on disk, is told at the start of the next frame: the kept
-/// object is dropped and <see cref="Changed"/> raised on the main thread. Loading may happen on any thread.
+/// object is dropped and <see cref="Changed"/> raised on the main thread, where the part that declared the file's kind, which owns
+/// what its loader makes, reads it again or frees the old one. Loading may happen on any thread.
 /// </summary>
 public sealed class ResourceManager : IDisposable
 {
@@ -561,7 +562,7 @@ public sealed class ResourceManager : IDisposable
         statistics.Sources = _sources.Length;
     }
 
-    /// <summary>Stops watching folders; kept objects stay with whoever holds them.</summary>
+    /// <summary>Stops watching folders; kept objects stay with the parts that declared their kinds.</summary>
     public void Dispose()
     {
         IFileSource[] sources = _sources;

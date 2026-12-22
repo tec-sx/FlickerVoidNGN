@@ -210,35 +210,23 @@ public sealed class SoundManager : IDisposable
     /// </summary>
     public VoiceHandle Play(SoundClip clip, in VoiceDescription voice)
     {
-        if (clip.IsDisposed)
-        {
-            Refuse("Play, given a disposed clip");
-            return VoiceHandle.None;
-        }
-
         if (!Finite.Is(voice.Pitch) || voice.Pitch <= 0)
         {
             Refuse("Play, given a pitch that is not finite or not above 0");
             return VoiceHandle.None;
         }
 
-        VoiceHandle handle = Start(clip, null, in voice);
-        if (!handle.IsNone)
-        {
-            _slots.SetClip(handle.Slot, clip);
-            clip.AddVoice();
-        }
-
-        return handle;
+        return Start(clip, clip, null, in voice);
     }
 
     /// <summary>
-    /// Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken or the
-    /// voice holds a number that is not finite or a cutoff below 0.
+    /// Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken, the clip
+    /// it reads is disposed, or the voice holds a number that is not finite or a cutoff below 0.
     /// </summary>
     public VoiceHandle Play(ISoundSource source, in VoiceDescription voice)
     {
-        return Start(null, source, in voice);
+        SoundClip? read = source.Clip;
+        return Start(read, null, source, in voice);
     }
 
     /// <summary>Moves a voice's gains and cutoff to new ones over the next block; numbers the mix cannot take leave it as it is.</summary>
@@ -537,8 +525,15 @@ public sealed class SoundManager : IDisposable
         return device;
     }
 
-    private VoiceHandle Start(SoundClip? clip, ISoundSource? source, in VoiceDescription voice)
+    // What is heard is a clip or a source; the clip kept while it is heard is that clip, or the one the source reads.
+    private VoiceHandle Start(SoundClip? kept, SoundClip? clip, ISoundSource? source, in VoiceDescription voice)
     {
+        if (kept != null && kept.IsDisposed)
+        {
+            Refuse("Play, given a disposed clip");
+            return VoiceHandle.None;
+        }
+
         if (!IsGain(voice.Left) || !IsGain(voice.Right) || !IsCutoff(voice.Cutoff))
         {
             Refuse("Play, " + OddNumber);
@@ -585,6 +580,12 @@ public sealed class SoundManager : IDisposable
         {
             _slots.Release(handle.Slot);
             return VoiceHandle.None;
+        }
+
+        if (kept != null)
+        {
+            _slots.SetClip(handle.Slot, kept);
+            kept.AddVoice();
         }
 
         return handle;

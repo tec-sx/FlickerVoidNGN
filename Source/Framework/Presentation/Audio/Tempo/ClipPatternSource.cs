@@ -28,6 +28,8 @@ public sealed class ClipPatternSource : ISoundSource
         Set(clip, in pattern, declickFrames);
     }
 
+    public SoundClip? Clip => _clip;
+
     /// <summary>Plays another clip from the start of its pattern.</summary>
     public void Set(SoundClip clip, in ClipPattern pattern, int declickFrames)
     {

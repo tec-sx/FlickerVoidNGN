@@ -169,6 +169,8 @@ public sealed class AudioDeviceTests : IDisposable
     /// <summary>Says it filled twice the frames there was room for, which the mixer cannot take.</summary>
     private sealed class LyingSource : ISoundSource
     {
+        public SoundClip? Clip => null;
+
         public int Read(Span<float> stereo)
         {
             return stereo.Length;
@@ -191,6 +193,8 @@ public sealed class AudioDeviceTests : IDisposable
             _left = reads;
             _milliseconds = milliseconds;
         }
+
+        public SoundClip? Clip => null;
 
         public int Read(Span<float> stereo)
         {

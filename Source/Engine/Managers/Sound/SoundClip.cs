@@ -10,7 +10,8 @@ namespace Straylight.Engine.Managers.Sound;
 /// <c>.ogg</c> file's clip comes from the Resource Manager (<c>Resources.Load&lt;SoundClip&gt;</c>), one made of samples from
 /// <see cref="SoundManager.CreateClip"/>. Every clip is kept at the mixer's rate: one made at another is brought to it once, as it is
 /// made. Disposing it while voices play it frees it once the last of them has ended, and has the
-/// Resource Manager forget its file at once; the Sound Manager frees every clip left when it is disposed.
+/// Resource Manager forget its file at once. The Sound Manager disposes a clip whose file changed, so ask the Resource Manager for
+/// it again, and frees every clip left when it is disposed.
 /// </summary>
 public sealed class SoundClip : IDisposable
 {
@@ -44,6 +45,9 @@ public sealed class SoundClip : IDisposable
 
     /// <summary>Whether it was disposed; its samples may still be playing out.</summary>
     public bool IsDisposed => _disposed;
+
+    /// <summary>The file it was read from, or null for one made in code.</summary>
+    internal string? Path => _path;
 
     /// <summary>The voices playing it now, as the main thread counts them.</summary>
     internal int Voices => _voices;

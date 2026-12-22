@@ -190,6 +190,86 @@ public sealed class ClipVoiceTests : IDisposable
         statistics.GetNativeCount(MemoryTagType.Sound).Should().Be(before, "Steam Audio's own blocks are counted under Sound too");
     }
 
+    [Fact]
+    public void AClipASourceReadsIsFreedOnceItsVoiceHasEnded()
+    {
+        SoundClip clip = _builder.Constant(1000, 0.5f);
+        ClipSource source = new ClipSource(clip);
+        VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
+        _builder.Sound.Play(source, in voice);
+        _builder.Render(256);
+
+        clip.Dispose();
+        bool keptWhilePlaying = !clip.Samples.IsEmpty;
+        float[] heard = _builder.Render(1024);
+        _builder.TakeFinished();
+        VoiceHandle refused = _builder.Sound.Play(source, in voice);
+
+        keptWhilePlaying.Should().BeTrue();
+        heard[0].Should().Be(0.5f);
+        clip.Samples.IsEmpty.Should().BeTrue();
+        refused.IsNone.Should().BeTrue("its clip is disposed");
+    }
+
+    [Fact]
+    public void AChangedFilesClipIsFreedOnceNoVoicePlaysIt()
+    {
+        _builder.Files.Add("Step.wav", WavFile.Pcm16(1, 48000, new float[1000]));
+        _builder.Files.Add("Door.wav", WavFile.Pcm16(1, 48000, new float[1000]));
+        SoundClip playing = _builder.Resources.Load<SoundClip>("Step.wav");
+        SoundClip idle = _builder.Resources.Load<SoundClip>("Door.wav");
+        _builder.Play(playing);
+        _builder.Render(256);
+
+        _builder.Files.Add("Step.wav", WavFile.Pcm16(1, 48000, new float[500]));
+        _builder.Resources.NotifyChanged("Step.wav");
+        _builder.Resources.NotifyChanged("Door.wav");
+        _builder.Resources.DeliverChanges();
+        bool idleFreed = idle.Samples.IsEmpty;
+        bool playingKept = !playing.Samples.IsEmpty;
+        _builder.Render(1024);
+        _builder.TakeFinished();
+        SoundClip next = _builder.Resources.Load<SoundClip>("Step.wav");
+
+        idleFreed.Should().BeTrue();
+        playingKept.Should().BeTrue();
+        playing.Samples.IsEmpty.Should().BeTrue();
+        next.Frames.Should().Be(500);
+    }
+
+    /// <summary>Reads a clip from its start to its end, once.</summary>
+    private sealed class ClipSource : ISoundSource
+    {
+        private int _position;
+
+        public ClipSource(SoundClip clip)
+        {
+            Clip = clip;
+        }
+
+        public SoundClip? Clip { get; }
+
+        public int Read(Span<float> stereo)
+        {
+            ReadOnlySpan<float> samples = Clip!.Samples.AsSpan();
+            int frames = Math.Min(stereo.Length / 2, samples.Length - _position);
+            for (int frame = 0; frame < frames; frame++)
+            {
+                stereo[frame * 2] = samples[_position + frame];
+                stereo[(frame * 2) + 1] = samples[_position + frame];
+            }
+
+            _position += frames;
+            return frames;
+        }
+
+        public long Skip(long frames)
+        {
+            _position += (int)frames;
+            return frames;
+        }
+    }
+
     /// <summary>Gives its frame numbers in thousandths to both ears until it has given its length, counting the calls.</summary>
     private sealed class CountingSource : ISoundSource
     {
@@ -202,6 +282,8 @@ public sealed class ClipVoiceTests : IDisposable
         }
 
         public int Calls { get; private set; }
+
+        public SoundClip? Clip => null;
 
         public int Read(Span<float> stereo)
         {
@@ -246,6 +328,8 @@ public sealed class ClipVoiceTests : IDisposable
 
         public int Skips { get; private set; }
 
+        public SoundClip? Clip => null;
+
         public int Read(Span<float> stereo)
         {
             Reads++;
@@ -274,6 +358,8 @@ public sealed class ClipVoiceTests : IDisposable
 
     private sealed class ThrowingSource : ISoundSource
     {
+        public SoundClip? Clip => null;
+
         public int Read(Span<float> stereo)
         {
             throw new InvalidOperationException("A test source that fails.");
