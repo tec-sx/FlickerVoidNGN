@@ -29,7 +29,7 @@ public sealed class MaterialTableTests : IDisposable
         master.Should().NotBe(MaterialTable.NoMaster);
         materials.GetMasterPath(master).Should().Be(Surface);
         materials.GetMasterFile(master).ShadingModel.Should().Be(ShadingModel.Painted);
-        materials.GetIndex(wood).Should().NotBe(BindlessIndex.None).And.NotBe(materials.GetIndex(materials.Default));
+        materials.GetPlace(wood).Should().NotBe(materials.GetPlace(materials.Default));
         materials.GetFlags(wood).Should().Be(MaterialFlags.None);
         materials.GetName(wood).Should().Be(Wood);
         int tint = Offset(materials, "tint");
@@ -46,7 +46,7 @@ public sealed class MaterialTableTests : IDisposable
         MaterialTable materials = _builder.Build().Materials;
 
         materials.Default.IsNone.Should().BeFalse();
-        materials.GetIndex(MaterialHandle.None).Should().Be(materials.GetIndex(materials.Default)).And.NotBe(BindlessIndex.None);
+        materials.GetPlace(MaterialHandle.None).Should().Be(materials.GetPlace(materials.Default));
         materials.GetMaster(materials.Default).Should().Be(MaterialTable.NoMaster);
         materials.GetName(materials.Default).Should().BeNull();
         materials.SceneParameters.Should().NotBeEmpty();
@@ -305,12 +305,35 @@ public sealed class MaterialTableTests : IDisposable
         Material again = _builder.Resources.Load<Material>(Wood);
 
         loaded.IsDisposed.Should().BeTrue();
-        materials.GetIndex(wood).Should().Be(materials.GetIndex(materials.Default));
+        materials.GetPlace(wood).Should().Be(materials.GetPlace(materials.Default));
         materials.GetName(wood).Should().BeNull();
         again.Should().NotBeSameAs(loaded);
         again.Handle.Should().NotBe(wood);
         again.Handle.Value.Index.Should().NotBe(wood.Value.Index, "a freed row waits behind 1024 others before it is given out again");
         materials.GetName(again.Handle).Should().Be(Wood);
+    }
+
+    [Fact]
+    public void KeepsAMaterialsPlaceWhenItIsReadAgainAndGivesAFreedOneToTheNext()
+    {
+        _builder.Files.Add("Red.slmat", """{ "parameters": { "tint": [1, 0, 0] } }""");
+        _builder.Files.Add("Green.slmat", """{ "parameters": { "tint": [0, 1, 0] } }""");
+        _builder.Files.Add("Blue.slmat", """{ "parameters": { "tint": [0, 0, 1] } }""");
+        MaterialTable materials = _builder.Build().Materials;
+        Material red = _builder.Resources.Load<Material>("Red.slmat");
+        Material green = _builder.Resources.Load<Material>("Green.slmat");
+        uint redPlace = materials.GetPlace(red.Handle);
+        uint greenPlace = materials.GetPlace(green.Handle);
+
+        _builder.Files.Add("Green.slmat", """{ "parameters": { "tint": [0, 0.5, 0] } }""");
+        _builder.Resources.NotifyChanged("Green.slmat");
+        _builder.Resources.DeliverChanges();
+        red.Dispose();
+        Material blue = _builder.Resources.Load<Material>("Blue.slmat");
+
+        greenPlace.Should().NotBe(redPlace);
+        materials.GetPlace(green.Handle).Should().Be(greenPlace);
+        materials.GetPlace(blue.Handle).Should().Be(redPlace);
     }
 
     [Fact]
@@ -323,7 +346,7 @@ public sealed class MaterialTableTests : IDisposable
 
         unloaded.Should().BeTrue();
         wood.IsDisposed.Should().BeTrue();
-        materials.GetIndex(wood.Handle).Should().Be(materials.GetIndex(materials.Default));
+        materials.GetPlace(wood.Handle).Should().Be(materials.GetPlace(materials.Default));
         materials.Count.Should().Be(1);
     }
 

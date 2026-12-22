@@ -20,8 +20,6 @@ internal sealed class MeshStructures : IDisposable
     /// <summary>The bytes of unused structures kept until a renderer says otherwise: 256 megabytes.</summary>
     public const long DefaultBudget = 256L << 20;
 
-    private const int PositionStride = 12;
-
     private readonly GraphicsDevice _device;
     private readonly Dictionary<long, Entry> _shared = new Dictionary<long, Entry>();
     private readonly Dictionary<long, Entry> _posed = new Dictionary<long, Entry>();
@@ -61,17 +59,17 @@ internal sealed class MeshStructures : IDisposable
     }
 
     /// <summary>The structure the mesh's part is traced in, queuing its build the first time.</summary>
-    public GpuAccelerationStructure GetShared(MeshHandle mesh, int partNumber, in MeshPart part, in MeshBuffers buffers)
+    public GpuAccelerationStructure GetShared(MeshHandle mesh, int partNumber, in MeshPart part, in MeshPlace place)
     {
         long key = ((long)mesh.Value.Value << 32) | (uint)partNumber;
-        return Get(_shared, key, part, buffers.Positions!, buffers, false);
+        return Get(_shared, key, part, place.Vertices, place, false);
     }
 
     /// <summary>The structure the posed row's part is traced in, queuing its build, or its refit when it was posed into other positions.</summary>
-    public GpuAccelerationStructure GetPosed(int id, int partNumber, in MeshPart part, GpuBuffer positions, in MeshBuffers buffers)
+    public GpuAccelerationStructure GetPosed(int id, int partNumber, in MeshPart part, in VertexPlace vertices, in MeshPlace place)
     {
         long key = ((long)id << 32) | (uint)partNumber;
-        return Get(_posed, key, part, positions, buffers, true);
+        return Get(_posed, key, part, vertices, place, true);
     }
 
     /// <summary>
@@ -120,14 +118,15 @@ internal sealed class MeshStructures : IDisposable
         _posed.Clear();
     }
 
-    private GpuAccelerationStructure Get(Dictionary<long, Entry> entries, long key, in MeshPart part, GpuBuffer positions, in MeshBuffers buffers, bool posed)
+    private GpuAccelerationStructure Get(Dictionary<long, Entry> entries, long key, in MeshPart part, in VertexPlace vertices, in MeshPlace place, bool posed)
     {
-        BottomLevelGeometry geometry = new BottomLevelGeometry(positions, buffers.VertexCount, PositionStride, buffers.Indices!, part.IndexCount);
-        geometry.FirstIndex = part.FirstIndex;
+        BottomLevelGeometry geometry = new BottomLevelGeometry(vertices.Buffer!, place.VertexCount, MeshTable.PositionSize, place.Buffer!, part.IndexCount);
+        geometry.FirstVertexByte = vertices.Positions;
+        geometry.FirstIndex = place.FirstIndex + part.FirstIndex;
         Entry? entry;
         bool known = entries.TryGetValue(key, out entry);
-        bool fits = known && entry!.Structure.VertexCount == buffers.VertexCount && entry.Structure.IndexCount == part.IndexCount && ReferenceEquals(entry.Indices, buffers.Indices);
-        if (fits && ReferenceEquals(entry!.Positions, positions))
+        bool fits = known && entry!.Version == place.Version;
+        if (fits && entry!.Positions == vertices.Positions && ReferenceEquals(entry.Vertices, vertices.Buffer))
         {
             entry.LastUsed = _frame;
             return entry.Structure;
@@ -135,7 +134,8 @@ internal sealed class MeshStructures : IDisposable
 
         if (fits && posed && entry!.LastUsed != _frame)
         {
-            entry.Positions = positions;
+            entry.Vertices = vertices.Buffer;
+            entry.Positions = vertices.Positions;
             entry.LastUsed = _frame;
             Queue(entry.Structure, geometry, true);
             return entry.Structure;
@@ -146,14 +146,15 @@ internal sealed class MeshStructures : IDisposable
             entry!.Structure.Dispose();
         }
 
-        BottomLevelDescription description = new BottomLevelDescription(buffers.VertexCount, part.IndexCount, posed);
+        BottomLevelDescription description = new BottomLevelDescription(place.VertexCount, part.IndexCount, posed);
         description.Name = "Mesh part";
         Entry made = new Entry();
         made.Owner = entries;
         made.Key = key;
         made.Structure = _device.CreateBottomLevel(description);
-        made.Positions = positions;
-        made.Indices = buffers.Indices;
+        made.Version = place.Version;
+        made.Vertices = vertices.Buffer;
+        made.Positions = vertices.Positions;
         made.LastUsed = _frame;
         entries[key] = made;
         Built++;
@@ -198,14 +199,15 @@ internal sealed class MeshStructures : IDisposable
         return count;
     }
 
-    /// <summary>A part's structure, where it is kept, the positions and indices it was built from, and the frame that last used it.</summary>
+    /// <summary>A part's structure, where it is kept, the mesh's contents and the positions it was built from, and the frame that last used it.</summary>
     private sealed class Entry
     {
         public Dictionary<long, Entry> Owner = null!;
         public long Key;
         public GpuAccelerationStructure Structure = null!;
-        public GpuBuffer? Positions;
-        public GpuBuffer? Indices;
+        public uint Version;
+        public GpuBuffer? Vertices;
+        public uint Positions;
         public int LastUsed;
     }
 }

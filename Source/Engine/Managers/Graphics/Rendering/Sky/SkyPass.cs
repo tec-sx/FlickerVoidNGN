@@ -30,7 +30,7 @@ internal sealed class SkyPass : IDisposable
         ComputePipelineDescription description = new ComputePipelineDescription(shader);
         description.Name = "Sky";
         _pipeline = device.CreateComputePipeline(description);
-        _data = new FrameBufferRing(device, framesInFlight, "Sky");
+        _data = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Sky");
     }
 
     public void Execute(RenderContext context)

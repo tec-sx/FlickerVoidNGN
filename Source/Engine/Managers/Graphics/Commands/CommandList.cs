@@ -469,9 +469,10 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdDrawIndexed(Handle, (uint)indexCount, (uint)instanceCount, (uint)firstIndex, vertexOffset, (uint)firstInstance);
     }
 
-    public void DrawIndexedIndirect(GpuBuffer arguments, long offset = 0)
+    /// <summary>Draws as many rows of arguments as follow one another from the offset on.</summary>
+    public void DrawIndexedIndirect(GpuBuffer arguments, long offset = 0, int count = 1)
     {
-        _vk.CmdDrawIndexedIndirect(Handle, arguments.Handle, (ulong)offset, 1, 20);
+        _vk.CmdDrawIndexedIndirect(Handle, arguments.Handle, (ulong)offset, (uint)count, 20);
     }
 
     /// <summary>Builds or refits the meshes' structures in one batch, sharing this list's scratch memory.</summary>
@@ -512,7 +513,7 @@ public sealed unsafe class CommandList : IDisposable
                 ref readonly BottomLevelBuild build = ref builds[index];
                 GpuAccelerationStructure structure = build.Structure;
                 BottomLevelGeometry geometry = build.Geometry;
-                geometries[index] = GpuAccelerationStructure.DescribeTriangles(geometry.Vertices.DeviceAddress, geometry.VertexCount, geometry.VertexStride, geometry.Indices.DeviceAddress);
+                geometries[index] = GpuAccelerationStructure.DescribeTriangles(geometry.Vertices.DeviceAddress + (ulong)geometry.FirstVertexByte, geometry.VertexCount, geometry.VertexStride, geometry.Indices.DeviceAddress);
                 AccelerationStructureKHR source = default;
                 if (build.Refit)
                 {
@@ -714,6 +715,12 @@ public sealed unsafe class CommandList : IDisposable
         if (geometry.FirstIndex < 0 || lastIndex > geometry.Indices.Description.Size)
         {
             throw new ArgumentException("The indices from " + geometry.FirstIndex + " on run past the end of their buffer.", nameof(build));
+        }
+
+        long lastVertex = geometry.FirstVertexByte + ((long)geometry.VertexCount * geometry.VertexStride);
+        if (geometry.FirstVertexByte < 0 || lastVertex > geometry.Vertices.Description.Size)
+        {
+            throw new ArgumentException("The vertices from byte " + geometry.FirstVertexByte + " on run past the end of their buffer.", nameof(build));
         }
 
         if (geometry.Vertices.DeviceAddress == 0 || geometry.Indices.DeviceAddress == 0)

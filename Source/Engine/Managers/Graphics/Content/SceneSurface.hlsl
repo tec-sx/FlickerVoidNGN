@@ -1,5 +1,6 @@
 // Draws a mesh part whose vertices (float3 position, float3 normal, float2 uv) are pulled from a bindless buffer, as its record
-// among the frame buffer's draws says (pushed by its number). A batch's part draws an instance a copy, placed as the copy says
+// among the frame buffer's draws says. Single meshes are drawn many in one indirect draw (DrawRuns.cs), the number of each its
+// row's first instance. A batch's part draws an instance a copy, placed as the copy says
 // (Instance.hlsl): the instance's number reads the copy's own through the list of those the view sees, when there is one. A
 // part's instanced skins draw an instance a copy too, placed and posed as the copy says (SkinnedCopy.hlsl), now and before. The geometry pass leaves its surface in the G-buffer (GBuffer.cs)
 // for Lighting.hlsl: its base color times its texture and its material's tint, its normal tilted by a painting's relief, its
@@ -20,6 +21,7 @@
 struct SceneConstants
 {
     uint Frame;
+    // The number of the draw whose copies are drawn; a single mesh's is its instance's number.
     uint Draw;
     // A batch's copies, or the frame's skinned copies for a part's instanced skins, and the list of those the view sees; None for
     // a single mesh, and for the list when every copy draws.
@@ -39,6 +41,8 @@ struct VertexOutput
     float4 PreviousClip : TEXCOORD1;
     // The centre of the box round what is drawn, the draw's or its copy's, for the depth tone.
     nointerpolation float3 Center : TEXCOORD2;
+    // The draw's number, by which the pixel finds its record.
+    nointerpolation uint Draw : TEXCOORD3;
 };
 
 // Where a batch's copy, by its instance's number, places its model, and where the copy's box centre then stands.
@@ -60,7 +64,8 @@ float4x4 CopyWorld(Draw draw, uint instanceId, inout float3 center)
 // Where the frame's view, jittered for an upscaler, puts the vertex.
 VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
 {
-    Draw draw = LoadDraw(frame, Scene.Draw);
+    uint number = Scene.Copies == None ? instanceId : Scene.Draw;
+    Draw draw = LoadDraw(frame, number);
     float4x4 placement = draw.World;
     float4x4 previousPlacement = draw.PreviousWorld;
     float3 center = draw.Center;
@@ -79,12 +84,11 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
         previousPlacement = placement;
     }
 
-    ByteAddressBuffer positions = Buffers[draw.Vertices];
-    ByteAddressBuffer attributes = Buffers[draw.Attributes];
+    ByteAddressBuffer vertices = Buffers[draw.Vertices];
     uint offset = vertexId * PositionStride;
-    uint attributeOffset = vertexId * AttributeStride;
-    float3 position = positions.Load<float3>(offset);
-    float3 normal = attributes.Load<float3>(attributeOffset + AttributeNormal);
+    uint attributeOffset = draw.Attributes + vertexId * AttributeStride;
+    float3 position = vertices.Load<float3>(draw.Positions + offset);
+    float3 normal = vertices.Load<float3>(attributeOffset + AttributeNormal);
     float3 previousPosition;
     if (skinned)
     {
@@ -96,7 +100,7 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     }
     else
     {
-        previousPosition = Buffers[draw.PreviousVertices].Load<float3>(offset);
+        previousPosition = vertices.Load<float3>(draw.PreviousPositions + offset);
     }
 
     float4 world = mul(float4(position, 1), placement);
@@ -110,10 +114,11 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     output.Position = mul(world, frame.ViewProjection);
     output.WorldPosition = world.xyz;
     output.Normal = mul(normal, cofactor) * mirror;
-    output.Uv = attributes.Load<float2>(attributeOffset + AttributeUv);
+    output.Uv = vertices.Load<float2>(attributeOffset + AttributeUv);
     float4 previousWorld = mul(float4(previousPosition, 1), previousPlacement);
     output.PreviousClip = mul(previousWorld, frame.PreviousViewProjection);
     output.Center = center;
+    output.Draw = number;
     return output;
 }
 
@@ -164,8 +169,8 @@ float Coverage(VertexOutput input, Draw draw, Material material)
 float4 OutlineMain(VertexOutput input) : SV_Target
 {
     FrameData frame = LoadFrame(Scene.Frame);
-    Draw draw = LoadDraw(frame, Scene.Draw);
-    Material material = LoadMaterial(draw.Material);
+    Draw draw = LoadDraw(frame, input.Draw);
+    Material material = LoadMaterial(frame, draw.Material);
     if (Coverage(input, draw, material) < material.Cutoff)
     {
         discard;

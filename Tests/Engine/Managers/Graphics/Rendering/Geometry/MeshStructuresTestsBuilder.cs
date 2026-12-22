@@ -31,8 +31,8 @@ internal sealed class MeshStructuresTestsBuilder : IDisposable
     {
         MeshTable meshes = _renderer.Graphics.Meshes;
         ReadOnlySpan<MeshPart> parts = meshes.GetParts(mesh);
-        ref readonly MeshBuffers buffers = ref meshes.GetBuffers(mesh);
-        return _structures!.GetShared(mesh, 0, parts[0], buffers);
+        ref readonly MeshPlace place = ref meshes.GetPlace(mesh);
+        return _structures!.GetShared(mesh, 0, parts[0], place);
     }
 
     public void Dispose()

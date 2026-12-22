@@ -52,7 +52,7 @@ internal sealed class FogVolumePass : IDisposable
     public FogVolumePass(GraphicsDevice device, ShaderLibrary shaders, int framesInFlight)
     {
         _device = device;
-        _fog = new FrameBufferRing(device, framesInFlight, "Fog");
+        _fog = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Fog");
         ShaderBytecode lightShader = shaders.Load("Lighting", "FogLightMain");
         ComputePipelineDescription light = new ComputePipelineDescription(lightShader);
         light.Name = "Fog light";

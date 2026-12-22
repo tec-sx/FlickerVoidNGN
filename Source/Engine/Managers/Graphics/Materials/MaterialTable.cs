@@ -35,6 +35,10 @@ public sealed class MaterialTable : IDisposable
     /// <summary>The master number of a material without one: the scene shader's own surface.</summary>
     public const int NoMaster = -1;
 
+    // The G-buffer names a material by sixteen bits, its place in these units, so the buffer holds no more than they reach.
+    private const long Unit = 32;
+    private const long BufferSize = Unit << 16;
+
     private readonly GraphicsDevice _device;
     private readonly ResourceManager _resources;
     private readonly TextureTable _textures;
@@ -42,8 +46,9 @@ public sealed class MaterialTable : IDisposable
     private readonly List<ShaderParameter> _scene;
     private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity, Handle.ReuseAfter);
     private readonly byte[] _generation = new byte[Capacity];
-    private readonly GpuBuffer?[] _buffers = new GpuBuffer?[Capacity];
-    private readonly uint[] _indices = new uint[Capacity];
+    private readonly GpuBuffer _buffer;
+    private readonly RangeAllocator _room = new RangeAllocator(BufferSize);
+    private readonly long[] _start = new long[Capacity];
     private readonly MaterialFlags[] _flags = new MaterialFlags[Capacity];
     private readonly short[] _master = new short[Capacity];
     private readonly string?[] _names = new string?[Capacity];
@@ -69,6 +74,9 @@ public sealed class MaterialTable : IDisposable
         _resources = resources;
         _textures = textures;
         _log = log;
+        BufferDescription description = new BufferDescription(BufferSize, BufferUsage.ShaderRead | BufferUsage.CopyDestination);
+        description.Name = "Materials";
+        _buffer = device.CreateBuffer(description);
         RegisterKinds();
         string parametersPath = string.Concat(shaders.Folder, "/Scene", ShaderParameters.Extension);
         _scene = new List<ShaderParameter>();
@@ -83,7 +91,7 @@ public sealed class MaterialTable : IDisposable
         _master[_defaultRow] = NoMaster;
         _names[_defaultRow] = null;
         uint[] defaults = MaterialLayout.Pack(_scene, null, null, ReadOnlySpan<uint>.Empty);
-        Upload(_defaultRow, defaults, "Default material");
+        Upload(_defaultRow, defaults);
         _flags[_defaultRow] = GetCutout(null);
         Default = HandleOf(_defaultRow);
         _resources.Changed += OnFileChanged;
@@ -193,11 +201,14 @@ public sealed class MaterialTable : IDisposable
         return material;
     }
 
-    /// <summary>Where shaders read the material's values: its buffer's bindless index; the default's for none or a released one.</summary>
-    internal uint GetIndex(MaterialHandle material)
+    /// <summary>The buffer every material's values lie in.</summary>
+    internal GpuBuffer Buffer => _buffer;
+
+    /// <summary>Where the material's values lie in the buffer, counted in 32 bytes; the default's for none or a released one.</summary>
+    internal uint GetPlace(MaterialHandle material)
     {
         int row = GetRowOrDefault(material);
-        return _indices[row];
+        return (uint)(_start[row] / Unit);
     }
 
     internal MaterialFlags GetFlags(MaterialHandle material)
@@ -224,7 +235,7 @@ public sealed class MaterialTable : IDisposable
         return _names[row];
     }
 
-    /// <summary>The values the material's buffer holds, as packed, for tests and the editor's inspection.</summary>
+    /// <summary>The values shaders read of the material, as packed, for tests and the editor's inspection.</summary>
     internal ReadOnlySpan<uint> GetValues(MaterialHandle material)
     {
         int row = GetRowOrDefault(material);
@@ -263,10 +274,8 @@ public sealed class MaterialTable : IDisposable
         }
 
         ClearUses(row);
-        GpuBuffer? buffer = _buffers[row];
-        _buffers[row] = null;
+        _room.Give(_start[row], _values[row]!.Length * sizeof(uint));
         _values[row] = null;
-        _indices[row] = 0;
         _flags[row] = MaterialFlags.None;
         _names[row] = null;
         _objects[row] = null;
@@ -279,11 +288,6 @@ public sealed class MaterialTable : IDisposable
 
         _generation[row] = generation;
         _rows.Free(row);
-        if (buffer != null)
-        {
-            buffer.Dispose();
-        }
-
         _resources.Forget(material.Name, material);
     }
 
@@ -296,15 +300,9 @@ public sealed class MaterialTable : IDisposable
 
         _disposed = true;
         _resources.Changed -= OnFileChanged;
+        _buffer.Dispose();
         for (int row = 0; row < Capacity; row++)
         {
-            GpuBuffer? buffer = _buffers[row];
-            if (buffer != null)
-            {
-                buffer.Dispose();
-                _buffers[row] = null;
-            }
-
             Material? material = _objects[row];
             if (material != null)
             {
@@ -382,7 +380,7 @@ public sealed class MaterialTable : IDisposable
             }
 
             uint[] values = MaterialLayout.Pack(_scene, master, material, textures);
-            Upload(row, values, path);
+            Upload(row, values);
             MaterialFlags flags = GetCutout(material);
             if (master != null && master.ShadingModel == ShadingModel.Glass)
             {
@@ -523,21 +521,30 @@ public sealed class MaterialTable : IDisposable
         return MaterialFlags.None;
     }
 
-    private void Upload(int row, uint[] values, string name)
+    // An edit goes over the old values, unless another master's parameters need more or less room.
+    private void Upload(int row, uint[] values)
     {
         ReadOnlySpan<uint> words = values;
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(words);
-        BufferDescription description = new BufferDescription(bytes.Length, BufferUsage.ShaderRead);
-        description.Name = name;
-        GpuBuffer buffer = _device.CreateBuffer(description, bytes);
-        GpuBuffer? old = _buffers[row];
-        _buffers[row] = buffer;
-        _values[row] = values;
-        _indices[row] = buffer.BindlessIndex;
-        if (old != null)
+        uint[]? old = _values[row];
+        if (old == null || old.Length != values.Length)
         {
-            old.Dispose();
+            long start;
+            if (!_room.TryTake(bytes.Length, Unit, out start))
+            {
+                throw new InvalidOperationException("The materials' parameters take more than the " + BufferSize + " bytes they share.");
+            }
+
+            if (old != null)
+            {
+                _room.Give(_start[row], old.Length * sizeof(uint));
+            }
+
+            _start[row] = start;
         }
+
+        _values[row] = values;
+        _device.Upload(_buffer, _start[row], bytes);
     }
 
     private void AddUse(string path, int row)
@@ -591,7 +598,7 @@ public sealed class MaterialTable : IDisposable
     private int GetRowOrDefault(MaterialHandle material)
     {
         int row = material.Value.Index;
-        if (material.IsNone || _generation[row] != material.Value.Generation || _buffers[row] == null)
+        if (material.IsNone || _generation[row] != material.Value.Generation || _values[row] == null)
         {
             return _defaultRow;
         }

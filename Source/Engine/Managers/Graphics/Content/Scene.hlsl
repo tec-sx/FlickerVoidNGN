@@ -3,7 +3,7 @@
 
 #include "SceneSurface.hlsl"
 
-Surface SurfaceAt(VertexOutput input, Draw draw, Material material)
+Surface SurfaceAt(FrameData frame, VertexOutput input, Draw draw, Material material)
 {
     return ReadSurface(input, draw, material);
 }

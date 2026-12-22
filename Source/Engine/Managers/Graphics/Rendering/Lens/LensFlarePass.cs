@@ -49,7 +49,7 @@ internal sealed class LensFlarePass : IDisposable
     {
         _device = device;
         _shaders = shaders;
-        _ghostData = new FrameBufferRing(device, framesInFlight, "Flare ghosts");
+        _ghostData = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Flare ghosts");
     }
 
     /// <summary>

@@ -41,7 +41,7 @@ internal sealed class FrameDataWriter : IDisposable
 
     public FrameDataWriter(GraphicsDevice device, int framesInFlight)
     {
-        _frames = new FrameBufferRing(device, framesInFlight, "Frame data");
+        _frames = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Frame data");
     }
 
     /// <summary>The CPU's light clusters of the last frame written.</summary>
@@ -283,6 +283,8 @@ internal sealed class FrameDataWriter : IDisposable
         data.ReflectionIntensity = mood.ReflectionIntensity;
         data.Joints = GpuLight.None;
         data.PreviousJoints = GpuLight.None;
+        data.Materials = context.Materials.Buffer.BindlessIndex;
+        data.MaterialSampler = context.MaterialSampler.BindlessIndex;
         GpuBuffer? joints = context.Joints;
         GpuBuffer? previousJoints = context.PreviousJoints;
         if (joints != null)
@@ -340,6 +342,16 @@ internal sealed class FrameDataWriter : IDisposable
         }
     }
 
+    private static uint GetBindlessIndex(GpuBuffer? buffer)
+    {
+        if (buffer == null)
+        {
+            return BindlessIndex.None;
+        }
+
+        return buffer.BindlessIndex;
+    }
+
     private static int AlignUp(int offset, int alignment)
     {
         return (offset + alignment - 1) / alignment * alignment;
@@ -361,14 +373,12 @@ internal sealed class FrameDataWriter : IDisposable
         Matrix4x4[] previousWorlds = context.PreviousWorlds;
         ReadOnlySpan<BatchDraw> batches = context.Batches;
         uint white = context.White.BindlessIndex;
-        uint sampler = context.MaterialSampler.BindlessIndex;
         for (int index = 0; index < list.Count; index++)
         {
             int row = list.Row[index];
             int partNumber = list.Part[index];
             MeshHandle mesh = list.Mesh[index];
             ReadOnlySpan<MeshPart> parts = meshTable.GetParts(mesh);
-            ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(mesh);
             MeshPart part = parts[partNumber];
             Bounds box = list.Box[index];
             ref GpuDraw record = ref _draws[index];
@@ -377,7 +387,7 @@ internal sealed class FrameDataWriter : IDisposable
             record.Scales = 0;
             uint flags = 0;
             int batchIndex = list.Batch[index];
-            record.Skin = GpuLight.None;
+            record.Skin = 0;
             record.SkinShape = 0;
             record.BlendsOffset = 0;
             record.FirstCopy = 0;
@@ -398,7 +408,7 @@ internal sealed class FrameDataWriter : IDisposable
                     record.OutlineColor = new Vector4(skinned.Outline.X, skinned.Outline.Y, skinned.Outline.Z, 1);
                 }
 
-                record.Skin = skin.Buffer!.BindlessIndex;
+                record.Skin = skin.Start;
                 record.SkinShape = (uint)skin.Influences | ((uint)skin.Method << 8) | ((uint)skinned.MaxWeights << 16);
                 record.BlendsOffset = skin.BlendsOffset;
                 record.FirstCopy = (uint)skinned.First;
@@ -430,9 +440,11 @@ internal sealed class FrameDataWriter : IDisposable
                 }
             }
 
-            record.Vertices = list.Positions[index];
-            record.PreviousVertices = list.PreviousPositions[index];
-            record.Attributes = list.Attributes[index];
+            ref readonly VertexPlace vertices = ref list.Vertices[index];
+            record.Vertices = GetBindlessIndex(vertices.Buffer);
+            record.Positions = vertices.Positions;
+            record.PreviousPositions = vertices.PreviousPositions;
+            record.Attributes = vertices.Attributes;
             record.FirstVertex = (uint)part.FirstVertex;
             record.Texture = white;
             if (!part.Texture.IsNone)
@@ -440,10 +452,9 @@ internal sealed class FrameDataWriter : IDisposable
                 record.Texture = textures.GetIndex(part.Texture);
             }
 
-            record.Sampler = sampler;
-            record.Material = materials.GetIndex(list.Material[index]);
+            record.Material = materials.GetPlace(list.Material[index]);
             record.Flags = flags;
-            record.Indices = buffers.IndicesIndex;
+            record.Indices = GetBindlessIndex(list.Indices[index]);
             record.Center = box.Center;
             record.Wholeness = ObjectDepth.Wholeness(box, viewDirection);
             record.FirstIndex = (uint)list.FirstIndex[index];

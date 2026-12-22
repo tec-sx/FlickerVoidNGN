@@ -27,11 +27,11 @@ public sealed class MasterCodeTests
     {
         string code = MasterCode.Generate("Brick.hlsl", _parameters, 96);
 
-        code.Should().Contain("parameters.Mortar = buffer.Load<float>(96);")
-            .And.Contain("parameters.Grime = buffer.Load<float3>(100);")
-            .And.Contain("parameters.Dirt = buffer.Load<uint>(112);")
-            .And.Contain("parameters.DirtRelief = buffer.Load<uint>(116);")
-            .And.Contain("parameters.Wear = buffer.Load<float>(120);");
+        code.Should().Contain("parameters.Mortar = buffer.Load<float>(at + 96);")
+            .And.Contain("parameters.Grime = buffer.Load<float3>(at + 100);")
+            .And.Contain("parameters.Dirt = buffer.Load<uint>(at + 112);")
+            .And.Contain("parameters.DirtRelief = buffer.Load<uint>(at + 116);")
+            .And.Contain("parameters.Wear = buffer.Load<float>(at + 120);");
     }
 
     [Fact]

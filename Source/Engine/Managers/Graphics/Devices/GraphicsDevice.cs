@@ -1172,7 +1172,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
             && features12.DescriptorBindingStorageImageUpdateAfterBind
             && features12.ShaderSampledImageArrayNonUniformIndexing && features12.ShaderStorageBufferArrayNonUniformIndexing
             && features12.ShaderStorageImageArrayNonUniformIndexing && features.Features.ShaderStorageImageWriteWithoutFormat
-            && features.Features.TextureCompressionBC;
+            && features.Features.TextureCompressionBC
+            && features.Features.MultiDrawIndirect
+            && features.Features.DrawIndirectFirstInstance;
         if (!supported)
         {
             return false;
@@ -1282,6 +1284,10 @@ public sealed unsafe class GraphicsDevice : IDisposable
         features.PNext = &features12;
         features.Features.ShaderStorageImageWriteWithoutFormat = true;
         features.Features.TextureCompressionBC = true;
+
+        // Many meshes go out in one indirect draw, each row naming its draw's record by its first instance.
+        features.Features.MultiDrawIndirect = true;
+        features.Features.DrawIndirectFirstInstance = true;
 
         // Lines as polygons, which UI libraries make wireframe pipelines with, where the GPU has them.
         PhysicalDeviceFeatures has;
@@ -1708,6 +1714,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     private static ResourceState GetReadState(BufferUsage usage)
     {
+        BufferUsage mesh = BufferUsage.ShaderRead | BufferUsage.Index;
+        if ((usage & mesh) == mesh)
+        {
+            return ResourceState.MeshRead;
+        }
+
         if ((usage & BufferUsage.ShaderRead) != 0)
         {
             return ResourceState.ShaderRead;

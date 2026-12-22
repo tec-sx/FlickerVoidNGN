@@ -99,5 +99,6 @@ internal struct FrameData
     public float ShadowDarkness;
     public uint Joints;
     public uint PreviousJoints;
-    public Vector2 EndPadding;
+    public uint Materials;
+    public uint MaterialSampler;
 }

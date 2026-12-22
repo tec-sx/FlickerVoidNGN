@@ -149,6 +149,7 @@ public sealed class Renderer : IDisposable
         _clampSampler = device.CreateSampler(clamp);
         _frameData = new FrameDataWriter(device, framesInFlight);
         _context = new RenderContext(meshes, materials, textures, _targets);
+        _context.Runs = new DrawRuns(device, framesInFlight, _context.Statistics);
         _context.White = _white;
         _context.Sampler = _sampler;
         _context.ClampSampler = _clampSampler;
@@ -454,6 +455,7 @@ public sealed class Renderer : IDisposable
         _shadowRays.Dispose();
         _rayTracing.Dispose();
         _skinning.Dispose();
+        _context.Runs.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
@@ -609,6 +611,7 @@ public sealed class Renderer : IDisposable
 #endif
         context.Time = Advance();
         context.FrameSlot = _frameData.Advance();
+        context.Runs.Begin();
         Lap(RenderSteps.Setup);
 
         CullView(context);
@@ -1238,8 +1241,8 @@ public sealed class Renderer : IDisposable
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ReadOnlySpan<Bounds> boxes = _meshes.GetPartBoxes(mesh);
             ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
-            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
-            PosedVertices posedVertices = new PosedVertices();
+            ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
+            VertexPlace posedVertices = new VertexPlace();
             bool posed = false;
             bool instanced = false;
             if (poses[row] >= 0 && (meshes.Flags[row] & MeshFlags.InstancedSkin) != 0)
@@ -1280,25 +1283,18 @@ public sealed class Renderer : IDisposable
                 int draw = draws.Add(row, partNumber, mesh, material);
                 draws.Master[draw] = _materials.GetMaster(material);
                 draws.MaterialFlags[draw] = _materials.GetFlags(material);
-                draws.Indices[draw] = buffers.Indices;
-                draws.FirstIndex[draw] = part.FirstIndex;
-                draws.IndexCount[draw] = part.IndexCount;
+                draws.Place(draw, place, part);
                 draws.InView[draw] = inView;
                 draws.Casts[draw] = (draws.MaterialFlags[draw] & MaterialFlags.Transparent) == 0 && (meshes.Flags[row] & MeshFlags.OutlineOnly) == 0;
                 bool partPosed = posed && partSkinned;
                 draws.Posed[draw] = partPosed;
                 if (partPosed)
                 {
-                    draws.Positions[draw] = posedVertices.Positions;
-                    draws.PreviousPositions[draw] = posedVertices.PreviousPositions;
-                    draws.Attributes[draw] = posedVertices.Attributes;
+                    draws.Vertices[draw] = posedVertices;
                     draws.Box[draw] = reach;
                 }
                 else
                 {
-                    draws.Positions[draw] = buffers.PositionsIndex;
-                    draws.PreviousPositions[draw] = buffers.PositionsIndex;
-                    draws.Attributes[draw] = buffers.AttributesIndex;
                     draws.Box[draw] = boxes[partNumber].Transform(world);
                 }
             }

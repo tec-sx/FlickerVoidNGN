@@ -90,71 +90,67 @@ internal sealed class GeometryPass : IDisposable
         CommandList commands = context.Commands;
         DrawList draws = context.Draws;
         MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
-        GpuBuffer? boundIndices = null;
-        for (int draw = 0; draw < draws.Count; draw++)
+        SceneConstants constants = new SceneConstants(context.FrameBuffer);
+        commands.PushConstants(constants);
+        for (int draw = 0; draw < context.SkinDrawStart; draw++)
         {
-            if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
+            if ((meshFlags[draws.Row[draw]] & Unseen) == 0 && IsDrawn(draws, draw, master))
+            {
+                context.Statistics.Drawn++;
+                context.Runs.Add(draws, draw);
+            }
+        }
+
+        context.Runs.Send(commands);
+        for (int draw = context.SkinDrawStart; draw < draws.Count; draw++)
+        {
+            if (!IsDrawn(draws, draw, master))
             {
                 continue;
-            }
-
-            int row = draws.Row[draw];
-            if (row >= 0 && (meshFlags[row] & Unseen) != 0)
-            {
-                continue;
-            }
-
-            int drawMaster = draws.Master[draw];
-            if (drawMaster != master)
-            {
-                if (master == MaterialTable.NoMaster)
-                {
-                    NoteMaster(drawMaster);
-                }
-
-                continue;
-            }
-
-            GpuBuffer? indices = draws.Indices[draw];
-            if (indices == null)
-            {
-                continue;
-            }
-
-            if (!ReferenceEquals(indices, boundIndices))
-            {
-                commands.SetIndexBuffer(indices, IndexFormat.UInt32);
-                boundIndices = indices;
             }
 
             context.Statistics.Drawn++;
-            SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
-            int batchIndex = draws.Batch[draw];
-            if (batchIndex >= 0)
+            constants.Draw = (uint)draw;
+            commands.SetIndexBuffer(draws.Indices[draw]!, IndexFormat.UInt32);
+            if (draw < context.BatchDrawStart)
             {
-                // The copies the view's cull kept, as many as it wrote into the part's arguments.
-                BatchDraw batch = context.Batches[batchIndex];
-                constants.Copies = batch.Copies.BindlessIndex;
-                constants.Visible = batch.Visible.BindlessIndex;
-                commands.PushConstants(constants);
-                long offset = BatchBuffers.ArgumentsOffset(draws.Part[draw]);
-                commands.DrawIndexedIndirect(batch.Arguments, offset);
-                continue;
-            }
-
-            // A part's instanced skins: the copies the camera sees, which lie first.
-            SkinnedCopyDraw skinned;
-            if (context.TryGetSkinnedCopies(draw, out skinned))
-            {
+                // A part's instanced skins: the copies the camera sees, which lie first.
+                SkinnedCopyDraw skinned = context.SkinnedCopies[draw - context.SkinDrawStart];
                 constants.Copies = skinned.Copies.BindlessIndex;
                 commands.PushConstants(constants);
                 commands.DrawIndexed(draws.IndexCount[draw], skinned.InView, draws.FirstIndex[draw]);
                 continue;
             }
 
+            // The copies the view's cull kept, as many as it wrote into the part's arguments.
+            BatchDraw batch = context.Batches[draws.Batch[draw]];
+            constants.Copies = batch.Copies.BindlessIndex;
+            constants.Visible = batch.Visible.BindlessIndex;
             commands.PushConstants(constants);
-            commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
+            long offset = BatchBuffers.ArgumentsOffset(draws.Part[draw]);
+            commands.DrawIndexedIndirect(batch.Arguments, offset);
         }
+    }
+
+    private bool IsDrawn(DrawList draws, int draw, int master)
+    {
+        if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
+        {
+            return false;
+        }
+
+        int drawMaster = draws.Master[draw];
+        if (drawMaster == master)
+        {
+            return true;
+        }
+
+        if (master == MaterialTable.NoMaster)
+        {
+            NoteMaster(drawMaster);
+        }
+
+        return false;
     }
 
     private void NoteMaster(int master)

@@ -12,10 +12,10 @@ internal struct SceneConstants
     public uint Copies;
     public uint Visible;
 
-    public SceneConstants(uint frame, uint draw)
+    public SceneConstants(uint frame)
     {
         Frame = frame;
-        Draw = draw;
+        Draw = 0;
         Copies = GpuLight.None;
         Visible = GpuLight.None;
     }

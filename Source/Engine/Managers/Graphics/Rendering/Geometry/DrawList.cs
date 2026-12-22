@@ -30,6 +30,8 @@ public sealed class DrawList
     public int[] Master = Array.Empty<int>();
     public MaterialFlags[] MaterialFlags = Array.Empty<MaterialFlags>();
     public GpuBuffer?[] Indices = Array.Empty<GpuBuffer?>();
+
+    /// <summary>The part's first index, counted from its buffer's start.</summary>
     public int[] FirstIndex = Array.Empty<int>();
     public int[] IndexCount = Array.Empty<int>();
 
@@ -39,13 +41,7 @@ public sealed class DrawList
     /// <summary>Whether a pose moves the part, so what is drawn of it, such as its shadow, is drawn anew every frame.</summary>
     public bool[] Posed = Array.Empty<bool>();
 
-    /// <summary>
-    /// Where the draw reads its vertices, by bindless index: its positions now and the frame before, and its attributes; a posed
-    /// part's are its pose's, the rest its mesh's own.
-    /// </summary>
-    public uint[] Positions = Array.Empty<uint>();
-    public uint[] PreviousPositions = Array.Empty<uint>();
-    public uint[] Attributes = Array.Empty<uint>();
+    public VertexPlace[] Vertices = Array.Empty<VertexPlace>();
 
     /// <summary>Whether the part is drawn into shadows.</summary>
     public bool[] Casts = Array.Empty<bool>();
@@ -83,6 +79,15 @@ public sealed class DrawList
         return draw;
     }
 
+    /// <summary>Names the part's indices and vertices where the mesh lies.</summary>
+    internal void Place(int draw, in MeshPlace mesh, in MeshPart part)
+    {
+        Indices[draw] = mesh.Buffer;
+        FirstIndex[draw] = mesh.FirstIndex + part.FirstIndex;
+        IndexCount[draw] = part.IndexCount;
+        Vertices[draw] = mesh.Vertices;
+    }
+
     private void Grow(int wanted)
     {
         int least = Math.Max(wanted, 64);
@@ -100,9 +105,7 @@ public sealed class DrawList
         Array.Resize(ref IndexCount, capacity);
         Array.Resize(ref InView, capacity);
         Array.Resize(ref Posed, capacity);
-        Array.Resize(ref Positions, capacity);
-        Array.Resize(ref PreviousPositions, capacity);
-        Array.Resize(ref Attributes, capacity);
+        Array.Resize(ref Vertices, capacity);
         Array.Resize(ref Box, capacity);
     }
 }

@@ -29,7 +29,12 @@ internal sealed class SkinningPass : IDisposable
 
     private const int GroupSize = 64;
 
-    private readonly GraphicsDevice _device;
+    // A posed vertex: its positions now and the frame before, and the rest of it.
+    private const int VertexSize = (2 * MeshTable.PositionSize) + MeshTable.AttributesSize;
+
+    private const long FirstPage = 1L << 20;
+
+    private readonly BufferPool _pool;
     private readonly MeshTable _meshes;
     private readonly GpuPipeline _pipeline;
     private readonly JointBuffers _joints;
@@ -37,7 +42,6 @@ internal sealed class SkinningPass : IDisposable
     private readonly MeshHistory _history;
     private readonly Dictionary<int, PosedMesh> _posed = new Dictionary<int, PosedMesh>();
     private SkinningConstants[] _work = new SkinningConstants[64];
-    private GpuBuffer[] _outputs = new GpuBuffer[128];
     private int _workCount;
     private int[] _gone = new int[16];
     private int _frame;
@@ -47,7 +51,7 @@ internal sealed class SkinningPass : IDisposable
 
     public SkinningPass(GraphicsDevice device, ShaderLibrary shaders, MeshTable meshes, MeshHistory history, int framesInFlight)
     {
-        _device = device;
+        _pool = new BufferPool(device, BufferUsage.ShaderRead | BufferUsage.ShaderWrite | BufferUsage.AccelerationStructureInput, FirstPage, "Posed meshes");
         _meshes = meshes;
         _history = history;
         _joints = new JointBuffers(device, framesInFlight);
@@ -72,7 +76,7 @@ internal sealed class SkinningPass : IDisposable
         context.PreviousJoints = _joints.Previous;
     }
 
-    /// <summary>Keeps the buffers of a posed mesh no view sees this frame.</summary>
+    /// <summary>Keeps the room of a posed mesh no view sees this frame.</summary>
     public void Keep(int id)
     {
         PosedMesh? posed;
@@ -87,9 +91,9 @@ internal sealed class SkinningPass : IDisposable
     /// and returns where its skinned parts' vertices are; false, for the bind pose, when the row names no pose, its mesh has no
     /// skin, its pose has fewer joints or morph weights than the mesh's skins read, or the pose holds a number that is not finite.
     /// </summary>
-    public bool TryPose(RenderContext context, int row, MeshHandle mesh, int level, bool inView, out PosedVertices vertices)
+    public bool TryPose(RenderContext context, int row, MeshHandle mesh, int level, bool inView, out VertexPlace vertices)
     {
-        vertices = new PosedVertices();
+        vertices = new VertexPlace();
         MeshInstances meshes = context.Scene.Meshes;
         SkinPalette skins = context.Scene.Skins;
         int pose = meshes.Pose[row];
@@ -111,9 +115,8 @@ internal sealed class SkinningPass : IDisposable
             return false;
         }
 
-        ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
-        GpuBuffer? source = buffers.Positions;
-        if (source == null)
+        ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
+        if (place.VertexCount == 0)
         {
             return false;
         }
@@ -126,9 +129,9 @@ internal sealed class SkinningPass : IDisposable
             _posed[id] = posed;
         }
 
-        if (!ReferenceEquals(posed.Source, source))
+        if (posed.Version != place.Version)
         {
-            posed.Make(_device, source, buffers.VertexCount);
+            posed.Take(_pool, place);
         }
 
         posed.LastUsed = _frame;
@@ -146,14 +149,13 @@ internal sealed class SkinningPass : IDisposable
             previous = posed.Current;
         }
 
-        GpuBuffer positions = posed.Positions[posed.Current];
-        GpuBuffer attributes = posed.Attributes!;
-        vertices.Positions = positions.BindlessIndex;
-        vertices.PreviousPositions = posed.Positions[previous].BindlessIndex;
-        vertices.Attributes = attributes.BindlessIndex;
+        vertices.Buffer = posed.Range.Buffer;
+        vertices.Positions = posed.GetPositions(posed.Current);
+        vertices.PreviousPositions = posed.GetPositions(previous);
+        vertices.Attributes = posed.GetPositions(2);
         if (skin)
         {
-            Queue(mesh, level, partSkins, buffers, positions, attributes, skins, pose, maxWeights, method, joints);
+            Queue(mesh, level, partSkins, place, vertices, skins, pose, maxWeights, method, joints);
             context.Statistics.Skinned++;
         }
 
@@ -263,21 +265,7 @@ internal sealed class SkinningPass : IDisposable
         get { return _copies.LaidOut; }
     }
 
-    /// <summary>The positions the mesh of that id is drawn from this frame in its pose; false for a mesh not posed.</summary>
-    public bool TryGetPositions(int id, out GpuBuffer? positions)
-    {
-        positions = null;
-        PosedMesh? posed;
-        if (!_posed.TryGetValue(id, out posed) || !posed.Posed)
-        {
-            return false;
-        }
-
-        positions = posed.Positions[posed.Current];
-        return true;
-    }
-
-    /// <summary>Releases the buffers of meshes no longer posed, then poses every queued part from the frame's joints.</summary>
+    /// <summary>Gives back the room of meshes no longer posed, then poses every queued part from the frame's joints.</summary>
     public void Execute(RenderContext context)
     {
         ReleaseUnused();
@@ -287,13 +275,9 @@ internal sealed class SkinningPass : IDisposable
         }
 
         CommandList commands = context.Commands;
-        // A mesh's parts follow one another and write the same buffers, each its own vertices, so each buffer needs one barrier.
-        for (int index = 0; index < _workCount * 2; index++)
+        for (int page = 0; page < _pool.PageCount; page++)
         {
-            if (index < 2 || !ReferenceEquals(_outputs[index], _outputs[index - 2]))
-            {
-                commands.Barrier(_outputs[index], ResourceState.ShaderWrite);
-            }
+            commands.Barrier(_pool.GetPage(page), ResourceState.ShaderWrite);
         }
 
         commands.SetPipeline(_pipeline);
@@ -305,22 +289,15 @@ internal sealed class SkinningPass : IDisposable
             commands.Dispatch(groups);
         }
 
-        for (int index = 0; index < _workCount * 2; index++)
+        for (int page = 0; page < _pool.PageCount; page++)
         {
-            if (index < 2 || !ReferenceEquals(_outputs[index], _outputs[index - 2]))
-            {
-                commands.Barrier(_outputs[index], ResourceState.ShaderRead);
-            }
+            commands.Barrier(_pool.GetPage(page), ResourceState.ShaderRead);
         }
     }
 
     public void Dispose()
     {
-        foreach (KeyValuePair<int, PosedMesh> entry in _posed)
-        {
-            entry.Value.Dispose();
-        }
-
+        _pool.Dispose();
         _posed.Clear();
         _copies.Dispose();
         _joints.Dispose();
@@ -358,7 +335,7 @@ internal sealed class SkinningPass : IDisposable
         return skinned;
     }
 
-    private void Queue(MeshHandle mesh, int level, ReadOnlySpan<PartSkin> partSkins, in MeshBuffers buffers, GpuBuffer positions, GpuBuffer attributes, SkinPalette skins, int pose, int maxWeights, int method, GpuBuffer joints)
+    private void Queue(MeshHandle mesh, int level, ReadOnlySpan<PartSkin> partSkins, in MeshPlace place, in VertexPlace output, SkinPalette skins, int pose, int maxWeights, int method, GpuBuffer joints)
     {
         ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
         ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
@@ -378,7 +355,6 @@ internal sealed class SkinningPass : IDisposable
             if (_workCount == _work.Length)
             {
                 Array.Resize(ref _work, _work.Length * 2);
-                Array.Resize(ref _outputs, _work.Length * 2);
             }
 
             uint partMethod = (uint)skin.Method;
@@ -388,12 +364,16 @@ internal sealed class SkinningPass : IDisposable
             }
 
             ref SkinningConstants constants = ref _work[_workCount];
-            constants.Source = buffers.PositionsIndex;
-            constants.Skin = skin.Buffer!.BindlessIndex;
+            constants.Source = place.Buffer!.BindlessIndex;
+            constants.SourcePositions = place.Vertices.Positions;
+            constants.SourceAttributes = place.Vertices.Attributes;
+            constants.Skin = skin.Start;
             constants.Joints = joints.BindlessIndex;
             constants.JointsOffset = jointsOffset;
             constants.ScalesOffset = scalesOffset;
-            constants.Output = positions.BindlessIndex;
+            constants.Output = output.Buffer!.BindlessIndex;
+            constants.OutputPositions = output.Positions;
+            constants.OutputAttributes = output.Attributes;
             constants.VertexCount = (uint)part.VertexCount;
             constants.Influences = (uint)skin.Influences;
             constants.MaxWeights = (uint)maxWeights;
@@ -401,11 +381,7 @@ internal sealed class SkinningPass : IDisposable
             constants.BlendsOffset = skin.BlendsOffset;
             constants.MorphsOffset = skin.MorphsOffset;
             constants.MorphWeightsOffset = morphsOffset;
-            constants.SourceAttributes = buffers.AttributesIndex;
-            constants.OutputAttributes = attributes.BindlessIndex;
             constants.FirstVertex = (uint)part.FirstVertex;
-            _outputs[_workCount * 2] = positions;
-            _outputs[(_workCount * 2) + 1] = attributes;
             _workCount++;
         }
     }
@@ -432,20 +408,21 @@ internal sealed class SkinningPass : IDisposable
         for (int index = 0; index < gone; index++)
         {
             int id = _gone[index];
-            _posed[id].Dispose();
+            _pool.Give(_posed[id].Range);
             _posed.Remove(id);
         }
     }
 
     /// <summary>
-    /// A posed mesh's two sets of positions, used in turn, and its attributes, each as large as the mesh's own; which set holds the
-    /// pose drawn last, the palette's frame it was posed for, and the level, joints weighed and method it was skinned with.
+    /// A posed mesh's piece of the pool: two sets of positions, used in turn, then its attributes, each as large as the mesh's own; which
+    /// contents of its mesh it was made for, which set holds the pose drawn last, the palette's frame it was posed for, and the level,
+    /// joints weighed and method it was skinned with.
     /// </summary>
-    private sealed class PosedMesh : IDisposable
+    private sealed class PosedMesh
     {
-        public readonly GpuBuffer[] Positions = new GpuBuffer[2];
-        public GpuBuffer? Attributes;
-        public GpuBuffer? Source;
+        public BufferRange Range;
+        public int VertexCount;
+        public uint Version;
         public int Current;
         public int Frame;
         public int Level;
@@ -454,23 +431,20 @@ internal sealed class SkinningPass : IDisposable
         public bool Posed;
         public int LastUsed;
 
-        /// <summary>Makes the buffers for the mesh's vertices, which hold no pose yet.</summary>
-        public void Make(GraphicsDevice device, GpuBuffer source, int vertexCount)
+        /// <summary>Takes a piece for the mesh's vertices, which holds no pose yet, in place of the one it had.</summary>
+        public void Take(BufferPool pool, in MeshPlace mesh)
         {
-            Dispose();
-            Source = source;
+            pool.Give(Range);
+            Range = pool.Take((long)mesh.VertexCount * VertexSize);
+            VertexCount = mesh.VertexCount;
+            Version = mesh.Version;
             Posed = false;
             Current = 0;
-            for (int set = 0; set < 2; set++)
-            {
-                BufferDescription description = new BufferDescription(vertexCount * 12L, BufferUsage.ShaderRead | BufferUsage.ShaderWrite | BufferUsage.AccelerationStructureInput);
-                description.Name = "Posed positions";
-                Positions[set] = device.CreateBuffer(description);
-            }
+        }
 
-            BufferDescription attributes = new BufferDescription(vertexCount * 20L, BufferUsage.ShaderRead | BufferUsage.ShaderWrite);
-            attributes.Name = "Posed attributes";
-            Attributes = device.CreateBuffer(attributes);
+        public uint GetPositions(int set)
+        {
+            return (uint)(Range.Start + ((long)set * VertexCount * MeshTable.PositionSize));
         }
 
         /// <summary>
@@ -524,27 +498,6 @@ internal sealed class SkinningPass : IDisposable
             }
 
             return before;
-        }
-
-        // The device releases the buffers once the GPU is done with them.
-        public void Dispose()
-        {
-            for (int set = 0; set < 2; set++)
-            {
-                GpuBuffer? buffer = Positions[set];
-                if (buffer != null)
-                {
-                    buffer.Dispose();
-                }
-            }
-
-            if (Attributes != null)
-            {
-                Attributes.Dispose();
-                Attributes = null;
-            }
-
-            Source = null;
         }
     }
 }

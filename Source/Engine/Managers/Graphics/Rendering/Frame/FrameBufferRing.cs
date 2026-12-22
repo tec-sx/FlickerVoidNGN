@@ -11,13 +11,15 @@ internal sealed class FrameBufferRing : IDisposable
 {
     private readonly GraphicsDevice _device;
     private readonly GpuBuffer?[] _frames;
+    private readonly BufferUsage _usage;
     private readonly string _name;
     private int _slot;
 
-    public FrameBufferRing(GraphicsDevice device, int framesInFlight, string name)
+    public FrameBufferRing(GraphicsDevice device, int framesInFlight, BufferUsage usage, string name)
     {
         _device = device;
         _frames = new GpuBuffer?[framesInFlight];
+        _usage = usage;
         _name = name;
     }
 
@@ -49,7 +51,7 @@ internal sealed class FrameBufferRing : IDisposable
 
         int room = Math.Max(size, 256);
         long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)room);
-        BufferDescription description = new BufferDescription(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload);
+        BufferDescription description = new BufferDescription(capacity, _usage, MemoryLocation.Upload);
         description.Name = _name;
         frame = _device.CreateBuffer(description);
         _frames[_slot] = frame;

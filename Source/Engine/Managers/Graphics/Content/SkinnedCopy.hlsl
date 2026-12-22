@@ -1,7 +1,7 @@
 // A copy among a part's instanced skins (Meshes/GpuSkinnedCopy.cs), 120 bytes in the frame's skinned copies: where its mesh
 // stands now and stood in the frame before, each as the first three columns of the matrix's four rows, then where its joints,
 // scales and morph weights are in the frame's joint buffers now and in the frame before, in bytes, None for none. Its vertices
-// are moved by its morphs and posed as they are drawn, as the skinning compute shader does (SkinBlend.hlsli), from the draw's skin.
+// are moved by its morphs and posed as they are drawn, as the skinning compute shader does (SkinBlend.hlsli), from the draw's skin, which lies in the buffer of its vertices.
 
 #pragma once
 
@@ -53,6 +53,7 @@ SkinnedCopy LoadSkinnedCopy(ByteAddressBuffer copies, uint index)
 SkinInput CopySkinInput(Draw draw, uint joints, uint scales)
 {
     SkinInput input;
+    input.Start = draw.Skin;
     input.Influences = draw.SkinShape & 0xFF;
     input.Method = (draw.SkinShape >> 8) & 0xFF;
     input.MaxWeights = draw.SkinShape >> 16;
@@ -64,7 +65,7 @@ SkinInput CopySkinInput(Draw draw, uint joints, uint scales)
 // Moves a vertex of the draw's part by the copy's morphs and poses it by its joints in this frame.
 void SkinCopyVertex(FrameData frame, Draw draw, SkinnedCopy copy, uint vertex, inout float3 position, inout float3 normal)
 {
-    ByteAddressBuffer skins = Buffers[draw.Skin];
+    ByteAddressBuffer skins = Buffers[draw.Vertices];
     ByteAddressBuffer joints = Buffers[frame.Joints];
     SkinMorph(skins, joints, vertex, draw.Morphs, copy.Morphs, position, normal);
     SkinInput input = CopySkinInput(draw, copy.Joints, copy.Scales);
@@ -81,7 +82,7 @@ float3 SkinCopyPreviousPosition(FrameData frame, Draw draw, SkinnedCopy copy, ui
         return posed;
     }
 
-    ByteAddressBuffer skins = Buffers[draw.Skin];
+    ByteAddressBuffer skins = Buffers[draw.Vertices];
     ByteAddressBuffer joints = Buffers[frame.PreviousJoints];
     float3 position = bindPosition;
     float3 normal = bindNormal;

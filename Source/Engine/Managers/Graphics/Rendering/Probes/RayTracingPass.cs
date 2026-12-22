@@ -93,16 +93,15 @@ internal sealed class RayTracingPass : IDisposable
             MeshHandle mesh = draws.Mesh[index];
             int partNumber = draws.Part[index];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
-            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
+            ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
             GpuAccelerationStructure structure;
-            GpuBuffer? positions;
-            if (draws.Posed[index] && _skinning.TryGetPositions(meshes.Id[row], out positions))
+            if (draws.Posed[index])
             {
-                structure = _structures.GetPosed(meshes.Id[row], partNumber, parts[partNumber], positions!, buffers);
+                structure = _structures.GetPosed(meshes.Id[row], partNumber, parts[partNumber], draws.Vertices[index], place);
             }
             else
             {
-                structure = _structures.GetShared(mesh, partNumber, parts[partNumber], buffers);
+                structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
             }
 
             bool opaque = (draws.MaterialFlags[index] & MaterialFlags.Cutout) == 0;
@@ -232,8 +231,8 @@ internal sealed class RayTracingPass : IDisposable
             MeshHandle mesh = draws.Mesh[draw];
             int partNumber = draws.Part[draw];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
-            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
-            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], buffers);
+            ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
+            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
             SkinnedCopyDraw drawn = skinned[at];
             int end = drawn.First + drawn.Count;
@@ -267,8 +266,8 @@ internal sealed class RayTracingPass : IDisposable
             MeshHandle mesh = draws.Mesh[draw];
             int partNumber = draws.Part[draw];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
-            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
-            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], buffers);
+            ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
+            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
             ReadOnlySpan<Instance> placed = batches.GetCopies(batch.Row);
             float minScale = batches.MinScale[batch.Row];

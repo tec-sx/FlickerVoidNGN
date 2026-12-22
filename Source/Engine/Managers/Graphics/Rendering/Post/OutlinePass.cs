@@ -119,42 +119,31 @@ internal sealed class OutlinePass : IDisposable
         CommandList commands = context.Commands;
         DrawList draws = context.Draws;
         Vector4[] outlines = context.Scene.Meshes.Outline;
-        GpuBuffer? boundIndices = null;
-        for (int draw = 0; draw < draws.Count; draw++)
+        SceneConstants constants = new SceneConstants(context.FrameBuffer);
+        commands.PushConstants(constants);
+        for (int draw = 0; draw < context.SkinDrawStart; draw++)
         {
-            int row = draws.Row[draw];
-            GpuBuffer? indices = draws.Indices[draw];
-            if (!draws.InView[draw] || indices == null)
+            if (draws.InView[draw] && outlines[draws.Row[draw]].W > 0)
+            {
+                context.Runs.Add(draws, draw);
+            }
+        }
+
+        context.Runs.Send(commands);
+        ReadOnlySpan<SkinnedCopyDraw> skinned = context.SkinnedCopies;
+        for (int index = 0; index < skinned.Length; index++)
+        {
+            int draw = context.SkinDrawStart + index;
+            if (!draws.InView[draw] || skinned[index].Outline.W <= 0)
             {
                 continue;
             }
 
-            SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
-            int instances = 1;
-            SkinnedCopyDraw skinned;
-            if (context.TryGetSkinnedCopies(draw, out skinned))
-            {
-                if (skinned.Outline.W <= 0)
-                {
-                    continue;
-                }
-
-                constants.Copies = skinned.Copies.BindlessIndex;
-                instances = skinned.InView;
-            }
-            else if (row < 0 || outlines[row].W <= 0)
-            {
-                continue;
-            }
-
-            if (!ReferenceEquals(indices, boundIndices))
-            {
-                commands.SetIndexBuffer(indices, IndexFormat.UInt32);
-                boundIndices = indices;
-            }
-
+            constants.Draw = (uint)draw;
+            constants.Copies = skinned[index].Copies.BindlessIndex;
             commands.PushConstants(constants);
-            commands.DrawIndexed(draws.IndexCount[draw], instances, draws.FirstIndex[draw]);
+            commands.SetIndexBuffer(draws.Indices[draw]!, IndexFormat.UInt32);
+            commands.DrawIndexed(draws.IndexCount[draw], skinned[index].InView, draws.FirstIndex[draw]);
         }
     }
 

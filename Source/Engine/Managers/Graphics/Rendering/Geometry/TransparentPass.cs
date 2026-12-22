@@ -54,7 +54,7 @@ internal sealed class TransparentPass : IDisposable
             // Batches' copies are never glass; instanced skins may be, drawn in view or not by their gathering.
             int row = draws.Row[draw];
             bool skinned = draw >= context.SkinDrawStart && draw < context.BatchDrawStart;
-            if ((row < 0 && !skinned) || draws.Master[draw] == MaterialTable.NoMaster || draws.Indices[draw] == null)
+            if ((row < 0 && !skinned) || draws.Master[draw] == MaterialTable.NoMaster)
             {
                 continue;
             }
@@ -111,39 +111,47 @@ internal sealed class TransparentPass : IDisposable
         commands.SetViewport(viewport);
         commands.SetScissor(0, 0, context.RenderWidth, context.RenderHeight);
         DrawList draws = context.Draws;
+        DrawRuns runs = context.Runs;
+        SceneConstants constants = new SceneConstants(context.FrameBuffer);
+        commands.PushConstants(constants);
         GpuPipeline? boundPipeline = null;
         GpuBuffer? boundIndices = null;
         for (int index = 0; index < _count; index++)
         {
+            // What lies farther is drawn before what lies nearer, so a run ends where the pipeline or the indices' buffer does.
             int draw = _glass[index];
             GpuPipeline pipeline = _masters.Get(draws.Master[draw]);
+            bool skinned = draw >= context.SkinDrawStart;
+            if (skinned || !ReferenceEquals(pipeline, boundPipeline) || !ReferenceEquals(draws.Indices[draw], boundIndices))
+            {
+                runs.Send(commands);
+                boundIndices = draws.Indices[draw];
+            }
+
             if (!ReferenceEquals(pipeline, boundPipeline))
             {
                 commands.SetPipeline(pipeline);
                 boundPipeline = pipeline;
             }
 
-            GpuBuffer indices = draws.Indices[draw]!;
-            if (!ReferenceEquals(indices, boundIndices))
-            {
-                commands.SetIndexBuffer(indices, IndexFormat.UInt32);
-                boundIndices = indices;
-            }
-
             context.Statistics.Drawn++;
-            SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
-            int instances = 1;
-            SkinnedCopyDraw skinned;
-            if (context.TryGetSkinnedCopies(draw, out skinned))
+            if (!skinned)
             {
-                constants.Copies = skinned.Copies.BindlessIndex;
-                instances = skinned.InView;
+                runs.Add(draws, draw);
+                continue;
             }
 
+            SkinnedCopyDraw copies = context.SkinnedCopies[draw - context.SkinDrawStart];
+            SceneConstants copied = constants;
+            copied.Draw = (uint)draw;
+            copied.Copies = copies.Copies.BindlessIndex;
+            commands.PushConstants(copied);
+            commands.SetIndexBuffer(boundIndices!, IndexFormat.UInt32);
+            commands.DrawIndexed(draws.IndexCount[draw], copies.InView, draws.FirstIndex[draw]);
             commands.PushConstants(constants);
-            commands.DrawIndexed(draws.IndexCount[draw], instances, draws.FirstIndex[draw]);
         }
 
+        runs.Send(commands);
         commands.EndRendering();
         commands.Barrier(targets.Hdr, ResourceState.ShaderRead);
         commands.Barrier(targets.Depth, ResourceState.ShaderRead);

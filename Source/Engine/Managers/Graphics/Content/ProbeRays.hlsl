@@ -136,7 +136,7 @@ float3 ShadeHit(FrameData frame, RayHit hit, float3 origin, float3 direction)
         return 0;
     }
 
-    Material material = LoadMaterial(surface.Material);
+    Material material = LoadMaterial(frame, surface.Material);
     float3 lightOrigin = surface.Position + surface.Normal * HitOffset;
     float3 indoorPoint = IndoorPoint(surface.Position, surface.Normal);
     float3 light = frame.Ambient * IndoorAmbient(frame, indoorPoint);

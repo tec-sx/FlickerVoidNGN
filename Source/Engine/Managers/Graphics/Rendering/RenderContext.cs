@@ -114,6 +114,9 @@ public sealed class RenderContext
     /// <summary>The draws of the visible meshes' parts, in the order of the frame buffer's draw records.</summary>
     public DrawList Draws { get; } = new DrawList();
 
+    /// <summary>Where a pass gathers its draws of single meshes and sends them together.</summary>
+    internal DrawRuns Runs = null!;
+
     /// <summary>Whether point and spot lights light the scene.</summary>
     public bool LocalLights { get; internal set; } = true;
 

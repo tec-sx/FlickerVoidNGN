@@ -18,7 +18,7 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
 {
     public string Name => "Master";
 
-    public int Version => 4;
+    public int Version => 5;
 
     public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 

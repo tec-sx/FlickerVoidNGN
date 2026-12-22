@@ -265,7 +265,7 @@ internal sealed class InstancingPass : IDisposable
     {
         ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
         ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, 0);
-        ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
+        ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
         for (int at = 0; at < levelParts.Length; at++)
         {
             int partNumber = levelParts[at];
@@ -285,14 +285,9 @@ internal sealed class InstancingPass : IDisposable
             int draw = draws.Add(-1, partNumber, mesh, material);
             draws.Master[draw] = _materials.GetMaster(material);
             draws.MaterialFlags[draw] = flags;
-            draws.Indices[draw] = buffers.Indices;
-            draws.FirstIndex[draw] = part.FirstIndex;
-            draws.IndexCount[draw] = part.IndexCount;
+            draws.Place(draw, place, part);
             draws.InView[draw] = drawn && batch.InView;
             draws.Posed[draw] = false;
-            draws.Positions[draw] = buffers.PositionsIndex;
-            draws.PreviousPositions[draw] = buffers.PositionsIndex;
-            draws.Attributes[draw] = buffers.AttributesIndex;
             draws.Casts[draw] = casts && (flags & MaterialFlags.Transparent) == 0;
             draws.Batch[draw] = batchIndex;
             draws.Box[draw] = batch.Box;

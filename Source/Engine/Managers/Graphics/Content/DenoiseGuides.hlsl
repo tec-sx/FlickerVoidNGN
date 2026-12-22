@@ -73,7 +73,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 normal = DecodeNormal(folded);
     float4 materialBytes = Textures[frame.GBufferMaterial].Load(texel);
     SurfaceMaterial surface = DecodeMaterial(materialBytes);
-    Material material = LoadMaterial(surface.Material);
+    Material material = LoadMaterial(frame, surface.Material);
     float alpha = HighlightAlpha(material);
     float3 toCamera = ToCamera(frame, worldPosition);
     float3 specular = EnvBRDFApprox2(saturate(material.Specular), alpha, dot(normal, toCamera));

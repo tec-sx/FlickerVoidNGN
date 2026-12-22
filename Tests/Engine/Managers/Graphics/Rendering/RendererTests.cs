@@ -748,6 +748,29 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void DrawsMeshesOfManyKindsInOneCallEachWhereItStands()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle red = _builder.AddFloorMesh("Red", new Vector4(1, 0, 0, 1));
+        MeshHandle green = _builder.AddFloorMesh("Green", new Vector4(0, 1, 0, 1));
+        MeshHandle blue = _builder.AddFloorMesh("Blue", new Vector4(0, 0, 1, 1));
+        _builder.Place(red, 1, new Vector3(-1, 0, 0), 0.25f);
+        _builder.Place(green, 2, Vector3.Zero, 0.25f);
+        _builder.Place(blue, 3, new Vector3(1, 0, 0), 0.25f);
+
+        uint[] pixels = _builder.Render();
+
+        uint left = RendererTestsBuilder.Pixel(pixels, Middle - 16, Middle);
+        uint centre = RendererTestsBuilder.Pixel(pixels, Middle, Middle);
+        uint right = RendererTestsBuilder.Pixel(pixels, Middle + 16, Middle);
+        RendererTestsBuilder.Red(left).Should().BeGreaterThan(RendererTestsBuilder.Green(left) + 40);
+        RendererTestsBuilder.Green(centre).Should().BeGreaterThan(RendererTestsBuilder.Red(centre) + 40);
+        RendererTestsBuilder.Blue(right).Should().BeGreaterThan(RendererTestsBuilder.Red(right) + 40);
+        renderer.Statistics.Drawn.Should().Be(3);
+        renderer.Statistics.MeshCalls.Should().Be(1 + renderer.Statistics.ShadowTilesDrawn, "the view and each shadow tile take one call for all three");
+    }
+
+    [Fact]
     public void DrawsEveryCopyOfAnInstanceBatch()
     {
         Renderer renderer = _builder.Build();

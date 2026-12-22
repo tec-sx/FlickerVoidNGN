@@ -22,6 +22,9 @@ public sealed class RenderStatistics
     /// <summary>The parts drawn into shadow tiles, once per tile.</summary>
     public int ShadowDrawn;
 
+    /// <summary>The draw calls the single meshes among those parts took: one a pass, shadow view and pipeline for each buffer they lie in.</summary>
+    public int MeshCalls;
+
     /// <summary>Shadow tiles drawn anew, scrolled with their view, and kept as they were.</summary>
     public int ShadowTilesDrawn;
     public int ShadowTilesScrolled;
@@ -64,6 +67,7 @@ public sealed class RenderStatistics
         Skinned = 0;
         InstancedSkins = 0;
         ShadowDrawn = 0;
+        MeshCalls = 0;
         ShadowTilesDrawn = 0;
         ShadowTilesScrolled = 0;
         ShadowTilesKept = 0;

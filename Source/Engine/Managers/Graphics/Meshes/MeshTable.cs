@@ -20,9 +20,9 @@ using Straylight.Engine.Services.Mathematics;
 namespace Straylight.Engine.Managers.Graphics.Meshes;
 
 /// <summary>
-/// The meshes on the GPU, once per device, each a row reached by a <see cref="MeshHandle"/>: its positions, the rest of its
-/// vertices and its indices in three buffers, its parts as runs of the indices, its levels of detail, its skins and the ball and
-/// box around it. The table is only pushed to: model files come in through the Resource Manager (<c>Resources.Load&lt;Mesh&gt;</c>),
+/// The meshes on the GPU, once per device, each a row reached by a <see cref="MeshHandle"/>: its vertices, indices and skins in one
+/// piece of a few large buffers all share, so many are drawn without binding another, its parts as runs of the indices, its levels
+/// of detail, and the ball and box around it. The table is only pushed to: model files come in through the Resource Manager (<c>Resources.Load&lt;Mesh&gt;</c>),
 /// which hands them to the table's loader, read the first time and again into the same row when the content build writes them
 /// anew; a mesh somebody made is handed over whole and replaced whole. Each row's <see cref="Mesh"/> carries what the CPU needs.
 /// The renderer reads the rows; loading happens on the main thread, as it uploads.
@@ -32,6 +32,12 @@ public sealed class MeshTable : IDisposable
     /// <summary>The rows there are; row 0 is none.</summary>
     public const int Capacity = 16384;
 
+    /// <summary>The bytes of a vertex's position, and of the rest of it.</summary>
+    public const int PositionSize = 12;
+    public const int AttributesSize = 20;
+
+    private const long FirstPage = 4L << 20;
+
     private readonly GraphicsDevice _device;
     private readonly ResourceManager _resources;
     private readonly MemoryManager _memory;
@@ -39,7 +45,8 @@ public sealed class MeshTable : IDisposable
     private readonly LogCategory _log;
     private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity, Handle.ReuseAfter);
     private readonly byte[] _generation = new byte[Capacity];
-    private readonly MeshBuffers[] _buffers = new MeshBuffers[Capacity];
+    private readonly BufferPool _pool;
+    private readonly MeshPlace[] _places = new MeshPlace[Capacity];
     private readonly MeshPart[]?[] _parts = new MeshPart[]?[Capacity];
     private readonly PartSkin[]?[] _skins = new PartSkin[]?[Capacity];
     private readonly int[]?[] _levelParts = new int[]?[Capacity];
@@ -57,6 +64,7 @@ public sealed class MeshTable : IDisposable
     private readonly List<string[]> _readNodes = new List<string[]>();
     private readonly List<int> _planParts = new List<int>();
     private readonly List<int> _planStarts = new List<int>();
+    private uint _version;
     private bool _disposed;
 
     public MeshTable(GraphicsDevice device, ResourceManager resources, MemoryManager memory, TextureTable textures, LogCategory log)
@@ -66,6 +74,7 @@ public sealed class MeshTable : IDisposable
         _memory = memory;
         _textures = textures;
         _log = log;
+        _pool = new BufferPool(device, BufferUsage.ShaderRead | BufferUsage.Index | BufferUsage.AccelerationStructureInput | BufferUsage.CopySource | BufferUsage.CopyDestination, FirstPage, "Meshes");
         _boxes[0] = Bounds.Empty;
         MeshLoader loader = new MeshLoader(this);
         string[] extensions = new string[] { ModelFile.Extension };
@@ -113,7 +122,7 @@ public sealed class MeshTable : IDisposable
         }
 
         int row = TakeRow();
-        Store(row, data, ReadOnlySpan<float>.Empty, null, null, name);
+        Store(row, data);
         _names[row] = name;
         _fromFile[row] = false;
         _rowOfName.Add(name, row);
@@ -125,7 +134,7 @@ public sealed class MeshTable : IDisposable
     }
 
     /// <summary>
-    /// New contents behind the same handle, such as an edit; the old buffers are released once the GPU is done with them. A mesh read
+    /// New contents behind the same handle, such as an edit; the old ones' room is taken again once the GPU is done with them. A mesh read
     /// from a file changes only with its file.
     /// </summary>
     public void Update(Mesh mesh, in MeshData data)
@@ -142,7 +151,7 @@ public sealed class MeshTable : IDisposable
             throw new ArgumentException(_names[row] + ": " + problem, nameof(data));
         }
 
-        Store(row, data, ReadOnlySpan<float>.Empty, null, null, _names[row]!);
+        Store(row, data);
         Describe(row);
     }
 
@@ -249,7 +258,7 @@ public sealed class MeshTable : IDisposable
         }
     }
 
-    /// <summary>Takes a disposed mesh out of the table and releases its buffers; its handle names nothing from now, and the Resource Manager forgets its file.</summary>
+    /// <summary>Takes a disposed mesh out of the table and gives its room back; its handle names nothing from now, and the Resource Manager forgets its file.</summary>
     internal void Release(Mesh mesh)
     {
         int row = mesh.Handle.Value.Index;
@@ -280,11 +289,11 @@ public sealed class MeshTable : IDisposable
         return _boxes[row];
     }
 
-    /// <summary>The mesh's buffers; empty ones for none or a released mesh.</summary>
-    internal ref readonly MeshBuffers GetBuffers(MeshHandle mesh)
+    /// <summary>Where the mesh lies on the GPU; nowhere for none or a released mesh.</summary>
+    internal ref readonly MeshPlace GetPlace(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
-        return ref _buffers[row];
+        return ref _places[row];
     }
 
     /// <summary>The mesh's parts; none for none or a released mesh.</summary>
@@ -358,9 +367,9 @@ public sealed class MeshTable : IDisposable
 
         _disposed = true;
         _resources.Changed -= OnFileChanged;
+        _pool.Dispose();
         for (int row = 1; row < Capacity; row++)
         {
-            ReleaseBuffers(row);
             Mesh? mesh = _objects[row];
             if (mesh != null)
             {
@@ -443,67 +452,64 @@ public sealed class MeshTable : IDisposable
         return null;
     }
 
-    // Makes the new buffers first, then lets the old ones go, so a row is never without contents. Tools and tests may copy them back.
-    private void Store(int row, in MeshData data, ReadOnlySpan<float> reach, PartSkin[]? skins, string[]? morphs, string name)
+    // The new contents lie elsewhere than the old ones, which what is drawn already may still read.
+    private void Store(int row, in MeshData data)
     {
-        MeshBuffers buffers = MakeBuffers(data, name);
+        MeshPlace place = TakePlace(data.Positions.Length, data.Indices.Length, 0);
+        Fill(place, data);
         MeshPart[] parts = data.Parts.ToArray();
-        Keep(row, buffers, data, parts, reach, skins, morphs);
+        Keep(row, place, data, parts, ReadOnlySpan<float>.Empty, null, null);
     }
 
-    // The mesh's three buffers; when one can't be made, those made before it are let go.
-    private MeshBuffers MakeBuffers(in MeshData data, string name)
+    // A piece of the shared buffers with room for the mesh's vertices and indices, one after another, and its skins behind them.
+    private MeshPlace TakePlace(int vertexCount, int indexCount, long skinBytes)
     {
-        MeshBuffers buffers = new MeshBuffers();
-        buffers.VertexCount = data.Positions.Length;
-        buffers.IndexCount = data.Indices.Length;
-        buffers.PositionsIndex = BindlessIndex.None;
-        buffers.AttributesIndex = BindlessIndex.None;
-        buffers.IndicesIndex = BindlessIndex.None;
-        bool made = false;
-        try
+        MeshPlace place = new MeshPlace();
+        place.VertexCount = vertexCount;
+        place.IndexCount = indexCount;
+        _version++;
+        place.Version = _version;
+        long positions = (long)vertexCount * PositionSize;
+        long attributes = (long)vertexCount * AttributesSize;
+        long indices = (long)indexCount * sizeof(uint);
+        long size = positions + attributes + indices + skinBytes;
+        if (size == 0)
         {
-            if (data.Positions.Length > 0)
-            {
-                ReadOnlySpan<byte> positions = MemoryMarshal.AsBytes(data.Positions);
-                BufferDescription positionsDescription = new BufferDescription(positions.Length, BufferUsage.ShaderRead | BufferUsage.AccelerationStructureInput | BufferUsage.CopySource);
-                positionsDescription.Name = name + " positions";
-                buffers.Positions = _device.CreateBuffer(positionsDescription, positions);
-                buffers.PositionsIndex = buffers.Positions.BindlessIndex;
-                ReadOnlySpan<byte> attributes = MemoryMarshal.AsBytes(data.Attributes);
-                BufferDescription attributesDescription = new BufferDescription(attributes.Length, BufferUsage.ShaderRead | BufferUsage.CopySource);
-                attributesDescription.Name = name + " attributes";
-                buffers.Attributes = _device.CreateBuffer(attributesDescription, attributes);
-                buffers.AttributesIndex = buffers.Attributes.BindlessIndex;
-            }
-
-            if (data.Indices.Length > 0)
-            {
-                ReadOnlySpan<byte> indices = MemoryMarshal.AsBytes(data.Indices);
-                BufferDescription indicesDescription = new BufferDescription(indices.Length, BufferUsage.Index | BufferUsage.ShaderRead | BufferUsage.AccelerationStructureInput | BufferUsage.CopySource);
-                indicesDescription.Name = name + " indices";
-                buffers.Indices = _device.CreateBuffer(indicesDescription, indices);
-                buffers.IndicesIndex = buffers.Indices.BindlessIndex;
-            }
-
-            made = true;
-        }
-        finally
-        {
-            if (!made)
-            {
-                DisposeBuffers(buffers);
-            }
+            return place;
         }
 
-        return buffers;
+        place.Range = _pool.Take(size);
+        long start = place.Range.Start;
+        place.Vertices.Buffer = place.Range.Buffer;
+        place.Vertices.Positions = (uint)start;
+        place.Vertices.PreviousPositions = (uint)start;
+        place.Vertices.Attributes = (uint)(start + positions);
+        place.FirstIndex = (int)((start + positions + attributes) / sizeof(uint));
+        return place;
     }
 
-    // The row takes its new contents and lets the old buffers go; nothing here can fail.
-    private void Keep(int row, in MeshBuffers buffers, in MeshData data, MeshPart[] parts, ReadOnlySpan<float> reach, PartSkin[]? skins, string[]? morphs)
+    private void Fill(in MeshPlace place, in MeshData data)
     {
-        ReleaseBuffers(row);
-        _buffers[row] = buffers;
+        if (data.Positions.Length > 0)
+        {
+            ReadOnlySpan<byte> positions = MemoryMarshal.AsBytes(data.Positions);
+            _device.Upload(place.Buffer!, place.Vertices.Positions, positions);
+            ReadOnlySpan<byte> attributes = MemoryMarshal.AsBytes(data.Attributes);
+            _device.Upload(place.Buffer!, place.Vertices.Attributes, attributes);
+        }
+
+        if (data.Indices.Length > 0)
+        {
+            ReadOnlySpan<byte> indices = MemoryMarshal.AsBytes(data.Indices);
+            _device.Upload(place.Buffer!, place.FirstIndex * (long)sizeof(uint), indices);
+        }
+    }
+
+    // The row takes its new contents and gives the old ones' room back; nothing here can fail.
+    private void Keep(int row, in MeshPlace place, in MeshData data, MeshPart[] parts, ReadOnlySpan<float> reach, PartSkin[]? skins, string[]? morphs)
+    {
+        ReleasePlace(row);
+        _places[row] = place;
         _parts[row] = parts;
         _skins[row] = skins;
         _morphs[row] = morphs;
@@ -526,24 +532,6 @@ public sealed class MeshTable : IDisposable
 
         Enclose(row, data.Positions, reach);
         EncloseParts(row, data.Positions, parts, reach);
-    }
-
-    private static void DisposeBuffers(in MeshBuffers buffers)
-    {
-        if (buffers.Positions != null)
-        {
-            buffers.Positions.Dispose();
-        }
-
-        if (buffers.Attributes != null)
-        {
-            buffers.Attributes.Dispose();
-        }
-
-        if (buffers.Indices != null)
-        {
-            buffers.Indices.Dispose();
-        }
     }
 
     // Each part's box around its run of vertices, grown by their reach, for what tones or culls a part on its own.
@@ -700,11 +688,13 @@ public sealed class MeshTable : IDisposable
     {
         int vertexCount = 0;
         int indexCount = 0;
+        long skinBytes = 0;
         bool morphed = false;
         for (int index = 0; index < _readParts.Count; index++)
         {
             vertexCount += _readParts[index].VertexCount;
             indexCount += _readParts[index].IndexCount;
+            skinBytes += CountSkinBytes(_readParts[index]);
             morphed |= _readParts[index].Morphed;
         }
 
@@ -720,12 +710,14 @@ public sealed class MeshTable : IDisposable
         MeshPart[] parts = new MeshPart[_readParts.Count];
         GpuTexture?[] paintings = new GpuTexture?[_readParts.Count];
         PartSkin[]? skins = null;
-        MeshBuffers buffers = new MeshBuffers();
+        MeshPlace place = new MeshPlace();
         bool kept = false;
         try
         {
+            place = TakePlace(vertexCount, indexCount, skinBytes);
             int firstVertex = 0;
             int firstIndex = 0;
+            long skinAt = place.Range.Start + place.Range.Size - skinBytes;
             Span<Vector3> positionSpan = positions.AsSpan();
             Span<VertexAttributes> attributeSpan = attributes.AsSpan();
             Span<uint> indexSpan = indices.AsSpan();
@@ -766,7 +758,8 @@ public sealed class MeshTable : IDisposable
                         skins = new PartSkin[_readParts.Count];
                     }
 
-                    skins[index] = MakeSkin(file, read, built, index);
+                    skins[index] = MakeSkin(file, read, place.Buffer!, skinAt);
+                    skinAt += CountSkinBytes(read);
                 }
 
                 parts[index] = part;
@@ -786,7 +779,7 @@ public sealed class MeshTable : IDisposable
             data.Parts = parts;
             data.LevelParts = levelParts;
             data.LevelStarts = levelStarts;
-            buffers = MakeBuffers(data, built);
+            Fill(place, data);
             if (_fromFile[row])
             {
                 ReleaseTextures(row);
@@ -806,14 +799,15 @@ public sealed class MeshTable : IDisposable
                 parts[index].Texture = painting.Handle;
             }
 
-            Keep(row, buffers, data, parts, reachSpan, skins, morphs);
+            Keep(row, place, data, parts, reachSpan, skins, morphs);
             kept = true;
         }
         finally
         {
             if (!kept)
             {
-                Discard(paintings, skins, buffers);
+                Discard(paintings);
+                _pool.Give(place.Range);
             }
 
             _memory.Free(ref positions);
@@ -827,7 +821,7 @@ public sealed class MeshTable : IDisposable
     }
 
     // What a read that failed had made on the GPU so far.
-    private static void Discard(GpuTexture?[] paintings, PartSkin[]? skins, in MeshBuffers buffers)
+    private static void Discard(GpuTexture?[] paintings)
     {
         for (int index = 0; index < paintings.Length; index++)
         {
@@ -837,20 +831,6 @@ public sealed class MeshTable : IDisposable
                 painting.Dispose();
             }
         }
-
-        if (skins != null)
-        {
-            for (int index = 0; index < skins.Length; index++)
-            {
-                GpuBuffer? skin = skins[index].Buffer;
-                if (skin != null)
-                {
-                    skin.Dispose();
-                }
-            }
-        }
-
-        DisposeBuffers(buffers);
     }
 
     private static string GetPaintingName(string built, int index)
@@ -934,20 +914,32 @@ public sealed class MeshTable : IDisposable
 
     // The skin's bytes, a mixed part's blend bytes from the next 4-byte boundary, then the morphs' moves from the next: where the
     // moves start, then the starts, then the moves.
-    private PartSkin MakeSkin(ReadOnlySpan<byte> file, ModelFilePart part, string built, int index)
+    private static long CountSkinBytes(in ModelFilePart part)
     {
-        int blendsOffset = (part.SkinLength + 3) / 4 * 4;
-        int blendsLength = (part.BlendsLength + 3) / 4 * 4;
-        int morphsOffset = blendsOffset + blendsLength;
-        int startsBytes = 0;
-        int morphsLength = 0;
-        if (part.Morphed)
+        if (!part.Skinned)
         {
-            startsBytes = part.MorphStartCount * sizeof(int);
-            morphsLength = sizeof(uint) + startsBytes + (part.DeltaCount * ModelFile.DeltaSize);
+            return 0;
         }
 
-        int size = Math.Max(morphsOffset + morphsLength, 4);
+        long bytes = RoundToWord(part.SkinLength) + RoundToWord(part.BlendsLength);
+        if (part.Morphed)
+        {
+            bytes += sizeof(uint) + ((long)part.MorphStartCount * sizeof(int)) + ((long)part.DeltaCount * ModelFile.DeltaSize);
+        }
+
+        return bytes;
+    }
+
+    private static int RoundToWord(int bytes)
+    {
+        return (bytes + 3) / 4 * 4;
+    }
+
+    private PartSkin MakeSkin(ReadOnlySpan<byte> file, ModelFilePart part, GpuBuffer buffer, long start)
+    {
+        int blendsOffset = RoundToWord(part.SkinLength);
+        int morphsOffset = blendsOffset + RoundToWord(part.BlendsLength);
+        int size = (int)CountSkinBytes(part);
         NativeBuffer<byte> data = _memory.Allocate<byte>(size, MemoryTagType.Meshes);
         try
         {
@@ -962,17 +954,19 @@ public sealed class MeshTable : IDisposable
             }
 
             PartSkin made = new PartSkin();
+            made.Start = (uint)start;
             made.Influences = part.Influences;
             made.Method = part.Method;
-            made.BlendsOffset = (uint)blendsOffset;
+            made.BlendsOffset = made.Start + (uint)blendsOffset;
             made.MorphsOffset = PartSkin.NoMorphs;
             made.JointCount = CountJoints(skin, part.Influences);
             if (part.Morphed)
             {
+                int startsBytes = part.MorphStartCount * sizeof(int);
                 int deltasOffset = morphsOffset + sizeof(uint) + startsBytes;
-                made.MorphsOffset = (uint)morphsOffset;
+                made.MorphsOffset = made.Start + (uint)morphsOffset;
                 Span<byte> header = bytes.Slice(morphsOffset);
-                BitConverter.TryWriteBytes(header, (uint)deltasOffset);
+                BitConverter.TryWriteBytes(header, made.Start + (uint)deltasOffset);
                 ReadOnlySpan<byte> starts = file.Slice(part.MorphStartsAt, startsBytes);
                 Span<byte> startsAt = bytes.Slice(morphsOffset + sizeof(uint));
                 starts.CopyTo(startsAt);
@@ -982,10 +976,7 @@ public sealed class MeshTable : IDisposable
                 made.MorphCount = CountMorphs(deltas);
             }
 
-            BufferDescription description = new BufferDescription(size, BufferUsage.ShaderRead | BufferUsage.CopySource);
-            string number = index.ToString(CultureInfo.InvariantCulture);
-            description.Name = string.Concat(built, " skin ", number);
-            made.Buffer = _device.CreateBuffer(description, bytes);
+            _device.Upload(buffer, start, bytes);
             return made;
         }
         finally
@@ -1037,11 +1028,9 @@ public sealed class MeshTable : IDisposable
             ReleaseTextures(row);
         }
 
-        ReleaseBuffers(row);
-        _buffers[row] = new MeshBuffers();
+        ReleasePlace(row);
         _parts[row] = null;
         _partBoxes[row] = null;
-        _skins[row] = null;
         _levelParts[row] = null;
         _levelStarts[row] = null;
         _morphs[row] = null;
@@ -1081,40 +1070,10 @@ public sealed class MeshTable : IDisposable
         }
     }
 
-    private void ReleaseBuffers(int row)
+    private void ReleasePlace(int row)
     {
-        MeshBuffers buffers = _buffers[row];
-        if (buffers.Positions != null)
-        {
-            buffers.Positions.Dispose();
-        }
-
-        if (buffers.Attributes != null)
-        {
-            buffers.Attributes.Dispose();
-        }
-
-        if (buffers.Indices != null)
-        {
-            buffers.Indices.Dispose();
-        }
-
-        _buffers[row] = new MeshBuffers();
-        PartSkin[]? skins = _skins[row];
-        if (skins == null)
-        {
-            return;
-        }
-
-        for (int index = 0; index < skins.Length; index++)
-        {
-            GpuBuffer? buffer = skins[index].Buffer;
-            if (buffer != null)
-            {
-                buffer.Dispose();
-            }
-        }
-
+        _pool.Give(_places[row].Range);
+        _places[row] = new MeshPlace();
         _skins[row] = null;
     }
 

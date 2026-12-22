@@ -26,7 +26,7 @@ internal sealed class BatchBuffers : IDisposable
     private readonly GpuBuffer?[] _copies;
     private readonly uint[] _versions;
     private readonly bool[] _written;
-    private GpuBuffer? _argumentsIndices;
+    private uint _argumentsVersion;
     private uint _boundsVersion;
     private int _boundsCount = -1;
     private BoundingSphere _boundsSphere;
@@ -185,12 +185,12 @@ internal sealed class BatchBuffers : IDisposable
 
     /// <summary>
     /// Each part's arguments, drawing its run of the mesh's indices and no copies until the cull counts them; made again when the
-    /// mesh's index buffer is another, as it is for another mesh or new contents.
+    /// batch draws another mesh or its mesh has new contents.
     /// </summary>
     private void EnsureArguments(MeshTable meshes, MeshHandle mesh)
     {
-        ref readonly MeshBuffers buffers = ref meshes.GetBuffers(mesh);
-        if (Arguments != null && ReferenceEquals(buffers.Indices, _argumentsIndices))
+        ref readonly MeshPlace place = ref meshes.GetPlace(mesh);
+        if (Arguments != null && _argumentsVersion == place.Version)
         {
             return;
         }
@@ -207,7 +207,7 @@ internal sealed class BatchBuffers : IDisposable
         {
             int at = 1 + (part * ArgumentWords);
             _words[at] = (uint)parts[part].IndexCount;
-            _words[at + 2] = (uint)parts[part].FirstIndex;
+            _words[at + 2] = (uint)(place.FirstIndex + parts[part].FirstIndex);
         }
 
         if (Arguments != null)
@@ -221,6 +221,6 @@ internal sealed class BatchBuffers : IDisposable
         BufferDescription description = new BufferDescription(data.Length, usage);
         description.Name = "Instance batch arguments";
         Arguments = _device.CreateBuffer(description, data);
-        _argumentsIndices = buffers.Indices;
+        _argumentsVersion = place.Version;
     }
 }

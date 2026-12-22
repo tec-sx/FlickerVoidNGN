@@ -43,7 +43,7 @@ internal sealed class SkinnedCopies : IDisposable
 
     public SkinnedCopies(GraphicsDevice device, int framesInFlight)
     {
-        _buffers = new FrameBufferRing(device, framesInFlight, "Skinned copies");
+        _buffers = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Skinned copies");
     }
 
     /// <summary>The frame's copies as they were laid out, which each draw names by its first and its count.</summary>
@@ -146,21 +146,16 @@ internal sealed class SkinnedCopies : IDisposable
             int partNumber = _part[gathering];
             MaterialHandle material = _material[gathering];
             ReadOnlySpan<MeshPart> parts = meshes.GetParts(mesh);
-            ref readonly MeshBuffers buffers = ref meshes.GetBuffers(mesh);
+            ref readonly MeshPlace place = ref meshes.GetPlace(mesh);
             MeshPart part = parts[partNumber];
             MaterialFlags materialFlags = materials.GetFlags(material);
             MeshFlags flags = _flags[gathering];
             int draw = draws.Add(-1, partNumber, mesh, material);
             draws.Master[draw] = materials.GetMaster(material);
             draws.MaterialFlags[draw] = materialFlags;
-            draws.Indices[draw] = buffers.Indices;
-            draws.FirstIndex[draw] = part.FirstIndex;
-            draws.IndexCount[draw] = part.IndexCount;
+            draws.Place(draw, place, part);
             draws.InView[draw] = _seen[gathering] > 0;
             draws.Posed[draw] = true;
-            draws.Positions[draw] = buffers.PositionsIndex;
-            draws.PreviousPositions[draw] = buffers.PositionsIndex;
-            draws.Attributes[draw] = buffers.AttributesIndex;
             draws.Casts[draw] = (materialFlags & MaterialFlags.Transparent) == 0 && (flags & MeshFlags.OutlineOnly) == 0;
             draws.Box[draw] = _box[gathering];
             SkinnedCopyDraw drawn = new SkinnedCopyDraw();

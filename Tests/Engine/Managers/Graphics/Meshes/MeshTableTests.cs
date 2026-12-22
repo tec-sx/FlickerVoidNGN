@@ -38,10 +38,11 @@ public sealed class MeshTableTests : IDisposable
         Mesh loaded = _builder.Resources.Load<Mesh>("Props/Crate.slmodel");
 
         MeshHandle crate = loaded.Handle;
-        ref readonly MeshBuffers buffers = ref graphics.Meshes.GetBuffers(crate);
-        buffers.VertexCount.Should().Be(7);
-        buffers.IndexCount.Should().Be(9);
-        buffers.PositionsIndex.Should().Be(buffers.Positions!.BindlessIndex).And.NotBe(BindlessIndex.None);
+        ref readonly MeshPlace place = ref graphics.Meshes.GetPlace(crate);
+        place.VertexCount.Should().Be(7);
+        place.IndexCount.Should().Be(9);
+        place.Vertices.Buffer.Should().BeSameAs(place.Buffer);
+        place.Vertices.PreviousPositions.Should().Be(place.Vertices.Positions);
         ReadOnlySpan<MeshPart> parts = graphics.Meshes.GetParts(crate);
         parts.Length.Should().Be(2);
         parts[1].FirstIndex.Should().Be(6);
@@ -50,12 +51,12 @@ public sealed class MeshTableTests : IDisposable
         parts[1].VertexCount.Should().Be(3);
         parts[1].BaseColor.Should().Be(new Vector4(1, 0, 0, 1));
         parts[1].Texture.IsNone.Should().BeTrue();
-        Vector3[] positions = ReadBack<Vector3>(graphics.Device, buffers.Positions!);
+        Vector3[] positions = ReadBack<Vector3>(graphics.Device, place.Buffer!, place.Vertices.Positions, 7);
         positions.Should().Equal(Quad[0], Quad[1], Quad[2], Quad[3], Triangle[0], Triangle[1], Triangle[2]);
-        VertexAttributes[] attributes = ReadBack<VertexAttributes>(graphics.Device, buffers.Attributes!);
+        VertexAttributes[] attributes = ReadBack<VertexAttributes>(graphics.Device, place.Buffer!, place.Vertices.Attributes, 7);
         attributes[5].Normal.Should().Be(Vector3.UnitY);
         attributes[5].Uv.Should().Be(new Vector2(1, 0));
-        uint[] indices = ReadBack<uint>(graphics.Device, buffers.Indices!);
+        uint[] indices = ReadBack<uint>(graphics.Device, place.Buffer!, place.FirstIndex * 4L, 9);
         indices.Should().Equal(0u, 1u, 2u, 0u, 2u, 3u, 4u, 5u, 6u);
         graphics.Meshes.GetName(crate).Should().Be("Props/Crate.slmodel");
         graphics.Meshes.GetLevelCount(crate).Should().Be(1);
@@ -194,12 +195,14 @@ public sealed class MeshTableTests : IDisposable
         skin.Method.Should().Be(SkinMethod.Mixed);
         skin.JointCount.Should().Be(6);
         skin.MorphCount.Should().Be(2);
-        skin.BlendsOffset.Should().Be(36u);
-        skin.MorphsOffset.Should().Be(40u, "the three blend bytes take four");
-        byte[] bytes = ReadBack<byte>(graphics.Device, skin.Buffer!);
+        skin.BlendsOffset.Should().Be(skin.Start + 36u);
+        skin.MorphsOffset.Should().Be(skin.Start + 40u, "the three blend bytes take four");
+        ref readonly MeshPlace place = ref graphics.Meshes.GetPlace(head.Handle);
+        int length = (int)(place.Range.Start + place.Range.Size - skin.Start);
+        byte[] bytes = ReadBack<byte>(graphics.Device, place.Buffer!, skin.Start, length);
         bytes.AsSpan(0, 36).ToArray().Should().Equal(face.Skin);
         bytes.AsSpan(36, 3).ToArray().Should().Equal(face.Blends);
-        uint deltas = BitConverter.ToUInt32(bytes, 40);
+        uint deltas = BitConverter.ToUInt32(bytes, 40) - skin.Start;
         deltas.Should().Be(40u + 4 + 16);
         BitConverter.ToInt32(bytes, 44 + 12).Should().Be(2, "the last start is one past the last move");
         BitConverter.ToInt32(bytes, (int)deltas).Should().Be(1);
@@ -324,7 +327,11 @@ public sealed class MeshTableTests : IDisposable
         side.Texture = MakeImage(2, 2);
         side.Skin = MakeSkin(3, 0, 1, 2);
         _builder.Files.Add("Crate.slmodel", model.Write());
+        ModelFileWriter other = new ModelFileWriter();
+        other.Add(Quad, QuadIndices);
+        _builder.Files.Add("Other.slmodel", other.Write());
         GraphicsManager graphics = _builder.Build();
+        _builder.Resources.Load<Mesh>("Other.slmodel");
         Texture taken = MakeTexture(graphics, "Crate.slmodel#1");
         graphics.Device.WaitIdle();
         int before = GraphicsDeviceTestsBuilder.CountObjects(graphics.Device);
@@ -339,9 +346,9 @@ public sealed class MeshTableTests : IDisposable
 
         loaded.Should().BeFalse();
         problem.Should().StartWith("Crate.slmodel:").And.Contain("Crate.slmodel#1");
-        after.Should().Be(before, "the first part's painting and the buffers made before the failure were let go");
+        after.Should().Be(before, "the first part's painting made before the failure was let go");
         whole.PartCount.Should().Be(2);
-        graphics.Meshes.Count.Should().Be(1, "the failed read gave its row back");
+        graphics.Meshes.Count.Should().Be(2, "the failed read gave its row back");
         graphics.Textures.Count.Should().Be(2);
     }
 
@@ -393,7 +400,7 @@ public sealed class MeshTableTests : IDisposable
         _builder.Resources.NotifyChanged("Crate.slmodel");
         _builder.Resources.DeliverChanges();
 
-        graphics.Meshes.GetBuffers(crate).VertexCount.Should().Be(7);
+        graphics.Meshes.GetPlace(crate).VertexCount.Should().Be(7);
         ReadOnlySpan<MeshPart> parts = graphics.Meshes.GetParts(crate);
         parts.Length.Should().Be(2);
         graphics.Textures.Get(oldPainting).Should().BeNull();
@@ -418,7 +425,7 @@ public sealed class MeshTableTests : IDisposable
         _builder.Resources.NotifyChanged("Crate.slmodel");
         _builder.Resources.DeliverChanges();
 
-        graphics.Meshes.GetBuffers(crate).VertexCount.Should().Be(4);
+        graphics.Meshes.GetPlace(crate).VertexCount.Should().Be(4);
         graphics.Meshes.GetParts(crate).Length.Should().Be(1);
         _builder.Resources.Load<Mesh>("Crate.slmodel").Should().BeSameAs(loaded);
         loaded.PartCount.Should().Be(1);
@@ -454,6 +461,27 @@ public sealed class MeshTableTests : IDisposable
         made.Box.Min.Y.Should().Be(1, "the edit's facts come with the mesh too");
         made.Sphere.Should().Be(meshes.GetBounds(made.Handle));
         made.PartCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void KeepsManyMeshesInOneBufferAndAnEditApartFromWhatItReplaces()
+    {
+        MeshTable meshes = _builder.Build().Meshes;
+        VertexAttributes up = new VertexAttributes(Vector3.UnitY, Vector2.Zero);
+        VertexAttributes[] attributes = new VertexAttributes[] { up, up, up, up };
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
+        int[] none = Array.Empty<int>();
+        MeshData quad = Make(Quad, attributes, parts, none, none, false);
+        Mesh first = meshes.Add("First", quad);
+        Mesh second = meshes.Add("Second", quad);
+        MeshPlace before = meshes.GetPlace(second.Handle);
+
+        meshes.Update(second, quad);
+
+        MeshPlace after = meshes.GetPlace(second.Handle);
+        after.Buffer.Should().BeSameAs(meshes.GetPlace(first.Handle).Buffer);
+        after.Vertices.Positions.Should().NotBe(before.Vertices.Positions);
+        after.Version.Should().NotBe(before.Version, "what was made from the old contents is made again");
     }
 
     [Fact]
@@ -541,8 +569,8 @@ public sealed class MeshTableTests : IDisposable
 
         loaded.IsDisposed.Should().BeTrue();
         meshes.GetParts(crate).IsEmpty.Should().BeTrue();
-        meshes.GetBuffers(crate).Positions.Should().BeNull();
-        meshes.GetBuffers(crate).PositionsIndex.Should().Be(BindlessIndex.None);
+        meshes.GetPlace(crate).Buffer.Should().BeNull();
+        meshes.GetPlace(crate).VertexCount.Should().Be(0);
         meshes.GetBounds(crate).Radius.Should().Be(0);
         meshes.GetLevelCount(crate).Should().Be(0);
         meshes.GetName(crate).Should().BeNull();
@@ -615,20 +643,19 @@ public sealed class MeshTableTests : IDisposable
         return DdsFile.Write(description, pixels);
     }
 
-    private static T[] ReadBack<T>(GraphicsDevice device, GpuBuffer buffer)
+    private static T[] ReadBack<T>(GraphicsDevice device, GpuBuffer buffer, long start, int count)
         where T : unmanaged
     {
-        long size = buffer.Description.Size;
+        long size = (long)count * Marshal.SizeOf<T>();
         BufferDescription description = new BufferDescription(size, BufferUsage.CopyDestination, MemoryLocation.Readback);
         using GpuBuffer readback = device.CreateBuffer(description);
         using CommandList commands = device.CreateCommandList();
         commands.Begin();
         commands.Barrier(buffer, ResourceState.CopySource);
-        commands.CopyBuffer(buffer, 0, readback, 0, size);
+        commands.CopyBuffer(buffer, start, readback, 0, size);
         commands.End();
         device.Submit(commands);
         device.WaitIdle();
-        int count = (int)(size / Marshal.SizeOf<T>());
         T[] items = new T[count];
         Span<byte> bytes = MemoryMarshal.AsBytes(items.AsSpan());
         readback.Read(bytes);
