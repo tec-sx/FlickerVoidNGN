@@ -51,8 +51,9 @@ internal sealed class ShadowPass : IDisposable
 
     public ShadowPass(GraphicsDevice device, ShaderLibrary shaders)
     {
-        _solid = CreatePipeline(device, shaders, "PixelMain", "Shadow");
-        _cutout = CreatePipeline(device, shaders, "CutoutMain", "Shadow cutout");
+        ShaderBytecode holes = shaders.Load("Shadow", "CutoutMain");
+        _solid = CreatePipeline(device, shaders, null, "Shadow");
+        _cutout = CreatePipeline(device, shaders, holes, "Shadow cutout");
         TextureUsage kept = TextureUsage.DepthStencil | TextureUsage.CopySource | TextureUsage.CopyDestination;
         TextureDescription atlas = new TextureDescription(ShadowAtlas.Size, ShadowAtlas.Size, ScreenTargets.DepthFormat, TextureUsage.DepthStencil | TextureUsage.ShaderRead | TextureUsage.CopyDestination);
         atlas.Name = "Shadow atlas";
@@ -98,10 +99,9 @@ internal sealed class ShadowPass : IDisposable
         _solid.Dispose();
     }
 
-    private static GpuPipeline CreatePipeline(GraphicsDevice device, ShaderLibrary shaders, string pixelShader, string name)
+    private static GpuPipeline CreatePipeline(GraphicsDevice device, ShaderLibrary shaders, ShaderBytecode? pixel, string name)
     {
         ShaderBytecode vertex = shaders.Load("Shadow", "VertexMain");
-        ShaderBytecode pixel = shaders.Load("Shadow", pixelShader);
         GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertex, pixel, Array.Empty<PixelFormat>());
         description.DepthFormat = ScreenTargets.DepthFormat;
         description.Depth = new DepthState(true, true);

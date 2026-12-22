@@ -132,14 +132,15 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         for (int index = 0; index < _output.Count; index++)
         {
             string line = new string(_output.GetText(index));
-            if (_output.GetLevel(index) >= LogLevel.Error && !IsExpected(line))
+            bool wrong = _output.GetLevel(index) >= LogLevel.Error || line.Contains("Vulkan: Validation", StringComparison.Ordinal);
+            if (wrong && !IsExpected(line))
             {
                 errors.Add(line);
             }
         }
 
         _log.Dispose();
-        errors.Should().BeEmpty("nothing logged an error");
+        errors.Should().BeEmpty("nothing logged an error and the device was used without a warning");
     }
 
     private bool IsExpected(string line)

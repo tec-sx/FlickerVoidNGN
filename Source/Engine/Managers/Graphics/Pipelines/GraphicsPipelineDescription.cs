@@ -9,7 +9,10 @@ namespace Straylight.Engine.Managers.Graphics.Pipelines;
 public sealed class GraphicsPipelineDescription
 {
     public ShaderBytecode VertexShader;
-    public ShaderBytecode PixelShader;
+
+    /// <summary>Null for draws that write depth alone.</summary>
+    public ShaderBytecode? PixelShader;
+
     public PixelFormat[] ColorFormats;
     public PixelFormat DepthFormat;
     public PrimitiveTopology Topology;
@@ -22,7 +25,7 @@ public sealed class GraphicsPipelineDescription
     /// <summary>Shown in debuggers and validation messages.</summary>
     public string? Name;
 
-    public GraphicsPipelineDescription(ShaderBytecode vertexShader, ShaderBytecode pixelShader, PixelFormat[] colorFormats)
+    public GraphicsPipelineDescription(ShaderBytecode vertexShader, ShaderBytecode? pixelShader, PixelFormat[] colorFormats)
     {
         VertexShader = vertexShader;
         PixelShader = pixelShader;

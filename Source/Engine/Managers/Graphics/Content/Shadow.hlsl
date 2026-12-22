@@ -1,6 +1,6 @@
 // Draws a mesh part's depth into a shadow atlas tile; vertices are pulled as in SceneSurface.hlsl, single meshes many in one
-// indirect draw, the number of each its row's first instance. CutoutMain,
-// for parts in a cutout material, reads the paint's coverage through the draw's record and leaves out its holes, where the
+// indirect draw, the number of each its row's first instance. Solid parts have no pixel shader; CutoutMain, for those in a cutout
+// material, reads the paint's coverage through the draw's record and leaves out its holes, where the
 // coverage falls below the material's cutoff, so a card casts the shape of its paint. A batch's part draws every copy, an
 // instance each, placed as the copy says (Instance.hlsl), its draw's world being the identity; so do a part's instanced skins,
 // each posed as it is drawn (SkinnedCopy.hlsl).
@@ -64,10 +64,6 @@ ShadowVertex VertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
     output.Uv = vertices.Load<float2>(attributeOffset + AttributeUv);
     output.Draw = number;
     return output;
-}
-
-void PixelMain()
-{
 }
 
 void CutoutMain(ShadowVertex input)

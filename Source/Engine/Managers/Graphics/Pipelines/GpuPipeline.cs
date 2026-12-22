@@ -25,11 +25,16 @@ public sealed unsafe class GpuPipeline : IDisposable
         _device = device;
         Vk vk = device.Vk;
         ShaderModule vertexModule = CreateModule(description.VertexShader.Code);
-        ShaderModule pixelModule = CreateModule(description.PixelShader.Code);
+        ShaderModule pixelModule = default;
         Span<byte> vertexEntry = stackalloc byte[EntryPointBytes];
         Span<byte> pixelEntry = stackalloc byte[EntryPointBytes];
         WriteEntryPoint(description.VertexShader.EntryPoint, vertexEntry);
-        WriteEntryPoint(description.PixelShader.EntryPoint, pixelEntry);
+        ShaderBytecode? pixelShader = description.PixelShader;
+        if (pixelShader != null)
+        {
+            pixelModule = CreateModule(pixelShader.Code);
+            WriteEntryPoint(pixelShader.EntryPoint, pixelEntry);
+        }
 
         try
         {
@@ -211,11 +216,19 @@ public sealed unsafe class GpuPipeline : IDisposable
             PDynamicStates = dynamicStates,
         };
 
+        uint stageCount = 1;
+        ReadOnlySpan<byte> pixelCode = default;
+        if (description.PixelShader != null)
+        {
+            stageCount = 2;
+            pixelCode = description.PixelShader.Code;
+        }
+
         GraphicsPipelineCreateInfo info = new GraphicsPipelineCreateInfo
         {
             SType = StructureType.GraphicsPipelineCreateInfo,
             PNext = &rendering,
-            StageCount = 2,
+            StageCount = stageCount,
             PStages = stages,
             PVertexInputState = &vertexInput,
             PInputAssemblyState = &inputAssembly,
@@ -229,7 +242,7 @@ public sealed unsafe class GpuPipeline : IDisposable
         };
         Pipeline pipeline;
         VulkanResult.Check(_device.Vk.CreateGraphicsPipelines(_device.Handle, _device.Pipelines.Handle, 1, &info, null, out pipeline));
-        _device.Pipelines.CountMade(description.VertexShader.Code, description.PixelShader.Code);
+        _device.Pipelines.CountMade(description.VertexShader.Code, pixelCode);
         return pipeline;
     }
 }

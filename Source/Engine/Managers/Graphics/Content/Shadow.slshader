@@ -1,1 +1,1 @@
-{ "entryPoints": { "VertexMain": "Vertex", "PixelMain": "Pixel", "CutoutMain": "Pixel" } }
+{ "entryPoints": { "VertexMain": "Vertex", "CutoutMain": "Pixel" } }
