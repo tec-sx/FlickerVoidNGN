@@ -23,7 +23,6 @@ namespace Straylight.Engine.Managers.Graphics.Presentation;
 public sealed unsafe class Swapchain : IDisposable
 {
     private const uint PreferredImageCount = 3;
-    private const Silk.NET.Vulkan.Format SurfaceFormat = Silk.NET.Vulkan.Format.B8G8R8A8Srgb;
 
     private static readonly CompositeAlphaFlagsKHR[] CompositeAlphaPreference = new CompositeAlphaFlagsKHR[]
     {
@@ -88,6 +87,14 @@ public sealed unsafe class Swapchain : IDisposable
             throw new GraphicsUnavailableException("The Vulkan graphics queue can't present to this window.");
         }
 
+        SurfaceFormatKHR[] formats = ReadFormats();
+        Format = ChooseFormat(formats);
+        if (Format == PixelFormat.None)
+        {
+            _surfaceApi.DestroySurface(device.Instance, _surface, null);
+            throw new GraphicsUnavailableException("The window's surface offers no 8-bit sRGB format.");
+        }
+
         _vsync = description.VSync;
         Create(description.Width, description.Height);
     }
@@ -97,8 +104,8 @@ public sealed unsafe class Swapchain : IDisposable
 
     public int Height => _height;
 
-    /// <summary>The back buffers' format: 8-bit BGRA written as sRGB.</summary>
-    public readonly PixelFormat Format = PixelFormat.Bgra8UNormSrgb;
+    /// <summary>The back buffers' format: 8-bit written as sRGB, blue or red first as the window offers.</summary>
+    public readonly PixelFormat Format;
 
     /// <summary>Whether presenting waits for the display's refresh (FIFO); without, mailbox or else immediate. A change takes effect at the next acquire.</summary>
     public bool VSync
@@ -350,7 +357,6 @@ public sealed unsafe class Swapchain : IDisposable
     {
         SurfaceCapabilitiesKHR capabilities;
         VulkanResult.Check(_surfaceApi.GetPhysicalDeviceSurfaceCapabilities(_device.PhysicalDevice, _surface, &capabilities));
-        CheckFormat();
 
         Extent2D extent = capabilities.CurrentExtent;
         if (extent.Width == uint.MaxValue)
@@ -372,7 +378,7 @@ public sealed unsafe class Swapchain : IDisposable
             SType = StructureType.SwapchainCreateInfoKhr,
             Surface = _surface,
             MinImageCount = imageCount,
-            ImageFormat = SurfaceFormat,
+            ImageFormat = Format.ToVulkan(),
             ImageColorSpace = ColorSpaceKHR.SpaceSrgbNonlinearKhr,
             ImageExtent = extent,
             ImageArrayLayers = 1,
@@ -400,7 +406,7 @@ public sealed unsafe class Swapchain : IDisposable
         _outOfDate = false;
     }
 
-    private void CheckFormat()
+    private SurfaceFormatKHR[] ReadFormats()
     {
         uint count = 0;
         VulkanResult.Check(_surfaceApi.GetPhysicalDeviceSurfaceFormats(_device.PhysicalDevice, _surface, &count, null));
@@ -410,15 +416,32 @@ public sealed unsafe class Swapchain : IDisposable
             VulkanResult.Check(_surfaceApi.GetPhysicalDeviceSurfaceFormats(_device.PhysicalDevice, _surface, &count, pointer));
         }
 
-        foreach (SurfaceFormatKHR format in formats)
+        return formats;
+    }
+
+    /// <summary>Blue first, as desktops keep their pictures, else red first, both encoding linear light for the display; none when neither is offered.</summary>
+    internal static PixelFormat ChooseFormat(ReadOnlySpan<SurfaceFormatKHR> offered)
+    {
+        PixelFormat chosen = PixelFormat.None;
+        for (int index = 0; index < offered.Length; index++)
         {
-            if (format.Format == SurfaceFormat && format.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr)
+            if (offered[index].ColorSpace != ColorSpaceKHR.SpaceSrgbNonlinearKhr)
             {
-                return;
+                continue;
+            }
+
+            if (offered[index].Format == Silk.NET.Vulkan.Format.B8G8R8A8Srgb)
+            {
+                return PixelFormat.Bgra8UNormSrgb;
+            }
+
+            if (offered[index].Format == Silk.NET.Vulkan.Format.R8G8B8A8Srgb)
+            {
+                chosen = PixelFormat.Rgba8UNormSrgb;
             }
         }
 
-        throw new GraphicsUnavailableException("The window surface doesn't support B8G8R8A8_SRGB.");
+        return chosen;
     }
 
     /// <summary>FIFO with vsync, which every surface offers; without, mailbox (no tearing) or else immediate.</summary>

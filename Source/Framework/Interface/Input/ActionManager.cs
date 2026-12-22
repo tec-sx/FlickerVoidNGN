@@ -4,6 +4,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -77,6 +78,8 @@ public sealed class ActionManager : IDisposable
     private ulong[] _down;
     private ulong[] _pressed;
     private Vector2[] _values;
+    private Vector2[] _moved;
+    private float _seconds;
     private ActionState[] _states;
     private int[] _rowsByTag;
     private int _words;
@@ -139,6 +142,7 @@ public sealed class ActionManager : IDisposable
         _down = Array.Empty<ulong>();
         _pressed = Array.Empty<ulong>();
         _values = Array.Empty<Vector2>();
+        _moved = Array.Empty<Vector2>();
         _states = Array.Empty<ActionState>();
         _rowsByTag = Array.Empty<int>();
         _contexts = Array.Empty<Tag>();
@@ -151,7 +155,7 @@ public sealed class ActionManager : IDisposable
         _waitingKeys = new ulong[KeyWords];
         Pointer = new Pointer(input, physics, direction);
         Bindings = new UserBindings(this, tags, resources, userBindingsFile);
-        Hints = new KeyHints(this, texts);
+        Hints = new KeyHints(this, input, texts);
         InputNames.Declare(texts);
         _changed = HandleChanged;
         _resources.Changed += _changed;
@@ -181,6 +185,43 @@ public sealed class ActionManager : IDisposable
         get
         {
             return _device;
+        }
+    }
+
+    /// <summary>How the pointer looks now: as the control under it asks, as the game asks over the world, and hidden while a gamepad is used.</summary>
+    public CursorShape Cursor
+    {
+        get
+        {
+            if (_device == InputDeviceType.Gamepad)
+            {
+                return CursorShape.Hidden;
+            }
+
+            if (Pointer.IsOverInterface)
+            {
+                return Pointer.InterfaceShape;
+            }
+
+            return Pointer.Shape;
+        }
+    }
+
+    /// <summary>Whose buttons the gamepad that drives the actions has.</summary>
+    internal GamepadKind PadKind
+    {
+        get
+        {
+            ReadOnlySpan<GamepadInfo> pads = _input.Gamepads;
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if (pads[i].Index == _pad)
+                {
+                    return pads[i].Kind;
+                }
+            }
+
+            return GamepadKind.Unknown;
         }
     }
 
@@ -313,7 +354,7 @@ public sealed class ActionManager : IDisposable
         return _states[row].Value.X;
     }
 
-    /// <summary>What its bindings add up to this frame: a way to move, a turn of the mouse, a stick.</summary>
+    /// <summary>How far it is held now, its keys, buttons and sticks added up: a way to walk. The mouse and the wheel are moved, not held: <see cref="GetMovement"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector2 GetVector(Tag action)
     {
@@ -324,6 +365,21 @@ public sealed class ActionManager : IDisposable
         }
 
         return _states[row].Value;
+    }
+
+    /// <summary>
+    /// How far it goes this frame, as a camera is turned by: what is held times the frame's seconds, so a binding's value is a
+    /// second's way, and what the mouse and the wheel moved, whose value is a pixel's or a notch's. The same at every frame rate.
+    /// </summary>
+    public Vector2 GetMovement(Tag action)
+    {
+        int row = FindRow(action);
+        if (row < 0)
+        {
+            return Vector2.Zero;
+        }
+
+        return (_values[row] * _seconds) + _moved[row];
     }
 
     /// <summary>Whether the action is read now: in the innermost context held, or outside them all in the world.</summary>
@@ -483,6 +539,8 @@ public sealed class ActionManager : IDisposable
         Array.Clear(_down);
         Array.Clear(_pressed);
         Array.Clear(_values);
+        Array.Clear(_moved);
+        _seconds = seconds;
         if (!_listening)
         {
             if (!captured)
@@ -726,6 +784,7 @@ public sealed class ActionManager : IDisposable
         _down = new ulong[words];
         _pressed = new ulong[words];
         _values = new Vector2[count];
+        _moved = new Vector2[count];
         _states = states;
         _rowsByTag = rows;
         _words = words;
@@ -1045,12 +1104,12 @@ public sealed class ActionManager : IDisposable
             switch (binding.Kind)
             {
                 case BindingKindType.MouseMovement:
-                    _values[row] += input.MouseDelta * binding.Value;
+                    _moved[row] += input.MouseDelta * binding.Value;
                     break;
                 case BindingKindType.Scroll:
                     if (!pointerTaken)
                     {
-                        _values[row] += binding.Value * input.ScrollDelta;
+                        _moved[row] += binding.Value * input.ScrollDelta;
                     }
 
                     break;
@@ -1191,30 +1250,28 @@ public sealed class ActionManager : IDisposable
 
     private InputBinding FindUsed()
     {
-        for (int code = 1; code < 256; code++)
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
         {
-            Key key = (Key)code;
-            if (_input.WasPressed(key))
+            ref readonly InputEvent item = ref events[i];
+            if (item.Type == InputEventType.KeyDown && item.Code != 0 && _input.WasPressed((Key)item.Code))
             {
-                return InputBinding.OfKey(key);
+                return InputBinding.OfKey((Key)item.Code);
             }
-        }
 
-        for (int code = 1; code < 8; code++)
-        {
-            MouseButton button = (MouseButton)code;
-            if (_input.WasPressed(button))
+            if (item.Type == InputEventType.ButtonDown)
             {
-                return InputBinding.OfMouseButton(button);
+                return InputBinding.OfMouseButton((MouseButton)item.Code);
             }
-        }
 
-        for (int code = 0; code < PadButtons; code++)
-        {
-            GamepadButton button = (GamepadButton)code;
-            if (_input.WasPressed(button, _pad))
+            if (item.Type == InputEventType.GamepadButtonDown && item.Device == _pad)
             {
-                return InputBinding.OfGamepadButton(button);
+                return InputBinding.OfGamepadButton((GamepadButton)item.Code);
+            }
+
+            if (item.Type == InputEventType.Scrolled && item.X != 0)
+            {
+                return InputBinding.OfScroll(Vector2.UnitX);
             }
         }
 
@@ -1237,11 +1294,6 @@ public sealed class ActionManager : IDisposable
         if (pushed != 0)
         {
             return InputBinding.OfGamepadStick(GamepadStickType.Right, Vector2.One);
-        }
-
-        if (_input.ScrollDelta != 0)
-        {
-            return InputBinding.OfScroll(Vector2.UnitX);
         }
 
         return InputBinding.None;

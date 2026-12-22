@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Straylight.Engine.Managers.Input;
 
-/// <summary>One thing a device did, in twelve bytes of plain data: what kind, which gamepad, which key, button, axis or character, and two numbers.</summary>
+/// <summary>One thing a device did, in sixteen bytes of plain data: what kind, which gamepad, which key, button, axis or character, and two numbers.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct InputEvent
 {
@@ -13,9 +13,9 @@ public struct InputEvent
     public byte Device;
 
     /// <summary>The key, the button, the axis or the typed character.</summary>
-    public ushort Code;
+    public int Code;
 
-    /// <summary>The pointer's place across, the scroll amount or the axis value.</summary>
+    /// <summary>The pointer's place across, a press's clicks, the scroll amount or the axis value.</summary>
     public float X;
 
     /// <summary>The pointer's place down.</summary>
@@ -25,11 +25,12 @@ public struct InputEvent
     {
         Type = type;
         Device = (byte)device;
-        Code = (ushort)code;
+        Code = code;
         X = x;
         Y = y;
     }
 
+    /// <summary>The key went down, or is still down and repeats: the system sends a held key again and again.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static InputEvent KeyDown(Key key)
     {
@@ -42,10 +43,11 @@ public struct InputEvent
         return new InputEvent(InputEventType.KeyUp, 0, (int)key, 0, 0);
     }
 
+    /// <summary>The button went down, the second press of a double click with 2 clicks.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static InputEvent ButtonDown(MouseButton button)
+    public static InputEvent ButtonDown(MouseButton button, int clicks = 1)
     {
-        return new InputEvent(InputEventType.ButtonDown, 0, (int)button, 0, 0);
+        return new InputEvent(InputEventType.ButtonDown, 0, (int)button, clicks, 0);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -68,8 +70,9 @@ public struct InputEvent
         return new InputEvent(InputEventType.Scrolled, 0, 0, amount, 0);
     }
 
+    /// <summary>A whole character by its Unicode number, so one past the first 65,536, such as an emoji, is one event.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static InputEvent TextTyped(char character)
+    public static InputEvent TextTyped(int character)
     {
         return new InputEvent(InputEventType.TextTyped, 0, character, 0, 0);
     }

@@ -84,6 +84,11 @@ public sealed class UIManager : IDisposable
         _input = input;
         _log = log;
         NoesisHost.Start(log);
+        if (graphics is not null)
+        {
+            NoesisHost.Window = graphics.Window;
+        }
+
         ConfigVariable? size = configuration.FindVariable(SizeVariable);
         if (size is null)
         {
@@ -171,6 +176,8 @@ public sealed class UIManager : IDisposable
         _screen.Resize(pointer.ScreenWidth, pointer.ScreenHeight);
         UpdateScale();
         _screen.ReadDevices(_input);
+
+        pointer.InterfaceShape = NoesisHost.Cursor;
 
         // Told as they change, so another interface over the game (a debug page) can tell the actions its own.
         bool over = _screen.IsPointerOver;

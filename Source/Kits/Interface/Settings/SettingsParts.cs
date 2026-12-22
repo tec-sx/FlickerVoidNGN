@@ -106,6 +106,15 @@ public sealed class SettingsParts
             display.Add(Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, SettingTexts.VSyncWithout));
         }
 
+        ConfigVariable? background = configuration.FindVariable(Game.BackgroundVariable);
+        if (background is not null)
+        {
+            SettingRow row = new SettingRow(background, SettingTexts.Background, SettingTexts.BackgroundLine, texts);
+            LocalizedText[] names = new LocalizedText[] { SettingTexts.PlaysOn, SettingTexts.Silent, SettingTexts.Paused };
+            row.NameChoices(names);
+            display.Add(Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, LocalizedText.Empty));
+        }
+
         Add(groups, SettingTexts.Display, display);
         List<SettingLine> light = new List<SettingLine>();
         ConfigVariable? rayTracing = configuration.FindVariable("r.RayTracing");

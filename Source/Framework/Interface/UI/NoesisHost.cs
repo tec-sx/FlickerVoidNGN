@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Interface.UI.Views;
 
@@ -8,7 +9,7 @@ namespace Straylight.Framework.Interface.UI;
 
 /// <summary>
 /// Starts NoesisGUI once a process, with its XAML, fonts and pictures read from the sources views come from, and sends its log, and
-/// what the views' code throws, to the interface's. Without a licence Noesis runs as an evaluation, which stops drawing ten minutes into a session; the licence's name and
+/// what the views' code throws, to the interface's; keeps the cursor its controls ask for, and hands them the clipboard. Without a licence Noesis runs as an evaluation, which stops drawing ten minutes into a session; the licence's name and
 /// key come from the <c>NOESIS_LICENSE_NAME</c> and <c>NOESIS_LICENSE_KEY</c> environment variables. The Inspector stays off.
 /// </summary>
 internal static class NoesisHost
@@ -17,6 +18,13 @@ internal static class NoesisHost
     private static LogCategory? _log;
     private static int _errors;
     private static bool _started;
+    private static string _copied = "";
+
+    /// <summary>The window whose clipboard text is copied to; null keeps it in the program, as in tests.</summary>
+    public static Window? Window;
+
+    /// <summary>The look of the pointer the control under it asks for.</summary>
+    public static CursorShape Cursor;
 
     /// <summary>Exceptions of the interface's own code told since the program started.</summary>
     public static int Errors
@@ -49,6 +57,14 @@ internal static class NoesisHost
 
             Noesis.GUI.DisableInspector();
             Noesis.GUI.Init();
+            Noesis.GUI.SetCursorCallback(OnCursor);
+
+            // Noesis uses the Windows clipboard itself and has none elsewhere.
+            if (!OperatingSystem.IsWindows())
+            {
+                Noesis.GUI.SetClipboardCallbacks(GetClipboard, SetClipboard);
+            }
+
             ViewSources.Install();
             _started = true;
         }
@@ -69,6 +85,69 @@ internal static class NoesisHost
     private static void OnUnhandled(Exception exception)
     {
         Report("A view's command, binding or event threw", exception);
+    }
+
+    private static void OnCursor(Noesis.View view, Noesis.Cursor? cursor)
+    {
+        Noesis.CursorType type = Noesis.CursorType.Arrow;
+        if (cursor is not null)
+        {
+            type = cursor.Type;
+        }
+
+        Cursor = ToShape(type);
+    }
+
+    private static CursorShape ToShape(Noesis.CursorType type)
+    {
+        switch (type)
+        {
+            case Noesis.CursorType.None:
+                return CursorShape.Hidden;
+            case Noesis.CursorType.No:
+                return CursorShape.No;
+            case Noesis.CursorType.AppStarting:
+                return CursorShape.WaitArrow;
+            case Noesis.CursorType.Cross:
+                return CursorShape.Cross;
+            case Noesis.CursorType.IBeam:
+                return CursorShape.Text;
+            case Noesis.CursorType.SizeAll:
+                return CursorShape.SizeAll;
+            case Noesis.CursorType.SizeNESW:
+                return CursorShape.SizeNesw;
+            case Noesis.CursorType.SizeNS:
+                return CursorShape.SizeNs;
+            case Noesis.CursorType.SizeNWSE:
+                return CursorShape.SizeNwse;
+            case Noesis.CursorType.SizeWE:
+                return CursorShape.SizeWe;
+            case Noesis.CursorType.Wait:
+                return CursorShape.Wait;
+            case Noesis.CursorType.Hand:
+                return CursorShape.Hand;
+            default:
+                return CursorShape.Arrow;
+        }
+    }
+
+    private static string GetClipboard()
+    {
+        if (Window is null)
+        {
+            return _copied;
+        }
+
+        return Window.Clipboard;
+    }
+
+    private static void SetClipboard(string text)
+    {
+        _copied = text;
+        if (Window is not null)
+        {
+            Window.Clipboard = text;
+        }
     }
 
     private static void OnLog(Noesis.LogLevel level, string channel, string message)

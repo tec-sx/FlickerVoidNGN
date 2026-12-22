@@ -6,6 +6,7 @@ using Silk.NET.SDL;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using LogCategory = Straylight.Engine.Services.Logging.LogCategory;
+using SdlCursor = Silk.NET.SDL.Cursor;
 using SdlWindow = Silk.NET.SDL.Window;
 
 namespace Straylight.Engine.Managers.Graphics.Windowing;
@@ -27,6 +28,10 @@ public sealed unsafe class Window : IDisposable
     // The open game controllers by slot, and the joystick instance id SDL names each by in its events; -1 for an empty slot.
     private readonly nint[] _gamepads;
     private readonly int[] _gamepadIds;
+
+    // SDL's cursors by CursorShape, each system shape made when first shown and the pictures after them; none for Hidden.
+    private readonly List<nint> _cursors;
+    private CursorShape _cursor;
     private WindowSize[] _displaySizes;
     private string _title;
     private WindowSize _size;
@@ -36,6 +41,8 @@ public sealed unsafe class Window : IDisposable
     private float _pointerScaleY;
     private WindowMode _mode;
     private bool _minimized;
+    private bool _behind;
+    private bool _takesText;
     private bool _closing;
     private bool _disposed;
 
@@ -48,12 +55,21 @@ public sealed unsafe class Window : IDisposable
         _gamepads = new nint[InputEvents.MaxGamepads];
         _gamepadIds = new int[InputEvents.MaxGamepads];
         Array.Fill(_gamepadIds, -1);
+        _cursors = new List<nint>();
+        for (int shape = 0; shape <= (int)CursorShape.Hidden; shape++)
+        {
+            _cursors.Add(0);
+        }
+
         NativeLibraryPaths.AddRuntimesFolder();
         _sdl = LoadSdl();
 
         // Sizes are in pixels on high-density displays too; the mouse is scaled to them where SDL gives it in window units.
         _sdl.SetHint(Sdl.HintWindowsDpiAwareness, "permonitorv2");
         _sdl.SetHint(Sdl.HintVideoHighdpiDisabled, "0");
+
+        // Buttons are read by their places, so the lowest is South on a Nintendo gamepad too, which prints B on it.
+        _sdl.SetHint(Sdl.HintGamecontrollerUseButtonLabels, "0");
         if (_sdl.Init(Sdl.InitVideo | Sdl.InitGamecontroller) != 0)
         {
             throw new InvalidOperationException("SDL could not start its video: " + _sdl.GetErrorS());
@@ -73,11 +89,14 @@ public sealed unsafe class Window : IDisposable
             throw new InvalidOperationException("SDL could not open a window: " + error);
         }
 
+        // SDL asks for text from the start; an input method would then take the keys the game is played with.
+        _sdl.StopTextInput();
         _handles = ReadHandles();
         _size = ReadPixelSize();
         ReadPointerScale(_size);
         _displaySizes = ReadDisplaySizes();
         SetMode(options.Mode, options.Size);
+        NameKeys();
         if (_log.IsOn(LogLevel.Information))
         {
             LogOpened();
@@ -106,17 +125,94 @@ public sealed unsafe class Window : IDisposable
 
     public WindowMode Mode => _mode;
 
-    /// <summary>
-    /// The longest <see cref="PumpEvents"/> waits for an event while the window is minimized: under a frame at 60 a second, as
-    /// music is put in line only some 20 ms ahead of what is heard.
-    /// </summary>
-    public const int MinimizedWaitMilliseconds = 10;
-
     /// <summary>Whether the window is shrunk to the task bar, where nothing it draws is seen.</summary>
     public bool IsMinimized => _minimized;
 
+    /// <summary>Whether the player has it before them: it was not left for another window, and is not minimized.</summary>
+    public bool IsInFront
+    {
+        get
+        {
+            return !_behind && !_minimized;
+        }
+    }
+
     /// <summary>Whether the player asked to close the window, or <see cref="Close"/> was called.</summary>
     public bool IsClosing => _closing;
+
+    /// <summary>Whether keys are turned into typed text, by an input method where the player's language has one: true while a text field has the focus.</summary>
+    public bool TakesText
+    {
+        get
+        {
+            return _takesText;
+        }
+
+        set
+        {
+            if (value == _takesText)
+            {
+                return;
+            }
+
+            _takesText = value;
+            if (value)
+            {
+                _sdl.StartTextInput();
+            }
+            else
+            {
+                _sdl.StopTextInput();
+            }
+        }
+    }
+
+    /// <summary>How the pointer looks over the window, the arrow at first.</summary>
+    public CursorShape Cursor
+    {
+        get
+        {
+            return _cursor;
+        }
+
+        set
+        {
+            if (value == _cursor)
+            {
+                return;
+            }
+
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)value, _cursors.Count, nameof(value));
+            _cursor = value;
+            if (value == CursorShape.Hidden)
+            {
+                _sdl.ShowCursor(Sdl.Disable);
+                return;
+            }
+
+            if (_cursors[(int)value] == 0)
+            {
+                _cursors[(int)value] = (nint)_sdl.CreateSystemCursor((SystemCursor)value);
+            }
+
+            _sdl.SetCursor((SdlCursor*)_cursors[(int)value]);
+            _sdl.ShowCursor(Sdl.Enable);
+        }
+    }
+
+    /// <summary>The system's clipboard as text; empty when it holds none.</summary>
+    public string Clipboard
+    {
+        get
+        {
+            return _sdl.GetClipboardTextS() ?? "";
+        }
+
+        set
+        {
+            _sdl.SetClipboardText(value);
+        }
+    }
 
     /// <summary>What the device needs to draw into the window.</summary>
     public WindowHandles Handles => _handles;
@@ -149,25 +245,11 @@ public sealed unsafe class Window : IDisposable
         UpdateSize();
     }
 
-    /// <summary>
-    /// Takes what SDL saw since the last call: the window's own events here, the devices' into Input's event buffer. While the
-    /// window is minimized nothing is drawn, so nothing paces the loop that calls this: it then waits here for the next event, for
-    /// <see cref="MinimizedWaitMilliseconds"/> at most, so the game and its sound go on at a steady step without a core spinning.
-    /// </summary>
+    /// <summary>Takes what SDL saw since the last call: the window's own events here, the devices' into Input's event buffer.</summary>
     public void PumpEvents()
     {
         Event item;
-        int taken;
-        if (_minimized && !_closing)
-        {
-            taken = _sdl.WaitEventTimeout(&item, MinimizedWaitMilliseconds);
-        }
-        else
-        {
-            taken = _sdl.PollEvent(&item);
-        }
-
-        while (taken != 0)
+        while (_sdl.PollEvent(&item) != 0)
         {
             switch ((EventType)item.Type)
             {
@@ -178,7 +260,7 @@ public sealed unsafe class Window : IDisposable
                     HandleWindowEvent((WindowEventID)item.Window.Event);
                     break;
                 case EventType.Keydown:
-                    if (_input != null && item.Key.Repeat == 0)
+                    if (_input != null)
                     {
                         _input.Add(InputEvent.KeyDown(ToKey(item.Key.Keysym.Scancode)));
                     }
@@ -198,6 +280,9 @@ public sealed unsafe class Window : IDisposable
                     }
 
                     break;
+                case EventType.Keymapchanged:
+                    NameKeys();
+                    break;
                 case EventType.Mousemotion:
                     if (_input != null)
                     {
@@ -208,7 +293,7 @@ public sealed unsafe class Window : IDisposable
                 case EventType.Mousebuttondown:
                     if (_input != null)
                     {
-                        _input.Add(InputEvent.ButtonDown((MouseButton)item.Button.Button));
+                        _input.Add(InputEvent.ButtonDown((MouseButton)item.Button.Button, item.Button.Clicks));
                     }
 
                     break;
@@ -242,9 +327,34 @@ public sealed unsafe class Window : IDisposable
                     AddGamepadAxis(item.Caxis.Which, item.Caxis.Axis, item.Caxis.Value);
                     break;
             }
-
-            taken = _sdl.PollEvent(&item);
         }
+    }
+
+    /// <summary>
+    /// Makes a cursor of a picture, its pixels red, green, blue and alpha of 8 bits each, the top row first, pointing with the pixel
+    /// at <paramref name="hotX"/> and <paramref name="hotY"/>. It is shown through <see cref="Cursor"/> and lasts as long as the window.
+    /// </summary>
+    public CursorShape AddCursor(ReadOnlySpan<byte> pixels, int width, int height, int hotX, int hotY)
+    {
+        if (width <= 0 || height <= 0 || pixels.Length != (long)width * height * 4)
+        {
+            throw new ArgumentException("A cursor's picture needs 4 bytes for each of its pixels.", nameof(pixels));
+        }
+
+        fixed (byte* pointer = pixels)
+        {
+            Surface* surface = _sdl.CreateRGBSurfaceWithFormatFrom(pointer, width, height, 32, width * 4, (uint)PixelFormatEnum.Abgr8888);
+            SdlCursor* cursor = _sdl.CreateColorCursor(surface, hotX, hotY);
+            _sdl.FreeSurface(surface);
+            if (cursor == null)
+            {
+                throw new InvalidOperationException("SDL could not make the cursor: " + _sdl.GetErrorS());
+            }
+
+            _cursors.Add((nint)cursor);
+        }
+
+        return (CursorShape)(_cursors.Count - 1);
     }
 
     /// <summary>Asks the window to close; the program's loop sees <see cref="IsClosing"/> and ends.</summary>
@@ -270,6 +380,11 @@ public sealed unsafe class Window : IDisposable
             }
         }
 
+        for (int shape = 0; shape < _cursors.Count; shape++)
+        {
+            _sdl.FreeCursor((SdlCursor*)_cursors[shape]);
+        }
+
         _sdl.DestroyWindow(_window);
         _sdl.QuitSubSystem(Sdl.InitVideo | Sdl.InitGamecontroller);
         _sdl.Dispose();
@@ -285,6 +400,27 @@ public sealed unsafe class Window : IDisposable
         }
 
         return (Key)code;
+    }
+
+    private static GamepadKind ToKind(GameControllerType type)
+    {
+        switch (type)
+        {
+            case GameControllerType.Xbox360:
+            case GameControllerType.Xboxone:
+                return GamepadKind.Xbox;
+            case GameControllerType.PS3:
+            case GameControllerType.PS4:
+            case GameControllerType.PS5:
+                return GamepadKind.PlayStation;
+            case GameControllerType.NintendoSwitchPro:
+            case GameControllerType.NintendoSwitchJoyconLeft:
+            case GameControllerType.NintendoSwitchJoyconRight:
+            case GameControllerType.NintendoSwitchJoyconPair:
+                return GamepadKind.Nintendo;
+            default:
+                return GamepadKind.Unknown;
+        }
     }
 
     private static Sdl LoadSdl()
@@ -314,7 +450,11 @@ public sealed unsafe class Window : IDisposable
                 _minimized = false;
                 UpdateSize();
                 break;
+            case WindowEventID.FocusGained:
+                _behind = false;
+                break;
             case WindowEventID.FocusLost:
+                _behind = true;
                 if (_input != null)
                 {
                     _input.Add(InputEvent.FocusLost());
@@ -327,6 +467,35 @@ public sealed unsafe class Window : IDisposable
             case WindowEventID.Close:
                 _closing = true;
                 break;
+        }
+    }
+
+    // The letters, the marks and the key between the left Shift and Z: what a layout moves about. The digits are printed on theirs everywhere.
+    private void NameKeys()
+    {
+        if (_input == null)
+        {
+            return;
+        }
+
+        for (int code = (int)Key.A; code <= (int)Key.NonUsBackslash; code++)
+        {
+            Key key = (Key)code;
+            if ((key > Key.Z && key < Key.Minus) || (key > Key.Slash && key < Key.NonUsBackslash))
+            {
+                continue;
+            }
+
+            // A key that types nothing has a number past every character.
+            string name = "";
+            int character = _sdl.GetKeyFromScancode((Scancode)code);
+            if (character > ' ' && character <= char.MaxValue)
+            {
+                char upper = char.ToUpperInvariant((char)character);
+                name = upper.ToString();
+            }
+
+            _input.NameKey(key, name);
         }
     }
 
@@ -373,11 +542,14 @@ public sealed unsafe class Window : IDisposable
             end = TextBytes;
         }
 
-        Span<char> characters = stackalloc char[TextBytes];
-        int count = Encoding.UTF8.GetChars(bytes.Slice(0, end), characters);
-        for (int index = 0; index < count; index++)
+        bytes = bytes.Slice(0, end);
+        while (bytes.Length > 0)
         {
-            _input!.Add(InputEvent.TextTyped(characters[index]));
+            Rune character;
+            int read;
+            Rune.DecodeFromUtf8(bytes, out character, out read);
+            _input!.Add(InputEvent.TextTyped(character.Value));
+            bytes = bytes.Slice(read);
         }
     }
 
@@ -401,7 +573,8 @@ public sealed unsafe class Window : IDisposable
         string name = _sdl.GameControllerNameS(gamepad) ?? "Gamepad";
         if (_input != null)
         {
-            _input.ConnectGamepad(slot, name);
+            GameControllerType type = _sdl.GameControllerGetType(gamepad);
+            _input.ConnectGamepad(slot, name, ToKind(type));
         }
     }
 

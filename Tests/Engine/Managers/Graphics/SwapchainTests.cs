@@ -57,6 +57,19 @@ public sealed class SwapchainTests : IDisposable
     }
 
     [Fact]
+    public void TakesTheFirstFormatItKnowsThatTheWindowOffers()
+    {
+        SurfaceFormatKHR blueFirst = new SurfaceFormatKHR(Format.B8G8R8A8Srgb, ColorSpaceKHR.SpaceSrgbNonlinearKhr);
+        SurfaceFormatKHR redFirst = new SurfaceFormatKHR(Format.R8G8B8A8Srgb, ColorSpaceKHR.SpaceSrgbNonlinearKhr);
+        SurfaceFormatKHR plain = new SurfaceFormatKHR(Format.B8G8R8A8Unorm, ColorSpaceKHR.SpaceSrgbNonlinearKhr);
+        SurfaceFormatKHR wide = new SurfaceFormatKHR(Format.B8G8R8A8Srgb, ColorSpaceKHR.SpaceDisplayP3NonlinearExt);
+
+        Swapchain.ChooseFormat(new SurfaceFormatKHR[] { plain, redFirst, blueFirst }).Should().Be(PixelFormat.Bgra8UNormSrgb);
+        Swapchain.ChooseFormat(new SurfaceFormatKHR[] { plain, wide, redFirst }).Should().Be(PixelFormat.Rgba8UNormSrgb);
+        Swapchain.ChooseFormat(new SurfaceFormatKHR[] { plain, wide }).Should().Be(PixelFormat.None);
+    }
+
+    [Fact]
     public void ResizesItsBackBuffersWithTheWindow()
     {
         using GraphicsDevice device = CreateDevice();

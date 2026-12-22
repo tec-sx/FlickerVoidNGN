@@ -71,6 +71,7 @@ public sealed class SoundManager : IDisposable
     private bool _clearedTold;
     private bool _mixerFailureTold;
     private bool _lateTold;
+    private bool _muted;
     private long _lateSeen;
     private bool _disposed;
     private readonly MainThread _thread = MainThread.Here();
@@ -337,6 +338,24 @@ public sealed class SoundManager : IDisposable
     public bool IsPlaying(VoiceHandle voice)
     {
         return _slots.IsCurrent(voice);
+    }
+
+    /// <summary>Everything silent, the volumes kept, as while the player has another window in front.</summary>
+    public bool IsMuted
+    {
+        get
+        {
+            return _muted;
+        }
+
+        set
+        {
+            if (value != _muted)
+            {
+                _muted = value;
+                SendBus(AudioBusType.Master);
+            }
+        }
     }
 
     /// <summary>A bus's gain and low-pass cutoff, under its <c>audio.</c> volume, reached over the next block.</summary>
@@ -780,6 +799,11 @@ public sealed class SoundManager : IDisposable
     private void SendBus(AudioBusType bus)
     {
         float volume = Settings.GetVolume(bus);
+        if (bus == AudioBusType.Master && _muted)
+        {
+            volume = 0;
+        }
+
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.SetBus;
         command.Bus = bus;

@@ -38,6 +38,11 @@ public static class SettingTexts
     public static readonly LocalizedText VSync = new LocalizedText("Interface.Settings.VSync", "V-sync", "A graphics setting: waiting for the display's refresh.");
     public static readonly LocalizedText VSyncLine = new LocalizedText("Interface.Settings.VSyncLine", "Waits for the display before showing each frame, so no frame tears; the frame rate stops at the display's.", "What the V-sync setting does.");
     public static readonly LocalizedText VSyncWithout = new LocalizedText("Interface.Settings.VSyncWithout", "More frames, some torn", "The game with v-sync off.");
+    public static readonly LocalizedText Background = new LocalizedText("Interface.Settings.Background", "In the background", "A graphics setting: what the game does while another window is in front of it.");
+    public static readonly LocalizedText BackgroundLine = new LocalizedText("Interface.Settings.BackgroundLine", "What the game does while another window is in front of it.", "What the In the background setting does.");
+    public static readonly LocalizedText PlaysOn = new LocalizedText("Interface.Settings.PlaysOn", "Plays on", "A choice of the In the background setting: nothing changes.");
+    public static readonly LocalizedText Silent = new LocalizedText("Interface.Settings.Silent", "Silent", "A choice of the In the background setting: the game goes on without a sound.");
+    public static readonly LocalizedText Paused = new LocalizedText("Interface.Settings.Paused", "Paused", "A choice of the In the background setting: the game stands still, without a sound.");
     public static readonly LocalizedText RayTracing = new LocalizedText("Interface.Settings.RayTracing", "Ray tracing", "A graphics setting: traced shadows and light.");
     public static readonly LocalizedText RayTracingLine = new LocalizedText("Interface.Settings.RayTracingLine", "Traces shadows, the dark where surfaces meet and the light that bounces between rooms. The game is lit for it.", "What the Ray tracing setting does.");
     public static readonly LocalizedText RayTracingCost = new LocalizedText("Interface.Settings.RayTracingCost", "High, on the graphics card", "What ray tracing costs.");

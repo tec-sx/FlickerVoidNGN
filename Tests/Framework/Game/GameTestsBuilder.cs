@@ -2,6 +2,7 @@ using System.Text.Json;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
@@ -25,6 +26,8 @@ public sealed class GameTestsBuilder
     private bool _playing = true;
     private int _frameLimit;
     private bool _inWindow;
+    private bool _sound;
+    private bool _input;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
@@ -73,6 +76,19 @@ public sealed class GameTestsBuilder
         return this;
     }
 
+    /// <summary>With the Engine's sound, without a device.</summary>
+    public GameTestsBuilder WithSound()
+    {
+        _sound = true;
+        return this;
+    }
+
+    public GameTestsBuilder WithInput()
+    {
+        _input = true;
+        return this;
+    }
+
     public GameOptions CreateOptions()
     {
         GameOptions options = new GameOptions();
@@ -86,6 +102,12 @@ public sealed class GameTestsBuilder
         options.Saves = SavesFolder;
         options.Seed = 7;
         options.FrameLimit = _frameLimit;
+        options.Engine.Input = _input;
+        if (_sound)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         if (_inWindow)
         {
             string content = Path.Combine(AppContext.BaseDirectory, "Content");

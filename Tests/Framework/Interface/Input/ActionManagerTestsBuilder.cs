@@ -139,7 +139,12 @@ public sealed class ActionManagerTestsBuilder : IDisposable
     /// <summary>One frame, after the events given since the last.</summary>
     public void Frame()
     {
-        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        Frame(FrameSeconds);
+    }
+
+    public void Frame(float seconds)
+    {
+        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(seconds));
         _game.RunFrame();
     }
 

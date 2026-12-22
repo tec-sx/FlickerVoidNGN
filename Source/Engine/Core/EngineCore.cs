@@ -105,7 +105,7 @@ public sealed class EngineCore : IDisposable
     }
 
     /// <summary>
-    /// Starts a frame: the clock, the window's events, input, and the files that changed. Returns false, with no frame to run, once
+    /// Starts a frame: the clock, which waits where frames are limited, the window's events, input, and the files that changed. Returns false, with no frame to run, once
     /// exit was asked, the window is closing or the graphics device is lost.
     /// </summary>
     public bool BeginFrame()
@@ -121,6 +121,11 @@ public sealed class EngineCore : IDisposable
             _log.Write(LogLevel.Critical, "The graphics device is lost, so the engine begins no more frames.");
             _exitRequested = true;
             return false;
+        }
+
+        if (Graphics != null)
+        {
+            Time.MaxFrameRate = Graphics.MaxFrameRate;
         }
 
         Time.BeginFrame();

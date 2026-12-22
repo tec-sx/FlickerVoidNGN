@@ -64,6 +64,23 @@ internal sealed unsafe class WindowTestsBuilder : IDisposable
         Push(item);
     }
 
+    /// <summary>Whether SDL is asked to turn keys into text, by an input method where the player's language has one.</summary>
+    public bool IsTextAsked
+    {
+        get
+        {
+            return _sdl.IsTextInputActive() == SdlBool.True;
+        }
+    }
+
+    public bool IsCursorShown
+    {
+        get
+        {
+            return _sdl.ShowCursor(-1) == 1;
+        }
+    }
+
     public void PushText(string text)
     {
         SdlEvent item = default;
@@ -86,11 +103,12 @@ internal sealed unsafe class WindowTestsBuilder : IDisposable
         Push(item);
     }
 
-    public void PushButton(byte button, bool down)
+    public void PushButton(byte button, bool down, byte clicks = 1)
     {
         SdlEvent item = default;
         item.Type = (uint)(down ? EventType.Mousebuttondown : EventType.Mousebuttonup);
         item.Button.Button = button;
+        item.Button.Clicks = clicks;
         Push(item);
     }
 

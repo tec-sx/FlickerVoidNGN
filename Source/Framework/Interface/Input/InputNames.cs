@@ -9,7 +9,8 @@ namespace Straylight.Framework.Interface.Input;
 /// <summary>
 /// The names of keys, buttons, axes and sticks, in tables made once: as files write them (the Engine's names, <c>ShiftLeft</c>,
 /// <c>Number1</c>, <c>South</c>), and as the player reads them, as keyed texts (<c>Key.Escape</c>: "Esc", <c>Mouse.Left</c>:
-/// "Mouse left", <c>Pad.South</c>: "A") for hints and the bindings screen; <see cref="Declare"/> gives those to the texts.
+/// "Mouse left", <c>Pad.South</c>: "A") for hints and the bindings screen; <see cref="Declare"/> gives those to the texts. A gamepad's
+/// are an Xbox one's, but for what PlayStation and Nintendo print otherwise (<c>Pad.PlayStation.South</c>: "Cross").
 /// </summary>
 public static class InputNames
 {
@@ -30,6 +31,9 @@ public static class InputNames
     private static readonly LocalizedText[] PadTexts = new LocalizedText[15];
     private static readonly string[] AxisNames = new string[] { "LeftX", "LeftY", "RightX", "RightY", "LeftTrigger", "RightTrigger" };
     private static readonly LocalizedText[] AxisTexts = new LocalizedText[6];
+
+    // By GamepadKind, the buttons and then the axes: only what that kind prints otherwise.
+    private static readonly LocalizedText[][] KindTexts = new LocalizedText[4][];
     private static readonly string[] StickNames = new string[] { "Left", "Right" };
     private static readonly LocalizedText[] StickTexts = new LocalizedText[2];
     private static readonly LocalizedText MovementText = new LocalizedText("Mouse.Move", "Mouse", MouseNote);
@@ -138,10 +142,29 @@ public static class InputNames
         return index >= 0;
     }
 
-    /// <summary>The name of what the binding reads, as the player reads it, in the language it was written in; empty for none.</summary>
-    public static LocalizedText GetText(in InputBinding binding)
+    /// <summary>The name of what the binding reads, as the player reads it on a gamepad of the kind, in the language it was written in; empty for none.</summary>
+    public static LocalizedText GetText(in InputBinding binding, GamepadKind kind = GamepadKind.Unknown)
     {
         int code = binding.Code;
+        LocalizedText[]? printed = KindTexts[(int)kind];
+        if (printed is not null)
+        {
+            LocalizedText own = LocalizedText.Empty;
+            if (binding.Kind == BindingKindType.GamepadButton && code < PadNames.Length)
+            {
+                own = printed[code];
+            }
+            else if (binding.Kind == BindingKindType.GamepadAxis && code < AxisNames.Length)
+            {
+                own = printed[PadNames.Length + code];
+            }
+
+            if (!own.IsEmpty)
+            {
+                return own;
+            }
+        }
+
         switch (binding.Kind)
         {
             case BindingKindType.Key:
@@ -322,11 +345,49 @@ public static class InputNames
             all.Add(AxisTexts[i]);
         }
 
+        string[] playStation = new string[]
+        {
+            "Cross", "Circle", "Square", "Triangle", "Create", "", "Options", "L3", "R3", "L1", "R1", "", "", "", "", "", "", "", "", "L2", "R2",
+        };
+        string[] nintendo = new string[]
+        {
+            "B", "A", "Y", "X", "-", "Home", "+", "", "", "L", "R", "", "", "", "", "", "", "", "", "ZL", "ZR",
+        };
+        AddKind(all, GamepadKind.PlayStation, playStation);
+        AddKind(all, GamepadKind.Nintendo, nintendo);
         StickTexts[0] = new LocalizedText("Pad.Stick.Left", "Left stick", PadNote);
         StickTexts[1] = new LocalizedText("Pad.Stick.Right", "Right stick", PadNote);
         all.Add(StickTexts[0]);
         all.Add(StickTexts[1]);
         return all.ToArray();
+    }
+
+    private static void AddKind(List<LocalizedText> all, GamepadKind kind, string[] shown)
+    {
+        LocalizedText[] texts = new LocalizedText[shown.Length];
+        for (int i = 0; i < shown.Length; i++)
+        {
+            texts[i] = LocalizedText.Empty;
+            if (shown[i].Length == 0)
+            {
+                continue;
+            }
+
+            string name;
+            if (i < PadNames.Length)
+            {
+                name = PadNames[i];
+            }
+            else
+            {
+                name = AxisNames[i - PadNames.Length];
+            }
+
+            texts[i] = new LocalizedText("Pad." + kind + "." + name, shown[i], PadNote);
+            all.Add(texts[i]);
+        }
+
+        KindTexts[(int)kind] = texts;
     }
 
     private static void AddKey(List<LocalizedText> all, Key key, string name, string shown)

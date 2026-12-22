@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
@@ -33,6 +34,12 @@ public sealed class Pointer
 
     /// <summary>The bodies and areas <see cref="Hovered"/> finds.</summary>
     public LayerMask HoverLayers;
+
+    /// <summary>How it looks over the world, the arrow until the game says otherwise, such as over a door.</summary>
+    public CursorShape Shape;
+
+    /// <summary>How it looks over the interface, which keeps it as the control under the pointer asks.</summary>
+    public CursorShape InterfaceShape;
 
     internal Pointer(InputManager input, PhysicsManager? physics, DirectionManager? direction)
     {

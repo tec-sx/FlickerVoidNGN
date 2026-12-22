@@ -135,6 +135,29 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
+    public unsafe void LimitsTheFramesAsTheSettingsSayAndToFewerWhileTheWindowIsBehind()
+    {
+        GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
+        int unlimited = graphics.MaxFrameRate;
+        _builder.Configuration.Execute("r.MaxFps 30");
+        int set = graphics.MaxFrameRate;
+        _builder.Configuration.Execute("r.MaxFps 200");
+
+        using Silk.NET.SDL.Sdl sdl = Silk.NET.SDL.Sdl.GetApi();
+        Silk.NET.SDL.Event lost = default;
+        lost.Type = (uint)Silk.NET.SDL.EventType.Windowevent;
+        lost.Window.Event = (byte)Silk.NET.SDL.WindowEventID.FocusLost;
+        sdl.PushEvent(&lost);
+        graphics.Window!.PumpEvents();
+
+        unlimited.Should().Be(0);
+        set.Should().Be(30);
+        graphics.MaxFrameRate.Should().Be(GraphicsManager.BackgroundFrameRate);
+        _builder.Configuration.Execute("r.MaxFps 30");
+        graphics.MaxFrameRate.Should().Be(30);
+    }
+
+    [Fact]
     public void ReadsBakedProbesThroughTheResourceManager()
     {
         IrradianceProbes baked = new IrradianceProbes(2, 1, 1);

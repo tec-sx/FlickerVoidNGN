@@ -11,7 +11,8 @@ namespace Straylight.Engine.Managers.Input;
 
 /// <summary>
 /// The keyboard, the mouse and the gamepads for the current frame. The window writes what they did into <see cref="Events"/>;
-/// <see cref="BeginFrame"/> applies it, and every question after is answered from bits and numbers held here, in line.
+/// <see cref="BeginFrame"/> applies it, and every question after is answered from bits and numbers held here, in line. What needs
+/// the order things happened in, as a text field does, reads <see cref="FrameEvents"/>.
 /// </summary>
 public sealed class InputManager
 {
@@ -26,7 +27,6 @@ public sealed class InputManager
 
     private readonly LogCategory _log;
     private readonly GamepadInfo[] _connected;
-    private char[] _typed = new char[64];
     private KeyBits _keysDown;
     private KeyBits _keysPressed;
     private KeyBits _keysReleased;
@@ -35,7 +35,7 @@ public sealed class InputManager
     private int _buttonsReleased;
     private GamepadStates _gamepads;
     private int _connectedCount;
-    private int _typedCount;
+    private int _frameEventCount;
     private Vector2 _mousePosition;
     private Vector2 _mouseDelta;
     private float _scrollDelta;
@@ -111,12 +111,12 @@ public sealed class InputManager
         }
     }
 
-    /// <summary>The characters typed this frame, for text fields.</summary>
-    public ReadOnlySpan<char> TypedText
+    /// <summary>Everything the devices did this frame, in order, a held key's repeats and typed characters among it.</summary>
+    public ReadOnlySpan<InputEvent> FrameEvents
     {
         get
         {
-            return new ReadOnlySpan<char>(_typed, 0, _typedCount);
+            return Events.GetTaken(_frameEventCount);
         }
     }
 
@@ -126,6 +126,21 @@ public sealed class InputManager
         get
         {
             return new ReadOnlySpan<GamepadInfo>(_connected, 0, _connectedCount);
+        }
+    }
+
+    /// <summary>The character the player's keyboard prints on the key; empty for a key without one, and where no window told the layout.</summary>
+    public string GetKeyName(Key key)
+    {
+        return Events.GetKeyName(key);
+    }
+
+    /// <summary>Goes up whenever a key's name changes, as the player switches the keyboard's layout.</summary>
+    public int KeyNamesVersion
+    {
+        get
+        {
+            return Events.KeyNamesVersion;
         }
     }
 
@@ -273,20 +288,19 @@ public sealed class InputManager
         return scaled;
     }
 
-    /// <summary>At the start of a frame: applies the events collected since the last, in order, and empties the buffer.</summary>
+    /// <summary>At the start of a frame: takes the events collected since the last and applies them in order.</summary>
     public void BeginFrame()
     {
         _thread.Assert();
-        ReadOnlySpan<InputEvent> events = Events.AsSpan();
+        _frameEventCount = Events.Take();
+        ReadOnlySpan<InputEvent> events = FrameEvents;
         for (int index = 0; index < events.Length; index++)
         {
             Apply(in events[index]);
         }
-
-        Events.Clear();
     }
 
-    /// <summary>At the end of a frame: forgets this frame's presses, releases, movement, scrolling and typed text.</summary>
+    /// <summary>At the end of a frame: forgets this frame's events, presses, releases, movement and scrolling.</summary>
     public void EndFrame()
     {
         for (int index = 0; index < KeyWords; index++)
@@ -306,7 +320,7 @@ public sealed class InputManager
 
         _mouseDelta = Vector2.Zero;
         _scrollDelta = 0;
-        _typedCount = 0;
+        _frameEventCount = 0;
     }
 
     /// <summary>Releases every key and button, for when the window loses focus and would miss their releases.</summary>
@@ -357,9 +371,6 @@ public sealed class InputManager
                 break;
             case InputEventType.Scrolled:
                 _scrollDelta += item.X;
-                break;
-            case InputEventType.TextTyped:
-                Type((char)item.Code);
                 break;
             case InputEventType.FocusLost:
                 ReleaseAll();
@@ -448,17 +459,6 @@ public sealed class InputManager
         _mousePosition = position;
     }
 
-    private void Type(char character)
-    {
-        if (_typedCount == _typed.Length)
-        {
-            Array.Resize(ref _typed, _typed.Length * 2);
-        }
-
-        _typed[_typedCount] = character;
-        _typedCount++;
-    }
-
     private void PressGamepadButton(int gamepad, int code)
     {
         if (gamepad >= InputEvents.MaxGamepads)
@@ -508,8 +508,7 @@ public sealed class InputManager
             return;
         }
 
-        string name = Events.GetGamepadName(gamepad);
-        GamepadInfo info = new GamepadInfo(gamepad, name);
+        GamepadInfo info = Events.GetGamepad(gamepad);
         int found = Find(gamepad);
         if (found >= 0)
         {
@@ -528,7 +527,7 @@ public sealed class InputManager
             text.Append("Gamepad ");
             text.Append(gamepad);
             text.Append(" connected: ");
-            text.Append(name);
+            text.Append(info.Name);
             text.Append('.');
             _log.Write(LogLevel.Information, text.AsSpan());
         }

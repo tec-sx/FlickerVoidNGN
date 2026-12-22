@@ -26,6 +26,12 @@ namespace Straylight.Engine.Managers.Graphics;
 /// </summary>
 public sealed class GraphicsManager : IDisposable
 {
+    /// <summary>
+    /// The most frames a second while the window is not in front or is minimized: under 20 ms each, as music is put in line only
+    /// some 20 ms ahead of what is heard.
+    /// </summary>
+    public const int BackgroundFrameRate = 60;
+
     /// <summary>Null when drawing off screen.</summary>
     public readonly Window? Window;
 
@@ -144,6 +150,21 @@ public sealed class GraphicsManager : IDisposable
 
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>
     public event Action<WindowSize>? Resized;
+
+    /// <summary>The most frames to begin a second now, 0 for no limit: <c>r.MaxFps</c>, and no more than <see cref="BackgroundFrameRate"/> while the window is behind.</summary>
+    public int MaxFrameRate
+    {
+        get
+        {
+            int most = Settings.MaxFps.Integer;
+            if (Window == null || Window.IsInFront || (most > 0 && most < BackgroundFrameRate))
+            {
+                return most;
+            }
+
+            return BackgroundFrameRate;
+        }
+    }
 
     /// <summary>
     /// Whether the graphics device is gone (see <see cref="GraphicsDevice.IsLost"/>). No frame begins after that, and the loop above

@@ -180,57 +180,70 @@ public sealed unsafe class DebugInterface : IDisposable
         ImGui.DestroyContext(_context);
     }
 
+    // In the order things happened, which ImGui spreads over the next frames where a field needs it.
     private static void Feed(ImGuiIOPtr io, InputManager input)
     {
-        Vector2 mouse = input.MousePosition;
-        io.AddMousePosEvent(mouse.X, mouse.Y);
-        FeedButton(io, input, MouseButton.Left, 0);
-        FeedButton(io, input, MouseButton.Right, 1);
-        FeedButton(io, input, MouseButton.Middle, 2);
-        float scroll = input.ScrollDelta;
-        if (scroll != 0)
-        {
-            io.AddMouseWheelEvent(0, scroll);
-        }
-
         bool control = input.IsDown(Key.ControlLeft) || input.IsDown(Key.ControlRight);
         bool shift = input.IsDown(Key.ShiftLeft) || input.IsDown(Key.ShiftRight);
         bool alt = input.IsDown(Key.AltLeft) || input.IsDown(Key.AltRight);
         io.AddKeyEvent(ImGuiKey.ModCtrl, control);
         io.AddKeyEvent(ImGuiKey.ModShift, shift);
         io.AddKeyEvent(ImGuiKey.ModAlt, alt);
-        Key[] keys = DebugKeys.Keys;
-        ImGuiKey[] imGuiKeys = DebugKeys.ImGuiKeys;
-        for (int i = 0; i < keys.Length; i++)
+        ReadOnlySpan<InputEvent> events = input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
         {
-            if (input.WasPressed(keys[i]))
+            ref readonly InputEvent item = ref events[i];
+            switch (item.Type)
             {
-                io.AddKeyEvent(imGuiKeys[i], true);
-            }
+                case InputEventType.KeyDown:
+                case InputEventType.KeyUp:
+                    int row = Array.IndexOf(DebugKeys.Keys, (Key)item.Code);
+                    if (row >= 0)
+                    {
+                        io.AddKeyEvent(DebugKeys.ImGuiKeys[row], item.Type == InputEventType.KeyDown);
+                    }
 
-            if (input.WasReleased(keys[i]))
-            {
-                io.AddKeyEvent(imGuiKeys[i], false);
+                    break;
+                case InputEventType.ButtonDown:
+                case InputEventType.ButtonUp:
+                    int button = ToImGui((MouseButton)item.Code);
+                    io.AddMouseButtonEvent(button, item.Type == InputEventType.ButtonDown);
+                    break;
+                case InputEventType.MouseMoved:
+                    io.AddMousePosEvent(item.X, item.Y);
+                    break;
+                case InputEventType.Scrolled:
+                    io.AddMouseWheelEvent(0, item.X);
+                    break;
+                case InputEventType.TextTyped:
+                    io.AddInputCharacter((uint)item.Code);
+                    break;
+                case InputEventType.FocusLost:
+                    io.ClearInputKeys();
+                    io.ClearInputMouse();
+                    break;
             }
         }
 
-        ReadOnlySpan<char> typed = input.TypedText;
-        for (int i = 0; i < typed.Length; i++)
-        {
-            io.AddInputCharacterUTF16(typed[i]);
-        }
+        // Where it is, for a page shown before the mouse moved.
+        Vector2 mouse = input.MousePosition;
+        io.AddMousePosEvent(mouse.X, mouse.Y);
     }
 
-    private static void FeedButton(ImGuiIOPtr io, InputManager input, MouseButton button, int imGuiButton)
+    private static int ToImGui(MouseButton button)
     {
-        if (input.WasPressed(button))
+        switch (button)
         {
-            io.AddMouseButtonEvent(imGuiButton, true);
-        }
-
-        if (input.WasReleased(button))
-        {
-            io.AddMouseButtonEvent(imGuiButton, false);
+            case MouseButton.Right:
+                return 1;
+            case MouseButton.Middle:
+                return 2;
+            case MouseButton.Back:
+                return 3;
+            case MouseButton.Forward:
+                return 4;
+            default:
+                return 0;
         }
     }
 

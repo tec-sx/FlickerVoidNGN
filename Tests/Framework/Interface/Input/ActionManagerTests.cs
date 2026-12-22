@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
@@ -39,9 +40,43 @@ public sealed class ActionManagerTests : IDisposable
         _builder.Scroll(2);
         _builder.Frame();
 
-        _builder.Input.GetVector(_builder.Tag("Input.Look")).Should().Be(new Vector2(10, 10));
-        _builder.Input.IsDown(_builder.Tag("Input.Look")).Should().BeFalse("moving drives a value, not a press");
-        _builder.Input.GetValue(_builder.Tag("Input.Zoom")).Should().Be(2);
+        _builder.Input.GetMovement(_builder.Tag("Input.Look")).Should().Be(new Vector2(10, 10));
+        _builder.Input.GetVector(_builder.Tag("Input.Look")).Should().Be(Vector2.Zero, "the mouse is moved, not held");
+        _builder.Input.IsDown(_builder.Tag("Input.Look")).Should().BeFalse("moving is no press");
+        _builder.Input.GetMovement(_builder.Tag("Input.Zoom")).X.Should().Be(2);
+        _builder.Frame();
+        _builder.Input.GetMovement(_builder.Tag("Input.Look")).Should().Be(Vector2.Zero);
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(240)]
+    public void AStickHeldAndAMouseMovedGoAsFarAtEveryFrameRate(int rate)
+    {
+        _builder.Build();
+        Tag look = _builder.Tag("Input.Look");
+        _builder.Point(0, 0);
+        _builder.Frame();
+        _builder.Move(GamepadAxis.RightX, 1);
+        float byStick = 0;
+        for (int frame = 0; frame < rate; frame++)
+        {
+            _builder.Frame(1f / rate);
+            byStick += _builder.Input.GetMovement(look).X;
+        }
+
+        _builder.Move(GamepadAxis.RightX, 0);
+        float byMouse = 0;
+        for (int frame = 1; frame <= rate; frame++)
+        {
+            _builder.Point(600f * frame / rate, 0);
+            _builder.Frame(1f / rate);
+            byMouse += _builder.Input.GetMovement(look).X;
+        }
+
+        byStick.Should().BeApproximately(2, 0.01f, "2 a second, as its binding says");
+        byMouse.Should().BeApproximately(300, 0.01f, "half of the pixels it went");
     }
 
     [Fact]
@@ -280,6 +315,43 @@ public sealed class ActionManagerTests : IDisposable
     }
 
     [Fact]
+    public void ThePointerIsHiddenWhileAGamepadIsUsedAndComesBackWithTheMouse()
+    {
+        _builder.Build();
+        _builder.Input.Pointer.Shape = CursorShape.Hand;
+        CursorShape first = _builder.Input.Cursor;
+
+        _builder.Press(GamepadButton.South);
+        _builder.Frame();
+        CursorShape withPad = _builder.Input.Cursor;
+        _builder.Release(GamepadButton.South);
+        _builder.Point(0, 0);
+        _builder.Point(100, 0);
+        _builder.Frame();
+
+        first.Should().Be(CursorShape.Hand);
+        withPad.Should().Be(CursorShape.Hidden);
+        _builder.Input.Cursor.Should().Be(CursorShape.Hand);
+    }
+
+    [Fact]
+    public void HearsWhatCameFirstInTheFrameAndNotAHeldKeysRepeat()
+    {
+        _builder.Build();
+        _builder.Press(Key.W);
+        _builder.Frame();
+        _builder.Input.Listen();
+
+        _builder.Press(Key.W);
+        _builder.Scroll(1);
+        _builder.Press(Key.Q);
+        _builder.Press(Key.E);
+        _builder.Frame();
+
+        _builder.Input.Heard.Should().Be(InputBinding.OfScroll(Vector2.UnitX));
+    }
+
+    [Fact]
     public void HearsAButtonPressedAfterListeningBeganButNotAKeyHeldFromBefore()
     {
         _builder.Build();
@@ -347,7 +419,7 @@ public sealed class ActionManagerTests : IDisposable
         _builder.Frame();
 
         _builder.Input.IsDown(_builder.Tag("Input.Use")).Should().BeFalse();
-        _builder.Input.GetValue(_builder.Tag("Input.Zoom")).Should().Be(0);
+        _builder.Input.GetMovement(_builder.Tag("Input.Zoom")).X.Should().Be(0);
         _builder.Input.IsDown(_builder.Tag("Input.Interact")).Should().BeTrue();
     }
 

@@ -7,6 +7,7 @@ using Straylight.Engine;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
@@ -41,6 +42,9 @@ namespace Straylight.Framework;
 /// </summary>
 public sealed class Game : IDisposable
 {
+    /// <summary>What a game in a window does while another is in front, a choice of <see cref="BackgroundType"/>.</summary>
+    public const string BackgroundVariable = "game.Background";
+
     public readonly EngineCore Engine;
     public readonly EntityManager Entities;
     public readonly ComponentKinds Components;
@@ -94,7 +98,8 @@ public sealed class Game : IDisposable
     private readonly bool _ownsEngine;
     private readonly FolderSource? _savesFolder;
     private readonly Window? _window;
-    private readonly bool _holdsCollector;
+    private readonly ConfigVariable? _background;
+    private readonly Tag _backgroundReason;
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
     private readonly int _loadedModules;
@@ -122,6 +127,11 @@ public sealed class Game : IDisposable
 
         try
         {
+            if (Engine.Graphics is not null)
+            {
+                _window = Engine.Graphics.Window;
+            }
+
             ResourceManager resources = Engine.Resources;
             Entities = new EntityManager();
             Components = new ComponentKinds();
@@ -200,11 +210,6 @@ public sealed class Game : IDisposable
             {
                 Input = new ActionManager(Engine.Input, Tags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
                 Input.Pointer.SetScreen(options.MainView.Width, options.MainView.Height);
-                if (Engine.Graphics is not null && Engine.Graphics.Window is not null)
-                {
-                    _window = Engine.Graphics.Window;
-                }
-
                 if (options.InputMap is not null)
                 {
                     Input.LoadMap(options.InputMap);
@@ -237,7 +242,17 @@ public sealed class Game : IDisposable
 
             Frame = new Frame();
             Pauses = new PauseList();
-            _holdsCollector = Engine.Graphics is not null && Engine.Graphics.Window is not null;
+            _backgroundReason = Tags.Declare("Pause.Background");
+            if (_window is not null)
+            {
+                _background = Engine.Configuration.FindVariable(BackgroundVariable);
+                if (_background is null)
+                {
+                    _background = ConfigVariable.CreateChoice(BackgroundVariable, "What the game does while its window is not in front: PlaysOn, Silent or Paused.", BackgroundType.PlaysOn);
+                    Engine.Configuration.Add(_background);
+                }
+            }
+
             _frameLimit = options.FrameLimit;
             Modules = new ModuleList((GameModule[])options.Modules.Clone());
             ReadOnlySpan<GameModule> modules = Modules.All;
@@ -345,6 +360,11 @@ public sealed class Game : IDisposable
         Frame.Profile.Clear();
         _mark = TimeManager.GetTimestamp();
         float unscaled = Engine.Time.ElapsedSeconds;
+        if (_window is not null)
+        {
+            FollowWindow(_window);
+        }
+
         bool simulating = _playing && !Pauses.IsPaused;
         float seconds = 0;
         if (simulating)
@@ -357,12 +377,6 @@ public sealed class Game : IDisposable
         FrameTime time = new FrameTime(seconds, unscaled, _total, _frames);
         if (Input is not null)
         {
-            if (_window is not null)
-            {
-                WindowSize size = _window.Size;
-                Input.Pointer.SetScreen(size.Width, size.Height);
-            }
-
             UI!.ReadDevices();
             Input.Update(unscaled);
             Mark("Input");
@@ -450,7 +464,7 @@ public sealed class Game : IDisposable
         Entities.Sweep();
         _handledDestroyed = 0;
         Engine.EndFrame();
-        if (_holdsCollector && _playing)
+        if (_window is not null && _playing)
         {
             HoldCollector();
         }
@@ -474,6 +488,30 @@ public sealed class Game : IDisposable
 
         _disposed = true;
         DisposeParts();
+    }
+
+    // The pointer's look and whether typing is asked for are what the last frame ended with; behind another window the game does as the player chose.
+    private void FollowWindow(Window window)
+    {
+        if (Input is not null)
+        {
+            WindowSize size = window.Size;
+            Input.Pointer.SetScreen(size.Width, size.Height);
+            window.Cursor = Input.Cursor;
+            window.TakesText = Input.KeyboardCaptured;
+        }
+
+        BackgroundType chosen = BackgroundType.PlaysOn;
+        if (!window.IsInFront)
+        {
+            chosen = (BackgroundType)_background!.Integer;
+        }
+
+        Pauses.Set(_backgroundReason, chosen == BackgroundType.Paused);
+        if (Engine.Sound is not null)
+        {
+            Engine.Sound.IsMuted = chosen != BackgroundType.PlaysOn;
+        }
     }
 
     // A system that throws is told of and left out until a scene is loaded; the systems after it and the frame go on.
