@@ -250,5 +250,6 @@ public sealed class Inventories
         told.Item = item;
         told.Count = count;
         Events.Add(in told);
+        _game.RuleChanges.Move();
     }
 }

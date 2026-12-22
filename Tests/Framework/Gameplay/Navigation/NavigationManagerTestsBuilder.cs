@@ -21,7 +21,7 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
         Person = Tags.Declare("Perceivable.Person");
         Thing = Tags.Declare("Perceivable.Thing");
         Footstep = Tags.Declare("Noise.Footstep");
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
         Names = new EntityNames();

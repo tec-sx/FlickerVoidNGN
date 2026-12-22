@@ -33,8 +33,8 @@ public sealed class BehaviourManagerTestsBuilder : IDisposable
         Resources = new TestResources();
         Tags = new TagRegistry();
         Rules = new RuleTypes(Tags);
-        Facts = new FactDatabase(Tags);
-        EntityTags = new TagTable(Tags);
+        Facts = new FactDatabase(Tags, new RuleChanges());
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Names = new EntityNames();
         Calls = new List<string>();

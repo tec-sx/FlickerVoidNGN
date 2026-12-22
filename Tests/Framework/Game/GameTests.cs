@@ -192,9 +192,11 @@ public class GameTests
         game.Behaviour.Add(door, game.Behaviour.LoadTree("Trees/Door.slstates"));
         GameTestsBuilder.Step(game, 0.1f);
 
+        long number = game.RuleChanges.Number;
         game.Entities.Destroy(door);
         GameTestsBuilder.Step(game, 0.1f);
 
+        game.RuleChanges.Number.Should().BeGreaterThan(number, "a condition about the door reads otherwise now");
         game.Entities.IsAlive(door).Should().BeFalse();
         game.Names.Find(new EntityId(1)).IsNone.Should().BeTrue();
         game.Transforms.Has(door).Should().BeFalse();

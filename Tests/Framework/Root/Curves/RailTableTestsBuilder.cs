@@ -17,12 +17,12 @@ public sealed class RailTableTestsBuilder : IDisposable
         Transforms = new TransformManager();
         Kinds = new ComponentKinds();
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Rails = new RailTable(Transforms);
         Kinds.Register(new TransformKind(Transforms));
         Kinds.Register(new TagKind(EntityTags, Tags));
         Kinds.Register(new RailKind(Rails));
-        Scenes = new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, Resources.Resources, Resources.Log.Category("Scenes"));
+        Scenes = new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, new RuleChanges(), Resources.Resources, Resources.Log.Category("Scenes"));
     }
 
     public TestResources Resources { get; }

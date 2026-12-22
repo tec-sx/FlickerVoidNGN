@@ -49,8 +49,8 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
     public AnimationManagerTestsBuilder()
     {
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
-        Facts = new FactDatabase(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
+        Facts = new FactDatabase(Tags, new RuleChanges());
         Rules = new RuleTypes(Tags);
         Entities = new EntityManager();
         Transforms = new TransformManager();

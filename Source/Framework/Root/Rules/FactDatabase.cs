@@ -13,6 +13,7 @@ namespace Straylight.Framework.Rules;
 public sealed class FactDatabase
 {
     private readonly TagRegistry _registry;
+    private readonly RuleChanges _ruleChanges;
     private int[] _slotOf = new int[64];
     private FactValue[] _values = new FactValue[64];
     private FactValue[] _starts = new FactValue[64];
@@ -24,9 +25,10 @@ public sealed class FactDatabase
     private FactChange[] _changes = new FactChange[64];
     private int _changeCount;
 
-    public FactDatabase(TagRegistry registry)
+    public FactDatabase(TagRegistry registry, RuleChanges ruleChanges)
     {
         _registry = registry;
+        _ruleChanges = ruleChanges;
         Array.Fill(_slotOf, -1);
     }
 
@@ -66,6 +68,7 @@ public sealed class FactDatabase
         {
             slot = AddSlot(fact);
             _values[slot] = start;
+            _ruleChanges.Move();
         }
 
         _starts[slot] = start;
@@ -340,6 +343,7 @@ public sealed class FactDatabase
 
         _pending[count] = change;
         _pendingCount = count + 1;
+        _ruleChanges.Move();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

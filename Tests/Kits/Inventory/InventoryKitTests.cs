@@ -1,4 +1,5 @@
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Inventory.Tests;
 
@@ -150,5 +151,25 @@ public sealed class InventoryKitTests : IDisposable
         _builder.Count(Ada, "Item.Ale").Should().Be(2);
         told.Type.Should().Be(InventoryEventType.PickedUp);
         _builder.Game.Entities.IsAlive(chest).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhatIsCarriedWornAndPaidMovesTheRulesNumber()
+    {
+        _builder.Build();
+        _builder.Run();
+        Entity ada = _builder.Find(InventoryKitTestsBuilder.Ada);
+        RuleChanges changes = _builder.Game.RuleChanges;
+        long start = changes.Number;
+
+        _builder.Run();
+        long calm = changes.Number;
+        _builder.Inventories.Give(ada, _builder.Item("Item.Ale"), 1);
+        long given = changes.Number;
+        _builder.Inventories.ChangeMoney(ada, 1);
+
+        calm.Should().Be(start);
+        given.Should().BeGreaterThan(calm);
+        changes.Number.Should().BeGreaterThan(given);
     }
 }

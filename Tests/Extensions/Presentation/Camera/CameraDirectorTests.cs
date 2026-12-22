@@ -261,4 +261,18 @@ public sealed class CameraDirectorTests : IDisposable
         Renderer renderer = _builder.Game.Graphics!.MainView.Renderer;
         renderer.Transition.Fade.Should().BeInRange(0.4f, 0.6f);
     }
+
+    [Fact]
+    public void PushingTheLiveCameraAgainDoesNothing()
+    {
+        _builder.WithScene(Yard).Build();
+        _builder.Run();
+        Entity close = _builder.Find("00000000000000c2");
+
+        _builder.Director.Push(close, CameraTransition.Cut());
+        int again = _builder.Director.Push(close, CameraTransition.Cut());
+
+        again.Should().Be(0);
+        _builder.Director.Count.Should().Be(2);
+    }
 }

@@ -53,8 +53,8 @@ public sealed class InteractionKit : GameModule
         game.Definitions.RegisterKind("interactor", json.InteractorDefinition);
         InteractableKind interactables = new InteractableKind(game.Definitions, game.Tags);
         InteractorKind interactors = new InteractorKind(game.Definitions, game.Tags, game.EntityTags);
-        LockKind locks = new LockKind();
-        ToggleKind toggles = new ToggleKind(game.Rules);
+        LockKind locks = new LockKind(game.RuleChanges);
+        ToggleKind toggles = new ToggleKind(game.Rules, game.RuleChanges);
         game.Components.Register(interactables);
         game.Components.Register(interactors);
         game.Components.Register(locks);

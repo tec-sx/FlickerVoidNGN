@@ -28,6 +28,11 @@ public sealed class CameraExtensionTests : IDisposable
         }
         """;
 
+    private const string Walker = "00000000000000b1";
+    private const string Friend = "00000000000000b2";
+    private static readonly Vector3 Inside = new Vector3(0, 0.9f, 0);
+    private static readonly Vector3 Outside = new Vector3(10, 0.9f, 0);
+
     private readonly CameraExtensionTestsBuilder _builder = new CameraExtensionTestsBuilder();
 
     public void Dispose()
@@ -186,5 +191,135 @@ public sealed class CameraExtensionTests : IDisposable
 
         cue.Should().Contain("\"camera\":\"00000000000000c3\"").And.Contain("\"switch\":\"push\"").And.Contain("\"on\":\"both\"").And.Contain("\"once\":true");
         _builder.Write(_builder.Find("00000000000000c1"), "startCamera").Should().Be("{}");
+    }
+
+    [Theory]
+    [InlineData("switch")]
+    [InlineData("push")]
+    public void ASaveMadeInsideAnAreaGoesBackAsItsVisitorLeavesAfterTheLoad(string type)
+    {
+        _builder.WithScene(WithRoomCue("\"switch\": \"" + type + "\", \"on\": \"both\"")).Build();
+        _builder.Run();
+        _builder.Walk(Walker, Inside);
+        _builder.Run(0.1f);
+        _builder.Save();
+        int saved = _builder.Director.Count;
+
+        _builder.Load();
+        _builder.Run(0.1f);
+        int loaded = _builder.Director.Count;
+        Entity live = _builder.Director.Live;
+        _builder.Walk(Walker, Outside);
+        _builder.Run(0.1f);
+
+        loaded.Should().Be(saved);
+        live.Should().Be(_builder.Find("00000000000000c2"));
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"));
+        _builder.Director.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void ACueWhoseConditionsFailedAsItsVisitorEnteredStaysQuietAfterALoad()
+    {
+        _builder.WithScene(WithRoomCue("\"on\": \"both\", \"when\": [ { \"type\": \"fact\", \"fact\": \"Found.Key\" } ]")).Build();
+        _builder.Run();
+        _builder.Walk(Walker, Inside);
+        _builder.Run(0.1f);
+        _builder.Game.Facts.Set(_builder.Tag("Found.Key"), FactValue.From(true));
+        _builder.Save();
+
+        _builder.Load();
+        _builder.Run(0.1f);
+
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"), "nobody entered since the key was found");
+    }
+
+    [Fact]
+    public void ASecondVisitorNeitherFiresACueAgainNorUndoesItByLeavingFirst()
+    {
+        _builder.WithScene(WithRoomCue("\"switch\": \"push\", \"on\": \"both\"")).Build();
+        _builder.Run();
+
+        _builder.Walk(Walker, Inside);
+        _builder.Run(0.1f);
+        _builder.Walk(Friend, Inside);
+        _builder.Run(0.1f);
+        int both = _builder.Director.Count;
+        _builder.Walk(Walker, Outside);
+        _builder.Run(0.1f);
+        int one = _builder.Director.Count;
+        _builder.Walk(Friend, Outside);
+        _builder.Run(0.1f);
+
+        both.Should().Be(2);
+        one.Should().Be(2);
+        _builder.Director.Count.Should().Be(1);
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"));
+    }
+
+    [Fact]
+    public void AnEnterAndALeaveInAFrameThatEndsPausedAreNotMissed()
+    {
+        _builder.WithScene(WithRoomCue("\"on\": \"both\"")).Build();
+        _builder.Run();
+
+        _builder.Walk(Walker, Inside);
+        _builder.RunPausedFromTheNextStep(3);
+        _builder.Run(0.1f);
+        Entity inside = _builder.Director.Live;
+        _builder.Walk(Walker, Outside);
+        _builder.RunPausedFromTheNextStep(3);
+        _builder.Run(0.1f);
+
+        inside.Should().Be(_builder.Find("00000000000000c2"));
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"));
+    }
+
+    [Fact]
+    public void AVisitorGoingFromOneAreaIntoTheNextInOneStepEndsOnTheNextsCamera()
+    {
+        _builder.WithScene(Room).Build();
+        _builder.Run();
+        _builder.Game.Facts.Set(_builder.Tag("Found.Key"), FactValue.From(true));
+        _builder.Walk(Walker, Inside);
+        _builder.Run(0.1f);
+
+        _builder.Walk(Walker, new Vector3(20, 0.9f, 0));
+        _builder.Run(0.1f);
+        Entity next = _builder.Director.Live;
+        _builder.Walk(Walker, Outside);
+        _builder.Run(0.1f);
+
+        next.Should().Be(_builder.Find("00000000000000c3"));
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c1"));
+    }
+
+    [Theory]
+    [InlineData("enter")]
+    [InlineData("exit")]
+    public void APushThatNothingPopsIsToldAndReadAsASwitch(string on)
+    {
+        _builder.WithScene(WithRoomCue("\"switch\": \"push\", \"on\": \"" + on + "\"")).Build();
+        _builder.Run();
+
+        for (int visit = 0; visit < 3; visit++)
+        {
+            _builder.Walk(Walker, Inside);
+            _builder.Run(0.1f);
+            _builder.Walk(Walker, Outside);
+            _builder.Run(0.1f);
+        }
+
+        _builder.Director.Count.Should().Be(1);
+        _builder.Director.Live.Should().Be(_builder.Find("00000000000000c2"));
+        _builder.LogText().Should().Contain("Room Cue (00000000000000a1): its cameraCue pushes and never pops, as its on is \"" + on + "\" and not \"both\", so it switches.");
+    }
+
+    private static string WithRoomCue(string settings)
+    {
+        string cue = Room.Replace("\"camera\": \"00000000000000c2\", \"on\": \"both\"", "\"camera\": \"00000000000000c2\", " + settings);
+        string friend = "{ \"id\": \"" + Friend + "\", \"name\": \"Friend\", \"transform\": { \"position\": [10, 0.9, 4] }, \"tags\": [ \"Role.Walker\" ], "
+            + "\"rigidBody\": { \"kind\": \"kinematic\", \"layer\": \"character\", \"shape\": { \"capsule\": [0.3, 1.8] } } }";
+        return cue.Replace("\"entities\": [", "\"entities\": [ " + friend + ",");
     }
 }

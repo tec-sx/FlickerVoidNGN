@@ -8,6 +8,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music.Tests;
 
@@ -208,6 +209,21 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>Frames of which the first steps physics and then pauses the game, as a menu opened by what happened in it does; unpaused again after them.</summary>
+    public void RunPausedFromTheNextStep(int frames)
+    {
+        Tag reason = _game!.Tags.Declare("Pause.Test");
+        PauseSystem system = new PauseSystem(_game, reason);
+        _game.Frame.Add(FramePhaseType.Simulated, system);
+        for (int i = 0; i < frames; i++)
+        {
+            Run();
+        }
+
+        _game.Frame.Remove(system);
+        _game.Pauses.Set(reason, false);
+    }
+
     /// <summary>Frames, each followed by its sound, until the mixer has played up to a frame.</summary>
     public void PlayUntil(long frame)
     {
@@ -289,6 +305,24 @@ public sealed class MusicExtensionTestsBuilder : IDisposable
         for (int i = 0; i < _frame.Length; i += AudioFormat.Channels)
         {
             _heard.Add(_frame[i]);
+        }
+    }
+
+    private sealed class PauseSystem : GameSystem
+    {
+        private readonly Game _game;
+        private readonly Tag _reason;
+
+        public PauseSystem(Game game, Tag reason)
+            : base("Pause")
+        {
+            _game = game;
+            _reason = reason;
+        }
+
+        public override void Update(in FrameTime time)
+        {
+            _game.Pauses.Set(_reason, true);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Interaction.Tests;
 
@@ -247,5 +248,26 @@ public sealed class InteractionKitTests : IDisposable
         _builder.Interactions.Toggles.IsOn(lamp).Should().BeFalse();
         _builder.Game.Facts.GetBool(_builder.Tag("Lamp.Lit")).Should().BeFalse();
         _builder.Write(lamp, "toggle").Should().Contain("onEffects");
+    }
+
+    [Fact]
+    public void ALockAndAToggleMoveTheRulesNumberAsTheyChange()
+    {
+        _builder.WithBell("\"lock\": { \"locked\": true }, \"toggle\": { }").Build();
+        _builder.Run();
+        Entity bell = _builder.Find(InteractionKitTestsBuilder.Bell);
+        RuleChanges changes = _builder.Game.RuleChanges;
+        RuleContext context = _builder.Game.Flow.CreateContext(bell, bell);
+        long start = changes.Number;
+
+        _builder.Run();
+        long calm = changes.Number;
+        _builder.Kit.Interactions.Locks.SetLocked(bell, false);
+        long unlocked = changes.Number;
+        _builder.Kit.Interactions.Toggles.Set(bell, true, in context);
+
+        calm.Should().Be(start);
+        unlocked.Should().BeGreaterThan(calm);
+        changes.Number.Should().BeGreaterThan(unlocked);
     }
 }

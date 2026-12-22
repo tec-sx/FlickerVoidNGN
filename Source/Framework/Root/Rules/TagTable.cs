@@ -20,6 +20,7 @@ public sealed class TagTable
     private const int GrantsPerBlock = 8;
 
     private readonly TagRegistry _registry;
+    private readonly RuleChanges _ruleChanges;
     private readonly EntityMap _map = new EntityMap(256);
     private int _stride = WordsPerBlock;
     private ulong[] _bits;
@@ -38,9 +39,10 @@ public sealed class TagTable
     private TagChange[] _changes = new TagChange[64];
     private int _changeCount;
 
-    public TagTable(TagRegistry registry)
+    public TagTable(TagRegistry registry, RuleChanges ruleChanges)
     {
         _registry = registry;
+        _ruleChanges = ruleChanges;
         int capacity = _map.Capacity;
         _bits = CacheLineWords.Allocate(capacity * _stride, out _bitsStart);
         _grantTags = new Tag[capacity * _grantStride];
@@ -652,6 +654,7 @@ public sealed class TagTable
 
         _pending[count] = change;
         _pendingCount = count + 1;
+        _ruleChanges.Move();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -17,6 +17,6 @@ public sealed class TagTableTestsBuilder
 
     public TagTable Build()
     {
-        return new TagTable(Tags);
+        return new TagTable(Tags, new RuleChanges());
     }
 }

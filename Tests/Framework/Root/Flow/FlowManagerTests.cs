@@ -238,4 +238,24 @@ public class FlowManagerTests
         builder.Tags.Declare("Status.Drunk");
         return builder;
     }
+
+    [Fact]
+    public void ANodeWaitingOnFactsHearsAChangeMadeWhileTheFlowsStoodStill()
+    {
+        string graphText = """
+            { "nodes": [ { "type": "start", "id": "start" }, { "type": "watch", "id": "watch" } ],
+              "links": [ { "from": "start", "to": "watch" } ] }
+            """;
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Watch.slflow", graphText);
+        FlowManager flow = builder.Build();
+        flow.Start(flow.Load("Watch.slflow"), builder.Context());
+        builder.Step(flow, 0.1f);
+
+        builder.Facts.Set(builder.Tags.Get("Found.CellarKey"), FactValue.From(true));
+        builder.Facts.Update();
+        builder.Facts.Update();
+        builder.Step(flow, 0.1f);
+
+        builder.Calls.Count.Should().Be(2);
+    }
 }

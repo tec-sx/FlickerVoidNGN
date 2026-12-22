@@ -127,4 +127,20 @@ public sealed class DialogueKitTests
 
         reading.Should().Throw<Exception>().WithMessage("*Asked.Well*");
     }
+
+    [Fact]
+    public void AConversationMovesTheRulesNumberAsItStartsAndEnds()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        long start = builder.Game.RuleChanges.Number;
+
+        builder.Talk();
+        long talking = builder.Game.RuleChanges.Number;
+        builder.Conversations.End();
+
+        talking.Should().BeGreaterThan(start);
+        builder.Game.RuleChanges.Number.Should().BeGreaterThan(talking);
+    }
 }

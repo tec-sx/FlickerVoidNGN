@@ -13,6 +13,6 @@ public sealed class FactDatabaseTestsBuilder
 
     public FactDatabase Build()
     {
-        return new FactDatabase(Tags);
+        return new FactDatabase(Tags, new RuleChanges());
     }
 }

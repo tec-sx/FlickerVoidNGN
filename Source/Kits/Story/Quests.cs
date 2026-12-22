@@ -23,6 +23,7 @@ public sealed class Quests
     private readonly EventList<QuestEvent> _events;
     private readonly Tag _tracked;
     private bool _changed;
+    private Entity _player;
 
     public Quests(Game game, EventList<QuestEvent> events)
     {
@@ -40,7 +41,22 @@ public sealed class Quests
     }
 
     /// <summary>Whom the quests' conditions are checked for and their effects applied to, as the instigator.</summary>
-    public Entity Player { get; set; }
+    public Entity Player
+    {
+        get
+        {
+            return _player;
+        }
+
+        set
+        {
+            if (_player != value)
+            {
+                _player = value;
+                _game.RuleChanges.Move();
+            }
+        }
+    }
 
     public ReadOnlySpan<QuestDefinition> All
     {

@@ -43,6 +43,7 @@ public sealed class TriggerTable
     private int _insideUsed;
     private int _free = -1;
     private int _members;
+    private long _number = 1;
     private TriggerEvent[] _entered = new TriggerEvent[32];
     private int _enteredCount;
     private TriggerEvent[] _left = new TriggerEvent[32];
@@ -96,6 +97,44 @@ public sealed class TriggerTable
         {
             return new ReadOnlySpan<TriggerEvent>(_left, 0, _leftCount);
         }
+    }
+
+    /// <summary>
+    /// Moves whenever who is inside the areas may have changed, and is never 0: what acts on who is inside keeps the number it last
+    /// saw and looks again when it moved, as a frame's <see cref="Entered"/> and <see cref="Left"/> are gone in the next one.
+    /// </summary>
+    public long Changes
+    {
+        get
+        {
+            return _number;
+        }
+    }
+
+    /// <summary>False from when an area came until the next step has looked at every body: who is in it is not known before.</summary>
+    public bool IsKnown
+    {
+        get
+        {
+            return !_checkAll;
+        }
+    }
+
+    /// <summary>How many slots <see cref="TryGetMember"/> has to be asked for to hear of everyone inside an area.</summary>
+    public int MemberSlots
+    {
+        get
+        {
+            return _insideUsed;
+        }
+    }
+
+    /// <summary>Who is inside which area, and the area's kind; false for a slot nobody holds.</summary>
+    public bool TryGetMember(int slot, out TriggerEvent member)
+    {
+        ref readonly Inside inside = ref _inside[slot];
+        member = new TriggerEvent(inside.Trigger, inside.Other, inside.Kind);
+        return inside.Live;
     }
 
     /// <summary>
@@ -272,18 +311,10 @@ public sealed class TriggerTable
         }
     }
 
-    /// <summary>Whether a new area asks every body to be looked at once, not only those that moved.</summary>
-    internal bool NeedsEveryBody
-    {
-        get
-        {
-            return _checkAll;
-        }
-    }
-
     internal void CheckedEveryBody()
     {
         _checkAll = false;
+        _number++;
     }
 
     /// <summary>A body moved, or was looked at once: the areas its place is in now, against those it was in.</summary>
@@ -568,6 +599,7 @@ public sealed class TriggerTable
         _inside[entry] = inside;
         _firstInside[index] = entry;
         _members++;
+        _number++;
     }
 
     private void Unlink(int index, int previous, int entry)
@@ -591,6 +623,7 @@ public sealed class TriggerTable
         _inside[entry].Next = _free;
         _free = entry;
         _members--;
+        _number++;
     }
 
     private static void Add(ref TriggerEvent[] events, ref int count, in TriggerEvent happened)

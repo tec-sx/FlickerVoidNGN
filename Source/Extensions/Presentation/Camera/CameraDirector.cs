@@ -154,10 +154,10 @@ public sealed class CameraDirector
         return Begin(in transition);
     }
 
-    /// <summary>The camera is laid over the live one, which waits under it for a pop.</summary>
+    /// <summary>The camera is laid over the live one, which waits under it for a pop; the live one pushed again changes nothing, and 0 is returned.</summary>
     public int Push(Entity camera, in CameraTransition transition)
     {
-        if (camera.IsNone)
+        if (camera.IsNone || camera == Live)
         {
             return 0;
         }

@@ -19,12 +19,14 @@ public sealed class ToggleKind : ComponentKind
     public readonly ComponentTable<Toggle> Table = new ComponentTable<Toggle>(4);
 
     private readonly RuleTypes _rules;
+    private readonly RuleChanges _changes;
 
-    public ToggleKind(RuleTypes rules)
+    public ToggleKind(RuleTypes rules, RuleChanges changes)
         : base(Key, 73)
     {
         SetDefaults("{ \"on\": false, \"onEffects\": [], \"offEffects\": [] }");
         _rules = rules;
+        _changes = changes;
     }
 
     public override bool IsSaved
@@ -62,6 +64,7 @@ public sealed class ToggleKind : ComponentKind
         }
 
         row.On = on;
+        _changes.Move();
         EffectList effects = row.OffEffects;
         if (on)
         {

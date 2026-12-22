@@ -9,8 +9,8 @@ public sealed class RuleTypesTestsBuilder
     {
         Tags = new TagRegistry();
         Entities = new EntityManager(16);
-        Facts = new FactDatabase(Tags);
-        Carried = new TagTable(Tags);
+        Facts = new FactDatabase(Tags, new RuleChanges());
+        Carried = new TagTable(Tags, new RuleChanges());
         Instigator = Entities.Create();
         Target = Entities.Create();
     }

@@ -25,6 +25,7 @@ public sealed class FlowManager
     private readonly RuleTypes _rules;
     private readonly FactDatabase _facts;
     private readonly TagTable _entityTags;
+    private readonly RuleChanges _ruleChanges;
     private readonly EntityManager _entities;
     private readonly EntityNames _names;
     private readonly ResourceManager _resources;
@@ -34,12 +35,14 @@ public sealed class FlowManager
     private FlowRun[] _done = new FlowRun[8];
     private int _doneCount;
     private double _now;
+    private long _seen;
 
     public FlowManager(
         TagRegistry tags,
         RuleTypes rules,
         FactDatabase facts,
         TagTable entityTags,
+        RuleChanges ruleChanges,
         EntityManager entities,
         EntityNames names,
         ResourceManager resources,
@@ -48,6 +51,7 @@ public sealed class FlowManager
         _rules = rules;
         _facts = facts;
         _entityTags = entityTags;
+        _ruleChanges = ruleChanges;
         _entities = entities;
         _names = names;
         _resources = resources;
@@ -122,7 +126,9 @@ public sealed class FlowManager
         }
 
         _doneCount = 0;
-        bool changed = _facts.Changes.Length > 0 || _entityTags.Changes.Length > 0;
+        long number = _ruleChanges.Number;
+        bool changed = number != _seen;
+        _seen = number;
         int count = _running.Count;
         if (_runs.Length < count)
         {

@@ -229,4 +229,59 @@ public sealed class TriggerTableTests : IDisposable
         add.Should().Throw<ArgumentException>();
         triggers.Has(entity).Should().BeFalse();
     }
+
+    [Fact]
+    public void ItsNumberMovesOnlyAsWhoIsInTheAreasChanges()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity area = _builder.AddArea(new Vector3(0, 1, 0), new Vector3(1, 1, 1), _builder.Camera, _builder.Keeper);
+        Entity keeper = _builder.AddKeeper(new Vector3(4, 0, 0));
+        _builder.Run(0.1f, _entered, _left);
+        long outside = triggers.Changes;
+
+        _builder.Walk(keeper, new Vector3(3, 0, 0), 2, _entered, _left);
+        long stillOutside = triggers.Changes;
+        _builder.Walk(keeper, Vector3.Zero, 2, _entered, _left);
+        long inside = triggers.Changes;
+        List<TriggerEvent> held = ReadMembers(triggers);
+        _builder.World.Physics.RemoveBody(keeper);
+
+        stillOutside.Should().Be(outside);
+        inside.Should().BeGreaterThan(outside);
+        held.Should().Equal(new TriggerEvent(area, keeper, _builder.Camera));
+        triggers.Changes.Should().BeGreaterThan(inside);
+        ReadMembers(triggers).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WhoIsInANewAreaIsKnownOnlyAfterTheNextStep()
+    {
+        TriggerTable triggers = _builder.Build();
+        _builder.Run(0.1f, _entered, _left);
+        bool before = triggers.IsKnown;
+        _builder.AddArea(new Vector3(0, 1, 0), new Vector3(1, 1, 1), _builder.Camera, _builder.Keeper);
+        bool added = triggers.IsKnown;
+        long number = triggers.Changes;
+        _builder.Run(0.1f, _entered, _left);
+
+        before.Should().BeTrue();
+        added.Should().BeFalse();
+        triggers.IsKnown.Should().BeTrue();
+        triggers.Changes.Should().BeGreaterThan(number, "every body was looked at");
+    }
+
+    private static List<TriggerEvent> ReadMembers(TriggerTable triggers)
+    {
+        List<TriggerEvent> members = new List<TriggerEvent>();
+        for (int i = 0; i < triggers.MemberSlots; i++)
+        {
+            TriggerEvent member;
+            if (triggers.TryGetMember(i, out member))
+            {
+                members.Add(member);
+            }
+        }
+
+        return members;
+    }
 }

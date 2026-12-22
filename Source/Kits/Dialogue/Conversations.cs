@@ -145,6 +145,7 @@ public sealed class Conversations
         _active = true;
         _instigator = instigator;
         _owner = owner;
+        _game.RuleChanges.Move();
         Tell(DialogueEventType.Started);
         RuleContext context = _game.Flow.CreateContext(instigator, owner);
         _run = _game.Flow.Start(graph, in context);
@@ -189,6 +190,7 @@ public sealed class Conversations
         FlowRun? run = _run;
         _run = null;
         _active = false;
+        _game.RuleChanges.Move();
         if (run is not null && !run.IsFinished)
         {
             _game.Flow.Stop(run);

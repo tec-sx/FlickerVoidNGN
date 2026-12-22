@@ -1,4 +1,5 @@
 using Straylight.Framework;
+using Straylight.Framework.Entities;
 
 namespace Straylight.Kits.Story.Tests;
 
@@ -122,5 +123,56 @@ public sealed class StoryKitTests
         {
             _quests.Start(_inn);
         }
+    }
+
+    [Fact]
+    public void AFactSetWhileTheGameIsPausedStartsItsQuestAsTheGameGoesOn()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.Settle();
+
+        builder.Game.Pauses.Set(builder.Game.Tags.Get("Pause.Page"), true);
+        builder.Frame();
+        builder.SetFact("Heard.Well");
+        builder.Settle();
+        QuestStateType paused = builder.Quests.GetState(builder.Quest("Quest.Well"));
+        builder.Game.Pauses.Set(builder.Game.Tags.Get("Pause.Page"), false);
+        builder.Settle();
+
+        paused.Should().Be(QuestStateType.NotStarted);
+        builder.Quests.GetState(builder.Quest("Quest.Well")).Should().Be(QuestStateType.Active);
+    }
+
+    [Fact]
+    public void AnObjectiveOnSomethingThatIsNoFactIsDoneAsItComesTrue()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        Entity player = builder.Game.Entities.Create();
+        builder.Quests.Player = player;
+        builder.Quests.Start(builder.Quest("Quest.Oath"));
+        builder.Settle();
+
+        builder.Game.EntityTags.Grant(player, builder.Game.Tags.Get("Status.Sworn"));
+        builder.Settle();
+
+        builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);
+    }
+
+    [Fact]
+    public void AnotherPlayerIsAskedAboutAtOnce()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        Entity sworn = builder.Game.Entities.Create();
+        builder.Game.EntityTags.Grant(sworn, builder.Game.Tags.Get("Status.Sworn"));
+        builder.Quests.Start(builder.Quest("Quest.Oath"));
+        builder.Settle();
+
+        builder.Quests.Player = sworn;
+        builder.Settle();
+
+        builder.Quests.GetState(builder.Quest("Quest.Oath")).Should().Be(QuestStateType.Completed);
     }
 }

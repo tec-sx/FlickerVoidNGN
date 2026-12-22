@@ -964,14 +964,14 @@ public sealed class PhysicsManager : IDisposable
     // After the steps: the bodies that moved, or every body once a new area came, against the areas.
     private void CheckAreas()
     {
-        if (Triggers.NeedsEveryBody)
+        if (!Triggers.IsKnown)
         {
-            Triggers.CheckedEveryBody();
             for (int row = 0; row < _table.Count; row++)
             {
                 CheckArea(row);
             }
 
+            Triggers.CheckedEveryBody();
             return;
         }
 

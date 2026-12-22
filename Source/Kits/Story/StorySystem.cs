@@ -9,7 +9,7 @@ public sealed class StorySystem : GameSystem
 
     private readonly Quests _quests;
     private readonly Game _game;
-    private bool _started;
+    private long _seen;
 
     public StorySystem(Quests quests, Game game)
         : base("story kit")
@@ -20,12 +20,13 @@ public sealed class StorySystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
-        if (_started && _game.Facts.Changes.Length == 0)
+        long number = _game.RuleChanges.Number;
+        if (number == _seen)
         {
             return;
         }
 
-        _started = true;
+        _seen = number;
         _quests.Evaluate();
     }
 }

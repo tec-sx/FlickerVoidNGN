@@ -137,4 +137,19 @@ public sealed class MapKitTests : IDisposable
         before.Should().BeFalse();
         _builder.Maps.IsVisible(_builder.Find(Inn)).Should().BeTrue();
     }
+
+    [Fact]
+    public void AFoundMarkerMovesTheRulesNumber()
+    {
+        _builder.Build();
+        _builder.Run();
+        long start = _builder.Game.RuleChanges.Number;
+
+        _builder.Run();
+        long calm = _builder.Game.RuleChanges.Number;
+        _builder.Maps.Discover(_builder.Find(Well));
+
+        calm.Should().Be(start);
+        _builder.Game.RuleChanges.Number.Should().BeGreaterThan(calm);
+    }
 }

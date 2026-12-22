@@ -51,6 +51,7 @@ public sealed class Game : IDisposable
     public readonly VolumeShapes Volumes;
     public readonly EntityNames Names;
     public readonly TagRegistry Tags;
+    public readonly RuleChanges RuleChanges;
     public readonly TagTable EntityTags;
     public readonly FactDatabase Facts;
     public readonly RuleTypes Rules;
@@ -126,8 +127,9 @@ public sealed class Game : IDisposable
                 Tags.Load(options.TagsFile);
             }
 
-            EntityTags = new TagTable(Tags);
-            Facts = new FactDatabase(Tags);
+            RuleChanges = new RuleChanges();
+            EntityTags = new TagTable(Tags, RuleChanges);
+            Facts = new FactDatabase(Tags, RuleChanges);
             Rules = new RuleTypes(Tags);
             Definitions = new DefinitionLibrary(resources);
             Rules.Definitions = Definitions;
@@ -141,8 +143,8 @@ public sealed class Game : IDisposable
             Components.Register(new VolumeShapeKind(Volumes));
             Rails = new RailTable(Transforms);
             Components.Register(new RailKind(Rails));
-            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
-            Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
+            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, RuleChanges, resources, Engine.Log.Category("Scenes"));
+            Flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Volumes, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
@@ -487,6 +489,11 @@ public sealed class Game : IDisposable
 
         RemoveDestroyed();
         Saves.Update();
+        if (Saves.Events.Length > 0)
+        {
+            RuleChanges.Move();
+        }
+
         RemoveDestroyed();
         Scenes.Update();
         RemoveDestroyed();
@@ -527,6 +534,7 @@ public sealed class Game : IDisposable
         }
 
         Names.RemoveDestroyed(destroyed);
+        RuleChanges.Move();
     }
 
     /// <summary>Holds the game paused for each reason an open menu holds, and lets a reason go once no open menu holds it.</summary>

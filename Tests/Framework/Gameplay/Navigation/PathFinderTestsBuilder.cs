@@ -18,7 +18,7 @@ public sealed class PathFinderTestsBuilder : IDisposable
     public PathFinderTestsBuilder()
     {
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
         Names = new EntityNames();

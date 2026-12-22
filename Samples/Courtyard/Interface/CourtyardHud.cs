@@ -42,7 +42,7 @@ public sealed class CourtyardHud : GameSystem
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
     private bool _compassShown;
     private bool _talking;
-    private bool _questsRead;
+    private long _questsSeen;
 
     public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps, Conversations? conversations,
         Kits.Story.Quests? quests)
@@ -226,12 +226,13 @@ public sealed class CourtyardHud : GameSystem
             _quests.Player = _interactions.FindPlayer();
         }
 
-        if (_questsRead && _game.Facts.Changes.Length == 0)
+        long number = _game.RuleChanges.Number;
+        if (number == _questsSeen)
         {
             return;
         }
 
-        _questsRead = true;
+        _questsSeen = number;
         QuestDefinition? quest = _quests.Tracked;
         if (quest is null)
         {

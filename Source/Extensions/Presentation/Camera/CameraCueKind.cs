@@ -1,6 +1,8 @@
 using System;
 using System.Text.Json;
+using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -11,9 +13,10 @@ namespace Straylight.Extensions.Presentation.Camera;
 /// <summary>
 /// An area that switches cameras, on an entity with a <c>trigger</c>: <c>"cameraCue": { "camera": "&lt;id&gt;", "switch": "push",
 /// "transition": { "type": "blend", "seconds": 1 }, "on": "both", "exitCamera": "&lt;id&gt;", "exitTransition": { ... }, "once":
-/// false, "when": [ conditions ] }</c>. It switches as someone enters (<c>enter</c>), as the last one leaves (<c>exit</c>), or
-/// both: going back on the way out, by a pop when it pushed, else to its exit camera or the camera live when it fired. The
-/// conditions are asked about who entered and the area. Saves keep which cues that fire once have fired.
+/// false, "when": [ conditions ] }</c>. It switches as its area goes from empty to visited (<c>enter</c>), as it empties
+/// (<c>exit</c>), or both: going back on the way out, by a pop when it pushed, else to its exit camera or the camera live when it
+/// fired. The conditions are asked about the visitor and the area. Only a cue on both may push. Saves keep which cues have fired,
+/// which are visited and what they go back to.
 /// </summary>
 internal sealed class CameraCueKind : ComponentKind
 {
@@ -102,6 +105,12 @@ internal sealed class CameraCueKind : ComponentKind
                 default:
                     context.Problem(i, "its cameraCue's on \"" + on + "\" is none of enter, exit and both.");
                     break;
+            }
+
+            if (row.Switch == CameraSwitchType.Push && row.On != CameraCueOnType.Both)
+            {
+                context.Problem(i, "its cameraCue pushes and never pops, as its on is \"" + on + "\" and not \"both\", so it switches.");
+                row.Switch = CameraSwitchType.Switch;
             }
 
             row.Once = fields.Switch("once"u8, false);
@@ -209,9 +218,13 @@ internal sealed class CameraCueKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             int at = _map.GetRow(entities[i]);
-            if (at >= 0 && _rows[at].Fired)
+            if (at >= 0 && (_rows[at].Fired || _rows[at].Visited))
             {
                 writer.Write(names.GetId(entities[i]));
+                writer.Write(_rows[at].Fired);
+                writer.Write(_rows[at].Visited);
+                writer.Write(_rows[at].Undoes);
+                writer.Write(_rows[at].Back);
             }
         }
     }
@@ -221,38 +234,92 @@ internal sealed class CameraCueKind : ComponentKind
         while (!reader.IsAtEnd)
         {
             EntityId id = reader.ReadId();
+            bool fired = reader.ReadBool();
+            bool visited = reader.ReadBool();
+            bool undoes = reader.ReadBool();
+            EntityId back = reader.ReadId();
             Entity entity = names.Find(id);
             int at = _map.GetRow(entity);
             if (at >= 0)
             {
-                _rows[at].Fired = true;
+                _rows[at].Fired = fired;
+                _rows[at].Visited = visited;
+                _rows[at].Undoes = undoes;
+                _rows[at].Back = back;
             }
         }
     }
 
-    /// <summary>Someone entered the area of the row.</summary>
-    public void Enter(int at, in RuleContext context, EntityNames names)
+    /// <summary>
+    /// Looks who is inside the areas: a cue fires as its area goes from empty to visited and is undone as it empties. The emptied
+    /// ones come first, so whoever went from one area straight into the next ends on the next's camera.
+    /// </summary>
+    public void Look(TriggerTable triggers, Game game)
     {
-        ref Row row = ref _rows[at];
-        if (_director is null || row.On == CameraCueOnType.Exit || !May(ref row, in context))
+        int count = _map.Count;
+        for (int at = 0; at < count; at++)
         {
-            return;
+            _rows[at].Inside = Entity.None;
         }
 
-        row.Back = names.GetId(_director.Live);
-        Fire(ref row, names);
-        row.Entered = true;
+        int slots = triggers.MemberSlots;
+        for (int slot = 0; slot < slots; slot++)
+        {
+            TriggerEvent member;
+            if (!triggers.TryGetMember(slot, out member))
+            {
+                continue;
+            }
+
+            int at = _map.GetRow(member.Trigger);
+            if (at >= 0)
+            {
+                _rows[at].Inside = member.Other;
+            }
+        }
+
+        for (int at = 0; at < count; at++)
+        {
+            ref Row row = ref _rows[at];
+            if (row.Visited && row.Inside.IsNone)
+            {
+                row.Visited = false;
+                RuleContext context = game.Flow.CreateContext(row.Visitor, _map.GetEntity(at));
+                Leave(ref row, in context, game.Names);
+            }
+        }
+
+        for (int at = 0; at < count; at++)
+        {
+            ref Row row = ref _rows[at];
+            if (row.Inside.IsNone)
+            {
+                continue;
+            }
+
+            row.Visitor = row.Inside;
+            if (!row.Visited)
+            {
+                row.Visited = true;
+                RuleContext context = game.Flow.CreateContext(row.Visitor, _map.GetEntity(at));
+                Enter(ref row, in context, game.Names);
+            }
+        }
     }
 
-    /// <summary>The last one inside left the area of the row.</summary>
-    public void Leave(int at, in RuleContext context, EntityNames names)
+    private void Enter(ref Row row, in RuleContext context, EntityNames names)
     {
-        ref Row row = ref _rows[at];
-        if (_director is null || row.On == CameraCueOnType.Enter)
+        if (row.On == CameraCueOnType.Exit || !May(ref row, in context))
         {
             return;
         }
 
+        row.Back = names.GetId(_director!.Live);
+        row.Undoes = Fire(ref row, names) && row.On == CameraCueOnType.Both;
+    }
+
+    private void Leave(ref Row row, in RuleContext context, EntityNames names)
+    {
         if (row.On == CameraCueOnType.Exit)
         {
             if (May(ref row, in context))
@@ -263,15 +330,15 @@ internal sealed class CameraCueKind : ComponentKind
             return;
         }
 
-        if (!row.Entered)
+        if (!row.Undoes)
         {
             return;
         }
 
-        row.Entered = false;
+        row.Undoes = false;
         if (row.Switch == CameraSwitchType.Push)
         {
-            _director.Pop(in row.ExitTransition);
+            _director!.Pop(in row.ExitTransition);
             return;
         }
 
@@ -281,23 +348,15 @@ internal sealed class CameraCueKind : ComponentKind
             back = row.Back;
         }
 
-        Entity camera = names.Find(back);
-        if (!camera.IsNone)
-        {
-            _director.Switch(camera, in row.ExitTransition);
-        }
+        _director!.Switch(names.Find(back), in row.ExitTransition);
     }
 
-    private void Fire(ref Row row, EntityNames names)
+    /// <summary>False when it changed no camera.</summary>
+    private bool Fire(ref Row row, EntityNames names)
     {
         row.Fired = true;
         Entity camera = names.Find(row.Camera);
-        if (camera.IsNone && row.Switch != CameraSwitchType.Pop)
-        {
-            return;
-        }
-
-        _director!.Request(row.Switch, camera, in row.Transition);
+        return _director!.Request(row.Switch, camera, in row.Transition) != 0;
     }
 
     private static bool May(ref Row row, in RuleContext context)
@@ -331,6 +390,9 @@ internal sealed class CameraCueKind : ComponentKind
         public string? WhenText;
         public bool Once;
         public bool Fired;
-        public bool Entered;
+        public bool Visited;
+        public bool Undoes;
+        public Entity Inside;
+        public Entity Visitor;
     }
 }

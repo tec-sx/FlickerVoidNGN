@@ -523,9 +523,9 @@ public sealed class MusicPlayer
         Count(_areaAsks, tag, 1);
     }
 
-    internal void ReleaseArea(Tag tag)
+    internal void ForgetAreas()
     {
-        Count(_areaAsks, tag, -1);
+        _areaAsks.Clear();
     }
 
     internal void EnterScene()

@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
@@ -15,9 +16,12 @@ public sealed class LockKind : ComponentKind
 
     public readonly ComponentTable<Lock> Table = new ComponentTable<Lock>(4);
 
-    public LockKind()
+    private readonly RuleChanges _changes;
+
+    public LockKind(RuleChanges changes)
         : base(Key, 72)
     {
+        _changes = changes;
         SetDefaults("{ \"locked\": true, \"needs\": { \"key\": \"\", \"text\": \"\" } }");
     }
 
@@ -50,6 +54,7 @@ public sealed class LockKind : ComponentKind
         }
 
         Table.Rows[at].Locked = locked;
+        _changes.Move();
         return true;
     }
 

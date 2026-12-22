@@ -16,7 +16,7 @@ public sealed class SceneManagerTestsBuilder : IDisposable
         Transforms = new TransformManager();
         Kinds = new ComponentKinds();
         Tags = new TagRegistry();
-        EntityTags = new TagTable(Tags);
+        EntityTags = new TagTable(Tags, new RuleChanges());
         Swings = new ComponentTable<Swing>();
         Calls = new List<string>();
         Targets = new TargetKind(Calls);
@@ -55,7 +55,7 @@ public sealed class SceneManagerTestsBuilder : IDisposable
         Kinds.Register(new TagKind(EntityTags, Tags));
         Kinds.Register(new RecordingKind<Swing>("doorSwing", SceneManagerTestsJson.Default.Swing, Swings, 20, Calls));
         Kinds.Register(Targets);
-        return new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, Resources.Resources, Resources.Log.Category("Scenes"));
+        return new SceneManager(Entities, Names, Transforms, Kinds, Tags, EntityTags, new RuleChanges(), Resources.Resources, Resources.Log.Category("Scenes"));
     }
 
     /// <summary>What a frame's end does: the scenes' turn, then destroyed rows removed and their indices freed.</summary>

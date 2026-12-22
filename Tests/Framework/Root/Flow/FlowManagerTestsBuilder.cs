@@ -13,8 +13,9 @@ public sealed class FlowManagerTestsBuilder : IDisposable
         Resources = new TestResources();
         Tags = new TagRegistry();
         Rules = new RuleTypes(Tags);
-        Facts = new FactDatabase(Tags);
-        EntityTags = new TagTable(Tags);
+        RuleChanges = new RuleChanges();
+        Facts = new FactDatabase(Tags, RuleChanges);
+        EntityTags = new TagTable(Tags, RuleChanges);
         Entities = new EntityManager();
         Names = new EntityNames();
         Calls = new List<string>();
@@ -25,6 +26,8 @@ public sealed class FlowManagerTestsBuilder : IDisposable
     public TagRegistry Tags { get; }
 
     public RuleTypes Rules { get; }
+
+    public RuleChanges RuleChanges { get; }
 
     public FactDatabase Facts { get; }
 
@@ -45,7 +48,7 @@ public sealed class FlowManagerTestsBuilder : IDisposable
 
     public FlowManager Build()
     {
-        FlowManager flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, Resources.Resources, Resources.Log.Category("Flow"));
+        FlowManager flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, Resources.Resources, Resources.Log.Category("Flow"));
         flow.Nodes.Register("watch", ReadWatch);
         flow.Nodes.Register("choice", ReadChoice, new string[] { "first", "second" });
         return flow;

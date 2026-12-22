@@ -14,7 +14,7 @@ public class RootSectionsTests
         Tag gold = tags.Declare("Money.Gold");
         Tag mood = tags.Declare("Mood.Innkeeper");
         Tag friendly = tags.Declare("Mood.Friendly");
-        FactDatabase facts = new FactDatabase(tags);
+        FactDatabase facts = new FactDatabase(tags, new RuleChanges());
         facts.Declare(gold, FactValue.From(10));
         facts.Set(found, FactValue.From(true));
         facts.Set(gold, FactValue.From(25));
@@ -42,7 +42,7 @@ public class RootSectionsTests
         TagRegistry tags = new TagRegistry();
         Tag gold = tags.Declare("Money.Gold");
         Tag mood = tags.Declare("Mood.Innkeeper");
-        FactDatabase facts = new FactDatabase(tags);
+        FactDatabase facts = new FactDatabase(tags, new RuleChanges());
         facts.Declare(gold, FactValue.From(10));
         facts.Set(gold, FactValue.From(25));
         facts.Set(mood, new EntityId(1), FactValue.From(2));

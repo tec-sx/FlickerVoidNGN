@@ -143,6 +143,7 @@ public sealed class Maps
         }
 
         row.Discovered = true;
+        _game.RuleChanges.Move();
         if (!row.DiscoveredFact.IsNone)
         {
             _game.Facts.Set(row.DiscoveredFact, FactValue.From(true));

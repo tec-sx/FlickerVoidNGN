@@ -27,6 +27,7 @@ public sealed class SceneManager
     private readonly TransformManager _transforms;
     private readonly ComponentKinds _kinds;
     private readonly TagTable _entityTags;
+    private readonly RuleChanges _ruleChanges;
     private readonly ResourceManager _resources;
     private readonly LogCategory _log;
     private readonly SceneBuild _build;
@@ -53,6 +54,7 @@ public sealed class SceneManager
         ComponentKinds kinds,
         TagRegistry tags,
         TagTable entityTags,
+        RuleChanges ruleChanges,
         ResourceManager resources,
         LogCategory log)
     {
@@ -61,6 +63,7 @@ public sealed class SceneManager
         _transforms = transforms;
         _kinds = kinds;
         _entityTags = entityTags;
+        _ruleChanges = ruleChanges;
         _resources = resources;
         _log = log;
         _build = new SceneBuild(this);
@@ -390,6 +393,7 @@ public sealed class SceneManager
             _context.End();
         }
 
+        _ruleChanges.Move();
         scene.ForgetKept(id, kindName);
         if (!kind.Has(entity))
         {
@@ -865,6 +869,7 @@ public sealed class SceneManager
         }
 
         KeepRows(scene);
+        _ruleChanges.Move();
         for (int i = 0; i < _build.Problems.Count; i++)
         {
             _log.Write(LogLevel.Warning, _build.Path + ": " + _build.Problems[i]);

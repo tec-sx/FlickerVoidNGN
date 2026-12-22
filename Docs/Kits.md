@@ -17,6 +17,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 
 - **One level above the extensions.** A kit references the Framework's projects, the extensions it builds on and other kits; nothing below references a kit.
 - **The Framework's discipline, a little looser.** The same build rules and tables, with one exception: kits read their data with source-generated JSON, whose code calls `GetType`, so their banned symbols (`Source/Kits/BannedSymbols.txt`) are the Engine's but that one.
+- **A change a condition reads moves the number.** A kit whose conditions read its own state calls `game.RuleChanges.Move()` where that state changes, so quests, flows and HUDs look again.
 - **Data first.** What a designer changes is data: definitions (`.sldata`, read from `GameOptions.DataFolder`), scene rows, and the Framework's conditions and effects inside them.
 
 ## Layout
@@ -70,7 +71,7 @@ Ported from the old engine's quests.
 
 - **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
 - **State in facts**: a quest's id holds its `QuestStateType`, an objective's id is true once done, `Story.Tracked` names the tracked quest; saves keep them with the facts.
-- **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them at the start and as facts change, again while their effects change facts (8 passes at most); `StoryEventsSystem` clears the quest events first in the frame, so a reader later in the frame sees every change of it.
+- **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them whenever `game.RuleChanges` moved since it last did (a fact, a tag, what is carried, locked, toggled, found or talked about, also while the game was paused), again while their effects change facts (8 passes at most); `StoryEventsSystem` clears the quest events first in the frame, so a reader later in the frame sees every change of it.
 - **Rules**: the condition `questIs` (`quest`, `state`); the effects `startQuest`, `completeQuest`, `failQuest`, `trackQuest` (`quest`) and `completeObjective` (`objective`).
 - Not ported: a quest's own flow graph, knowledge entries (facts cover them).
 
