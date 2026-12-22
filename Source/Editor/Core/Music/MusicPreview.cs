@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime;
+using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Presentation.Music.Playing;
 
 using Straylight.Editor.Music.Files;
 using Straylight.Engine.Managers.Sound;
@@ -450,7 +452,7 @@ public sealed class MusicPreview : ISoundPreview, IDisposable
                 continue;
             }
 
-            Straylight.Extensions.Presentation.Music.MusicArrangement? current = _music.Player.GetCurrent(played.Bus);
+            Straylight.Extensions.Presentation.Music.Arrangement.MusicArrangement? current = _music.Player.GetCurrent(played.Bus);
             string arrangement = string.Empty;
             if (current is not null)
             {

@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Presentation.Music.Arrangement;
+using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Audio;

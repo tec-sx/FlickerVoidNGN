@@ -16,6 +16,7 @@ using Straylight.Extensions.Interface.Debug;
 using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
+using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;

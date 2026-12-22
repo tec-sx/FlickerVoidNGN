@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Presentation.Music.Arrangement;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
 
