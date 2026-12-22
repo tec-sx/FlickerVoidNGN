@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;

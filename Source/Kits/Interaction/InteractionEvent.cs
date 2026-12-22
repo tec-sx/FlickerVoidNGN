@@ -1,5 +1,6 @@
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactors;
 
 namespace Straylight.Kits.Interaction;
 

@@ -1,8 +1,8 @@
 using System.Globalization;
+using Straylight.Extensions.Gameplay.Character.Feet;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Editor.Assets.Clips;
 using Straylight.Editor.Core.Timelines;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;

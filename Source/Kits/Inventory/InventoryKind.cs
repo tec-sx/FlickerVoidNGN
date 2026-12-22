@@ -6,6 +6,7 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 

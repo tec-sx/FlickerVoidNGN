@@ -1,6 +1,6 @@
-using Straylight.Editor.Core.Setups.Files;
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Editor.Core.Setups.Files;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -10,7 +10,6 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Logic;
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
 

@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Numerics;
+using Straylight.Extensions.Gameplay.Character.Feet;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Framework.Gameplay.Animation.Actors;

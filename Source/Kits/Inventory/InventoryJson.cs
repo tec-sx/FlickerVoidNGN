@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 

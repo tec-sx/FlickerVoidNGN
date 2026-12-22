@@ -5,6 +5,10 @@ using Straylight.Framework.Events;
 using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Interactors;
+using Straylight.Kits.Interaction.Locks;
+using Straylight.Kits.Interaction.Toggles;
 
 namespace Straylight.Kits.Interaction;
 

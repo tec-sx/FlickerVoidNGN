@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Straylight.Extensions.Gameplay.Character.Stances;
 
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Setups.Live;

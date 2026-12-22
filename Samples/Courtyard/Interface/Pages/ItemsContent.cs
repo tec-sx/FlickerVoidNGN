@@ -8,6 +8,7 @@ using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 

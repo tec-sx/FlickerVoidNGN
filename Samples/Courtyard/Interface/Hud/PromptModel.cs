@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
-using Straylight.Kits.Interaction;
+using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;

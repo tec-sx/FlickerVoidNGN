@@ -1,4 +1,5 @@
 using Straylight.Framework.Entities;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Kits.Inventory;
 

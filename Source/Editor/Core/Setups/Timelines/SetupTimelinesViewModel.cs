@@ -10,7 +10,6 @@ using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Timelines;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Editor.Core.Setups.Files;
 

@@ -9,6 +9,7 @@ using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Map;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 

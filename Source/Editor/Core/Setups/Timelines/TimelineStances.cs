@@ -1,4 +1,4 @@
-using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Setups.Timelines;

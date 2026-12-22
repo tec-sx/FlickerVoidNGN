@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Straylight.Framework.Texts;
-using Straylight.Kits.Map;
 using Straylight.Kits.Interface;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 

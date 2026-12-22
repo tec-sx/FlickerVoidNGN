@@ -1,4 +1,6 @@
 using System;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Stances;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;

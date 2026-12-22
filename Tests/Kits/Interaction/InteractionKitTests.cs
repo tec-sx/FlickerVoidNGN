@@ -2,6 +2,9 @@ using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Locks;
+using Straylight.Kits.Interaction.Toggles;
 
 namespace Straylight.Kits.Interaction.Tests;
 

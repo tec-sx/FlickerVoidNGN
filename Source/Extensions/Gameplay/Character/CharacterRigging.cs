@@ -1,3 +1,6 @@
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
+
 namespace Straylight.Extensions.Gameplay.Character;
 
 /// <summary>

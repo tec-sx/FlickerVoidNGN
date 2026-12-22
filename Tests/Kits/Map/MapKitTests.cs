@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
+using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Kits.Map.Tests;
 

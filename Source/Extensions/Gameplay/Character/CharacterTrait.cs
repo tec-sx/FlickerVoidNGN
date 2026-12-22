@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;

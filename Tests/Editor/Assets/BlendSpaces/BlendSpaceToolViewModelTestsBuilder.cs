@@ -1,8 +1,8 @@
+using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Tests.Clips;
+using Straylight.Extensions.Gameplay.Character.Tests.Feet;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Extensions.Gameplay.Character.Tests;
-using Straylight.Editor.Assets;
 
 namespace Straylight.Editor.Assets.Tests.BlendSpaces;
 

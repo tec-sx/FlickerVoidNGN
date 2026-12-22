@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Interactors;
 
 namespace Straylight.Kits.Interaction;
 

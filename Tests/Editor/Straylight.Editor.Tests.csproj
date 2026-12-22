@@ -8,7 +8,7 @@
   </ItemGroup>
   <!-- The animation tests' clip builders, for the clip, dock and overlay tests. -->
   <ItemGroup>
-    <Compile Include="../Extensions/Gameplay/Character/ClipFootstepsTestsBuilder.cs" Link="Animation/ClipFootstepsTestsBuilder.cs" />
+    <Compile Include="../Extensions/Gameplay/Character/Feet/ClipFootstepsTestsBuilder.cs" Link="Animation/ClipFootstepsTestsBuilder.cs" />
     <Compile Include="../Framework/Gameplay/Animation/Approximately.cs" Link="Animation/Approximately.cs" />
     <Compile Include="../Framework/Gameplay/Animation/AnimationTestFiles.cs" Link="Animation/AnimationTestFiles.cs" />
     <Compile Include="../Framework/Gameplay/Animation/Skeletons/SkeletonTestsBuilder.cs" Link="Animation/SkeletonTestsBuilder.cs" />

@@ -1,11 +1,10 @@
+using Straylight.Editor.Core.Setups.Files;
 using Straylight.Editor.Core.Setups.Timelines;
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Rules;
-using Straylight.Editor.Core.Setups.Files;
 
 namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 

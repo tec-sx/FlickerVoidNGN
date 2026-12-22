@@ -8,6 +8,10 @@ using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Gameplay.Physics.Layers;
 using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction.Interactables;
+using Straylight.Kits.Interaction.Interactors;
+using Straylight.Kits.Interaction.Locks;
+using Straylight.Kits.Interaction.Toggles;
 
 namespace Straylight.Kits.Interaction;
 

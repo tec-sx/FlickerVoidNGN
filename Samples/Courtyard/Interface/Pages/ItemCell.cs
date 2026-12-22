@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Straylight.Framework.Interface.UI;
-using Straylight.Kits.Inventory;
 using Straylight.Kits.Interface;
+using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Straylight.Extensions.Gameplay.Character.Styles;
 
 using Straylight.Editor.Assets.Characters.Prototypes;
 using Straylight.Extensions.Gameplay.Character;

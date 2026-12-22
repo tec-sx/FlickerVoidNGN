@@ -12,6 +12,7 @@ using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Extensions.Interface.Debug;
 using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;

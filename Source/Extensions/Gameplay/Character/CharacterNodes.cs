@@ -1,3 +1,6 @@
+using Straylight.Extensions.Gameplay.Character.Feet;
+using Straylight.Extensions.Gameplay.Character.Styles;
+using Straylight.Extensions.Gameplay.Character.Warps;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 
 namespace Straylight.Extensions.Gameplay.Character;

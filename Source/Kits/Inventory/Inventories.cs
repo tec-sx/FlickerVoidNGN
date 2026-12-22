@@ -3,6 +3,8 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Inventory.Items;
+using Straylight.Kits.Inventory.Pickups;
 
 namespace Straylight.Kits.Inventory;
 

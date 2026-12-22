@@ -1,5 +1,5 @@
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Editor.Assets.Characters;
+using Straylight.Extensions.Gameplay.Character.Feet;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 

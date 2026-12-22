@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
+using Straylight.Extensions.Gameplay.Character.Feet;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using Straylight.Extensions.Gameplay.Character;
 using Straylight.Editor.Core.Timelines;
 using Straylight.Editor.Core.Undo;
 using FlickerVoid.Tools.Builder.Formats;

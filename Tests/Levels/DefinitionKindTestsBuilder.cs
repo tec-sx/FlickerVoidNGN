@@ -9,6 +9,7 @@ using Straylight.Framework.Tests.Sweeps;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Inventory.Items;
 using Straylight.Kits.Map;
 using Straylight.Kits.Story;
 

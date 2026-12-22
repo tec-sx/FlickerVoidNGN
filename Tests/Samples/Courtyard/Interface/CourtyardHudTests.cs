@@ -4,6 +4,7 @@ using Straylight.Framework.Entities;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Inventory.Items;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
 
