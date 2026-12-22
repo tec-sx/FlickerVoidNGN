@@ -1,22 +1,18 @@
 using System;
 using System.Globalization;
-using System.Numerics;
 using System.Text;
-using Hexa.NET.ImGui;
 
-namespace Straylight.Extensions.Interface.Debug;
+namespace Straylight.Framework.Texts;
 
 /// <summary>
-/// A line of a debug window put together piece by piece in one kept buffer and drawn as it is, so a page that shows numbers makes
-/// nothing each frame: <c>Add("Posed ").Add(count).Draw()</c>. On the main thread, one line at a time; what does not fit is cut off.
+/// Lines of numbers for a developer, put together piece by piece in one kept buffer, so a debug page makes nothing each frame:
+/// <c>Add("Posed ").Add(count).End()</c>. What does not fit is cut off.
 /// </summary>
-public sealed unsafe class DebugText
+public sealed class DebugText
 {
-    private readonly byte[] _bytes = new byte[1024];
+    private readonly byte[] _bytes = new byte[8192];
     private int _length;
-
-    /// <summary>The one line the page's windows share.</summary>
-    public static readonly DebugText Line = new DebugText();
+    private int _line;
 
     /// <summary>The text put together so far.</summary>
     public ReadOnlySpan<byte> Bytes
@@ -81,29 +77,24 @@ public sealed unsafe class DebugText
         return Add(" µs");
     }
 
-    /// <summary>The size it takes when drawn.</summary>
-    public Vector2 Measure()
+    /// <summary>Ends the line; ending one with nothing on it leaves an empty line.</summary>
+    public void End()
     {
-        fixed (byte* text = _bytes)
-        {
-            return ImGui.CalcTextSize(text, text + _length);
-        }
+        Add("\n");
+        _line = _length;
     }
 
-    /// <summary>Draws the line and begins the next.</summary>
-    public void Draw()
+    /// <summary>Takes back what was put together after the first bytes, all of it by default.</summary>
+    public void CutTo(int length = 0)
     {
-        fixed (byte* text = _bytes)
-        {
-            ImGui.TextUnformatted(text, text + _length);
-        }
-
-        _length = 0;
+        _length = length;
+        _line = length;
     }
 
     private void PadTo(int column)
     {
-        while (_length < column)
+        int end = Math.Min(_line + column, _bytes.Length);
+        while (_length < end)
         {
             _bytes[_length] = (byte)' ';
             _length++;

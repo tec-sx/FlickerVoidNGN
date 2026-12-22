@@ -1,12 +1,12 @@
-using Hexa.NET.ImGui;
 using Straylight.Engine;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Services.Memory;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Interface.Debug;
 
 /// <summary>What memory holds: the collector's and its collections, the native memory by who holds it, and the GPU's with what the driver allows.</summary>
-public sealed class MemoryWindow : DebugWindow
+public sealed class MemoryWindow : TextWindow
 {
     private const double Megabyte = 1 << 20;
 
@@ -20,19 +20,18 @@ public sealed class MemoryWindow : DebugWindow
         _engine = engine;
     }
 
-    public override void Draw()
+    protected override void Write(DebugText line)
     {
         MemoryStatistics memory = new MemoryStatistics();
         _engine.Memory.GetStatistics(ref memory);
-        DebugText line = DebugText.Line;
-        line.Add("Collected ").Add(memory.ManagedBytes / Megabyte, "0.0").Add(" MB, ").Add(memory.FrameAllocatedBytes).Add(" bytes last frame").Draw();
+        line.Add("Collected ").Add(memory.ManagedBytes / Megabyte, "0.0").Add(" MB, ").Add(memory.FrameAllocatedBytes).Add(" bytes last frame").End();
         line.Add("Collections ").Add(memory.Gen0Collections).Add(", ").Add(memory.Gen1Collections).Add(", ").Add(memory.Gen2Collections)
-            .Add(", while held ").Add(memory.CollectionsWhileHeld).Add(", paused ").Add(memory.PauseTotal.TotalMilliseconds, "0.0").Add(" ms").Draw();
-        line.Add("Native ").Add(memory.NativeBytes / Megabyte, "0.0").Add(" MB").Draw();
+            .Add(", while held ").Add(memory.CollectionsWhileHeld).Add(", paused ").Add(memory.PauseTotal.TotalMilliseconds, "0.0").Add(" ms").End();
+        line.Add("Native ").Add(memory.NativeBytes / Megabyte, "0.0").Add(" MB").End();
         for (int i = 0; i < Holders.Length; i++)
         {
             long bytes = memory.GetNativeBytes((MemoryTagType)i);
-            line.Add(Holders[i]).Add(" ").Add(bytes / Megabyte, "0.0").Add(" MB").Draw();
+            line.Add(Holders[i]).Add(" ").Add(bytes / Megabyte, "0.0").Add(" MB").End();
         }
 
         if (_engine.Graphics is null)
@@ -40,14 +39,14 @@ public sealed class MemoryWindow : DebugWindow
             return;
         }
 
-        ImGui.Separator();
+        line.End();
         GpuMemoryStatistics gpu = new GpuMemoryStatistics();
         _engine.Graphics.Device.GetMemory(ref gpu);
-        line.Add("GPU ").Add(gpu.UsedBytes / Megabyte, "0.0").Add(" MB in ").Add(gpu.Objects).Add(" buffers and textures").Draw();
-        line.Add("Blocks ").Add(gpu.Blocks).Add(", ").Add(gpu.BlockBytes / Megabyte, "0.0").Add(" MB").Draw();
+        line.Add("GPU ").Add(gpu.UsedBytes / Megabyte, "0.0").Add(" MB in ").Add(gpu.Objects).Add(" buffers and textures").End();
+        line.Add("Blocks ").Add(gpu.Blocks).Add(", ").Add(gpu.BlockBytes / Megabyte, "0.0").Add(" MB").End();
         if (gpu.BudgetBytes > 0)
         {
-            line.Add("Program ").Add(gpu.ProgramBytes / Megabyte, "0").Add(" of ").Add(gpu.BudgetBytes / Megabyte, "0").Add(" MB allowed").Draw();
+            line.Add("Program ").Add(gpu.ProgramBytes / Megabyte, "0").Add(" of ").Add(gpu.BudgetBytes / Megabyte, "0").Add(" MB allowed").End();
         }
     }
 }

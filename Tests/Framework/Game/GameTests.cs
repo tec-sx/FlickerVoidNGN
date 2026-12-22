@@ -1,3 +1,4 @@
+using System.Text;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -527,6 +528,43 @@ public class GameTests
                 throw new InvalidOperationException(_unload);
             }
         }
+    }
+
+    [Fact]
+    public void ACheckReadsAllTheContentAndCountsWhatIsWrong()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder();
+        builder.WithFile("Scenes/Good.slscene", """{ "entities": [ { "id": "00000000000000b1", "name": "Well", "transform": {} } ] }""")
+            .WithFile("Templates/Good.slentity", """{ "entities": [ { "id": "0000000000000001", "name": "Barrel", "transform": {} } ] }""");
+        using (Game good = builder.Build())
+        {
+            long none = ContentCheck.Run(good);
+            none.Should().Be(0, Told(builder));
+        }
+
+        builder.WithFile("Scenes/Tags.slscene", """{ "entities": [ { "id": "00000000000000b2", "name": "Well", "tags": [ "Nobody.Declared" ] } ] }""")
+            .WithFile("Scenes/Broken.slscene", "{ \"entities\": 3 }")
+            .WithFile("Templates/Broken.slentity", "{")
+            .WithFile("Flows/Broken.slflow", "{")
+            .WithFile("Trees/Broken.slstates", "{");
+        using Game wrong = builder.Build();
+
+        long problems = ContentCheck.Run(wrong);
+
+        problems.Should().Be(5);
+        string told = Told(builder);
+        told.Should().Contain("Tags.slscene").And.Contain("Scenes/Broken.slscene").And.Contain("Broken.slentity").And.Contain("Broken.slflow").And.Contain("Broken.slstates");
+    }
+
+    private static string Told(GameTestsBuilder builder)
+    {
+        StringBuilder told = new StringBuilder();
+        for (int i = 0; i < builder.Output.Count; i++)
+        {
+            told.Append(builder.Output.GetText(i)).Append('\n');
+        }
+
+        return told.ToString();
     }
 }
 

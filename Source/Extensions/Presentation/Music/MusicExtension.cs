@@ -7,6 +7,7 @@ using Straylight.Extensions.Presentation.Music.Playing;
 using Straylight.Framework;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Presentation.Music;
 
@@ -82,6 +83,30 @@ public sealed class MusicExtension : GameModule
         game.Saves.Register(new MusicSection(_player));
         _system = new MusicSystem(game, _player, _areaKind);
         game.Frame.Add(FramePhaseType.Settled, _system);
+    }
+
+    /// <summary>What each bus plays, and the music's voices and clips.</summary>
+    public override void Tell(Game game, DebugText line)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        TellBus(line, "  music: ", _player.GetCurrent(AudioBusType.Music));
+        TellBus(line, "  ambience: ", _player.GetCurrent(AudioBusType.Ambience));
+        MusicStatistics statistics = new MusicStatistics();
+        _player.GetStatistics(ref statistics);
+        line.Add("  voices ").Add(statistics.Voices).Add(", arrangements ").Add(statistics.Arrangements).Add(", stretched clips kept ").Add(statistics.StretchedClips).End();
+        line.Add("  sent ahead ").Add(statistics.Lookahead * 1000.0 / AudioFormat.SampleRate, "0").Add(" ms").End();
+    }
+
+    private static void TellBus(DebugText line, string bus, MusicArrangement? arrangement)
+    {
+        if (arrangement is not null)
+        {
+            line.Add(bus).Add(arrangement.Path).End();
+        }
     }
 
     /// <summary>The music leaves the frame, every voice it plays stops at once, and the library lets go of its files.</summary>

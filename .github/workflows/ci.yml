@@ -112,6 +112,7 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --check
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
       - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
         shell: bash

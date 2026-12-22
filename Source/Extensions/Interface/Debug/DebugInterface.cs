@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Hexa.NET.ImGui;
 using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Interface.Debug;
 
@@ -23,6 +24,7 @@ public sealed unsafe class DebugInterface : IDisposable
 
     private readonly ImGuiContextPtr _context;
     private readonly List<DebugWindow> _windows = new List<DebugWindow>();
+    private readonly DebugText _summary = new DebugText();
     private readonly List<string> _menus = new List<string>();
     private readonly float[] _frames = new float[AveragedFrames];
     private ImDrawDataPtr _drawData;
@@ -280,12 +282,12 @@ public sealed unsafe class DebugInterface : IDisposable
             ImGui.EndMenu();
         }
 
-        DebugText summary = DebugText.Line;
-        summary.Add(FramesPerSecond, "0").Add(" fps  ").Add(FrameMilliseconds, "0.0").Add(" ms");
-        Vector2 size = summary.Measure();
+        _summary.CutTo();
+        _summary.Add(FramesPerSecond, "0").Add(" fps  ").Add(FrameMilliseconds, "0.0").Add(" ms");
+        Vector2 size = ImGui.CalcTextSize(_summary.Bytes);
         float width = ImGui.GetWindowWidth();
         ImGui.SameLine(width - size.X - 16);
-        summary.Draw();
+        ImGui.TextUnformatted(_summary.Bytes);
         ImGui.EndMainMenuBar();
     }
 

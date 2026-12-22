@@ -44,7 +44,8 @@ namespace Straylight.Samples.Courtyard;
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
-/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks.
+/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
+/// and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
 {
@@ -130,6 +131,11 @@ public static class Program
         }
 
         GameOptions options = GameOptions.FromArguments(args, defaults);
+        bool checking = HasSwitch(args, "--check");
+        if (checking)
+        {
+            options.StartScene = null;
+        }
 
         Game game;
         try
@@ -140,6 +146,14 @@ public static class Program
         {
             Console.Error.WriteLine(exception.Message);
             return 1;
+        }
+
+        if (checking)
+        {
+            long problems = ContentCheck.Run(game);
+            game.Dispose();
+            Console.WriteLine("The content has " + problems + " problems.");
+            return (int)Math.Min(problems, 1);
         }
 
         bool profiling = HasSwitch(args, "--profile");

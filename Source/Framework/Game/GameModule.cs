@@ -1,3 +1,5 @@
+using Straylight.Framework.Texts;
+
 namespace Straylight.Framework;
 
 /// <summary>
@@ -15,6 +17,11 @@ public abstract class GameModule
 
     /// <summary>After every module was loaded and the tags were sealed: takes the modules it uses from <see cref="Game.Modules"/>.</summary>
     public virtual void Start(Game game)
+    {
+    }
+
+    /// <summary>What the module holds now, in lines for a developer's page; asked each frame the page is open, so it makes nothing.</summary>
+    public virtual void Tell(Game game, DebugText line)
     {
     }
 

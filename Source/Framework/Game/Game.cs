@@ -497,8 +497,7 @@ public sealed class Game : IDisposable
         }
 
         // After drawing, which reads the entities turned active or inactive in the frame.
-        Entities.Sweep();
-        _handledDestroyed = 0;
+        SweepEntities();
         Engine.EndFrame();
         if (_window is not null && _playing)
         {
@@ -649,6 +648,20 @@ public sealed class Game : IDisposable
         RemoveDestroyed();
         Scenes.Update();
         RemoveDestroyed();
+    }
+
+    /// <summary>Unloads every scene at once, between frames.</summary>
+    internal void ClearWorld()
+    {
+        Scenes.UnloadAll();
+        RemoveDestroyed();
+        SweepEntities();
+    }
+
+    private void SweepEntities()
+    {
+        Entities.Sweep();
+        _handledDestroyed = 0;
     }
 
     /// <summary>Takes the entities destroyed since the last time out of every table, again while that destroys more, as a building's parts go with it.</summary>

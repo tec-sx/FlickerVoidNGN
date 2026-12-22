@@ -5,6 +5,7 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics.Views;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Presentation.Camera;
 
@@ -62,6 +63,30 @@ public sealed class CameraExtension : GameModule
         game.Saves.Register(new CameraSection(_director));
         _system = new CameraSystem(game, _director, cues);
         game.Frame.Add(FramePhaseType.Settled, _system);
+    }
+
+    /// <summary>The stack of cameras, the live one first.</summary>
+    public override void Tell(Game game, DebugText line)
+    {
+        if (_director is null)
+        {
+            return;
+        }
+
+        for (int depth = 0; depth < _director.Count; depth++)
+        {
+            Entity camera = _director.GetCamera(depth);
+            string name = game.Names.GetName(camera);
+            line.Add("  ").Add(name).End();
+        }
+
+        line.Add("  switches ").Add(_director.Switches);
+        if (_director.IsTransitioning)
+        {
+            line.Add(", in a transition");
+        }
+
+        line.End();
     }
 
     /// <summary>The director leaves the frame and nothing is left over the picture.</summary>
