@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Texts;
 
@@ -47,22 +48,24 @@ public readonly struct LocalizedText
         }
     }
 
-    /// <summary>A text as files write it: <c>{ "key": "Item.Ale.Name", "text": "Ale", "note": "..." }</c>; anything else is empty.</summary>
+    /// <summary>A text as files write it: <c>{ "key": "Item.Ale.Name", "text": "Ale", "note": "..." }</c>; what is not an object is empty, and a wrong key or text throws.</summary>
     public static LocalizedText Read(JsonElement data)
     {
-        if (data.ValueKind != JsonValueKind.Object)
+        FieldReader fields = FieldReader.ForRule(data);
+        return Read(fields);
+    }
+
+    /// <summary>The text the reader is over, what is wrong in it told.</summary>
+    public static LocalizedText Read(FieldReader fields)
+    {
+        if (!fields.IsObject)
         {
             return Empty;
         }
 
-        string key = ReadString(data, "key");
-        string text = ReadString(data, "text");
-        string? note = null;
-        if (data.TryGetProperty("note", out JsonElement written) && written.ValueKind == JsonValueKind.String)
-        {
-            note = written.GetString();
-        }
-
+        string key = fields.Text("key"u8, string.Empty);
+        string text = fields.Text("text"u8, string.Empty);
+        string? note = fields.Text("note"u8);
         return new LocalizedText(key, text, note);
     }
 
@@ -78,15 +81,5 @@ public readonly struct LocalizedText
         }
 
         writer.WriteEndObject();
-    }
-
-    private static string ReadString(JsonElement data, string name)
-    {
-        if (data.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString()!;
-        }
-
-        return string.Empty;
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -125,6 +126,25 @@ public readonly struct FactValue : IEquatable<FactValue>
             default:
                 return None;
         }
+    }
+
+    /// <summary>The value of a rule's field, the fallback when left out; what is no value is told.</summary>
+    public static FactValue Read(FieldReader fields, ReadOnlySpan<byte> name, TagRegistry tags, FactValue fallback)
+    {
+        JsonElement data;
+        if (!fields.TryGet(name, out data))
+        {
+            return fallback;
+        }
+
+        FactValue value = Read(data, tags);
+        if (value.Kind == FactKindType.None)
+        {
+            fields.Tell(name, "is no truth, number or tag.");
+            return fallback;
+        }
+
+        return value;
     }
 
     public static bool operator ==(FactValue left, FactValue right)

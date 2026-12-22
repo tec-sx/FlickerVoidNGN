@@ -43,8 +43,7 @@ public sealed class MapMarkerKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             MarkerDefinition? definition = fields.Definition<MarkerDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)
@@ -58,19 +57,8 @@ public sealed class MapMarkerKind : ComponentKind
             row.Enabled = fields.Switch("enabled"u8, true);
             row.Discovered = !definition.Discover;
             row.Visible = false;
-            row.Label = LocalizedText.Empty;
-            JsonElement label;
-            if (item.TryGetProperty("label"u8, out label))
-            {
-                row.Label = LocalizedText.Read(label);
-            }
-
-            row.DiscoveredFact = default;
-            string? fact = fields.Text("discoveredFact"u8);
-            if (fact is not null)
-            {
-                row.DiscoveredFact = _tags.Declare(fact);
-            }
+            row.Label = fields.Localized("label"u8);
+            row.DiscoveredFact = fields.Tag("discoveredFact"u8, _tags);
         }
     }
 

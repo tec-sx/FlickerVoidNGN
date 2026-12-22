@@ -752,7 +752,7 @@ public sealed class AnimationReader
                 Condition rule = Rules.ReadCondition(item);
                 conditions.Add(new RuleCondition(rule));
             }
-            catch (Exception exception) when (exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException || exception is ArgumentException)
+            catch (Exception exception) when (RuleTypes.IsDataFault(exception))
             {
                 Problem(exception.Message);
             }
@@ -782,7 +782,7 @@ public sealed class AnimationReader
             {
                 effects.Add(Rules.ReadEffect(item));
             }
-            catch (Exception exception) when (exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException || exception is ArgumentException)
+            catch (Exception exception) when (RuleTypes.IsDataFault(exception))
             {
                 Problem(exception.Message);
             }

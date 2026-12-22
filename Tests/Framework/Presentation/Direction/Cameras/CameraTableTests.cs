@@ -43,7 +43,7 @@ public sealed class CameraTableTests : IDisposable
         cameras.GetProjection(map).OrthographicHeight.Should().Be(12);
         _builder.Write(main, "camera").Should().Be("{\"fieldOfView\":40,\"lens\":\"Cameras/Main.sllens\"}");
         _builder.Write(map, "camera").Should().Be("{\"projection\":\"orthographic\",\"height\":12,\"far\":80}");
-        _builder.LogText().Should().Contain("Broken").And.Contain("perspective or orthographic", _builder.LogText());
+        _builder.LogText().Should().Contain("Broken").And.Contain("none of perspective, orthographic", _builder.LogText());
         cameras.Count.Should().Be(3, "a camera with a wrong projection is still a camera, with the default one");
     }
 

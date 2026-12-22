@@ -28,6 +28,14 @@ internal sealed class BoomKind : ComponentKind
         : base(Key, 62)
     {
         _booms = booms;
+        SetMinimum("length", 0);
+        SetRange("minPitch", -90, 90);
+        SetRange("maxPitch", -90, 90);
+        SetRange("pitch", -90, 90);
+        SetMinimum("radius", 0);
+        SetMinimum("settle", 0);
+        SetMinimum("turnSettle", 0);
+        SetMinimum("returnSettle", 0);
     }
 
     public override bool IsSaved
@@ -45,16 +53,16 @@ internal sealed class BoomKind : ComponentKind
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             BoomDescription description = BoomDescription.Of();
-            description.Length = fields.Number("length"u8, description.Length, 0, float.MaxValue);
+            description.Length = fields.Number("length"u8, description.Length);
             description.CameraRotation = fields.Rotation("cameraRotation"u8, description.CameraRotation);
             description.Yaw = fields.Number("yaw"u8, description.Yaw);
-            description.MinPitch = fields.Number("minPitch"u8, description.MinPitch, -90, 90);
+            description.MinPitch = fields.Number("minPitch"u8, description.MinPitch);
             description.MaxPitch = fields.Number("maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
             description.Pitch = fields.Number("pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
-            description.Radius = fields.Number("radius"u8, description.Radius, 0, float.MaxValue);
-            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
-            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
-            description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle, 0, float.MaxValue);
+            description.Radius = fields.Number("radius"u8, description.Radius);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle);
             JsonElement layers;
             if (fields.TryGetList("layers"u8, out layers))
             {

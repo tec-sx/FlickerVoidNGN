@@ -22,6 +22,8 @@ internal sealed class CameraCueKind : ComponentKind
 {
     public const string Key = "cameraCue";
 
+    private static readonly string[] OnNames = new string[] { "enter", "exit", "both" };
+
     private readonly CameraDirector? _director;
     private readonly RuleTypes _rules;
     private readonly EntityMap _map = new EntityMap(4);
@@ -31,12 +33,12 @@ internal sealed class CameraCueKind : ComponentKind
         : base(Key, 61)
     {
         BelongsToWorld = true;
-        SetChoices("switch", new string[] { "switch", "push", "pop" });
+        SetChoices("switch", CameraReading.SwitchNames);
         SetChoices("type", CameraTransition.TypeNames);
         SetEntity("camera");
         SetEntity("exitCamera");
         SetDefaults("{ \"camera\": \"\", \"switch\": \"switch\", \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"on\": \"enter\", \"exitCamera\": \"\", \"exitTransition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"once\": false, \"when\": [] }");
-        SetChoices("on", new string[] { "enter", "exit", "both" });
+        SetChoices("on", OnNames);
         _director = director;
         _rules = rules;
         _rows = new Row[_map.Capacity];
@@ -67,55 +69,28 @@ internal sealed class CameraCueKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Row row = new Row();
             row.Camera = fields.Id("camera"u8);
             row.ExitCamera = fields.Id("exitCamera"u8);
-            string? problem;
-            row.Switch = CameraReading.ReadSwitchType(fields, out problem);
-            Tell(context, i, problem);
+            row.Switch = CameraReading.ReadSwitchType(fields);
             if (row.Camera.IsNone && row.Switch != CameraSwitchType.Pop)
             {
                 context.Problem(i, "its cameraCue names no camera.");
             }
 
-            row.Transition = CameraTransition.Read(fields, "transition"u8, out problem);
-            Tell(context, i, problem);
-            row.ExitTransition = CameraTransition.Read(fields, "exitTransition"u8, out problem);
-            Tell(context, i, problem);
-            string on = fields.Text("on"u8, "enter");
-            switch (on)
-            {
-                case "enter":
-                    row.On = CameraCueOnType.Enter;
-                    break;
-                case "exit":
-                    row.On = CameraCueOnType.Exit;
-                    break;
-                case "both":
-                    row.On = CameraCueOnType.Both;
-                    break;
-                default:
-                    context.Problem(i, "its cameraCue's on \"" + on + "\" is none of enter, exit and both.");
-                    break;
-            }
-
+            row.Transition = CameraTransition.Read(fields, "transition"u8);
+            row.ExitTransition = CameraTransition.Read(fields, "exitTransition"u8);
+            row.On = (CameraCueOnType)fields.Word("on"u8, OnNames, (int)CameraCueOnType.Enter);
             if (row.Switch == CameraSwitchType.Push && row.On != CameraCueOnType.Both)
             {
-                context.Problem(i, "its cameraCue pushes and never pops, as its on is \"" + on + "\" and not \"both\", so it switches.");
+                context.Problem(i, "its cameraCue pushes and never pops, as its on is \"" + OnNames[(int)row.On] + "\" and not \"both\", so it switches.");
                 row.Switch = CameraSwitchType.Switch;
             }
 
             row.Once = fields.Switch("once"u8, false);
-            row.When = ConditionSet.Empty;
-            JsonElement when;
-            if (item.TryGetProperty("when"u8, out when))
-            {
-                row.When = _rules.ReadConditions(when);
-                row.WhenText = when.GetRawText();
-            }
+            row.When = fields.Conditions("when"u8, _rules, out row.WhenText);
 
             Entity entity = entities[i];
             Remove(entity);
@@ -143,7 +118,7 @@ internal sealed class CameraCueKind : ComponentKind
 
             if (row.Switch != CameraSwitchType.Switch)
             {
-                writer.WriteString("switch", CameraReading.GetName(row.Switch));
+                writer.WriteString("switch", CameraReading.SwitchNames[(int)row.Switch]);
             }
 
             row.Transition.Write(writer, "transition");
@@ -408,14 +383,6 @@ internal sealed class CameraCueKind : ComponentKind
         }
 
         return row.When.Conditions.Length == 0 || row.When.Evaluate(in context);
-    }
-
-    private static void Tell(SceneContext context, int row, string? problem)
-    {
-        if (problem is not null)
-        {
-            context.Problem(row, problem);
-        }
     }
 
     private struct Row

@@ -144,13 +144,12 @@ public class TextManagerTests
     }
 
     [Fact]
-    public void ATextWhoseFieldsAreNoTextsReadsAsEmpty()
+    public void ATextWhoseFieldsAreNoTextsIsRefusedNamingTheField()
     {
         using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse("{ \"key\": 1, \"text\": [], \"note\": {} }");
 
-        LocalizedText text = LocalizedText.Read(document.RootElement);
+        Action read = () => LocalizedText.Read(document.RootElement);
 
-        text.IsEmpty.Should().BeTrue();
-        text.Note.Should().BeNull();
+        read.Should().Throw<System.Text.Json.JsonException>().WithMessage("*key*a number, not a text*");
     }
 }

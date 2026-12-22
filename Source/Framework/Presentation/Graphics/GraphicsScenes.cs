@@ -50,10 +50,10 @@ internal sealed class GraphicsScenes
     }
 
     /// <summary>The materials the row names under <c>materials</c>, a part each; one that can't be read leaves its part to the default.</summary>
-    public Material[] ReadMaterials(JsonElement row, SceneContext context, int index)
+    public Material[] ReadMaterials(FieldReader fields, SceneContext context, int index)
     {
         JsonElement value;
-        if (!row.TryGetProperty("materials"u8, out value) || value.ValueKind != JsonValueKind.Array)
+        if (!fields.TryGetList("materials"u8, out value))
         {
             return Array.Empty<Material>();
         }

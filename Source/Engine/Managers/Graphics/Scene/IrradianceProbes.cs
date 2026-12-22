@@ -21,6 +21,9 @@ public sealed class IrradianceProbes
     /// <summary>The most probes a file's volume has along an axis; a file that counts more is damaged.</summary>
     public const int MaxCount = 1024;
 
+    /// <summary>The most probes of one volume, about 70 MB of them.</summary>
+    public const int MostProbes = 32768;
+
     private const int DistanceTexels = DistanceSize * DistanceSize;
 
     // "FVPR".
@@ -47,6 +50,11 @@ public sealed class IrradianceProbes
         ArgumentOutOfRangeException.ThrowIfLessThan(countX, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(countY, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(countZ, 1);
+        if (!Holds(countX, countY, countZ))
+        {
+            throw new ArgumentOutOfRangeException(nameof(countX), "A probe volume holds at most " + MostProbes + " probes.");
+        }
+
         CountX = countX;
         CountY = countY;
         CountZ = countZ;
@@ -67,6 +75,13 @@ public sealed class IrradianceProbes
     {
         int count = countX * countY * countZ;
         return (count * Unsafe.SizeOf<IrradianceProbe>()) + (count * DistanceTexels * Unsafe.SizeOf<Vector2>());
+    }
+
+    /// <summary>Whether a volume can hold that many probes each way: at least one, and no more than <see cref="MostProbes"/> in all.</summary>
+    public static bool Holds(int countX, int countY, int countZ)
+    {
+        bool counted = countX >= 1 && countY >= 1 && countZ >= 1 && countX <= MaxCount && countY <= MaxCount && countZ <= MaxCount;
+        return counted && (long)countX * countY * countZ <= MostProbes;
     }
 
     public int GetIndex(int x, int y, int z)

@@ -51,7 +51,7 @@ public sealed class PunchCameraEffect : Effect
     internal static PunchCameraEffect Read(DirectionManager? direction, JsonElement data)
     {
         PunchCameraEffect effect = new PunchCameraEffect(direction);
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         effect.Amount = fields.Number("amount"u8, float.NaN);
         effect.Camera = fields.Id("camera"u8);
         return effect;

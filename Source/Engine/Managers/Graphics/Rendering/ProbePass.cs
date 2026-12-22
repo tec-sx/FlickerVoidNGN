@@ -236,13 +236,13 @@ internal sealed class ProbePass : IDisposable
     }
 
     // The volumes' arrays take any number the level above writes; a volume lights only with a box of a size above 0 whose numbers
-    // are all numbers, holding at least one probe each way.
+    // are all numbers, and with as many probes as a volume holds.
     internal static bool IsWhole(ProbeVolumes volumes, int row)
     {
         Vector3 center = volumes.Center[row];
         Vector3 size = volumes.Size[row];
         bool sized = size.X > 0 && size.Y > 0 && size.Z > 0;
-        bool counted = volumes.CountX[row] >= 1 && volumes.CountY[row] >= 1 && volumes.CountZ[row] >= 1;
+        bool counted = IrradianceProbes.Holds(volumes.CountX[row], volumes.CountY[row], volumes.CountZ[row]);
         return Finite.Is(center) && Finite.Is(size) && sized && counted;
     }
 

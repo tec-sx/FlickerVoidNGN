@@ -16,34 +16,10 @@ internal static class CameraReading
         writer.WriteEndArray();
     }
 
-    public static CameraSwitchType ReadSwitchType(FieldReader fields, out string? problem)
-    {
-        problem = null;
-        string text = fields.Text("switch"u8, "switch");
-        switch (text)
-        {
-            case "switch":
-                return CameraSwitchType.Switch;
-            case "push":
-                return CameraSwitchType.Push;
-            case "pop":
-                return CameraSwitchType.Pop;
-            default:
-                problem = "its switch \"" + text + "\" is none of switch, push and pop.";
-                return CameraSwitchType.Switch;
-        }
-    }
+    public static readonly string[] SwitchNames = new string[] { "switch", "push", "pop" };
 
-    public static string GetName(CameraSwitchType type)
+    public static CameraSwitchType ReadSwitchType(FieldReader fields)
     {
-        switch (type)
-        {
-            case CameraSwitchType.Push:
-                return "push";
-            case CameraSwitchType.Pop:
-                return "pop";
-            default:
-                return "switch";
-        }
+        return (CameraSwitchType)fields.Word("switch"u8, SwitchNames, (int)CameraSwitchType.Switch);
     }
 }

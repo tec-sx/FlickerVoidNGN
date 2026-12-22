@@ -21,6 +21,7 @@ internal sealed class SoundEmitterKind : ComponentKind
         : base(Key, 50)
     {
         BelongsToWorld = true;
+        SetRange("volume", 0, 4);
         _emitters = emitters;
     }
 

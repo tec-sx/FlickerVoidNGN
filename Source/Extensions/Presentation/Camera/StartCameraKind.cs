@@ -34,13 +34,7 @@ internal sealed class StartCameraKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
-            string? problem;
-            CameraTransition transition = CameraTransition.Read(fields, "transition"u8, out problem);
-            if (problem is not null)
-            {
-                context.Problem(i, problem);
-            }
-
+            CameraTransition transition = CameraTransition.Read(fields, "transition"u8);
             Entity entity = entities[i];
             Remove(entity);
             int at = _map.Add(entity);

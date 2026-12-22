@@ -107,7 +107,7 @@ public sealed class GraphicsScenesTests : IDisposable
         minimum.Should().Be(0);
         maximum.Should().Be(2);
         kind.TryGetRange("windSpeed", out minimum, out maximum).Should().BeTrue();
-        double.IsPositiveInfinity(maximum).Should().BeTrue();
+        maximum.Should().Be(1000);
         kind.TryGetRange("edgeSoftness", out minimum, out maximum).Should().BeTrue();
         maximum.Should().Be(1);
     }

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Behaviour;
@@ -102,14 +101,9 @@ public sealed class MoveToTask : BehaviourTask
     {
         MoveToTask task = new MoveToTask(navigation);
         task.Key = NavigationTasks.ReadKey(tags, data, "moveTo");
-        FieldReader fields = FieldReader.Silent(data);
-        task.Near = fields.Number("near"u8, 0);
+        FieldReader fields = FieldReader.ForRule(data);
+        task.Near = fields.Number("near"u8, 0, 0, FieldReader.MostNumber);
         task.Run = fields.Switch("run"u8, false);
-        if (task.Near < 0)
-        {
-            throw new InvalidDataException("A moveTo task's near is not below 0.");
-        }
-
         return task;
     }
 

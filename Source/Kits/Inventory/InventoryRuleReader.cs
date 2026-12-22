@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Inventory;
 
@@ -85,64 +84,47 @@ internal sealed class InventoryRuleReader
 
     private InventoryCondition ReadCondition(JsonElement data, InventoryRuleType type)
     {
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         InventoryCondition condition = new InventoryCondition(_inventories, _tags);
         condition.Type = type;
-        condition.On = ReadSubject(data);
-        condition.Item = ReadItem(data, type == InventoryRuleType.Carries || type == InventoryRuleType.Wearing);
+        condition.On = fields.Subject(RuleSubjectType.Instigator);
+        condition.Item = ReadItem(fields, type == InventoryRuleType.Carries || type == InventoryRuleType.Wearing);
         condition.Category = fields.Tag("category"u8, _tags);
-        condition.Count = ReadCount(data, type);
-        JsonElement text;
-        if (fields.TryGet("failureText"u8, out text))
-        {
-            condition.FailureText = LocalizedText.Read(text);
-        }
-
+        condition.Count = ReadCount(fields, type);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
     private InventoryEffect ReadEffect(JsonElement data, InventoryRuleType type)
     {
+        FieldReader fields = FieldReader.ForRule(data);
         InventoryEffect effect = new InventoryEffect(_inventories);
         effect.Type = type;
-        effect.On = ReadSubject(data);
-        effect.Item = ReadItem(data, type == InventoryRuleType.GiveItem || type == InventoryRuleType.TakeItem);
-        effect.Count = ReadCount(data, type);
+        effect.On = fields.Subject(RuleSubjectType.Instigator);
+        effect.Item = ReadItem(fields, type == InventoryRuleType.GiveItem || type == InventoryRuleType.TakeItem);
+        effect.Count = ReadCount(fields, type);
         return effect;
     }
 
-    private static RuleSubjectType ReadSubject(JsonElement data)
+    private static int ReadCount(FieldReader fields, InventoryRuleType type)
     {
-        FieldReader fields = FieldReader.Silent(data);
-        if (fields.Text("on"u8) == "target")
-        {
-            return RuleSubjectType.Target;
-        }
-
-        return RuleSubjectType.Instigator;
-    }
-
-    private static int ReadCount(JsonElement data, InventoryRuleType type)
-    {
-        FieldReader fields = FieldReader.Silent(data);
         bool money = type == InventoryRuleType.HasMoney || type == InventoryRuleType.GiveMoney || type == InventoryRuleType.TakeMoney;
         if (money)
         {
-            return fields.Int("amount"u8, 1);
+            return fields.Int("amount"u8, 1, 0, int.MaxValue);
         }
 
-        return fields.Int("count"u8, 1);
+        return fields.Int("count"u8, 1, 0, int.MaxValue);
     }
 
-    private ItemReference? ReadItem(JsonElement data, bool needed)
+    private ItemReference? ReadItem(FieldReader fields, bool needed)
     {
-        FieldReader fields = FieldReader.Silent(data);
         Tag id = fields.Tag("item"u8, _tags);
         if (id.IsNone)
         {
             if (needed)
             {
-                throw new JsonException("An inventory rule names no item.");
+                fields.Tell("item"u8, "is left out.");
             }
 
             return null;

@@ -18,12 +18,19 @@ internal sealed class CameraKind : ComponentKind
 {
     public const string Key = "camera";
 
+    private const float MostShake = 1000;
+
+    private static readonly string[] ProjectionNames = new string[] { "perspective", "orthographic" };
+
     private readonly CameraTable _cameras;
 
     public CameraKind(CameraTable cameras)
         : base(Key, 60)
     {
-        SetChoices("projection", new string[] { "perspective", "orthographic" });
+        SetChoices("projection", ProjectionNames);
+        SetRange("near", 0.001, 10000);
+        SetRange("height", 0.01, 100000);
+        SetRange("fieldOfView", 1, 179);
         _cameras = cameras;
     }
 
@@ -45,22 +52,17 @@ internal sealed class CameraKind : ComponentKind
             Entity entity = entities[i];
 
             CameraDescription description = defaults;
-            string projection = fields.Text("projection"u8, "perspective");
-            float near = fields.Number("near"u8, 0.1f, 0.001f, float.MaxValue);
-            float far = fields.Number("far"u8, 200, near * 2, float.MaxValue);
-            if (string.Equals(projection, "orthographic", StringComparison.OrdinalIgnoreCase))
+            bool flat = fields.Word("projection"u8, ProjectionNames, 0) == 1;
+            float near = fields.Number("near"u8, 0.1f);
+            float far = fields.Number("far"u8, 200, near * 2, FieldReader.MostNumber);
+            if (flat)
             {
-                float height = fields.Number("height"u8, 10, 0.01f, float.MaxValue);
+                float height = fields.Number("height"u8, 10);
                 description.Projection = CameraProjection.Orthographic(height, near, far);
             }
             else
             {
-                if (!string.Equals(projection, "perspective", StringComparison.OrdinalIgnoreCase))
-                {
-                    context.Problem(i, "its camera's projection is " + projection + ", not perspective or orthographic, so it is perspective.");
-                }
-
-                float field = fields.Number("fieldOfView"u8, 50, 1, 179);
+                float field = fields.Number("fieldOfView"u8, 50);
                 description.Projection = CameraProjection.Perspective(field, near, far);
             }
 
@@ -68,19 +70,19 @@ internal sealed class CameraKind : ComponentKind
             FieldReader part = fields.Inside("shake"u8);
             if (part.IsObject)
             {
-                description.ShakePosition = part.Number("position"u8, defaults.ShakePosition, 0, float.MaxValue);
-                description.ShakeRotation = part.Number("rotation"u8, defaults.ShakeRotation, 0, float.MaxValue);
-                description.ShakeFrequency = part.Number("frequency"u8, defaults.ShakeFrequency, 0, float.MaxValue);
-                description.ShakeFalloff = part.Number("falloff"u8, defaults.ShakeFalloff, 0.01f, float.MaxValue);
+                description.ShakePosition = part.Number("position"u8, defaults.ShakePosition, 0, MostShake);
+                description.ShakeRotation = part.Number("rotation"u8, defaults.ShakeRotation, 0, MostShake);
+                description.ShakeFrequency = part.Number("frequency"u8, defaults.ShakeFrequency, 0, MostShake);
+                description.ShakeFalloff = part.Number("falloff"u8, defaults.ShakeFalloff, 0.01f, MostShake);
                 description.ShakeConstant = part.Number("constant"u8, defaults.ShakeConstant, 0, 1);
             }
 
             part = fields.Inside("punch"u8);
             if (part.IsObject)
             {
-                description.PunchAmount = part.Number("amount"u8, defaults.PunchAmount);
-                description.PunchAttack = part.Number("attack"u8, defaults.PunchAttack, 0.001f, float.MaxValue);
-                description.PunchRelease = part.Number("release"u8, defaults.PunchRelease, 0.001f, float.MaxValue);
+                description.PunchAmount = part.Number("amount"u8, defaults.PunchAmount, -MostShake, MostShake);
+                description.PunchAttack = part.Number("attack"u8, defaults.PunchAttack, 0.001f, MostShake);
+                description.PunchRelease = part.Number("release"u8, defaults.PunchRelease, 0.001f, MostShake);
             }
 
             part = fields.Inside("limits"u8);
@@ -88,7 +90,7 @@ internal sealed class CameraKind : ComponentKind
             {
                 Vector3 min = part.Vector("min"u8, defaults.LimitMin);
                 Vector3 max = part.Vector("max"u8, defaults.LimitMax);
-                description.HasLimits = true;
+                description.HasLimits = min != defaults.LimitMin || max != defaults.LimitMax;
                 description.LimitMin = Vector3.Min(min, max);
                 description.LimitMax = Vector3.Max(min, max);
             }
@@ -159,8 +161,16 @@ internal sealed class CameraKind : ComponentKind
         if (description.HasLimits)
         {
             writer.WriteStartObject("limits");
-            DirectionReading.WriteVector(writer, "min", description.LimitMin);
-            DirectionReading.WriteVector(writer, "max", description.LimitMax);
+            if (description.LimitMin != defaults.LimitMin)
+            {
+                DirectionReading.WriteVector(writer, "min", description.LimitMin);
+            }
+
+            if (description.LimitMax != defaults.LimitMax)
+            {
+                DirectionReading.WriteVector(writer, "max", description.LimitMax);
+            }
+
             writer.WriteEndObject();
         }
 

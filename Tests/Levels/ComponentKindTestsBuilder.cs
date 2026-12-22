@@ -63,7 +63,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
-    public MemoryLogOutput Output { get; } = new MemoryLogOutput(256, 65536);
+    public MemoryLogOutput Output { get; } = new MemoryLogOutput(32768, 8 * 1024 * 1024);
 
     public Game Game
     {
@@ -125,12 +125,44 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         return reader.ReadToEnd();
     }
 
+    /// <summary>Loads a scene of the entries beside what is loaded, draws a frame of it, and answers it written back and what was told, unloading it again.</summary>
+    public string LoadAgain(string entries, out string told)
+    {
+        const string path = "Scenes/Sweep.slscene";
+        Files.Change(path, "{ \"entities\": [ " + entries + " ] }");
+        _game!.Engine.Resources.DeliverChanges();
+        _game.Engine.Log.Flush();
+        int before = Output.Count;
+        Scene scene = _game.Scenes.Load(path);
+        try
+        {
+            _game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
+            _game.RunFrame();
+            _game.Scenes.Save(scene, "Scenes/Swept.slscene");
+        }
+        finally
+        {
+            told = WarningsFrom(before);
+            _game.Scenes.Unload(scene);
+            _game.RunFrame();
+        }
+
+        using Stream file = Files.OpenRead("Scenes/Swept.slscene");
+        using StreamReader reader = new StreamReader(file, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
     /// <summary>The warnings and errors logged so far, a line each.</summary>
     public string Warnings()
     {
+        return WarningsFrom(0);
+    }
+
+    private string WarningsFrom(int first)
+    {
         _game!.Engine.Log.Flush();
         StringBuilder text = new StringBuilder();
-        for (int i = 0; i < Output.Count; i++)
+        for (int i = first; i < Output.Count; i++)
         {
             if (Output.GetLevel(i) >= LogLevel.Warning)
             {

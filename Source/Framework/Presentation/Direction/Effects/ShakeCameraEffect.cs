@@ -43,9 +43,9 @@ public sealed class ShakeCameraEffect : Effect
     internal static ShakeCameraEffect Read(DirectionManager? direction, JsonElement data)
     {
         ShakeCameraEffect effect = new ShakeCameraEffect(direction);
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         effect.Strength = fields.Number("strength"u8, effect.Strength, 0, 1);
-        effect.Seconds = fields.Number("seconds"u8, effect.Seconds, 0.001f, float.MaxValue);
+        effect.Seconds = fields.Number("seconds"u8, effect.Seconds, 0.001f, 3600);
         effect.Camera = fields.Id("camera"u8);
         return effect;
     }

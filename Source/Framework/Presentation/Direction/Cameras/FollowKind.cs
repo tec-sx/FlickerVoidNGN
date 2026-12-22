@@ -15,6 +15,8 @@ internal sealed class FollowKind : ComponentKind
 {
     public const string Key = "follow";
 
+    private static readonly string[] LookNames = new string[] { "none", "target", "withTarget" };
+
     private readonly FollowTable _follows;
     private readonly EntityNames _names;
 
@@ -23,7 +25,10 @@ internal sealed class FollowKind : ComponentKind
     {
         SetEntity("target");
         SetDefaults("{ \"target\": \"\", \"offset\": [0, 0, 0], \"inTargetSpace\": false, \"settle\": 0, \"maxLag\": 0, \"look\": \"none\", \"lookOffset\": [0, 0, 0], \"turnSettle\": 0 }");
-        SetChoices("look", new string[] { "none", "target", "withTarget" });
+        SetChoices("look", LookNames);
+        SetMinimum("settle", 0);
+        SetMinimum("maxLag", 0);
+        SetMinimum("turnSettle", 0);
         _follows = follows;
         _names = names;
     }
@@ -44,24 +49,11 @@ internal sealed class FollowKind : ComponentKind
             FollowDescription description = FollowDescription.Of(target);
             description.Offset = fields.Vector("offset"u8, description.Offset);
             description.InTargetSpace = fields.Switch("inTargetSpace"u8, false);
-            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
-            description.MaxLag = fields.Number("maxLag"u8, 0, 0, float.MaxValue);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.MaxLag = fields.Number("maxLag"u8, 0);
             description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
-            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
-            string look = fields.Text("look"u8, "none");
-            if (string.Equals(look, "target", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = FollowLookType.AtTarget;
-            }
-            else if (string.Equals(look, "withTarget", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = FollowLookType.WithTarget;
-            }
-            else if (!string.Equals(look, "none", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Problem(i, "its follow looks " + look + ", not none, target or withTarget, so it keeps its turn.");
-            }
-
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.Look = (FollowLookType)fields.Word("look"u8, LookNames, (int)FollowLookType.None);
             _follows.Add(entities[i], in description);
         }
     }

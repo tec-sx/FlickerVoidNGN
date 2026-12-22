@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Interaction;
 
@@ -31,12 +31,7 @@ public sealed class ToggledCondition : Condition
     {
         RuleThing thing = RuleThing.Read(data);
         ToggledCondition condition = new ToggledCondition(toggles, names, thing);
-        JsonElement text;
-        if (data.TryGetProperty("failureText"u8, out text))
-        {
-            condition.FailureText = LocalizedText.Read(text);
-        }
-
+        condition.FailureText = FieldReader.ForRule(data).Localized("failureText"u8);
         return condition;
     }
 }

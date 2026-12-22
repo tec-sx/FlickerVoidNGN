@@ -30,14 +30,15 @@ internal sealed class InstanceBatchKind : ComponentKind
     {
         _graphics = graphics;
         _scenes = scenes;
+        SetRange("minScale", 0.001, 1000);
+        SetRange("maxScale", 0.001, 1000);
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Mesh? mesh;
             if (!_scenes.TryReadMesh(fields, context, i, out mesh))
@@ -51,10 +52,10 @@ internal sealed class InstanceBatchKind : ComponentKind
                 continue;
             }
 
-            Material[] materials = _scenes.ReadMaterials(row, context, i);
+            Material[] materials = _scenes.ReadMaterials(fields, context, i);
             float minScale = fields.Number("minScale"u8, 1);
             float maxScale = fields.Number("maxScale"u8, 1);
-            ReadCopies(row, context, i);
+            ReadCopies(fields, context, i);
             Span<Instance> copies = CollectionsMarshal.AsSpan(_read);
             BatchHandle batch = _graphics.Batches.AddTo(entities[i], mesh!, materials, copies, minScale, maxScale);
             _graphics.Batches.SetLayer(batch, layer);
@@ -112,11 +113,11 @@ internal sealed class InstanceBatchKind : ComponentKind
     {
     }
 
-    private void ReadCopies(JsonElement row, SceneContext context, int index)
+    private void ReadCopies(FieldReader fields, SceneContext context, int index)
     {
         _read.Clear();
         JsonElement value;
-        if (!row.TryGetProperty("copies"u8, out value) || value.ValueKind != JsonValueKind.Array)
+        if (!fields.TryGetList("copies"u8, out value))
         {
             context.Problem(index, "its batch has no copies.");
             return;

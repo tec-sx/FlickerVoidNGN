@@ -1,12 +1,15 @@
+using System;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Story;
 
 /// <summary>Reads the kit's conditions and effects by their names.</summary>
 internal sealed class StoryRuleReader
 {
+    private static readonly string[] StateNames = new string[] { "notStarted", "active", "completed", "failed" };
+
     private readonly Quests _quests;
     private readonly DefinitionLibrary _definitions;
     private readonly TagRegistry _tags;
@@ -31,14 +34,10 @@ internal sealed class StoryRuleReader
     private Condition ReadQuestIs(JsonElement data)
     {
         QuestIsCondition condition = new QuestIsCondition(_quests, _definitions);
-        condition.Id = ReadTag(data, "quest"u8);
-        condition.State = ReadState(data);
-        JsonElement text;
-        if (data.TryGetProperty("failureText"u8, out text))
-        {
-            condition.FailureText = LocalizedText.Read(text);
-        }
-
+        FieldReader fields = FieldReader.ForRule(data);
+        condition.Id = ReadTag(fields, "quest"u8);
+        condition.State = (QuestStateType)fields.Word("state"u8, StateNames, (int)QuestStateType.Active);
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
@@ -67,55 +66,23 @@ internal sealed class StoryRuleReader
         return ReadEffect(data, QuestRuleType.CompleteObjective, "objective"u8);
     }
 
-    private QuestEffect ReadEffect(JsonElement data, QuestRuleType type, System.ReadOnlySpan<byte> key)
+    private QuestEffect ReadEffect(JsonElement data, QuestRuleType type, ReadOnlySpan<byte> key)
     {
         QuestEffect effect = new QuestEffect(_quests, _definitions);
         effect.Type = type;
-        effect.Id = ReadTag(data, key);
+        FieldReader fields = FieldReader.ForRule(data);
+        effect.Id = ReadTag(fields, key);
         return effect;
     }
 
-    private Tag ReadTag(JsonElement data, System.ReadOnlySpan<byte> key)
+    private Tag ReadTag(FieldReader fields, ReadOnlySpan<byte> key)
     {
-        JsonElement value;
-        if (!data.TryGetProperty(key, out value) || value.ValueKind != JsonValueKind.String)
+        Tag tag = fields.KnownTag(key, _tags);
+        if (tag.IsNone)
         {
-            throw new JsonException("A quest rule names no " + System.Text.Encoding.UTF8.GetString(key) + ".");
+            fields.Tell(key, "is left out.");
         }
 
-        string name = value.GetString() ?? string.Empty;
-        return _tags.Get(name);
-    }
-
-    private static QuestStateType ReadState(JsonElement data)
-    {
-        JsonElement value;
-        if (!data.TryGetProperty("state"u8, out value))
-        {
-            return QuestStateType.Active;
-        }
-
-        string? name = value.GetString();
-        if (name == "notStarted")
-        {
-            return QuestStateType.NotStarted;
-        }
-
-        if (name == "completed")
-        {
-            return QuestStateType.Completed;
-        }
-
-        if (name == "failed")
-        {
-            return QuestStateType.Failed;
-        }
-
-        if (name == "active")
-        {
-            return QuestStateType.Active;
-        }
-
-        throw new JsonException("A questIs condition's state is notStarted, active, completed or failed, not '" + name + "'.");
+        return tag;
     }
 }

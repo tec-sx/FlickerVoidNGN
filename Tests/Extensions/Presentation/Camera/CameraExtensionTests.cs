@@ -124,7 +124,7 @@ public sealed class CameraExtensionTests : IDisposable
         _builder.WithScene(wrong).Build();
         _builder.Run();
 
-        _builder.LogText().Should().Contain("Room Cue (00000000000000a1): its cameraCue's exitTransition's seconds -1 is outside what it takes (at least 0), so 0 is used.");
+        _builder.LogText().Should().Contain("Room Cue (00000000000000a1): its cameraCue's exitTransition's seconds -1 is outside what it takes (from 0 to 60), so 0 is used.");
     }
 
     [Fact]

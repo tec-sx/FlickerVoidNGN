@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Gameplay.Architect;
@@ -50,16 +51,10 @@ public sealed class FittingKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             FittingDescription fitting = new FittingDescription();
-            string problem;
-            if (!PlanJson.TryReadLook(row, fitting.Opening, out problem))
-            {
-                context.Problem(i, "its fitting" + problem);
-                continue;
-            }
-
-            fitting.Resize = PlanJson.ReadBoolean(row, "resize"u8, false);
+            PlanJson.ReadLook(fields, fitting.Opening);
+            fitting.Resize = fields.Switch("resize"u8, false);
             _fittings[entities[i]] = fitting;
         }
     }

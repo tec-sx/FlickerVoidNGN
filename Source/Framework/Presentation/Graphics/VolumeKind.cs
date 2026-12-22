@@ -48,15 +48,20 @@ internal sealed class VolumeKind : ComponentKind
         {
             SetRange("density", 0, MaximumDensity);
             SetRange("edgeSoftness", 0, 1);
-            SetMinimum("heightFalloff", 0);
-            SetMinimum("noise", 0);
-            SetMinimum("noiseScale", MinimumNoiseScale);
-            SetMinimum("windSpeed", 0);
+            SetMinimum("color", 0);
+            SetRange("heightFalloff", 0, 1000);
+            SetRange("noise", 0, 100);
+            SetRange("noiseScale", MinimumNoiseScale, 100000);
+            SetRange("windSpeed", 0, 1000);
         }
         else if (volume == Indoor)
         {
-            SetMinimum("ambient", 0);
+            SetRange("ambient", 0, 100);
             SetRange("outsideMuted", 0, 1);
+        }
+        else
+        {
+            SetRange("counts", 1, IrradianceProbes.MaxCount);
         }
     }
 
@@ -191,6 +196,11 @@ internal sealed class VolumeKind : ComponentKind
             probes.CountX = (int)counts[0];
             probes.CountY = (int)counts[1];
             probes.CountZ = (int)counts[2];
+            if (!IrradianceProbes.Holds(probes.CountX, probes.CountY, probes.CountZ))
+            {
+                context.Problem(index, "its probes are more than the " + IrradianceProbes.MostProbes + " a volume holds, so it has one.");
+                probes = new ProbeDescription(size, 1, 1, 1);
+            }
         }
 
         string baked = fields.Text("baked"u8, "");

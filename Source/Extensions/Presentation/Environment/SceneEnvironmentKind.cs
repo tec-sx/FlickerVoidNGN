@@ -30,6 +30,12 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         : base(Key, 53)
     {
         BelongsToWorld = true;
+        SetRange("speed", 0, 86400);
+        SetRange("startHour", 0, 23.999);
+        SetRange("startDay", 1, 100000);
+        SetRange("latitude", -90, 90);
+        SetRange("north", -360, 360);
+        SetRange("declination", -23.44, 23.44);
         _light = light;
         _clock = clock;
         _rows = new Row[_map.Capacity];
@@ -44,13 +50,12 @@ internal sealed class SceneEnvironmentKind : ComponentKind
 
             Row row = new Row();
             row.Path = fields.Text("environment"u8, "");
-            row.Speed = fields.Number("speed"u8, 0, 0, float.MaxValue);
-            row.StartHour = fields.Number("startHour"u8, 12, 0, 23.999f);
-            float startDay = fields.Number("startDay"u8, 1, 1, 100000);
-            row.StartDay = (int)startDay;
-            float latitude = fields.Number("latitude"u8, 45, -90, 90);
-            float north = fields.Number("north"u8, 0, -360, 360);
-            float declination = fields.Number("declination"u8, 0, -23.44f, 23.44f);
+            row.Speed = fields.Number("speed"u8, 0);
+            row.StartHour = fields.Number("startHour"u8, 12);
+            row.StartDay = fields.Int("startDay"u8, 1);
+            float latitude = fields.Number("latitude"u8, 45);
+            float north = fields.Number("north"u8, 0);
+            float declination = fields.Number("declination"u8, 0);
             row.Sun = new SunPath(latitude, north, declination);
             Entity entity = entities[i];
             Remove(entity);

@@ -113,7 +113,8 @@ public sealed class DefinitionLibrary
 
     /// <summary>
     /// Every <c>.sldata</c> file under the folder whose <c>"type"</c> is a declared kind and every file of a kind's extension,
-    /// then their references found and what they derive worked out; returns how many were kept.
+    /// then their references found and what they derive worked out; returns how many were kept. A file that can't be read is a problem
+    /// told with its name, and is left out.
     /// </summary>
     public int LoadFolder(string path)
     {
@@ -139,8 +140,10 @@ public sealed class DefinitionLibrary
             string[] own = _resources.List(path, "*" + pair.Key);
             for (int i = 0; i < own.Length; i++)
             {
-                ReadFile(_resources, own[i], pair.Value.Name);
-                kept++;
+                if (ReadFile(_resources, own[i], pair.Value.Name) is not null)
+                {
+                    kept++;
+                }
             }
         }
 
@@ -156,9 +159,10 @@ public sealed class DefinitionLibrary
         {
             return Read(json, kindName);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (RuleTypes.IsDataFault(exception))
         {
-            throw new ResourceException(path, path + ": " + exception.Message, exception);
+            _problems.Add(path + " is left out: " + exception.Message);
+            return null;
         }
         finally
         {

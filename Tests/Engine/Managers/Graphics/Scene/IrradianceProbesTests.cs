@@ -138,4 +138,15 @@ public sealed class IrradianceProbesTests
 
         position.Should().Be(Vector3.Zero);
     }
+
+    [Theory]
+    [InlineData(32, 32, 32, true)]
+    [InlineData(33, 32, 32, false)]
+    [InlineData(0, 1, 1, false)]
+    [InlineData(1025, 1, 1, false)]
+    [InlineData(70000, 70000, 1, false)]
+    public void AVolumeHoldsSoManyProbesAndNoMore(int x, int y, int z, bool holds)
+    {
+        IrradianceProbes.Holds(x, y, z).Should().Be(holds);
+    }
 }

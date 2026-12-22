@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
@@ -48,8 +49,7 @@ internal sealed class MeshLookKind : ComponentKind
         MeshLookTable looks = _graphics.Meshes;
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             int layer;
             if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
@@ -57,10 +57,10 @@ internal sealed class MeshLookKind : ComponentKind
                 continue;
             }
 
-            MeshFlags flags = ReadFlags(row, context, i);
-            Material[] materials = _scenes.ReadMaterials(row, context, i);
+            MeshFlags flags = ReadFlags(fields);
+            Material[] materials = _scenes.ReadMaterials(fields, context, i);
             Entity entity = entities[i];
-            bool namesMesh = NamesMesh(row);
+            bool namesMesh = NamesMesh(fields);
             if (!namesMesh && _animators.Has(entity))
             {
                 looks.AddForAnimator(entity, materials, flags);
@@ -87,21 +87,10 @@ internal sealed class MeshLookKind : ComponentKind
     }
 
     // An empty name is no mesh, as tools write it for a look still to be filled.
-    private static bool NamesMesh(JsonElement row)
+    private static bool NamesMesh(FieldReader fields)
     {
         JsonElement mesh;
-        if (!row.TryGetProperty("mesh"u8, out mesh))
-        {
-            return false;
-        }
-
-        if (mesh.ValueKind != JsonValueKind.String)
-        {
-            return true;
-        }
-
-        string? name = mesh.GetString();
-        return name is not null && name.Length > 0;
+        return fields.TryGet("mesh"u8, out mesh) && !(mesh.ValueKind == JsonValueKind.String && mesh.ValueEquals(string.Empty));
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
@@ -187,35 +176,17 @@ internal sealed class MeshLookKind : ComponentKind
         }
     }
 
-    private static MeshFlags ReadFlags(JsonElement row, SceneContext context, int index)
+    private static MeshFlags ReadFlags(FieldReader fields)
     {
-        JsonElement value;
-        if (!row.TryGetProperty("flags"u8, out value) || value.ValueKind != JsonValueKind.Array)
-        {
-            return MeshFlags.None;
-        }
-
+        List<string> names = new List<string>();
+        fields.Texts("flags"u8, names);
         MeshFlags flags = MeshFlags.None;
-        foreach (JsonElement item in value.EnumerateArray())
+        for (int i = 0; i < names.Count; i++)
         {
-            string? name = null;
-            if (item.ValueKind == JsonValueKind.String)
+            int bit = Array.IndexOf(FlagNames, names[i]);
+            if (bit < 0 || names[i].Length == 0)
             {
-                name = item.GetString();
-            }
-
-            int bit = -1;
-            for (int i = 0; i < FlagNames.Length; i++)
-            {
-                if (FlagNames[i].Length > 0 && string.Equals(FlagNames[i], name, StringComparison.Ordinal))
-                {
-                    bit = i;
-                }
-            }
-
-            if (bit < 0)
-            {
-                context.Problem(index, "its look's flag " + name + " is none of shadowOnly, outlineOnly, uncut, greyed and instancedSkin.");
+                fields.Tell("flags"u8, "'" + names[i] + "' is none of shadowOnly, outlineOnly, uncut, greyed and instancedSkin.");
                 continue;
             }
 

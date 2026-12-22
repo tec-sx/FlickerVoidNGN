@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Gameplay.Architect.Plans;
 
@@ -11,7 +13,7 @@ namespace Straylight.Extensions.Gameplay.Architect.Plans;
 /// "bottom", "lift": 0, "corners": [1, 1, 0, 0], "fitting": "&lt;id&gt;" } ], "rooms": [ { "name": "Hall", "x": 3, "z": 2.5,
 /// "ambient": 0.2, "outsideMuted": 0.8 } ], "pillars": [ { "id": 20, "x": 1, "z": 2, "size": 0.4, "round": true } ], "cornerPillars":
 /// true, "cornerPillarSize": 0.5 } ] }</c>. A corner is a plain number (a round corner of that size) or <c>{ "size":
-/// [across, up], "profile": "pointed", "amount": 1 }</c>. What is left out takes its default.
+/// [across, up], "profile": "pointed", "amount": 1 }</c>. What is left out takes its default, and a part that can't be read is told and left out.
 /// </summary>
 public static class PlanJson
 {
@@ -22,52 +24,71 @@ public static class PlanJson
     public static readonly string[] Slides = new string[] { "left", "right", "up" };
     public static readonly string[] Opens = new string[] { "out", "in" };
 
-    private static readonly JsonElement EmptyList = MakeEmptyList();
+    /// <summary>The longest a wall, opening or part is, and the farthest a corner lies from the building's middle, in metres.</summary>
+    public const float MostLength = 1000;
 
-    /// <summary>The plan in the row, or false with what is wrong.</summary>
-    public static bool TryRead(JsonElement row, out BuildingPlan plan, out string problem)
+    private const float Thinnest = 0.01f;
+
+    /// <summary>The whole plan in the value for tools that write it again, or false with the first thing wrong in it.</summary>
+    public static bool TryRead(JsonElement value, out BuildingPlan plan, out string problem)
     {
-        plan = new BuildingPlan();
+        List<string> problems = new List<string>();
+        FieldReader row = FieldReader.ForFile(value, "its building", problems);
+        plan = Read(row);
+        return IsWhole(value, "its building is not an object.", problems, out problem);
+    }
+
+    /// <summary>The whole look in the value, as <see cref="TryRead"/> reads a plan.</summary>
+    public static bool TryReadLook(JsonElement value, PlanOpening into, out string problem)
+    {
+        List<string> problems = new List<string>();
+        FieldReader row = FieldReader.ForFile(value, "its fitting", problems);
+        ReadLook(row, into);
+        return IsWhole(value, "its fitting is not an object.", problems, out problem);
+    }
+
+    private static bool IsWhole(JsonElement value, string notAnObject, List<string> problems, out string problem)
+    {
         problem = string.Empty;
-        if (row.ValueKind != JsonValueKind.Object)
+        if (value.ValueKind != JsonValueKind.Object)
         {
-            problem = "its building is not an object.";
+            problem = notAnObject;
             return false;
         }
 
-        plan.Wall = ReadNumber(row, "wall"u8, plan.Wall);
-        plan.Floor = ReadNumber(row, "floor"u8, plan.Floor);
-        plan.Material = ReadText(row, "material"u8);
-        if (plan.Wall <= 0 || plan.Floor <= 0)
+        if (problems.Count > 0)
         {
-            problem = "its building's wall and floor are not thicker than zero.";
+            problem = problems[0];
             return false;
         }
 
+        return true;
+    }
+
+    /// <summary>The plan in the row; what is wrong in it is told, and a storey, wall or opening that can't stand is left out.</summary>
+    public static BuildingPlan Read(FieldReader row)
+    {
+        BuildingPlan plan = new BuildingPlan();
+        plan.Wall = row.Number("wall"u8, plan.Wall, Thinnest, MostLength);
+        plan.Floor = row.Number("floor"u8, plan.Floor, Thinnest, MostLength);
+        plan.Material = row.Text("material"u8, string.Empty);
         JsonElement storeys;
-        if (!row.TryGetProperty("storeys"u8, out storeys))
+        if (!row.TryGetList("storeys"u8, out storeys))
         {
-            return true;
-        }
-
-        if (storeys.ValueKind != JsonValueKind.Array)
-        {
-            problem = "its building's storeys are not a list.";
-            return false;
+            return plan;
         }
 
         foreach (JsonElement value in storeys.EnumerateArray())
         {
-            PlanStorey storey = new PlanStorey();
-            if (!TryReadStorey(value, storey, out problem))
+            FieldReader fields = row.Over(value, "building's storey");
+            if (fields.IsObject)
             {
-                return false;
+                PlanStorey storey = ReadStorey(fields);
+                plan.Storeys.Add(storey);
             }
-
-            plan.Storeys.Add(storey);
         }
 
-        return true;
+        return plan;
     }
 
     public static void Write(Utf8JsonWriter writer, BuildingPlan plan)
@@ -89,192 +110,162 @@ public static class PlanJson
         writer.WriteEndObject();
     }
 
-    private static bool TryReadStorey(JsonElement value, PlanStorey storey, out string problem)
+    private static PlanStorey ReadStorey(FieldReader fields)
     {
-        problem = string.Empty;
-        if (value.ValueKind != JsonValueKind.Object)
+        PlanStorey storey = new PlanStorey();
+        storey.Level = fields.Number("level"u8, storey.Level, -MostLength, MostLength);
+        storey.Height = fields.Number("height"u8, storey.Height, Thinnest, MostLength);
+        storey.Ceiling = fields.Switch("ceiling"u8, storey.Ceiling);
+        storey.CornerPillars = fields.Switch("cornerPillars"u8, storey.CornerPillars);
+        storey.CornerPillarSize = fields.Number("cornerPillarSize"u8, storey.CornerPillarSize, PlanPillar.MinimumSize, MostLength);
+        JsonElement list;
+        if (fields.TryGetList("corners"u8, out list))
         {
-            problem = "a storey of its building is not an object.";
-            return false;
-        }
-
-        storey.Level = ReadNumber(value, "level"u8, storey.Level);
-        storey.Height = ReadNumber(value, "height"u8, storey.Height);
-        storey.Ceiling = ReadBoolean(value, "ceiling"u8, storey.Ceiling);
-        storey.CornerPillars = ReadBoolean(value, "cornerPillars"u8, storey.CornerPillars);
-        float cornerPillarSize = ReadNumber(value, "cornerPillarSize"u8, storey.CornerPillarSize);
-        storey.CornerPillarSize = Math.Max(cornerPillarSize, PlanPillar.MinimumSize);
-        if (storey.Height <= 0)
-        {
-            problem = "a storey of its building is not higher than zero.";
-            return false;
-        }
-
-        foreach (JsonElement item in ReadList(value, "corners"u8))
-        {
-            int id = ReadInteger(item, "id"u8);
-            float x = ReadNumber(item, "x"u8, 0);
-            float z = ReadNumber(item, "z"u8, 0);
-            storey.Corners.Add(new PlanCorner(id, x, z));
-        }
-
-        foreach (JsonElement item in ReadList(value, "walls"u8))
-        {
-            int id = ReadInteger(item, "id"u8);
-            int from = ReadInteger(item, "from"u8);
-            int to = ReadInteger(item, "to"u8);
-            bool outside = ReadBoolean(item, "outside"u8, false);
-            PlanWall wall = new PlanWall(id, from, to, outside);
-            wall.Thickness = ReadNumber(item, "thickness"u8, 0);
-            wall.Height = ReadNumber(item, "height"u8, 0);
-            wall.Bulge = ReadNumber(item, "bulge"u8, 0);
-            int segments = ReadInteger(item, "segments"u8);
-            if (segments == 0)
+            foreach (JsonElement item in list.EnumerateArray())
             {
-                segments = PlanWall.DefaultSegments;
+                FieldReader corner = fields.Over(item, "building's corner");
+                if (corner.IsObject)
+                {
+                    int id = corner.Int("id"u8, 0);
+                    float x = ReadPlace(corner, "x"u8);
+                    float z = ReadPlace(corner, "z"u8);
+                    storey.Corners.Add(new PlanCorner(id, x, z));
+                }
             }
+        }
 
-            wall.Segments = Math.Clamp(segments, PlanWall.MinimumSegments, PlanWall.MaximumSegments);
-            if (storey.FindCorner(from) is null || storey.FindCorner(to) is null || from == to)
+        if (fields.TryGetList("walls"u8, out list))
+        {
+            foreach (JsonElement item in list.EnumerateArray())
             {
-                problem = "its building's wall " + id + " does not run between two of its corners.";
-                return false;
+                FieldReader wall = fields.Over(item, "building's wall");
+                ReadWall(wall, storey);
             }
-
-            storey.Walls.Add(wall);
         }
 
-        foreach (JsonElement item in ReadList(value, "openings"u8))
+        if (fields.TryGetList("openings"u8, out list))
         {
-            PlanOpening? opening;
-            if (!TryReadOpening(item, storey, out opening, out problem))
+            foreach (JsonElement item in list.EnumerateArray())
             {
-                return false;
+                FieldReader opening = fields.Over(item, "building's opening");
+                ReadOpening(opening, storey);
             }
-
-            storey.Openings.Add(opening!);
         }
 
-        foreach (JsonElement item in ReadList(value, "rooms"u8))
+        if (fields.TryGetList("rooms"u8, out list))
         {
-            string name = ReadText(item, "name"u8);
-            float x = ReadNumber(item, "x"u8, 0);
-            float z = ReadNumber(item, "z"u8, 0);
-            PlanRoom room = new PlanRoom(name, x, z);
-            room.Ambient = ReadNumber(item, "ambient"u8, room.Ambient);
-            room.OutsideMuted = ReadNumber(item, "outsideMuted"u8, room.OutsideMuted);
-            storey.Rooms.Add(room);
+            foreach (JsonElement item in list.EnumerateArray())
+            {
+                FieldReader read = fields.Over(item, "building's room");
+                if (read.IsObject)
+                {
+                    string name = read.Text("name"u8, string.Empty);
+                    float x = ReadPlace(read, "x"u8);
+                    float z = ReadPlace(read, "z"u8);
+                    PlanRoom room = new PlanRoom(name, x, z);
+                    room.Ambient = read.Number("ambient"u8, room.Ambient, 0, 1);
+                    room.OutsideMuted = read.Number("outsideMuted"u8, room.OutsideMuted, 0, 1);
+                    storey.Rooms.Add(room);
+                }
+            }
         }
 
-        foreach (JsonElement item in ReadList(value, "pillars"u8))
+        if (fields.TryGetList("pillars"u8, out list))
         {
-            int id = ReadInteger(item, "id"u8);
-            float x = ReadNumber(item, "x"u8, 0);
-            float z = ReadNumber(item, "z"u8, 0);
-            PlanPillar pillar = new PlanPillar(id, x, z);
-            float size = ReadNumber(item, "size"u8, pillar.Size);
-            pillar.Size = Math.Max(size, PlanPillar.MinimumSize);
-            pillar.Round = ReadBoolean(item, "round"u8, false);
-            storey.Pillars.Add(pillar);
+            foreach (JsonElement item in list.EnumerateArray())
+            {
+                FieldReader read = fields.Over(item, "building's pillar");
+                if (read.IsObject)
+                {
+                    int id = read.Int("id"u8, 0);
+                    float x = ReadPlace(read, "x"u8);
+                    float z = ReadPlace(read, "z"u8);
+                    PlanPillar pillar = new PlanPillar(id, x, z);
+                    pillar.Size = read.Number("size"u8, pillar.Size, PlanPillar.MinimumSize, MostLength);
+                    pillar.Round = read.Switch("round"u8, false);
+                    storey.Pillars.Add(pillar);
+                }
+            }
         }
 
-        return true;
+        return storey;
     }
 
-    private static bool TryReadOpening(JsonElement item, PlanStorey storey, out PlanOpening? opening, out string problem)
+    private static float ReadPlace(FieldReader fields, ReadOnlySpan<byte> name)
     {
-        opening = null;
-        problem = string.Empty;
-        int id = ReadInteger(item, "id"u8);
-        int wall = ReadInteger(item, "wall"u8);
-        float along = ReadNumber(item, "along"u8, 0);
+        return fields.Number(name, 0, -MostLength, MostLength);
+    }
+
+    private static void ReadWall(FieldReader fields, PlanStorey storey)
+    {
+        if (!fields.IsObject)
+        {
+            return;
+        }
+
+        int id = fields.Int("id"u8, 0);
+        int from = fields.Int("from"u8, 0);
+        int to = fields.Int("to"u8, 0);
+        bool outside = fields.Switch("outside"u8, false);
+        PlanWall wall = new PlanWall(id, from, to, outside);
+        wall.Thickness = fields.Number("thickness"u8, 0, 0, MostLength);
+        wall.Height = fields.Number("height"u8, 0, 0, MostLength);
+        wall.Bulge = fields.Number("bulge"u8, 0, -MostLength, MostLength);
+        wall.Segments = fields.Int("segments"u8, PlanWall.DefaultSegments, PlanWall.MinimumSegments, PlanWall.MaximumSegments);
+        if (storey.FindCorner(from) is null || storey.FindCorner(to) is null || from == to)
+        {
+            fields.Tell("id"u8, id + " does not run between two of its storey's corners, so the wall is left out.");
+            return;
+        }
+
+        storey.Walls.Add(wall);
+    }
+
+    private static void ReadOpening(FieldReader fields, PlanStorey storey)
+    {
+        if (!fields.IsObject)
+        {
+            return;
+        }
+
+        int id = fields.Int("id"u8, 0);
+        int wall = fields.Int("wall"u8, 0);
+        float along = ReadPlace(fields, "along"u8);
+        PlanOpening opening = new PlanOpening(id, wall, along);
+        ReadLook(fields, opening);
+        opening.Fitting = fields.Id("fitting"u8);
         if (storey.FindWall(wall) is null)
         {
-            problem = "its building's opening " + id + " is in no wall of its storey.";
-            return false;
+            fields.Tell("id"u8, id + " is in no wall of its storey, so the opening is left out.");
+            return;
         }
 
-        PlanOpening made = new PlanOpening(id, wall, along);
-        if (!TryReadLook(item, made, out problem))
-        {
-            problem = "its building's opening " + id + problem;
-            return false;
-        }
-
-        string fitting = ReadText(item, "fitting"u8);
-        EntityId fittingId;
-        if (fitting.Length > 0)
-        {
-            if (!EntityId.TryParse(fitting, out fittingId))
-            {
-                problem = "its building's opening " + id + " names the fitting " + fitting + ", which is not an id.";
-                return false;
-            }
-
-            made.Fitting = fittingId;
-        }
-
-        opening = made;
-        return true;
+        storey.Openings.Add(opening);
     }
 
-    /// <summary>
-    /// An opening's size, anchor, lift, corners, frame, glass and door, as a plan's opening and a fitting's row write them; the problem,
-    /// without the opening's name, when they can't be read.
-    /// </summary>
-    public static bool TryReadLook(JsonElement row, PlanOpening into, out string problem)
+    /// <summary>An opening's size, anchor, lift, corners, frame, glass and door, as a plan's opening and a fitting's row write them.</summary>
+    public static void ReadLook(FieldReader fields, PlanOpening into)
     {
-        problem = string.Empty;
-        into.Width = ReadNumber(row, "width"u8, into.Width);
-        into.Height = ReadNumber(row, "height"u8, into.Height);
-        into.Lift = Math.Max(ReadNumber(row, "lift"u8, 0), 0);
-        if (into.Width <= 0 || into.Height <= 0)
-        {
-            problem = " is not wider and higher than zero.";
-            return false;
-        }
-
-        string anchor = ReadText(row, "anchor"u8);
-        if (anchor.Length > 0)
-        {
-            int found = Find(Anchors, anchor);
-            if (found < 0)
-            {
-                problem = " has the anchor " + anchor + ", not bottom, top or free.";
-                return false;
-            }
-
-            into.Anchor = (OpeningAnchorType)found;
-        }
-
-        JsonElement corners;
-        if (row.TryGetProperty("corners"u8, out corners) && !TryReadCorners(corners, into.Corners, out problem))
-        {
-            return false;
-        }
-
-        into.Frame = Math.Max(ReadNumber(row, "frame"u8, 0), 0);
-        into.Glass = ReadBoolean(row, "glass"u8, false);
-        into.Window = ReadBoolean(row, "window"u8, into.Glass);
-        JsonElement door;
-        into.HasLook = row.TryGetProperty("frame"u8, out door) || row.TryGetProperty("glass"u8, out door);
+        into.Width = fields.Number("width"u8, into.Width, Thinnest, MostLength);
+        into.Height = fields.Number("height"u8, into.Height, Thinnest, MostLength);
+        into.Lift = fields.Number("lift"u8, 0, 0, MostLength);
+        into.Anchor = (OpeningAnchorType)fields.Word("anchor"u8, Anchors, (int)into.Anchor);
+        ReadCorners(fields, into.Corners);
+        into.Frame = fields.Number("frame"u8, 0, 0, MostLength);
+        into.Glass = fields.Switch("glass"u8, false);
+        into.Window = fields.Switch("window"u8, into.Glass);
+        JsonElement value;
+        into.HasLook = fields.TryGet("frame"u8, out value) || fields.TryGet("glass"u8, out value);
         into.Door = null;
-        if (row.TryGetProperty("door"u8, out door))
+        FieldReader door = fields.Inside("door"u8);
+        if (door.IsObject)
         {
             into.HasLook = true;
-            PlanDoor made;
-            if (!TryReadDoor(door, out made, out problem))
-            {
-                return false;
-            }
-
-            into.Door = made;
+            into.Door = ReadDoor(door);
         }
-
-        return true;
     }
 
-    /// <summary>The look <see cref="TryReadLook"/> reads; the frame, glass and door only when the opening has a look of its own.</summary>
+    /// <summary>The look <see cref="ReadLook"/> reads; the frame, glass and door only when the opening has a look of its own.</summary>
     public static void WriteLook(Utf8JsonWriter writer, PlanOpening opening)
     {
         writer.WriteNumber("width", opening.Width);
@@ -300,42 +291,24 @@ public static class PlanJson
         }
     }
 
-    private static bool TryReadDoor(JsonElement row, out PlanDoor door, out string problem)
+    private static PlanDoor ReadDoor(FieldReader fields)
     {
-        door = new PlanDoor();
-        problem = string.Empty;
-        if (row.ValueKind != JsonValueKind.Object)
-        {
-            problem = "'s door is not an object.";
-            return false;
-        }
-
-        float leaves = ReadNumber(row, "leaves"u8, 1);
-        door.Double = leaves > 1.5f;
-        int motion = ReadWord(row, "motion"u8, Motions, 0);
-        int hinge = ReadWord(row, "hinge"u8, Hinges, (int)DoorHingeType.Right);
-        int slide = ReadWord(row, "slide"u8, Slides, 0);
-        int opens = ReadWord(row, "opens"u8, Opens, 0);
-        if (motion < 0 || hinge < 0 || slide < 0 || opens < 0)
-        {
-            problem = "'s door has a motion other than swing or slide, a hinge other than left, right or top, a slide other than left, right or up, or opens other than out or in.";
-            return false;
-        }
-
-        door.Motion = (DoorMotionType)motion;
-        door.Hinge = (DoorHingeType)hinge;
-        door.Slide = (DoorSlideType)slide;
-        door.Outward = opens == 0;
-        door.Angle = Math.Clamp(ReadNumber(row, "angle"u8, door.Angle), 1, 179);
-        door.Thickness = Math.Max(ReadNumber(row, "thickness"u8, door.Thickness), 0.01f);
-        door.Margin = Math.Max(ReadNumber(row, "margin"u8, door.Margin), 0);
-        door.HandleHeight = Math.Max(ReadNumber(row, "handleHeight"u8, door.HandleHeight), 0);
-        door.HandleInset = Math.Max(ReadNumber(row, "handleInset"u8, door.HandleInset), 0);
-        door.WindowWidth = Math.Max(ReadNumber(row, "windowWidth"u8, 0), 0);
-        door.WindowHeight = Math.Max(ReadNumber(row, "windowHeight"u8, door.WindowHeight), 0.01f);
-        door.WindowFrom = Math.Max(ReadNumber(row, "windowFrom"u8, door.WindowFrom), 0);
-        door.Glass = ReadBoolean(row, "windowGlass"u8, true);
-        return true;
+        PlanDoor door = new PlanDoor();
+        door.Double = fields.Int("leaves"u8, 1, 1, 2) == 2;
+        door.Motion = (DoorMotionType)fields.Word("motion"u8, Motions, 0);
+        door.Hinge = (DoorHingeType)fields.Word("hinge"u8, Hinges, (int)DoorHingeType.Right);
+        door.Slide = (DoorSlideType)fields.Word("slide"u8, Slides, 0);
+        door.Outward = fields.Word("opens"u8, Opens, 0) == 0;
+        door.Angle = fields.Number("angle"u8, door.Angle, 1, 179);
+        door.Thickness = fields.Number("thickness"u8, door.Thickness, Thinnest, MostLength);
+        door.Margin = fields.Number("margin"u8, door.Margin, 0, MostLength);
+        door.HandleHeight = fields.Number("handleHeight"u8, door.HandleHeight, 0, MostLength);
+        door.HandleInset = fields.Number("handleInset"u8, door.HandleInset, 0, MostLength);
+        door.WindowWidth = fields.Number("windowWidth"u8, 0, 0, MostLength);
+        door.WindowHeight = fields.Number("windowHeight"u8, door.WindowHeight, Thinnest, MostLength);
+        door.WindowFrom = fields.Number("windowFrom"u8, door.WindowFrom, 0, MostLength);
+        door.Glass = fields.Switch("windowGlass"u8, true);
+        return door;
     }
 
     private static void WriteDoor(Utf8JsonWriter writer, PlanDoor door)
@@ -370,71 +343,55 @@ public static class PlanJson
         writer.WriteEndObject();
     }
 
-    // The word's place in the list, the fallback when the row has none, or -1 for a word not in it.
-    private static int ReadWord(JsonElement row, ReadOnlySpan<byte> name, string[] words, int fallback)
+    // Four corners, each a number (round, of that size) or an object; one that can't be read stays square.
+    private static void ReadCorners(FieldReader fields, OpeningCorner[] into)
     {
-        string word = ReadText(row, name);
-        if (word.Length == 0)
+        JsonElement corners;
+        if (!fields.TryGetList("corners"u8, out corners))
         {
-            return fallback;
+            return;
         }
 
-        return Find(words, word);
-    }
-
-    /// <summary>An opening's corners; the problem, without the opening's name, when they can't be read.</summary>
-    public static bool TryReadCorners(JsonElement corners, OpeningCorner[] into, out string problem)
-    {
-        problem = string.Empty;
-        if (corners.ValueKind != JsonValueKind.Array || corners.GetArrayLength() != PlanOpening.CornerCount)
+        if (corners.GetArrayLength() != PlanOpening.CornerCount)
         {
-            problem = "'s corners are not a list of four.";
-            return false;
+            fields.Tell("corners"u8, "are not a list of four, so they are left out.");
+            return;
         }
 
         int index = 0;
         foreach (JsonElement corner in corners.EnumerateArray())
         {
-            if (corner.ValueKind == JsonValueKind.Number)
-            {
-                into[index] = OpeningCorner.Round(corner.GetSingle());
-            }
-            else if (corner.ValueKind == JsonValueKind.Object)
-            {
-                OpeningCorner read = new OpeningCorner(0, 0, CornerProfileType.Round, 0);
-                JsonElement size;
-                if (corner.TryGetProperty("size"u8, out size) && size.ValueKind == JsonValueKind.Array && size.GetArrayLength() == 2)
-                {
-                    read.Across = size[0].GetSingle();
-                    read.Up = size[1].GetSingle();
-                }
-
-                string profile = ReadText(corner, "profile"u8);
-                if (profile.Length > 0)
-                {
-                    int found = Find(Profiles, profile);
-                    if (found < 0)
-                    {
-                        problem = "'s corner has the profile " + profile + ", not round, pointed, straight or scooped.";
-                        return false;
-                    }
-
-                    read.Profile = (CornerProfileType)found;
-                }
-
-                read.Amount = ReadNumber(corner, "amount"u8, 0);
-                into[index] = read;
-            }
-            else
-            {
-                problem = "'s corner is neither a number nor an object.";
-                return false;
-            }
-
+            into[index] = ReadCorner(fields, corner);
             index++;
         }
+    }
 
-        return true;
+    private static OpeningCorner ReadCorner(FieldReader fields, JsonElement corner)
+    {
+        OpeningCorner read = new OpeningCorner(0, 0, CornerProfileType.Round, 0);
+        if (corner.ValueKind == JsonValueKind.Number)
+        {
+            float size;
+            if (!FieldReader.TryReadNumber(corner, out size) || size < 0 || size > MostLength)
+            {
+                fields.Tell("corners"u8, "have a size that is not from 0 to 1000, so that corner is square.");
+                return read;
+            }
+
+            return OpeningCorner.Round(size);
+        }
+
+        FieldReader part = fields.Over(corner, "opening's corner");
+        Span<float> sizes = stackalloc float[2];
+        if (part.Numbers("size"u8, sizes))
+        {
+            read.Across = Math.Clamp(sizes[0], 0, MostLength);
+            read.Up = Math.Clamp(sizes[1], 0, MostLength);
+        }
+
+        read.Profile = (CornerProfileType)part.Word("profile"u8, Profiles, 0);
+        read.Amount = part.Number("amount"u8, 0, 0, MostLength);
+        return read;
     }
 
     public static void WriteCorners(Utf8JsonWriter writer, OpeningCorner[] corners)
@@ -607,82 +564,5 @@ public static class PlanJson
         }
 
         writer.WriteEndObject();
-    }
-
-    private static JsonElement.ArrayEnumerator ReadList(JsonElement value, ReadOnlySpan<byte> name)
-    {
-        JsonElement list;
-        if (value.TryGetProperty(name, out list) && list.ValueKind == JsonValueKind.Array)
-        {
-            return list.EnumerateArray();
-        }
-
-        return EmptyList.EnumerateArray();
-    }
-
-    private static JsonElement MakeEmptyList()
-    {
-        using JsonDocument document = JsonDocument.Parse("[]");
-        return document.RootElement.Clone();
-    }
-
-    public static float ReadNumber(JsonElement value, ReadOnlySpan<byte> name, float fallback)
-    {
-        JsonElement found;
-        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out found) && found.ValueKind == JsonValueKind.Number)
-        {
-            return found.GetSingle();
-        }
-
-        return fallback;
-    }
-
-    private static int ReadInteger(JsonElement value, ReadOnlySpan<byte> name)
-    {
-        JsonElement found;
-        int number;
-        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out found) && found.ValueKind == JsonValueKind.Number &&
-            found.TryGetInt32(out number))
-        {
-            return number;
-        }
-
-        return 0;
-    }
-
-    public static bool ReadBoolean(JsonElement value, ReadOnlySpan<byte> name, bool fallback)
-    {
-        JsonElement found;
-        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out found) &&
-            (found.ValueKind == JsonValueKind.True || found.ValueKind == JsonValueKind.False))
-        {
-            return found.GetBoolean();
-        }
-
-        return fallback;
-    }
-
-    public static string ReadText(JsonElement value, ReadOnlySpan<byte> name)
-    {
-        JsonElement found;
-        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out found) && found.ValueKind == JsonValueKind.String)
-        {
-            return found.GetString()!;
-        }
-
-        return string.Empty;
-    }
-
-    public static int Find(string[] words, string word)
-    {
-        for (int i = 0; i < words.Length; i++)
-        {
-            if (string.Equals(words[i], word, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 }

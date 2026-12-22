@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -46,12 +45,12 @@ public sealed class AskMusicEffect : Effect
     internal static AskMusicEffect Read(MusicPlayer? player, TagRegistry tags, JsonElement data, bool releases)
     {
         AskMusicEffect effect = new AskMusicEffect(player);
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         effect.Releases = releases;
         effect.Tag = fields.Tag("tag"u8, tags);
         if (effect.Tag.IsNone)
         {
-            throw new InvalidDataException("An askMusic or releaseMusic effect names its tag.");
+            fields.Tell("tag"u8, "is left out.");
         }
 
         return effect;

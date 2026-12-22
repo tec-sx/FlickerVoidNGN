@@ -107,15 +107,8 @@ public sealed class MapKit : GameModule
 
         private static EntityId ReadMarker(JsonElement data)
         {
-            FieldReader fields = FieldReader.Silent(data);
-            string? text = fields.Text("marker"u8);
-            EntityId id = default;
-            if (text is not null && !EntityId.TryParse(text, out id))
-            {
-                throw new JsonException("The marker '" + text + "' is not an id of sixteen hex digits.");
-            }
-
-            return id;
+            FieldReader fields = FieldReader.ForRule(data);
+            return fields.Id("marker"u8);
         }
     }
 }

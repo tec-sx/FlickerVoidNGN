@@ -15,6 +15,9 @@ public struct CameraTransition
     /// <summary>The words a transition's <c>type</c> takes, a cut first; tools offer them.</summary>
     public static readonly string[] TypeNames = new string[] { "cut", "blend", "fade", "dissolve" };
 
+    /// <summary>The longest a part of a transition takes.</summary>
+    public const float MostSeconds = 60;
+
     public CameraTransitionType Type;
 
     /// <summary>Seconds a blend or a dissolve takes, or a fade takes to go dark.</summary>
@@ -60,47 +63,26 @@ public struct CameraTransition
         return transition;
     }
 
-    /// <summary>The transition a field holds; a cut when it is left out, or, with the problem, when it can't be read.</summary>
-    public static CameraTransition Read(FieldReader owner, ReadOnlySpan<byte> name, out string? problem)
+    /// <summary>The transition a field holds; a cut when it is left out, and told when it can't be read.</summary>
+    public static CameraTransition Read(FieldReader owner, ReadOnlySpan<byte> name)
     {
-        problem = null;
         CameraTransition transition = new CameraTransition();
-        JsonElement data;
-        if (!owner.TryGet(name, out data))
-        {
-            return transition;
-        }
-
-        if (data.ValueKind != JsonValueKind.Object)
-        {
-            problem = "its transition is not an object.";
-            return transition;
-        }
-
         FieldReader fields = owner.Inside(name);
-        string type = fields.Text("type"u8, "cut");
-        switch (type)
+        transition.Type = (CameraTransitionType)fields.Word("type"u8, TypeNames, (int)CameraTransitionType.Cut);
+        if (transition.Type == CameraTransitionType.Cut)
         {
-            case "cut":
-                return transition;
-            case "blend":
-                transition.Type = CameraTransitionType.Blend;
-                transition.Ease = EaseType.EaseInOut;
-                break;
-            case "fade":
-                transition.Type = CameraTransitionType.Fade;
-                break;
-            case "dissolve":
-                transition.Type = CameraTransitionType.Dissolve;
-                break;
-            default:
-                problem = "its transition's type \"" + type + "\" is none of cut, blend, fade and dissolve.";
-                return transition;
+            return transition;
         }
 
-        transition.Seconds = fields.Number("seconds"u8, 0.5f, 0, float.MaxValue);
-        transition.InSeconds = fields.Number("inSeconds"u8, transition.Seconds, 0, float.MaxValue);
-        transition.Color = fields.Vector("color"u8, Vector3.Zero);
+        if (transition.Type == CameraTransitionType.Blend)
+        {
+            transition.Ease = EaseType.EaseInOut;
+        }
+
+        transition.Seconds = fields.Number("seconds"u8, 0.5f, 0, MostSeconds);
+        transition.InSeconds = fields.Number("inSeconds"u8, transition.Seconds, 0, MostSeconds);
+        Vector3 color = fields.Vector("color"u8, Vector3.Zero);
+        transition.Color = Vector3.Clamp(color, Vector3.Zero, Vector3.One);
         string ease = fields.Text("ease"u8, "");
         if (ease.Length > 0)
         {
@@ -111,7 +93,7 @@ public struct CameraTransition
             }
             else
             {
-                problem = "its transition's ease \"" + ease + "\" is no ease.";
+                fields.Tell("ease"u8, "'" + ease + "' is no ease.");
             }
         }
 

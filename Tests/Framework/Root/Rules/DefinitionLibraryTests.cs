@@ -272,9 +272,10 @@ public class DefinitionLibraryTests
         builder.Tags.Declare("Item.Ale");
         DefinitionLibrary library = builder.Build();
 
-        Action load = () => library.LoadFolder("Items");
+        int kept = library.LoadFolder("Items");
 
-        load.Should().Throw<ResourceException>().WithMessage("Items/Beer.sldata*Item.Ale*Items/Ale.sldata*");
+        kept.Should().Be(1);
+        library.Problems.Should().ContainSingle().Which.Should().Match("Items/Beer.sldata*Item.Ale*Items/Ale.sldata*");
     }
 
     [Fact]
@@ -288,6 +289,24 @@ public class DefinitionLibraryTests
         library.LoadFolder("Items");
 
         library.Problems.Should().ContainSingle(problem => problem.Contains("'quest'"));
+    }
+
+    [Fact]
+    public void AFileThatCannotBeReadIsLeftOutAndNamedAndTheRestIsRead()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Ale.sldata", Ale)
+            .WithFile("Items/Broken.sldata", "{ \"type\": \"item\", ")
+            .WithFile("Items/Null.sldata", Ale.Replace("\"Item.Ale\"", "null"));
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+
+        int kept = library.LoadFolder("Items");
+
+        kept.Should().Be(1);
+        library.Problems.Should().HaveCount(2);
+        library.Problems.Should().Contain(problem => problem.StartsWith("Items/Broken.sldata is left out: "));
+        library.Problems.Should().Contain(problem => problem.StartsWith("Items/Null.sldata is left out: "));
     }
 }
 

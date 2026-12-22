@@ -35,20 +35,9 @@ public readonly struct RuleThing
 
     public static RuleThing Read(JsonElement data)
     {
-        FieldReader fields = FieldReader.Silent(data);
-        EntityId id = default;
-        string? text = fields.Text("entity"u8);
-        if (text is not null && text.Length > 0 && !EntityId.TryParse(text, out id))
-        {
-            throw new JsonException("The entity '" + text + "' is not an id of sixteen hex digits.");
-        }
-
-        RuleSubjectType on = RuleSubjectType.Target;
-        if (fields.Text("on"u8) == "instigator")
-        {
-            on = RuleSubjectType.Instigator;
-        }
-
+        FieldReader fields = FieldReader.ForRule(data);
+        EntityId id = fields.Id("entity"u8);
+        RuleSubjectType on = fields.Subject(RuleSubjectType.Target);
         return new RuleThing(id, on);
     }
 }

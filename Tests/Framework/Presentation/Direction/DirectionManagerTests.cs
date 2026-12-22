@@ -347,7 +347,7 @@ public sealed class DirectionManagerTests : IDisposable
 
         string log = _builder.LogText();
         log.Should().Contain("Wide (00000000000000c1): its camera's fieldOfView is a text, not a number, so 50 is used.");
-        log.Should().Contain("Wide (00000000000000c1): its camera's near -1 is outside what it takes (at least 0.001), so 0.001 is used.");
+        log.Should().Contain("Wide (00000000000000c1): its camera's near -1 is outside what it takes (from 0.001 to 10000), so 0.001 is used.");
     }
 
     [Fact]

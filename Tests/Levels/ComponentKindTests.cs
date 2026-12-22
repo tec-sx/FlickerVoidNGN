@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Tests.Sweeps;
 
 namespace Straylight.Levels.Tests;
 
@@ -258,5 +261,133 @@ public sealed class ComponentKindTests : IDisposable
                 Compare(where + "." + field.Name + " (added)", value, field.Value, differences);
             }
         }
+    }
+
+    [Fact]
+    public void AWrongValueInAnyRowIsToldAndLeavesOnlyNumbersThatHold()
+    {
+        _builder.Build(KindExamples.Named);
+        List<string> faults = new List<string>();
+        for (int i = 0; i < KindExamples.All.Length; i++)
+        {
+            KindExample example = KindExamples.All[i];
+            if (example.Row.TrimStart()[0] == '{')
+            {
+                SweepRow(example, i.ToString(CultureInfo.InvariantCulture) + " " + example.Kind, faults);
+            }
+        }
+
+        string.Join("\n", faults).Should().BeEmpty();
+    }
+
+    // Every case of the row is an entity of one scene, loaded, drawn and written back.
+    private void SweepRow(KindExample example, string where, List<string> faults)
+    {
+        List<SweepCase> cases = Sweep.Cases(example.Row);
+        StringBuilder entries = new StringBuilder("{ \"id\": \"0000000000000fff\", \"name\": \"First\" }");
+        for (int i = 0; i < cases.Count; i++)
+        {
+            // Apart from each other, so few are in the picture and it is drawn fast.
+            string beside = example.Beside;
+            if (example.Kind == "building")
+            {
+                beside = "\"transform\": { \"position\": [" + (i * 40).ToString(CultureInfo.InvariantCulture) + ", 0, 0] }";
+            }
+
+            AppendEntry(entries, i, example.Kind, cases[i].Json, beside);
+        }
+
+        string told;
+        string written;
+        try
+        {
+            written = _builder.LoadAgain(entries.ToString(), out told);
+        }
+        catch (Exception exception)
+        {
+            faults.Add(where + " threw " + exception.GetType().Name + ": " + exception.Message);
+            return;
+        }
+
+        foreach (string line in told.Split('\n'))
+        {
+            if (line.Contains(" Error ", StringComparison.Ordinal) || line.Contains(" Critical ", StringComparison.Ordinal))
+            {
+                faults.Add(where + ": " + line);
+            }
+        }
+
+        HashSet<string> named = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match match in Regex.Matches(told, "Example ([0-9]+)"))
+        {
+            named.Add(match.Groups[1].Value);
+        }
+
+        using JsonDocument saved = JsonDocument.Parse(written);
+        for (int i = 0; i < cases.Count; i++)
+        {
+            if (cases[i].WrongKind && !named.Contains(i.ToString(CultureInfo.InvariantCulture)) && !IsTakenToo(example.Kind, cases[i]))
+            {
+                faults.Add(where + ": " + cases[i] + " is not told");
+            }
+        }
+
+        FindOddNumbers(where, saved.RootElement, cases, example.Kind, named, faults);
+    }
+
+    // One number scales every way alike, and a fact takes any value.
+    private static bool IsTakenToo(string kind, SweepCase item)
+    {
+        if (kind == "toggle" && item.Path.EndsWith("Effects.0.value", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return kind == "transform" && item.Path == "scale" && item.WrongKind && JsonNode.Parse(item.Value)!.GetValueKind() == JsonValueKind.Number;
+    }
+
+    private static void FindOddNumbers(string where, JsonElement scene, List<SweepCase> cases, string kind, HashSet<string> named, List<string> faults)
+    {
+        foreach (JsonElement entry in scene.GetProperty("entities").EnumerateArray())
+        {
+            int index = int.Parse(entry.GetProperty("id").GetString()!, NumberStyles.HexNumber, CultureInfo.InvariantCulture) - FirstId;
+            JsonElement row;
+            bool told = named.Contains(index.ToString(CultureInfo.InvariantCulture));
+            if (index >= 0 && !told && !IsTakenToo(kind, cases[index]) && entry.TryGetProperty(kind, out row) && HasOddNumber(row))
+            {
+                faults.Add(where + ": " + cases[index] + " is kept");
+            }
+        }
+    }
+
+    private static bool HasOddNumber(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            return Math.Abs(value.GetDouble()) > 1e9;
+        }
+
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty field in value.EnumerateObject())
+            {
+                if (HasOddNumber(field.Value))
+                {
+                    return true;
+                }
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in value.EnumerateArray())
+            {
+                if (HasOddNumber(item))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

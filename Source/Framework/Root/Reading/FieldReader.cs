@@ -7,15 +7,23 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Reading;
 
 /// <summary>
 /// Reads the fields of one scene row or one part of a file, each with its default when left out, and tells a field of the wrong
-/// kind, a number that is not finite and one outside its range, naming where it was: the scene, the entity and the kind, or the file.
+/// kind, a number that is not finite and one outside its range, naming where it was: the scene, the entity and the kind, the file, or the rule.
 /// </summary>
 public readonly ref struct FieldReader
 {
+    /// <summary>The largest number a field holds, either way, so what is made from a few of them is a number still.</summary>
+    public const float MostNumber = 1e9f;
+
+    private static readonly string[] SubjectNames = new string[] { "target", "instigator" };
+
+    private const int ThrowsRow = -2;
+
     /// <summary>The object read; a value that is not an object reads as every field left out.</summary>
     public readonly JsonElement Data;
 
@@ -47,7 +55,23 @@ public readonly ref struct FieldReader
         return new FieldReader(data, null, null, -1, problems, where);
     }
 
-    /// <summary>Reads as the others do but tells nothing, for what has nowhere to tell yet, such as a rule's effect.</summary>
+    /// <summary>
+    /// A rule: a condition, an effect, a task or a node. The first wrong value throws a <see cref="JsonException"/> naming the rule and
+    /// the field, so whoever reads the file the rule is in tells it and leaves the rule out.
+    /// </summary>
+    public static FieldReader ForRule(JsonElement data)
+    {
+        string where = "rule";
+        JsonElement type;
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("type"u8, out type) && type.ValueKind == JsonValueKind.String)
+        {
+            where = type.GetString()!;
+        }
+
+        return new FieldReader(data, null, null, ThrowsRow, null, where);
+    }
+
+    /// <summary>Reads as the others do but tells nothing, for what is told where it is read again.</summary>
     public static FieldReader Silent(JsonElement data)
     {
         return new FieldReader(data, null, null, -1, null, string.Empty);
@@ -67,10 +91,20 @@ public readonly ref struct FieldReader
         return new FieldReader(value, null, _context, _row, _problems, where);
     }
 
-    /// <summary>The same reader over another object, such as an item of a list, told under <paramref name="where"/>.</summary>
+    /// <summary>
+    /// The same reader over another object, such as an item of a list, told under <paramref name="where"/>; one that is not an object is
+    /// told and reads as every field left out.
+    /// </summary>
     public FieldReader Over(JsonElement data, string where)
     {
-        return new FieldReader(data, null, _context, _row, _problems, where);
+        FieldReader over = new FieldReader(data, null, _context, _row, _problems, where);
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            string found = Describe(data);
+            over.TellWhole("is " + found + ", not an object, so it is left out.");
+        }
+
+        return over;
     }
 
     public bool IsObject
@@ -165,10 +199,19 @@ public readonly ref struct FieldReader
         return ReadDouble(name, fallback, double.NegativeInfinity, double.PositiveInfinity, true);
     }
 
-    /// <summary>A whole number; one with a fraction is a wrong value.</summary>
+    /// <summary>A whole number, held inside the range the row's kind names for the field; one with a fraction is a wrong value.</summary>
     public int Int(ReadOnlySpan<byte> name, int fallback)
     {
-        return Int(name, fallback, int.MinValue, int.MaxValue);
+        double least = double.NegativeInfinity;
+        double most = double.PositiveInfinity;
+        if (_kind is not null)
+        {
+            _kind.TryGetRange(name, out least, out most);
+        }
+
+        int lowest = (int)Math.Max(least, int.MinValue);
+        int highest = (int)Math.Min(most, int.MaxValue);
+        return Int(name, fallback, lowest, highest);
     }
 
     public int Int(ReadOnlySpan<byte> name, int fallback, int least, int most)
@@ -253,12 +296,115 @@ public readonly ref struct FieldReader
         return value.GetString();
     }
 
+    /// <summary>One of the words, as its place among them; the fallback when left out, and told when it is none of them.</summary>
+    public int Word(ReadOnlySpan<byte> name, string[] words, int fallback)
+    {
+        string? text = Text(name);
+        if (text is null || text.Length == 0)
+        {
+            return fallback;
+        }
+
+        for (int i = 0; i < words.Length; i++)
+        {
+            if (string.Equals(words[i], text, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        string known = string.Join(", ", words);
+        Tell(name, "'" + text + "' is none of " + known + ", so " + words[fallback] + " is used.");
+        return fallback;
+    }
+
+    /// <summary>A text the player reads, with its key; empty when left out.</summary>
+    public LocalizedText Localized(ReadOnlySpan<byte> name)
+    {
+        FieldReader part = Inside(name);
+        return LocalizedText.Read(part);
+    }
+
+    /// <summary>The conditions of a field, none when left out, and their JSON for writing them back; none, and told, when they can't be read.</summary>
+    public ConditionSet Conditions(ReadOnlySpan<byte> name, RuleTypes rules, out string? json)
+    {
+        json = null;
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return ConditionSet.Empty;
+        }
+
+        json = value.GetRawText();
+        try
+        {
+            return rules.ReadConditions(value);
+        }
+        catch (Exception exception) when (RuleTypes.IsDataFault(exception))
+        {
+            Tell(name, "can't be read, so nothing is asked: " + exception.Message);
+            return ConditionSet.Empty;
+        }
+    }
+
+    /// <summary>The effects of a field, none when left out, and their JSON for writing them back; none, and told, when they can't be read.</summary>
+    public EffectList Effects(ReadOnlySpan<byte> name, RuleTypes rules, out string? json)
+    {
+        json = null;
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return EffectList.Empty;
+        }
+
+        json = value.GetRawText();
+        try
+        {
+            return rules.ReadEffects(value);
+        }
+        catch (Exception exception) when (RuleTypes.IsDataFault(exception))
+        {
+            Tell(name, "can't be read, so nothing is done: " + exception.Message);
+            return EffectList.Empty;
+        }
+    }
+
+    /// <summary>Which entity a rule is about, by its field <c>on</c>: the target or the instigator.</summary>
+    public RuleSubjectType Subject(RuleSubjectType fallback)
+    {
+        return (RuleSubjectType)Word("on"u8, SubjectNames, (int)fallback);
+    }
+
+    /// <summary>A tag by its name, which some module or file declared; none when left out, and told when nobody declared it.</summary>
+    public Tag KnownTag(ReadOnlySpan<byte> name, TagRegistry tags)
+    {
+        string? text = Text(name);
+        if (text is null || text.Length == 0)
+        {
+            return Rules.Tag.None;
+        }
+
+        Tag known;
+        if (!tags.TryGet(text, out known))
+        {
+            Tell(name, "'" + text + "' was never declared.");
+        }
+
+        return known;
+    }
+
     /// <summary>A tag by its name, declared when new; none when left out.</summary>
     public Tag Tag(ReadOnlySpan<byte> name, TagRegistry tags)
     {
         string? text = Text(name);
         if (text is null || text.Length == 0)
         {
+            return Rules.Tag.None;
+        }
+
+        if (!TagRegistry.IsName(text))
+        {
+            Tell(name, "'" + text + "' is not a tag name, words joined by single dots.");
             return Rules.Tag.None;
         }
 
@@ -356,7 +502,10 @@ public readonly ref struct FieldReader
         return Quaternion.Normalize(rotation);
     }
 
-    /// <summary>A list of as many finite numbers as <paramref name="numbers"/> holds; false, and told, for anything else.</summary>
+    /// <summary>
+    /// A list of as many finite numbers as <paramref name="numbers"/> holds, each held inside the range the row's kind names for the
+    /// field; false, and told, for anything else.
+    /// </summary>
     public bool Numbers(ReadOnlySpan<byte> name, Span<float> numbers)
     {
         JsonElement value;
@@ -370,6 +519,23 @@ public readonly ref struct FieldReader
             string expected = "not a list of " + numbers.Length.ToString(CultureInfo.InvariantCulture) + " finite numbers";
             TellValue(name, value, expected, "its default is used");
             return false;
+        }
+
+        double least;
+        double most;
+        if (_kind is null || !_kind.TryGetRange(name, out least, out most))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < numbers.Length; i++)
+        {
+            float read = numbers[i];
+            numbers[i] = (float)Math.Clamp(read, least, most);
+            if (numbers[i] != read)
+            {
+                TellRange(name, read, least, most, numbers[i]);
+            }
         }
 
         return true;
@@ -386,22 +552,28 @@ public readonly ref struct FieldReader
         int index = 0;
         foreach (JsonElement item in value.EnumerateArray())
         {
-            double read;
-            if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out read))
+            if (!TryReadNumber(item, out numbers[index]))
             {
                 return false;
             }
 
-            float number = (float)read;
-            if (!float.IsFinite(number))
-            {
-                return false;
-            }
-
-            numbers[index] = number;
             index++;
         }
 
+        return true;
+    }
+
+    /// <summary>A number value no larger than <see cref="MostNumber"/>; false for any other value.</summary>
+    public static bool TryReadNumber(JsonElement value, out float number)
+    {
+        number = 0;
+        double read;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out read) || !(Math.Abs(read) <= MostNumber))
+        {
+            return false;
+        }
+
+        number = (float)read;
         return true;
     }
 
@@ -409,14 +581,33 @@ public readonly ref struct FieldReader
     public void Tell(ReadOnlySpan<byte> name, string text)
     {
         string field = Encoding.UTF8.GetString(name);
-        string message = "its " + _where + "'s " + field + " " + text;
         if (_context is not null)
         {
-            _context.Problem(_row, message);
+            _context.Problem(_row, "its " + _where + "'s " + field + " " + text);
         }
         else if (_problems is not null)
         {
             _problems.Add(_where + ": " + field + " " + text);
+        }
+        else if (_row == ThrowsRow)
+        {
+            throw new JsonException(_where + "'s " + field + " " + text);
+        }
+    }
+
+    private void TellWhole(string text)
+    {
+        if (_context is not null)
+        {
+            _context.Problem(_row, "its " + _where + " " + text);
+        }
+        else if (_problems is not null)
+        {
+            _problems.Add(_where + " " + text);
+        }
+        else if (_row == ThrowsRow)
+        {
+            throw new JsonException(_where + " " + text);
         }
     }
 
@@ -435,13 +626,13 @@ public readonly ref struct FieldReader
             return fallback;
         }
 
-        bool finite = double.IsFinite(read);
-        if (!wide)
+        double limit = MostNumber;
+        if (wide)
         {
-            finite = float.IsFinite((float)read);
+            limit = double.MaxValue;
         }
 
-        if (!finite)
+        if (!(Math.Abs(read) <= limit))
         {
             Tell(name, Format(read) + " is beyond what it holds, so " + Used(fallback) + ".");
             return fallback;
@@ -459,7 +650,7 @@ public readonly ref struct FieldReader
 
     private void TellValue(ReadOnlySpan<byte> name, JsonElement value, string expected, string used)
     {
-        if (_context is null && _problems is null)
+        if (_context is null && _problems is null && _row != ThrowsRow)
         {
             return;
         }
@@ -469,7 +660,7 @@ public readonly ref struct FieldReader
 
     private void TellRange(ReadOnlySpan<byte> name, double read, double least, double most, double held)
     {
-        if (_context is null && _problems is null)
+        if (_context is null && _problems is null && _row != ThrowsRow)
         {
             return;
         }

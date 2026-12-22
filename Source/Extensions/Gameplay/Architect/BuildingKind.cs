@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Gameplay.Architect;
@@ -39,14 +40,8 @@ public sealed class BuildingKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            BuildingPlan plan;
-            string problem;
-            if (!PlanJson.TryRead(data[i], out plan, out problem))
-            {
-                context.Problem(i, problem);
-                continue;
-            }
-
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            BuildingPlan plan = PlanJson.Read(fields);
             _fittings.Clear();
             for (int s = 0; s < plan.Storeys.Count; s++)
             {

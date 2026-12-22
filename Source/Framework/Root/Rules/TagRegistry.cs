@@ -90,6 +90,12 @@ public sealed class TagRegistry
         }
     }
 
+    /// <summary>Whether the text can name a tag: words joined by single dots.</summary>
+    public static bool IsName(string name)
+    {
+        return name.Length > 0 && name[0] != '.' && name[name.Length - 1] != '.' && !name.Contains("..", StringComparison.Ordinal);
+    }
+
     /// <summary>The tag of this name, declared with every tag above it if it was not yet; a kit declares the branches it reads.</summary>
     public Tag Declare(string name)
     {
@@ -98,7 +104,7 @@ public sealed class TagRegistry
             return known;
         }
 
-        if (name.Length == 0 || name[0] == '.' || name[name.Length - 1] == '.' || name.Contains("..", StringComparison.Ordinal))
+        if (!IsName(name))
         {
             throw new ArgumentException("'" + name + "' is not a tag name: words joined by single dots.", nameof(name));
         }

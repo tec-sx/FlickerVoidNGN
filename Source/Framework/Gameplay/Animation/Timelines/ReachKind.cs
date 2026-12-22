@@ -111,23 +111,23 @@ internal sealed class ReachKind : ComponentKind
 
     private static ReachPlace[] ReadPlaces(FieldReader fields)
     {
-        JsonElement data;
-        if (!fields.TryGet("places"u8, out data) || data.ValueKind != JsonValueKind.Object)
+        FieldReader all = fields.Inside("places"u8);
+        if (!all.IsObject)
         {
             return Array.Empty<ReachPlace>();
         }
 
         List<ReachPlace> places = new List<ReachPlace>();
-        foreach (JsonProperty property in data.EnumerateObject())
+        foreach (JsonProperty property in all.Data.EnumerateObject())
         {
-            if (property.Value.ValueKind != JsonValueKind.Object)
+            FieldReader placeFields = fields.Over(property.Value, "reach's place " + property.Name);
+            if (!placeFields.IsObject)
             {
                 continue;
             }
 
             ReachPlace place = new ReachPlace();
             place.Name = property.Name;
-            FieldReader placeFields = fields.Over(property.Value, "reach's place " + property.Name);
             place.Position = placeFields.Vector("position"u8, Vector3.Zero);
             place.Rotation = placeFields.Rotation("rotation"u8, Quaternion.Identity);
             places.Add(place);

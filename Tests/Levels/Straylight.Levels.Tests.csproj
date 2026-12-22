@@ -18,6 +18,11 @@
     <ProjectReference Include="../../Source/Kits/Map/Straylight.Kits.Map.csproj" />
     <ProjectReference Include="../../Source/Kits/Story/Straylight.Kits.Story.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Framework/Root/Sweeps/Sweep.cs" Link="Sweeps/Sweep.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepCase.cs" Link="Sweeps/SweepCase.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepResult.cs" Link="Sweeps/SweepResult.cs" />
+  </ItemGroup>
   <!-- Builds the Engine's graphics content and the extensions' into Content beside the tests. -->
   <Import Project="../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
 </Project>

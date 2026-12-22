@@ -1,7 +1,10 @@
 using System.Numerics;
+using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Tests.Sweeps;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Tests.Reading;
 
@@ -125,5 +128,87 @@ public sealed class FieldReaderTests : IDisposable
         FieldReader shake = fields.Inside("shake"u8);
         shake.Number("position"u8, 0);
         return builder.Problems.Count > 0;
+    }
+
+    [Fact]
+    public void AWordIsItsPlaceAmongThoseKnownAndAnotherIsTold()
+    {
+        FieldReader fields = _builder.Read("""{ "look": "ALONG", "drive": "engine" }""");
+        string[] looks = new string[] { "target", "along" };
+
+        fields.Word("look"u8, looks, 0).Should().Be(1);
+        fields.Word("missing"u8, looks, 1).Should().Be(1);
+        fields.Word("drive"u8, looks, 0).Should().Be(0);
+
+        _builder.Problems.Should().Equal("Moods/Dusk.slmood: drive 'engine' is none of target, along, so target is used.");
+    }
+
+    [Fact]
+    public void ARuleThrowsAtItsFirstWrongValueNamingItselfAndTheField()
+    {
+        Action read = () => _builder.ReadRule("""{ "type": "shakeCamera", "seconds": "long" }""").Number("seconds"u8, 1);
+        Action inside = () => _builder.ReadRule("""{ "type": "switchCamera", "transition": { "seconds": -1 } }""").Inside("transition"u8).Number("seconds"u8, 1, 0, 60);
+
+        read.Should().Throw<JsonException>().WithMessage("shakeCamera's seconds is a text, not a number*");
+        inside.Should().Throw<JsonException>().WithMessage("switchCamera's transition's seconds -1 is outside*");
+    }
+
+    [Fact]
+    public void AKeyedTextTellsItsWrongFields()
+    {
+        FieldReader fields = _builder.Read("""{ "label": { "key": "Map.Inn", "text": 5 }, "needs": "a key" }""");
+
+        LocalizedText label = fields.Localized("label"u8);
+        LocalizedText needs = fields.Localized("needs"u8);
+
+        label.Key.Should().Be("Map.Inn");
+        label.Text.Should().BeEmpty();
+        needs.IsEmpty.Should().BeTrue();
+        _builder.Problems.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void RulesThatCannotBeReadAreToldKeptAsWrittenAndDoNothing()
+    {
+        FieldReader fields = _builder.Read("""{ "when": [ { "type": "isRaining" } ], "do": [ { "type": "addFact" } ] }""");
+        RuleTypes rules = new RuleTypes(new TagRegistry());
+
+        string? when;
+        string? done;
+        ConditionSet conditions = fields.Conditions("when"u8, rules, out when);
+        EffectList effects = fields.Effects("do"u8, rules, out done);
+
+        conditions.Conditions.Should().BeEmpty();
+        effects.Effects.Should().BeEmpty();
+        when.Should().Contain("isRaining");
+        done.Should().Contain("addFact");
+        _builder.Problems.Should().HaveCount(2);
+        _builder.Problems[0].Should().Contain("isRaining");
+        _builder.Problems[1].Should().Contain("fact is left out");
+    }
+
+    [Fact]
+    public void ATagThatIsNoNameAndOneNobodyDeclaredAreTold()
+    {
+        FieldReader fields = _builder.Read("""{ "tag": "Status..Drunk", "known": "Nobody.Said" }""");
+        TagRegistry tags = new TagRegistry();
+
+        fields.Tag("tag"u8, tags).IsNone.Should().BeTrue();
+        fields.KnownTag("known"u8, tags).IsNone.Should().BeTrue();
+
+        _builder.Problems.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void AnItemOfAListThatIsNoObjectIsTold()
+    {
+        FieldReader fields = _builder.Read("""{ "layers": [ 5 ] }""");
+        JsonElement list;
+        fields.TryGetList("layers"u8, out list).Should().BeTrue();
+
+        FieldReader item = fields.Over(list[0], "the layer");
+
+        item.IsObject.Should().BeFalse();
+        _builder.Problems.Should().Equal("the layer is a number, not an object, so it is left out.");
     }
 }

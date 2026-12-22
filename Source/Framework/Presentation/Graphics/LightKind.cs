@@ -34,6 +34,15 @@ internal sealed class LightKind : ComponentKind
         _graphics = graphics;
         _resources = resources;
         _spot = spot;
+        SetMinimum("color", 0);
+        SetMinimum("intensity", 0);
+        SetRange("range", 0.05, 10000);
+        SetRange("sourceRadius", 0, 100);
+        if (spot)
+        {
+            SetRange("innerAngle", 0, 88);
+            SetRange("outerAngle", 1, 89);
+        }
     }
 
     public override bool IsSaved
@@ -233,6 +242,12 @@ internal sealed class LightKind : ComponentKind
         light.Range = fields.Number("range"u8, light.Range);
         light.InnerConeAngle = fields.Number("innerAngle"u8, light.InnerConeAngle);
         light.OuterConeAngle = fields.Number("outerAngle"u8, light.OuterConeAngle);
+        if (light.InnerConeAngle > light.OuterConeAngle)
+        {
+            fields.Tell("innerAngle"u8, "is wider than its outerAngle, so it is as wide.");
+            light.InnerConeAngle = light.OuterConeAngle;
+        }
+
         light.SourceRadius = fields.Number("sourceRadius"u8, light.SourceRadius);
         light.CastsShadows = fields.Switch("castsShadows"u8, light.CastsShadows);
         string cookie = fields.Text("cookie"u8, "");

@@ -92,28 +92,14 @@ public sealed class ToggleKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Table.Remove(entities[i]);
             ref Toggle row = ref Table.Add(entities[i]);
             row.On = fields.Switch("on"u8, false);
-            row.OnEffects = ReadEffects(item, "onEffects"u8, out row.OnText);
-            row.OffEffects = ReadEffects(item, "offEffects"u8, out row.OffText);
+            row.OnEffects = fields.Effects("onEffects"u8, _rules, out row.OnText);
+            row.OffEffects = fields.Effects("offEffects"u8, _rules, out row.OffText);
         }
-    }
-
-    private EffectList ReadEffects(JsonElement item, ReadOnlySpan<byte> name, out string? text)
-    {
-        JsonElement effects;
-        text = null;
-        if (item.TryGetProperty(name, out effects))
-        {
-            text = effects.GetRawText();
-            return _rules.ReadEffects(effects);
-        }
-
-        return EffectList.Empty;
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)

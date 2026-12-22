@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Straylight.Engine.Services.Logging;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
@@ -58,7 +60,7 @@ public sealed class RuleTypes
 
     /// <summary>
     /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
-    /// included, tags read by name, keyed texts as their objects, references to definitions by their ids, and conditions, effects and requirements through the kinds
+    /// included, a null refused where a field takes none, tags read by name, keyed texts as their objects, references to definitions by their ids, and conditions, effects and requirements through the kinds
     /// declared (written back as they were read).
     /// </summary>
     public JsonSerializerOptions CreateJsonOptions()
@@ -66,6 +68,7 @@ public sealed class RuleTypes
         JsonSerializerOptions options = new JsonSerializerOptions();
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.IncludeFields = true;
+        options.RespectNullableAnnotations = true;
         options.Converters.Add(new TagJsonConverter(_tags));
         options.Converters.Add(new LocalizedTextJsonConverter());
         options.Converters.Add(new RuleJsonConverter<ConditionSet>(this));
@@ -115,6 +118,13 @@ public sealed class RuleTypes
         return _entities.Contains(name);
     }
 
+    /// <summary>Whether what reading a rule threw is a fault of the data, to tell and leave out, and not of the program.</summary>
+    public static bool IsDataFault(Exception exception)
+    {
+        return exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException
+            || exception is ArgumentException || exception is FormatException || exception is InvalidDataException;
+    }
+
     /// <summary>A condition as files write it, its kind named by <c>"type"</c>; an unknown kind throws, naming it.</summary>
     public Condition ReadCondition(JsonElement data)
     {
@@ -152,7 +162,7 @@ public sealed class RuleTypes
 
             if (!data.TryGetProperty("conditions", out list))
             {
-                return set;
+                throw new JsonException("A set of conditions has a list of them in \"conditions\".");
             }
         }
 
@@ -194,13 +204,15 @@ public sealed class RuleTypes
     public Requirement ReadRequirement(JsonElement data)
     {
         Requirement requirement = new Requirement();
-        if (data.TryGetProperty("conditions", out JsonElement conditions))
+        FieldReader fields = FieldReader.ForRule(data);
+        JsonElement conditions;
+        if (fields.TryGet("conditions"u8, out conditions))
         {
             requirement.Conditions = ReadConditions(conditions);
         }
 
-        requirement.Check = RuleReading.ReadTag(data, "check", _tags);
-        requirement.Needs = RuleReading.ReadText(data, "needs");
+        requirement.Check = fields.KnownTag("check"u8, _tags);
+        requirement.Needs = fields.Localized("needs"u8);
         return requirement;
     }
 

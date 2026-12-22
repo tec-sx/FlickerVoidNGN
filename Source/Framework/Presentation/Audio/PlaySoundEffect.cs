@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
@@ -53,19 +52,14 @@ public sealed class PlaySoundEffect : Effect
     internal static PlaySoundEffect Read(AudioManager? audio, JsonElement data)
     {
         PlaySoundEffect effect = new PlaySoundEffect(audio);
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         effect.Sound = fields.Text("sound"u8, "");
         if (effect.Sound.Length == 0)
         {
-            throw new InvalidDataException("A playSound effect names its sound.");
+            fields.Tell("sound"u8, "is left out.");
         }
 
-        string on = fields.Text("on"u8, "target");
-        if (string.Equals(on, "instigator", StringComparison.OrdinalIgnoreCase))
-        {
-            effect.On = RuleSubjectType.Instigator;
-        }
-
+        effect.On = fields.Subject(RuleSubjectType.Target);
         return effect;
     }
 }

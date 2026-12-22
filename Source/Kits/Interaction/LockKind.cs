@@ -62,18 +62,12 @@ public sealed class LockKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Table.Remove(entities[i]);
             ref Lock row = ref Table.Add(entities[i]);
             row.Locked = fields.Switch("locked"u8, true);
-            JsonElement needs;
-            row.Needs = LocalizedText.Empty;
-            if (item.TryGetProperty("needs"u8, out needs))
-            {
-                row.Needs = LocalizedText.Read(needs);
-            }
+            row.Needs = fields.Localized("needs"u8);
         }
     }
 

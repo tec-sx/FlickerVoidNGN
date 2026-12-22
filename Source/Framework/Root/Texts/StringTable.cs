@@ -33,7 +33,7 @@ public sealed class StringTable
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        string culture = FieldReader.Silent(root).Text("culture"u8, "");
+        string culture = FieldReader.ForRule(root).Text("culture"u8, "");
         if (culture.Length == 0)
         {
             throw new InvalidDataException("the table names no \"culture\", such as pl.");

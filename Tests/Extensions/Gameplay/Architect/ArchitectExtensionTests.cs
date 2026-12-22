@@ -524,4 +524,36 @@ public sealed class ArchitectExtensionTests
         storey.CornerPillars.Should().BeTrue();
         storey.CornerPillarSize.Should().BeApproximately(0.7f, 0.0001f);
     }
+
+    [Theory]
+    [InlineData("\"width\": 1", "\"width\": 1000000", "width")]
+    [InlineData("\"width\": 1", "\"width\": -1", "width")]
+    [InlineData("\"along\": 3", "\"along\": \"x\"", "along")]
+    [InlineData("\"wall\": 5", "\"wall\": 50", "in no wall")]
+    [InlineData("\"anchor\": \"bottom\"", "\"anchor\": \"sideways\"", "anchor")]
+    [InlineData("\"anchor\": \"bottom\"", "\"anchor\": \"bottom\", \"corners\": [ { \"size\": [\"x\", 1] }, 0, 0, 0 ]", "size")]
+    public void AWrongOpeningIsToldAndTheRestOfTheBuildingStands(string right, string wrong, string told)
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string plan = ArchitectExtensionTestsBuilder.Room(Doorway.Replace(right, wrong));
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        builder.LogText().Should().Contain(told);
+        builder.FindPart("wall.6").IsNone.Should().BeFalse();
+        builder.FindPart("floor").IsNone.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ToolsReadAPlanOnlyWhole()
+    {
+        string plan = ArchitectExtensionTestsBuilder.Room(Doorway.Replace("\"width\": 1", "\"width\": -1"));
+        using JsonDocument document = JsonDocument.Parse(plan);
+        BuildingPlan read;
+        string problem;
+
+        PlanJson.TryRead(document.RootElement, out read, out problem).Should().BeFalse();
+
+        problem.Should().Contain("width");
+    }
 }

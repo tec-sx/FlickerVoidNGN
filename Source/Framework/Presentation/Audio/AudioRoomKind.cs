@@ -23,6 +23,9 @@ internal sealed class AudioRoomKind : ComponentKind
         : base(Key, 51)
     {
         BelongsToWorld = true;
+        SetRange("wet", 0, 1);
+        SetRange("size", 0, 1);
+        SetRange("damping", 0, 1);
         _rooms = rooms;
         _tags = tags;
         _indoors = indoors;
@@ -34,9 +37,9 @@ internal sealed class AudioRoomKind : ComponentKind
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
-            float wet = fields.Number("wet"u8, 0.3f, 0, 1);
-            float size = fields.Number("size"u8, 0.5f, 0, 1);
-            float damping = fields.Number("damping"u8, 0.5f, 0, 1);
+            float wet = fields.Number("wet"u8, 0.3f);
+            float size = fields.Number("size"u8, 0.5f);
+            float damping = fields.Number("damping"u8, 0.5f);
             Tag mix = fields.Tag("mix"u8, _tags);
             if (mix.IsNone)
             {

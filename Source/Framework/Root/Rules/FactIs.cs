@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Rules;
 
@@ -8,6 +9,8 @@ namespace Straylight.Framework.Rules;
 /// </summary>
 public sealed class FactIs : Condition
 {
+    private static readonly string[] CompareNames = new string[] { "equal", "notEqual", "less", "lessOrEqual", "greater", "greaterOrEqual" };
+
     public Tag Fact;
     public CompareType Compare;
     public FactValue Value;
@@ -34,15 +37,11 @@ public sealed class FactIs : Condition
     public static FactIs Read(JsonElement data, TagRegistry tags)
     {
         FactIs condition = new FactIs();
-        condition.Fact = RuleReading.ReadTag(data, "fact", tags);
-        condition.Compare = RuleReading.ReadCompare(data);
-        condition.Value = FactValue.From(true);
-        if (data.TryGetProperty("value", out JsonElement value))
-        {
-            condition.Value = FactValue.Read(value, tags);
-        }
-
-        condition.FailureText = RuleReading.ReadText(data, "failureText");
+        FieldReader fields = FieldReader.ForRule(data);
+        condition.Fact = fields.KnownTag("fact"u8, tags);
+        condition.Compare = (CompareType)fields.Word("compare"u8, CompareNames, (int)CompareType.Equal);
+        condition.Value = FactValue.Read(fields, "value"u8, tags, FactValue.From(true));
+        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

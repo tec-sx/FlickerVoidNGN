@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
@@ -60,11 +59,11 @@ public sealed class SetParameterTask : BehaviourTask
     internal static SetParameterTask Read(AnimationManager animation, JsonElement data)
     {
         SetParameterTask task = new SetParameterTask(animation);
-        FieldReader fields = FieldReader.Silent(data);
+        FieldReader fields = FieldReader.ForRule(data);
         task.Parameter = fields.Text("parameter"u8, "");
         if (task.Parameter.Length == 0)
         {
-            throw new InvalidDataException("A setParameter task names its parameter.");
+            fields.Tell("parameter"u8, "is left out.");
         }
 
         task.Value = fields.Number("value"u8, 0);

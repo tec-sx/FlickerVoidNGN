@@ -24,6 +24,13 @@ internal sealed class FieldReaderTestsBuilder : IDisposable
         return FieldReader.Silent(_document.RootElement);
     }
 
+    public FieldReader ReadRule(string json)
+    {
+        _document?.Dispose();
+        _document = JsonDocument.Parse(json);
+        return FieldReader.ForRule(_document.RootElement);
+    }
+
     public void Dispose()
     {
         _document?.Dispose();

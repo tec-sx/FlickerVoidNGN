@@ -18,6 +18,9 @@ internal sealed class CameraRailKind : ComponentKind
 {
     public const string Key = "cameraRail";
 
+    private static readonly string[] DriveNames = new string[] { "target", "distance" };
+    private static readonly string[] LookNames = new string[] { "target", "along", "none" };
+
     private readonly CameraRailTable _riders;
     private readonly RailTable _rails;
     private readonly EntityNames _names;
@@ -27,8 +30,10 @@ internal sealed class CameraRailKind : ComponentKind
     {
         SetEntity("rail");
         SetEntity("target");
-        SetChoices("drive", new string[] { "target", "distance" });
-        SetChoices("look", new string[] { "target", "along", "none" });
+        SetChoices("drive", DriveNames);
+        SetChoices("look", LookNames);
+        SetMinimum("settle", 0);
+        SetMinimum("turnSettle", 0);
         _riders = riders;
         _rails = rails;
         _names = names;
@@ -68,43 +73,13 @@ internal sealed class CameraRailKind : ComponentKind
             }
 
             CameraRailDescription description = CameraRailDescription.Of(rail, target);
-            string drive = fields.Text("drive"u8, "");
-            if (string.Equals(drive, "target", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Drive = CameraRailDriveType.Target;
-            }
-            else if (string.Equals(drive, "distance", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Drive = CameraRailDriveType.Distance;
-            }
-            else if (drive.Length > 0)
-            {
-                context.Problem(i, "its cameraRail is driven by " + drive + ", not target or distance, so it keeps its default.");
-            }
-
-            string look = fields.Text("look"u8, "");
-            if (string.Equals(look, "target", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = CameraRailLookType.Target;
-            }
-            else if (string.Equals(look, "along", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = CameraRailLookType.Along;
-            }
-            else if (string.Equals(look, "none", StringComparison.OrdinalIgnoreCase))
-            {
-                description.Look = CameraRailLookType.None;
-            }
-            else if (look.Length > 0)
-            {
-                context.Problem(i, "its cameraRail looks " + look + ", not target, along or none, so it keeps its default.");
-            }
-
+            description.Drive = (CameraRailDriveType)fields.Word("drive"u8, DriveNames, (int)description.Drive);
+            description.Look = (CameraRailLookType)fields.Word("look"u8, LookNames, (int)description.Look);
             description.Distance = fields.Number("distance"u8, 0);
             description.Ahead = fields.Number("ahead"u8, 0);
             description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
-            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
-            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
             _riders.Add(entities[i], in description);
         }
     }
