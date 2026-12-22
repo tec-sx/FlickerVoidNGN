@@ -50,6 +50,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private const string WaylandSurfaceExtension = "VK_KHR_wayland_surface";
     private const int MessageCharacters = 2048;
 
+    // How many times longer a processor that draws in a GPU's place is waited for: it is slow, not hung.
+    private const int SoftwarePatience = 12;
+
     /// <summary>The GPU's name.</summary>
     public readonly string AdapterName;
 
@@ -160,6 +163,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
             PhysicalDeviceProperties properties;
             Vk.GetPhysicalDeviceProperties(PhysicalDevice, out properties);
             AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
+            if (properties.DeviceType == PhysicalDeviceType.Cpu)
+            {
+                WaitTimeout *= SoftwarePatience;
+            }
+
             StencilFormat = ChooseStencilFormat(PhysicalDevice);
             PhysicalDeviceFeatures has;
             Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);

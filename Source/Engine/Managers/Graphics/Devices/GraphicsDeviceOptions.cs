@@ -19,7 +19,8 @@ public sealed class GraphicsDeviceOptions
 
     /// <summary>
     /// The seconds the engine waits for the GPU to finish something before it takes the device for lost, so a driver that hangs ends
-    /// the game with a line in the log instead of holding it for ever.
+    /// the game with a line in the log instead of holding it for ever. A processor that draws in a GPU's place gets twelve times as
+    /// long: it is slow, and compiling a first frame's shaders alone may take it more than ten seconds.
     /// </summary>
     public int WaitSeconds = 10;
 

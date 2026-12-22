@@ -157,17 +157,19 @@ public sealed class BackgroundJobTests : IDisposable
         long least = long.MaxValue;
         for (int round = 0; round < 5; round++)
         {
-            long before = GC.GetTotalAllocatedBytes(true);
+            job.Allocated = 0;
+            long before = GC.GetAllocatedBytesForCurrentThread();
             for (int run = 0; run < 100; run++)
             {
                 threads.Start(job);
                 job.Wait();
             }
 
-            least = Math.Min(least, GC.GetTotalAllocatedBytes(true) - before);
+            long made = GC.GetAllocatedBytesForCurrentThread() - before;
+            least = Math.Min(least, made + job.Allocated);
         }
 
-        least.Should().BeLessThan(1024);
+        least.Should().Be(0);
     }
 
     public void Dispose()

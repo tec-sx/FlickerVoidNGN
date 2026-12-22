@@ -10,16 +10,9 @@ using Window = Straylight.Engine.Managers.Graphics.Windowing.Window;
 namespace Straylight.Framework.Tests;
 
 [Collection(nameof(GameCollectorTests))]
-public sealed class GameWindowTests : IDisposable
+public sealed class GameWindowTests
 {
     private const float Frame = 0.02f;
-
-    private readonly Sdl _sdl = Sdl.GetApi();
-
-    public void Dispose()
-    {
-        _sdl.Dispose();
-    }
 
     [Theory]
     [InlineData("PlaysOn", false, false)]
@@ -82,11 +75,12 @@ public sealed class GameWindowTests : IDisposable
         scene.Time.Should().BeApproximately(played + Frame, 0.0001);
     }
 
-    private void Push(WindowEventID id)
+    private static void Push(WindowEventID id)
     {
+        using Sdl sdl = Sdl.GetApi();
         SdlEvent item = default;
         item.Type = (uint)EventType.Windowevent;
         item.Window.Event = (byte)id;
-        _sdl.PushEvent(ref item).Should().Be(1);
+        sdl.PushEvent(ref item).Should().Be(1);
     }
 }

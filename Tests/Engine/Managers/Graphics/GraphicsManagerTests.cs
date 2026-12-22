@@ -274,10 +274,15 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
-    public void WaitsTenSecondsForTheGpuUnlessToldOtherwise()
+    public void WaitsTenSecondsForTheGpuAndTwoMinutesForAProcessorInItsPlace()
     {
         GraphicsManager graphics = _builder.Build();
+        double seconds = 10;
+        if (graphics.Device.AdapterName.Contains("llvmpipe", StringComparison.Ordinal))
+        {
+            seconds = 120;
+        }
 
-        graphics.Device.WaitTimeout.Should().Be(TimeSpan.FromSeconds(10));
+        graphics.Device.WaitTimeout.TotalSeconds.Should().Be(seconds);
     }
 }

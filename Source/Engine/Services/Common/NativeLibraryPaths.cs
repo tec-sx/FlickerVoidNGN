@@ -6,13 +6,13 @@ using System.Threading;
 
 using Silk.NET.Core.Loader;
 
-namespace Straylight.Engine.Managers.Graphics;
+namespace Straylight.Engine.Services.Common;
 
 /// <summary>
 /// Lets Silk.NET find native libraries in the program's runtimes/&lt;os&gt;-&lt;arch&gt;/native folder, which it guesses from the
 /// distribution's runtime identifier and misses on distributions it does not list.
 /// </summary>
-internal static class NativeLibraryPaths
+public static class NativeLibraryPaths
 {
     private static int _added;
 

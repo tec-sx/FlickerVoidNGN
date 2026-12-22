@@ -200,8 +200,21 @@ internal sealed class GatedJob : BackgroundJob
     public int Runs;
     public int Thread;
 
+    /// <summary>What the threads that ran it allocated from each of their runs to their next.</summary>
+    public long Allocated;
+
+    [ThreadStatic]
+    private static long _allocatedBefore;
+
     protected override void Execute()
     {
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        if (Thread != 0)
+        {
+            Allocated += allocated - _allocatedBefore;
+        }
+
+        _allocatedBefore = allocated;
         Thread = Environment.CurrentManagedThreadId;
         Runs++;
         Begun.Set();

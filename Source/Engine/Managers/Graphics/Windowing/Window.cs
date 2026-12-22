@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Silk.NET.SDL;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using LogCategory = Straylight.Engine.Services.Logging.LogCategory;
 using SdlCursor = Silk.NET.SDL.Cursor;
@@ -72,7 +75,7 @@ public sealed unsafe class Window : IDisposable
         _sdl.SetHint(Sdl.HintGamecontrollerUseButtonLabels, "0");
         if (_sdl.Init(Sdl.InitVideo | Sdl.InitGamecontroller) != 0)
         {
-            throw new InvalidOperationException("SDL could not start its video: " + _sdl.GetErrorS());
+            throw new InvalidOperationException("SDL could not start its video: " + ReadError());
         }
 
         uint flags = (uint)(WindowFlags.Resizable | WindowFlags.AllowHighdpi);
@@ -84,7 +87,7 @@ public sealed unsafe class Window : IDisposable
         _window = _sdl.CreateWindow(options.Title, Sdl.WindowposCentered, Sdl.WindowposCentered, options.Size.Width, options.Size.Height, flags);
         if (_window == null)
         {
-            string error = _sdl.GetErrorS();
+            string error = ReadError();
             _sdl.QuitSubSystem(Sdl.InitVideo | Sdl.InitGamecontroller);
             throw new InvalidOperationException("SDL could not open a window: " + error);
         }
@@ -205,7 +208,10 @@ public sealed unsafe class Window : IDisposable
     {
         get
         {
-            return _sdl.GetClipboardTextS() ?? "";
+            byte* held = _sdl.GetClipboardText();
+            string? text = Marshal.PtrToStringUTF8((nint)held);
+            _sdl.Free(held);
+            return text ?? "";
         }
 
         set
@@ -348,7 +354,7 @@ public sealed unsafe class Window : IDisposable
             _sdl.FreeSurface(surface);
             if (cursor == null)
             {
-                throw new InvalidOperationException("SDL could not make the cursor: " + _sdl.GetErrorS());
+                throw new InvalidOperationException("SDL could not make the cursor: " + ReadError());
             }
 
             _cursors.Add((nint)cursor);
@@ -429,10 +435,17 @@ public sealed unsafe class Window : IDisposable
         {
             return Sdl.GetApi();
         }
-        catch (Exception exception) when (exception is DllNotFoundException || exception is EntryPointNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException || exception is DllNotFoundException || exception is EntryPointNotFoundException)
         {
             throw new InvalidOperationException("SDL2 is not beside the program: " + exception.Message, exception);
         }
+    }
+
+    // SDL's texts are UTF-8; Silk.NET's own readers take them for the system's code page on Windows.
+    private string ReadError()
+    {
+        byte* error = _sdl.GetError();
+        return Marshal.PtrToStringUTF8((nint)error) ?? "";
     }
 
     private void HandleWindowEvent(WindowEventID id)
@@ -570,7 +583,8 @@ public sealed unsafe class Window : IDisposable
         Joystick* joystick = _sdl.GameControllerGetJoystick(gamepad);
         _gamepads[slot] = (nint)gamepad;
         _gamepadIds[slot] = _sdl.JoystickInstanceID(joystick);
-        string name = _sdl.GameControllerNameS(gamepad) ?? "Gamepad";
+        byte* named = _sdl.GameControllerName(gamepad);
+        string name = Marshal.PtrToStringUTF8((nint)named) ?? "Gamepad";
         if (_input != null)
         {
             GameControllerType type = _sdl.GameControllerGetType(gamepad);
@@ -632,7 +646,7 @@ public sealed unsafe class Window : IDisposable
         _sdl.GetVersion(&info.Version);
         if (!_sdl.GetWindowWMInfo(_window, &info))
         {
-            throw new InvalidOperationException("SDL gave no system handles for the window: " + _sdl.GetErrorS());
+            throw new InvalidOperationException("SDL gave no system handles for the window: " + ReadError());
         }
 
         switch (info.Subsystem)

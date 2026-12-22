@@ -2,6 +2,7 @@ using Silk.NET.SDL;
 
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 using SdlEvent = Silk.NET.SDL.Event;
@@ -26,6 +27,7 @@ internal sealed unsafe class WindowTestsBuilder : IDisposable
         LogOptions options = new LogOptions();
         options.Outputs = new ILogOutput[] { _output };
         _log = new Log(options);
+        NativeLibraryPaths.AddRuntimesFolder();
         _sdl = Sdl.GetApi();
     }
 
