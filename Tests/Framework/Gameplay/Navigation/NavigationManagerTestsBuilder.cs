@@ -24,7 +24,7 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
         EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         Tasks = new BehaviourTaskTypes();
         LogOptions options = new LogOptions();

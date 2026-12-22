@@ -20,6 +20,7 @@ internal sealed class SoundEmitterKind : ComponentKind
     public SoundEmitterKind(EmitterTable emitters)
         : base(Key, 50)
     {
+        BelongsToWorld = true;
         _emitters = emitters;
     }
 
@@ -35,14 +36,7 @@ internal sealed class SoundEmitterKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its soundEmitter is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             string sound = fields.Text("sound"u8, "");
             if (sound.Length == 0)

@@ -26,6 +26,7 @@ internal sealed class TriggerKind : ComponentKind
     public TriggerKind(PhysicsManager physics, PhysicsScenes scenes, VolumeShapes volumes, TagRegistry tags)
         : base(Key, 11)
     {
+        BelongsToWorld = true;
         SetDefaults("{ \"kind\": \"\", \"activatedBy\": \"\" }");
         _physics = physics;
         _scenes = scenes;
@@ -38,12 +39,6 @@ internal sealed class TriggerKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its trigger is not an object.");
-                continue;
-            }
-
             Entity entity = entities[i];
             ShapeHandle shape;
             VolumeShape volume;

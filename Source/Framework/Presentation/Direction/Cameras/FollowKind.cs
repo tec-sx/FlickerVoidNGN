@@ -32,14 +32,7 @@ internal sealed class FollowKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its follow is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             bool missing;
             Entity target = fields.Reference("target"u8, out missing);

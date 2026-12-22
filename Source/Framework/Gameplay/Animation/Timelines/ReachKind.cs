@@ -30,14 +30,7 @@ internal sealed class ReachKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its reach is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             ReachPoint point = new ReachPoint();
             point.Point = fields.Vector("point"u8, Vector3.Zero);
             point.Span = fields.Number("span"u8, 0);

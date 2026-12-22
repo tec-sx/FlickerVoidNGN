@@ -20,6 +20,9 @@ public sealed class TextManager
     private readonly Dictionary<string, string> _declared = new Dictionary<string, string>(StringComparer.Ordinal);
     private Dictionary<string, string>? _current;
 
+    /// <summary>The table of the language alone, such as pl for pl-PL, asked for what the culture's own table lacks.</summary>
+    private Dictionary<string, string>? _wider;
+
     public TextManager(ResourceManager? resources, ConfigurationManager configuration)
     {
         _resources = resources;
@@ -48,18 +51,14 @@ public sealed class TextManager
 
     public string Get(in LocalizedText text)
     {
-        if (_current != null && _current.TryGetValue(text.Key, out string? translated))
-        {
-            return translated;
-        }
-
-        return text.Text;
+        return FindTranslated(text.Key) ?? text.Text;
     }
 
     /// <summary>A text declared in code, by its key; the key itself when nothing has it.</summary>
     public string Get(string key)
     {
-        if (_current != null && _current.TryGetValue(key, out string? translated))
+        string? translated = FindTranslated(key);
+        if (translated is not null)
         {
             return translated;
         }
@@ -90,8 +89,15 @@ public sealed class TextManager
         for (int i = 0; i < files.Length; i++)
         {
             string json = _resources.ReadText(files[i]);
-            StringTable table = StringTable.Read(json);
-            Add(table);
+            try
+            {
+                StringTable table = StringTable.Read(json);
+                Add(table);
+            }
+            catch (Exception exception)
+            {
+                throw new ResourceException(files[i], files[i] + ": " + exception.Message, exception);
+            }
         }
     }
 
@@ -128,6 +134,29 @@ public sealed class TextManager
 
     private void Choose()
     {
-        _tables.TryGetValue(_culture.Text, out _current);
+        string culture = _culture.Text;
+        _tables.TryGetValue(culture, out _current);
+        _wider = null;
+        int dash = culture.IndexOf('-');
+        if (dash > 0)
+        {
+            _tables.TryGetValue(culture.Substring(0, dash), out _wider);
+        }
+    }
+
+    private string? FindTranslated(string key)
+    {
+        string? translated;
+        if (_current is not null && _current.TryGetValue(key, out translated))
+        {
+            return translated;
+        }
+
+        if (_wider is not null && _wider.TryGetValue(key, out translated))
+        {
+            return translated;
+        }
+
+        return null;
     }
 }

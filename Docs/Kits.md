@@ -33,7 +33,7 @@ Ported from the old engine's interaction system, itself the Unreal FVInteraction
 - **Reach and approach**: an offer asked for out of reach waits (`Approach` event) and begins once the interactor comes within reach, so a point-and-click game walks there and the kit does the rest; an interaction under way ends out of reach a quarter metre past it.
 - **What a prompt shows**: `GetOffers(interactor)` gives each offer of the focus (`OfferView`: input, action, text, gesture, can it be done, in reach, what it needs, how far along).
 - **Events** (`game.Events.Get<InteractionEvent>()`): focused, unfocused, approach, started, succeeded and ended, with how it ended (`InteractionEndType`).
-- **Locks and toggles**: `"lock": { "locked": true, "needs": { ... } }` with the condition `locked` and the effects `lock` and `unlock`; `"toggle": { "on": false, "onEffects": [ ... ], "offEffects": [ ... ] }` with the condition `toggledOn` and the effect `toggle` (`to` true or false, else the other side). Each names its thing by `entity` (an id), else the target, or `"on": "instigator"`. Saves keep locks, toggles and each interactable's uses, cooldown and whether it is on.
+- **Locks and toggles**: `"lock": { "locked": true, "needs": { ... } }` with the condition `locked` and the effects `lock` and `unlock`; `"toggle": { "on": false, "onEffects": [ ... ], "offEffects": [ ... ] }` with the condition `toggledOn` and the effect `toggle` (`to` true or false, else the other side); while a toggle's effects are applied nothing turns it again, so two that keep each other in step turn once each. Each names its thing by `entity` (an id), else the target, or `"on": "instigator"`. Saves keep locks, toggles and each interactable's uses, cooldown and whether it is on.
 
 ## Inventory
 

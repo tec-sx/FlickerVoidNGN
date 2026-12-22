@@ -42,14 +42,7 @@ internal sealed class BoomKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its boom is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             BoomDescription description = BoomDescription.Of();
             description.Length = fields.Number("length"u8, description.Length, 0, float.MaxValue);

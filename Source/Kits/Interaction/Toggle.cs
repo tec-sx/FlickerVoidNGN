@@ -9,6 +9,9 @@ public struct Toggle
     public EffectList OnEffects;
     public EffectList OffEffects;
 
+    /// <summary>While its effects are applied, which can't turn it again.</summary>
+    internal bool IsTurning;
+
     /// <summary>The effects as the scene wrote them, written back by tools.</summary>
     public string? OnText;
     public string? OffText;

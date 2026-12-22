@@ -230,6 +230,15 @@ public sealed class FlowManager
                 {
                     run.Restore(node.Index, seconds, state, _now + wakeIn, fresh);
                 }
+                else if (run is not null)
+                {
+                    _log.Write(LogLevel.Error, path + ": a save stood at the node '" + id + "', which is gone; list the id in \"was\" of the node that took its place.");
+                }
+            }
+
+            if (run is not null && run.LiveCount == 0)
+            {
+                run.IsLost = true;
             }
         }
     }

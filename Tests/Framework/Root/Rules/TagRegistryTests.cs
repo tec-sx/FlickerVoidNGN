@@ -1,3 +1,4 @@
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Rules;
@@ -154,5 +155,37 @@ public class TagRegistryTests
                 tags.IsA(tag, ancestor).Should().Be(expected, tagName + " under " + ancestorName);
             }
         }
+    }
+
+    [Fact]
+    public void ATagsFileWithSomethingElseInItsListIsNamed()
+    {
+        using TestResources resources = new TestResources();
+        resources.Files.Add("Tags.sltags", "{ \"tags\": [ \"Kind.Door\", 5 ] }");
+        TagRegistry tags = new TagRegistry(resources.Resources);
+
+        Action load = () => tags.Load("Tags.sltags");
+
+        load.Should().Throw<ResourceException>().WithMessage("Tags.sltags*5*");
+    }
+
+    [Fact]
+    public void TagsDeclaredAfterTheTreeIsLaidOutAreFoundUnderTheirAncestors()
+    {
+        TagRegistry tags = new TagRegistry();
+        Tag kind = tags.Declare("Kind");
+        tags.Seal();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        tags.IsA(kind, kind);
+        for (int i = 0; i < 40; i++)
+        {
+            tags.Declare("Kind.Door");
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Tag late = tags.Declare("Kind.Late");
+
+        tags.IsA(late, kind).Should().BeTrue();
+        allocated.Should().BeLessThan(200);
     }
 }

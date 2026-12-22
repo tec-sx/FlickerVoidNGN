@@ -120,7 +120,7 @@ public readonly struct BehaviourValue : IEquatable<BehaviourValue>
 
     public override bool Equals(object? obj)
     {
-        return obj is BehaviourValue other && Equals(other);
+        return obj is BehaviourValue && Equals((BehaviourValue)obj);
     }
 
     public override int GetHashCode()

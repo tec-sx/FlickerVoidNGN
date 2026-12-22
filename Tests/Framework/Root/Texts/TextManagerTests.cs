@@ -1,4 +1,5 @@
 using Straylight.Engine.Services.Configuration;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Tests.Texts;
@@ -92,5 +93,64 @@ public class TextManagerTests
         text.Note.Should().Be("A drink");
         text.IsEmpty.Should().BeFalse();
         LocalizedText.Read(number.RootElement).IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ATextAFileLeftOutIsEmptyWithATableToo()
+    {
+        using TextManagerTestsBuilder builder = new TextManagerTestsBuilder().WithFile("Localization/Polish.slstrings", Polish);
+        builder.Resources.Configuration.Add(ConfigVariable.CreateText(TextManager.CultureVariable, "Language", "pl"));
+        TextManager texts = builder.Build();
+        texts.LoadTables("Localization");
+        LocalizedText missing = default;
+
+        texts.Get(missing).Should().BeEmpty();
+        missing.IsEmpty.Should().BeTrue();
+        missing.Key.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ARegionsLanguageStandsInForWhatItsOwnTableLacks()
+    {
+        const string regional = "{\"culture\":\"pl-PL\",\"texts\":{\"Hub.Close\":\"Zamknij okno\"}}";
+        using TextManagerTestsBuilder builder = new TextManagerTestsBuilder()
+            .WithFile("Localization/A.slstrings", Polish)
+            .WithFile("Localization/B.slstrings", regional);
+        builder.Resources.Configuration.Add(ConfigVariable.CreateText(TextManager.CultureVariable, "Language", "pl-PL"));
+        TextManager texts = builder.Build();
+
+        texts.LoadTables("Localization");
+
+        texts.Get("Hub.Close").Should().Be("Zamknij okno");
+        texts.Get("Item.Ale.Name").Should().Be("Piwo");
+        texts.Get(new LocalizedText("Item.Door.Name", "Door", null)).Should().Be("Door");
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("{\"culture\":5,\"texts\":{}}")]
+    [InlineData("{\"culture\":\"pl\",\"texts\":[]}")]
+    [InlineData("{\"culture\":\"pl\",\"texts\":{\"A\":5}}")]
+    [InlineData("{\"culture\":\"pl\",\"texts\":{\"A\":{\"words\":\"B\"}}}")]
+    public void ATableOfTheWrongShapeIsNamed(string json)
+    {
+        using TextManagerTestsBuilder builder = new TextManagerTestsBuilder().WithFile("Localization/Bad.slstrings", json);
+        TextManager texts = builder.Build();
+
+        Action load = () => texts.LoadTables("Localization");
+
+        load.Should().Throw<ResourceException>().WithMessage("Localization/Bad.slstrings*");
+    }
+
+    [Fact]
+    public void ATextWhoseFieldsAreNoTextsReadsAsEmpty()
+    {
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse("{ \"key\": 1, \"text\": [], \"note\": {} }");
+
+        LocalizedText text = LocalizedText.Read(document.RootElement);
+
+        text.IsEmpty.Should().BeTrue();
+        text.Note.Should().BeNull();
     }
 }

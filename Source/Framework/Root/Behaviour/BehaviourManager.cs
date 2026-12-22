@@ -237,16 +237,17 @@ public sealed class BehaviourManager
     }
 
     /// <summary>Sets one of the agent's values; a key its tree does not declare throws.</summary>
-    public void SetValue(Entity agent, Tag key, BehaviourValue value)
+    public bool SetValue(Entity agent, Tag key, BehaviourValue value)
     {
         int row = _agents.GetRow(agent);
         if (row < 0)
         {
-            throw new InvalidOperationException("The entity runs no state tree.");
+            return false;
         }
 
         int place = FindKey(row, key);
         _values[row * _valueStride + place] = value;
+        return true;
     }
 
     /// <summary>One of the agent's values; none when the entity runs no tree. A key its tree does not declare throws.</summary>
@@ -577,6 +578,11 @@ public sealed class BehaviourManager
         if (target == NoTransition)
         {
             target = StateTransition.ToTop;
+            if (!run.LoopTold && run.States[state].Time[stateRow] <= _seconds)
+            {
+                run.LoopTold = true;
+                _log.Write(LogLevel.Warning, tree.Path + ": the state " + _tags.GetName(tree.States[state]) + " ends as soon as it is entered and no transition takes it on, so the tree starts again and again.");
+            }
         }
 
         Take(row, agent, run, target);
@@ -1160,6 +1166,7 @@ public sealed class BehaviourManager
             writer.Write(tree.States[state]);
             writer.Write(states.Time[stateRow]);
             writer.Write(states.Reported[stateRow]);
+            writer.Write(states.Told[stateRow]);
             writer.Write(states.TaskCount);
             for (int task = 0; task < states.TaskCount; task++)
             {
@@ -1168,7 +1175,7 @@ public sealed class BehaviourManager
         }
     }
 
-    // Lays the saved states back, untold, so their tasks hear the agent enter again; a path the tree no longer has starts it again.
+    // Lays the saved states back; their tasks heard the agent enter before the save and don't again. A path the tree no longer has starts it again.
     private void LoadStates(ref SaveReader reader, int row, Entity agent)
     {
         int live = reader.ReadInt();
@@ -1185,6 +1192,7 @@ public sealed class BehaviourManager
             Tag name = reader.ReadTag();
             float time = reader.ReadNumber();
             bool reported = reader.ReadBool();
+            bool told = reader.ReadBool();
             int taskCount = reader.ReadInt();
             int state = NoState;
             if (run is not null && !broken)
@@ -1208,6 +1216,7 @@ public sealed class BehaviourManager
             int stateRow = _stateRows[row * Depth + depth];
             states.Time[stateRow] = time;
             states.Reported[stateRow] = reported;
+            states.Told[stateRow] = told;
             for (int task = 0; task < taskCount; task++)
             {
                 states.Status[task * states.Capacity + stateRow] = (TaskStatusType)reader.ReadByte();

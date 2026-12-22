@@ -78,4 +78,18 @@ public class WorldClockTests
 
         clock.Hour.Should().BeApproximately(19f, 0.001f);
     }
+
+    [Fact]
+    public void ASpeedThatIsNoNumberLeavesTheHour()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(1, 6f);
+        clock.Speed = float.NaN;
+        clock.Update(10f);
+        clock.Speed = float.PositiveInfinity;
+        clock.Update(10f);
+
+        clock.Hour.Should().Be(6f);
+        clock.Day.Should().Be(1);
+    }
 }

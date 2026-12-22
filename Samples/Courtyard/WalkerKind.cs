@@ -18,6 +18,7 @@ public sealed class WalkerKind : ComponentKind
     public WalkerKind(CourtyardKit kit)
         : base("walker", 50)
     {
+        BelongsToWorld = true;
         _kit = kit;
     }
 

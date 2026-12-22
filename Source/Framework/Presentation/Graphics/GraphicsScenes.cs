@@ -146,15 +146,4 @@ internal sealed class GraphicsScenes
         writer.WriteNumberValue(value.Z);
         writer.WriteEndArray();
     }
-
-    public static bool IsObject(JsonElement row, SceneContext context, int index, string kind)
-    {
-        if (row.ValueKind != JsonValueKind.Object)
-        {
-            context.Problem(index, "its " + kind + " is not an object.");
-            return false;
-        }
-
-        return true;
-    }
 }

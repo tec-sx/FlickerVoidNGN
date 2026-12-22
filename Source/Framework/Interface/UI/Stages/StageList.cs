@@ -87,7 +87,7 @@ public sealed class StageList
     }
 
     /// <summary>
-    /// A stage of the scene file, loaded apart from the game's, its looks, lights and volumes moved to the description's layer and
+    /// A stage of the scene file, loaded apart from the game's, its looks, batches, lights and volumes moved to the description's layer and
     /// its actors set to play by real seconds; held still until a stage view shows it. With drawing, its scene needs a camera. A layer
     /// out of range throws <see cref="ArgumentOutOfRangeException"/>, the world's or another stage's <see cref="ArgumentException"/>.
     /// </summary>
@@ -417,6 +417,12 @@ public sealed class StageList
         if (_render.Volumes.Has(entity))
         {
             _render.Volumes.SetLayer(entity, layer);
+        }
+
+        BatchHandle batch = _render.Batches.Get(entity);
+        if (!batch.IsNone)
+        {
+            _render.Batches.SetLayer(batch, layer);
         }
     }
 

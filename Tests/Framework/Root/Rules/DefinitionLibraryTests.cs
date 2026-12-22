@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Tests.Rules;
@@ -260,6 +261,33 @@ public class DefinitionLibraryTests
 
     public sealed class OtherDefinition : Definition
     {
+    }
+
+    [Fact]
+    public void TwoFilesWithOneIdAreBothNamed()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Ale.sldata", Ale)
+            .WithFile("Items/Beer.sldata", Ale);
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+
+        Action load = () => library.LoadFolder("Items");
+
+        load.Should().Throw<ResourceException>().WithMessage("Items/Beer.sldata*Item.Ale*Items/Ale.sldata*");
+    }
+
+    [Fact]
+    public void AKindNoModuleDeclaredIsToldOnce()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Items/Cellar.sldata", Quest)
+            .WithFile("Items/Attic.sldata", Quest);
+        DefinitionLibrary library = builder.Build();
+
+        library.LoadFolder("Items");
+
+        library.Problems.Should().ContainSingle(problem => problem.Contains("'quest'"));
     }
 }
 

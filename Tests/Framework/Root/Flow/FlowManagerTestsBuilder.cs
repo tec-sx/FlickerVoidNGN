@@ -17,7 +17,7 @@ public sealed class FlowManagerTestsBuilder : IDisposable
         Facts = new FactDatabase(Tags, RuleChanges);
         EntityTags = new TagTable(Tags, RuleChanges);
         Entities = new EntityManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Calls = new List<string>();
     }
 
@@ -51,6 +51,7 @@ public sealed class FlowManagerTestsBuilder : IDisposable
         FlowManager flow = new FlowManager(Tags, Rules, Facts, EntityTags, RuleChanges, Entities, Names, Resources.Resources, Resources.Log.Category("Flow"));
         flow.Nodes.Register("watch", ReadWatch);
         flow.Nodes.Register("choice", ReadChoice, new string[] { "first", "second" });
+        flow.Nodes.Register("push", ReadPush);
         return flow;
     }
 
@@ -94,6 +95,30 @@ public sealed class FlowManagerTestsBuilder : IDisposable
     private FlowNode ReadChoice(JsonElement data)
     {
         return new ChoiceNode(Calls);
+    }
+
+    private FlowNode ReadPush(JsonElement data)
+    {
+        return new PushNode(Calls);
+    }
+
+    /// <summary>Sends the node "ask" on by its first way in its own turn, and is done.</summary>
+    public sealed class PushNode : FlowNode
+    {
+        private readonly List<string> _calls;
+
+        public PushNode(List<string> calls)
+        {
+            _calls = calls;
+        }
+
+        public override FlowStatusType Update(FlowRun run, float seconds)
+        {
+            _calls.Add("push.Update");
+            FlowNode ask = run.Graph.Find("ask")!;
+            run.Continue(ask, 0);
+            return FlowStatusType.Done;
+        }
     }
 
     /// <summary>Waits on facts and says each time it was asked.</summary>

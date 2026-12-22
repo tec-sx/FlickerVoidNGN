@@ -15,6 +15,7 @@ public sealed class MapNavigatorKind : ComponentKind
     public MapNavigatorKind(Maps maps)
         : base(Key, 81)
     {
+        BelongsToWorld = true;
         _maps = maps;
     }
 
@@ -22,12 +23,6 @@ public sealed class MapNavigatorKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            if (data[i].ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its mapNavigator is not an object.");
-                continue;
-            }
-
             _maps.Navigator = entities[i];
         }
     }

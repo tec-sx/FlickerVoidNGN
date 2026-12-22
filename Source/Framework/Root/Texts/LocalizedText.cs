@@ -8,23 +8,42 @@ public readonly struct LocalizedText
 {
     public static readonly LocalizedText Empty;
 
-    public readonly string Key;
-    public readonly string Text;
     public readonly string? Note;
+
+    private readonly string? _key;
+    private readonly string? _text;
 
     [JsonConstructor]
     public LocalizedText(string key, string text, string? note)
     {
-        Key = key;
-        Text = text;
+        _key = key;
+        _text = text;
         Note = note;
+    }
+
+    /// <summary>The key translations are found by; empty for a text a file left out.</summary>
+    public string Key
+    {
+        get
+        {
+            return _key ?? string.Empty;
+        }
+    }
+
+    /// <summary>The words as written; empty for a text a file left out.</summary>
+    public string Text
+    {
+        get
+        {
+            return _text ?? string.Empty;
+        }
     }
 
     public bool IsEmpty
     {
         get
         {
-            return string.IsNullOrEmpty(Key) && string.IsNullOrEmpty(Text);
+            return Key.Length == 0 && Text.Length == 0;
         }
     }
 
@@ -39,7 +58,7 @@ public readonly struct LocalizedText
         string key = ReadString(data, "key");
         string text = ReadString(data, "text");
         string? note = null;
-        if (data.TryGetProperty("note", out JsonElement written))
+        if (data.TryGetProperty("note", out JsonElement written) && written.ValueKind == JsonValueKind.String)
         {
             note = written.GetString();
         }
@@ -63,13 +82,9 @@ public readonly struct LocalizedText
 
     private static string ReadString(JsonElement data, string name)
     {
-        if (data.TryGetProperty(name, out JsonElement value))
+        if (data.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String)
         {
-            string? text = value.GetString();
-            if (text != null)
-            {
-                return text;
-            }
+            return value.GetString()!;
         }
 
         return string.Empty;

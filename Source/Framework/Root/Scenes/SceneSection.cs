@@ -41,6 +41,11 @@ public sealed class SceneSection : SaveSection
         _scenes.LoadState(ref reader);
     }
 
+    public override bool Check(ref SaveReader reader, int version, out string problem)
+    {
+        return _scenes.CheckState(ref reader, out problem);
+    }
+
     public override void Reset()
     {
         _scenes.ResetState();

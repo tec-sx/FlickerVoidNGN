@@ -96,6 +96,7 @@ public sealed class Game : IDisposable
     private readonly int _frameLimit;
     private readonly int _loadedModules;
     private bool _playing;
+    private int _stopped;
     private long _frames;
     private double _total;
     private int _handledDestroyed;
@@ -120,7 +121,7 @@ public sealed class Game : IDisposable
             Entities = new EntityManager();
             Components = new ComponentKinds();
             Transforms = new TransformManager();
-            Names = new EntityNames();
+            Names = new EntityNames(Entities);
             Tags = new TagRegistry(resources);
             if (options.TagsFile is not null)
             {
@@ -131,12 +132,18 @@ public sealed class Game : IDisposable
             EntityTags = new TagTable(Tags, RuleChanges);
             Facts = new FactDatabase(Tags, RuleChanges);
             Rules = new RuleTypes(Tags);
+            Rules.Log = Engine.Log.Category("Rules");
             Definitions = new DefinitionLibrary(resources);
             Rules.Definitions = Definitions;
             Clock = new WorldClock();
             Random = new RandomStreams(Tags, ChooseSeed(options.Seed));
             Events = new EventLists();
             Texts = new TextManager(resources, Engine.Configuration);
+            if (options.TextsFolder is not null)
+            {
+                Texts.LoadTables(options.TextsFolder);
+            }
+
             Components.Register(new TransformKind(Transforms));
             Components.Register(new TagKind(EntityTags, Tags));
             Volumes = new VolumeShapes();
@@ -349,6 +356,7 @@ public sealed class Game : IDisposable
             Mark("Input");
         }
 
+        StartStoppedAgain();
         RunSystems(FramePhaseType.Logic, in time);
         Facts.Update();
         EntityTags.Update();
@@ -449,26 +457,75 @@ public sealed class Game : IDisposable
         DisposeParts();
     }
 
+    // A system that throws is told of and left out until a scene is loaded; the systems after it and the frame go on.
     private void RunSystems(FramePhaseType phase, in FrameTime time)
     {
         ReadOnlySpan<GameSystem> systems = Frame.GetSystems(phase);
         bool paused = Pauses.IsPaused;
-        for (int i = 0; i < systems.Length; i++)
+        int next = 0;
+        while (next < systems.Length)
         {
-            GameSystem system = systems[i];
-            bool runs = system.RunsWhileEditing;
-            if (_playing)
+            try
             {
-                runs = !paused || system.RunsWhilePaused;
-            }
+                while (next < systems.Length)
+                {
+                    GameSystem system = systems[next];
+                    next++;
+                    bool runs = system.RunsWhileEditing;
+                    if (_playing)
+                    {
+                        runs = !paused || system.RunsWhilePaused;
+                    }
 
-            if (!runs)
+                    if (!runs || system.IsStopped)
+                    {
+                        continue;
+                    }
+
+                    system.Update(in time);
+                    Mark(system.Name);
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                continue;
+                GameSystem system = systems[next - 1];
+                system.IsStopped = true;
+                _stopped++;
+                string text = "The system '" + system.Name + "' threw and is stopped until a scene is loaded, in " + Saves.Scene + ".";
+                Engine.Log.Category("Game").Write(LogLevel.Error, text, exception);
+                Mark(system.Name);
             }
+        }
+    }
 
-            system.Update(in time);
-            Mark(system.Name);
+    // The systems that threw run again once a scene was loaded, which may have taken away what they threw at.
+    private void StartStoppedAgain()
+    {
+        if (_stopped == 0)
+        {
+            return;
+        }
+
+        bool loaded = false;
+        ReadOnlySpan<SceneEvent> events = Scenes.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            loaded |= events[i].Type == SceneEventType.Loaded;
+        }
+
+        if (!loaded)
+        {
+            return;
+        }
+
+        _stopped = 0;
+        for (FramePhaseType phase = FramePhaseType.Logic; phase <= FramePhaseType.Settled; phase++)
+        {
+            ReadOnlySpan<GameSystem> systems = Frame.GetSystems(phase);
+            for (int i = 0; i < systems.Length; i++)
+            {
+                systems[i].IsStopped = false;
+            }
         }
     }
 
@@ -581,7 +638,15 @@ public sealed class Game : IDisposable
             ReadOnlySpan<GameModule> modules = Modules.All;
             for (int i = _loadedModules - 1; i >= 0; i--)
             {
-                modules[i].Unload(this);
+                try
+                {
+                    modules[i].Unload(this);
+                }
+                catch (Exception exception)
+                {
+                    // Told and gone past: the parts below still close, and the error a failed start threw stays the one that is seen.
+                    Engine.Log.Category("Game").Write(LogLevel.Error, "Unloading a module failed: " + exception);
+                }
             }
         }
 

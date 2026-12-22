@@ -22,6 +22,7 @@ internal sealed class StartCameraKind : ComponentKind
     public StartCameraKind(CameraDirector? director)
         : base(Key, 60)
     {
+        BelongsToWorld = true;
         SetChoices("type", CameraTransition.TypeNames);
         SetDefaults("{ \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 } }");
         _director = director;
@@ -32,14 +33,7 @@ internal sealed class StartCameraKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its startCamera is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             string? problem;
             CameraTransition transition = CameraTransition.Read(fields, "transition"u8, out problem);
             if (problem is not null)

@@ -65,13 +65,7 @@ internal sealed class VolumeKind : ComponentKind
         VolumeTable volumes = _graphics.Volumes;
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (!GraphicsScenes.IsObject(row, context, i, "volume"))
-            {
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             int layer;
             if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))

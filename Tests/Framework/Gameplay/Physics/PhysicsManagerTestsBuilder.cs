@@ -20,7 +20,7 @@ public sealed class PhysicsManagerTestsBuilder : IDisposable
         EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         LogOptions options = new LogOptions();
         options.Outputs = new ILogOutput[] { Output };

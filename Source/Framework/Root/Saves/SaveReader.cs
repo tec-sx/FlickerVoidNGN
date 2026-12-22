@@ -148,7 +148,7 @@ public ref struct SaveReader
 
     private ReadOnlySpan<byte> Take(int count)
     {
-        if (count < 0 || _position + count > _bytes.Length)
+        if (count < 0 || count > _bytes.Length - _position)
         {
             throw new InvalidDataException("The save ends early.");
         }

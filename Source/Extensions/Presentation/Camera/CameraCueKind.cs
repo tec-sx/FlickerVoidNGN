@@ -30,6 +30,7 @@ internal sealed class CameraCueKind : ComponentKind
     public CameraCueKind(CameraDirector? director, RuleTypes rules)
         : base(Key, 61)
     {
+        BelongsToWorld = true;
         SetChoices("switch", new string[] { "switch", "push", "pop" });
         SetChoices("type", CameraTransition.TypeNames);
         SetEntity("camera");
@@ -67,12 +68,6 @@ internal sealed class CameraCueKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its cameraCue is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             Row row = new Row();

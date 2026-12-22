@@ -34,6 +34,21 @@ public sealed class TestResources : IDisposable
 
     public ConfigurationManager Configuration { get; }
 
+    /// <summary>What was logged, line by line.</summary>
+    public List<string> Lines
+    {
+        get
+        {
+            List<string> lines = new List<string>();
+            for (int i = 0; i < Output.Count; i++)
+            {
+                lines.Add(Output.GetText(i).ToString());
+            }
+
+            return lines;
+        }
+    }
+
     public void Dispose()
     {
         Resources.Dispose();

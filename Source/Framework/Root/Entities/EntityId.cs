@@ -118,7 +118,7 @@ public readonly struct EntityId : IEquatable<EntityId>
 
     public override bool Equals(object? obj)
     {
-        return obj is EntityId other && Value == other.Value;
+        return obj is EntityId && Equals((EntityId)obj);
     }
 
     public override int GetHashCode()

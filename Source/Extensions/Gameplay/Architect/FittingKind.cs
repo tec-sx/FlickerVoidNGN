@@ -51,12 +51,6 @@ public sealed class FittingKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its fitting is not an object.");
-                continue;
-            }
-
             FittingDescription fitting = new FittingDescription();
             string problem;
             if (!PlanJson.TryReadLook(row, fitting.Opening, out problem))

@@ -626,7 +626,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
 
         public override bool Equals(object? obj)
         {
-            return obj is SetupKey other && Equals(other);
+            return obj is SetupKey && Equals((SetupKey)obj);
         }
 
         public override int GetHashCode()

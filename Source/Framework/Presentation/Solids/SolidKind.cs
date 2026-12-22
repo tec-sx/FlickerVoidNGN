@@ -39,12 +39,6 @@ internal sealed class SolidKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its solid is not an object.");
-                continue;
-            }
-
             SolidDescription description;
             string problem;
             if (!TryReadShape(row, out description, out problem))
@@ -57,6 +51,11 @@ internal sealed class SolidKind : ComponentKind
             {
                 context.Problem(i, "its solid's body is not static, kinematic, dynamic or none.");
                 continue;
+            }
+
+            if (context.IsApart)
+            {
+                description.Body = SolidBodyType.None;
             }
 
             description.Material = ReadText(row, "material"u8);

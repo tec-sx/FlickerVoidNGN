@@ -22,6 +22,7 @@ internal sealed class AudioRoomKind : ComponentKind
     public AudioRoomKind(RoomTable rooms, TagRegistry tags, Tag indoors)
         : base(Key, 51)
     {
+        BelongsToWorld = true;
         _rooms = rooms;
         _tags = tags;
         _indoors = indoors;
@@ -31,14 +32,7 @@ internal sealed class AudioRoomKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its audioRoom is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             float wet = fields.Number("wet"u8, 0.3f, 0, 1);
             float size = fields.Number("size"u8, 0.5f, 0, 1);

@@ -29,6 +29,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
     public SceneEnvironmentKind(DayLight? light, WorldClock clock)
         : base(Key, 53)
     {
+        BelongsToWorld = true;
         _light = light;
         _clock = clock;
         _rows = new Row[_map.Capacity];
@@ -39,14 +40,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its sceneEnvironment is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Row row = new Row();
             row.Path = fields.Text("environment"u8, "");

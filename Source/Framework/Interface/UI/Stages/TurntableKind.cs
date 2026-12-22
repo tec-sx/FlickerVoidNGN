@@ -26,12 +26,6 @@ internal sealed class TurntableKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its turntable is not an object.");
-                continue;
-            }
-
             ref Turntable turntable = ref _turntables.Add(entities[i]);
             turntable.Speed = ReadNumber(row, "speed"u8);
             turntable.DragSpeed = ReadNumber(row, "dragSpeed"u8);

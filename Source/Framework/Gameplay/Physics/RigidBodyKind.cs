@@ -27,6 +27,7 @@ internal sealed class RigidBodyKind : ComponentKind
     public RigidBodyKind(PhysicsManager physics, PhysicsScenes scenes)
         : base(Key, 10)
     {
+        BelongsToWorld = true;
         SetChoices("kind", KindNames);
         SetChoices("layer", LayerNames);
         _physics = physics;
@@ -46,12 +47,6 @@ internal sealed class RigidBodyKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its rigidBody is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             BodyKindType kind = BodyKindType.Static;

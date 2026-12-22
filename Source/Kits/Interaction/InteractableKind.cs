@@ -24,6 +24,7 @@ public sealed class InteractableKind : ComponentKind
     public InteractableKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 70)
     {
+        BelongsToWorld = true;
         SetDefaults("{ \"definition\": \"\", \"enabled\": true }");
         _definitions = definitions;
         _tags = tags;
@@ -41,14 +42,7 @@ public sealed class InteractableKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its interactable is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             InteractableDefinition? definition = fields.Definition<InteractableDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)

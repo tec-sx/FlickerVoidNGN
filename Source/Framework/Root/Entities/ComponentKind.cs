@@ -26,6 +26,15 @@ public abstract class ComponentKind
     public bool ActivatesWhileEditing;
 
     /// <summary>
+    /// Whether its rows act on the world the game plays in, such as a body, an area or a sound; a scene loaded apart, a menu's stage,
+    /// takes none of them.
+    /// </summary>
+    public bool BelongsToWorld;
+
+    /// <summary>Whether its rows may be any value, such as a list; a row of any other kind that is no object is told and never reaches it.</summary>
+    public bool ReadsAnyValue;
+
+    /// <summary>
     /// Whether its system sets the place of the entities with its rows, such as a fitting its building stands in its opening; tools
     /// show such an entity where the game puts it and never move it.
     /// </summary>

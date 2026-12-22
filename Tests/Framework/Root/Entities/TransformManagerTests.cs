@@ -421,4 +421,43 @@ public class TransformManagerTests
         actual.Y.Should().BeApproximately(expected.Y, Precision);
         actual.Z.Should().BeApproximately(expected.Z, Precision);
     }
+
+    [Fact]
+    public void AChildMovedUnderAFlatParentIsPlacedByTheParentsPlaceAndTurnAlone()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity parent = builder.Place(transforms, new Vector3(10, 0, 0), Entity.None);
+        Entity child = builder.Place(transforms, new Vector3(1, 0, 0), parent);
+        Transform flat = transforms.GetLocal(parent);
+        flat.Scale = new Vector3(1, 0, 1);
+        transforms.SetLocal(parent, in flat);
+
+        transforms.SetWorld(child, new Vector3(12, 3, 4), Quaternion.Identity);
+        flat.Scale = Vector3.One;
+        transforms.SetLocal(parent, in flat);
+
+        Near(transforms.GetLocal(child).Position, new Vector3(2, 3, 4));
+        Near(transforms.GetWorldPosition(child), new Vector3(12, 3, 4));
+    }
+
+    [Fact]
+    public void AChildLetGoBySkewingParentsKeepsItsTurn()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity top = Turned(builder, transforms, Vector3.Zero, MathF.PI / 2, Entity.None);
+        Transform stretched = transforms.GetLocal(top);
+        stretched.Scale = new Vector3(1, 1, 4);
+        transforms.SetLocal(top, in stretched);
+        Entity child = Turned(builder, transforms, new Vector3(1, 0, 0), MathF.PI / 4, top);
+        Quaternion before = transforms.GetWorldRotation(child);
+        Vector3 position = transforms.GetWorldPosition(child);
+
+        transforms.Remove(top);
+
+        Near(transforms.GetWorldPosition(child), position);
+        MathF.Abs(Quaternion.Dot(transforms.GetWorldRotation(child), before)).Should().BeApproximately(1, Precision);
+        MathF.Abs(Quaternion.Dot(transforms.GetLocal(child).Rotation, before)).Should().BeApproximately(1, Precision);
+    }
 }

@@ -16,9 +16,10 @@ public sealed class SceneContext
     public readonly ResourceManager Resources;
     public readonly TagRegistry Tags;
 
-    private readonly EntityNames _names;
     private readonly LogCategory _log;
     private SceneBuild? _build;
+    private EntityNames _names;
+    private bool _apart;
     private int[] _places = Array.Empty<int>();
 
     internal SceneContext(ResourceManager resources, TagRegistry tags, EntityNames names, LogCategory log)
@@ -35,6 +36,15 @@ public sealed class SceneContext
         get
         {
             return Build.Path;
+        }
+    }
+
+    /// <summary>Whether the scene being read is loaded apart from the game's, so nothing of it may stand in the world.</summary>
+    public bool IsApart
+    {
+        get
+        {
+            return _apart;
         }
     }
 
@@ -67,7 +77,7 @@ public sealed class SceneContext
 
     /// <summary>
     /// The entity a reference in the row names. Inside a placed template, an id names the part of the same copy; an id found nowhere
-    /// there names an entity of any loaded scene. <see cref="Entity.None"/> when nothing loaded has it.
+    /// there names an entity of any loaded scene, or of the scene alone when it is loaded apart. <see cref="Entity.None"/> when nothing loaded has it.
     /// </summary>
     public Entity Resolve(int row, EntityId id)
     {
@@ -119,9 +129,11 @@ public sealed class SceneContext
         return false;
     }
 
-    internal void Begin(SceneBuild build, int[] places)
+    internal void Begin(SceneBuild build, int[] places, EntityNames names, bool apart)
     {
         _build = build;
+        _names = names;
+        _apart = apart;
         _places = places;
     }
 

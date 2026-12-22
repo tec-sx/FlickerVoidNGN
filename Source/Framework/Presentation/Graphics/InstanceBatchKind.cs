@@ -14,7 +14,7 @@ namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
 /// Batches standing on entities in scene files: <c>"instanceBatch": { "mesh": "Models/Tuft.glb", "materials": [ ... ], "minScale": 0.8,
-/// "maxScale": 1.2, "copies": [ [x, y, z, turn, scale, variant, windPhase], ... ] }</c>, each copy in the entity's space, its turn
+/// "maxScale": 1.2, "visible": true, "layer": 0, "copies": [ [x, y, z, turn, scale, variant, windPhase], ... ] }</c>, each copy in the entity's space, its turn
 /// about the vertical in degrees, its scale from 0 (the smallest) to 1 (the largest), the last two left out at will. Not saved.
 /// </summary>
 internal sealed class InstanceBatchKind : ComponentKind
@@ -37,15 +37,16 @@ internal sealed class InstanceBatchKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (!GraphicsScenes.IsObject(row, context, i, "batch"))
-            {
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             Mesh? mesh;
             if (!_scenes.TryReadMesh(fields, context, i, out mesh))
+            {
+                continue;
+            }
+
+            int layer;
+            if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
             {
                 continue;
             }
@@ -55,7 +56,9 @@ internal sealed class InstanceBatchKind : ComponentKind
             float maxScale = fields.Number("maxScale"u8, 1);
             ReadCopies(row, context, i);
             Span<Instance> copies = CollectionsMarshal.AsSpan(_read);
-            _graphics.Batches.AddTo(entities[i], mesh!, materials, copies, minScale, maxScale);
+            BatchHandle batch = _graphics.Batches.AddTo(entities[i], mesh!, materials, copies, minScale, maxScale);
+            _graphics.Batches.SetLayer(batch, layer);
+            _graphics.Batches.SetVisible(batch, fields.Switch("visible"u8, true));
         }
     }
 
@@ -68,6 +71,12 @@ internal sealed class InstanceBatchKind : ComponentKind
         GraphicsScenes.WriteMaterials(writer, batches.GetMaterials(batch));
         writer.WriteNumber("minScale", batches.GetMinScale(batch));
         writer.WriteNumber("maxScale", batches.GetMaxScale(batch));
+        if (!batches.IsVisible(batch))
+        {
+            writer.WriteBoolean("visible", false);
+        }
+
+        GraphicsScenes.WriteLayer(writer, batches.GetLayer(batch));
         writer.WriteStartArray("copies");
         ReadOnlySpan<Instance> copies = batches.GetCopies(batch);
         for (int i = 0; i < copies.Length; i++)

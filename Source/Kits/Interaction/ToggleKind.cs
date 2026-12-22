@@ -48,7 +48,7 @@ public sealed class ToggleKind : ComponentKind
         return Table.Rows[at].On;
     }
 
-    /// <summary>Turns the thing to the side given and applies that side's effects; false when it has no toggle or is there already.</summary>
+    /// <summary>Turns the thing to the side given and applies that side's effects; false when it has no toggle, is there already, or is asked by those effects.</summary>
     public bool Set(Entity entity, bool on, in RuleContext context)
     {
         int at;
@@ -58,7 +58,7 @@ public sealed class ToggleKind : ComponentKind
         }
 
         ref Toggle row = ref Table.Rows[at];
-        if (row.On == on)
+        if (row.On == on || row.IsTurning)
         {
             return false;
         }
@@ -71,7 +71,20 @@ public sealed class ToggleKind : ComponentKind
             effects = row.OnEffects;
         }
 
-        effects.Apply(in context);
+        // The effects may add or remove toggles, so the row is found again.
+        row.IsTurning = true;
+        try
+        {
+            effects.Apply(in context);
+        }
+        finally
+        {
+            if (Table.TryGetRow(entity, out at))
+            {
+                Table.Rows[at].IsTurning = false;
+            }
+        }
+
         return true;
     }
 
@@ -80,12 +93,6 @@ public sealed class ToggleKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its toggle is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             Table.Remove(entities[i]);

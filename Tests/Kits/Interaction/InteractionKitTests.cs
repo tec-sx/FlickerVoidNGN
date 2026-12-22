@@ -270,4 +270,21 @@ public sealed class InteractionKitTests : IDisposable
         unlocked.Should().BeGreaterThan(calm);
         changes.Number.Should().BeGreaterThan(unlocked);
     }
+
+    [Fact]
+    public void TwoTogglesThatTurnEachOtherTurnOnceEach()
+    {
+        _builder.WithBell("\"toggle\": { \"onEffects\": [ { \"type\": \"toggle\" } ], \"offEffects\": [ { \"type\": \"toggle\" } ] }").Build();
+        _builder.Run();
+        Entity bell = _builder.Find(InteractionKitTestsBuilder.Bell);
+        RuleContext context = _builder.Game.Flow.CreateContext(bell, bell);
+
+        bool turned = _builder.Interactions.Toggles.Set(bell, true, in context);
+        bool on = _builder.Interactions.Toggles.IsOn(bell);
+        bool back = _builder.Interactions.Toggles.Set(bell, false, in context);
+
+        turned.Should().BeTrue();
+        on.Should().BeTrue();
+        back.Should().BeTrue("it can be turned again once its effects were applied");
+    }
 }

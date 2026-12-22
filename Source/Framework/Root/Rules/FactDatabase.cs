@@ -121,11 +121,17 @@ public sealed class FactDatabase
         AddChange(new FactChange(fact, EntityId.None, before, value));
     }
 
-    /// <summary>Adds to a whole-number fact.</summary>
-    public void Add(Tag fact, int amount)
+    /// <summary>Adds to a number: a whole one stays whole while what is added is whole too.</summary>
+    public void Add(Tag fact, FactValue amount)
     {
-        int now = Get(fact).AsInt;
-        Set(fact, FactValue.From(now + amount));
+        FactValue now = Get(fact);
+        if (now.Kind == FactKindType.Number || amount.Kind == FactKindType.Number)
+        {
+            Set(fact, FactValue.From(now.AsNumber + amount.AsNumber));
+            return;
+        }
+
+        Set(fact, FactValue.From(now.AsInt + amount.AsInt));
     }
 
     /// <summary>A fact about one entity, by its file id; none when it was never set.</summary>

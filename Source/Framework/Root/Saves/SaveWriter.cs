@@ -169,6 +169,13 @@ public sealed class SaveWriter : IBufferWriter<byte>
         BinaryPrimitives.WriteInt32LittleEndian(span, length);
     }
 
+    /// <summary>Writes over eight bytes written before, such as a checksum of what came after them.</summary>
+    public void WriteAt(int position, ulong value)
+    {
+        Span<byte> span = new Span<byte>(_buffer, 0, _length).Slice(position, 8);
+        BinaryPrimitives.WriteUInt64LittleEndian(span, value);
+    }
+
     public void Advance(int count)
     {
         if (count < 0 || _length + count > _buffer.Length)

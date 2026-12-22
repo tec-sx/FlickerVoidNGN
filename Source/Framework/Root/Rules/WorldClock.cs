@@ -33,10 +33,10 @@ public sealed class WorldClock
         Advance(hour);
     }
 
-    /// <summary>Moves the clock on, into the next days when it passes midnight.</summary>
+    /// <summary>Moves the clock on, into the next days when it passes midnight; hours that are not finite or not above 0 leave it.</summary>
     public void Advance(float hours)
     {
-        if (hours <= 0)
+        if (hours <= 0 || !float.IsFinite(hours))
         {
             return;
         }

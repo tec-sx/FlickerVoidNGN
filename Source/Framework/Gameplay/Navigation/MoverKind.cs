@@ -23,6 +23,7 @@ internal sealed class MoverKind : ComponentKind
     public MoverKind(MoverTable movers)
         : base(Key, 20)
     {
+        BelongsToWorld = true;
         SetDefaults("{ \"speed\": 1.4, \"runSpeed\": 2.8, \"turnSpeed\": 360, \"groundOffset\": 0, \"rootMotion\": false }");
         _movers = movers;
     }
@@ -39,14 +40,7 @@ internal sealed class MoverKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its mover is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             float speed = fields.Number("speed"u8, 1.4f);
             MoverDescription description = MoverDescription.Of(speed);

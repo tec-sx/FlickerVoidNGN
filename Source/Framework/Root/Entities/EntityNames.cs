@@ -9,18 +9,20 @@ namespace Straylight.Framework.Entities;
 /// </summary>
 public sealed class EntityNames
 {
+    private readonly EntityManager _entities;
     private readonly EntityMap _map;
     private readonly Dictionary<EntityId, Entity> _byId;
     private EntityId[] _ids;
     private string?[] _names;
 
-    public EntityNames()
-        : this(256)
+    public EntityNames(EntityManager entities)
+        : this(entities, 256)
     {
     }
 
-    public EntityNames(int capacity)
+    public EntityNames(EntityManager entities, int capacity)
     {
+        _entities = entities;
         _map = new EntityMap(capacity);
         _byId = new Dictionary<EntityId, Entity>(capacity);
         _ids = new EntityId[_map.Capacity];
@@ -35,10 +37,11 @@ public sealed class EntityNames
         }
     }
 
-    /// <summary>Gives the entity its file id and its name for tools, in place of any it had. An id names one entity.</summary>
+    /// <summary>Gives the entity its file id and its name for tools, in place of any it had. An id names one entity, and is free as soon as its entity is destroyed.</summary>
     public void Set(Entity entity, EntityId id, string? name)
     {
-        if (_byId.TryGetValue(id, out Entity named) && named != entity)
+        Entity named = Find(id);
+        if (!named.IsNone && named != entity)
         {
             throw new InvalidOperationException("Two entities cannot share one id.");
         }
@@ -55,7 +58,7 @@ public sealed class EntityNames
         }
         else
         {
-            _byId.Remove(_ids[row]);
+            FreeId(entity, _ids[row]);
         }
 
         _ids[row] = id;
@@ -71,7 +74,7 @@ public sealed class EntityNames
             return;
         }
 
-        _byId.Remove(_ids[row]);
+        FreeId(entity, _ids[row]);
         _map.Remove(entity, out int gap, out int last);
         _ids[gap] = _ids[last];
         _names[gap] = _names[last];
@@ -99,10 +102,10 @@ public sealed class EntityNames
         return _ids[row];
     }
 
-    /// <summary><see cref="Entity.None"/> when no entity has the id.</summary>
+    /// <summary><see cref="Entity.None"/> when no living entity has the id.</summary>
     public Entity Find(EntityId id)
     {
-        if (_byId.TryGetValue(id, out Entity entity))
+        if (_byId.TryGetValue(id, out Entity entity) && _entities.IsAlive(entity))
         {
             return entity;
         }
@@ -126,5 +129,14 @@ public sealed class EntityNames
         }
 
         return name;
+    }
+
+    // The id names the entity no more, unless another took it since this one was destroyed.
+    private void FreeId(Entity entity, EntityId id)
+    {
+        if (_byId.TryGetValue(id, out Entity named) && named == entity)
+        {
+            _byId.Remove(id);
+        }
     }
 }

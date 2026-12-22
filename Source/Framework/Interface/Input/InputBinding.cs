@@ -135,7 +135,7 @@ public readonly struct InputBinding : IEquatable<InputBinding>
 
     public override bool Equals(object? obj)
     {
-        return obj is InputBinding other && Equals(other);
+        return obj is InputBinding && Equals((InputBinding)obj);
     }
 
     public override int GetHashCode()

@@ -54,7 +54,7 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         Rules = new RuleTypes(Tags);
         Entities = new EntityManager();
         Transforms = new TransformManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Kinds = new ComponentKinds();
         Tasks = new BehaviourTaskTypes();
         LogOptions logOptions = new LogOptions();

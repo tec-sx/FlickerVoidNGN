@@ -13,7 +13,7 @@ public sealed class RailTableTestsBuilder : IDisposable
     {
         Resources = new TestResources();
         Entities = new EntityManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Transforms = new TransformManager();
         Kinds = new ComponentKinds();
         Tags = new TagRegistry();

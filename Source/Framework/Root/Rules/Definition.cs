@@ -10,6 +10,9 @@ public abstract class Definition
     public LocalizedText Description;
     public string? Icon;
 
+    /// <summary>The file it was read from, for what is told of it.</summary>
+    internal string File = string.Empty;
+
     /// <summary>Called once its load's references were found: work out what it derives from its fields and what they name.</summary>
     public virtual void OnLoaded(DefinitionLibrary library)
     {

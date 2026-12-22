@@ -10,7 +10,7 @@ public abstract class FlowNode
     /// <summary>The node's place in its graph.</summary>
     public int Index { get; internal set; } = -1;
 
-    /// <summary>The node's id in its file.</summary>
+    /// <summary>The node's id in its file, which saves keep; a renamed node lists its former ones in <c>"was"</c>.</summary>
     public string Id { get; internal set; } = string.Empty;
 
     public virtual FlowWaitType WaitsOn

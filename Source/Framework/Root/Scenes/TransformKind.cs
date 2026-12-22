@@ -21,6 +21,7 @@ public sealed class TransformKind : ComponentKind
         : base(SceneFile.TransformKey, 0)
     {
         _transforms = transforms;
+        ReadsAnyValue = true;
     }
 
     public override bool IsSaved
@@ -38,7 +39,14 @@ public sealed class TransformKind : ComponentKind
             Transform local;
             if (!context.TryGetPlace(i, out local))
             {
-                local = ReadPlace(data[i], context, i);
+                JsonValueKind value = data[i].ValueKind;
+                if (value != JsonValueKind.Object && value != JsonValueKind.Undefined)
+                {
+                    context.Problem(i, "its transform is not an object.");
+                }
+
+                FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+                local = ReadPlace(in fields);
             }
 
             Entity parent = context.GetParent(i);
@@ -188,61 +196,21 @@ public sealed class TransformKind : ComponentKind
         return place;
     }
 
-    private static Transform ReadPlace(JsonElement data, SceneContext context, int row)
+    /// <summary>The place a scene file's transform row gives; what is wrong in it is told of, and read as the origin's.</summary>
+    internal static Transform ReadPlace(in FieldReader fields)
     {
         Transform place = Transform.Identity;
-        if (data.ValueKind == JsonValueKind.Undefined || data.ValueKind == JsonValueKind.Null)
+        place.Position = fields.Vector("position"u8, place.Position);
+        place.Rotation = fields.Rotation("rotation"u8, place.Rotation);
+        JsonElement scale;
+        if (fields.TryGet("scale"u8, out scale) && scale.ValueKind == JsonValueKind.Number)
         {
-            return place;
+            float uniform = fields.Number("scale"u8, 1);
+            place.Scale = new Vector3(uniform, uniform, uniform);
         }
-
-        if (data.ValueKind != JsonValueKind.Object)
+        else
         {
-            context.Problem(row, "its transform is not an object.");
-            return place;
-        }
-
-        Span<float> numbers = stackalloc float[4];
-        JsonElement part;
-        if (data.TryGetProperty("position"u8, out part))
-        {
-            if (FieldReader.TryReadNumbers(part, numbers.Slice(0, 3)))
-            {
-                place.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
-            }
-            else
-            {
-                context.Problem(row, "its position is not three numbers.");
-            }
-        }
-
-        if (data.TryGetProperty("rotation"u8, out part))
-        {
-            if (FieldReader.TryReadNumbers(part, numbers))
-            {
-                place.Rotation = new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]);
-            }
-            else
-            {
-                context.Problem(row, "its rotation is not four numbers (x, y, z, w).");
-            }
-        }
-
-        if (data.TryGetProperty("scale"u8, out part))
-        {
-            if (part.ValueKind == JsonValueKind.Number)
-            {
-                float uniform = part.GetSingle();
-                place.Scale = new Vector3(uniform, uniform, uniform);
-            }
-            else if (FieldReader.TryReadNumbers(part, numbers.Slice(0, 3)))
-            {
-                place.Scale = new Vector3(numbers[0], numbers[1], numbers[2]);
-            }
-            else
-            {
-                context.Problem(row, "its scale is not a number or three numbers.");
-            }
+            place.Scale = fields.Vector("scale"u8, place.Scale);
         }
 
         return place;

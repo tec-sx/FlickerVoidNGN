@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 
 namespace Straylight.Framework.Rules;
@@ -6,7 +7,7 @@ namespace Straylight.Framework.Rules;
 public sealed class AddFact : Effect
 {
     public Tag Fact;
-    public int Amount;
+    public FactValue Amount;
 
     public override void Apply(in RuleContext context)
     {
@@ -17,10 +18,15 @@ public sealed class AddFact : Effect
     {
         AddFact effect = new AddFact();
         effect.Fact = RuleReading.ReadTag(data, "fact", tags);
-        effect.Amount = 1;
+        effect.Amount = FactValue.From(1);
         if (data.TryGetProperty("amount", out JsonElement amount))
         {
-            effect.Amount = amount.GetInt32();
+            if (amount.ValueKind != JsonValueKind.Number)
+            {
+                throw new InvalidDataException("The amount an addFact effect adds is a number.");
+            }
+
+            effect.Amount = FactValue.Read(amount, tags);
         }
 
         return effect;

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Texts;
 
@@ -31,10 +33,10 @@ public sealed class StringTable
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        string culture = string.Empty;
-        if (root.TryGetProperty("culture", out JsonElement written))
+        string culture = FieldReader.Silent(root).Text("culture"u8, "");
+        if (culture.Length == 0)
         {
-            culture = written.GetString() ?? string.Empty;
+            throw new InvalidDataException("the table names no \"culture\", such as pl.");
         }
 
         Dictionary<string, string> texts = new Dictionary<string, string>();
@@ -42,10 +44,18 @@ public sealed class StringTable
         {
             foreach (JsonProperty entry in entries.EnumerateObject())
             {
-                if (entry.Value.TryGetProperty("text", out JsonElement text))
+                JsonElement text = entry.Value;
+                if (text.ValueKind == JsonValueKind.Object)
                 {
-                    texts[entry.Name] = text.GetString() ?? string.Empty;
+                    text.TryGetProperty("text", out text);
                 }
+
+                if (text.ValueKind != JsonValueKind.String)
+                {
+                    throw new InvalidDataException("the entry " + entry.Name + " is neither a text nor { \"text\": \"...\" }.");
+                }
+
+                texts[entry.Name] = text.GetString()!;
             }
         }
 

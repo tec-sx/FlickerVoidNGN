@@ -21,6 +21,11 @@ public readonly struct FactValue : IEquatable<FactValue>
     {
         get
         {
+            if (Kind == FactKindType.Number)
+            {
+                return BitConverter.Int32BitsToSingle(_bits) != 0;
+            }
+
             return _bits != 0;
         }
     }
@@ -82,8 +87,14 @@ public readonly struct FactValue : IEquatable<FactValue>
         return new FactValue(FactKindType.Int, value);
     }
 
+    /// <summary>The number; one that is not finite is no value.</summary>
     public static FactValue From(float value)
     {
+        if (!float.IsFinite(value))
+        {
+            return None;
+        }
+
         return new FactValue(FactKindType.Number, BitConverter.SingleToInt32Bits(value));
     }
 
@@ -133,7 +144,7 @@ public readonly struct FactValue : IEquatable<FactValue>
 
     public override bool Equals(object? obj)
     {
-        return obj is FactValue other && Equals(other);
+        return obj is FactValue && Equals((FactValue)obj);
     }
 
     public override int GetHashCode()

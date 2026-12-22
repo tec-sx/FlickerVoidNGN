@@ -49,13 +49,7 @@ internal sealed class LightKind : ComponentKind
         LightTable lights = _graphics.Lights;
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (!GraphicsScenes.IsObject(row, context, i, "light"))
-            {
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             int layer;
             if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))

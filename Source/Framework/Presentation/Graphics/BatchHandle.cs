@@ -55,7 +55,7 @@ public readonly struct BatchHandle : IEquatable<BatchHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is BatchHandle other && Value == other.Value;
+        return obj is BatchHandle && Equals((BatchHandle)obj);
     }
 
     public override int GetHashCode()

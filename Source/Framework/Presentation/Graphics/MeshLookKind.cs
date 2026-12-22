@@ -49,11 +49,6 @@ internal sealed class MeshLookKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (!GraphicsScenes.IsObject(row, context, i, "look"))
-            {
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             int layer;

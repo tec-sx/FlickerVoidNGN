@@ -25,6 +25,7 @@ public sealed class MapMarkerKind : ComponentKind
     public MapMarkerKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 80)
     {
+        BelongsToWorld = true;
         SetDefaults("{ \"definition\": \"\", \"label\": { \"key\": \"\", \"text\": \"\" }, \"discoveredFact\": \"\", \"enabled\": true }");
         _definitions = definitions;
         _tags = tags;
@@ -43,12 +44,6 @@ public sealed class MapMarkerKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its mapMarker is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             MarkerDefinition? definition = fields.Definition<MarkerDefinition>("definition"u8, _definitions, context.Tags);

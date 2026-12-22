@@ -7,8 +7,9 @@ public class EntityNamesTests
     [Fact]
     public void FindsAnEntityByItsFileId()
     {
-        EntityNames names = new EntityNames();
-        Entity entity = new Entity(3, 1);
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity entity = entities.Create();
         EntityId id = new EntityId(0xabc);
 
         names.Set(entity, id, "Cellar door");
@@ -21,7 +22,8 @@ public class EntityNamesTests
     [Fact]
     public void AnUnknownIdFindsNone()
     {
-        EntityNames names = new EntityNames();
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
 
         names.Find(new EntityId(5)).Should().Be(Entity.None);
         names.GetId(new Entity(1, 1)).Should().Be(EntityId.None);
@@ -31,8 +33,9 @@ public class EntityNamesTests
     [Fact]
     public void AnEntityWithoutANameShowsAnEmptyName()
     {
-        EntityNames names = new EntityNames();
-        Entity entity = new Entity(3, 1);
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity entity = entities.Create();
 
         names.Set(entity, new EntityId(1), null);
 
@@ -42,8 +45,9 @@ public class EntityNamesTests
     [Fact]
     public void SettingAgainChangesBothNames()
     {
-        EntityNames names = new EntityNames();
-        Entity entity = new Entity(3, 1);
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity entity = entities.Create();
         names.Set(entity, new EntityId(1), "Old");
 
         names.Set(entity, new EntityId(2), "New");
@@ -56,10 +60,12 @@ public class EntityNamesTests
     [Fact]
     public void AnIdNamesOneEntity()
     {
-        EntityNames names = new EntityNames();
-        names.Set(new Entity(1, 1), new EntityId(9), "First");
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        names.Set(entities.Create(), new EntityId(9), "First");
+        Entity second = entities.Create();
 
-        Action twice = () => names.Set(new Entity(2, 1), new EntityId(9), "Second");
+        Action twice = () => names.Set(second, new EntityId(9), "Second");
 
         twice.Should().Throw<InvalidOperationException>();
     }
@@ -67,9 +73,10 @@ public class EntityNamesTests
     [Fact]
     public void RemovingForgetsBoth()
     {
-        EntityNames names = new EntityNames();
-        Entity a = new Entity(1, 1);
-        Entity b = new Entity(2, 1);
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity a = entities.Create();
+        Entity b = entities.Create();
         names.Set(a, new EntityId(10), "A");
         names.Set(b, new EntityId(20), "B");
 
@@ -84,9 +91,10 @@ public class EntityNamesTests
     [Fact]
     public void RemovesTheDestroyedInOnePass()
     {
-        EntityNames names = new EntityNames();
-        Entity a = new Entity(1, 1);
-        Entity b = new Entity(2, 1);
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity a = entities.Create();
+        Entity b = entities.Create();
         names.Set(a, new EntityId(10), "A");
         names.Set(b, new EntityId(20), "B");
 
@@ -94,5 +102,26 @@ public class EntityNamesTests
 
         names.Count.Should().Be(1);
         names.Find(new EntityId(20)).Should().Be(b);
+    }
+
+    [Fact]
+    public void ADestroyedEntitysIdIsFreeAtOnce()
+    {
+        EntityManager entities = new EntityManager();
+        EntityNames names = new EntityNames(entities);
+        Entity old = entities.Create();
+        names.Set(old, new EntityId(10), "Old");
+
+        entities.Destroy(old);
+        Entity between = names.Find(new EntityId(10));
+        Entity again = entities.Create();
+        names.Set(again, new EntityId(10), "Again");
+        EntityId kept = names.GetId(old);
+        names.RemoveDestroyed(entities.Destroyed);
+
+        between.IsNone.Should().BeTrue();
+        kept.Should().Be(new EntityId(10), "the frame's end still asks for it");
+        names.Find(new EntityId(10)).Should().Be(again);
+        names.Count.Should().Be(1);
     }
 }

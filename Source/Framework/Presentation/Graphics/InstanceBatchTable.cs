@@ -45,6 +45,7 @@ public sealed class InstanceBatchTable
     private byte[] _layer = new byte[16];
     private int[] _sceneRow = new int[16];
     private bool[] _inactive = new bool[16];
+    private bool[] _hidden = new bool[16];
     private Entity[] _entity = new Entity[16];
 
     internal InstanceBatchTable(TransformManager transforms, EntityManager entities, LayerScenes scenes, MaterialHandle defaultMaterial)
@@ -238,7 +239,46 @@ public sealed class InstanceBatchTable
         return _maxScale[SlotOf(batch)];
     }
 
-    /// <summary>Its row among its layer's batches, or -1 while its entity is inactive.</summary>
+    /// <summary>The layer the batch is drawn on; any but the world's is seen only by views of it.</summary>
+    public int GetLayer(BatchHandle batch)
+    {
+        return _layer[SlotOf(batch)];
+    }
+
+    public void SetLayer(BatchHandle batch, int layer)
+    {
+        LayerScenes.Check(layer);
+        int slot = SlotOf(batch);
+        if (_layer[slot] == layer)
+        {
+            return;
+        }
+
+        RemoveSceneRow(slot);
+        _layer[slot] = (byte)layer;
+        AddSceneRow(slot);
+    }
+
+    public bool IsVisible(BatchHandle batch)
+    {
+        return !_hidden[SlotOf(batch)];
+    }
+
+    /// <summary>A hidden batch keeps its copies and is drawn nowhere until shown.</summary>
+    public void SetVisible(BatchHandle batch, bool visible)
+    {
+        int slot = SlotOf(batch);
+        if (_hidden[slot] == !visible)
+        {
+            return;
+        }
+
+        RemoveSceneRow(slot);
+        _hidden[slot] = !visible;
+        AddSceneRow(slot);
+    }
+
+    /// <summary>Its row among its layer's batches, or -1 while it is hidden or its entity inactive.</summary>
     public int GetRow(BatchHandle batch)
     {
         return _sceneRow[SlotOf(batch)];
@@ -346,6 +386,7 @@ public sealed class InstanceBatchTable
         _layer[slot] = (byte)layer;
         _sceneRow[slot] = -1;
         _inactive[slot] = false;
+        _hidden[slot] = false;
         _entity[slot] = entity;
     }
 
@@ -398,7 +439,7 @@ public sealed class InstanceBatchTable
 
     private void AddSceneRow(int slot)
     {
-        if (_inactive[slot])
+        if (_inactive[slot] || _hidden[slot])
         {
             return;
         }
@@ -550,6 +591,7 @@ public sealed class InstanceBatchTable
         Array.Resize(ref _layer, capacity);
         Array.Resize(ref _sceneRow, capacity);
         Array.Resize(ref _inactive, capacity);
+        Array.Resize(ref _hidden, capacity);
         Array.Resize(ref _entity, capacity);
     }
 }

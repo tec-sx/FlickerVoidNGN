@@ -29,12 +29,6 @@ public sealed class RailKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its rail is not an object.");
-                continue;
-            }
-
             JsonElement points;
             if (!row.TryGetProperty("points"u8, out points) || points.ValueKind != JsonValueKind.Array)
             {

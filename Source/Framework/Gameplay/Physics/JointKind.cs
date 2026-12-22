@@ -26,6 +26,7 @@ internal sealed class JointKind : ComponentKind
     public JointKind(PhysicsManager physics, EntityNames names)
         : base(Key, 12)
     {
+        BelongsToWorld = true;
         SetChoices("type", new string[] { "hinge", "slider" });
         SetEntity("parent");
         SetDefaults("{ \"type\": \"hinge\", \"parent\": \"\", \"point\": [0, 0, 0], \"axis\": [0, 1, 0], \"min\": 0, \"max\": 0, \"maxForce\": 0, \"target\": 0, \"speed\": 0 }");
@@ -57,12 +58,6 @@ internal sealed class JointKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its joint is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             Entity entity = entities[i];

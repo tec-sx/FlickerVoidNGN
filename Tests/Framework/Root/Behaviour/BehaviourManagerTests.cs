@@ -363,4 +363,66 @@ public class BehaviourManagerTests
         tree.HasTurns.Should().BeFalse();
         tree.Signals.Length.Should().Be(3);
     }
+
+    [Fact]
+    public void AStateEnteredBeforeASaveIsNotEnteredAgainByTheLoad()
+    {
+        string tree = """
+            { "states": [ { "name": "Resident.Rest", "tasks": [
+                { "type": "applyEffects", "effects": [ { "type": "addFact", "fact": "Purse.Gold", "amount": 10 } ] },
+                { "type": "record" }, { "type": "wait", "seconds": 100 } ] } ] }
+            """;
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Gift.slstates", tree);
+        Tag gold = builder.Tags.Declare("Purse.Gold");
+        BehaviourManager behaviour = builder.Build();
+        Entity resident = builder.CreateAgent(1);
+        behaviour.Add(resident, behaviour.LoadTree("Trees/Gift.slstates"));
+        behaviour.Update(0.1f);
+        BehaviourSection section = new BehaviourSection(behaviour);
+
+        for (int i = 0; i < 3; i++)
+        {
+            SaveWriter writer = new SaveWriter(builder.Tags);
+            section.Write(writer);
+            SaveReader reader = new SaveReader(writer.Written, builder.Tags);
+            section.Read(ref reader, section.Version);
+            behaviour.Update(0.1f);
+        }
+
+        builder.Facts.GetInt(gold).Should().Be(10);
+        builder.Calls.Should().ContainSingle(call => call.StartsWith("Enter"));
+        behaviour.Remove(resident);
+        behaviour.Update(0.1f);
+        builder.Calls.Should().Contain("Leave 1");
+    }
+
+    [Fact]
+    public void AStateThatEndsAtOnceWithNoWayOnIsToldOnce()
+    {
+        string tree = """
+            { "states": [ { "name": "Resident.Rest", "tasks": [ { "type": "applyEffects", "effects": [] } ] } ] }
+            """;
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Once.slstates", tree);
+        BehaviourManager behaviour = builder.Build();
+        behaviour.Add(builder.CreateAgent(1), behaviour.LoadTree("Trees/Once.slstates"));
+
+        for (int i = 0; i < 10; i++)
+        {
+            behaviour.Update(0.1f);
+        }
+
+        builder.Resources.Lines.Should().ContainSingle(line => line.Contains("Trees/Once.slstates") && line.Contains("Resident.Rest"));
+    }
+
+    [Fact]
+    public void AValueOfAnEntityThatRunsNoTreeIsNotSet()
+    {
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
+        BehaviourManager behaviour = builder.Build();
+        behaviour.LoadTree("Trees/Resident.slstates");
+
+        bool set = behaviour.SetValue(builder.CreateAgent(1), builder.Tags.Get("Resident.Home"), BehaviourValue.From(3));
+
+        set.Should().BeFalse();
+    }
 }

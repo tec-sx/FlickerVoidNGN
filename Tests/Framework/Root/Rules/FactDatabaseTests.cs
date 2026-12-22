@@ -46,8 +46,8 @@ public class FactDatabaseTests
         FactDatabase facts = builder.Build();
         Tag experience = builder.Tags.Declare("Experience.Perception");
 
-        facts.Add(experience, 10);
-        facts.Add(experience, 5);
+        facts.Add(experience, FactValue.From(10));
+        facts.Add(experience, FactValue.From(5));
 
         facts.GetInt(experience).Should().Be(15);
         facts.Get(experience).Kind.Should().Be(FactKindType.Int);
@@ -222,5 +222,29 @@ public class FactDatabaseTests
         Action set = () => facts.Set(Tag.None, FactValue.From(1));
 
         set.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void ANumberKeepsItsFractionWhenAddedTo()
+    {
+        FactDatabaseTestsBuilder builder = new FactDatabaseTestsBuilder();
+        FactDatabase facts = builder.Build();
+        Tag health = builder.Tags.Declare("Body.Health");
+        facts.Set(health, FactValue.From(2.5f));
+
+        facts.Add(health, FactValue.From(1));
+        facts.Add(health, FactValue.From(-0.25f));
+
+        facts.GetNumber(health).Should().Be(3.25f);
+        facts.Get(health).Kind.Should().Be(FactKindType.Number);
+    }
+
+    [Fact]
+    public void ANumberThatIsNotFiniteIsNoValueAndMinusZeroIsFalse()
+    {
+        FactValue.From(float.NaN).Should().Be(FactValue.None);
+        FactValue.From(float.PositiveInfinity).Should().Be(FactValue.None);
+        FactValue.From(-0.0f).AsBool.Should().BeFalse();
+        FactValue.From(0.5f).AsBool.Should().BeTrue();
     }
 }

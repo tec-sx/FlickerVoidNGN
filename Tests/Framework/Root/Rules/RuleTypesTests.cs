@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
@@ -299,7 +300,45 @@ public class RuleTypesTests
 
         public override void Apply(in RuleContext context)
         {
-            context.Facts.Add(Item, Count);
+            context.Facts.Add(Item, FactValue.From(Count));
+        }
+    }
+
+    [Fact]
+    public void EffectsThatApplyEachOtherInARingAreStoppedAndToldOfOnce()
+    {
+        RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
+        RuleTypes rules = builder.Build();
+        MemoryLogOutput output = new MemoryLogOutput(8, 1024);
+        LogOptions options = new LogOptions();
+        options.Outputs = new ILogOutput[] { output };
+        using Log log = new Log(options);
+        rules.Log = log.Category("Rules");
+        RingEffect ring = new RingEffect();
+        rules.RegisterEffect("ring", data => ring);
+        using JsonDocument three = JsonDocument.Parse("""[ { "type": "ring" }, { "type": "ring" }, { "type": "ring" } ]""");
+        ring.List = rules.ReadEffects(three.RootElement);
+
+        ring.List.Apply(builder.Context);
+        int first = ring.Applied;
+        ring.List.Apply(builder.Context);
+        log.Flush();
+
+        first.Should().Be(16, "one effect a level, and none more once the ring was found");
+        ring.Applied.Should().Be(32, "the next chain starts from the top");
+        output.Count.Should().Be(1);
+        output.GetText(0).ToString().Should().Contain("'ring'");
+    }
+
+    private sealed class RingEffect : Effect
+    {
+        public EffectList List = EffectList.Empty;
+        public int Applied;
+
+        public override void Apply(in RuleContext context)
+        {
+            Applied++;
+            List.Apply(in context);
         }
     }
 }

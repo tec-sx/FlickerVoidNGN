@@ -25,6 +25,7 @@ public sealed class InteractorKind : ComponentKind
     public InteractorKind(DefinitionLibrary definitions, TagRegistry tags, TagTable carried)
         : base(Key, 71)
     {
+        BelongsToWorld = true;
         SetDefaults("{ \"definition\": \"\", \"focus\": \"nearest\", \"player\": false }");
         SetChoices("focus", new string[] { "nearest", "pointer", "script" });
         _definitions = definitions;
@@ -36,14 +37,7 @@ public sealed class InteractorKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its interactor is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             InteractorDefinition? definition = fields.Definition<InteractorDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)

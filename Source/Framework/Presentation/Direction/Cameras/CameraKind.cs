@@ -40,14 +40,7 @@ internal sealed class CameraKind : ComponentKind
         CameraDescription defaults = CameraDescription.CreateDefault();
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its camera is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Entity entity = entities[i];
 

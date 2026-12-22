@@ -25,6 +25,7 @@ internal sealed class SceneMusicKind : ComponentKind
     public SceneMusicKind(MusicPlayer music, MusicLibrary library)
         : base(Key, 52)
     {
+        BelongsToWorld = true;
         SetFiles("music", new string[] { ".slmusic" });
         SetFiles("ambience", new string[] { ".slmusic" });
         SetDefaults("{ \"music\": \"\", \"ambience\": \"\" }");
@@ -39,14 +40,7 @@ internal sealed class SceneMusicKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its sceneMusic is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             Entity entity = entities[i];
             Remove(entity);

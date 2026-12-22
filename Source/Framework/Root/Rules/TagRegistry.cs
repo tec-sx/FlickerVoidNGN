@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using Straylight.Engine.Services.Resources;
 
@@ -25,11 +26,13 @@ public sealed class TagRegistry
     private Tag[] _children = new Tag[64];
     private int _rootCount;
     private bool _laidOut;
+    private readonly NameOrder _order;
 
     public TagRegistry()
     {
         _byChars = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
         _names[0] = string.Empty;
+        _order = new NameOrder(this);
     }
 
     /// <summary>A registry that loads tag files through <paramref name="resources"/>.</summary>
@@ -56,7 +59,15 @@ public sealed class TagRegistry
             throw new InvalidOperationException("This tag registry was made without a resource manager.");
         }
 
-        Read(_resources.ReadText(path));
+        string json = _resources.ReadText(path);
+        try
+        {
+            Read(json);
+        }
+        catch (Exception exception)
+        {
+            throw new ResourceException(path, path + ": " + exception.Message, exception);
+        }
     }
 
     /// <summary>Declares every tag a tags file's text names.</summary>
@@ -70,11 +81,12 @@ public sealed class TagRegistry
 
         foreach (JsonElement tag in tags.EnumerateArray())
         {
-            string? name = tag.GetString();
-            if (name != null)
+            if (tag.ValueKind != JsonValueKind.String)
             {
-                Declare(name);
+                throw new InvalidDataException("the tags list holds " + tag.GetRawText() + ", which is no name.");
             }
+
+            Declare(tag.GetString()!);
         }
     }
 
@@ -226,7 +238,7 @@ public sealed class TagRegistry
 
         for (int i = 0; i < count; i++)
         {
-            Array.Sort(_children, _childStart[i], _childCount[i], new NameOrder(_names));
+            Array.Sort(_children, _childStart[i], _childCount[i], _order);
         }
 
         int position = 0;
@@ -262,16 +274,16 @@ public sealed class TagRegistry
 
     private sealed class NameOrder : IComparer<Tag>
     {
-        private readonly string[] _names;
+        private readonly TagRegistry _tags;
 
-        public NameOrder(string[] names)
+        public NameOrder(TagRegistry tags)
         {
-            _names = names;
+            _tags = tags;
         }
 
         public int Compare(Tag x, Tag y)
         {
-            return string.CompareOrdinal(_names[x.Index], _names[y.Index]);
+            return string.CompareOrdinal(_tags.GetName(x), _tags.GetName(y));
         }
     }
 }

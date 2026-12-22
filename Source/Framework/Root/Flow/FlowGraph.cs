@@ -23,9 +23,11 @@ public sealed class FlowGraph
     public readonly int Start;
 
     private readonly int[] _firstLink;
+    private readonly Dictionary<string, int> _placeOf;
 
-    private FlowGraph(string path, FlowNode[] nodes, FlowLink[] links, int start)
+    private FlowGraph(string path, FlowNode[] nodes, Dictionary<string, int> placeOf, FlowLink[] links, int start)
     {
+        _placeOf = placeOf;
         Path = path;
         Nodes = nodes;
         Links = links;
@@ -50,15 +52,13 @@ public sealed class FlowGraph
         return new ReadOnlySpan<FlowLink>(Links, first, end - first);
     }
 
-    /// <summary>The node with the id, or null.</summary>
+    /// <summary>The node with the id, or that had it once; or null.</summary>
     public FlowNode? Find(string id)
     {
-        for (int i = 0; i < Nodes.Length; i++)
+        int place;
+        if (_placeOf.TryGetValue(id, out place))
         {
-            if (string.Equals(Nodes[i].Id, id, StringComparison.Ordinal))
-            {
-                return Nodes[i];
-            }
+            return Nodes[place];
         }
 
         return null;
@@ -146,7 +146,30 @@ public sealed class FlowGraph
 
         FlowLink[] sorted = links.ToArray();
         Array.Sort(sorted, CompareLinks);
-        return new FlowGraph(path, nodes, sorted, start);
+        AddFormerIds(list, placeOf);
+        return new FlowGraph(path, nodes, placeOf, sorted, start);
+    }
+
+    // "was": ["found"] keeps the saves made before a node was renamed.
+    private static void AddFormerIds(JsonElement list, Dictionary<string, int> placeOf)
+    {
+        int place = 0;
+        foreach (JsonElement data in list.EnumerateArray())
+        {
+            JsonElement was;
+            if (data.TryGetProperty("was", out was) && was.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement id in was.EnumerateArray())
+                {
+                    if (id.ValueKind != JsonValueKind.String || !placeOf.TryAdd(id.GetString()!, place))
+                    {
+                        throw new InvalidDataException("Entry " + place + " has a former id that is no text or that another node has.");
+                    }
+                }
+            }
+
+            place++;
+        }
     }
 
     private static int ReadOutput(JsonElement link, string type, FlowNodeTypes types)

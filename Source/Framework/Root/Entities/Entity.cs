@@ -64,7 +64,7 @@ public readonly struct Entity : IEquatable<Entity>
 
     public override bool Equals(object? obj)
     {
-        return obj is Entity other && Value == other.Value;
+        return obj is Entity && Equals((Entity)obj);
     }
 
     public override int GetHashCode()

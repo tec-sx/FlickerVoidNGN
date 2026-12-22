@@ -35,6 +35,9 @@ public sealed class DefinitionLibrary
     private TagRegistry? _tags;
     private bool _resolved;
 
+    /// <summary>The file being read, for what is told of it.</summary>
+    private string _file = "a text";
+
     public DefinitionLibrary(ResourceManager? resources)
     {
         _resources = resources;
@@ -125,8 +128,7 @@ public sealed class DefinitionLibrary
         string[] files = _resources.List(path, "*" + Extension);
         for (int i = 0; i < files.Length; i++)
         {
-            string json = _resources.ReadText(files[i]);
-            if (Read(json) != null)
+            if (ReadFile(_resources, files[i], null) is not null)
             {
                 kept++;
             }
@@ -137,14 +139,31 @@ public sealed class DefinitionLibrary
             string[] own = _resources.List(path, "*" + pair.Key);
             for (int i = 0; i < own.Length; i++)
             {
-                string json = _resources.ReadText(own[i]);
-                Read(json, pair.Value.Name);
+                ReadFile(_resources, own[i], pair.Value.Name);
                 kept++;
             }
         }
 
         Resolve();
         return kept;
+    }
+
+    private Definition? ReadFile(ResourceManager resources, string path, string? kindName)
+    {
+        string json = resources.ReadText(path);
+        _file = path;
+        try
+        {
+            return Read(json, kindName);
+        }
+        catch (Exception exception)
+        {
+            throw new ResourceException(path, path + ": " + exception.Message, exception);
+        }
+        finally
+        {
+            _file = "a text";
+        }
     }
 
     /// <summary>One definition from its file's text; null when its kind was not declared, as when a kit is absent.</summary>
@@ -171,6 +190,12 @@ public sealed class DefinitionLibrary
 
         if (name == null || !_byName.TryGetValue(name, out Kind? kind))
         {
+            string unknown = "The definition kind '" + name + "' was not declared by any module, so its files are left out.";
+            if (name is not null && !_problems.Contains(unknown))
+            {
+                _problems.Add(unknown);
+            }
+
             return null;
         }
 
@@ -180,9 +205,10 @@ public sealed class DefinitionLibrary
             throw new JsonException("A definition of kind '" + name + "' has no id.");
         }
 
+        definition.File = _file;
         if (!_byId.TryAdd(definition.Id, definition))
         {
-            throw new InvalidOperationException("Two definitions share one id.");
+            throw new InvalidOperationException("its id " + root.GetProperty("id").GetRawText() + " is the one of " + _byId[definition.Id].File + " too.");
         }
 
         kind.Add(definition);
@@ -198,7 +224,7 @@ public sealed class DefinitionLibrary
             DefinitionReference reference = _pending[i];
             if (!reference.Resolve(this))
             {
-                _problems.Add("A definition names '" + GetRefName(reference) + "', which no definition of its kind is.");
+                _problems.Add(reference.File + ": a definition names '" + GetRefName(reference) + "', which no definition of its kind is.");
             }
         }
 
@@ -310,6 +336,7 @@ public sealed class DefinitionLibrary
     {
         if (!_resolved)
         {
+            reference.File = _file;
             _pending.Add(reference);
             return;
         }

@@ -29,6 +29,7 @@ public sealed class BuildingKind : ComponentKind
     public BuildingKind(BuildingTable buildings)
         : base(Key, 8)
     {
+        BelongsToWorld = true;
         _buildings = buildings;
         SetFiles("material", new string[] { ".slmat" });
         SetStart(Start);

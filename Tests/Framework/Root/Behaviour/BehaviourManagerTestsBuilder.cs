@@ -36,7 +36,7 @@ public sealed class BehaviourManagerTestsBuilder : IDisposable
         Facts = new FactDatabase(Tags, new RuleChanges());
         EntityTags = new TagTable(Tags, new RuleChanges());
         Entities = new EntityManager();
-        Names = new EntityNames();
+        Names = new EntityNames(Entities);
         Calls = new List<string>();
         Tags.Declare("Status.Drunk");
         Tags.Declare("Signal.Seen");

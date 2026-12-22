@@ -126,4 +126,31 @@ public sealed class InstanceBatchTableTests : IDisposable
         rows.CopyCount[0].Should().Be(2);
         rows.GetCopies(0)[1].Position.Should().Be(new Vector3(13, 0, 0));
     }
+
+    [Fact]
+    public void ABatchMovesToALayerAndIsHiddenAndShown()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle moved = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        BatchHandle other = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        InstanceBatches world = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+
+        batches.SetLayer(moved, 3);
+        int inWorld = world.Count;
+        int onLayer = game.Graphics.GetScene(3).InstanceBatches.Count;
+        batches.SetVisible(moved, false);
+        int hidden = game.Graphics.GetScene(3).InstanceBatches.Count;
+        batches.SetVisible(moved, true);
+
+        inWorld.Should().Be(1);
+        batches.GetRow(other).Should().Be(0);
+        onLayer.Should().Be(1);
+        batches.GetLayer(moved).Should().Be(3);
+        hidden.Should().Be(0);
+        batches.IsVisible(moved).Should().BeTrue();
+        batches.GetRow(moved).Should().Be(0);
+    }
 }

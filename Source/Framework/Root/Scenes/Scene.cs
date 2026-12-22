@@ -9,14 +9,16 @@ public sealed class Scene
 {
     public readonly string Path;
 
-    /// <summary>Loaded apart from the game's scenes (a menu's stage): no travel, save or new game takes it, and spawned copies never join it.</summary>
+    /// <summary>Loaded apart from the game's scenes (a menu's stage): no travel, save or new game takes it, spawned copies never join it, and its ids are its own.</summary>
     public readonly bool IsApart;
 
     internal readonly List<EntityId> Destroyed = new List<EntityId>();
     internal readonly List<SpawnRecord> Spawned = new List<SpawnRecord>();
     internal readonly List<KeptRow> Kept = new List<KeptRow>();
 
-    private readonly EntityNames _names;
+    /// <summary>The game's names, or a scene apart's own: its ids never meet the world's.</summary>
+    internal readonly EntityNames Names;
+
     private readonly EntityMap _map;
     private SceneOriginType[] _origins;
     private string?[] _templates;
@@ -27,7 +29,7 @@ public sealed class Scene
     {
         Path = path;
         IsApart = apart;
-        _names = names;
+        Names = names;
         _map = new EntityMap(Math.Max(capacity, 16));
         _origins = new SceneOriginType[_map.Capacity];
         _templates = new string?[_map.Capacity];
@@ -67,7 +69,7 @@ public sealed class Scene
     /// <summary><see cref="Entity.None"/> when no entity of this scene has the id.</summary>
     public Entity Find(EntityId id)
     {
-        Entity entity = _names.Find(id);
+        Entity entity = Names.Find(id);
         if (_map.Has(entity))
         {
             return entity;

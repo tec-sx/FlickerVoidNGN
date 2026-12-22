@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
@@ -14,6 +15,7 @@ namespace Straylight.Framework.Rules;
 public sealed class RuleTypes
 {
     private readonly TagRegistry _tags;
+    private readonly EffectDepth _depth = new EffectDepth();
     private readonly Dictionary<string, Func<JsonElement, Condition>> _conditions = new Dictionary<string, Func<JsonElement, Condition>>(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<JsonElement, Effect>> _effects = new Dictionary<string, Func<JsonElement, Effect>>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
@@ -29,11 +31,6 @@ public sealed class RuleTypes
         RegisterEffect("revokeTag", ReadRevokeTag);
     }
 
-    /// <summary>
-    /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
-    /// included, tags read by name, keyed texts as their objects, references to definitions by their ids, and conditions, effects and requirements through the kinds
-    /// declared (written back as they were read).
-    /// </summary>
     public TagRegistry Tags
     {
         get
@@ -45,6 +42,25 @@ public sealed class RuleTypes
     /// <summary>The library whose kinds a <see cref="DefinitionRef{T}"/> names, set once as the game is made.</summary>
     public DefinitionLibrary? Definitions { get; set; }
 
+    /// <summary>Where effects that apply each other in a ring are told of, set once as the game is made.</summary>
+    public LogCategory? Log
+    {
+        get
+        {
+            return _depth.Log;
+        }
+
+        set
+        {
+            _depth.Log = value;
+        }
+    }
+
+    /// <summary>
+    /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
+    /// included, tags read by name, keyed texts as their objects, references to definitions by their ids, and conditions, effects and requirements through the kinds
+    /// declared (written back as they were read).
+    /// </summary>
     public JsonSerializerOptions CreateJsonOptions()
     {
         JsonSerializerOptions options = new JsonSerializerOptions();
@@ -155,8 +171,14 @@ public sealed class RuleTypes
     /// <summary>An array of effects, applied in order.</summary>
     public EffectList ReadEffects(JsonElement data)
     {
-        EffectList list = new EffectList();
         Effect[] effects = new Effect[data.GetArrayLength()];
+        string type = string.Empty;
+        if (effects.Length > 0)
+        {
+            type = ReadType(data[0]);
+        }
+
+        EffectList list = new EffectList(_depth, type);
         int i = 0;
         foreach (JsonElement effect in data.EnumerateArray())
         {

@@ -52,12 +52,6 @@ internal sealed class AnimatorKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its animator is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
             AnimatorDescription description = ReadDescription(fields);
             if (description.Actor.Length == 0 && description.Model.Length == 0)

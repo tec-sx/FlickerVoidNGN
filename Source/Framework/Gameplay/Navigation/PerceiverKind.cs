@@ -24,6 +24,7 @@ internal sealed class PerceiverKind : ComponentKind
     public PerceiverKind(PerceptionTable perception)
         : base(Key, 20)
     {
+        BelongsToWorld = true;
         _perception = perception;
         SetRange("sightRange", 0, MostRange);
         SetRange("sightAngle", 0, 360);
@@ -42,14 +43,7 @@ internal sealed class PerceiverKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its perceiver is not an object.");
-                continue;
-            }
-
-            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
 
             PerceiverDescription description = PerceiverDescription.Default();
             description.SightRange = fields.Number("sightRange"u8, description.SightRange);

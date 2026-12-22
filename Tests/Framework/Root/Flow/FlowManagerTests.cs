@@ -41,7 +41,7 @@ public class FlowManagerTests
 
         types.GetName(0).Should().Be("start");
         types.Count.Should().BeGreaterThan(6);
-        types.GetName(types.Count - 1).Should().Be("choice");
+        types.GetName(types.Count - 1).Should().Be("push");
         types.GetOutputs("branch").ToArray().Should().Equal("true", "false");
         types.GetOutputs("wait").IsEmpty.Should().BeTrue("a node with one output names none");
         types.Has("ring").Should().BeFalse();
@@ -257,5 +257,75 @@ public class FlowManagerTests
         builder.Step(flow, 0.1f);
 
         builder.Calls.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void ANodeRenamedSinceASaveIsFoundByItsFormerId()
+    {
+        FlowRun run = LoadIntoChanged("\"id\": \"found\"", "\"id\": \"key\", \"was\": [\"found\"]", "\"found\"", "\"key\"", out List<string> lines, out int running);
+
+        run.IsLive(run.Graph.Find("key")).Should().BeTrue();
+        run.IsLost.Should().BeFalse();
+        running.Should().Be(1);
+        lines.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ARunWhoseNodeIsGoneIsToldAndStaysParked()
+    {
+        FlowRun run = LoadIntoChanged("\"id\": \"found\"", "\"id\": \"key\"", "\"found\"", "\"key\"", out List<string> lines, out int running);
+
+        run.IsLost.Should().BeTrue();
+        run.IsFinished.Should().BeFalse();
+        running.Should().Be(1);
+        lines.Should().ContainSingle(line => line.Contains("Quests/Cellar.slflow") && line.Contains("'found'"));
+    }
+
+    [Fact]
+    public void ANodeThatSendsAnotherOnInItsTurnSkipsNoNode()
+    {
+        string graphText = """
+            { "nodes": [ { "type": "start", "id": "start" }, { "type": "choice", "id": "ask" }, { "type": "push", "id": "push" },
+                { "type": "applyEffects", "id": "first", "effects": [ { "type": "setFact", "fact": "Quest.Cellar.Given" } ] } ],
+              "links": [ { "from": "start", "to": "ask" }, { "from": "start", "to": "push" }, { "from": "ask", "output": "first", "to": "first" } ] }
+            """;
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Push.slflow", graphText);
+        FlowManager flow = builder.Build();
+        FlowRun run = flow.Start(flow.Load("Push.slflow"), builder.Context());
+
+        builder.Step(flow, 0.1f);
+        builder.Step(flow, 0.1f);
+        builder.Step(flow, 0.1f);
+
+        builder.Calls.Should().Equal("choice.Enter", "push.Update", "choice.Leave");
+        builder.Facts.GetBool(builder.Tags.Get("Quest.Cellar.Given")).Should().BeTrue();
+        run.IsFinished.Should().BeTrue();
+    }
+
+    // Saves a run waiting for the key, then loads it into the game whose graph has the texts replaced.
+    private static FlowRun LoadIntoChanged(string old, string now, string oldId, string newId, out List<string> lines, out int running)
+    {
+        using FlowManagerTestsBuilder saved = NewBuilder();
+        FlowManager flow = saved.Build();
+        flow.Start(flow.Load("Quests/Cellar.slflow"), saved.Context());
+        saved.Step(flow, 0.1f);
+        saved.Step(flow, 0.1f);
+        saved.Step(flow, 1.1f);
+        saved.Step(flow, 0.1f);
+        SaveWriter writer = new SaveWriter(saved.Tags);
+        FlowSection section = new FlowSection(flow);
+        section.Write(writer);
+
+        string changed = Quest.Replace(old, "@").Replace(oldId, newId).Replace("@", now);
+        using FlowManagerTestsBuilder loaded = NewBuilder();
+        loaded.Resources.Files.Add("Quests/Cellar.slflow", changed);
+        FlowManager after = loaded.Build();
+        SaveReader reader = new SaveReader(writer.Written, loaded.Tags);
+        FlowSection laid = new FlowSection(after);
+        laid.Read(ref reader, laid.Version);
+        loaded.Step(after, 0.1f);
+        running = after.Running.Length;
+        lines = new List<string>(loaded.Resources.Lines);
+        return after.Running[0];
     }
 }

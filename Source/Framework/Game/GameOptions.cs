@@ -25,6 +25,9 @@ public sealed class GameOptions
     /// <summary>The folder whose <c>.sldata</c> definitions are read once the modules declared their kinds; null for none.</summary>
     public string? DataFolder;
 
+    /// <summary>The folder of the translations, its <c>.slstrings</c> tables; null for none.</summary>
+    public string? TextsFolder;
+
     /// <summary>The scene loaded once the modules started; null for none.</summary>
     public string? StartScene;
 
@@ -84,6 +87,7 @@ public sealed class GameOptions
         options.Modules = defaults.Modules;
         options.TagsFile = defaults.TagsFile;
         options.DataFolder = defaults.DataFolder;
+        options.TextsFolder = defaults.TextsFolder;
         options.StartScene = defaults.StartScene;
         options.Mood = defaults.Mood;
         options.StartPlaying = defaults.StartPlaying;

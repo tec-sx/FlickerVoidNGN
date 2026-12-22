@@ -69,12 +69,6 @@ public sealed class InventoryKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement item = data[i];
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its inventory is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             Table.Remove(entities[i]);

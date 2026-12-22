@@ -21,6 +21,7 @@ internal sealed class PerceivableKind : ComponentKind
     public PerceivableKind(PerceptionTable perception, TagRegistry tags)
         : base(Key, 20)
     {
+        BelongsToWorld = true;
         _perception = perception;
         _tags = tags;
     }
@@ -30,12 +31,6 @@ internal sealed class PerceivableKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                context.Problem(i, "its perceivable is not an object.");
-                continue;
-            }
-
             FieldReader fields = FieldReader.ForRow(row, this, context, i);
 
             Tag kind = Tag.None;

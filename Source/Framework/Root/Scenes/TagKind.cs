@@ -22,6 +22,7 @@ public sealed class TagKind : ComponentKind
     {
         _table = table;
         _tags = tags;
+        ReadsAnyValue = true;
     }
 
     public override bool IsSaved

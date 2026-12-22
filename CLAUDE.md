@@ -4,7 +4,7 @@ The engine for a third-person narrative RPG/adventure with an orthographic 2.5D 
 
 ## Levels
 
-New code goes in four levels. Each one may use only the levels below it.
+New code goes in four levels. Each one may use only the levels below it, which the build checks (`Source/Levels.props`).
 
 1. **Engine** (`Source/Engine`, `Straylight.Engine.*`): the only way to the machine (files, memory, time, threads, input, GPU, window, sound), with services and managers under one `EngineCore`. Optimized to the limit. Read `Docs/Engine.md` first.
 2. **Framework** (`Source/Framework`, `Straylight.Framework.*`): the kit for making kits. Entities are ids, and their data lives in tables owned by managers (Physics, Navigation, Animation, Graphics, Audio, Direction, Input, UI), with `Game` and `GameModule` at the top. It names nothing the player meets and knows no module. Read `Docs/Framework.md` first.

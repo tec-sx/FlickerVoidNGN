@@ -408,6 +408,107 @@ public class GameTests
         options.TagsFile.Should().Be("Tags.sltags");
         options.DataFolder.Should().Be("Data");
     }
+
+    [Fact]
+    public void ASystemThatThrowsIsStoppedAndToldWhileTheFrameGoesOnUntilASceneIsLoaded()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder();
+        GameTestsBuilder.TestSystem broken = new GameTestsBuilder.TestSystem("broken", builder.Calls);
+        GameTestsBuilder.TestSystem after = new GameTestsBuilder.TestSystem("after", builder.Calls);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Wells", builder.Calls);
+        module.OnLoad = game =>
+        {
+            game.Components.Register(new GameTestsBuilder.MarkerKind(builder.Calls));
+            game.Frame.Add(FramePhaseType.Logic, broken);
+            game.Frame.Add(FramePhaseType.Logic, after);
+        };
+        using Game game = builder.WithModule(module).WithStartScene().Build();
+        GameTestsBuilder.Step(game, 0.1f);
+        GameTestsBuilder.Step(game, 0.1f);
+        broken.OnUpdate = time => throw new InvalidOperationException("The well is dry.");
+        GameTestsBuilder.Step(game, 0.1f);
+        builder.Calls.Clear();
+
+        bool ran = GameTestsBuilder.Step(game, 0.1f) && GameTestsBuilder.Step(game, 0.1f);
+        string[] stopped = builder.Calls.ToArray();
+        bool wasStopped = broken.IsStopped;
+        broken.OnUpdate = null;
+        game.Scenes.Travel("Scenes/Start.slscene", Tag.None);
+        GameTestsBuilder.Step(game, 0.1f);
+        builder.Calls.Clear();
+        GameTestsBuilder.Step(game, 0.1f);
+        game.Engine.Log.Flush();
+
+        ran.Should().BeTrue();
+        wasStopped.Should().BeTrue();
+        stopped.Should().NotContain("broken.Update");
+        stopped.Should().Contain("after.Update");
+        builder.Calls.Should().Contain("broken.Update");
+        broken.IsStopped.Should().BeFalse();
+        int told = 0;
+        for (int i = 0; i < builder.Output.Count; i++)
+        {
+            string line = builder.Output.GetText(i).ToString();
+            if (line.Contains("'broken'") && line.Contains("Scenes/Start.slscene"))
+            {
+                told++;
+            }
+        }
+
+        told.Should().Be(1);
+    }
+
+    [Fact]
+    public void AModuleThatFailsToUnloadDoesNotHideWhyTheStartFailed()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder()
+            .WithModule(new FailingModule("Leaving.", null))
+            .WithModule(new FailingModule(null, "The well is dry."));
+
+        Action start = () => builder.Build();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("The well is dry.");
+    }
+
+    private sealed class FailingModule : GameModule
+    {
+        private readonly string? _unload;
+        private readonly string? _start;
+
+        public FailingModule(string? unload, string? start)
+        {
+            _unload = unload;
+            _start = start;
+        }
+
+        public override string Name
+        {
+            get
+            {
+                return "failing";
+            }
+        }
+
+        public override void Load(Game game)
+        {
+        }
+
+        public override void Start(Game game)
+        {
+            if (_start is not null)
+            {
+                throw new InvalidOperationException(_start);
+            }
+        }
+
+        public override void Unload(Game game)
+        {
+            if (_unload is not null)
+            {
+                throw new InvalidOperationException(_unload);
+            }
+        }
+    }
 }
 
 [System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]

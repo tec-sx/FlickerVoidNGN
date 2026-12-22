@@ -327,9 +327,17 @@ public sealed class TransformManager
         }
         else
         {
-            Matrix4x4.Invert(_world[parent], out Matrix4x4 toParent);
             Quaternion fromParent = Quaternion.Inverse(_worldRotation[parent]);
-            _position[row] = Vector3.Transform(position, toParent);
+            if (Matrix4x4.Invert(_world[parent], out Matrix4x4 toParent))
+            {
+                _position[row] = Vector3.Transform(position, toParent);
+            }
+            else
+            {
+                // A parent flattened to nothing on an axis: no local place gives the wanted one, so its scale is left out.
+                _position[row] = Vector3.Transform(position - _world[parent].Translation, fromParent);
+            }
+
             _rotation[row] = Quaternion.Concatenate(rotation, fromParent);
         }
 
@@ -427,10 +435,16 @@ public sealed class TransformManager
         {
             _scale[row] = scale;
             _rotation[row] = rotation;
+            _worldRotation[row] = rotation;
+        }
+        else
+        {
+            // Skewed: the turn it had in the world and the length of each axis are as near as a place comes.
+            _scale[row] = new Vector3(world.X.Length(), world.Y.Length(), world.Z.Length());
+            _rotation[row] = _worldRotation[row];
         }
 
         _position[row] = world.Translation;
-        _worldRotation[row] = _rotation[row];
     }
 
     private void Link(int row, int parent)
