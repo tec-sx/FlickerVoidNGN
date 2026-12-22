@@ -45,7 +45,7 @@ internal sealed class RayTracingPass : IDisposable
         _device = device;
         _meshes = meshes;
         _skinning = skinning;
-        _structures = new MeshStructures(device);
+        _structures = new MeshStructures(device, framesInFlight);
         _instances = new GpuBuffer?[framesInFlight];
     }
 
@@ -78,7 +78,8 @@ internal sealed class RayTracingPass : IDisposable
             return;
         }
 
-        _structures.Begin();
+        CommandList commands = context.Commands;
+        _structures.Begin(commands, context.FrameSlot);
         DrawList draws = context.Draws;
         MeshInstances meshes = context.Scene.Meshes;
         int count = 0;
@@ -94,7 +95,7 @@ internal sealed class RayTracingPass : IDisposable
             int partNumber = draws.Part[index];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
-            GpuAccelerationStructure structure;
+            GpuAccelerationStructure? structure;
             if (draws.Posed[index])
             {
                 structure = _structures.GetPosed(meshes.Id[row], partNumber, parts[partNumber], draws.Vertices[index], place);
@@ -102,6 +103,11 @@ internal sealed class RayTracingPass : IDisposable
             else
             {
                 structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
+            }
+
+            if (structure == null)
+            {
+                continue;
             }
 
             bool opaque = (draws.MaterialFlags[index] & MaterialFlags.Cutout) == 0;
@@ -114,10 +120,10 @@ internal sealed class RayTracingPass : IDisposable
         _structures.ReleaseUnused();
         RenderStatistics statistics = context.Statistics;
         statistics.RayStructuresBuilt = _structures.Built;
+        statistics.RayStructuresWaiting = _structures.Waiting;
         statistics.RayStructuresUnused = _structures.UnusedCount;
         statistics.RayStructureBytesUnused = _structures.UnusedBytes;
-        CommandList commands = context.Commands;
-        commands.BuildBottomLevels(_structures.Builds);
+        _structures.Record(commands);
         GpuBuffer instances = EnsureInstances(context.FrameSlot);
         ReadOnlySpan<AccelerationStructureInstance> placed = new ReadOnlySpan<AccelerationStructureInstance>(_placed, 0, count);
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(placed);
@@ -128,6 +134,7 @@ internal sealed class RayTracingPass : IDisposable
     public void Dispose()
     {
         Release();
+        _structures.Dispose();
     }
 
     /// <summary>Whether the batch draw draws the batch's own model, which rays see, rather than its shadow mesh or glass.</summary>
@@ -232,7 +239,12 @@ internal sealed class RayTracingPass : IDisposable
             int partNumber = draws.Part[draw];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
-            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
+            GpuAccelerationStructure? structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
+            if (structure == null)
+            {
+                continue;
+            }
+
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
             SkinnedCopyDraw drawn = skinned[at];
             int end = drawn.First + drawn.Count;
@@ -267,7 +279,12 @@ internal sealed class RayTracingPass : IDisposable
             int partNumber = draws.Part[draw];
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
-            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
+            GpuAccelerationStructure? structure = _structures.GetShared(mesh, partNumber, parts[partNumber], place);
+            if (structure == null)
+            {
+                continue;
+            }
+
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
             ReadOnlySpan<Instance> placed = batches.GetCopies(batch.Row);
             float minScale = batches.MinScale[batch.Row];
@@ -334,7 +351,7 @@ internal sealed class RayTracingPass : IDisposable
             return;
         }
 
-        _structures.Dispose();
+        _structures.Clear();
         _scene.Dispose();
         _scene = null;
         _placed = Array.Empty<AccelerationStructureInstance>();

@@ -23,18 +23,18 @@ internal sealed class SkinnedCopies : IDisposable
 {
     private readonly FrameBufferRing _buffers;
     private readonly Dictionary<GatheringKey, int> _gatherings = new Dictionary<GatheringKey, int>();
-    private MeshHandle[] _mesh = new MeshHandle[16];
-    private int[] _part = new int[16];
-    private MaterialHandle[] _material = new MaterialHandle[16];
-    private Vector4[] _outline = new Vector4[16];
-    private MeshFlags[] _flags = new MeshFlags[16];
-    private int[] _maxWeights = new int[16];
+    private GatheringKey[] _keys = new GatheringKey[16];
+
+    // The gathering that the copy after one of each joined the last time, where the next is looked for first, as the parts of a
+    // crowd's walkers follow each other in the same order.
+    private int[] _after = new int[16];
     private int[] _seen = new int[16];
     private int[] _count = new int[16];
     private int[] _nextSeen = new int[16];
     private int[] _nextUnseen = new int[16];
     private Bounds[] _box = new Bounds[16];
     private int _gatheringCount;
+    private int _last;
     private GpuSkinnedCopy[] _staged = new GpuSkinnedCopy[64];
     private int[] _stagedGathering = new int[64];
     private bool[] _stagedSeen = new bool[64];
@@ -58,6 +58,7 @@ internal sealed class SkinnedCopies : IDisposable
         _buffers.Advance();
         _gatherings.Clear();
         _gatheringCount = 0;
+        _last = 0;
         _stagedCount = 0;
     }
 
@@ -65,12 +66,19 @@ internal sealed class SkinnedCopies : IDisposable
     public void Add(MeshHandle mesh, int part, MaterialHandle material, Vector4 outline, MeshFlags flags, int maxWeights, in GpuSkinnedCopy copy, in Bounds box, bool inView)
     {
         GatheringKey key = new GatheringKey(mesh, part, material, outline, flags, maxWeights);
-        int gathering;
-        if (!_gatherings.TryGetValue(key, out gathering))
+        int gathering = _after[_last];
+        if (gathering >= _gatheringCount || !_keys[gathering].Equals(key))
         {
-            gathering = AddGathering(mesh, part, material, outline, flags, maxWeights);
-            _gatherings.Add(key, gathering);
+            if (!_gatherings.TryGetValue(key, out gathering))
+            {
+                gathering = AddGathering(key);
+                _gatherings.Add(key, gathering);
+            }
+
+            _after[_last] = gathering;
         }
+
+        _last = gathering;
 
         if (inView)
         {
@@ -142,14 +150,15 @@ internal sealed class SkinnedCopies : IDisposable
         int first = 0;
         for (int gathering = 0; gathering < _gatheringCount; gathering++)
         {
-            MeshHandle mesh = _mesh[gathering];
-            int partNumber = _part[gathering];
-            MaterialHandle material = _material[gathering];
+            ref readonly GatheringKey key = ref _keys[gathering];
+            MeshHandle mesh = key.Mesh;
+            int partNumber = key.Part;
+            MaterialHandle material = key.Material;
             ReadOnlySpan<MeshPart> parts = meshes.GetParts(mesh);
             ref readonly MeshPlace place = ref meshes.GetPlace(mesh);
             MeshPart part = parts[partNumber];
             MaterialFlags materialFlags = materials.GetFlags(material);
-            MeshFlags flags = _flags[gathering];
+            MeshFlags flags = key.Flags;
             int draw = draws.Add(-1, partNumber, mesh, material);
             draws.Master[draw] = materials.GetMaster(material);
             draws.MaterialFlags[draw] = materialFlags;
@@ -163,8 +172,8 @@ internal sealed class SkinnedCopies : IDisposable
             drawn.First = first;
             drawn.Count = _count[gathering];
             drawn.InView = _seen[gathering];
-            drawn.MaxWeights = _maxWeights[gathering];
-            drawn.Outline = _outline[gathering];
+            drawn.MaxWeights = key.MaxWeights;
+            drawn.Outline = key.Outline;
             drawn.Flags = flags;
             context.AddSkinnedCopies(drawn);
             first += _count[gathering];
@@ -176,18 +185,14 @@ internal sealed class SkinnedCopies : IDisposable
         _buffers.Dispose();
     }
 
-    private int AddGathering(MeshHandle mesh, int part, MaterialHandle material, Vector4 outline, MeshFlags flags, int maxWeights)
+    private int AddGathering(in GatheringKey key)
     {
         int gathering = _gatheringCount;
-        if (gathering == _mesh.Length)
+        if (gathering == _keys.Length)
         {
             int capacity = gathering * 2;
-            Array.Resize(ref _mesh, capacity);
-            Array.Resize(ref _part, capacity);
-            Array.Resize(ref _material, capacity);
-            Array.Resize(ref _outline, capacity);
-            Array.Resize(ref _flags, capacity);
-            Array.Resize(ref _maxWeights, capacity);
+            Array.Resize(ref _keys, capacity);
+            Array.Resize(ref _after, capacity);
             Array.Resize(ref _seen, capacity);
             Array.Resize(ref _count, capacity);
             Array.Resize(ref _nextSeen, capacity);
@@ -195,12 +200,8 @@ internal sealed class SkinnedCopies : IDisposable
             Array.Resize(ref _box, capacity);
         }
 
-        _mesh[gathering] = mesh;
-        _part[gathering] = part;
-        _material[gathering] = material;
-        _outline[gathering] = outline;
-        _flags[gathering] = flags;
-        _maxWeights[gathering] = maxWeights;
+        _keys[gathering] = key;
+        _after[gathering] = 0;
         _seen[gathering] = 0;
         _count[gathering] = 0;
         _box[gathering] = Bounds.Empty;
@@ -211,27 +212,27 @@ internal sealed class SkinnedCopies : IDisposable
     /// <summary>What copies must share to be drawn together.</summary>
     private readonly struct GatheringKey : IEquatable<GatheringKey>
     {
-        private readonly MeshHandle _mesh;
-        private readonly int _part;
-        private readonly MaterialHandle _material;
-        private readonly Vector4 _outline;
-        private readonly MeshFlags _flags;
-        private readonly int _maxWeights;
+        public readonly MeshHandle Mesh;
+        public readonly int Part;
+        public readonly MaterialHandle Material;
+        public readonly Vector4 Outline;
+        public readonly MeshFlags Flags;
+        public readonly int MaxWeights;
 
         public GatheringKey(MeshHandle mesh, int part, MaterialHandle material, Vector4 outline, MeshFlags flags, int maxWeights)
         {
-            _mesh = mesh;
-            _part = part;
-            _material = material;
-            _outline = outline;
-            _flags = flags;
-            _maxWeights = maxWeights;
+            Mesh = mesh;
+            Part = part;
+            Material = material;
+            Outline = outline;
+            Flags = flags;
+            MaxWeights = maxWeights;
         }
 
         public bool Equals(GatheringKey other)
         {
-            bool same = _mesh == other._mesh && _part == other._part && _material == other._material;
-            return same && _outline == other._outline && _flags == other._flags && _maxWeights == other._maxWeights;
+            bool same = Mesh == other.Mesh && Part == other.Part && Material == other.Material;
+            return same && Outline == other.Outline && Flags == other.Flags && MaxWeights == other.MaxWeights;
         }
 
         public override bool Equals(object? obj)
@@ -248,12 +249,12 @@ internal sealed class SkinnedCopies : IDisposable
         public override int GetHashCode()
         {
             HashCode hash = new HashCode();
-            hash.Add(_mesh.Value.Value);
-            hash.Add(_part);
-            hash.Add(_material.Value.Value);
-            hash.Add(_outline);
-            hash.Add(_flags);
-            hash.Add(_maxWeights);
+            hash.Add(Mesh.Value.Value);
+            hash.Add(Part);
+            hash.Add(Material.Value.Value);
+            hash.Add(Outline);
+            hash.Add(Flags);
+            hash.Add(MaxWeights);
             return hash.ToHashCode();
         }
     }

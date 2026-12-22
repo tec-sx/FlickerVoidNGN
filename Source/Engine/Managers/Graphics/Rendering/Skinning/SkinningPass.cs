@@ -204,7 +204,7 @@ internal sealed class SkinningPass : IDisposable
         uint previousJoints;
         uint previousScales;
         uint previousMorphs;
-        bool before = _history.TryGetPoseBefore(id, skins.Frame, out previousJoints, out previousScales, out previousMorphs);
+        bool before = _history.TryGetPoseBefore(row, id, skins.Frame, out previousJoints, out previousScales, out previousMorphs);
         copy.PreviousJoints = JointBuffers.None;
         copy.PreviousScales = JointBuffers.None;
         copy.PreviousMorphs = JointBuffers.None;
@@ -215,7 +215,7 @@ internal sealed class SkinningPass : IDisposable
             copy.PreviousMorphs = previousMorphs;
         }
 
-        _history.KeepPose(id, skins.Frame, copy.Joints, copy.Scales, copy.Morphs);
+        _history.KeepPose(row, skins.Frame, copy.Joints, copy.Scales, copy.Morphs);
         MeshFlags flags = meshes.Flags[row];
         bool seen = inView && (flags & (MeshFlags.ShadowOnly | MeshFlags.OutlineOnly)) == 0;
         Vector3 center = new Vector3(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row]);

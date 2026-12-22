@@ -155,6 +155,12 @@ internal sealed class AccelerationStructureTestsBuilder : IDisposable
     /// <summary>A command list begun with the bottom-level builds and then the top-level build of the instances recorded, not yet submitted.</summary>
     public CommandList RecordScene(BottomLevelBuild[] bottomLevels, GpuAccelerationStructure topLevel, params AccelerationStructureInstance[] instances)
     {
+        return RecordScene(bottomLevels, topLevel, 16 << 20, instances);
+    }
+
+    /// <summary>The same, building as many at once as that many bytes of scratch hold.</summary>
+    public CommandList RecordScene(BottomLevelBuild[] bottomLevels, GpuAccelerationStructure topLevel, ulong scratch, AccelerationStructureInstance[] instances)
+    {
         GraphicsDevice device = Build();
         int instanceBytes = Math.Max(instances.Length, 1) * Marshal.SizeOf<AccelerationStructureInstance>();
         BufferDescription description = new BufferDescription(instanceBytes, BufferUsage.AccelerationStructureInput, MemoryLocation.Upload) { Name = "Instances" };
@@ -162,6 +168,7 @@ internal sealed class AccelerationStructureTestsBuilder : IDisposable
         instanceBuffer.Write(MemoryMarshal.AsBytes(instances.AsSpan()));
         CommandList commands = Keep(device.CreateCommandList());
         commands.Begin();
+        commands.ScratchLimit = scratch;
         commands.BuildBottomLevels(bottomLevels);
         commands.BuildTopLevel(topLevel, instanceBuffer, instances.Length);
         return commands;

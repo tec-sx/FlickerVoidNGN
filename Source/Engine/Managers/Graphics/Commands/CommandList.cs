@@ -40,6 +40,9 @@ public sealed unsafe class CommandList : IDisposable
     /// <summary>How many times it was begun, so a reader of <see cref="Timings"/> can tell which recording they are of: the one before.</summary>
     internal int Recordings;
 
+    /// <summary>The bytes of scratch memory structures are built in at once; one that needs more is built alone.</summary>
+    internal ulong ScratchLimit = 16UL << 20;
+
     private readonly GraphicsDevice _device;
     private readonly Vk _vk;
     private readonly CommandPool _pool;
@@ -475,7 +478,9 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdDrawIndexedIndirect(Handle, arguments.Handle, (ulong)offset, (uint)count, 20);
     }
 
-    /// <summary>Builds or refits the meshes' structures in one batch, sharing this list's scratch memory.</summary>
+    /// <summary>
+    /// Builds or refits the meshes' structures, as many at once as <see cref="ScratchLimit"/> bytes of this list's scratch memory hold.
+    /// </summary>
     public void BuildBottomLevels(ReadOnlySpan<BottomLevelBuild> builds)
     {
         if (builds.IsEmpty)
@@ -483,11 +488,10 @@ public sealed unsafe class CommandList : IDisposable
             return;
         }
 
-        KhrAccelerationStructure extension = _device.RequireAccelerationStructures();
-        int count = builds.Length;
-        EnsureBuildCapacity(count);
+        EnsureBuildCapacity(builds.Length);
+        int first = 0;
         ulong scratchSize = 0;
-        for (int index = 0; index < count; index++)
+        for (int index = 0; index < builds.Length; index++)
         {
             ref readonly BottomLevelBuild build = ref builds[index];
             CheckBottomLevel(build);
@@ -498,10 +502,24 @@ public sealed unsafe class CommandList : IDisposable
             }
 
             ulong offset = AlignScratch(scratchSize);
-            _buildScratchOffsets[index] = offset;
+            if (index > first && offset + needed > ScratchLimit)
+            {
+                BuildTogether(builds.Slice(first, index - first), scratchSize);
+                first = index;
+                offset = 0;
+            }
+
+            _buildScratchOffsets[index - first] = offset;
             scratchSize = offset + needed;
         }
 
+        BuildTogether(builds.Slice(first), scratchSize);
+    }
+
+    private void BuildTogether(ReadOnlySpan<BottomLevelBuild> builds, ulong scratchSize)
+    {
+        KhrAccelerationStructure extension = _device.RequireAccelerationStructures();
+        int count = builds.Length;
         ulong scratch = EnsureScratch(scratchSize);
         AccelerationStructureBuildRangeInfoKHR** rangePointers = stackalloc AccelerationStructureBuildRangeInfoKHR*[count];
         fixed (AccelerationStructureGeometryKHR* geometries = _buildGeometries)
@@ -545,6 +563,24 @@ public sealed unsafe class CommandList : IDisposable
         {
             builds[index].Structure.Built = true;
         }
+    }
+
+    /// <summary>Copies a built structure into one of the least size it needs; <see cref="FinishCopies"/> comes after the last.</summary>
+    internal void CopyCompacted(GpuAccelerationStructure whole, GpuAccelerationStructure compact)
+    {
+        CopyAccelerationStructureInfoKHR info = new CopyAccelerationStructureInfoKHR();
+        info.SType = StructureType.CopyAccelerationStructureInfoKhr;
+        info.Src = whole.Handle;
+        info.Dst = compact.Handle;
+        info.Mode = CopyAccelerationStructureModeKHR.CompactKhr;
+        _device.RequireAccelerationStructures().CmdCopyAccelerationStructure(Handle, &info);
+        compact.Built = true;
+    }
+
+    /// <summary>Later builds and rays read the structures copied before.</summary>
+    internal void FinishCopies()
+    {
+        MakeBuildsReadable();
     }
 
     public void BuildTopLevel(GpuAccelerationStructure structure, GpuBuffer instances, int instanceCount)

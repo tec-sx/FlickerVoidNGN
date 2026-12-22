@@ -118,6 +118,32 @@ public sealed class AccelerationStructureTests : IDisposable
     }
 
     [Fact]
+    public void BuildsWhatItsScratchDoesNotHoldAtOnceInTurns()
+    {
+        GraphicsDevice device = _builder.Build();
+        BottomLevelBuild[] builds = new BottomLevelBuild[5];
+        AccelerationStructureInstance[] instances = new AccelerationStructureInstance[5];
+        for (int index = 0; index < builds.Length; index++)
+        {
+            GpuAccelerationStructure bottomLevel = _builder.CreateBottomLevel();
+            BottomLevelGeometry quad = _builder.CreateQuad(depth: index);
+            builds[index] = new BottomLevelBuild(bottomLevel, quad);
+            instances[index] = new AccelerationStructureInstance(Matrix4x4.CreateTranslation(index * 10, 0, 5), (uint)index, bottomLevel);
+        }
+
+        GpuAccelerationStructure topLevel = _builder.CreateTopLevel(5);
+        CommandList commands = _builder.RecordScene(builds, topLevel, 1, instances);
+        _builder.Submit(commands);
+
+        for (int index = 0; index < builds.Length; index++)
+        {
+            RayHit hit = _builder.Trace(topLevel.BindlessIndex, (new Vector3(index * 10, 0, 0), Forward))[0];
+            hit.Instance.Should().Be((uint)index);
+            hit.Distance.Should().BeApproximately(5 + index, Precision);
+        }
+    }
+
+    [Fact]
     public void HitsNothingInAnEmptyTopLevelStructureOrTheEmptySlot()
     {
         GpuAccelerationStructure topLevel = _builder.CreateTopLevel(1);

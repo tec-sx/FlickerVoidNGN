@@ -1217,7 +1217,7 @@ public sealed class Renderer : IDisposable
             int id = meshes.Id[row];
             Matrix4x4 before;
             int levelBefore;
-            bool known = _history.TryGetBefore(id, out before, out levelBefore);
+            bool known = _history.TryGetBefore(row, id, out before, out levelBefore);
             if (!known || resets)
             {
                 before = world;
@@ -1236,7 +1236,7 @@ public sealed class Renderer : IDisposable
                 level = LevelOfDetail.Pick(size, levelBefore, levels);
             }
 
-            _history.Keep(id, world, level);
+            _history.Keep(row, id, world, level);
             bool inView = (use[row] & InView) != 0;
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
             ReadOnlySpan<Bounds> boxes = _meshes.GetPartBoxes(mesh);

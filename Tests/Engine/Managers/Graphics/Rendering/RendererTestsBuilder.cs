@@ -143,6 +143,14 @@ internal sealed class RendererTestsBuilder : IDisposable
 
     private MeshHandle AddFloorMesh(string name, bool twoLevels, Vector4 baseColor)
     {
+        MeshData data = MakeFloor(twoLevels, baseColor);
+        Mesh mesh = Graphics.Meshes.Add(name, data);
+        return mesh.Handle;
+    }
+
+    /// <summary>The data of <see cref="AddFloorMesh(string, Vector4)"/>'s mesh.</summary>
+    public static MeshData MakeFloor(bool twoLevels, Vector4 baseColor)
+    {
         VertexAttributes[] attributes = new VertexAttributes[8];
         Vector3[] positions = new Vector3[8];
         uint[] indices = new uint[12];
@@ -182,8 +190,7 @@ internal sealed class RendererTestsBuilder : IDisposable
             data.Parts = new MeshPart[] { parts[0] };
         }
 
-        Mesh mesh = Graphics.Meshes.Add(name, data);
-        return mesh.Handle;
+        return data;
     }
 
     /// <summary>Adds the 2 unit floor, facing up, to the model as a part of its own, and returns the part.</summary>

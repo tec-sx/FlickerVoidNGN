@@ -433,6 +433,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return GpuAccelerationStructure.CreateBottomLevel(this, description);
     }
 
+    /// <summary>A structure of that many bytes a built mesh's is copied into, its least size.</summary>
+    internal GpuAccelerationStructure CreateCompacted(GpuAccelerationStructure whole, long size)
+    {
+        return GpuAccelerationStructure.CreateCompacted(this, whole, size);
+    }
+
     /// <summary>A scene's acceleration structure; throws <see cref="NotSupportedException"/> without <see cref="GraphicsFeatures.RayQueries"/>.</summary>
     public GpuAccelerationStructure CreateTopLevel(in TopLevelDescription description)
     {
