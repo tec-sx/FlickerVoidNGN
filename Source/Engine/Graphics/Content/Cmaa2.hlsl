@@ -1,6 +1,6 @@
 // Conservative Morphological Anti-Aliasing 2 on the graded picture, ported from Intel's CMAA2.hlsl (Copyright (c) 2018 Intel
-// Corporation, Apache License 2.0, see THIRD-PARTY-NOTICES.md) for one sample a pixel at its default quality.
-// EdgesMain finds the edges right of and below every pixel by luma, drops those a stronger edge crosses (local contrast
+// Corporation, Apache License 2.0, see THIRD-PARTY-NOTICES.md) for one sample a pixel, with the threshold of its highest quality.
+// EdgesMain finds the edges right of and below every pixel by colour (its colour path, not its default, luma), drops those a stronger edge crosses (local contrast
 // adaptation, which keeps texture and text), packs a quad's sixteen edge bits into one word and lists every pixel on a corner.
 // ShapesMain, one thread a listed pixel, blends the small shapes with their neighbours and follows the long Z shapes along
 // their edge, and links every blended colour into its quad's list. ApplyMain copies the picture and gives each pixel with
@@ -34,7 +34,7 @@ static const uint NoLink = 0xFFFFFFFF;
 static const uint ShapeThreads = 128;
 static const int QuadsAcross = 16;
 static const int QuadsKept = QuadsAcross - 2;
-static const float EdgeThreshold = 0.07;
+static const float EdgeThreshold = 0.05;
 static const float LocalContrastAmount = 0.10;
 static const float SimpleShapeBlur = 0.10;
 static const float MaxLineLength = 86;
@@ -58,10 +58,19 @@ float3 LoadColor(int2 pixel)
     return Textures[Pass.Source].Load(int3(inside, 0)).rgb;
 }
 
-// Rec. 601 luma of the roughly gamma-compressed colour, as the original's default path.
-float LoadLuma(int2 pixel)
+// The colour edges are judged by, roughly gamma-compressed as the original does.
+float3 LoadEdgeColor(int2 pixel)
 {
-    return dot(sqrt(LoadColor(pixel)), float3(0.299, 0.587, 0.114));
+    float3 color = LoadColor(pixel);
+    return sqrt(color);
+}
+
+// How far two colours are apart, each channel by its Rec. 601 weight: the original's colour path, which also finds an edge
+// between two colours of one brightness (a red roof on grey paving), where its default, luma, finds none.
+float EdgeDifference(float3 a, float3 b)
+{
+    float3 difference = abs(a - b);
+    return dot(difference, float3(0.299, 0.587, 0.114));
 }
 
 // A pixel's edges: 1 right, 2 below, 4 left, 8 above.
@@ -138,16 +147,16 @@ void EdgesMain(uint3 groupId : SV_GroupID, uint3 threadId : SV_GroupThreadID)
     int2 quads = (Size() + 1) / 2;
     bool kept = threadId.x > 0 && threadId.x < QuadsAcross - 1 && threadId.y > 0 && threadId.y < QuadsAcross - 1 && all(quad < quads);
 
-    float lumas[8];
+    float3 colors[8];
     for (int index = 0; index < 8; index++)
     {
-        lumas[index] = LoadLuma(pixel + int2(index % 3, index / 3));
+        colors[index] = LoadEdgeColor(pixel + int2(index % 3, index / 3));
     }
 
-    float2 qe0 = float2(abs(lumas[0] - lumas[1]), abs(lumas[0] - lumas[3]));
-    float2 qe1 = float2(abs(lumas[1] - lumas[2]), abs(lumas[1] - lumas[4]));
-    float2 qe2 = float2(abs(lumas[3] - lumas[4]), abs(lumas[3] - lumas[6]));
-    float2 qe3 = float2(abs(lumas[4] - lumas[5]), abs(lumas[4] - lumas[7]));
+    float2 qe0 = float2(EdgeDifference(colors[0], colors[1]), EdgeDifference(colors[0], colors[3]));
+    float2 qe1 = float2(EdgeDifference(colors[1], colors[2]), EdgeDifference(colors[1], colors[4]));
+    float2 qe2 = float2(EdgeDifference(colors[3], colors[4]), EdgeDifference(colors[3], colors[6]));
+    float2 qe3 = float2(EdgeDifference(colors[4], colors[5]), EdgeDifference(colors[4], colors[7]));
     SharedRight[address] = float4(qe0.x, qe1.x, qe2.x, qe3.x);
     SharedBelow[address] = float4(qe0.y, qe1.y, qe2.y, qe3.y);
     GroupMemoryBarrierWithGroupSync();

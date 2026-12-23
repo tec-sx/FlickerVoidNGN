@@ -76,6 +76,45 @@ public sealed class RendererAntiAliasingTests : IDisposable
     }
 
     [Fact]
+    public void Cmaa2SmoothsAnEdgeBetweenTwoColoursOfOneBrightness()
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        MeshHandle paving = _builder.AddFloorMesh("Paving", new Vector4(0.3f, 0.3f, 0.3f, 1));
+        MeshHandle[] roofs = new MeshHandle[30];
+        int best = 0;
+        float bestStep = 1;
+        for (int candidate = 0; candidate < roofs.Length; candidate++)
+        {
+            float green = 0.015f * candidate;
+            roofs[candidate] = _builder.AddFloorMesh("Roof " + candidate, new Vector4(0.9f, green, green, 1));
+            uint[] tried = RenderRoofOnPaving(paving, roofs[candidate]);
+            float step = MathF.Abs(LumaStep(tried));
+            if (step < bestStep)
+            {
+                bestStep = step;
+                best = candidate;
+            }
+        }
+
+        uint[] plain = RenderRoofOnPaving(paving, roofs[best]);
+        renderer.AntiAliasing = AntiAliasing.Cmaa2;
+        uint[] smoothed = _builder.Render();
+
+        int changed = 0;
+        for (int index = 0; index < plain.Length; index++)
+        {
+            if (plain[index] != smoothed[index])
+            {
+                changed++;
+            }
+        }
+
+        bestStep.Should().BeLessThan(0.02f, "the red roof is as bright as the grey paving, so luma sees no edge between them");
+        ColourStep(plain).Should().BeGreaterThan(0.07f, "their colours are further apart than the threshold");
+        changed.Should().BeGreaterThan(20, "edges are judged by colour, and the roof's four slanted sides are staircases");
+    }
+
+    [Fact]
     public void Cmaa2GivesTheSamePictureEveryTime()
     {
         Renderer renderer = _builder.BuildSrgb();
@@ -168,6 +207,52 @@ public sealed class RendererAntiAliasingTests : IDisposable
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         Matrix4x4 world = Matrix4x4.CreateRotationY(0.2f);
         _builder.Place(floor, 1, in world);
+    }
+
+    private uint[] RenderRoofOnPaving(MeshHandle paving, MeshHandle roof)
+    {
+        _builder.Scene.Meshes.Clear();
+        _builder.Place(paving, 1, new Vector3(0, -0.01f, 0), 4);
+        Matrix4x4 world = Matrix4x4.CreateRotationY(0.2f);
+        _builder.Place(roof, 2, in world);
+        return _builder.Render();
+    }
+
+    /// <summary>The roof's luma less the paving's, as Cmaa2.hlsl would take it: of the square roots of the linear colour.</summary>
+    private static float LumaStep(uint[] pixels)
+    {
+        Vector3 weights = new Vector3(0.299f, 0.587f, 0.114f);
+        Vector3 roof = EdgeColor(RendererTestsBuilder.Pixel(pixels, Size / 2, Size / 2));
+        Vector3 paving = EdgeColor(RendererTestsBuilder.Pixel(pixels, 2, 2));
+        return Vector3.Dot(roof, weights) - Vector3.Dot(paving, weights);
+    }
+
+    /// <summary>The distance Cmaa2.hlsl judges the edge between roof and paving by: each channel's difference by its weight.</summary>
+    private static float ColourStep(uint[] pixels)
+    {
+        Vector3 weights = new Vector3(0.299f, 0.587f, 0.114f);
+        Vector3 roof = EdgeColor(RendererTestsBuilder.Pixel(pixels, Size / 2, Size / 2));
+        Vector3 paving = EdgeColor(RendererTestsBuilder.Pixel(pixels, 2, 2));
+        return Vector3.Dot(Vector3.Abs(roof - paving), weights);
+    }
+
+    private static Vector3 EdgeColor(uint pixel)
+    {
+        float red = MathF.Sqrt(ToLinear(RendererTestsBuilder.Red(pixel)));
+        float green = MathF.Sqrt(ToLinear(RendererTestsBuilder.Green(pixel)));
+        float blue = MathF.Sqrt(ToLinear(RendererTestsBuilder.Blue(pixel)));
+        return new Vector3(red, green, blue);
+    }
+
+    private static float ToLinear(int steps)
+    {
+        float value = steps / 255f;
+        if (value <= 0.04045f)
+        {
+            return value / 12.92f;
+        }
+
+        return MathF.Pow((value + 0.055f) / 1.055f, 2.4f);
     }
 
     private static bool IsNearAnEdge(uint[] pixels, int x, int y, int reach)
