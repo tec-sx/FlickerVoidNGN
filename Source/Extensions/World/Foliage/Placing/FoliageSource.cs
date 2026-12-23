@@ -3,16 +3,19 @@ using System.Numerics;
 
 namespace Straylight.Extensions.Foliage.Placing;
 
-/// <summary>What an entity makes grow: one plant where it stands, or an area round it filled by rules.</summary>
+/// <summary>What an entity makes grow: one plant where it stands, or an area round it filled by rules, or what was painted.</summary>
 internal struct FoliageSource
 {
-    /// <summary>The rules of an area, the first placed first; one rule of a single plant.</summary>
+    /// <summary>The rules of an area, the first placed first; one rule of a single plant, and the palette of a field.</summary>
     public PlantRule[] Rules;
     public bool IsSingle;
 
     /// <summary>The individual a single plant is, or -1 for one picked by its place, and its scale.</summary>
     public int Variant;
     public float Scale;
+
+    /// <summary>What a brush painted, where it is that; its plants are the rules'.</summary>
+    public FoliageField? Field;
 
     /// <summary>A disc of the radius, else a box of the size turned with the entity.</summary>
     public bool IsDisc;

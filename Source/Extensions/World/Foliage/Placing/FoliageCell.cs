@@ -41,6 +41,11 @@ internal sealed class FoliageCell
         Row = row;
     }
 
+    public static long KeyOf(int column, int row)
+    {
+        return (long)column << 32 | (uint)row;
+    }
+
     public ref StandingPlant Add()
     {
         if (Count == Plants.Length)

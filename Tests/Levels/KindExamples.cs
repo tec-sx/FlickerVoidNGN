@@ -85,6 +85,7 @@ public static class KindExamples
         new KindExample("foliage", "{ \"plant\": \"Foliage/Oak.slfoliage\", \"variant\": 2, \"scale\": 1.2 }"),
         new KindExample("foliageScatter", "{ \"shape\": \"box\", \"size\": [12, 8], \"height\": 16, \"seed\": 9, \"plants\": [ { \"plant\": \"Foliage/Oak.slfoliage\", \"spacing\": 4, \"density\": 0.5, \"slope\": [0, 30], \"altitude\": [0, 80], \"layer\": \"Road\", \"layerLeast\": 0.25, \"noise\": [24, 0.5], \"keepsClear\": 2.5, \"scale\": [0.5, 1.25] }, { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
         new KindExample("foliageScatter", "{ \"shape\": \"disc\", \"radius\": 6, \"plants\": [ { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
+        new KindExample("foliageField", "{ \"file\": \"Scenes/Hill.Foliage.slfield\", \"palette\": [ { \"plant\": \"Foliage/Reed.slfoliage\", \"spacing\": 0.5, \"shore\": [0, 1.5], \"depth\": [0, 0.5] }, { \"plant\": \"Foliage/Grass.slfoliage\", \"keepsClear\": 2 } ] }"),
         new KindExample("building", """
             { "wall": 0.25, "floor": 0.15, "material": "Engine/Rendering/Materials/Concrete.slmat", "storeys": [ { "level": 0.5, "height": 3.1, "ceiling": true,
               "corners": [ { "id": 1, "x": 0, "z": 0 }, { "id": 2, "x": 6, "z": 0 }, { "id": 3, "x": 6, "z": 4 }, { "id": 4, "x": 0, "z": 4 } ],

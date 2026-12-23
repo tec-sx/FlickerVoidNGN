@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Extensions.Foliage.Placing;
@@ -33,44 +31,20 @@ internal sealed class FoliageScatterKind : ComponentKind
         SetRange("radius", 0.25, 1000);
         SetRange("height", 1, 500);
         SetRange("seed", 0, int.MaxValue);
+        Exclude(FoliageFieldKind.Key);
         _table = table;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
-        List<PlantRule> rules = new List<PlantRule>();
         Span<float> size = stackalloc float[2];
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
-            rules.Clear();
-            JsonElement list;
-            if (fields.TryGetList("plants"u8, out list))
-            {
-                foreach (JsonElement element in list.EnumerateArray())
-                {
-                    string where = "plant " + rules.Count.ToString(CultureInfo.InvariantCulture);
-                    FieldReader entry = fields.Over(element, where);
-                    PlantRule rule = PlantRule.Read(entry);
-                    if (rule.Plant.Length == 0)
-                    {
-                        context.Problem(i, "an entry of its foliageScatter names no plant.");
-                        continue;
-                    }
-
-                    if (rules.Count == MostRules)
-                    {
-                        context.Problem(i, "its foliageScatter has more than 32 plants, so the rest are left out.");
-                        break;
-                    }
-
-                    rules.Add(rule);
-                }
-            }
-
+            PlantRule[] rules = PlantRule.ReadList(fields, "plants"u8, MostRules, context, i);
             ref FoliageSource source = ref _table.Sources.Add(entities[i]);
             source = default;
-            source.Rules = rules.ToArray();
+            source.Rules = rules;
             source.IsDisc = fields.Word("shape"u8, Shapes, 0) == 1;
             size[0] = 20;
             size[1] = 20;
@@ -102,20 +76,14 @@ internal sealed class FoliageScatterKind : ComponentKind
 
         writer.WriteNumber("height", source.Height);
         writer.WriteNumber("seed", source.Seed);
-        writer.WriteStartArray("plants");
-        for (int i = 0; i < source.Rules.Length; i++)
-        {
-            source.Rules[i].Write(writer);
-        }
-
-        writer.WriteEndArray();
+        PlantRule.WriteList(writer, "plants", source.Rules);
         writer.WriteEndObject();
     }
 
     public override bool Has(Entity entity)
     {
         int row;
-        return _table.Sources.TryGetRow(entity, out row) && !_table.Sources.Rows[row].IsSingle;
+        return _table.Sources.TryGetRow(entity, out row) && !_table.Sources.Rows[row].IsSingle && _table.Sources.Rows[row].Field is null;
     }
 
     public override void Remove(Entity entity)
@@ -123,7 +91,7 @@ internal sealed class FoliageScatterKind : ComponentKind
         _table.RemoveSource(entity);
     }
 
-    // The foliage kind forgets destroyed entities for both.
+    // The foliage kind forgets destroyed entities for all three.
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
     }

@@ -5,8 +5,10 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage.Plants;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
@@ -23,10 +25,12 @@ public sealed class FoliageTable
 {
     private const int MostPlaces = 250000;
     private const int CellsAFrame = 4;
+    private const int SourceKinds = 3;
 
     private readonly Game _game;
     private readonly PlantLibrary _library;
     private readonly TerrainTable? _terrain;
+    private readonly WaterTable? _waters;
     private readonly GroundProbe _probe;
     private readonly FoliageBatches _batches;
     private readonly FoliageBodies _bodies;
@@ -45,12 +49,13 @@ public sealed class FoliageTable
     private int _libraryVersion;
     private bool _forgets;
 
-    internal FoliageTable(Game game, PlantLibrary library, TerrainTable? terrain, EventList<FoliageEvent> events, LogCategory log)
+    internal FoliageTable(Game game, PlantLibrary library, TerrainTable? terrain, WaterTable? waters, EventList<FoliageEvent> events, LogCategory log)
     {
         _game = game;
         _library = library;
         _terrain = terrain;
-        _probe = new GroundProbe(game, terrain);
+        _waters = waters;
+        _probe = new GroundProbe(game, terrain, waters);
         _batches = new FoliageBatches(game.Graphics);
         _bodies = new FoliageBodies(game);
         _events = events;
@@ -173,6 +178,60 @@ public sealed class FoliageTable
         return Change(point, radius, Tag.None, false);
     }
 
+    /// <summary>What was painted into a file, while a scene that names it is loaded, and the entity it is on; null for none.</summary>
+    public FoliageField? FindField(string path, out Entity entity)
+    {
+        ReadOnlySpan<FoliageSource> sources = _sources.Rows;
+        for (int i = 0; i < sources.Length; i++)
+        {
+            FoliageField? field = sources[i].Field;
+            if (field is not null && ResourcePath.Comparer.Equals(field.Path, path))
+            {
+                entity = _sources.Entities[i];
+                return field;
+            }
+        }
+
+        entity = Entity.None;
+        return null;
+    }
+
+    /// <summary>A cell of a field was given other copies: its plants are placed again.</summary>
+    public void MarkPainted(int column, int row)
+    {
+        MarkCell(column, row);
+    }
+
+    internal GroundProbe Probe
+    {
+        get
+        {
+            return _probe;
+        }
+    }
+
+    internal PlantLibrary Library
+    {
+        get
+        {
+            return _library;
+        }
+    }
+
+    /// <summary>Whether a body is the trunks of a cell, on which nothing grows.</summary>
+    internal bool IsTrunks(Entity body)
+    {
+        foreach (KeyValuePair<long, FoliageCell> cell in _cells)
+        {
+            if (cell.Value.Body == body)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal static int ToCell(float place)
     {
         return (int)MathF.Floor(place / FoliageCell.Size);
@@ -219,6 +278,17 @@ public sealed class FoliageTable
             for (int i = 0; i < grounds.Length; i++)
             {
                 MarkCells(grounds[i].Min, grounds[i].Max);
+            }
+        }
+
+        if (_waters is not null && _waters.Changes.Length > 0)
+        {
+            ReadOnlySpan<Bounds> waters = _waters.Changes;
+            for (int i = 0; i < waters.Length; i++)
+            {
+                // Plants at its shore ask how far it is.
+                Vector3 beside = new Vector3(GroundProbe.ShoreRange);
+                MarkCells(waters[i].Min - beside, waters[i].Max + beside);
             }
         }
 
@@ -287,7 +357,6 @@ public sealed class FoliageTable
         _lying[plant] = place;
     }
 
-    // The trunks of felled plants the cell has again.
     // The nearest first; a wanted state of Cleared asks for every plant that was not cleared.
     private int Find(Vector3 point, float radius, Tag species, PlantStateType wanted, Span<PlantHit> found)
     {
@@ -301,7 +370,7 @@ public sealed class FoliageTable
             for (int column = ToCell(point.X - radius); column <= lastColumn; column++)
             {
                 FoliageCell? cell;
-                if (!_cells.TryGetValue(KeyOf(column, row), out cell))
+                if (!_cells.TryGetValue(FoliageCell.KeyOf(column, row), out cell))
                 {
                     continue;
                 }
@@ -352,6 +421,7 @@ public sealed class FoliageTable
         return plant.State == wanted && (species.IsNone || _game.Tags.IsA(plant.Plant.Species, species));
     }
 
+    // The trunks of felled plants the cell has again.
     private void LayTrunks(FoliageCell cell)
     {
         if (_lying.Count == 0)
@@ -418,11 +488,6 @@ public sealed class FoliageTable
         }
     }
 
-    private static long KeyOf(int column, int row)
-    {
-        return (long)column << 32 | (uint)row;
-    }
-
     private int Change(Vector3 point, float radius, Tag species, bool clears)
     {
         int changed = 0;
@@ -433,7 +498,7 @@ public sealed class FoliageTable
             for (int column = ToCell(point.X - radius); column <= lastColumn; column++)
             {
                 FoliageCell? cell;
-                if (!_cells.TryGetValue(KeyOf(column, row), out cell))
+                if (!_cells.TryGetValue(FoliageCell.KeyOf(column, row), out cell))
                 {
                     continue;
                 }
@@ -488,7 +553,7 @@ public sealed class FoliageTable
         {
             int column = ToCell(x + ((i & 1) * 2 - 1) * 0.001f);
             int down = ToCell(z + ((i >> 1) * 2 - 1) * 0.001f);
-            if (!_cells.TryGetValue(KeyOf(column, down), out cell))
+            if (!_cells.TryGetValue(FoliageCell.KeyOf(column, down), out cell))
             {
                 continue;
             }
@@ -563,6 +628,16 @@ public sealed class FoliageTable
             return;
         }
 
+        if (source.Field is not null)
+        {
+            foreach (long cell in source.Field.Cells)
+            {
+                MarkCell((int)(cell >> 32), (int)cell);
+            }
+
+            return;
+        }
+
         Vector3 reach = new Vector3(source.Reach);
         MarkCells(source.Place.Translation - reach, source.Place.Translation + reach);
     }
@@ -574,22 +649,27 @@ public sealed class FoliageTable
         {
             for (int column = ToCell(least.X); column <= ToCell(most.X); column++)
             {
-                FoliageCell? cell;
-                long key = KeyOf(column, row);
-                if (!_cells.TryGetValue(key, out cell))
-                {
-                    if (!IsReached(column, row))
-                    {
-                        continue;
-                    }
-
-                    cell = new FoliageCell(column, row);
-                    _cells[key] = cell;
-                }
-
-                MarkDirty(cell, true);
+                MarkCell(column, row);
             }
         }
+    }
+
+    private void MarkCell(int column, int row)
+    {
+        FoliageCell? cell;
+        long key = FoliageCell.KeyOf(column, row);
+        if (!_cells.TryGetValue(key, out cell))
+        {
+            if (!IsReached(column, row))
+            {
+                return;
+            }
+
+            cell = new FoliageCell(column, row);
+            _cells[key] = cell;
+        }
+
+        MarkDirty(cell, true);
     }
 
     private bool IsReached(int column, int row)
@@ -611,6 +691,11 @@ public sealed class FoliageTable
         if (source.Place == default)
         {
             return false;
+        }
+
+        if (source.Field is not null)
+        {
+            return source.Field.Get(column, row).Length > 0;
         }
 
         float left = column * FoliageCell.Size;
@@ -653,11 +738,11 @@ public sealed class FoliageTable
         }
 
         ReadOnlySpan<FoliageSource> sources = _sources.Rows;
-        for (int single = 1; single >= 0; single--)
+        for (int kind = 0; kind < SourceKinds; kind++)
         {
             for (int i = 0; i < sources.Length; i++)
             {
-                if (sources[i].IsSingle == (single == 1))
+                if (KindOf(in sources[i]) == kind)
                 {
                     PlaceSource(in sources[i], count);
                 }
@@ -674,10 +759,31 @@ public sealed class FoliageTable
         }
     }
 
+    // What was set one by one comes first, then what was painted, then what grows by rule between them.
+    private static int KindOf(in FoliageSource source)
+    {
+        if (source.IsSingle)
+        {
+            return 0;
+        }
+
+        if (source.Field is not null)
+        {
+            return 1;
+        }
+
+        return 2;
+    }
+
     private void PlaceSource(in FoliageSource source, int count)
     {
         for (int rule = 0; rule < source.Rules.Length; rule++)
         {
+            if (source.Rules[rule].Plant.Length == 0)
+            {
+                continue;
+            }
+
             Plant plant = _library.Find(source.Rules[rule].Plant);
             for (int i = 0; i < count; i++)
             {
@@ -690,6 +796,10 @@ public sealed class FoliageTable
                 if (source.IsSingle)
                 {
                     PlaceSingle(in source, plant, cell);
+                }
+                else if (source.Field is not null)
+                {
+                    PlacePainted(in source, rule, plant, cell);
                 }
                 else
                 {
@@ -718,32 +828,53 @@ public sealed class FoliageTable
         Stand(cell, plant, id, place, turn, source.Scale, variant, 0, source.Rules[0].KeepsClear);
     }
 
+    // The copies of one plant of a field; the terrain's own height carries those on it, so they follow it wherever it is sculpted to.
+    private void PlacePainted(in FoliageSource source, int entry, Plant plant, FoliageCell cell)
+    {
+        ref readonly PlantRule rule = ref source.Rules[entry];
+        ReadOnlySpan<FieldCopy> copies = source.Field!.Get(cell.Column, cell.Row);
+        float spacing = rule.FindSpacing(plant);
+        uint salt = ScatterLattice.SaltOf(rule.Plant, source.Seed);
+        for (int i = 0; i < copies.Length; i++)
+        {
+            ref readonly FieldCopy copy = ref copies[i];
+            if (copy.Entry != entry)
+            {
+                continue;
+            }
+
+            float x = copy.GetX(cell.Column);
+            float z = copy.GetZ(cell.Row);
+            if (!copy.IsByHand && IsKeptClear(cell, x, z))
+            {
+                continue;
+            }
+
+            float height = copy.Height;
+            float ground;
+            if (!copy.IsOnBody && _terrain is not null && _terrain.TryGetHeight(x, z, out ground))
+            {
+                height = ground;
+            }
+
+            PlantId id = PlantId.At(x, z);
+            Vector3 position = new Vector3(x, height, z);
+            float rank = ScatterLattice.FindThreshold(x, z, spacing, salt);
+            Stand(cell, plant, id, position, copy.GetTurn(), copy.GetScale(), copy.Variant, rank, rule.KeepsClear);
+        }
+    }
+
     private void PlaceRule(in FoliageSource source, in PlantRule rule, Plant plant, FoliageCell cell)
     {
-        float spacing = rule.Spacing;
-        if (spacing <= 0)
+        float spacing = rule.FindSpacing(plant);
+        int layer;
+        if (!_probe.TryFindLayer(in rule, out layer))
         {
-            spacing = plant.Radius * 2;
+            Tell("'" + rule.Layer + "' is no layer of the ground, so nothing of " + rule.Plant + " grows on it.");
+            return;
         }
 
-        spacing = MathF.Max(spacing, 0.1f);
-        int layer = -1;
-        if (rule.Layer.Length > 0)
-        {
-            layer = _probe.FindLayer(rule.Layer);
-            if (layer < 0)
-            {
-                Tell("'" + rule.Layer + "' is no layer of the ground, so nothing of " + rule.Plant + " grows on it.");
-                return;
-            }
-        }
-
-        Vector2 scales = rule.Scale;
-        if (scales.Y <= 0)
-        {
-            scales = new Vector2(plant.File.ScaleLeast, plant.File.ScaleMost);
-        }
-
+        Vector2 scales = rule.FindScale(plant);
         uint salt = ScatterLattice.SaltOf(rule.Plant, source.Seed);
         float left = MathF.Max(cell.Column * FoliageCell.Size, source.Place.M41 - source.Reach);
         float right = MathF.Min((cell.Column + 1) * FoliageCell.Size, source.Place.M41 + source.Reach);
@@ -775,21 +906,15 @@ public sealed class FoliageTable
                     continue;
                 }
 
-                float height;
+                Vector3 position;
                 Vector3 normal;
                 float middle = source.Place.M42;
-                if (!_probe.TryFind(place.X, place.Z, middle + source.Height, middle - source.Height, out height, out normal))
+                if (!_probe.TryFind(place.X, place.Z, middle + source.Height, middle - source.Height, out position, out normal))
                 {
                     continue;
                 }
 
-                density *= rule.PassGround(height, normal);
-                if (layer >= 0)
-                {
-                    float weight = _probe.GetWeight(layer, place.X, place.Z);
-                    density *= Math.Clamp((weight - rule.LayerLeast) * 4 + 1, 0, 1);
-                }
-
+                density *= _probe.Pass(in rule, layer, position, normal);
                 if (place.Threshold >= density)
                 {
                     continue;
@@ -797,7 +922,6 @@ public sealed class FoliageTable
 
                 PlantId id = PlantId.At(place.X, place.Z);
                 float scale = float.Lerp(scales.X, scales.Y, place.Size);
-                Vector3 position = new Vector3(place.X, height, place.Z);
                 Stand(cell, plant, id, position, place.Turn, scale, place.Pick, place.Threshold, rule.KeepsClear);
             }
         }
@@ -830,7 +954,7 @@ public sealed class FoliageTable
             for (int column = home.Column - 1; column <= home.Column + 1; column++)
             {
                 FoliageCell? cell = home;
-                if ((column != home.Column || row != home.Row) && !_cells.TryGetValue(KeyOf(column, row), out cell))
+                if ((column != home.Column || row != home.Row) && !_cells.TryGetValue(FoliageCell.KeyOf(column, row), out cell))
                 {
                     continue;
                 }
