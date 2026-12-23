@@ -395,7 +395,7 @@ public sealed class SceneManager
             return false;
         }
 
-        if (kind.Has(entity))
+        if (!kind.ReadsOver && kind.Has(entity))
         {
             kind.Remove(entity);
         }

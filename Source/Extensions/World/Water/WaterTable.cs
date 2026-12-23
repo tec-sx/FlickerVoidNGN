@@ -88,12 +88,24 @@ public sealed class WaterTable
         }
     }
 
-    /// <summary>Adds a body at the entity's place; false when there are <see cref="Capacity"/>, or for a second sea.</summary>
+    /// <summary>
+    /// Adds a body at the entity's place; false when there are <see cref="Capacity"/>, or for a second sea. An entity that is one already
+    /// gets the new shape, and is the water it was until that is baked.
+    /// </summary>
     public bool Add(Entity entity, WaterShape shape)
     {
         int row;
         if (TryGetRow(entity, out row))
         {
+            WaterBody there = _bodies[row];
+            if (there.Shape.Type == shape.Type)
+            {
+                there.Shape = shape;
+                there.Look = _looks.Find(shape.Look);
+                there.IsChanged = true;
+                return true;
+            }
+
             Remove(entity);
         }
 
@@ -283,7 +295,7 @@ public sealed class WaterTable
             for (int i = 0; i < _bodies.Count; i++)
             {
                 _bodies[i].Look = _looks.Find(_bodies[i].Shape.Look);
-                _bodies[i].Place = default;
+                _bodies[i].IsChanged = true;
             }
         }
 
@@ -296,11 +308,12 @@ public sealed class WaterTable
                 place = _game.Transforms.GetWorld(body.Entity);
             }
 
-            if (place == body.Place)
+            if (place == body.Place && !body.IsChanged)
             {
                 continue;
             }
 
+            body.IsChanged = false;
             if (place == default)
             {
                 TakeAway(body);
@@ -472,10 +485,16 @@ public sealed class WaterTable
             _log.Write(LogLevel.Warning, "Water is told to cut its bed into the ground, but the game has no Terrain extension; it lies over what is there.");
         }
 
+        if (modifiers is null)
+        {
+            Mend(body);
+        }
+
+        body.IsCut = modifiers is not null;
         if (shape.Type == WaterShapeType.River)
         {
             RiverCourse course = new RiverCourse(shape.Points, in place);
-            body.Course = course;
+            body.NextCourse = course;
             body.Level = course.Middles[course.Count - 1].Y;
             body.Box = course.Box;
             body.Waves = WaveSet.MakeRipples(body.Look, AverageSpeed(course));
@@ -487,7 +506,7 @@ public sealed class WaterTable
         else
         {
             WaterGrid grid = shape.Type == WaterShapeType.Sea ? WaterGrid.OfSea(shape.Shore, place.Translation) : WaterGrid.OfLake(shape.Outline, shape.Carves ? shape.Bank : 0, in place);
-            body.Grid = grid;
+            body.NextGrid = grid;
             body.Box = grid.GetBox(body.Level, MathF.Max(body.Reach, 0.5f));
             float cell = shape.Type == WaterShapeType.Sea ? WaterDrawing.GetSeaCell(body.Look) : grid.Cell;
             body.Waves = WaveSet.Make(body.Look, shape.Heading, cell);
@@ -495,6 +514,12 @@ public sealed class WaterTable
             {
                 BedCarver.CutLake(modifiers, body, grid);
             }
+        }
+
+        if (body.Bed is null)
+        {
+            body.Course = body.NextCourse;
+            body.Grid = body.NextGrid;
         }
 
         body.IsStale = true;
@@ -566,8 +591,8 @@ public sealed class WaterTable
         WaterBakeJob job = body.Job;
         body.IsStale = false;
         body.SeenStep = _game.Physics.StepCount + 1;
-        job.Course = body.Course;
-        job.Grid = body.Grid;
+        job.Course = body.NextCourse;
+        job.Grid = body.NextGrid;
         job.Level = body.Level;
         job.FoamLife = body.Look.Values.FoamLife;
         job.GroundlessDepth = body.Shape.Type == WaterShapeType.Sea ? WaterBed.Deep : body.Shape.Depth;
@@ -601,6 +626,8 @@ public sealed class WaterTable
         }
 
         body.Bed = job.Bed;
+        body.Course = job.Course;
+        body.Grid = job.Grid;
         _nextChanges.Add(body.Box);
         _ground.Cover(body);
         if (_drawing is not null)
@@ -683,14 +710,20 @@ public sealed class WaterTable
         _ground.Uncover(body);
         _sounds.Hush(body);
         _mist.Clear(body);
-        if (_terrain is not null && body.Shape.Carves)
-        {
-            _terrain.Modifiers.Remove(body.Entity);
-        }
-
+        Mend(body);
         if (_drawing is not null)
         {
             _drawing.Hide(body, Bodies);
+        }
+    }
+
+    // Gives the ground back what the body's bed took of it.
+    private void Mend(WaterBody body)
+    {
+        if (body.IsCut)
+        {
+            _terrain!.Modifiers.Remove(body.Entity);
+            body.IsCut = false;
         }
     }
 }
