@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 using Avalonia.Controls;
@@ -116,7 +117,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         List<MenuChoice> choices = viewport.GetGreyboxChoices(new Vector3(4, 0, 0));
         choices[2].Run();
 
-        choices.Count.Should().Be(5);
+        choices.Count(each => each.Group != "Props").Should().Be(5, "the game's props come after the shapes");
         choices[0].Name.Should().Be("Box");
         choices[0].Gesture.Should().Be("B");
         choices[0].Group.Should().Be("Add");

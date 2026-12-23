@@ -44,7 +44,7 @@ public sealed class PropFile
     /// <summary>Null for one that does not break.</summary>
     public PropBreak? Break;
 
-    internal PropFile(string path)
+    public PropFile(string path)
     {
         Path = path;
     }

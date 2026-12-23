@@ -15,6 +15,9 @@ public struct PropPlacement
     public PropBodyType? Body;
     public bool? On;
 
+    /// <summary>It lies in its pieces from the start.</summary>
+    public bool IsBroken;
+
     /// <summary>What happens once when it breaks, and its JSON for writing it back.</summary>
     public EffectList Broke;
     public string? BrokeJson;

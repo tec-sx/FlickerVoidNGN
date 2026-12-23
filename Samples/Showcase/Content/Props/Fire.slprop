@@ -1,0 +1,29 @@
+// Logs that burn on a hearth: the level's own, beside the presets.
+{
+  "matter": "Hardwood",
+  "obstacle": false,
+  "burns": false,
+  "looks": [
+    { "name": "Bark", "file": "Extensions/Props/Materials/Char.slmat" },
+    { "name": "Ember", "file": "Materials/Ember.slmat" },
+    { "name": "Tongue", "file": "Extensions/Props/Materials/Wick.slmat" },
+    { "name": "Heart", "file": "Extensions/Props/Materials/Wick.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "cylinder": [0.065, 0.62, 9], "position": [-0.12, 0.07, -0.31], "rotation": [0.7071, 0, 0, 0.7071], "look": "Bark" },
+    { "id": 2, "cylinder": [0.06, 0.6, 9], "position": [0.11, 0.065, -0.3], "rotation": [0.7071, 0, 0, 0.7071], "look": "Bark" },
+    { "id": 3, "cylinder": [0.055, 0.56, 9], "position": [-0.24, 0.17, -0.1], "rotation": [0.05, 0.12, -0.7, 0.7], "look": "Bark" },
+    { "id": 4, "cylinder": [0.05, 0.5, 9], "position": [-0.2, 0.19, 0.12], "rotation": [-0.06, -0.1, -0.69, 0.71], "look": "Bark" },
+    { "id": 5, "lathe": [[0.2, 0], [0.22, 0.015], [0.14, 0.05]], "sides": 11, "position": [0, 0.005, 0], "look": "Ember", "solid": false },
+    { "id": 6, "lathe": [[0.03, 0], [0.11, 0.1], [0.095, 0.22], [0.04, 0.38], [0.004, 0.52]], "sides": 7, "position": [0.0, 0.12, 0.02], "look": "Tongue", "solid": false },
+    { "id": 7, "lathe": [[0.02, 0], [0.075, 0.07], [0.06, 0.16], [0.022, 0.27], [0.003, 0.36]], "sides": 7, "position": [-0.13, 0.12, 0.08], "rotation": [0, 0, 0.07, 0.9975], "look": "Tongue", "solid": false },
+    { "id": 8, "lathe": [[0.02, 0], [0.07, 0.06], [0.055, 0.14], [0.02, 0.24], [0.003, 0.31]], "sides": 7, "position": [0.14, 0.12, -0.05], "rotation": [0, 0, -0.08, 0.9968], "look": "Tongue", "solid": false },
+    { "id": 9, "lathe": [[0.02, 0], [0.06, 0.06], [0.045, 0.14], [0.003, 0.25]], "sides": 7, "position": [0.02, 0.12, 0.13], "look": "Heart", "solid": false },
+    { "id": 10, "lathe": [[0.015, 0], [0.04, 0.05], [0.03, 0.1], [0.003, 0.17]], "sides": 7, "position": [-0.1, 0.12, 0.17], "look": "Heart", "solid": false }
+  ],
+  "helpers": [
+    { "name": "Flames", "type": "light", "position": [0, 0.42, 0.12], "color": [1, 0.46, 0.16], "intensity": 17, "range": 8.5, "flicker": 0.3, "shadows": true, "glow": { "look": "Tongue", "file": "Extensions/Props/Materials/Flame.slmat" } },
+    { "name": "Glow", "type": "light", "position": [0, 0.25, 0.3], "color": [1, 0.36, 0.1], "intensity": 2.5, "range": 2, "flicker": 0.2, "glow": { "look": "Heart", "file": "Materials/Fire Heart.slmat" } },
+    { "name": "Crackle", "type": "sound", "sound": "Extensions/Props/Sounds/Fire.slsound", "position": [0, 0.2, 0], "while": "on" }
+  ]
+}

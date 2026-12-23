@@ -7,4 +7,5 @@ internal enum HandleEffectType : byte
     Drag,
     PutDown,
     Throw,
+    Turn,
 }

@@ -7,12 +7,14 @@ using Straylight.Extensions.Props.Files;
 using Straylight.Extensions.Props.Holding;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Layers;
 
 namespace Straylight.Kits.Handling;
 
 /// <summary>
-/// What people do with props by hand: pick up, carry, put down where it is pointed, throw there, and drag what is too heavy. It holds
-/// whatever is asked of it, by the player's click or by a rule, and never by time.
+/// What people do with props by hand: pick up, carry, turn, put down where it is pointed, throw there, and drag what is too heavy,
+/// slower the more it weighs. It holds whatever is asked of it, by the player's click or by a rule, and never by time.
 /// </summary>
 public sealed class Hands
 {
@@ -26,6 +28,9 @@ public sealed class Hands
     // In metres and seconds: a thing is put once it is this near its place, or after so long.
     private const float PutWithin = 0.05f;
     private const float PutSeconds = 1.5f;
+
+    // Between two places of a throw's path.
+    private const float PathSeconds = 0.05f;
 
     private readonly Game _game;
     private readonly PropTable _props;
@@ -97,6 +102,7 @@ public sealed class Hands
         }
 
         _things.Add(thing);
+        SetBurden(who, _props.GetMass(prop) / _setup.CarryMass);
         Show(who, _setup.CarryParameter, 1);
         return true;
     }
@@ -138,7 +144,70 @@ public sealed class Hands
         thing.IsDragged = true;
         thing.Ahead = Math.Clamp(way.Length(), 0.3f, 0.7f);
         _things.Add(thing);
+        SetBurden(who, _props.GetMass(prop) / _setup.DragMass);
         Show(who, _setup.DragParameter, 1);
+        return true;
+    }
+
+    /// <summary>Turns what is carried about the vertical, in radians; it stays so in the hands and where it is put.</summary>
+    public void Turn(Entity who, float angle)
+    {
+        int at = Find(who);
+        if (at >= 0)
+        {
+            HeldThing thing = _things[at];
+            thing.Spin = MathF.IEEERemainder(thing.Spin + angle, MathF.Tau);
+            _things[at] = thing;
+        }
+    }
+
+    /// <summary>How far what is carried is turned from the way its holder looks, in radians.</summary>
+    public float GetTurn(Entity who)
+    {
+        int at = Find(who);
+        if (at < 0)
+        {
+            return 0;
+        }
+
+        return _things[at].Spin;
+    }
+
+    /// <summary>Says where what is carried would go now: the player is shown the place or the arc of the throw, and <c>throwAt</c> goes there.</summary>
+    public void Aim(Entity who, Vector3 point)
+    {
+        int at = Find(who);
+        if (at >= 0)
+        {
+            HeldThing thing = _things[at];
+            thing.IsAimed = !thing.IsDragged;
+            thing.Aim = point;
+            _things[at] = thing;
+        }
+    }
+
+    public void StopAiming(Entity who)
+    {
+        int at = Find(who);
+        if (at >= 0)
+        {
+            HeldThing thing = _things[at];
+            thing.IsAimed = false;
+            _things[at] = thing;
+        }
+    }
+
+    /// <summary>Where the holder aims; false for one who carries nothing or aims nowhere.</summary>
+    public bool TryGetAim(Entity who, out Vector3 point)
+    {
+        int at = Find(who);
+        point = Vector3.Zero;
+        if (at < 0 || !_things[at].IsAimed || _things[at].IsPut)
+        {
+            return false;
+        }
+
+        point = _things[at].Aim;
         return true;
     }
 
@@ -155,11 +224,17 @@ public sealed class Hands
         return true;
     }
 
+    /// <summary>Whether the point is near enough to set something down on it.</summary>
+    public bool CanPutAt(Entity who, Vector3 point)
+    {
+        return Vector3.Distance(GetFeet(who), point) <= _setup.Reach + 0.4f;
+    }
+
     /// <summary>Sets what is carried down with its foot on the point, turned as the holder is; false when that is out of reach.</summary>
     public bool PutAt(Entity who, Vector3 point)
     {
         int at = Find(who);
-        if (at < 0 || _things[at].IsDragged || Vector3.Distance(GetFeet(who), point) > _setup.Reach + 0.4f)
+        if (at < 0 || _things[at].IsDragged || !CanPutAt(who, point))
         {
             return false;
         }
@@ -174,7 +249,7 @@ public sealed class Hands
         }
 
         thing.IsPut = true;
-        thing.Turn = GetFacing(who);
+        thing.Turn = GetFacing(who) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, thing.Spin);
         thing.Place = point + new Vector3(0, grip.Y - box.Min.Y + 0.005f, 0);
         thing.Left = PutSeconds;
         _things[at] = thing;
@@ -196,6 +271,56 @@ public sealed class Hands
         _props.Holds.Release(who, velocity);
         Forget(who);
         return true;
+    }
+
+    /// <summary>Throws what is carried where its holder aims, or ahead of them.</summary>
+    public bool Throw(Entity who)
+    {
+        Vector3 point;
+        if (!TryGetAim(who, out point))
+        {
+            Vector3 ahead = Vector3.Transform(new Vector3(0, 0, _setup.ThrowRange), GetFacing(who));
+            point = GetFeet(who) + ahead;
+        }
+
+        return Throw(who, point);
+    }
+
+    /// <summary>
+    /// The way what is carried would fly if it were thrown at the point, a place every so often from the hand to where it first meets
+    /// something, for a picture of the throw; how many of the places were filled, none for one who carries nothing.
+    /// </summary>
+    public int GetThrowPath(Entity who, Vector3 point, Span<Vector3> path)
+    {
+        int at = Find(who);
+        if (at < 0 || _things[at].IsDragged || path.Length == 0)
+        {
+            return 0;
+        }
+
+        Entity prop = _things[at].Prop;
+        Vector3 from = _game.Transforms.GetWorldPosition(prop);
+        Vector3 velocity = GetThrow(from, point, _props.GetMass(prop));
+        LayerMask solids = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
+        path[0] = from;
+        for (int i = 1; i < path.Length; i++)
+        {
+            Vector3 way = velocity * PathSeconds;
+            way.Y -= Gravity * PathSeconds * PathSeconds / 2;
+            velocity.Y -= Gravity * PathSeconds;
+            float length = way.Length();
+            Ray ray = new Ray(path[i - 1], way / length);
+            RayHit hit;
+            if (_game.Physics.Raycast(in ray, length, solids, out hit))
+            {
+                path[i] = hit.Point;
+                return i + 1;
+            }
+
+            path[i] = path[i - 1] + way;
+        }
+
+        return path.Length;
     }
 
     /// <summary>The velocity that brings a thing of the mass from one point to the other, held to what an arm gives.</summary>
@@ -246,6 +371,7 @@ public sealed class Hands
                 continue;
             }
 
+            facing *= Quaternion.CreateFromAxisAngle(Vector3.UnitY, thing.Spin);
             Vector3 target;
             if (thing.IsDragged)
             {
@@ -255,7 +381,7 @@ public sealed class Hands
             }
             else
             {
-                Vector3 ahead = Vector3.Transform(new Vector3(0, 0, thing.Ahead), facing);
+                Vector3 ahead = Vector3.Transform(new Vector3(0, 0, thing.Ahead), GetFacing(thing.Holder));
                 target = feet + ahead + new Vector3(0, thing.Height, 0);
             }
 
@@ -298,8 +424,19 @@ public sealed class Hands
         }
 
         _things.RemoveAt(at);
+        SetBurden(who, 0);
         Show(who, _setup.CarryParameter, 0);
         Show(who, _setup.DragParameter, 0);
+    }
+
+    // The share of the most they could bear.
+    private void SetBurden(Entity who, float share)
+    {
+        if (_game.Navigation.Movers.Has(who))
+        {
+            float scale = float.Lerp(1, _setup.HeavyStep, Math.Clamp(share, 0, 1));
+            _game.Navigation.Movers.SetBurden(who, scale);
+        }
     }
 
     private void Show(Entity who, string parameter, float value)

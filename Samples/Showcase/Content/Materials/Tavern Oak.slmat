@@ -1,0 +1,11 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.5, 0.31, 0.17],
+    "texture": "Extensions/Props/Materials/Grain.png",
+    "rampSoftness": 0.7,
+    "wrap": 0.2,
+    "specular": 0.4,
+    "glossiness": 0.5
+  }
+}

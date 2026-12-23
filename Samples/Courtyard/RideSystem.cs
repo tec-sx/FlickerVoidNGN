@@ -61,7 +61,7 @@ public sealed class RideSystem : GameSystem
         }
     }
 
-    // The keeper's own walks and a ride would each send them somewhere else.
+    // The keeper's own walks and a ride, or the way to a thing to take, would each send them somewhere else.
     private void HoldWalker(Entity player)
     {
         if (player.IsNone || !_kit.Walkers.Has(player))
@@ -70,7 +70,7 @@ public sealed class RideSystem : GameSystem
         }
 
         BehaviourManager behaviour = _game.Behaviour;
-        bool rides = _boardings.GetState(player) != BoardingStateType.None;
+        bool rides = _boardings.GetState(player) != BoardingStateType.None || (_kit.Hands is not null && _kit.Hands.HasGoal);
         bool walks = behaviour.Has(player);
         if (rides && walks)
         {

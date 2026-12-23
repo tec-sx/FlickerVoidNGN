@@ -17,6 +17,9 @@ public sealed class HandlingSetup
     public float ThrowSpeed = 9;
     public float ThrowRange = 12;
 
+    /// <summary>The share of their speed people keep under the most they can carry or drag; less weight slows them less.</summary>
+    public float HeavyStep = 0.5f;
+
     /// <summary>In metres: how far a hand reaches from the body's middle line.</summary>
     public float Reach = 1.6f;
 

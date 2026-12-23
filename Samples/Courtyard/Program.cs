@@ -45,7 +45,8 @@ namespace Straylight.Samples.Courtyard;
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
 /// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds,
-/// and with <c>--drive</c> on the car instead, which the player then drives and leaves (nothing is saved and laid back in that run). <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
+/// and with <c>--drive</c> on the car instead, which the player then drives and leaves or with <c>--carry</c> on a crate, which the player takes, puts down, takes again and throws
+/// (nothing is saved and laid back in those runs). <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
 /// <c>--watch</c> plays the night watch instead (<see cref="WatchRun"/>), and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
@@ -125,7 +126,7 @@ public static class Program
             return 0;
         }
         defaults.FrameLimit = 600;
-        if (HasSwitch(args, "--drive"))
+        if (HasSwitch(args, "--drive") || HasSwitch(args, "--carry"))
         {
             defaults.FrameLimit = DriveFrames;
         }
@@ -183,7 +184,8 @@ public static class Program
         else
         {
             bool driving = HasSwitch(args, "--drive");
-            result = Play(game, stress, profiling, driving);
+            bool carrying = HasSwitch(args, "--carry");
+            result = Play(game, stress, profiling, driving, carrying);
         }
 
         game.Dispose();
@@ -241,7 +243,7 @@ public static class Program
         return null;
     }
 
-    private static int Play(Game game, bool stress, bool profiling, bool driving)
+    private static int Play(Game game, bool stress, bool profiling, bool driving, bool carrying)
     {
         if (game.Direction is not null)
         {
@@ -263,6 +265,12 @@ public static class Program
             hand = new DrivingHand(game, new EntityId(0x12));
         }
 
+        CarryingHand? carrier = null;
+        if (carrying && game.Engine.Input is not null)
+        {
+            carrier = new CarryingHand(game, new EntityId(0x13));
+        }
+
         int frame = 0;
         FrameTimes times = new FrameTimes();
         MarkTimes marks = new MarkTimes();
@@ -272,6 +280,10 @@ public static class Program
             if (hand is not null)
             {
                 hand.Update((float)step.TotalSeconds);
+            }
+            else if (carrier is not null)
+            {
+                carrier.Update((float)step.TotalSeconds);
             }
             else if (clicking && frame + 1 == PointFrame)
             {
@@ -305,7 +317,7 @@ public static class Program
             }
 
             frame++;
-            if (stress || hand is not null)
+            if (stress || hand is not null || carrier is not null)
             {
                 continue;
             }
@@ -357,6 +369,11 @@ public static class Program
             hand.PrintEnd();
         }
 
+        if (carrier is not null)
+        {
+            carrier.PrintEnd();
+        }
+
         marks.Print();
         if (profiling)
         {
@@ -370,6 +387,11 @@ public static class Program
     internal static void ClickOn(Game game, Entity thing)
     {
         Vector3 place = game.Transforms.GetWorldPosition(thing) + new Vector3(0, ClickHeight, 0);
+        Click(game, place);
+    }
+
+    internal static void Click(Game game, Vector3 place)
+    {
         Vector2 pixel;
         if (game.Input is null || !game.Input.Pointer.TryGetPixel(place, out pixel))
         {

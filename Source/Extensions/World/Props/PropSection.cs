@@ -136,6 +136,12 @@ public sealed class PropSection : SaveSection
             body = PropBodyType.Loose;
         }
 
+        ref PropRow row = ref _props.Get(entity);
+        if (row.Has(PropFlags.Broken))
+        {
+            _props.MakeWhole(ref row);
+        }
+
         _props.SetBody(entity, body);
         Place(entity, position, rotation, velocity, turning);
         int parts = reader.ReadCount(sizeof(int) + sizeof(float));
@@ -150,7 +156,6 @@ public sealed class PropSection : SaveSection
             }
         }
 
-        ref PropRow row = ref _props.Get(entity);
         row.IsUsed = true;
         row.Wear = wear;
         row.Variant = -1;

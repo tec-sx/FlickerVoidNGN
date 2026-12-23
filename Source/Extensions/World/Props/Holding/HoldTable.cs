@@ -11,7 +11,7 @@ namespace Straylight.Extensions.Props.Holding;
 
 /// <summary>
 /// Props in hands. A held one stays a body: every frame it is given the speed that brings it to its target within the strength of who
-/// holds it, so a wall stops it, and one kept away is let go. Whoever holds says where it should be.
+/// holds it, so a wall stops it, and one kept away is let go; one that comes nearer, as when its holder turns about, is not. Whoever holds says where it should be.
 /// </summary>
 public sealed class HoldTable
 {
@@ -193,10 +193,12 @@ public sealed class HoldTable
 
             float far = Bring(in hold, seconds);
             hold.Far += seconds;
-            if (far < hold.Description.Slack)
+            if (far < hold.Description.Slack || far < hold.Distance)
             {
                 hold.Far = 0;
             }
+
+            hold.Distance = far;
 
             Scrape(ref hold);
             _holds[i] = hold;

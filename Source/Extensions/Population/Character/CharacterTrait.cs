@@ -31,7 +31,7 @@ public sealed class CharacterTrait : ActorTrait
     /// <summary>How far above and below a foot's floor its ray looks for the ground, in metres.</summary>
     private const float GroundReach = 0.6f;
 
-    private static readonly LayerMask GroundLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Loose);
+    private static readonly LayerMask GroundLayers = LayerMask.Solids.Without(PhysicsLayerType.Character);
 
     private readonly PhysicsManager? _physics;
 

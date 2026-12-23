@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Straylight.Extensions.Props;
 using Straylight.Framework.Entities;
@@ -6,8 +7,9 @@ using Straylight.Framework.Rules;
 namespace Straylight.Kits.Handling;
 
 /// <summary>
-/// The effects "pickUpProp", "dragProp", "putDown" and "throwAt": the instigator takes the target, or the prop of the <c>entity</c>
-/// named; puts what is held down, at the <c>at</c> named when it is in reach; throws it there.
+/// The effects "pickUpProp", "dragProp", "putDown", "throwAt" and "turnHeld": the instigator takes the target, or the prop of the
+/// <c>entity</c> named; puts what is held down, at the <c>at</c> named or where they aim when that is in reach; throws it there, or
+/// ahead when they aim nowhere; turns it by <c>degrees</c>.
 /// </summary>
 internal sealed class HandleEffect : Effect
 {
@@ -19,6 +21,7 @@ internal sealed class HandleEffect : Effect
 
     public EntityId Prop;
     public EntityId At;
+    public float Degrees;
 
     public HandleEffect(Hands hands, PropTable props, EntityNames names, TransformManager transforms, HandleEffectType type)
     {
@@ -37,30 +40,15 @@ internal sealed class HandleEffect : Effect
             return;
         }
 
-        Entity place = context.Target;
-        if (!At.IsNone)
+        if (_type == HandleEffectType.Turn)
         {
-            place = _names.Find(At);
-        }
-
-        if (_type == HandleEffectType.PutDown)
-        {
-            if (At.IsNone || place.IsNone || !_hands.PutAt(who, _transforms.GetWorldPosition(place)))
-            {
-                _hands.PutDown(who);
-            }
-
+            _hands.Turn(who, Degrees * MathF.PI / 180);
             return;
         }
 
-        if (_type == HandleEffectType.Throw)
+        if (_type == HandleEffectType.PutDown || _type == HandleEffectType.Throw)
         {
-            if (!place.IsNone)
-            {
-                Vector3 point = _transforms.GetWorldPosition(place);
-                _hands.Throw(who, point);
-            }
-
+            LetGo(who);
             return;
         }
 
@@ -83,6 +71,38 @@ internal sealed class HandleEffect : Effect
         else
         {
             _hands.Drag(who, prop);
+        }
+    }
+
+    private void LetGo(Entity who)
+    {
+        Entity place = _names.Find(At);
+        Vector3 point;
+        bool hasPoint = _hands.TryGetAim(who, out point);
+        if (!At.IsNone)
+        {
+            hasPoint = !place.IsNone;
+        }
+
+        if (!At.IsNone && hasPoint)
+        {
+            point = _transforms.GetWorldPosition(place);
+        }
+
+        if (_type == HandleEffectType.PutDown)
+        {
+            if (!hasPoint || !_hands.PutAt(who, point))
+            {
+                _hands.PutDown(who);
+            }
+        }
+        else if (hasPoint)
+        {
+            _hands.Throw(who, point);
+        }
+        else if (At.IsNone)
+        {
+            _hands.Throw(who);
         }
     }
 }

@@ -32,7 +32,7 @@ public sealed class HandlingSection : SaveSection
     {
         get
         {
-            return 1;
+            return 2;
         }
     }
 
@@ -46,6 +46,7 @@ public sealed class HandlingSection : SaveSection
             EntityId prop = _game.Names.GetId(things[i].Prop);
             writer.Write(who);
             writer.Write(prop);
+            writer.Write(things[i].Spin);
         }
     }
 
@@ -56,6 +57,12 @@ public sealed class HandlingSection : SaveSection
         {
             EntityId whoId = reader.ReadId();
             EntityId propId = reader.ReadId();
+            float spin = 0;
+            if (version > 1)
+            {
+                spin = reader.ReadNumber();
+            }
+
             Entity who = _game.Names.Find(whoId);
             Entity prop = _game.Names.Find(propId);
             if (who.IsNone || prop.IsNone || !_props.Has(prop))
@@ -66,6 +73,7 @@ public sealed class HandlingSection : SaveSection
             if (_hands.CanCarry(prop))
             {
                 _hands.PickUp(who, prop);
+                _hands.Turn(who, spin);
             }
             else
             {

@@ -1,0 +1,16 @@
+{
+  "values": {
+    "moonIntensity": {"keys": [{"time": 12, "value": 0.4}]},
+    "ambient": {"keys": [{"time": 12, "value": 0.06}]},
+    "sunIntensity": {"keys": [{"time": 12, "value": 0}]},
+    "skyZenith": {"keys": [{"time": 12, "value": [0.006, 0.011, 0.032]}]},
+    "skyHorizon": {"keys": [{"time": 12, "value": [0.028, 0.04, 0.08]}]},
+    "skyGround": {"keys": [{"time": 12, "value": [0.008, 0.008, 0.01]}]},
+    "skyBandColor": {"keys": [{"time": 12, "value": [0.022, 0.03, 0.055]}]},
+    "fogDensity": {"keys": [{"time": 12, "value": 0.005}]},
+    "fogColor": {"keys": [{"time": 12, "value": [0.55, 0.65, 0.9]}]},
+    "exposure": {"keys": [{"time": 12, "value": 1.35}]},
+    "starIntensity": {"keys": [{"time": 12, "value": 1.4}]},
+    "wind": {"keys": [{"time": 12, "value": 2.5}]}
+  }
+}

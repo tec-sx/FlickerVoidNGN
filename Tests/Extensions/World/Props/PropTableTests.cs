@@ -9,6 +9,25 @@ namespace Straylight.Extensions.Props.Tests;
 public class PropTableTests
 {
     [Fact]
+    public void APropPlacedBrokenLiesInItsPiecesWithNothingToldAndIsMendedWhole()
+    {
+        using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor().WithPreset("Pot", default, PropTableTestsBuilder.PropId, ", \"broken\": true").Build();
+        builder.Run(3);
+
+        (builder.Props.GetFlags(builder.Prop) & PropFlags.Broken).Should().Be(PropFlags.Broken);
+        builder.Told.Should().BeEmpty();
+        foreach (Entity piece in builder.Props.Pieces.Get(builder.Prop).ToArray())
+        {
+            builder.Game.Transforms.GetWorldPosition(piece).Y.Should().BeInRange(-0.01f, 0.2f, "it fell to the floor");
+        }
+
+        builder.Write(builder.Prop).Should().Be("{\"file\":\"Extensions/Props/Pot.slprop\",\"broken\":true}");
+        builder.Props.Mend(builder.Prop);
+        (builder.Props.GetFlags(builder.Prop) & PropFlags.Broken).Should().Be(PropFlags.None);
+        builder.Props.Pieces.Count.Should().Be(0);
+    }
+
+    [Fact]
     public void AStillPropIsAStaticBodyAndALooseOneSleepsOnItsOwnLayer()
     {
         using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor()

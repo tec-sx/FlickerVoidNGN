@@ -613,6 +613,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             choices.Add(delete);
         }
 
+        viewModel.AddPropCommands(choices);
         AddUndoChoices(choices, viewModel.Scene.History);
         EditorMenus.ShowOptions(this, choices, MenuGrouping.Separators);
     }

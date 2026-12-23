@@ -5,6 +5,9 @@ public readonly struct LayerMask
 {
     public static readonly LayerMask All = new LayerMask(0x1F);
 
+    /// <summary>What is pointed at, stood on and bumped into, loose things too: all but debris.</summary>
+    public static readonly LayerMask Solids = All.Without(PhysicsLayerType.Debris);
+
     public readonly uint Bits;
 
     public LayerMask(uint bits)

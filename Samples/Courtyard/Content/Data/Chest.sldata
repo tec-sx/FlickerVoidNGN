@@ -1,0 +1,6 @@
+{ "type": "interactable", "id": "Interactable.Chest", "name": { "key": "Interactable.Chest.Name", "text": "Chest" }, "kind": "Thing.Chest",
+  "offers": [
+    { "action": "Interaction.Action.Open", "display": { "key": "Interactable.Chest.Open", "text": "Open" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "partOpen", "part": "Lid", "not": true } ], "effects": [ { "type": "openPart", "part": "Lid", "open": true } ] },
+    { "action": "Interaction.Action.Close", "display": { "key": "Interactable.Chest.Close", "text": "Close" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "partOpen", "part": "Lid" } ], "effects": [ { "type": "openPart", "part": "Lid", "open": false } ] } ] }

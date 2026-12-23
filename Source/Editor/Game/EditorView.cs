@@ -19,6 +19,7 @@ using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics;
@@ -775,7 +776,7 @@ public sealed class EditorView : IDisposable
     }
 
     /// <summary>
-    /// The id of what is under a pixel of the picture: the nearest body or mesh box the ray from the camera hits, else the entity
+    /// The id of what is under a pixel of the picture: the nearest body, mesh box or water the ray from the camera hits, else the entity
     /// whose place is seen nearest the pixel within <see cref="PickRadius"/>, such as a light or a camera; empty for nothing.
     /// </summary>
     public string Pick(EditorCamera camera, Vector2 pixel, IReadOnlyList<SceneEntity> entities)
@@ -799,14 +800,27 @@ public sealed class EditorView : IDisposable
             }
         }
 
+        // What was hit by its body is where that was, not where its box begins: a ground's box reaches over the water in it.
+        string bodyId = hitId;
         for (int index = 0; index < entities.Count; index++)
         {
             string id = entities[index].Id;
             float distance;
-            if (TryHitMeshBox(id, in ray, out distance) && distance < hitDistance)
+            if (id != bodyId && TryHitMeshBox(id, in ray, out distance) && distance < hitDistance)
             {
                 hitDistance = distance;
                 hitId = id;
+            }
+        }
+
+        WaterExtension? waters;
+        Entity water;
+        if (Game.Modules.TryGet(out waters) && WaterPicker.TryPick(waters!.Waters, in ray, ref hitDistance, out water))
+        {
+            string waterId = FindPlacedAncestor(water, entities);
+            if (waterId.Length > 0)
+            {
+                hitId = waterId;
             }
         }
 

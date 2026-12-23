@@ -134,7 +134,7 @@ internal sealed class PropMarks
             new VertexAttributes(Vector3.UnitY, new Vector2(1, 0)), new VertexAttributes(Vector3.UnitY, new Vector2(0, 0)),
             new VertexAttributes(Vector3.UnitY, new Vector2(1, 1)), new VertexAttributes(Vector3.UnitY, new Vector2(0, 1)),
         };
-        uint[] indices = new uint[] { 0, 2, 1, 2, 3, 1 };
+        uint[] indices = new uint[] { 0, 1, 2, 2, 1, 3 };
         MeshPart[] parts = new MeshPart[] { new MeshPart(0, indices.Length, 0, positions.Length) };
         MeshData data = new MeshData();
         data.Positions = positions;

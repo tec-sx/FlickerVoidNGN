@@ -20,6 +20,7 @@ public sealed class HandsTestsBuilder : IDisposable
     public const string PropId = "00000000000000c1";
 
     private readonly List<string> _entities = new List<string>();
+    private string _person = string.Empty;
     private Game? _game;
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 8192);
@@ -40,6 +41,23 @@ public sealed class HandsTestsBuilder : IDisposable
 
     public Vector3 Place => _game!.Transforms.GetWorldPosition(Prop);
 
+    /// <summary>In degrees about the vertical.</summary>
+    public float Yaw
+    {
+        get
+        {
+            Vector3 ahead = Vector3.Transform(Vector3.UnitZ, _game!.Transforms.GetWorldRotation(Prop));
+            return MathF.Atan2(ahead.X, ahead.Z) * 180 / MathF.PI;
+        }
+    }
+
+    /// <summary>The person walks on their own feet, at 1.5 metres a second.</summary>
+    public HandsTestsBuilder WithWalker()
+    {
+        _person = ", \"mover\": { \"speed\": 1.5, \"turnSpeed\": 0 }";
+        return this;
+    }
+
     public HandsTestsBuilder WithPreset(string name, Vector3 position, string id = PropId)
     {
         _entities.Add(string.Create(CultureInfo.InvariantCulture, $"{{ \"id\": \"{id}\", \"name\": \"{name}\", \"transform\": {{ \"position\": [{position.X}, {position.Y}, {position.Z}] }}, \"prop\": {{ \"file\": \"Extensions/Props/{name}.slprop\" }} }}"));
@@ -49,7 +67,7 @@ public sealed class HandsTestsBuilder : IDisposable
     public HandsTestsBuilder Build()
     {
         _entities.Add("{ \"id\": \"0000000000000001\", \"name\": \"Floor\", \"transform\": { \"position\": [0, -1, 0] }, \"rigidBody\": { \"shape\": { \"box\": [30, 1, 30] } } }");
-        _entities.Add("{ \"id\": \"" + PersonId + "\", \"name\": \"Person\", \"transform\": {} }");
+        _entities.Add("{ \"id\": \"" + PersonId + "\", \"name\": \"Person\", \"transform\": {}" + _person + " }");
         MemoryFileSource files = new MemoryFileSource("content");
         files.Add("Start.slscene", "{ \"entities\": [ " + string.Join(", ", _entities) + " ] }");
         GameOptions options = new GameOptions();
@@ -89,6 +107,32 @@ public sealed class HandsTestsBuilder : IDisposable
             _game.Transforms.SetWorld(Person, at, _game.Transforms.GetWorldRotation(Person));
             Run(1f / 60);
         }
+    }
+
+    /// <summary>The metres the person gets along in the seconds.</summary>
+    public float WalkFor(float seconds)
+    {
+        Vector3 from = _game!.Transforms.GetWorldPosition(Person);
+        _game.Navigation.Movers.Steer(Person, new Vector2(1, 0), false);
+        Run(seconds);
+        _game.Navigation.Movers.Stop(Person);
+        return Vector3.Distance(from, _game.Transforms.GetWorldPosition(Person));
+    }
+
+    public void Return()
+    {
+        _game!.Transforms.SetWorld(Person, Vector3.Zero, Quaternion.Identity);
+        Run(0.1f);
+    }
+
+    public bool Ask(string condition, Entity target)
+    {
+        List<string> problems = new List<string>();
+        using JsonDocument document = JsonDocument.Parse("{ \"conditions\": [" + condition + "] }");
+        FieldReader fields = FieldReader.ForFile(document.RootElement, "Test", problems);
+        ConditionSet asked = fields.Conditions("conditions"u8, _game!.Rules, out _);
+        problems.Should().BeEmpty();
+        return asked.Evaluate(new RuleContext(Person, target, _game.Facts, _game.EntityTags, _game.Entities));
     }
 
     public void Do(string effects, Entity target)

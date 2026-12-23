@@ -368,6 +368,9 @@
       },
       "prop": {
         "file": "Extensions/Props/Crate.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Loose"
       }
     },
     {
@@ -382,6 +385,49 @@
       },
       "prop": {
         "file": "Extensions/Props/Pot.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Loose"
+      }
+    },
+    {
+      "id": "0000000000000015",
+      "name": "Hand Lantern",
+      "transform": {
+        "position": [
+          2.3,
+          0,
+          2.2
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Lantern.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Lantern"
+      }
+    },
+    {
+      "id": "0000000000000016",
+      "name": "Chest",
+      "transform": {
+        "position": [
+          2.9,
+          0,
+          2.7
+        ],
+        "rotation": [
+          0,
+          0.9239,
+          0,
+          0.3827
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Chest.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Chest"
       }
     },
     {
