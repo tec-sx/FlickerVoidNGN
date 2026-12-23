@@ -610,7 +610,7 @@ public sealed class ActTable
             }
 
             ActRole part = run.File.Roles[role];
-            bool isNeeded = part.Leave == ActLeaveType.Stop && !(part.IsOptional && run.State == ActStateType.Approach);
+            bool isNeeded = !part.IsThing && part.Leave == ActLeaveType.Stop && !(part.IsOptional && run.State == ActStateType.Approach);
             if (role == 0 || (isNeeded && run.State == ActStateType.Approach))
             {
                 _game.Animation.Timelines.Stop(run.Cast[0]);

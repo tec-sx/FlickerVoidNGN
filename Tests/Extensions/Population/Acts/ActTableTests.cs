@@ -294,6 +294,21 @@ public sealed class ActTableTests
     }
 
     [Fact]
+    public void AThingTakenAwayMeanwhileEndsNothing()
+    {
+        string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" } ], \"things\": [ { \"name\": \"Crate\" } ], \"versions\": [ " + PairVersion("Usual", version: Lasting) + " ] }";
+        using ActTableTestsBuilder builder = Two().WithBox(new Vector3(3, 0.3f, 0), new Vector3(0.3f, 0.3f, 0.3f), Crate).WithAct(act).Build();
+        Dictionary<string, Entity> given = new Dictionary<string, Entity> { ["Crate"] = builder.Find(Crate) };
+        int run = builder.Start(given: given);
+        builder.RunTo(run, ActStateType.Hold);
+
+        builder.Game.Entities.Destroy(builder.Find(Crate));
+        builder.Run(2);
+
+        builder.Acts.GetState(run).Should().Be(ActStateType.Hold);
+    }
+
+    [Fact]
     public void AThingIsMovedByItsWarpAndGoesBackWhenItIsCutBeforeItsUse()
     {
         string warp = "{ \"binding\": \"Crate\", \"kind\": \"warp\", \"clips\": [ { \"type\": \"warp\", \"start\": 0, \"length\": 0.5, \"target\": { \"binding\": \"Spot\", \"place\": \"Up\" } } ] }";
