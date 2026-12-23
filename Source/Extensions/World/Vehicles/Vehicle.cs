@@ -36,8 +36,8 @@ internal sealed class Vehicle
     public bool IsWet;
     public bool IsFlooded;
 
-    /// <summary>Who sits in each seat of the file, or none.</summary>
-    public Entity[] Occupants = Array.Empty<Entity>();
+    /// <summary>Whether someone sits in the seat that drives.</summary>
+    public bool IsDriven;
 
     public bool IsLocked;
 
@@ -105,16 +105,6 @@ internal sealed class Vehicle
         get
         {
             return IsDriven || !Route.IsNone;
-        }
-    }
-
-    /// <summary>Whether someone sits in the seat that drives.</summary>
-    public bool IsDriven
-    {
-        get
-        {
-            int seat = Model.DrivingSeat;
-            return seat >= 0 && !Occupants[seat].IsNone;
         }
     }
 }

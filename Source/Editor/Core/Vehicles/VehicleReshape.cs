@@ -249,7 +249,15 @@ public static class VehicleReshape
         for (int i = 0; i < file.Seats.Length; i++)
         {
             ref VehicleSeat seat = ref file.Seats[i];
+            if (seat.Roof > 0)
+            {
+                Vector3 over = new Vector3(0, seat.Roof, seat.Sit.Z);
+                seat.Roof = change.Move(over).Y;
+            }
+
             seat.Sit = change.Move(seat.Sit);
+            seat.LeftFoot = change.Move(seat.LeftFoot);
+            seat.RightFoot = change.Move(seat.RightFoot);
             seat.LeftHand = change.Move(seat.LeftHand);
             seat.RightHand = change.Move(seat.RightHand);
 

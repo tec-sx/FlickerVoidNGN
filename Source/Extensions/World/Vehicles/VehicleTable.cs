@@ -171,7 +171,6 @@ public sealed class VehicleTable
     {
         Vehicle vehicle = Get(entity);
         Seats.Empty(vehicle, file);
-        Entity[] occupants = vehicle.Occupants;
         VehicleControls controls = vehicle.Controls;
         bool[] open = vehicle.Open;
         Entity[] parts = vehicle.Parts;
@@ -186,7 +185,7 @@ public sealed class VehicleTable
         vehicle.Model = TakeModel(file);
         LeaveModel(before);
         Make(vehicle);
-        Seats.SitAgain(vehicle, before.File, occupants);
+        Seats.SitAgain(vehicle, before.File);
         if (vehicle.IsDriven)
         {
             vehicle.Controls = controls;
@@ -252,7 +251,7 @@ public sealed class VehicleTable
         for (int i = 0; i < destroyed.Length; i++)
         {
             Remove(destroyed[i]);
-            Seats.Forget(destroyed[i]);
+            Seats.RemoveDestroyed(destroyed[i]);
             ForgetPart(destroyed[i]);
         }
     }
@@ -625,14 +624,13 @@ public sealed class VehicleTable
         }
     }
 
-    /// <summary>Puts a person in a seat or takes them out of it; what the last driver asked goes with them.</summary>
-    internal void SetOccupant(Vehicle vehicle, int seat, Entity who)
+    /// <summary>After someone sat down or left: what the last driver asked goes with them.</summary>
+    internal void SetDriven(Vehicle vehicle, bool isDriven)
     {
-        bool wasDriven = vehicle.IsDriven;
-        vehicle.Occupants[seat] = who;
         vehicle.IsUsed = true;
-        if (wasDriven != vehicle.IsDriven)
+        if (vehicle.IsDriven != isDriven)
         {
+            vehicle.IsDriven = isDriven;
             vehicle.Controls = new VehicleControls();
             StartOrStop(vehicle);
         }
@@ -816,7 +814,7 @@ public sealed class VehicleTable
             MakePart(vehicle, i);
         }
 
-        vehicle.Occupants = new Entity[model.File.Seats.Length];
+        vehicle.IsDriven = false;
         vehicle.Lights = new Entity[model.Lamps.Length];
         vehicle.Grip = 1;
         vehicle.Wheels = new Entity[model.WheelNames.Length];

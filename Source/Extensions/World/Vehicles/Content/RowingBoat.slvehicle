@@ -47,8 +47,8 @@
   "boat": {"thrust": 0.9, "reverseThrust": 0.6, "rudder": 0.5, "propeller": [0, 0.1, -0.3], "strokeSeconds": 2.2, "buoyancy": 4.2, "linearDrag": 0.35, "angularDrag": 0.8, "wake": 0.8},
   "drive": {"topSpeed": 2.5, "steerSeconds": 1.2},
   "seats": [
-    {"id": "Rower", "drives": true, "sit": [0, 0.45, -0.35], "facing": 180, "stand": [1.25, 0.45, -0.35], "hands": [[-0.32, 0.68, -0.72], [0.32, 0.68, -0.72]], "parameter": "Sitting"},
-    {"id": "Stern", "sit": [0, 0.45, -1.35], "stand": [1.25, 0.45, -1.35], "parameter": "Sitting"}
+    {"id": "Rower", "drives": true, "sit": [0, 0.43, -0.2], "facing": 180, "stand": [1.25, 0.45, -0.35], "feet": [[-0.11, 0.27, -0.95], [0.11, 0.27, -0.95]], "hands": [[-0.32, 0.68, -0.72], [0.32, 0.68, -0.72]], "parameter": "Sitting"},
+    {"id": "Stern", "sit": [0, 0.43, -1.47], "stand": [1.25, 0.45, -1.35], "feet": [[0.3, 0.27, -0.82], [-0.3, 0.27, -0.82]], "parameter": "Sitting"}
   ],
   "sounds": {
     "stroke": "Extensions/Vehicles/Sounds/Oar.slsound",

@@ -504,7 +504,10 @@ internal static class VehicleFileReader
             }
 
             seat.Stand = ReadStand(item, file, in seat);
-            seat.HasHands = TryReadHands(item, out seat.LeftHand, out seat.RightHand);
+            seat.Lean = item.Number("lean"u8, 0, -60, 60);
+            seat.Roof = item.Number("roof"u8, 0, 0, 10);
+            seat.HasFeet = TryReadPair(item, "feet"u8, out seat.LeftFoot, out seat.RightFoot);
+            seat.HasHands = TryReadPair(item, "hands"u8, out seat.LeftHand, out seat.RightHand);
             seat.Parameter = item.Text("parameter"u8, "Sitting");
             seat.Hidden = item.Switch("hidden"u8, false);
             seats.Add(seat);
@@ -534,12 +537,12 @@ internal static class VehicleFileReader
         return fields.Vector("stand"u8, beside);
     }
 
-    private static bool TryReadHands(FieldReader fields, out Vector3 left, out Vector3 right)
+    private static bool TryReadPair(FieldReader fields, ReadOnlySpan<byte> key, out Vector3 left, out Vector3 right)
     {
         left = Vector3.Zero;
         right = Vector3.Zero;
         JsonElement list;
-        if (!fields.TryGetList("hands"u8, out list))
+        if (!fields.TryGetList(key, out list))
         {
             return false;
         }
@@ -559,7 +562,7 @@ internal static class VehicleFileReader
 
         if (index != 2)
         {
-            fields.Tell("hands"u8, "takes two places of three numbers, the left hand's and the right's, so there are none.");
+            fields.Tell(key, "takes two places of three numbers, the left one's and the right one's, so there are none.");
             return false;
         }
 

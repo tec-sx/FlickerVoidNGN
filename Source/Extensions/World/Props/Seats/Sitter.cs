@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework.Animation.Procedural;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Props.Seats;

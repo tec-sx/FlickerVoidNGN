@@ -199,8 +199,8 @@
     ] },
   "drive": {"torque": 1300, "idle": 700, "redline": 3000, "topSpeed": 18, "reverseSpeed": 5, "grip": 0.9, "slideGrip": 0.83, "antiRoll": 40000, "steerSpeed": 10, "steerSeconds": 0.8, "engineBrake": 0.06},
   "seats": [
-    {"id": "Driver", "drives": true, "sit": [0.5, 0.98, 1.02], "door": "door.1L", "stand": [1.85, 0, 1.15], "hands": [[0.71, 1.55, 1.46], [0.29, 1.55, 1.46]], "parameter": "Sitting"},
-    {"id": "Passenger", "sit": [-0.5, 0.98, 1.02], "door": "door.1R", "stand": [-1.85, 0, 1.15], "parameter": "Sitting"}
+    {"id": "Driver", "drives": true, "sit": [0.5, 1.15, 0.85], "lean": 4, "roof": 2.26, "door": "door.1L", "stand": [1.85, 0, 1.15], "feet": [[0.65, 0.82, 1.6], [0.35, 0.82, 1.6]], "hands": [[0.72, 1.55, 1.46], [0.28, 1.55, 1.46]], "parameter": "Sitting"},
+    {"id": "Passenger", "sit": [-0.5, 1.15, 0.85], "lean": 4, "roof": 2.26, "door": "door.1R", "stand": [-1.85, 0, 1.15], "feet": [[-0.39, 0.8, 1.5], [-0.61, 0.8, 1.5]], "parameter": "Sitting"}
   ],
   "helpers": {"Exhaust": [0, 0.55, -2.1], "Engine": [0, 1.1, 2.8], "Camera.Inside": [0, 1.95, 0.8], "Load": [0, 0.98, -1.5], "Hitch": [0, 0.46, -3.74]},
   "damage": {"dentSpeed": 4, "wreckSpeed": 14},

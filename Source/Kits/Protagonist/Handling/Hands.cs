@@ -502,11 +502,7 @@ public sealed class Hands
     private Vector3 GetFeet(Entity who)
     {
         Vector3 place = _game.Transforms.GetWorldPosition(who);
-        if (_game.Navigation.Movers.Has(who))
-        {
-            place.Y -= _game.Navigation.Movers.GetDescription(who).GroundOffset;
-        }
-
+        place.Y -= _game.Navigation.Movers.GetGroundOffset(who);
         return place;
     }
 

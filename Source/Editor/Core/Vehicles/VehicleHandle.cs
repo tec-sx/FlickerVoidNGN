@@ -104,8 +104,7 @@ public struct VehicleHandle
         {
             ref VehicleSeat seat = ref file.Seats[Index];
             Vector3 way = new Vector3(Round(place.X), seat.Sit.Y, Round(place.Z)) - seat.Sit;
-            seat.Sit += way;
-            seat.Stand.Z += way.Z;
+            seat.Move(way);
             return;
         }
 

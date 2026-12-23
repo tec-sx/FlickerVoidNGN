@@ -2,6 +2,7 @@ using System;
 using Straylight.Extensions.Architect;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Props;
+using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
 
 namespace Straylight.Samples.Showcase;
@@ -42,7 +43,8 @@ public sealed class LevelsModule : GameModule
         ResidentKind kind = new ResidentKind(game.Names);
         game.Components.Register(kind);
         PropsExtension props = game.Modules.Get<PropsExtension>();
-        ResidentSystem residents = new ResidentSystem(game, kind, props.Props, architect, director);
+        VehiclesExtension vehicles = game.Modules.Get<VehiclesExtension>();
+        ResidentSystem residents = new ResidentSystem(game, kind, props.Props, vehicles.Vehicles, architect, director);
         game.Frame.Add(FramePhaseType.Logic, residents);
         if (game.Input is not null && game.Direction is not null && director is not null)
         {

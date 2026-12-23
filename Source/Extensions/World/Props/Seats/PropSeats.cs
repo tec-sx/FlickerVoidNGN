@@ -5,7 +5,6 @@ using Straylight.Extensions.Props.Files;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Animation.Procedural;
-using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Navigation.Perception;
@@ -16,16 +15,12 @@ namespace Straylight.Extensions.Props.Seats;
 /// <summary>
 /// Who sits on what. Somebody sent to a seat holds it from then on, walks to it, turns, sits down, and gets up when told to go
 /// anywhere. Their body stays in the world, so they are pointed at and talked to as before; what they sit on stands firm meanwhile.
-/// The seat gives the place and their own size the rest: hips on it, back against its rest, feet on the ground, hands on the knees,
-/// by the limbs of their character file. A seat goes by its number among the helpers of its prop's file. Pattern: data-oriented table.
+/// The seat gives the place and their own size the rest, as <see cref="SeatedBody"/> has it. A seat goes by its number among the helpers of its prop's file. Pattern: data-oriented table.
 /// </summary>
 public sealed class PropSeats
 {
     /// <summary>How long sitting down and getting up take, in seconds.</summary>
     public const float SitSeconds = 1.1f;
-
-    private const string LeftArm = "Arm.Left";
-    private const string RightArm = "Arm.Right";
 
     // A search looks at so many props with a free seat, the nearest, and tries so many seats before it says there is none.
     private const int MostAround = 128;
@@ -413,16 +408,10 @@ public sealed class PropSeats
         Quaternion rotation = _game.Transforms.GetWorldRotation(who);
         sitter.StandYaw = YawOf(rotation);
         sitter.State = SeatStateType.Seated;
-        sitter.Body = SeatedBody.Of(0.9f);
         MoverTable movers = _game.Navigation.Movers;
+        sitter.Body = SeatedBody.Of(movers.GetGroundOffset(who));
         if (movers.Has(who))
         {
-            MoverDescription description = movers.GetDescription(who);
-            if (description.GroundOffset > 0)
-            {
-                sitter.Body = SeatedBody.Of(description.GroundOffset);
-            }
-
             movers.MoveOff(who, sitter.Stand, sitter.Stand);
         }
 
@@ -488,7 +477,10 @@ public sealed class PropSeats
     // Turned first, then lowered: hips on the seat, and the limbs reach for their places as the share grows.
     private void Place(Entity who, ref Sitter sitter)
     {
-        Vector3 hips = MeasureHips(who, ref sitter);
+        AnimatorTable animators = _game.Animation.Animators;
+        float scale = _game.Transforms.GetLocal(who).Scale.Y;
+        float origin = _game.Navigation.Movers.GetGroundOffset(who);
+        Vector3 hips = sitter.Body.FindHips(animators, who, scale, origin);
         Vector3 seat = sitter.SeatPlace;
         float sitYaw = sitter.SitYaw;
         bool hasSeat = _props.Has(sitter.Prop) && IsSeat(in sitter);
@@ -510,15 +502,8 @@ public sealed class PropSeats
         float floor = sitter.Stand.Y;
         if (hasSeat)
         {
-            Vector3 way = new Vector3(MathF.Sin(sitter.SitYaw), 0, MathF.Cos(sitter.SitYaw));
-            seat += (way * sitter.Body.Back) + new Vector3(0, sitter.Body.Seat, 0);
-        }
-
-        Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, sitter.SitYaw);
-        Vector3 offset = Vector3.Transform(hips, turned);
-        if (hasSeat)
-        {
-            sitter.Sit = seat - offset;
+            Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, sitter.SitYaw);
+            sitter.Sit = sitter.Body.FindFeet(seat, turned, 0, 0, hips, out turned);
         }
 
         float turning = Smooth(sitter.Share / 0.5f);
@@ -526,95 +511,9 @@ public sealed class PropSeats
         float yaw = sitter.StandYaw + (MathF.IEEERemainder(sitter.SitYaw - sitter.StandYaw, MathF.Tau) * turning);
         Vector3 feet = Vector3.Lerp(sitter.Stand, sitter.Sit, lowering);
         PutAt(who, feet, yaw);
-        AnimatorTable animators = _game.Animation.Animators;
-        if (!sitter.Body.HasLegs || !animators.Has(who))
-        {
-            return;
-        }
-
         Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
         Vector3 middle = feet + Vector3.Transform(hips, facing);
-        SetLimbs(who, in sitter.Body, middle, facing, floor, lowering);
-    }
-
-    private void SetLimbs(Entity who, in SeatedBody body, Vector3 hips, Quaternion facing, float floor, float weight)
-    {
-        // Nobody sits with both feet side by side: one is a little ahead, by who they are.
-        float uneven = 0.04f * body.Size;
-        if ((who.Index & 1) == 0)
-        {
-            uneven = -uneven;
-        }
-
-        float height = MathF.Max(hips.Y - floor - body.Ankle, 0.05f);
-        SeatedLeg left = SeatedLeg.Find(body.Thigh, body.Calf, height, uneven);
-        SeatedLeg right = SeatedLeg.Find(body.Thigh, body.Calf, height, -uneven);
-        SetLimb(who, SeatedBody.LeftLeg, hips, facing, body.Half, left.Foot, body.LeftFoot, weight);
-        SetLimb(who, SeatedBody.RightLeg, hips, facing, -body.Half, right.Foot, body.RightFoot, weight);
-        Vector2 over = new Vector2(0, body.Seat + (0.02f * body.Size));
-        Vector2 leftHand = (left.Knee * 0.72f) + over;
-        Vector2 rightHand = (right.Knee * 0.72f) + over;
-        SetHand(who, LeftArm, hips, facing, body.Half, leftHand, weight);
-        SetHand(who, RightArm, hips, facing, -body.Half, rightHand, weight);
-    }
-
-    private void SetLimb(Entity who, string limb, Vector3 hips, Quaternion facing, float side, Vector2 at, Quaternion rest, float weight)
-    {
-        Vector3 local = new Vector3(side, at.Y, at.X);
-        Vector3 place = hips + Vector3.Transform(local, facing);
-        Quaternion turn = facing * rest;
-        AnimationTarget target = new AnimationTarget(place, turn, true, weight);
-        _game.Animation.Animators.SetTarget(who, limb, in target);
-    }
-
-    private void SetHand(Entity who, string arm, Vector3 hips, Quaternion facing, float side, Vector2 at, float weight)
-    {
-        Vector3 local = new Vector3(side, at.Y, at.X);
-        Vector3 place = hips + Vector3.Transform(local, facing);
-        AnimationTarget target = AnimationTarget.At(place, weight);
-        _game.Animation.Animators.SetTarget(who, arm, in target);
-    }
-
-    // Where the hips are over the feet, in the person's own space: as they were posed last, so a clip that sits by itself is met too.
-    private Vector3 MeasureHips(Entity who, ref Sitter sitter)
-    {
-        AnimatorTable animators = _game.Animation.Animators;
-        if (!animators.Has(who))
-        {
-            return new Vector3(0, sitter.Body.Hips, 0);
-        }
-
-        if (!sitter.Body.HasLegs)
-        {
-            ActorRig? rig = animators.GetRig(who);
-            SeatedBody body;
-            if (rig is null || !SeatedBody.TryMeasure(rig, _game.Transforms.GetLocal(who).Scale.Y, GetGroundOffset(who), out body))
-            {
-                return new Vector3(0, sitter.Body.Hips, 0);
-            }
-
-            sitter.Body = body;
-        }
-
-        ReadOnlySpan<JointTransform> pose = animators.GetModelPose(who);
-        if (sitter.Body.LeftHip >= pose.Length || sitter.Body.RightHip >= pose.Length || !animators.IsPosed(who))
-        {
-            return new Vector3(0, sitter.Body.Hips, 0);
-        }
-
-        Vector3 middle = (pose[sitter.Body.LeftHip].Translation + pose[sitter.Body.RightHip].Translation) * (0.5f * sitter.Body.Scale);
-        return new Vector3(middle.X, middle.Y + sitter.Body.Origin, middle.Z);
-    }
-
-    private float GetGroundOffset(Entity who)
-    {
-        MoverTable movers = _game.Navigation.Movers;
-        if (!movers.Has(who))
-        {
-            return 0;
-        }
-
-        return movers.GetDescription(who).GroundOffset;
+        sitter.Body.SetLimbs(animators, who, middle, facing, floor, lowering);
     }
 
     private void PutAt(Entity who, Vector3 feet, float yaw)
@@ -626,7 +525,8 @@ public sealed class PropSeats
             return;
         }
 
-        Vector3 place = feet + new Vector3(0, GetGroundOffset(who), 0);
+        Vector3 place = feet;
+        place.Y += movers.GetGroundOffset(who);
         Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
         if (_game.Physics.HasBody(who))
         {
@@ -659,10 +559,7 @@ public sealed class PropSeats
         if (animators.Has(who))
         {
             animators.ClearParameter(who, sitter.Parameter);
-            animators.ClearTarget(who, SeatedBody.LeftLeg);
-            animators.ClearTarget(who, SeatedBody.RightLeg);
-            animators.ClearTarget(who, LeftArm);
-            animators.ClearTarget(who, RightArm);
+            SeatedBody.Release(animators, who);
         }
     }
 

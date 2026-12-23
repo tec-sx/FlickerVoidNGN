@@ -122,12 +122,13 @@ public sealed class VehicleSection : SaveSection
         }
 
         writer.Write(string.Empty);
-        for (int i = 0; i < vehicle.Occupants.Length; i++)
+        for (int i = 0; i < vehicle.File.Seats.Length; i++)
         {
-            if (!vehicle.Occupants[i].IsNone)
+            Entity who = _vehicles.Seats.GetOccupant(vehicle.Entity, i);
+            if (!who.IsNone)
             {
                 writer.Write(vehicle.File.Seats[i].Id);
-                writer.Write(_game.Names.GetId(vehicle.Occupants[i]));
+                writer.Write(_game.Names.GetId(who));
             }
         }
 

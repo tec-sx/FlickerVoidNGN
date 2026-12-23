@@ -11,8 +11,8 @@ namespace Straylight.Samples.Showcase;
 /// <summary>
 /// The kind <c>"resident": { "places": [[-7, 0, 6], [-7, 6.3, 6]], "rest": 2, "camera": "&lt;id&gt;", "house": "&lt;id&gt;" }</c>
 /// beside a <c>mover</c>: places in the world he walks between, how long he rests at each, the camera for which houses open over him,
-/// and the house whose doors stand open for him; or <c>"resident": { "sits": "&lt;id&gt;", "looks": "&lt;id&gt;" }</c>: the prop he sits on
-/// from the start and whom he looks at.
+/// and the house whose doors stand open for him; or <c>"resident": { "sits": "&lt;id&gt;", "looks": "&lt;id&gt;" }</c>: the prop or
+/// the vehicle he sits in from the start, on the free seat nearest to him, and whom he looks at.
 /// </summary>
 public sealed class ResidentKind : ComponentKind
 {

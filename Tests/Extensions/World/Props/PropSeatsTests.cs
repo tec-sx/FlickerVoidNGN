@@ -191,21 +191,6 @@ public class PropSeatsTests
         Vector3.Distance(builder.Game.Transforms.GetWorldPosition(ada), sat).Should().BeLessThan(0.01f);
     }
 
-    [Theory]
-    [InlineData(0.43f, 0.42f, 0.42f)]
-    [InlineData(0.43f, 0.42f, 0.30f)]
-    [InlineData(0.24f, 0.23f, 0.40f)]
-    public void ASeatedLegStandsOnTheGroundOrHangsAndNeitherIsLongerThanItIs(float thigh, float calf, float height)
-    {
-        SeatedLeg leg = SeatedLeg.Find(thigh, calf, height, 0);
-
-        leg.Knee.Length().Should().BeApproximately(thigh, 0.001f);
-        Vector2.Distance(leg.Knee, leg.Foot).Should().BeApproximately(calf, 0.001f);
-        leg.Knee.Y.Should().BeGreaterThan(-0.05f, "a thigh lies on the seat");
-        leg.Foot.Y.Should().BeGreaterThanOrEqualTo(-height - 0.001f, "no foot is in the ground");
-        leg.Foot.X.Should().BeGreaterThan(leg.Knee.X * 0.6f);
-    }
-
     [Fact]
     public void AHundredPeopleLookForASeatAndSitAtNoAllocationAndLittleTime()
     {

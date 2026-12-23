@@ -8,6 +8,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Driving.Tests;
 
+[Collection("Driving")]
 public class DrivingKitTests
 {
     [Fact]

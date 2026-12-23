@@ -42,9 +42,8 @@ internal sealed class VehicleModel
     public readonly WheelDescription[] Wheels;
     public readonly string[] WheelNames;
 
-    /// <summary>The seat that drives, and the part that turns with the steering; -1 for none.</summary>
+    /// <summary>The seat that drives; -1 for none.</summary>
     public readonly int DrivingSeat;
-    public readonly int SteeringPart = -1;
 
     /// <summary>Where it is reached and got into from: every helper, and each seat's places as <c>&lt;Seat&gt;.Stand</c>, <c>.Sit</c>, <c>.Handle</c>, <c>.Hand.Left</c> and <c>.Hand.Right</c>.</summary>
     public readonly ReachPoint Reach;
@@ -89,11 +88,6 @@ internal sealed class VehicleModel
             if (part.Move.Type != VehicleMoveType.None)
             {
                 origin = part.Move.Pivot;
-            }
-
-            if (part.Move.Type == VehicleMoveType.Steer && SteeringPart < 0)
-            {
-                SteeringPart = i;
             }
 
             Parts[i] = MakePart(maker, meshes, part.Pieces, origin, name + part.Id);
