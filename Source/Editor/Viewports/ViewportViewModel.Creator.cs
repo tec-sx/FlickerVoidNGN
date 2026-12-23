@@ -49,6 +49,7 @@ public sealed partial class ViewportViewModel
         LeaveCreator();
         CreationBar = bar;
         CreatorFile = file;
+        creator.ToolsChanged += ToolRail.Refresh;
         PushMode(creator, true);
         ModeType = ViewportModeType.Composition;
         Selection.Select(null);

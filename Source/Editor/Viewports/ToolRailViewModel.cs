@@ -2,6 +2,7 @@ using System.ComponentModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
@@ -57,10 +58,10 @@ public sealed partial class ToolRailViewModel : ObservableObject
             return BuildArchitect(architect);
         }
 
-        // A creation's handles are always there: no tool moves it.
-        if (_viewport.Creation is not null && _viewport.Creator is null)
+        CreationStage? creation = _viewport.Creation;
+        if (creation is not null && _viewport.Creator is null)
         {
-            return Array.Empty<ToolGroup>();
+            return BuildCreation(creation);
         }
 
         GizmoMode mode = _viewport.GizmoMode;
@@ -89,6 +90,35 @@ public sealed partial class ToolRailViewModel : ObservableObject
         if (_viewport.IsGreybox)
         {
             AddGreyboxGroup(groups);
+        }
+
+        return groups;
+    }
+
+    /// <summary>A creation's own tools, a group after each line; none for one whose handles are always there.</summary>
+    private static IReadOnlyList<ToolGroup> BuildCreation(CreationStage creation)
+    {
+        List<ToolGroup> groups = new List<ToolGroup>();
+        List<ToolItem> items = new List<ToolItem>();
+        bool hasLine = false;
+        IReadOnlyList<CreationTool> tools = creation.Tools;
+        for (int i = 0; i < tools.Count; i++)
+        {
+            if (tools[i].HasLine && items.Count > 0)
+            {
+                groups.Add(new ToolGroup(items, hasLine));
+                items = new List<ToolItem>();
+                hasLine = true;
+            }
+
+            CreationRailTool taken = new CreationRailTool(creation, i);
+            Action run = taken.Run;
+            items.Add(new ToolItem(tools[i].Name, tools[i].Key, tools[i].Icon, run, tools[i].IsActive));
+        }
+
+        if (items.Count > 0)
+        {
+            groups.Add(new ToolGroup(items, hasLine));
         }
 
         return groups;
@@ -224,6 +254,24 @@ public sealed partial class ToolRailViewModel : ObservableObject
         if (mesh)
         {
             Refresh();
+        }
+    }
+
+    /// <summary>A tool of the creation's stage on the rail.</summary>
+    private sealed class CreationRailTool
+    {
+        private readonly CreationStage _stage;
+        private readonly int _tool;
+
+        public CreationRailTool(CreationStage stage, int tool)
+        {
+            _stage = stage;
+            _tool = tool;
+        }
+
+        public void Run()
+        {
+            _stage.TakeTool(_tool);
         }
     }
 
