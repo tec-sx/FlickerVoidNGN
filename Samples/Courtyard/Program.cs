@@ -44,7 +44,8 @@ namespace Straylight.Samples.Courtyard;
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
-/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
+/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds,
+/// and with <c>--drive</c> on the car instead, which the player then drives and leaves (nothing is saved and laid back in that run). <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
 /// and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
@@ -52,6 +53,8 @@ public static class Program
     private const int SaveFrame = 300;
     private const int LoadFrame = 420;
     private const int PointFrame = 270;
+    private const int DriveFrames = 1200;
+    private const float ClickHeight = 0.3f;
     private static readonly TimeSpan SaveTime = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LoadTime = TimeSpan.FromSeconds(7);
     private const int FramesPerStep = AudioFormat.SampleRate / 60;
@@ -116,6 +119,10 @@ public static class Program
             return 0;
         }
         defaults.FrameLimit = 600;
+        if (HasSwitch(args, "--drive"))
+        {
+            defaults.FrameLimit = DriveFrames;
+        }
         defaults.Engine.Input = true;
         defaults.InputMap = "Input/Courtyard.slinput";
         defaults.Engine.Sound = new SoundOptions();
@@ -162,7 +169,8 @@ public static class Program
             game.Graphics.MainView.Renderer.Profiling = true;
         }
 
-        int result = Play(game, stress, profiling);
+        bool driving = HasSwitch(args, "--drive");
+        int result = Play(game, stress, profiling, driving);
         game.Dispose();
         return result;
     }
@@ -218,7 +226,7 @@ public static class Program
         return null;
     }
 
-    private static int Play(Game game, bool stress, bool profiling)
+    private static int Play(Game game, bool stress, bool profiling, bool driving)
     {
         if (game.Direction is not null)
         {
@@ -234,15 +242,26 @@ public static class Program
         bool clicking = game.Engine.Graphics is null && game.Engine.Input is not null;
         bool manual = game.Engine.Time.IsManual;
         TimeSpan before = TimeSpan.Zero;
+        DrivingHand? hand = null;
+        if (driving && game.Engine.Input is not null)
+        {
+            hand = new DrivingHand(game, new EntityId(0x12));
+        }
+
         int frame = 0;
         FrameTimes times = new FrameTimes();
         MarkTimes marks = new MarkTimes();
         long last = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
-            if (clicking && frame + 1 == PointFrame)
+            if (hand is not null)
             {
-                ClickOn(game, new EntityId(4));
+                hand.Update((float)step.TotalSeconds);
+            }
+            else if (clicking && frame + 1 == PointFrame)
+            {
+                Entity keeper = game.Names.Find(new EntityId(4));
+                ClickOn(game, keeper);
             }
             else if (clicking && frame == PointFrame)
             {
@@ -271,7 +290,7 @@ public static class Program
             }
 
             frame++;
-            if (stress)
+            if (stress || hand is not null)
             {
                 continue;
             }
@@ -318,6 +337,11 @@ public static class Program
             PrintEnd(game, frame);
         }
 
+        if (hand is not null)
+        {
+            hand.PrintEnd();
+        }
+
         marks.Print();
         if (profiling)
         {
@@ -327,11 +351,10 @@ public static class Program
         return 0;
     }
 
-    // With no window nobody clicks, so the program does as a hand would: the pointer to where the keeper is seen, and a press.
-    private static void ClickOn(Game game, EntityId id)
+    // With no window nobody clicks, so the program does as a hand would: the pointer to where the thing is seen, and a press.
+    internal static void ClickOn(Game game, Entity thing)
     {
-        Entity keeper = game.Names.Find(id);
-        Vector3 place = game.Transforms.GetWorldPosition(keeper);
+        Vector3 place = game.Transforms.GetWorldPosition(thing) + new Vector3(0, ClickHeight, 0);
         Vector2 pixel;
         if (game.Input is null || !game.Input.Pointer.TryGetPixel(place, out pixel))
         {
@@ -418,7 +441,12 @@ public static class Program
         {
             DirectionStatistics directed = new DirectionStatistics();
             game.Direction.GetStatistics(ref directed);
-            float yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
+            float yaw = 0;
+            if (game.Direction.Booms.Has(game.Direction.Shown))
+            {
+                yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
+            }
+
             string turned = yaw.ToString("0.0", CultureInfo.InvariantCulture);
             Console.WriteLine("Direction: " + directed.Cameras + " cameras, " + directed.Booms + " booms, the shown one turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
         }

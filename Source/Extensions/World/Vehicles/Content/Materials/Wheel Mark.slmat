@@ -1,13 +1,10 @@
-// Rubber on the road: nothing but the painting, which fades in along its first half and out along its last.
+// Rubber on the road: a tint for what lies behind it, white where there is none, which fades in along its first half and out along its last.
 {
   "parent": "Engine/Rendering/Masters/Glass.slmaster",
   "parameters": {
-    "tint": [1, 1, 1],
+    "texture": "Extensions/Vehicles/Materials/Wheel Mark.png",
     "specular": 0,
     "glossiness": 0,
-    "bend": 0,
-    "paint": "Extensions/Vehicles/Materials/Wheel Mark.png",
-    "paintTint": [1, 1, 1],
-    "paintAmount": 1
+    "bend": 0
   }
 }

@@ -15,6 +15,7 @@ using Straylight.Kits.Abilities;
 using Straylight.Kits.Attributes;
 using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
+using Straylight.Kits.Driving;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
@@ -23,7 +24,7 @@ using Straylight.Kits.Story;
 
 namespace Straylight.Samples.Courtyard;
 
-/// <summary>The courtyard as a game: its extensions, the Interaction, Inventory, Attributes, Abilities, Map, Dialogue, Story and Interface kits and its own kit, its content folder and the keepers' bodies and looks made in memory.</summary>
+/// <summary>The courtyard as a game: its extensions, the Interaction, Driving, Inventory, Attributes, Abilities, Map, Dialogue, Story and Interface kits and its own kit, its content folder and the keepers' bodies and looks made in memory.</summary>
 public sealed class CourtyardSetup : GameSetup
 {
     /// <summary>Whether the debug page shows from the start.</summary>
@@ -40,7 +41,7 @@ public sealed class CourtyardSetup : GameSetup
         KeeperBody.Add(keeper, reach, made);
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new VehiclesExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
+        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new VehiclesExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new DrivingKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
         options.DataFolder = "Data";
         options.Seed = 1;
     }
