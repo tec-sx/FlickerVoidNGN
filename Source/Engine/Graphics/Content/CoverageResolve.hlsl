@@ -1,8 +1,9 @@
 // MSAA 4x for a picture lit once a pixel (CoveragePass.cs): the solid scene's depth was drawn once more at four samples a pixel,
 // and each pixel on an edge becomes the mean of four lit colours, a sample's the colour of the pixel, among its own and the eight
 // around, whose depth is the sample's. A pixel whose four samples lie on the plane through its own depth is inside a surface and
-// is copied, so paint is never filtered. A sample no neighbour is four times nearer to than the pixel itself keeps the pixel's
-// colour: a thing that covers no pixel centre nearby, or a hole a master cut that the coverage does not know. A thread a pixel.
+// is copied, so paint is never filtered, and so is one whose samples agree with each other and not with it. A sample no neighbour
+// is four times nearer to than the pixel itself keeps the pixel's colour: a thing that covers no pixel centre nearby, or a hole
+// a master cut that the coverage does not know. A thread a pixel.
 
 #include "Frame.hlsl"
 
@@ -43,22 +44,31 @@ void ResolveMain(uint3 id : SV_DispatchThreadID)
     float center = depths.Load(int3(pixel, 0)).r;
     float samples[4];
     float2 slope = 0;
+    float least = 1;
+    float most = 0;
+    float gap = 1;
     for (uint index = 0; index < 4; index++)
     {
         samples[index] = SampledTextures[Pass.Coverage].Load(pixel, index).r;
         slope += (samples[index] - center) * SampleOffsets[index];
+        least = min(least, samples[index]);
+        most = max(most, samples[index]);
+        gap = min(gap, abs(samples[index] - center));
     }
 
     // The least squares plane through the centre: the offsets' squares sum to 0.3125 on each axis, their products to nothing.
     slope /= 0.3125;
-    float bound = 0.05 * (abs(slope.x) + abs(slope.y)) + 1e-4 * center + 1e-6;
+    float fine = 1e-4 * center + 1e-6;
+    float bound = 0.05 * (abs(slope.x) + abs(slope.y)) + fine;
     float worst = 0;
     for (uint index = 0; index < 4; index++)
     {
         worst = max(worst, abs(samples[index] - center - dot(slope, SampleOffsets[index])));
     }
 
-    if (worst <= bound)
+    // Inside a surface; or the four samples agree with each other and not with the pixel, which then shows what the coverage
+    // does not know: water over its bed, a plant a master thinned pixel by pixel. Both keep the pixel as it was lit.
+    if (worst <= bound || gap > 2 * (most - least) + fine)
     {
         output[pixel] = own;
         return;
