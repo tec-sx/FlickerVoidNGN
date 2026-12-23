@@ -1,10 +1,14 @@
 using System;
+using Straylight.Extensions.Architect;
 using Straylight.Extensions.Camera;
 using Straylight.Framework;
 
 namespace Straylight.Samples.Showcase;
 
-/// <summary>The levels in their order, and, where the game reads input, the hand that goes from one to the next (<see cref="LevelSystem"/>).</summary>
+/// <summary>
+/// The levels in their order, the people who live in them, and, where the game reads input, the hand that goes from one level to the next
+/// (<see cref="LevelSystem"/>).
+/// </summary>
 public sealed class LevelsModule : GameModule
 {
     private static readonly string[] Names = new string[] { "Valley", "River", "Wood", "Meadow", "Lake", "Sea", "Canal", "Pool", "Street", "House" };
@@ -33,6 +37,11 @@ public sealed class LevelsModule : GameModule
     public override void Load(Game game)
     {
         CameraDirector? director = game.Modules.Get<CameraExtension>().Director;
+        ArchitectExtension architect = game.Modules.Get<ArchitectExtension>();
+        ResidentKind kind = new ResidentKind(game.Names);
+        game.Components.Register(kind);
+        ResidentSystem residents = new ResidentSystem(kind, game.Navigation.Movers, architect, director);
+        game.Frame.Add(FramePhaseType.Logic, residents);
         if (game.Input is not null && game.Direction is not null && director is not null)
         {
             LevelSystem system = new LevelSystem(game, game.Input, game.Direction.Cameras, director);

@@ -165,18 +165,18 @@ VertexOutput SilhouetteVertexMain(uint vertexId : SV_VertexID, uint instanceId :
     return output;
 }
 
-// Whether a point stands between the camera and the cutaway's box: outside it, with the box behind it along the view.
-bool IsCutAway(FrameData frame, float3 worldPosition)
+// Whether a point stands between the camera and the cutaway's room: outside it, with the room behind it along the view. The point
+// is told as the room's box is.
+bool IsBeforeRoom(FrameData frame, float3 position, float3 away)
 {
-    if (frame.Cut == 0 || IsInBox(worldPosition, frame.CutMin, frame.CutMax))
+    if (IsInBox(position, frame.CutMin, frame.CutMax))
     {
         return false;
     }
 
-    float3 away = -ToCamera(frame, worldPosition);
     away = select(abs(away) < 1e-6, 1e-6, away);
-    float3 toMin = (frame.CutMin - IndoorMargin - worldPosition) / away;
-    float3 toMax = (frame.CutMax + IndoorMargin - worldPosition) / away;
+    float3 toMin = (frame.CutMin - IndoorMargin - position) / away;
+    float3 toMax = (frame.CutMax + IndoorMargin - position) / away;
     float3 nearSides = min(toMin, toMax);
     float3 farSides = max(toMin, toMax);
     float enter = max(max(nearSides.x, nearSides.y), max(nearSides.z, 0));
@@ -304,8 +304,21 @@ Surface ReadSurface(VertexOutput input, Draw draw, Material material)
     return surface;
 }
 
-// Whether the cutaway cuts the draw away at a point: anything in front of its box but the meshes it keeps.
-bool IsCut(FrameData frame, Draw draw, float3 worldPosition)
+// Whether the cutaway cuts the draw away at a point: what is before its room and what is over its height in its house, but for the
+// meshes it keeps. The mirror in BuildingView.IsUnseen says the same for the pointer.
+bool IsCut(FrameData frame, Draw draw, float3 worldPosition, float2 pixel)
 {
-    return (draw.Flags & FlagUncut) == 0 && IsCutAway(frame, worldPosition);
+    if (frame.Cut == 0 || (draw.Flags & FlagUncut) != 0)
+    {
+        return false;
+    }
+
+    float3 position = ToBox(frame.CutTurn, worldPosition);
+    float over = position.y - frame.HouseTop;
+    if ((frame.Cut & CutHouse) != 0 && over > 0 && IsInBox(position, frame.HouseMin, frame.HouseMax) && over >= frame.HouseSoft * Dither(frame, pixel))
+    {
+        return true;
+    }
+
+    return (frame.Cut & CutRoom) != 0 && IsBeforeRoom(frame, position, ToBox(frame.CutTurn, -ToCamera(frame, worldPosition)));
 }

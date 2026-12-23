@@ -14,7 +14,8 @@ namespace Straylight.Framework.Navigation.Movers;
 /// been blocked is a row in a list until the update after. A mover keeps its own place and moves it a step along its path each
 /// update, through its kinematic body when it has one (so it pushes what it walks into and areas notice it), else by setting its
 /// transform; a place set from outside (a teleport, a load, a parent that moved) is followed. A path is found again when the ground
-/// under it is built again. Pattern: Data-oriented table.
+/// under it is built again. A path over a link is walked to the link's start; its owner moves the mover off the ground from there and
+/// puts it down where it walks on. Pattern: Data-oriented table.
 /// </summary>
 public sealed class MoverTable
 {
@@ -54,12 +55,18 @@ public sealed class MoverTable
     private float[] _liftsWanted = new float[64];
     private float[] _rootSteps = new float[64];
     private float[] _rootTurns = new float[64];
+    private int[] _crossings = new int[64];
+    private Vector3[] _offPoints = new Vector3[64];
+    private MoverStateType[] _orders = new MoverStateType[64];
+    private bool[] _reached = new bool[64];
     private MoverEvent[] _arrived = new MoverEvent[16];
     private int _arrivedCount;
     private MoverEvent[] _faced = new MoverEvent[16];
     private int _facedCount;
     private MoverEvent[] _blocked = new MoverEvent[16];
     private int _blockedCount;
+    private MoverEvent[] _linked = new MoverEvent[4];
+    private int _linkedCount;
     private MoverEvent[] _pendingBlocked = new MoverEvent[4];
     private int _pendingBlockedCount;
     private Entity[] _writeEntities = new Entity[64];
@@ -139,6 +146,15 @@ public sealed class MoverTable
         }
     }
 
+    /// <summary>The movers whose way came to a link's start in the last update, where they stand and wait.</summary>
+    public ReadOnlySpan<MoverEvent> Linked
+    {
+        get
+        {
+            return new ReadOnlySpan<MoverEvent>(_linked, 0, _linkedCount);
+        }
+    }
+
     /// <summary>A mover standing where its transform is, facing as it faces, its speeds more than 0. A body it has is kinematic.</summary>
     public void Add(Entity entity, in MoverDescription description)
     {
@@ -180,6 +196,7 @@ public sealed class MoverTable
         _speedScales[row] = 1;
         _rootSteps[row] = 0;
         _rootTurns[row] = 0;
+        _crossings[row] = PathFinder.None;
         TakePlace(row);
     }
 
@@ -284,7 +301,7 @@ public sealed class MoverTable
     {
         int row = RowOf(entity);
         Follow(row);
-        _states[row] = MoverStateType.Walking;
+        Order(row, MoverStateType.Walking);
         _destinations[row] = point;
         _nears[row] = MathF.Max(near, 0);
         _running[row] = run;
@@ -309,7 +326,7 @@ public sealed class MoverTable
         }
 
         Follow(row);
-        _states[row] = MoverStateType.Steered;
+        Order(row, MoverStateType.Steered);
         _steers[row] = direction;
         _running[row] = run;
         _pathCounts[row] = 0;
@@ -325,6 +342,11 @@ public sealed class MoverTable
             return;
         }
 
+        if (_states[row] == MoverStateType.Off)
+        {
+            return;
+        }
+
         Follow(row);
         _states[row] = MoverStateType.Turning;
         _facePoints[row] = point;
@@ -334,8 +356,106 @@ public sealed class MoverTable
     public void Stop(Entity entity)
     {
         int row = RowOf(entity);
-        _states[row] = MoverStateType.Idle;
+        Order(row, MoverStateType.Idle);
         _pathCounts[row] = 0;
+        _velocities[row] = Vector3.Zero;
+    }
+
+    /// <summary>Whether it is on its way somewhere: walking, waiting at a link or carried over one.</summary>
+    public bool IsUnderway(Entity entity)
+    {
+        MoverStateType state = _states[RowOf(entity)];
+        return state == MoverStateType.Walking || state == MoverStateType.AtLink || state == MoverStateType.Off;
+    }
+
+    /// <summary>
+    /// The number of the link it waits at (<see cref="NavigationLinks"/>), and whether it comes from the link's far end; false when it
+    /// waits at none, as once it was told something else.
+    /// </summary>
+    public bool TryGetLink(Entity entity, out int link, out bool back)
+    {
+        int row = RowOf(entity);
+        link = NavigationLinks.LinkOf(_crossings[row]);
+        back = NavigationLinks.IsBack(_crossings[row]);
+        return _states[row] == MoverStateType.AtLink;
+    }
+
+    /// <summary>
+    /// Takes the mover off the ground: it walks straight to the point, whatever is there, and then turns to the one it faces. What it
+    /// was told before, or is told meanwhile, waits until <see cref="PutDown"/>.
+    /// </summary>
+    public void MoveOff(Entity entity, Vector3 point, Vector3 facing)
+    {
+        int row = RowOf(entity);
+        Follow(row);
+        MoverStateType state = _states[row];
+        if (state == MoverStateType.AtLink)
+        {
+            state = MoverStateType.Walking;
+        }
+
+        if (state == MoverStateType.Walking || state == MoverStateType.Steered)
+        {
+            _orders[row] = state;
+        }
+        else if (state != MoverStateType.Off)
+        {
+            _orders[row] = MoverStateType.Idle;
+        }
+
+        _states[row] = MoverStateType.Off;
+        _facePoints[row] = facing;
+        _offPoints[row] = point;
+        _reached[row] = false;
+        _pathCounts[row] = 0;
+    }
+
+    /// <summary>Whether a mover off the ground stands where it was sent.</summary>
+    public bool HasReached(Entity entity)
+    {
+        int row = RowOf(entity);
+        return _states[row] == MoverStateType.Off && _reached[row];
+    }
+
+    /// <summary>Whether it was told where to go, for a mover off the ground: what it does once it is put down.</summary>
+    public bool IsBound(Entity entity)
+    {
+        return _orders[RowOf(entity)] == MoverStateType.Walking;
+    }
+
+    /// <summary>The feet of a mover off the ground are at the height from now on, with the next step of its body, as on a floor that rises under it.</summary>
+    public void Carry(Entity entity, float height)
+    {
+        int row = RowOf(entity);
+        if (_states[row] != MoverStateType.Off)
+        {
+            return;
+        }
+
+        Follow(row);
+        _positions[row].Y = height;
+        _offPoints[row].Y = height;
+        Vector3 place = _positions[row];
+        place.Y += _descriptions[row].GroundOffset + _lifts[row];
+        Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaws[row]);
+        if (!WriteBody(row, entity, place, rotation))
+        {
+            _transforms.SetWorld(entity, place, rotation);
+        }
+    }
+
+    /// <summary>The mover stands on the ground again where it is, and does what it was told last: a way to somewhere is found from here.</summary>
+    public void PutDown(Entity entity)
+    {
+        int row = RowOf(entity);
+        if (_states[row] != MoverStateType.Off)
+        {
+            return;
+        }
+
+        _states[row] = _orders[row];
+        _planned[row] = _states[row] == MoverStateType.Walking;
+        _polygons[row] = PathFinder.None;
         _velocities[row] = Vector3.Zero;
     }
 
@@ -343,7 +463,7 @@ public sealed class MoverTable
     internal void Block(Entity entity, Vector3 point)
     {
         int row = RowOf(entity);
-        _states[row] = MoverStateType.Blocked;
+        Order(row, MoverStateType.Blocked);
         _pathCounts[row] = 0;
         _velocities[row] = Vector3.Zero;
         Append(ref _pendingBlocked, ref _pendingBlockedCount, new MoverEvent(entity, point));
@@ -405,6 +525,7 @@ public sealed class MoverTable
     internal void Update(float seconds)
     {
         _arrivedCount = 0;
+        _linkedCount = 0;
         _facedCount = 0;
         _blockedCount = 0;
         _moving = 0;
@@ -442,10 +563,12 @@ public sealed class MoverTable
                 continue;
             }
 
-            if (state == MoverStateType.Blocked && rests)
+            if ((state == MoverStateType.Blocked || (state == MoverStateType.AtLink && Waits(row))) && rests)
             {
                 continue;
             }
+
+            state = _states[row];
 
             Follow(row);
             Vector3 start = _positions[row];
@@ -456,6 +579,10 @@ public sealed class MoverTable
             if (state == MoverStateType.Walking)
             {
                 Walk(row, entities[row], seconds, changed);
+            }
+            else if (state == MoverStateType.Off)
+            {
+                WalkOff(row, seconds);
             }
             else if (state == MoverStateType.Steered)
             {
@@ -493,21 +620,11 @@ public sealed class MoverTable
             Vector3 place = end;
             place.Y += _descriptions[row].GroundOffset + _lifts[row];
             Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaws[row]);
-            if (_physics.HasBody(entity))
+            if (WriteBody(row, entity, place, rotation))
             {
-                int step = _physics.StepCount;
-                if (_writeSteps[row] != step)
-                {
-                    _before[row] = _written[row];
-                    _writeSteps[row] = step;
-                }
-
-                _written[row] = place;
-                _physics.MoveKinematic(entity, place, rotation);
                 continue;
             }
 
-            _written[row] = place;
             if (writes == _writeEntities.Length)
             {
                 GrowWrites();
@@ -528,11 +645,86 @@ public sealed class MoverTable
         }
     }
 
+    // Sends the mover's body to the place, there after the next step; false for one without a body, whose transform is written.
+    private bool WriteBody(int row, Entity entity, Vector3 place, Quaternion rotation)
+    {
+        if (!_physics.HasBody(entity))
+        {
+            _written[row] = place;
+            return false;
+        }
+
+        int step = _physics.StepCount;
+        if (_writeSteps[row] != step)
+        {
+            _before[row] = _written[row];
+            _writeSteps[row] = step;
+        }
+
+        _written[row] = place;
+        _physics.MoveKinematic(entity, place, rotation);
+        return true;
+    }
+
+    // What the mover is told: done at once, or once it is put down when it is off the ground.
+    private void Order(int row, MoverStateType state)
+    {
+        if (_states[row] == MoverStateType.Off)
+        {
+            _orders[row] = state;
+            return;
+        }
+
+        _states[row] = state;
+    }
+
+    // One waiting at a link goes on waiting while its owner may still come; else it looks for another way.
+    private bool Waits(int row)
+    {
+        Follow(row);
+        int link = NavigationLinks.LinkOf(_crossings[row]);
+        if (_states[row] == MoverStateType.AtLink && _paths.Links.IsOpen(link))
+        {
+            return true;
+        }
+
+        _states[row] = MoverStateType.Walking;
+        _planned[row] = true;
+        return false;
+    }
+
+    private void WalkOff(int row, float seconds)
+    {
+        Vector3 position = _positions[row];
+        Vector3 target = _offPoints[row];
+        float distance = DistanceAcross(position, target);
+        float step = GetStep(row, seconds);
+        if (distance > step)
+        {
+            _positions[row] = Vector3.Lerp(position, target, step / distance);
+            TurnToward(row, target - position, seconds);
+            return;
+        }
+
+        _positions[row] = target;
+        Vector3 facing = _facePoints[row] - target;
+        _reached[row] = TurnToward(row, facing, seconds);
+    }
+
     // The saved state of a mover: what it was doing and where to, laid back by Load.
     internal void Save(Entity entity, out MoverStateType state, out bool running, out Vector3 destination, out float near, out Vector3 facePoint, out Vector2 steer)
     {
         int row = RowOf(entity);
         state = _states[row];
+        if (state == MoverStateType.AtLink)
+        {
+            state = MoverStateType.Walking;
+        }
+        else if (state == MoverStateType.Off)
+        {
+            state = _orders[row];
+        }
+
         running = _running[row];
         destination = _destinations[row];
         near = _nears[row];
@@ -630,6 +822,18 @@ public sealed class MoverTable
         _pathNext[row] = next;
         _remaining[row] -= moved;
         TurnToward(row, heading, seconds);
+        if (_crossings[row] != PathFinder.None)
+        {
+            if (next >= count)
+            {
+                _states[row] = MoverStateType.AtLink;
+                _pathCounts[row] = 0;
+                Append(ref _linked, ref _linkedCount, new MoverEvent(entity, position));
+            }
+
+            return;
+        }
+
         if (next >= count || _remaining[row] <= _nears[row] + Arrival)
         {
             _states[row] = MoverStateType.Idle;
@@ -647,6 +851,19 @@ public sealed class MoverTable
             return false;
         }
 
+        // The way to the first link is walked; where its owner puts the mover down, a way is found from there.
+        ReadOnlySpan<int> crossings = _paths.WayCrossings;
+        _crossings[row] = PathFinder.None;
+        for (int i = 0; i < count; i++)
+        {
+            if (crossings[i] != PathFinder.None)
+            {
+                _crossings[row] = crossings[i];
+                count = i + 1;
+            }
+        }
+
+        way = way.Slice(0, count);
         Vector3[] points = _pathPoints[row];
         if (points.Length < count)
         {
@@ -809,8 +1026,19 @@ public sealed class MoverTable
         _writeSteps[row] = 0;
         _yaws[row] = YawOf(_transforms.GetWorldRotation(entity));
         _polygons[row] = PathFinder.None;
-        if (far && _states[row] == MoverStateType.Walking)
+        if (!far)
         {
+            return;
+        }
+
+        if (_states[row] == MoverStateType.Off)
+        {
+            _states[row] = _orders[row];
+        }
+
+        if (_states[row] == MoverStateType.Walking || _states[row] == MoverStateType.AtLink)
+        {
+            _states[row] = MoverStateType.Walking;
             _planned[row] = true;
             _pathCounts[row] = 0;
         }
@@ -895,6 +1123,10 @@ public sealed class MoverTable
         _liftsWanted[to] = _liftsWanted[from];
         _rootSteps[to] = _rootSteps[from];
         _rootTurns[to] = _rootTurns[from];
+        _crossings[to] = _crossings[from];
+        _offPoints[to] = _offPoints[from];
+        _orders[to] = _orders[from];
+        _reached[to] = _reached[from];
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -927,6 +1159,10 @@ public sealed class MoverTable
         Array.Resize(ref _liftsWanted, size);
         Array.Resize(ref _rootSteps, size);
         Array.Resize(ref _rootTurns, size);
+        Array.Resize(ref _crossings, size);
+        Array.Resize(ref _offPoints, size);
+        Array.Resize(ref _orders, size);
+        Array.Resize(ref _reached, size);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

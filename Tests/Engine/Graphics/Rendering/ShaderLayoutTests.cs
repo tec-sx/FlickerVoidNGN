@@ -21,7 +21,7 @@ public sealed class ShaderLayoutTests
     [Fact]
     public void FrameDataIsTheSizeFrameHlslReads()
     {
-        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(752);
+        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(800);
         Marshal.OffsetOf<FrameData>("AccelerationStructure").ToInt32().Should().Be(508);
         Marshal.OffsetOf<FrameData>("Behind").ToInt32().Should().Be(592);
         Marshal.OffsetOf<FrameData>("SunShadow").ToInt32().Should().Be(132);

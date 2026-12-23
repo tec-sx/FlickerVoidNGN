@@ -30,6 +30,10 @@ internal sealed class FrameDataWriter : IDisposable
     // Draw records start on a 16-byte boundary, as their matrices and vectors are read in fours.
     private const int DrawAlignment = 16;
 
+    // The bits of FrameData.Cut.
+    private const uint CutRoom = 1;
+    private const uint CutHouse = 2;
+
     private readonly LightClusters _clusters = new LightClusters();
     private readonly FrameBufferRing _frames;
     private GpuDraw[] _draws = new GpuDraw[256];
@@ -164,7 +168,7 @@ internal sealed class FrameDataWriter : IDisposable
             _indoors[whole].Min = table.Min[row];
             _indoors[whole].Ambient = table.Ambient[row];
             _indoors[whole].Max = table.Max[row];
-            _indoors[whole].Padding = 0;
+            _indoors[whole].Turn = table.Turn[row];
             whole++;
         }
 
@@ -173,18 +177,30 @@ internal sealed class FrameDataWriter : IDisposable
 
     private static void WriteCutaway(ref FrameData data, RenderScene scene)
     {
-        int row = scene.Cutaway;
-        IndoorVolumes indoors = scene.Indoors;
-        if (row < 0 || row >= indoors.Count || !indoors.IsWhole(row))
+        Cutaway cut = scene.Cutaway;
+        data.Cut = 0;
+        if (!Finite.Is(cut.Turn))
         {
-            data.Cut = 0;
             return;
         }
 
-        data.Cut = 1;
-        data.CutMin = indoors.Min[row];
-        data.CutMax = indoors.Max[row];
-        data.CutMuted = indoors.OutsideMuted[row];
+        data.CutTurn = new Vector2(cut.Turn, MathF.Sqrt(MathF.Max(0, 1 - (cut.Turn * cut.Turn))));
+        if (cut.OpensRoom && Finite.Is(cut.RoomMin) && Finite.Is(cut.RoomMax) && Finite.Is(cut.OutsideMuted))
+        {
+            data.Cut = CutRoom;
+            data.CutMin = cut.RoomMin;
+            data.CutMax = cut.RoomMax;
+            data.CutMuted = cut.OutsideMuted;
+        }
+
+        if (cut.OpensHouse && Finite.Is(cut.HouseMin) && Finite.Is(cut.HouseMax) && Finite.Is(cut.Top) && Finite.Is(cut.Soft))
+        {
+            data.Cut |= CutHouse;
+            data.HouseMin = cut.HouseMin;
+            data.HouseMax = cut.HouseMax;
+            data.HouseTop = cut.Top;
+            data.HouseSoft = cut.Soft;
+        }
     }
 
     private void WriteView(ref FrameData data, RenderContext context, Vector4 depthAxis, ClusterSlicing slicing)

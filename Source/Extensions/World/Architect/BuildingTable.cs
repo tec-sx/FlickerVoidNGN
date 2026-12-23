@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
+using Straylight.Extensions.Architect.Elevators;
 using Straylight.Extensions.Architect.Making;
 using Straylight.Extensions.Architect.Plans;
+using Straylight.Extensions.Architect.Seeing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
@@ -32,6 +34,8 @@ public sealed partial class BuildingTable
     private const ulong PanePart = 8;
     private const ulong PillarPart = 9;
     private const ulong CornerPillarPart = 10;
+    private const ulong LiningPart = 18;
+    private const ulong EdgePart = 19;
 
     /// <summary>The glass a window's pane and a leaf's window are drawn with.</summary>
     public const string GlassMaterial = "Engine/Rendering/Materials/Window.slmat";
@@ -46,6 +50,7 @@ public sealed partial class BuildingTable
     private readonly Dictionary<Entity, Entity> _owners = new Dictionary<Entity, Entity>();
     private readonly List<Building> _released = new List<Building>();
     private readonly WallMaker _walls = new WallMaker();
+    private readonly LiningMaker _linings = new LiningMaker();
     private readonly SlabMaker _slabMaker = new SlabMaker();
     private readonly List<Solid?> _slabs = new List<Solid?>();
     private readonly List<StoreyWork> _work = new List<StoreyWork>();
@@ -62,6 +67,7 @@ public sealed partial class BuildingTable
     {
         _game = game;
         _fittings = fittings;
+        Elevators = new ElevatorTable(game);
     }
 
     public int Count
@@ -99,6 +105,49 @@ public sealed partial class BuildingTable
         }
 
         return Entity.None;
+    }
+
+    /// <summary>
+    /// The building a place is in and the number of the storey, or <see cref="Entity.None"/> and -1 out of doors. Who was in one is in it
+    /// still while he may be, on <paramref name="lastStorey"/> a little below its floor too.
+    /// </summary>
+    public Entity FindInside(Vector3 place, Entity last, int lastStorey, out int storey)
+    {
+        Building? record;
+        if (_buildings.TryGetValue(last, out record))
+        {
+            storey = FindStorey(record, place, lastStorey);
+            if (storey >= 0)
+            {
+                return last;
+            }
+        }
+
+        foreach (Building other in _buildings.Values)
+        {
+            storey = FindStorey(other, place, -1);
+            if (storey >= 0)
+            {
+                return other.Entity;
+            }
+        }
+
+        storey = -1;
+        return Entity.None;
+    }
+
+    private int FindStorey(Building record, Vector3 place, int last)
+    {
+        Vector3 position = _game.Transforms.GetWorldPosition(record.Entity);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(record.Entity);
+        Quaternion back = Quaternion.Conjugate(rotation);
+        Vector3 local = Vector3.Transform(place - position, back);
+        return record.Space.FindStorey(local, last);
+    }
+
+    internal BuildingSpace GetSpace(Entity building)
+    {
+        return _buildings[building].Space;
     }
 
     /// <summary>The entity of a fitting an opening of the building owns, or <see cref="Entity.None"/>.</summary>
@@ -233,6 +282,7 @@ public sealed partial class BuildingTable
         }
 
         _buildings.Remove(building);
+        Elevators.RemoveAll(building);
         _released.Add(record);
     }
 
@@ -345,6 +395,7 @@ public sealed partial class BuildingTable
 
     private void DestroyParts(Building record)
     {
+        Elevators.RemoveAll(record.Entity);
         for (int i = 0; i < record.Parts.Count; i++)
         {
             Entity part = record.Parts[i];
@@ -370,6 +421,7 @@ public sealed partial class BuildingTable
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
         Prepare(building, plan, problems);
+        record.Space.Begin();
         int fitting = 0;
         for (int s = 0; s < plan.Storeys.Count; s++)
         {
@@ -381,10 +433,11 @@ public sealed partial class BuildingTable
                 problems.Add("its walls close no area, so " + plan.GetName(s) + " has no floor.");
             }
 
-            PlaceSlabs(building, record, work.Outlines, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
+            record.Space.AddStorey(storey, work.Outlines);
+            PlaceSlabs(building, record, work, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
             if (storey.Ceiling)
             {
-                PlaceSlabs(building, record, work.Outlines, work.CeilingCuts, CeilingPart, "ceiling", number, storey.Level + storey.Height);
+                PlaceSlabs(building, record, work, work.CeilingCuts, CeilingPart, "ceiling", number, storey.Level + storey.Height);
             }
 
             int first = fitting;
@@ -402,7 +455,17 @@ public sealed partial class BuildingTable
                 {
                     string what = wall.Id.ToString(CultureInfo.InvariantCulture);
                     EntityId id = PartId(WallPart, (ulong)number, (ulong)wall.Id);
-                    PlaceSolid(building, record, id, "wall", number, what, made);
+                    string material = plan.Material;
+                    if (!wall.Outside)
+                    {
+                        material = plan.GetMaterial(plan.InsideMaterial);
+                    }
+
+                    PlaceSolid(building, record, id, "wall", number, what, made, material);
+                    if (wall.Outside && plan.InsideMaterial.Length > 0)
+                    {
+                        PlaceLining(building, record, storey, wall, made, work);
+                    }
                 }
             }
 
@@ -410,12 +473,13 @@ public sealed partial class BuildingTable
             PlacePillars(building, record, storey, number);
             for (int r = 0; r < storey.Rooms.Count; r++)
             {
-                PlaceRoom(building, record, storey, storey.Rooms[r], number, r, work.Areas, problems);
+                PlaceRoom(building, record, s, storey.Rooms[r], r, work.Areas, problems);
             }
 
             PlaceStairs(building, record, s);
         }
 
+        PlaceElevators(building, record);
         PlaceRoofs(building, record, problems);
 
         // Parts the plan no longer makes go.
@@ -534,7 +598,7 @@ public sealed partial class BuildingTable
         ulong storey = (ulong)storeyId;
         ulong number = (ulong)openingId;
         string what = openingId.ToString(CultureInfo.InvariantCulture);
-        string material = record.Plan.Material;
+        string material = record.Plan.GetMaterial(record.Plan.TrimMaterial);
         Entity parent = building;
         Transform framePlace = place;
         if (!fitting.IsNone)
@@ -728,11 +792,25 @@ public sealed partial class BuildingTable
         return part;
     }
 
-    private void PlaceSolid(Entity building, Building record, EntityId id, string kind, int storey, string what, Solid solid)
+    private void PlaceSolid(Entity building, Building record, EntityId id, string kind, int storey, string what, Solid solid, string material)
     {
         SolidDescription description = SolidDescription.Of(solid);
-        description.Material = record.Plan.Material;
+        description.Material = material;
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
+    }
+
+    private void PlaceLining(Entity building, Building record, PlanStorey storey, PlanWall wall, Solid made, StoreyWork work)
+    {
+        Solid? lining = _linings.MakePaper(storey, wall, made, work);
+        if (lining is null)
+        {
+            return;
+        }
+
+        string what = wall.Id.ToString(CultureInfo.InvariantCulture);
+        EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
+        SolidDescription description = LookOf(lining, record.Plan.InsideMaterial);
+        PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
     }
 
     private static bool IsSame(Solid? shape, Solid? other)
@@ -772,7 +850,7 @@ public sealed partial class BuildingTable
             if (made is not null)
             {
                 string number = pillar.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), "pillar", storeyId, number, made);
+                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), "pillar", storeyId, number, made, record.Plan.GetMaterial(record.Plan.InsideMaterial));
             }
         }
 
@@ -794,14 +872,16 @@ public sealed partial class BuildingTable
             if (made is not null)
             {
                 string number = corner.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), "corner", storeyId, number, made);
+                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), "corner", storeyId, number, made, record.Plan.Material);
             }
         }
     }
 
     // A room is an indoor volume over the smallest loop of walls around its point, as high as the storey.
-    private void PlaceRoom(Entity building, Building record, PlanStorey storey, PlanRoom room, int storeyId, int index, List<RoomArea> areas, List<string> problems)
+    private void PlaceRoom(Entity building, Building record, int storeyIndex, PlanRoom room, int index, List<RoomArea> areas, List<string> problems)
     {
+        PlanStorey storey = record.Plan.Storeys[storeyIndex];
+        int storeyId = storey.Id;
         Vector2 min;
         Vector2 max;
         if (!RoomFinder.TryFind(areas, room, out min, out max))
@@ -830,6 +910,12 @@ public sealed partial class BuildingTable
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
         _game.Lighting.Indoors.Add(part.Entity, in indoor);
+        RoomPlace space = new RoomPlace();
+        space.Storey = storeyIndex;
+        space.Min = place.Position - (size / 2);
+        space.Max = place.Position + (size / 2);
+        space.OutsideMuted = room.OutsideMuted;
+        record.Space.AddRoom(in space);
     }
 
     private MadePart MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)
@@ -910,6 +996,7 @@ public sealed partial class BuildingTable
         public readonly List<Entity> Fittings = new List<Entity>();
         public readonly List<int> OpeningIds = new List<int>();
         public readonly List<DoorPart> Doors = new List<DoorPart>();
+        public readonly BuildingSpace Space = new BuildingSpace();
 
         /// <summary>The number among the parts the next is looked for at first.</summary>
         public int Next;

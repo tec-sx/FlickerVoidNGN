@@ -17,6 +17,9 @@ public sealed class NavigationAreas
     /// <summary>A cover's height where it covers nothing.</summary>
     public const float NoCover = float.NegativeInfinity;
 
+    /// <summary>The kind a cover gives ground that nobody walks on, as the bottom of a lift's shaft.</summary>
+    public const byte NoGround = 255;
+
     private const float MostCost = 100;
 
     private readonly Tag[] _names = new Tag[MaxKinds];

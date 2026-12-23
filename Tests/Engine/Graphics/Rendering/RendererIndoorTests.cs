@@ -68,7 +68,7 @@ public sealed class RendererIndoorTests : IDisposable
         uint[] covered = _builder.Render();
 
         int room = _builder.Scene.Indoors.Add(new Vector3(-1.5f, -0.5f, -1.5f), new Vector3(1.5f, 0.5f, 1.5f), 1, 0);
-        _builder.Scene.Cutaway = room;
+        OpenRoom(room);
         uint[] cut = _builder.Render();
 
         uint before = MiddleOf(covered);
@@ -85,7 +85,7 @@ public sealed class RendererIndoorTests : IDisposable
         int row = _builder.Place(door, 2, new Vector3(0, 1, 0));
         _builder.Scene.Meshes.Flags[row] |= MeshFlags.Uncut;
         int room = _builder.Scene.Indoors.Add(new Vector3(-1.5f, -0.5f, -1.5f), new Vector3(1.5f, 0.5f, 1.5f), 1, 0);
-        _builder.Scene.Cutaway = room;
+        OpenRoom(room);
 
         uint pixel = MiddleOf(_builder.Render());
 
@@ -97,7 +97,7 @@ public sealed class RendererIndoorTests : IDisposable
     {
         BuildRedFloor();
         int room = _builder.Scene.Indoors.Add(new Vector3(4, -1, -1), new Vector3(6, 2, 1), 1, 1);
-        _builder.Scene.Cutaway = room;
+        OpenRoom(room);
 
         uint pixel = MiddleOf(_builder.Render());
 
@@ -125,12 +125,107 @@ public sealed class RendererIndoorTests : IDisposable
         BuildRedFloor();
         _builder.Scene.Indoors.Add(new Vector3(-2, -1, -2), new Vector3(2, 2, 2), 0.5f, 0);
         int room = _builder.Scene.Indoors.Add(new Vector3(-1.5f, -0.5f, -1.5f), new Vector3(1.5f, 0.5f, 1.5f), 1, 0.5f);
-        _builder.Scene.Cutaway = room;
+        OpenRoom(room);
         _builder.RenderFrames(3);
 
         long allocated = _builder.MeasureRender();
 
         allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void ATurnedIndoorVolumeKeepsToItsTurnedBox()
+    {
+        Renderer renderer = BuildRedFloor();
+        renderer.Mood.Ambient = 0.25f;
+        int outside = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+        float turn = MathF.Sin(MathF.PI / 4);
+
+        // A long thin box whose end lies on the middle only when it is turned.
+        Vector3 middle = new Vector3(2, 0, 2);
+        Vector3 half = new Vector3(0.5f, 1, 4);
+        int row = _builder.Scene.Indoors.Add(middle - half, middle + half, 0.25f, 0);
+        int unturned = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+        Vector3 within = IndoorVolumes.ToBox(turn, middle);
+        _builder.Scene.Indoors.Min[row] = within - half;
+        _builder.Scene.Indoors.Max[row] = within + half;
+        _builder.Scene.Indoors.Turn[row] = turn;
+        int turned = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+
+        unturned.Should().BeCloseTo(outside, 2);
+        turned.Should().BeLessThan(outside * 3 / 4);
+    }
+
+    [Fact]
+    public void AnOpenHouseLosesWhatStandsOverItsTop()
+    {
+        BuildRedFloor();
+        MeshHandle roof = _builder.AddFloorMesh("Roof", Blue);
+        _builder.Place(roof, 2, new Vector3(0, 1, 0));
+        Cutaway house = new Cutaway();
+        house.OpensHouse = true;
+        house.HouseMin = new Vector3(-2, -1, -2);
+        house.HouseMax = new Vector3(2, 3, 2);
+
+        house.Top = 1.5f;
+        _builder.Scene.Cutaway = house;
+        uint closed = MiddleOf(_builder.Render());
+        house.Top = 0.5f;
+        _builder.Scene.Cutaway = house;
+        uint open = MiddleOf(_builder.Render());
+        house.HouseMin.X = 1;
+        _builder.Scene.Cutaway = house;
+        uint beside = MiddleOf(_builder.Render());
+
+        RendererTestsBuilder.Blue(closed).Should().BeGreaterThan(RendererTestsBuilder.Red(closed), "the roof is below the top");
+        RendererTestsBuilder.Red(open).Should().BeGreaterThan(RendererTestsBuilder.Blue(open), "the roof is over it");
+        RendererTestsBuilder.Blue(beside).Should().BeGreaterThan(RendererTestsBuilder.Red(beside), "it is another house's");
+    }
+
+    [Fact]
+    public void AMovingTopCutsInGrainsAndAStillOneSharply()
+    {
+        BuildRedFloor();
+        MeshHandle roof = _builder.AddFloorMesh("Roof", Blue);
+        _builder.Place(roof, 2, new Vector3(0, 1, 0));
+        Cutaway house = new Cutaway();
+        house.OpensHouse = true;
+        house.HouseMin = new Vector3(-2, -1, -2);
+        house.HouseMax = new Vector3(2, 3, 2);
+        house.Top = 0.7f;
+        house.Soft = 0.6f;
+        _builder.Scene.Cutaway = house;
+
+        uint[] pixels = _builder.Render();
+
+        int cut = 0;
+        int kept = 0;
+        foreach (uint pixel in pixels)
+        {
+            if (RendererTestsBuilder.Red(pixel) > RendererTestsBuilder.Blue(pixel))
+            {
+                cut++;
+            }
+
+            if (RendererTestsBuilder.Blue(pixel) > RendererTestsBuilder.Red(pixel))
+            {
+                kept++;
+            }
+        }
+
+        cut.Should().BeGreaterThan(20);
+        kept.Should().BeGreaterThan(20);
+    }
+
+    private void OpenRoom(int room)
+    {
+        IndoorVolumes indoors = _builder.Scene.Indoors;
+        Cutaway cutaway = new Cutaway();
+        cutaway.OpensRoom = true;
+        cutaway.RoomMin = indoors.Min[room];
+        cutaway.RoomMax = indoors.Max[room];
+        cutaway.OutsideMuted = indoors.OutsideMuted[room];
+        _builder.Scene.Cutaway = cutaway;
     }
 
     /// <summary>The red floor under the camera, lit by the ambient light alone.</summary>

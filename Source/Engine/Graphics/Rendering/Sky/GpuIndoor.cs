@@ -12,5 +12,5 @@ internal struct GpuIndoor
     public Vector3 Min;
     public float Ambient;
     public Vector3 Max;
-    public float Padding;
+    public float Turn;
 }

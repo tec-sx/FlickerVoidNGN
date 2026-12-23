@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Architect.Making;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework.Entities;
@@ -69,12 +70,6 @@ public sealed partial class BuildingTable
     private void PlaceRoofs(Entity building, Building record, List<string> problems)
     {
         BuildingPlan plan = record.Plan;
-        for (int i = 0; i < plan.Elevators.Count; i++)
-        {
-            string elevator = plan.Elevators[i].Id.ToString(CultureInfo.InvariantCulture);
-            problems.Add("its elevator " + elevator + " is kept in the plan, but elevators are not made yet.");
-        }
-
         for (int i = 0; i < plan.Roofs.Count; i++)
         {
             PlanRoof roof = plan.Roofs[i];
@@ -102,6 +97,8 @@ public sealed partial class BuildingTable
             _roofs.Make(plan, plan.Storeys[s], roof, _covered, above, what, problems);
             if (_roofs.Roof is not null)
             {
+                Bounds bounds = _roofs.Roof.GetBounds();
+                record.Space.AddRoof(bounds.Max.Y);
                 SolidDescription description = SolidDescription.Of(_roofs.Roof);
                 description.Material = roof.Material;
                 if (roof.Material.Length == 0)

@@ -7,12 +7,12 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
-/// The indoor volumes, unturned boxes around their entities. One at a time is the cutaway, the storey opened to the camera.
+/// The indoor volumes, boxes around their entities that turn with them about the world's up axis, and what is cut away of the world
+/// so that one sees into a building.
 /// </summary>
 public sealed class IndoorTable : VolumeTable
 {
     private IndoorDescription[] _indoor;
-    private Entity _cutaway;
 
     internal IndoorTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
         : base(transforms, entities, scenes)
@@ -20,14 +20,8 @@ public sealed class IndoorTable : VolumeTable
         _indoor = new IndoorDescription[Capacity];
     }
 
-    /// <summary>The indoor volume opened to the camera, or none.</summary>
-    public Entity Cutaway
-    {
-        get
-        {
-            return _cutaway;
-        }
-    }
+    /// <summary>What is cut away from the view of the world's layer, from the next frame drawn.</summary>
+    public Cutaway Cutaway { get; set; }
 
     public void Add(Entity entity, in IndoorDescription indoor)
     {
@@ -41,36 +35,42 @@ public sealed class IndoorTable : VolumeTable
         return _indoor[RowOf(entity)];
     }
 
-    public override bool Remove(Entity entity)
+    /// <summary>The room's box as <see cref="Cutaway"/> takes it, and the sine of its turn.</summary>
+    public void GetBox(Entity entity, out Vector3 min, out Vector3 max, out float turn)
     {
-        if (entity == _cutaway)
-        {
-            _cutaway = Entity.None;
-        }
-
-        return base.Remove(entity);
+        Vector3 position = Transforms.GetWorldPosition(entity);
+        Quaternion rotation = Transforms.GetWorldRotation(entity);
+        FindBox(position, rotation, _indoor[RowOf(entity)].Size / 2, out min, out max, out turn);
     }
 
-    /// <summary>The storey opened to the camera, an entity with an indoor volume; <see cref="Entity.None"/> closes it.</summary>
-    public void SetCutaway(Entity indoor)
+    /// <summary>
+    /// A box about a place, turned about the world's up axis as the rotation is: its corners with the world turned back, and the sine of
+    /// that turn. One turned further than an eighth is told as the same box with its sides exchanged.
+    /// </summary>
+    public static void FindBox(Vector3 middle, Quaternion rotation, Vector3 half, out Vector3 min, out Vector3 max, out float turn)
     {
-        if (!indoor.IsNone && !Has(indoor))
+        Vector3 way = Vector3.Transform(Vector3.UnitZ, rotation);
+        float angle = MathF.Atan2(way.X, way.Z);
+        float quarters = MathF.Round(angle / (MathF.PI / 2));
+        turn = MathF.Sin(angle - (quarters * MathF.PI / 2));
+        if (MathF.Abs(turn) < 1e-5f)
         {
-            throw new ArgumentException("The cutaway is an indoor volume.", nameof(indoor));
+            turn = 0;
         }
 
-        _cutaway = indoor;
+        if (((int)quarters & 1) != 0)
+        {
+            half = new Vector3(half.Z, half.Y, half.X);
+        }
+
+        Vector3 within = IndoorVolumes.ToBox(turn, middle);
+        min = within - half;
+        max = within + half;
     }
 
-    /// <summary>Every layer's cutaway: the row of the volume opened to the camera in its layer's scene, -1 in the others.</summary>
+    /// <summary>Hands the cutaway to the world's scene, and none to the others.</summary>
     internal void WriteCutaway()
     {
-        int cutawayLayer = -1;
-        if (!_cutaway.IsNone)
-        {
-            cutawayLayer = GetLayer(_cutaway);
-        }
-
         for (int layer = 0; layer < RenderLayers.Count; layer++)
         {
             RenderScene? scene = Scenes.Find(layer);
@@ -79,10 +79,10 @@ public sealed class IndoorTable : VolumeTable
                 continue;
             }
 
-            scene.Cutaway = -1;
-            if (layer == cutawayLayer)
+            scene.Cutaway = new Cutaway();
+            if (layer == RenderLayers.World)
             {
-                scene.Cutaway = GetRow(_cutaway);
+                scene.Cutaway = Cutaway;
             }
         }
     }
@@ -95,10 +95,8 @@ public sealed class IndoorTable : VolumeTable
 
     private protected override void Write(int row, Entity entity, RenderScene scene, int sceneRow)
     {
-        Vector3 position = Transforms.GetWorldPosition(entity);
-        Vector3 half = _indoor[row].Size / 2;
-        scene.Indoors.Min[sceneRow] = position - half;
-        scene.Indoors.Max[sceneRow] = position + half;
+        IndoorVolumes indoors = scene.Indoors;
+        GetBox(entity, out indoors.Min[sceneRow], out indoors.Max[sceneRow], out indoors.Turn[sceneRow]);
     }
 
     private protected override int RemoveFrom(RenderScene scene, int sceneRow)
@@ -109,6 +107,7 @@ public sealed class IndoorTable : VolumeTable
         indoors.Max[sceneRow] = indoors.Max[last];
         indoors.Ambient[sceneRow] = indoors.Ambient[last];
         indoors.OutsideMuted[sceneRow] = indoors.OutsideMuted[last];
+        indoors.Turn[sceneRow] = indoors.Turn[last];
         indoors.Count = last;
         return last;
     }

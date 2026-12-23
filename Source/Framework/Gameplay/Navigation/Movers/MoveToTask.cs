@@ -72,7 +72,7 @@ public sealed class MoveToTask : BehaviourTask
             {
                 status[i] = TaskStatusType.Succeeded;
             }
-            else if (state != MoverStateType.Walking)
+            else if (!movers.IsUnderway(agent))
             {
                 status[i] = TaskStatusType.Failed;
             }
@@ -89,7 +89,7 @@ public sealed class MoveToTask : BehaviourTask
         for (int i = 0; i < agents.Length; i++)
         {
             Entity agent = agents[i];
-            if (movers.Has(agent) && movers.GetState(agent) == MoverStateType.Walking)
+            if (movers.Has(agent) && movers.IsUnderway(agent))
             {
                 movers.Stop(agent);
             }

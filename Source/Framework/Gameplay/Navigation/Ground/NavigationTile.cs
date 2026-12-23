@@ -67,6 +67,7 @@ internal sealed class NavigationTile
     public float[] Costs = Array.Empty<float>();
     public float[] Totals = Array.Empty<float>();
     public int[] Parents = Array.Empty<int>();
+    public int[] Crossings = Array.Empty<int>();
     public Vector3[] Entries = Array.Empty<Vector3>();
     public bool[] Closed = Array.Empty<bool>();
 
@@ -118,6 +119,7 @@ internal sealed class NavigationTile
             Costs = new float[count];
             Totals = new float[count];
             Parents = new int[count];
+            Crossings = new int[count];
             Entries = new Vector3[count];
             Closed = new bool[count];
         }

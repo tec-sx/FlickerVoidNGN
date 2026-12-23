@@ -10,6 +10,8 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
 
 namespace Straylight.Extensions.Architect.Tests;
 
@@ -278,6 +280,34 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
         using JsonDocument document = JsonDocument.Parse(json);
         bool read = _game!.Scenes.ReadAgain(entity, kind, document.RootElement);
         read.Should().BeTrue();
+    }
+
+    /// <summary>A quick save written, two seconds played, and the save laid back.</summary>
+    public void SaveAndLoad()
+    {
+        _game!.Saves.Write("Quick", SaveKindType.Quick);
+        Run(2);
+        string problem;
+        _game.Saves.Load("Quick", out problem).Should().BeTrue(problem);
+        Run();
+    }
+
+    /// <summary>Applies an effect as a data file writes it.</summary>
+    public void Apply(string json, Entity instigator, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Effect effect = _game!.Rules.ReadEffect(document.RootElement);
+        RuleContext context = new RuleContext(instigator, target, _game.Facts, _game.EntityTags, _game.Entities);
+        effect.Apply(in context);
+    }
+
+    /// <summary>Whether a condition as a data file writes it holds.</summary>
+    public bool Ask(string json, Entity instigator, Entity target)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        Condition condition = _game!.Rules.ReadCondition(document.RootElement);
+        RuleContext context = new RuleContext(instigator, target, _game.Facts, _game.EntityTags, _game.Entities);
+        return condition.Evaluate(in context);
     }
 
     public int CountWarnings()

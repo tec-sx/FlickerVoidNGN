@@ -27,7 +27,7 @@ public sealed partial class BuildingTable
     private readonly List<Vector2> _wallPath = new List<Vector2>();
     private readonly List<Vector2[]> _stairsHole = new List<Vector2[]>();
 
-    // Works out every storey's areas and stairs, then what each cuts out of the floors and ceilings of others.
+    // Works out every storey's areas, stairs and lifts, then what each cuts out of the floors and ceilings of others.
     private void Prepare(Entity building, BuildingPlan plan, List<string> problems)
     {
         Vector3 way = Vector3.Transform(Vector3.UnitZ, _game.Transforms.GetWorldRotation(building));
@@ -72,6 +72,8 @@ public sealed partial class BuildingTable
                 LayStairs(plan, s, storey.Stairs[i], problems);
             }
         }
+
+        CutShafts(plan, problems);
     }
 
     private void LayStairs(BuildingPlan plan, int s, PlanStairs stairs, List<string> problems)
@@ -184,9 +186,9 @@ public sealed partial class BuildingTable
         return inside > 0.05f;
     }
 
-    private void PlaceSlabs(Entity building, Building record, List<Vector2[]> outlines, List<Vector2[]> cuts, ulong kind, string name, int storey, float bottom)
+    private void PlaceSlabs(Entity building, Building record, StoreyWork work, List<Vector2[]> cuts, ulong kind, string name, int storey, float bottom)
     {
-        _slabMaker.Make(outlines, bottom, record.Plan.Floor, cuts, _slabs);
+        _slabMaker.Make(work.Outlines, bottom, record.Plan.Floor, cuts, _slabs);
         for (int i = 0; i < _slabs.Count; i++)
         {
             Solid? slab = _slabs[i];
@@ -197,8 +199,30 @@ public sealed partial class BuildingTable
 
             EntityId id = PartId(kind, (ulong)storey, (ulong)i);
             string number = SlabNumber(i);
-            PlaceSolid(building, record, id, name, storey, number, slab);
+            string material = record.Plan.GetMaterial(record.Plan.InsideMaterial);
+            if (kind == FloorPart)
+            {
+                material = record.Plan.GetMaterial(record.Plan.FloorMaterial);
+            }
+
+            PlaceSolid(building, record, id, name, storey, number, slab, material);
+            if (material != record.Plan.Material)
+            {
+                PlaceEdge(building, record, PartId(EdgePart + kind, (ulong)storey, (ulong)i), storey, name + number, slab, work);
+            }
         }
+    }
+
+    private void PlaceEdge(Entity building, Building record, EntityId id, int storey, string what, Solid slab, StoreyWork work)
+    {
+        Solid? edge = _linings.MakeEdge(slab, work);
+        if (edge is null)
+        {
+            return;
+        }
+
+        SolidDescription description = LookOf(edge, record.Plan.Material);
+        PlacePart(building, record, building, id, "edge", storey, what, Transform.Identity, in description);
     }
 
     // The storey's stairs with their rails, and the rails round the holes in its floor.
@@ -219,14 +243,14 @@ public sealed partial class BuildingTable
 
             EntityId id = PartId(StairsPart, number, (ulong)layout.Stairs.Id);
             SolidDescription description = SolidDescription.Of(made);
-            description.Material = record.Plan.Material;
+            description.Material = record.Plan.GetMaterial(record.Plan.FloorMaterial);
             description.BodyShape = _stairs.MakeRamp(layout, storey.Level);
             PlacePart(building, record, building, id, "stairs", storey.Id, what, Transform.Identity, in description);
             Solid? rail = _stairs.MakeRail(layout.Rails, storey.Level);
             if (rail is not null)
             {
                 EntityId railId = PartId(RailPart, number, (ulong)layout.Stairs.Id);
-                PlaceSolid(building, record, railId, "rail", storey.Id, what, rail);
+                PlaceSolid(building, record, railId, "rail", storey.Id, what, rail, record.Plan.GetMaterial(record.Plan.TrimMaterial));
             }
         }
 
@@ -236,7 +260,7 @@ public sealed partial class BuildingTable
         if (round is not null)
         {
             EntityId roundId = PartId(RailPart, number, 0);
-            PlaceSolid(building, record, roundId, "rail", storey.Id, string.Empty, round);
+            PlaceSolid(building, record, roundId, "rail", storey.Id, string.Empty, round, record.Plan.GetMaterial(record.Plan.TrimMaterial));
         }
     }
 }
