@@ -101,6 +101,7 @@
     "Thing.Chest",
     "Thing.Keeper",
     "Thing.Lantern",
-    "Thing.Loose"
+    "Thing.Loose",
+    "Thing.Seat"
   ]
 }

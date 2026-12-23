@@ -3,5 +3,5 @@
     { "input": "Input.Turn", "action": "Interaction.Action.Beg", "display": { "key": "Interactable.Bram.Beg", "text": "Ask for a coin" }, "check": "Check.AskPay",
       "needs": { "key": "Interactable.Bram.Begged", "text": "Asked already" }, "effects": [ { "type": "giveMoney", "amount": 1 } ] },
     { "input": "Input.Ask", "action": "Interaction.Action.AskApple", "display": { "key": "Interactable.Bram.AskApple", "text": "Ask for the apple" }, "hideWhenFailed": true,
-      "conditions": [ { "type": "canAct", "act": "Acts/Handover.slact", "cast": { "Apple": "0000000000000018" } } ],
-      "effects": [ { "type": "startAct", "act": "Acts/Handover.slact", "cast": { "Apple": "0000000000000018" } } ] } ] }
+      "conditions": [ { "type": "canAct", "act": "Acts/Handover.slact", "cast": { "Apple": "000000000000001a" } } ],
+      "effects": [ { "type": "startAct", "act": "Acts/Handover.slact", "cast": { "Apple": "000000000000001a" } } ] } ] }

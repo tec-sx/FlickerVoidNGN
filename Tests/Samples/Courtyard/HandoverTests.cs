@@ -20,11 +20,11 @@ public sealed class HandoverTests : IDisposable
     [Fact]
     public void AKeeperHandsThePlayerTheAppleTheyAskedFor()
     {
-        Game game = _builder.WithPlace(2, -2.2f, 0.9f, 5.5f).Build();
+        Game game = _builder.WithPlace(2, -2.9f, 0.9f, 4.4f).Build();
         ActTable acts = KeeperActTestsBuilder.ActsOf(game);
         Entity ada = game.Player;
         Entity bram = game.Names.Find(new EntityId(3));
-        Entity apple = game.Names.Find(new EntityId(0x18));
+        Entity apple = game.Names.Find(new EntityId(0x1a));
 
         bool asked = game.Modules.Get<InteractionKit>().Interactions.Request(ada, bram, game.Tags.Get("Input.Ask"));
         int run = RunUntil(game, acts, ada, ActStateType.Enter);
