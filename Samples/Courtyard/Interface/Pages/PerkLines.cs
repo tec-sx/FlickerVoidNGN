@@ -69,22 +69,25 @@ public sealed class PerkLines : SheetSource
         LocalizedText needs;
         LocalizedText word;
         SheetStandType stand = Judge(sheet, perk, out word, out needs);
-        SheetLine line = page.Add(perk, _rows.Text(in CourtyardTexts.Perks), _rows.Text(in perk.Name), _rows.Text(in word));
+        string group = _rows.Text(in CourtyardTexts.Perks);
+        string name = _rows.Text(in perk.Name);
+        string value = _rows.Text(in word);
+        SheetLine line = page.Add(perk, group, name, value);
         line.Stand = stand;
         line.Description = _rows.Text(in perk.Description);
         if (stand == SheetStandType.Own)
         {
-            SheetBlock gives = line.AddBlock(_rows.Text(in CourtyardTexts.Gives));
+            SheetBlock gives = AddBlock(line, in CourtyardTexts.Gives);
             AddGifts(gives, perk);
             return;
         }
 
-        SheetBlock changes = line.AddBlock(_rows.Text(in CourtyardTexts.Changes));
+        SheetBlock changes = AddBlock(line, in CourtyardTexts.Changes);
         _rows.AddChanges(changes, sheet, perk);
         bool lacks = false;
         if (perk.Requires.Conditions.Conditions.Length > 0)
         {
-            SheetBlock way = line.AddBlock(_rows.Text(in CourtyardTexts.WayTo));
+            SheetBlock way = AddBlock(line, in CourtyardTexts.WayTo);
             lacks = _rows.AddConditions(way, sheet, perk);
         }
 
@@ -96,6 +99,12 @@ public sealed class PerkLines : SheetSource
         {
             line.Reason = _rows.Text(in CourtyardTexts.Needs) + " " + _rows.Text(in needs);
         }
+    }
+
+    private SheetBlock AddBlock(SheetLine line, in LocalizedText heading)
+    {
+        string text = _rows.Text(in heading);
+        return line.AddBlock(text);
     }
 
     private SheetStandType Judge(Sheet sheet, ModifierDefinition perk, out LocalizedText word, out LocalizedText needs)
@@ -125,7 +134,8 @@ public sealed class PerkLines : SheetSource
             if (attribute is not null)
             {
                 string amount = SheetRows.Amount(perk.Lines[i].Op, perk.Lines[i].Value);
-                block.Add(_rows.Text(in attribute.Name), amount, _rows.Group(attribute));
+                string group = _rows.Group(attribute);
+                _rows.Add(block, in attribute.Name, amount, group);
             }
         }
 
@@ -146,7 +156,10 @@ public sealed class PerkLines : SheetSource
             word = canUse ? CourtyardTexts.Ready : CourtyardTexts.NotNow;
         }
 
-        SheetLine line = page.Add(ability, _rows.Text(in CourtyardTexts.Abilities), _rows.Text(in ability.Name), _rows.Text(in word));
+        string group = _rows.Text(in CourtyardTexts.Abilities);
+        string name = _rows.Text(in ability.Name);
+        string value = _rows.Text(in word);
+        SheetLine line = page.Add(ability, group, name, value);
         line.Stand = stand;
         line.Description = _rows.Text(in ability.Description);
         if (!needs.IsEmpty)
@@ -154,9 +167,10 @@ public sealed class PerkLines : SheetSource
             line.Reason = _rows.Text(in CourtyardTexts.Needs) + " " + _rows.Text(in needs);
         }
 
-        SheetBlock changes = line.AddBlock(_rows.Text(in CourtyardTexts.Changes));
-        AddUse(changes, sheet, ability, Math.Max(1, level));
-        SheetBlock from = line.AddBlock(_rows.Text(in CourtyardTexts.ComesFrom));
+        SheetBlock changes = AddBlock(line, in CourtyardTexts.Changes);
+        int used = Math.Max(1, level);
+        AddUse(changes, sheet, ability, used);
+        SheetBlock from = AddBlock(line, in CourtyardTexts.ComesFrom);
         AddGivers(from, sheet, ability);
     }
 
@@ -169,7 +183,8 @@ public sealed class PerkLines : SheetSource
             if (attribute is not null)
             {
                 float was = sheet.Get(attribute);
-                _rows.AddChange(block, attribute, was, was + ability.Costs[i].GetValue(level));
+                float left = was + ability.Costs[i].GetValue(level);
+                _rows.AddChange(block, attribute, was, left);
             }
         }
 
@@ -187,13 +202,13 @@ public sealed class PerkLines : SheetSource
             if (modifier.Hours > 0)
             {
                 string hours = SheetRows.Number(modifier.Hours) + " " + _rows.Text(in CourtyardTexts.Hours);
-                block.Add(_rows.Text(in CourtyardTexts.Lasts), hours, string.Empty);
+                _rows.Add(block, in CourtyardTexts.Lasts, hours, string.Empty);
             }
         }
 
         if (block.Parts.Count == 0)
         {
-            SheetPart none = block.Add(_rows.Text(in CourtyardTexts.ChangesNothing), string.Empty, string.Empty);
+            SheetPart none = _rows.Add(block, in CourtyardTexts.ChangesNothing, string.Empty, string.Empty);
             none.Stand = SheetStandType.Shut;
         }
     }
@@ -211,7 +226,9 @@ public sealed class PerkLines : SheetSource
             LocalizedText word;
             LocalizedText needs;
             SheetStandType stand = Judge(sheet, modifiers[i], out word, out needs);
-            SheetPart part = block.Add(_rows.Text(in modifiers[i].Name), _rows.Text(in word), _rows.Kind(modifiers[i]));
+            string state = _rows.Text(in word);
+            string kind = _rows.Kind(modifiers[i]);
+            SheetPart part = _rows.Add(block, in modifiers[i].Name, state, kind);
             part.Stand = stand;
         }
     }

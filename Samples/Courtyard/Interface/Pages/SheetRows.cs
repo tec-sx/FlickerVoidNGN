@@ -63,6 +63,13 @@ internal sealed class SheetRows
         return _game.Texts.Get(in text);
     }
 
+    /// <summary>Adds a row by its name's text.</summary>
+    public SheetPart Add(SheetBlock block, in LocalizedText name, string value, string note)
+    {
+        string text = _game.Texts.Get(in name);
+        return block.Add(text, value, note);
+    }
+
     /// <summary>The name of an attribute's group in capitals: SKILL for Skill.Persuasion.</summary>
     public string Group(AttributeDefinition attribute)
     {
@@ -109,7 +116,9 @@ internal sealed class SheetRows
                 AttributeEffect? effect = effects[e] as AttributeEffect;
                 if (effect is not null && effect.Type == AttributeRuleType.ApplyModifier && effect.Modifier.Value == modifier)
                 {
-                    return Text(in CourtyardTexts.By) + " " + Text(in abilities[i].Name).ToUpperInvariant();
+                    string by = Text(in CourtyardTexts.By);
+                    string ability = Text(in abilities[i].Name);
+                    return by + " " + ability.ToUpperInvariant();
                 }
             }
         }
@@ -148,7 +157,8 @@ internal sealed class SheetRows
     /// <summary>A number before and after, and under it the chances it moves.</summary>
     public void AddChange(SheetBlock block, AttributeDefinition attribute, float was, float value)
     {
-        SheetPart part = block.Add(Text(in attribute.Name), Number(value), string.Empty);
+        string amount = Number(value);
+        SheetPart part = Add(block, in attribute.Name, amount, string.Empty);
         part.Before = Number(was);
         part.Stand = SheetStandType.Own;
         if (value > was == attribute.LessIsBetter)
@@ -156,6 +166,7 @@ internal sealed class SheetRows
             part.Stand = SheetStandType.Short;
         }
 
+        string word = Text(in CourtyardTexts.Check);
         ReadOnlySpan<CheckDefinition> checks = _game.Definitions.All<CheckDefinition>();
         for (int i = 0; i < checks.Length; i++)
         {
@@ -168,7 +179,7 @@ internal sealed class SheetRows
             string after = Chance(checks[i], value - was);
             if (before != after)
             {
-                SheetPart chance = block.Add(Text(in checks[i].Name), after, Text(in CourtyardTexts.Check));
+                SheetPart chance = Add(block, in checks[i].Name, after, word);
                 chance.Before = before;
                 chance.IsUnder = true;
             }
@@ -178,12 +189,13 @@ internal sealed class SheetRows
     /// <summary>The abilities a modifier gives.</summary>
     public void AddGrants(SheetBlock block, ModifierDefinition modifier)
     {
+        string word = Text(in CourtyardTexts.Ability);
         for (int i = 0; i < modifier.Grants.Length; i++)
         {
             AbilityDefinition? ability;
             if (_game.Definitions.TryGet<AbilityDefinition>(modifier.Grants[i], out ability) && ability is not null)
             {
-                block.Add(Text(in ability.Name), string.Empty, Text(in CourtyardTexts.Ability));
+                Add(block, in ability.Name, string.Empty, word);
             }
         }
     }
@@ -202,7 +214,8 @@ internal sealed class SheetRows
             if (asked is not null && asked.Type == AttributeRuleType.Attribute && asked.Attribute.Value is not null)
             {
                 AttributeDefinition attribute = asked.Attribute.Value;
-                SheetPart number = block.Add(Text(in attribute.Name), Reach(sheet, asked), string.Empty);
+                string reach = Reach(sheet, asked);
+                SheetPart number = Add(block, in attribute.Name, reach, string.Empty);
                 number.Stand = isMet ? SheetStandType.Own : SheetStandType.Short;
                 if (!isMet && (asked.Compare == CompareType.GreaterOrEqual || asked.Compare == CompareType.Greater))
                 {
@@ -212,8 +225,9 @@ internal sealed class SheetRows
                 continue;
             }
 
-            LocalizedText word = isMet ? CourtyardTexts.Met : CourtyardTexts.NotYet;
-            SheetPart part = block.Add(Text(in conditions[i].FailureText), Text(in word), string.Empty);
+            LocalizedText state = isMet ? CourtyardTexts.Met : CourtyardTexts.NotYet;
+            string word = Text(in state);
+            SheetPart part = Add(block, in conditions[i].FailureText, word, string.Empty);
             part.Stand = isMet ? SheetStandType.Own : SheetStandType.Short;
         }
 
@@ -249,7 +263,9 @@ internal sealed class SheetRows
                 }
 
                 LocalizedText needs;
-                SheetPart part = block.Add(Text(in modifiers[i].Name), Signed(lines[l].Value), Kind(modifiers[i]));
+                string amount = Signed(lines[l].Value);
+                string kind = Kind(modifiers[i]);
+                SheetPart part = Add(block, in modifiers[i].Name, amount, kind);
                 part.IsUnder = true;
                 if (IsPerk(modifiers[i]) && _sheets.CanTake(sheet, modifiers[i], out needs))
                 {

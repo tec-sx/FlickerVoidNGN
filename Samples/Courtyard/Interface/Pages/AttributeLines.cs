@@ -35,13 +35,18 @@ public sealed class AttributeLines : SheetSource
             return;
         }
 
+        string comesFrom = _rows.Text(in CourtyardTexts.ComesFrom);
+        string usedFor = _rows.Text(in CourtyardTexts.UsedFor);
         ReadOnlySpan<AttributeDefinition> attributes = _sheets.Attributes;
         for (int i = 0; i < attributes.Length; i++)
         {
             AttributeDefinition attribute = attributes[i];
             float value = sheet.Get(attribute);
             float most = sheet.GetMost(attribute);
-            SheetLine line = page.Add(attribute, _rows.Group(attribute), _rows.Text(in attribute.Name), SheetRows.Number(value));
+            string group = _rows.Group(attribute);
+            string name = _rows.Text(in attribute.Name);
+            string number = SheetRows.Number(value);
+            SheetLine line = page.Add(attribute, group, name, number);
             line.Description = _rows.Text(in attribute.Description);
             if (most > attribute.Least && most < AttributeDefinition.MostNumber)
             {
@@ -49,9 +54,9 @@ public sealed class AttributeLines : SheetSource
                 line.Limit = _rows.Text(in CourtyardTexts.OutOf) + " " + SheetRows.Number(most);
             }
 
-            SheetBlock from = line.AddBlock(_rows.Text(in CourtyardTexts.ComesFrom));
+            SheetBlock from = line.AddBlock(comesFrom);
             AddBreakdown(from, sheet, attribute);
-            SheetBlock uses = line.AddBlock(_rows.Text(in CourtyardTexts.UsedFor));
+            SheetBlock uses = line.AddBlock(usedFor);
             AddUses(uses, sheet, attribute);
         }
     }
@@ -75,7 +80,7 @@ public sealed class AttributeLines : SheetSource
                 word = _rows.Kind(line.Modifier);
             }
 
-            SheetPart part = block.Add(_rows.Text(in line.Name), amount, word);
+            SheetPart part = _rows.Add(block, in line.Name, amount, word);
             if (line.State != BreakdownStateType.Counted)
             {
                 part.Stand = SheetStandType.Shut;
@@ -95,11 +100,13 @@ public sealed class AttributeLines : SheetSource
                 if (terms[t].Attribute.Value == attribute)
                 {
                     string part = SheetRows.Signed(terms[t].Times * sheet.Get(attribute));
-                    block.Add(_rows.Text(in attributes[i].Name), part, _rows.Group(attributes[i]));
+                    string group = _rows.Group(attributes[i]);
+                    _rows.Add(block, in attributes[i].Name, part, group);
                 }
             }
         }
 
+        string check = _rows.Text(in CourtyardTexts.Check);
         ReadOnlySpan<CheckDefinition> checks = _game.Definitions.All<CheckDefinition>();
         for (int i = 0; i < checks.Length; i++)
         {
@@ -111,19 +118,20 @@ public sealed class AttributeLines : SheetSource
                     chance = _rows.Chance(checks[i], 0);
                 }
 
-                block.Add(_rows.Text(in checks[i].Name), chance, _rows.Text(in CourtyardTexts.Check));
+                _rows.Add(block, in checks[i].Name, chance, check);
             }
         }
 
+        string word = _rows.Text(in CourtyardTexts.Ability);
         ReadOnlySpan<AbilityDefinition> abilities = _game.Definitions.All<AbilityDefinition>();
         for (int i = 0; i < abilities.Length; i++)
         {
-            string word = _rows.Text(in CourtyardTexts.Ability);
             for (int c = 0; c < abilities[i].Costs.Length; c++)
             {
                 if (abilities[i].Costs[c].Attribute.Value == attribute)
                 {
-                    block.Add(_rows.Text(in abilities[i].Name), SheetRows.Signed(abilities[i].Costs[c].Value), word);
+                    string cost = SheetRows.Signed(abilities[i].Costs[c].Value);
+                    _rows.Add(block, in abilities[i].Name, cost, word);
                 }
             }
 
@@ -133,12 +141,13 @@ public sealed class AttributeLines : SheetSource
         ReadOnlySpan<ModifierDefinition> modifiers = _game.Definitions.All<ModifierDefinition>();
         for (int i = 0; i < modifiers.Length; i++)
         {
-            AddAskers(block, sheet, attribute, modifiers[i].Requires, in modifiers[i].Name, _rows.Kind(modifiers[i]));
+            string kind = _rows.Kind(modifiers[i]);
+            AddAskers(block, sheet, attribute, modifiers[i].Requires, in modifiers[i].Name, kind);
         }
 
         if (block.Parts.Count == 0)
         {
-            SheetPart none = block.Add(_rows.Text(in CourtyardTexts.UsedForNothing), string.Empty, string.Empty);
+            SheetPart none = _rows.Add(block, in CourtyardTexts.UsedForNothing, string.Empty, string.Empty);
             none.Stand = SheetStandType.Shut;
         }
     }
@@ -151,7 +160,8 @@ public sealed class AttributeLines : SheetSource
             AttributeCondition? asked = conditions[i] as AttributeCondition;
             if (asked is not null && asked.Type == AttributeRuleType.Attribute && asked.Attribute.Value == attribute)
             {
-                block.Add(_rows.Text(in name), SheetRows.Reach(sheet, asked), word);
+                string reach = SheetRows.Reach(sheet, asked);
+                _rows.Add(block, in name, reach, word);
             }
         }
     }
