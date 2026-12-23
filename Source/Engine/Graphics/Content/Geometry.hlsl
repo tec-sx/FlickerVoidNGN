@@ -13,6 +13,24 @@ struct GeometryOutput
     float2 Motion : SV_Target4;
 };
 
+// The depth alone, of a master that draws it first: the same cuts as GeometryMain's, which then shades only what is left nearest.
+void CutMain(VertexOutput input)
+{
+    FrameData frame = LoadFrame(Scene.Frame);
+    Draw draw = LoadDraw(frame, input.Draw);
+    if (IsCut(frame, draw, input.WorldPosition))
+    {
+        discard;
+    }
+
+    Material material = LoadMaterial(frame, draw.Material);
+    Surface surface = SurfaceAt(frame, input, draw, material);
+    if (surface.Albedo.a < material.Cutoff)
+    {
+        discard;
+    }
+}
+
 // The geometry pass leaves the surface for lighting, unlit, but where the cutaway cuts it away or a cutout card's paint is
 // thinner than its material's cutoff. The object depth leans from the pixel's own view depth to its box centre's as the draw is
 // small (Draw.Wholeness; the centre is the draw's or its copy's), and the motion is where the surface stood in the frame before less where it stands now, in pixels.

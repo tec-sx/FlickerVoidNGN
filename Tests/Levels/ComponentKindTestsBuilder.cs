@@ -12,6 +12,7 @@ using Straylight.Extensions.Boids;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Character;
 using Straylight.Extensions.Debug;
+using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Music;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Terrain;
@@ -57,6 +58,8 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         Files.Add("Solids/Wedge.slsolid", "{ \"points\": [[0, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]], \"faces\": [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]] }");
         Files.Add("Cameras/Main.sllens", "{ \"values\": { } }");
         Files.Add("Environments/Yard.slenv", "{ \"values\": { } }");
+        Files.Add("Foliage/Oak.slfoliage", "{ \"habit\": \"Oak\" }");
+        Files.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"Grass\" }");
         Files.Add("Scenes/Hill.slterrain", "{ \"layers\": [ { \"name\": \"Grass\" }, { \"name\": \"Road\" } ] }");
     }
 
@@ -95,7 +98,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.StartPlaying = false;
         options.Modules = new GameModule[]
         {
-            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new ArchitectExtension(), new VehiclesExtension(),
+            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new FoliageExtension(), new ArchitectExtension(), new VehiclesExtension(),
             new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };

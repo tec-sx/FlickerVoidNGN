@@ -77,6 +77,9 @@ public static class KindExamples
         new KindExample("terrain", "{ \"file\": \"Scenes/Hill.slterrain\" }"),
         new KindExample("terrainPath", "{ \"points\": [[0, 1, 0], [22, 1.5, 4], [41, 2, 18]], \"width\": 5, \"widths\": [5, 6, 4], \"bank\": 3, \"mode\": \"raise\", \"layer\": \"Road\" }"),
         new KindExample("terrainArea", "{ \"outline\": [[0, 0], [18, 0], [18, 12], [0, 12]], \"height\": 16, \"bank\": 4, \"mode\": \"lower\", \"layer\": \"Road\", \"hole\": true }"),
+        new KindExample("foliage", "{ \"plant\": \"Foliage/Oak.slfoliage\", \"variant\": 2, \"scale\": 1.2 }"),
+        new KindExample("foliageScatter", "{ \"shape\": \"box\", \"size\": [12, 8], \"height\": 16, \"seed\": 9, \"plants\": [ { \"plant\": \"Foliage/Oak.slfoliage\", \"spacing\": 4, \"density\": 0.5, \"slope\": [0, 30], \"altitude\": [0, 80], \"layer\": \"Road\", \"layerLeast\": 0.25, \"noise\": [24, 0.5], \"keepsClear\": 2.5, \"scale\": [0.5, 1.25] }, { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
+        new KindExample("foliageScatter", "{ \"shape\": \"disc\", \"radius\": 6, \"plants\": [ { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
         new KindExample("building", """
             { "wall": 0.25, "floor": 0.15, "material": "Engine/Rendering/Materials/Concrete.slmat", "storeys": [ { "level": 0.5, "height": 3.1, "ceiling": true,
               "corners": [ { "id": 1, "x": 0, "z": 0 }, { "id": 2, "x": 6, "z": 0 }, { "id": 3, "x": 6, "z": 4 }, { "id": 4, "x": 0, "z": 4 } ],

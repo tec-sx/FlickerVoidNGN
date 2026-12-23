@@ -16,6 +16,9 @@ public sealed class MasterFile
 
     public const string TransparentEntryPoint = "TransparentMain";
 
+    /// <summary>The pixel shader that only cuts, for the depth alone.</summary>
+    public const string CutEntryPoint = "CutMain";
+
     public ShadingModel ShadingModel { get; set; }
 
     /// <summary>Whether both sides of its surfaces are drawn, the back's normal turned toward the camera, as cards of leaves need.</summary>
@@ -23,6 +26,12 @@ public sealed class MasterFile
 
     /// <summary>Whether its surfaces move as their batch's <c>SwayProfile</c> says; the rest pay nothing for it.</summary>
     public bool Sways { get; set; }
+
+    /// <summary>
+    /// Whether its surfaces go into the depth alone first and are shaded only where they are the nearest: for cutouts that lie many
+    /// deep, as a crown's leaves.
+    /// </summary>
+    public bool DepthFirst { get; set; }
 
     public List<ShaderParameter> Parameters { get; set; } = new List<ShaderParameter>();
 

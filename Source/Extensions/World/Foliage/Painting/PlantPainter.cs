@@ -242,15 +242,16 @@ internal static class PlantPainter
     // A reed's plume: short strokes along an upright spine, thickest in the middle.
     private static void PaintPlume(PaintedTile tile, ref SeededRandom random)
     {
-        tile.PaintBlade(new Vector2(0.5f, 1.02f), new Vector2(0.49f, 0.8f), new Vector2(0.5f, 0.5f), 0.014f, 0.5f);
-        for (int i = 0; i < 70; i++)
+        const int Strokes = 90;
+        tile.PaintBlade(new Vector2(0.5f, 1.02f), new Vector2(0.49f, 0.7f), new Vector2(0.5f, 0.16f), 0.035f, 0.5f);
+        for (int i = 0; i < Strokes; i++)
         {
             float share = random.NextSingle();
-            float body = 0.1f * MathF.Pow(4 * share * (1 - share), 0.6f) + 0.015f;
+            float body = 0.085f * MathF.Pow(MathF.Min(3 * share, 1.5f * (1 - share)), 0.7f) + 0.012f;
             float aside = random.NextSingle() * 2 - 1;
-            Vector2 foot = new Vector2(0.5f + aside * body * 0.5f, 0.68f - 0.56f * share);
-            Vector2 tip = foot + new Vector2(aside * body * 0.9f, -0.11f);
-            tile.PaintLeaf(foot, Hold(tip), 0.14f, 0.7f, 0.55f + 0.45f * i / 70, 0.02f);
+            Vector2 foot = new Vector2(0.5f + aside * body * 0.4f, 0.8f - 0.66f * share);
+            Vector2 tip = foot + new Vector2(aside * body * 1.1f, -0.12f);
+            tile.PaintLeaf(foot, Hold(tip), 0.15f, 0.7f, 0.55f + 0.45f * i / Strokes, 0.02f);
         }
     }
 

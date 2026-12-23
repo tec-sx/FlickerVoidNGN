@@ -25,10 +25,11 @@ internal sealed class MasterPipelines : IDisposable
     private readonly PixelFormat _depthFormat;
     private readonly DepthState _depth;
     private readonly string _name;
+    private readonly bool _cutsOnly;
     private GpuPipeline?[] _pipelines = new GpuPipeline?[8];
     private int[] _versions = new int[8];
 
-    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, ShaderBytecode swayShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name)
+    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, ShaderBytecode swayShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name, bool cutsOnly = false)
     {
         _device = device;
         _resources = resources;
@@ -39,6 +40,7 @@ internal sealed class MasterPipelines : IDisposable
         _depthFormat = depthFormat;
         _depth = depth;
         _name = name;
+        _cutsOnly = cutsOnly;
     }
 
     public GpuPipeline Get(int master)
@@ -66,6 +68,11 @@ internal sealed class MasterPipelines : IDisposable
         string masterPath = _materials.GetMasterPath(master);
         MasterFile file = _materials.GetMasterFile(master);
         string entryPoint = file.EntryPoint;
+        if (_cutsOnly)
+        {
+            entryPoint = MasterFile.CutEntryPoint;
+        }
+
         string shaderPath = MasterFile.GetShaderPath(masterPath, entryPoint);
         byte[] code = _resources.ReadBytes(shaderPath);
         ShaderBytecode pixelShader = new ShaderBytecode(code, entryPoint);
@@ -78,6 +85,11 @@ internal sealed class MasterPipelines : IDisposable
         GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, _colorFormats);
         description.DepthFormat = _depthFormat;
         description.Depth = _depth;
+        if (file.DepthFirst && !_cutsOnly)
+        {
+            description.Depth = new DepthState(true, false, CompareFunction.Equal);
+        }
+
         description.CullMode = CullMode.Back;
         if (file.TwoSided)
         {

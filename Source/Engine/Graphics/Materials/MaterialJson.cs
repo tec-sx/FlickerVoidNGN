@@ -92,6 +92,12 @@ public static class MaterialJson
                 continue;
             }
 
+            if (property.NameEquals("depthFirst"))
+            {
+                master.DepthFirst = property.Value.ValueKind == JsonValueKind.True;
+                continue;
+            }
+
             if (property.NameEquals("parameters"))
             {
                 master.Parameters = ReadParameters(property.Value, path);

@@ -66,6 +66,12 @@ https://github.com/SebLague/Hydraulic-Erosion
 
 Used in: `Source/Extensions/World/Terrain/Brushes/Erosion.cs` (the terrain's erosion brush, ported from `Erosion.cs` with the ground's own measure and under a brush). Licensed under the [MIT License](https://github.com/SebLague/Hydraulic-Erosion/blob/master/LICENSE), Copyright (c) 2019 Sebastian Lague.
 
+## ez-tree
+
+https://github.com/dgreenheck/ez-tree
+
+Used in: `Source/Extensions/World/Foliage/Growing/PlantGrower.cs` (how a branch wanders, narrows, is pulled and bears children, ported from `tree.js` with a crown's outline, a trunk's flare and a seed for every branch). Licensed under the [MIT License](https://github.com/dgreenheck/ez-tree/blob/main/LICENSE), Copyright (c) 2024 Daniel Greenheck.
+
 ## NVorbis
 
 `Source/Engine/Sound` decodes Ogg Vorbis files through the NVorbis package.

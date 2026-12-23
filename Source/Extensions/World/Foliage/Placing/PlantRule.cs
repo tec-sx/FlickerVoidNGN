@@ -51,7 +51,6 @@ internal struct PlantRule
         rule.Noise = new Vector2(Math.Clamp(noise[0], 0, 500), Math.Clamp(noise[1], 0, 1));
         rule.KeepsClear = fields.Number("keepsClear"u8, 0, 0, 20);
         rule.Scale = PlantFileReader.ReadRange(fields, "scale"u8, new Vector2(0, 0), 0, 4);
-        fields.TellUnread();
         return rule;
     }
 

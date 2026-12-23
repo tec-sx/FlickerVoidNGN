@@ -18,7 +18,7 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
 {
     public string Name => "Master";
 
-    public int Version => 6;
+    public int Version => 7;
 
     public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 
@@ -63,6 +63,18 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         string code = MasterCode.Generate(hlslFile, master.Parameters, offset, passFile);
         // Named beside the master's HLSL, so its quoted includes are found there first.
         string generatedPath = context.SourceFullPath + ".hlsl";
+        Compile(context, code, generatedPath, includeDirectories, name, entryPoint);
+        if (master.DepthFirst)
+        {
+            Compile(context, code, generatedPath, includeDirectories, name, MasterFile.CutEntryPoint);
+        }
+
+        string copyPath = context.GetOutputPath(context.SourcePath);
+        File.WriteAllBytes(copyPath, json);
+    }
+
+    private void Compile(AssetImportContext context, string code, string generatedPath, string[] includeDirectories, string name, string entryPoint)
+    {
         ShaderSource source = new(code, entryPoint, ShaderStage.Pixel) { Name = generatedPath, IncludeDirectories = includeDirectories };
         ShaderCompileResult result = compiler.Compile(source);
         if (!result.Succeeded)
@@ -72,8 +84,6 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
 
         string shaderPath = context.GetOutputPath($"{name}.{entryPoint}.spv");
         File.WriteAllBytes(shaderPath, result.Bytecode);
-        string copyPath = context.GetOutputPath(context.SourcePath);
-        File.WriteAllBytes(copyPath, json);
     }
 
     /// <summary>Where a master's parameters start in a material's buffer: after the scene shader's and the shading model's.</summary>
