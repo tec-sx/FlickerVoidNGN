@@ -108,16 +108,13 @@ public sealed class Sheet
     /// <summary>The highest level the modifier is on at, awake or not, whatever gave it; 0 when it is not on.</summary>
     public int GetLevel(ModifierDefinition modifier)
     {
-        int level = 0;
-        for (int i = 0; i < Count; i++)
+        int at = FindHighest(modifier);
+        if (at < 0)
         {
-            if (Items[i].Definition == modifier)
-            {
-                level = Math.Max(level, Items[i].Level);
-            }
+            return 0;
         }
 
-        return level;
+        return Items[at].Level;
     }
 
     /// <summary>The highest level of the awake modifiers that grant the id, such as an ability's; 0 when none does.</summary>
@@ -133,6 +130,21 @@ public sealed class Sheet
         }
 
         return level;
+    }
+
+    /// <summary>Where the modifier is on at its highest level, whatever gave it; -1 when it is not on.</summary>
+    internal int FindHighest(ModifierDefinition modifier)
+    {
+        int highest = -1;
+        for (int i = 0; i < Count; i++)
+        {
+            if (Items[i].Definition == modifier && (highest < 0 || Items[i].Level > Items[highest].Level))
+            {
+                highest = i;
+            }
+        }
+
+        return highest;
     }
 
     internal int Find(ModifierDefinition modifier, Tag source)

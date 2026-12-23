@@ -205,13 +205,7 @@ public sealed class Sheets
     public bool CanTake(Sheet sheet, ModifierDefinition modifier, out LocalizedText needs)
     {
         needs = LocalizedText.Empty;
-        int level = 0;
-        int at = sheet.Find(modifier, Tag.None);
-        if (at >= 0)
-        {
-            level = sheet.Items[at].Level;
-        }
-
+        int level = sheet.GetLevel(modifier);
         if (level >= modifier.Levels || modifier.Standing)
         {
             needs = AttributeTexts.Taken;
@@ -253,7 +247,20 @@ public sealed class Sheets
     public bool Take(Sheet sheet, ModifierDefinition modifier)
     {
         LocalizedText needs;
-        return CanTake(sheet, modifier, out needs) && Put(sheet, modifier, Tag.None, 0);
+        if (!CanTake(sheet, modifier, out needs))
+        {
+            return false;
+        }
+
+        // One the sheet started with goes on from there, rather than standing on it twice.
+        Tag source = Tag.None;
+        int at = sheet.FindHighest(modifier);
+        if (at >= 0)
+        {
+            source = sheet.Items[at].Source;
+        }
+
+        return Put(sheet, modifier, source, 0);
     }
 
     /// <summary>Tells the sheet something its person did or went through, such as a rest, which ends the modifiers that wait for it or for a branch above it.</summary>

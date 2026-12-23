@@ -46,7 +46,7 @@ public static class CourtyardTexts
     public static readonly LocalizedText NotNow = new LocalizedText("Interface.Sheet.NotNow", "NOT NOW", "An ability the player has and can't use now.");
     public static readonly LocalizedText Learn = new LocalizedText("Interface.Sheet.Learn", "Learn", "Takes the perk.");
     public static readonly LocalizedText Needs = new LocalizedText("Interface.Sheet.Needs", "Needs:", "Before what a perk or an ability lacks.");
-    public static readonly LocalizedText Gives = new LocalizedText("Interface.Sheet.Gives", "GIVES", "Beside an ability a perk gives.");
+    public static readonly LocalizedText Gives = new LocalizedText("Interface.Sheet.Gives", "ABILITY", "Beside an ability a perk gives.");
     public static readonly LocalizedText Asleep = new LocalizedText("Interface.Sheet.Asleep", "NOT NOW", "A part of a number that does not count now.");
     public static readonly LocalizedText Outdone = new LocalizedText("Interface.Sheet.Outdone", "OUTDONE", "A part of a number another of its group outdoes.");
     public static readonly LocalizedText Overridden = new LocalizedText("Interface.Sheet.Overridden", "REPLACED", "A part of a number something else sets outright.");

@@ -25,11 +25,13 @@ using Straylight.Framework.Direction;
 using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.UI;
 using Straylight.Framework.UI.Markers;
 using Straylight.Framework.UI.Stages;
+using Straylight.Samples.Showcase;
 
 namespace Straylight.Samples.Courtyard;
 
@@ -47,7 +49,8 @@ namespace Straylight.Samples.Courtyard;
 /// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds,
 /// and with <c>--drive</c> on the car instead, which the player then drives and leaves or with <c>--carry</c> on a crate, which the player takes, puts down, takes again and throws
 /// (nothing is saved and laid back in those runs). <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
-/// <c>--watch</c> plays the night watch instead (<see cref="WatchRun"/>), and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
+/// <c>--press 0x3,Enter,Tab</c> clicks on who has that id and presses those keys, one every half second (<see cref="PressingHand"/>), <c>--picture yard.png</c> draws the run off screen (<c>--width 1920</c>) and
+/// writes its last frame, <c>--watch</c> plays the night watch instead (<see cref="WatchRun"/>), and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
 {
@@ -58,6 +61,10 @@ public static class Program
     private const float ClickHeight = 0.3f;
     private static readonly TimeSpan SaveTime = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LoadTime = TimeSpan.FromSeconds(7);
+    private const int DefaultWidth = 1920;
+
+    /// <summary>The frames drawn of a run that ends in a picture: enough for the smoothing over frames to settle.</summary>
+    private const int DrawnFrames = 10;
     private const int FramesPerStep = AudioFormat.SampleRate / 60;
 
     public static int Main(string[] args)
@@ -144,6 +151,21 @@ public static class Program
             defaults.Engine.Graphics.VSync = HasSwitch(args, "--vsync");
         }
 
+        string? picture = ReadText(args, "--picture");
+        if (picture is not null)
+        {
+            defaults.Engine.Graphics = new GraphicsOptions();
+            string? given = ReadText(args, "--width");
+            int width = DefaultWidth;
+            if (given is not null)
+            {
+                width = int.Parse(given, CultureInfo.InvariantCulture);
+            }
+
+            defaults.MainView = new RenderViewDescription(width, width * 9 / 16, RenderLayers.World);
+            defaults.MainView.Srgb = true;
+        }
+
         GameOptions options = GameOptions.FromArguments(args, defaults);
         bool checking = HasSwitch(args, "--check");
         if (checking)
@@ -185,7 +207,25 @@ public static class Program
         {
             bool driving = HasSwitch(args, "--drive");
             bool carrying = HasSwitch(args, "--carry");
-            result = Play(game, stress, profiling, driving, carrying);
+            PressingHand? presser = null;
+            string? presses = ReadText(args, "--press");
+            if (presses is not null)
+            {
+                presser = new PressingHand(game, presses);
+            }
+
+            long drawnFrom = 0;
+            if (picture is not null)
+            {
+                drawnFrom = options.FrameLimit - DrawnFrames;
+            }
+
+            result = Play(game, stress, profiling, driving, carrying, presser, drawnFrom);
+        }
+
+        if (picture is not null && game.Graphics is not null && game.Graphics.MainView.Target is not null)
+        {
+            PictureFile.Write(game.Engine.Graphics!.Device, game.Graphics.MainView.Target, picture);
         }
 
         game.Dispose();
@@ -243,7 +283,7 @@ public static class Program
         return null;
     }
 
-    private static int Play(Game game, bool stress, bool profiling, bool driving, bool carrying)
+    private static int Play(Game game, bool stress, bool profiling, bool driving, bool carrying, PressingHand? presser, long drawnFrom)
     {
         if (game.Direction is not null)
         {
@@ -285,6 +325,10 @@ public static class Program
             {
                 carrier.Update((float)step.TotalSeconds);
             }
+            else if (presser is not null)
+            {
+                presser.Update();
+            }
             else if (clicking && frame + 1 == PointFrame)
             {
                 Entity keeper = game.Names.Find(new EntityId(4));
@@ -298,6 +342,11 @@ public static class Program
             if (manual)
             {
                 game.Engine.Time.Advance(step);
+            }
+
+            if (drawnFrom > 0 && game.Graphics is not null)
+            {
+                game.Graphics.MainView.Enabled = frame >= drawnFrom;
             }
 
             if (!game.RunFrame())
@@ -317,7 +366,7 @@ public static class Program
             }
 
             frame++;
-            if (stress || hand is not null || carrier is not null)
+            if (stress || hand is not null || carrier is not null || presser is not null)
             {
                 continue;
             }

@@ -56,7 +56,13 @@ public sealed class AttributeLines : SheetSource
             for (int b = 0; b < _breakdown.Count; b++)
             {
                 BreakdownLine part = _breakdown[b];
-                line.Parts.Add(new SheetPart(_game.Texts.Get(in part.Name), Amount(in part), Note(part.State)));
+                string amount = Amount(in part);
+                if (b == 0)
+                {
+                    amount = Number(part.Value);
+                }
+
+                line.Parts.Add(new SheetPart(_game.Texts.Get(in part.Name), amount, Note(part.State)));
             }
         }
     }

@@ -23,7 +23,7 @@ public sealed class CourtyardHudTests
         ActionsModel actions = builder.Hud.Actions;
         actions.IsPointing.Should().BeTrue();
         actions.Prompt.Title.Should().Be("Bell");
-        actions.Prompt.Kind.Should().Be("BELL");
+        actions.Prompt.Kind.Should().BeEmpty("its kind says no more than its name");
         actions.Prompt.Offers[0].IsShown.Should().BeTrue();
         actions.Prompt.Offers[0].Name.Should().Be("Ring");
         actions.Prompt.Offers[0].Keys.Should().ContainSingle().Which.Should().NotBeEmpty();

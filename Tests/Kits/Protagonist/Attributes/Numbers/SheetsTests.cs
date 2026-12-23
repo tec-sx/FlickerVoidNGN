@@ -319,6 +319,25 @@ public sealed class SheetsTests : IDisposable
     }
 
     [Fact]
+    public void APerkTheSheetStartsWithIsNotTakenAgainAndOneWithLevelsGoesOnFromThere()
+    {
+        _builder.WithModifier("Modifier.Test", "\"levels\": 2, \"lines\": [ { \"attribute\": \"Skill.Stealth\", \"value\": 1, \"perLevel\": 1 } ]")
+            .WithData("Raven.sldata", "{ \"type\": \"sheet\", \"id\": \"Person.Raven\", \"kept\": true, \"modifiers\": [ \"Modifier.Test\" ] }").Build();
+        ModifierDefinition perk = _builder.Modifier("Modifier.Test");
+        Sheet raven = _builder.Sheets.Find(_builder.Tag("Person.Raven"))!;
+        int on = raven.Modifiers.Length;
+
+        bool taken = _builder.Sheets.Take(raven, perk);
+        bool again = _builder.Sheets.CanTake(raven, perk, out LocalizedText needs);
+
+        taken.Should().BeTrue();
+        raven.GetLevel(perk).Should().Be(2);
+        raven.Modifiers.Length.Should().Be(on, "it is one level more of the one there");
+        again.Should().BeFalse();
+        needs.Should().Be(AttributeTexts.Taken);
+    }
+
+    [Fact]
     public void TheCountedLinesOfABreakdownGiveTheNumberWhateverIsOnTheSheet()
     {
         _builder.WithModifier("Modifier.Test", "\"levels\": 3, \"group\": \"Drink\", \"lines\": [ { \"attribute\": \"Skill.Stealth\", \"value\": 1.4, \"perLevel\": 1 }, { \"attribute\": \"Skill.Strength\", \"op\": \"times\", \"value\": 1.5 } ]")
