@@ -144,6 +144,27 @@ public sealed class Rail
         return _distances[index * SamplesPerSegment];
     }
 
+    /// <summary>
+    /// The part of the way from a point to the next at a distance along the rail; <paramref name="point"/>, 0 at first, is moved on to
+    /// the point before the distance, so a walk down the rail looks at each once.
+    /// </summary>
+    public float GetShare(float distance, ref int point)
+    {
+        while (point < _segments - 1 && GetPointDistance(point + 1) < distance)
+        {
+            point++;
+        }
+
+        float from = GetPointDistance(point);
+        float apart = GetPointDistance(point + 1) - from;
+        if (apart <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Clamp((distance - from) / apart, 0, 1);
+    }
+
     /// <summary>The place a distance along the rail: held at the ends of an open rail, gone round on a closed one.</summary>
     public Vector3 GetPoint(float distance)
     {

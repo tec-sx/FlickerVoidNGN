@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Foliage.Placing;
@@ -45,6 +46,24 @@ public sealed class FoliageTableTests : IDisposable
         _builder.Game.Entities.Destroy(oak);
         _builder.Run(2);
         table.Count.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("[[0, 0], [30, 4]]")]
+    [InlineData("[[0, 0], [30, \"four\"], [12, 28]]")]
+    public void AWrongOutlineIsToldAndSavedAsItWasWritten(string outline)
+    {
+        _builder.Files.Add("Scenes/Wood.slscene", "{ \"entities\": [ { \"id\": \"0000000000000001\", \"name\": \"Wood\", \"transform\": {}, \"foliageScatter\": { \"shape\": \"outline\", \"outline\": " + outline + ", \"plants\": [ { \"plant\": \"Foliage/Oak.slfoliage\" } ] } } ] }");
+        _builder.Build();
+
+        _builder.Game.Scenes.Load("Scenes/Wood.slscene");
+        _builder.Game.Scenes.Save(_builder.Game.Scenes.Main!, "Scenes/Written.slscene");
+
+        _builder.CountWarnings("foliageScatter").Should().Be(1);
+        using Stream file = _builder.Files.OpenRead("Scenes/Written.slscene");
+        using JsonDocument written = JsonDocument.Parse(file);
+        JsonElement kept = written.RootElement.GetProperty("entities")[0].GetProperty("foliageScatter").GetProperty("outline");
+        JsonSerializer.Serialize(kept).Should().Be(outline.Replace(" ", ""));
     }
 
     [Fact]

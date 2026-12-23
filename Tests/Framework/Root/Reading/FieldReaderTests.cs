@@ -131,6 +131,29 @@ public sealed class FieldReaderTests : IDisposable
         return builder.Problems.Count > 0;
     }
 
+    [Theory]
+    [InlineData("""{ "outline": [[0, 1], [2, 3], [4, 5]] }""", "")]
+    [InlineData("""{ "outline": [[0, 1], [2, 3]] }""", "Moods/Dusk.slmood has 2 points and not 3 to 4, so it is left out.")]
+    [InlineData("""{ "outline": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]] }""", "Moods/Dusk.slmood has 5 points and not 3 to 4, so it is left out.")]
+    [InlineData("""{ "outline": [[0, 1], [2, 3, 9], [4, 5]] }""", "Moods/Dusk.slmood has a point 1 that is not 2 numbers, so it is left out.")]
+    [InlineData("""{ "outline": 3 }""", "Moods/Dusk.slmood: outline is a number, not a list, so it is left out.")]
+    public void ReadsListsOfNumbersWholeOrNotAtAll(string json, string problem)
+    {
+        FieldReader fields = _builder.Read(json);
+
+        float[]? numbers = fields.Lists("outline"u8, 2, 3, 4);
+
+        if (problem.Length == 0)
+        {
+            numbers.Should().Equal(0, 1, 2, 3, 4, 5);
+            _builder.Problems.Should().BeEmpty();
+            return;
+        }
+
+        numbers.Should().BeNull();
+        _builder.Problems.Should().Contain(problem);
+    }
+
     [Fact]
     public void AWordIsItsPlaceAmongThoseKnownAndAnotherIsTold()
     {

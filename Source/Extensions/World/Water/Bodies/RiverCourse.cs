@@ -191,30 +191,18 @@ internal sealed class RiverCourse
 
     private void Lay(ReadOnlySpan<RiverPoint> points, Vector3[] places, Rail rail)
     {
-        int next = 1;
+        int point = 0;
         float top = places[0].Y;
         for (int i = 0; i < Count; i++)
         {
             float along = i * Step;
-            while (next < points.Length - 1 && rail.GetPointDistance(next) < along)
-            {
-                next++;
-            }
-
-            float from = rail.GetPointDistance(next - 1);
-            float apart = rail.GetPointDistance(next) - from;
-            float share = 0;
-            if (apart > 0)
-            {
-                share = Math.Clamp((along - from) / apart, 0, 1);
-            }
-
+            float share = rail.GetShare(along, ref point);
             share = share * share * (3 - (2 * share));
-            RiverPoint before = points[next - 1];
-            RiverPoint after = points[next];
+            RiverPoint before = points[point];
+            RiverPoint after = points[point + 1];
             // The curve swings past its points where they step down; water does not.
             Vector3 middle = rail.GetPoint(along);
-            float lowest = MathF.Min(places[next - 1].Y, places[next].Y);
+            float lowest = MathF.Min(places[point].Y, places[point + 1].Y);
             top = MathF.Min(top, MathF.Max(middle.Y, lowest));
             middle.Y = top;
             Middles[i] = middle;

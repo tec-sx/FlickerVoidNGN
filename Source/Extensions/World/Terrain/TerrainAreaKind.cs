@@ -33,10 +33,16 @@ internal sealed class TerrainAreaKind : TerrainShapeKind
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
-            Vector3[]? outline = ReadPlaces(fields, "outline"u8, 2, 3, TerrainModifiers.MostOutlinePoints);
-            if (outline is null)
+            float[]? numbers = fields.Lists("outline"u8, 2, 3, TerrainModifiers.MostOutlinePoints);
+            if (numbers is null)
             {
                 continue;
+            }
+
+            Vector3[] outline = new Vector3[numbers.Length / 2];
+            for (int point = 0; point < outline.Length; point++)
+            {
+                outline[point] = new Vector3(numbers[point * 2], 0, numbers[(point * 2) + 1]);
             }
 
             if (CrossesItself(outline))

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Straylight.Extensions.Foliage.Placing;
 using Straylight.Framework.Entities;
@@ -18,7 +19,8 @@ internal sealed class FoliageScatterKind : ComponentKind
 {
     public const string Key = "foliageScatter";
     private const int MostRules = 32;
-    private const int MostCorners = 64;
+    private const int LeastCorners = 3;
+    private const int MostCorners = 256;
     private static readonly string[] Shapes = new string[] { "box", "disc", "outline" };
 
     private readonly FoliageTable _table;
@@ -43,16 +45,24 @@ internal sealed class FoliageScatterKind : ComponentKind
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             PlantRule[] rules = PlantRule.ReadList(fields, "plants"u8, MostRules, context, i);
+            int shape = fields.Word("shape"u8, Shapes, 0);
+            Vector2[]? outline = null;
+            if (shape == 2)
+            {
+                float[]? numbers = fields.Lists("outline"u8, 2, LeastCorners, MostCorners);
+                if (numbers is null)
+                {
+                    continue;
+                }
+
+                outline = MemoryMarshal.Cast<float, Vector2>(numbers.AsSpan()).ToArray();
+            }
+
             ref FoliageSource source = ref _table.Sources.Add(entities[i]);
             source = default;
             source.Rules = rules;
-            int shape = fields.Word("shape"u8, Shapes, 0);
             source.IsDisc = shape == 1;
-            if (shape == 2)
-            {
-                source.Outline = ReadOutline(fields, context, i);
-            }
-
+            source.Outline = outline;
             size[0] = 20;
             size[1] = 20;
             fields.Numbers("size"u8, size);
@@ -69,7 +79,10 @@ internal sealed class FoliageScatterKind : ComponentKind
         writer.WriteStartObject();
         if (source.Outline is not null)
         {
-            WriteOutline(writer, source.Outline);
+            writer.WriteString("shape", "outline");
+            ReadOnlySpan<Vector2> outline = source.Outline;
+            ReadOnlySpan<float> numbers = MemoryMarshal.Cast<Vector2, float>(outline);
+            FieldWriter.Lists(writer, "outline"u8, numbers, 2);
         }
         else if (source.IsDisc)
         {
@@ -105,46 +118,5 @@ internal sealed class FoliageScatterKind : ComponentKind
     // The foliage kind forgets destroyed entities for all three.
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
-    }
-
-    // An area of fewer than three corners holds nothing.
-    private static Vector2[] ReadOutline(FieldReader fields, SceneContext context, int row)
-    {
-        JsonElement list;
-        if (!fields.TryGetList("outline"u8, out list) || list.GetArrayLength() < 3)
-        {
-            context.Problem(row, "its outline has fewer than three corners, so nothing grows in it.");
-            return new Vector2[1];
-        }
-
-        Vector2[] outline = new Vector2[Math.Min(list.GetArrayLength(), MostCorners)];
-        for (int i = 0; i < outline.Length; i++)
-        {
-            JsonElement corner = list[i];
-            if (corner.ValueKind != JsonValueKind.Array || corner.GetArrayLength() != 2 || corner[0].ValueKind != JsonValueKind.Number || corner[1].ValueKind != JsonValueKind.Number)
-            {
-                context.Problem(row, "a corner of its outline is not two numbers, so nothing grows in it.");
-                return new Vector2[1];
-            }
-
-            outline[i] = new Vector2(corner[0].GetSingle(), corner[1].GetSingle());
-        }
-
-        return outline;
-    }
-
-    private static void WriteOutline(Utf8JsonWriter writer, Vector2[] outline)
-    {
-        writer.WriteString("shape", "outline");
-        writer.WriteStartArray("outline");
-        for (int i = 0; i < outline.Length; i++)
-        {
-            writer.WriteStartArray();
-            writer.WriteNumberValue(outline[i].X);
-            writer.WriteNumberValue(outline[i].Y);
-            writer.WriteEndArray();
-        }
-
-        writer.WriteEndArray();
     }
 }
