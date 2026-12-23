@@ -43,6 +43,18 @@ public sealed class LightingManager
         return Scenes.Get(layer);
     }
 
+    /// <summary>Moves the entity's light, indoor box and fog to the layer, whether or not anything is drawn.</summary>
+    public void SetLayer(Entity entity, int layer)
+    {
+        if (Lights.Has(entity))
+        {
+            Lights.SetLayer(entity, layer);
+        }
+
+        MoveVolume(Fog, entity, layer);
+        MoveVolume(Indoors, entity, layer);
+    }
+
     /// <summary>Writes what turned active or inactive and what moved, once a frame, where no Render Manager does it as it draws.</summary>
     public void Update()
     {
@@ -66,6 +78,14 @@ public sealed class LightingManager
         Lights.RemoveDestroyed(destroyed);
         Fog.RemoveDestroyed(destroyed);
         Indoors.RemoveDestroyed(destroyed);
+    }
+
+    internal static void MoveVolume(VolumeTable volumes, Entity entity, int layer)
+    {
+        if (volumes.Has(entity))
+        {
+            volumes.SetLayer(entity, layer);
+        }
     }
 
     internal void SetActive(Entity entity, bool active)

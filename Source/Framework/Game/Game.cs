@@ -230,7 +230,7 @@ public sealed class Game : IDisposable
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Lighting, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
             }
             else
             {

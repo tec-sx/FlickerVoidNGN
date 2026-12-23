@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Numerics;
 using Straylight.Extensions.Senses;
 using Straylight.Extensions.Senses.Awareness;
@@ -24,7 +25,9 @@ public static class WatchRun
     {
         Entity keeper = game.Names.Find(new EntityId(5));
         Entity player = game.Names.Find(new EntityId(6));
-        AwarenessTable awareness = game.Modules.Get<SensesExtension>().Awareness;
+        SensesExtension senses = game.Modules.Get<SensesExtension>();
+        AwarenessTable awareness = senses.Awareness;
+        TimeSpan nextLine = TimeSpan.FromSeconds(1);
         game.Navigation.Movers.MoveTo(player, Goal, false);
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
         AwarenessType dark = AwarenessType.None;
@@ -43,6 +46,13 @@ public static class WatchRun
 
             AwarenessType stage = awareness.GetStage(keeper, player);
             Vector3 place = game.Transforms.GetWorldPosition(player);
+            if (game.Engine.Time.Total >= nextLine)
+            {
+                nextLine += TimeSpan.FromSeconds(1);
+                float light = senses.Subjects.SampleLight(place + new Vector3(0, game.Navigation.Perception.GetHeight(player), 0));
+                Console.WriteLine("          Ada at " + place.X.ToString("0.00", CultureInfo.InvariantCulture) + " in light " + light.ToString("0.00", CultureInfo.InvariantCulture) + ", Bram " + stage);
+            }
+
             if (place.X < LampEdge)
             {
                 dark = Higher(dark, stage);

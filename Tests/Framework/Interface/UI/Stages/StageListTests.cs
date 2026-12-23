@@ -53,6 +53,22 @@ public sealed class StageListTests : IDisposable
     }
 
     [Fact]
+    public void AStagesLampLightsTheStageAndNeverTheWorldWithNoPictureEither()
+    {
+        _builder.WithFile("Stages/Lit.slscene", """
+            { "entities": [ { "id": "0000000000005901", "name": "Lamp", "transform": { "position": [0, 2, 0] }, "pointLight": { "intensity": 9, "range": 8 } } ] }
+            """);
+        _builder.Start();
+        Stage stage = _builder.Stages.Create("Stages/Lit.slscene", new StageDescription(StageListTestsBuilder.Layer));
+        _builder.ShowView(stage);
+        _builder.Game.Frame();
+
+        stage.IsShown.Should().BeTrue();
+        _builder.Game.Game.Lighting.GetScene(0).PointLights.Count.Should().Be(0);
+        _builder.Game.Game.Lighting.GetScene(StageListTestsBuilder.Layer).PointLights.Count.Should().Be(1);
+    }
+
+    [Fact]
     public void AStageViewShowsItsStageAtItsPlaceInPixels()
     {
         Stage stage = _builder.Build();

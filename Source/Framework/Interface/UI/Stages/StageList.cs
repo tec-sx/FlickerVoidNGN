@@ -10,6 +10,7 @@ using Straylight.Framework.Direction;
 using Straylight.Framework.Direction.Moods;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.UI.Controls;
@@ -34,6 +35,7 @@ public sealed class StageList
     private readonly SceneManager _scenes;
     private readonly TransformManager _transforms;
     private readonly AnimationManager _animation;
+    private readonly LightingManager _lighting;
     private readonly RenderManager? _render;
     private readonly DirectionManager? _direction;
     private readonly LogCategory _log;
@@ -47,6 +49,7 @@ public sealed class StageList
         ComponentKinds kinds,
         TransformManager transforms,
         AnimationManager animation,
+        LightingManager lighting,
         RenderManager? render,
         DirectionManager? direction,
         LogCategory log)
@@ -55,6 +58,7 @@ public sealed class StageList
         _scenes = scenes;
         _transforms = transforms;
         _animation = animation;
+        _lighting = lighting;
         _render = render;
         _direction = direction;
         _log = log;
@@ -134,6 +138,11 @@ public sealed class StageList
             {
                 _render.SetLayer(entity, layer);
             }
+            else
+            {
+                _lighting.SetLayer(entity, layer);
+            }
+
             if (_animation.Animators.Has(entity))
             {
                 _animation.Animators.SetRealTime(entity, true);

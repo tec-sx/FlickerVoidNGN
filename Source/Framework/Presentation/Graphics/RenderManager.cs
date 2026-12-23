@@ -128,14 +128,8 @@ public sealed class RenderManager : IDisposable
             Meshes.SetLayer(entity, layer);
         }
 
-        if (Lights.Has(entity))
-        {
-            Lights.SetLayer(entity, layer);
-        }
-
-        MoveVolume(Fog, entity, layer);
-        MoveVolume(Indoors, entity, layer);
-        MoveVolume(Probes, entity, layer);
+        _lighting.SetLayer(entity, layer);
+        LightingManager.MoveVolume(Probes, entity, layer);
         BatchHandle batch = Batches.Get(entity);
         if (!batch.IsNone)
         {
@@ -390,14 +384,6 @@ public sealed class RenderManager : IDisposable
         view.Renderer.Render(commands, scene, target, in view.Camera);
         _drawn[view.Layer] = true;
         Statistics.Views++;
-    }
-
-    private static void MoveVolume(VolumeTable volumes, Entity entity, int layer)
-    {
-        if (volumes.Has(entity))
-        {
-            volumes.SetLayer(entity, layer);
-        }
     }
 
     private int WriteMoved(ReadOnlySpan<Entity> moved)
