@@ -3,13 +3,16 @@ using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Dialogue;
 
-/// <summary>One option of a choice node: its text, when it can be taken (failing, it shows locked with the failed condition's text) and what taking it does.</summary>
-public sealed class ChoiceOption
+/// <summary>
+/// One option of a choice node: its text, when it can be taken (failing, it shows locked with what it needs), the check rolled as it is
+/// taken, if any, and what taking it does, passed or failed.
+/// </summary>
+public sealed class ChoiceOption : Requirement
 {
     public LocalizedText Text;
-    public ConditionSet Conditions = ConditionSet.Empty;
     public EffectList Effects = EffectList.Empty;
+    public EffectList FailedEffects = EffectList.Empty;
 
-    /// <summary>A failed option is left out instead of shown locked.</summary>
+    /// <summary>One that can't be taken is left out instead of shown locked.</summary>
     public bool HideLocked;
 }

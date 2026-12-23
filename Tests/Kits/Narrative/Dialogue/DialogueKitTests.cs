@@ -236,4 +236,58 @@ public sealed class DialogueKitTests
         chosen.Should().BeFalse();
         builder.Conversations.Choices.Length.Should().Be(3);
     }
+
+    [Theory]
+    [InlineData(true, false, "Dry since spring.")]
+    [InlineData(false, true, "Goodbye.")]
+    [InlineData(false, false, "Dry since spring.")]
+    public void AChoicesCheckSaysWhichOutputItGoesOnAt(bool passes, bool linked, string said)
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        string links = "\"links\": [";
+        if (linked)
+        {
+            links += " { \"from\": \"ask\", \"output\": \"firstFailed\", \"to\": \"bye\" },";
+        }
+
+        FixedRoller roller = new FixedRoller();
+        roller.Passes = passes;
+        builder.Files.Change("Flows/Mara.slflow", WithCheck().Replace("\"links\": [", links, StringComparison.Ordinal));
+        builder.Build();
+        builder.Game.Rules.Checks = roller;
+        builder.Frame();
+        builder.Talk();
+        builder.Tap(Key.Enter);
+        Framework.Rules.Tag check = builder.Conversations.Choices[0].Check;
+
+        builder.Tap(Key.Number1);
+
+        check.Should().Be(builder.Game.Tags.Get("Ada.Rich"));
+        roller.Rolls.Should().Be(1);
+        builder.Said().Should().Be(said);
+        builder.Fact("Asked.Well").Should().Be(passes);
+    }
+
+    [Fact]
+    public void AChoiceWhoseCheckIsShutIsLockedAndSaysWhatItNeeds()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        FixedRoller roller = new FixedRoller();
+        roller.IsShut = true;
+        builder.Files.Change("Flows/Mara.slflow", WithCheck());
+        builder.Build();
+        builder.Game.Rules.Checks = roller;
+        builder.Frame();
+        builder.Talk();
+
+        builder.Tap(Key.Enter);
+
+        builder.Conversations.Choices[0].IsAvailable.Should().BeFalse();
+        builder.Conversations.Choices[0].Reason.Text.Should().Be("She has heard it");
+    }
+
+    private static string WithCheck()
+    {
+        return DialogueKitTestsBuilder.Conversation.Replace("\"text\": \"The well?\" },", "\"text\": \"The well?\" }, \"check\": \"Ada.Rich\", \"needs\": { \"key\": \"Mara.Heard\", \"text\": \"She has heard it\" },", StringComparison.Ordinal);
+    }
 }

@@ -14,5 +14,9 @@ public struct OfferView
     public bool CanDo;
     public bool InReach;
     public LocalizedText Needs;
+
+    /// <summary>The check rolled as it is done, whose odds a prompt may show; none for most.</summary>
+    public Tag Check;
+
     public float Progress;
 }

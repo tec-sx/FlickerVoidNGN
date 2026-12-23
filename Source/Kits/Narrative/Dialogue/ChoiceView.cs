@@ -1,3 +1,4 @@
+using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Kits.Dialogue;
@@ -8,5 +9,9 @@ public struct ChoiceView
     public LocalizedText Text;
     public bool IsAvailable;
     public LocalizedText Reason;
+
+    /// <summary>The check rolled as it is taken, whose odds a view may show; none for most.</summary>
+    public Tag Check;
+
     public int Option;
 }
