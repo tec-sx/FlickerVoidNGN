@@ -2,6 +2,8 @@ using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Rendering.Post;
+using Straylight.Engine.Graphics.Scene;
 
 namespace Straylight.Engine.Graphics.Tests.Rendering;
 
@@ -240,6 +242,43 @@ public sealed class RendererAntiAliasingTests : IDisposable
         byCoverage.Should().BeLessThan(RailBound, "four samples a pixel see the rail between the pixels' centres");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Msaa4xSeesAPosedSkinWhereItsPosePutsIt(bool instanced)
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        PlaceSkinnedRails(instanced);
+        uint[] plain = _builder.Render();
+        uint[] reference = RenderReference(renderer);
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        uint[] msaa = _builder.Render();
+
+        double off = EdgeError(reference, plain, plain);
+        double byCoverage = EdgeError(reference, plain, msaa);
+
+        off.Should().BeGreaterThan(RailBound, "posed rails about a pixel wide are dashes with one sample");
+        byCoverage.Should().BeLessThan(RailBound, "the four samples see each rail where its joint moved it, eight pixels from where it was bound");
+    }
+
+    [Fact]
+    public void APictureTakenUnderMsaa4xIsTheOneDrawn()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", new Vector4(0.1f, 0.8f, 0.2f, 1));
+        _builder.Place(floor, 1, Vector3.Zero);
+        uint[] drawn = _builder.Render();
+
+        SmallPicture picture = renderer.TakePicture(16)!;
+
+        uint middle = RendererTestsBuilder.Pixel(drawn, 34, 34);
+        int at = ((8 * 16) + 8) * 3;
+        ((int)picture.Pixels[at + 1]).Should().BeCloseTo(RendererTestsBuilder.Green(middle), 2, "the small picture is graded from the resolved one");
+        picture.Pixels[at + 1].Should().BeGreaterThan(40);
+        picture.Pixels[1].Should().BeLessThan(picture.Pixels[at + 1], "the floor leaves the corners empty");
+    }
+
     [Fact]
     public void Msaa4xHoldsMemoryOnlyWhileItIsChosen()
     {
@@ -335,6 +374,40 @@ public sealed class RendererAntiAliasingTests : IDisposable
         {
             Matrix4x4 world = Matrix4x4.CreateScale(1.6f, 1, 0.042f) * Matrix4x4.CreateRotationY(0.11f + (0.37f * index)) * Matrix4x4.CreateTranslation(0.03f * index, 0.1f * index, (0.6f * index) - 1.2f);
             _builder.Place(rail, 2 + index, in world);
+        }
+    }
+
+    /// <summary>The rails once more as skins on one joint, each bound half a unit beside its place and moved there by the pose.</summary>
+    private void PlaceSkinnedRails(bool instanced)
+    {
+        const float Beside = 12;
+        MeshHandle paving = _builder.AddFloorMesh("Paving", new Vector4(0.05f, 0.05f, 0.05f, 1));
+        _builder.Place(paving, 1, new Vector3(0, -1, 0), 4);
+        ModelFileWriter model = new ModelFileWriter();
+        ModelFileWriter.Part part = RendererTestsBuilder.AddFloor(model);
+        part.Skin = new byte[4 * 12];
+        for (int vertex = 0; vertex < 4; vertex++)
+        {
+            part.Skin[(vertex * 12) + 8] = 255;
+        }
+
+        MeshHandle rail = _builder.LoadModel("SkinnedRail", model);
+        SkinPalette skins = _builder.Scene.Skins;
+        skins.Begin();
+        int pose = skins.Reserve(1, false, true, 0);
+        Span<Vector4> joints = skins.GetJoints(pose);
+        joints[0] = new Vector4(0, 0, 0, 1);
+        joints[1] = new Vector4(0, 0, Beside * 0.5f, 0);
+        for (int index = 0; index < 5; index++)
+        {
+            Matrix4x4 world = Matrix4x4.CreateTranslation(0, 0, -Beside) * Matrix4x4.CreateScale(1.6f, 1, 0.042f) * Matrix4x4.CreateRotationY(0.11f + (0.37f * index)) * Matrix4x4.CreateTranslation(0.03f * index, 0.1f * index, (0.6f * index) - 1.2f);
+            int row = _builder.Place(rail, 2 + index, in world);
+            _builder.Scene.Meshes.BoundsRadius[row] = 16;
+            _builder.Scene.Meshes.Pose[row] = pose;
+            if (instanced)
+            {
+                _builder.Scene.Meshes.Flags[row] = MeshFlags.InstancedSkin;
+            }
         }
     }
 
