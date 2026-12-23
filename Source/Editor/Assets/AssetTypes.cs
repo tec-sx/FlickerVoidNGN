@@ -79,6 +79,13 @@ public static class AssetTypes
         OpensNew = true,
     };
 
+    /// <summary>A vehicle: its body, wheels, engine and seats, made in the vehicle creator.</summary>
+    public static AssetType Vehicle { get; } = new("Vehicle", "Vehicle", "#D98A5B", ".slvehicle")
+    {
+        New = new AssetNew("Vehicle", "New Vehicle", "vehicle", Vehicles.VehiclePresets.WriteNew),
+        OpensNew = true,
+    };
+
     public static AssetType Shader { get; } = new("Shader", "Shader", "#B9C5CF", ".slshader", ".hlsl", ".hlsli", ".spv");
 
     public static AssetType Data { get; } = new("Data", "Data", "#8FB8A0", ".sldata");
@@ -118,7 +125,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".slproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Vehicle, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -133,7 +140,7 @@ public static class AssetTypes
     [
         new("All", []),
         new("Scenes", [Scene, Character], Scene.Color),
-        new("Art", [Model, Material, Texture, Plant, Shader], Model.Color),
+        new("Art", [Model, Material, Texture, Plant, Vehicle, Shader], Model.Color),
         new("Animation", [Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),

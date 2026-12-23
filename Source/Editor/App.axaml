@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Straylight.Editor.App"
              xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:vehicles="using:Straylight.Editor.Vehicles"
              xmlns:viewports="using:Straylight.Editor.Viewports"
              xmlns:landscape="using:Straylight.Editor.Core.Landscape"
              xmlns:water="using:Straylight.Editor.Core.Water"
@@ -41,6 +42,9 @@
     <DataTemplate DataType="water:WaterToolSettings">
       <viewports:WaterToolView />
     </DataTemplate>
+    <!-- The panels of the creations made on a stage, and the bars over it. -->
+    <DataTemplate DataType="vehicles:VehicleEditorViewModel"><vehicles:VehiclePanelView /></DataTemplate>
+    <DataTemplate DataType="vehicles:VehicleDriveViewModel"><vehicles:VehicleDriveView /></DataTemplate>
     <!-- A data object is a panel card, and so is a list of them: its items are cards in it, added by kind and removed one by one. -->
     <DataTemplate DataType="data:DataObjectViewModel">
       <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}">

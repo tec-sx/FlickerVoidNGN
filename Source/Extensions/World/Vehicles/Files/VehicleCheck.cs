@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
@@ -6,19 +7,19 @@ using Straylight.Extensions.Vehicles.Making;
 
 namespace Straylight.Extensions.Vehicles.Files;
 
-/// <summary>Tells what of a readable vehicle would drive badly, for the check of a game's content.</summary>
-internal static class VehicleCheck
+/// <summary>Finds what of a readable vehicle would drive badly, for the check of a game's content and the creator, which tells it beside its rows.</summary>
+public static class VehicleCheck
 {
     private const float Gravity = 9.81f;
 
-    public static void Tell(VehicleFile file, VehicleLibrary library, ResourceManager resources)
+    public static void Find(VehicleFile file, ResourceManager resources, List<VehicleFault> faults)
     {
         for (int i = 0; i < file.Materials.Length; i++)
         {
-            CheckMaterial(file, library, resources, file.Materials[i].File);
-            CheckMaterial(file, library, resources, file.Materials[i].Dented);
-            CheckMaterial(file, library, resources, file.Materials[i].Lit);
-            CheckMaterial(file, library, resources, file.Materials[i].Bright);
+            CheckMaterial(resources, file.Materials[i].File, faults);
+            CheckMaterial(resources, file.Materials[i].Dented, faults);
+            CheckMaterial(resources, file.Materials[i].Lit, faults);
+            CheckMaterial(resources, file.Materials[i].Bright, faults);
         }
 
         VehicleSounds sounds = file.Sounds;
@@ -30,14 +31,14 @@ internal static class VehicleCheck
         {
             if (heard[i].Length > 0 && !resources.Exists(heard[i]))
             {
-                library.Warn(file.Path + ": its sound " + heard[i] + " can't be found.");
+                Add(faults, VehicleFaultType.Sound, "its sound " + heard[i] + " can't be found.");
             }
         }
 
         Bounds hull = VehicleModel.GetHullBounds(file);
         if (file.Boat is null && hull.Min.Y < 0.02f)
         {
-            library.Warn(file.Path + ": its hull reaches the ground, so it scrapes along.");
+            Add(faults, VehicleFaultType.Balance, "its hull reaches the ground, so it scrapes along.");
         }
 
         for (int i = 0; i < file.Seats.Length; i++)
@@ -45,7 +46,7 @@ internal static class VehicleCheck
             Vector3 stand = file.Seats[i].Stand;
             if (stand.X > hull.Min.X && stand.X < hull.Max.X && stand.Z > hull.Min.Z && stand.Z < hull.Max.Z)
             {
-                library.Warn(file.Path + ": the place to stand of its seat " + file.Seats[i].Id + " is under its hull.");
+                Add(faults, VehicleFaultType.Seat, "the place to stand of its seat " + file.Seats[i].Id + " is under its hull.");
             }
         }
 
@@ -54,19 +55,25 @@ internal static class VehicleCheck
             return;
         }
 
-        CheckBalance(file, library);
-        CheckPull(file, library);
+        CheckBalance(file, faults);
+        CheckPull(file, faults);
     }
 
-    private static void CheckMaterial(VehicleFile file, VehicleLibrary library, ResourceManager resources, string path)
+    private static void Add(List<VehicleFault> faults, VehicleFaultType type, string text)
+    {
+        VehicleFault fault = new VehicleFault(type, text);
+        faults.Add(fault);
+    }
+
+    private static void CheckMaterial(ResourceManager resources, string path, List<VehicleFault> faults)
     {
         if (path.Length > 0 && !resources.Exists(path))
         {
-            library.Warn(file.Path + ": its material " + path + " can't be found.");
+            Add(faults, VehicleFaultType.Material, "its material " + path + " can't be found.");
         }
     }
 
-    private static void CheckBalance(VehicleFile file, VehicleLibrary library)
+    private static void CheckBalance(VehicleFile file, List<VehicleFault> faults)
     {
         VehicleAxle[] axles = file.Wheels.Axles;
         float front = float.MinValue;
@@ -82,17 +89,17 @@ internal static class VehicleCheck
         Vector3 middle = file.CenterOfMass;
         if (middle.Z >= front || middle.Z <= rear)
         {
-            library.Warn(file.Path + ": the middle of its mass is not between its axles, so it tips over.");
+            Add(faults, VehicleFaultType.Balance, "the middle of its mass is not between its axles, so it tips over.");
         }
 
         if (file.Drive.Lean == 0 && middle.Y * file.Drive.Grip > narrowest)
         {
-            library.Warn(file.Path + ": the middle of its mass is high for its track, so it may roll over in a hard turn.");
+            Add(faults, VehicleFaultType.Balance, "the middle of its mass is high for its track, so it may roll over in a hard turn.");
         }
     }
 
     // The pull from standing still, against what a slope of 20 percent asks and what the driven wheels hold on the road.
-    private static void CheckPull(VehicleFile file, VehicleLibrary library)
+    private static void CheckPull(VehicleFile file, List<VehicleFault> faults)
     {
         VehicleDrive drive = file.Drive;
         VehicleAxle[] axles = file.Wheels.Axles;
@@ -107,7 +114,7 @@ internal static class VehicleCheck
 
         if (driven == 0 || drive.Torque == 0)
         {
-            library.Warn(file.Path + ": no axle is driven, so it only rolls.");
+            Add(faults, VehicleFaultType.Pull, "no axle is driven, so it only rolls.");
             return;
         }
 
@@ -115,13 +122,13 @@ internal static class VehicleCheck
         float pull = drive.Torque * redline / (drive.TopSpeed * 1.1f);
         if (pull < file.Mass * Gravity * 0.22f)
         {
-            library.Warn(file.Path + ": it pulls too little to climb a slope of 20 percent.");
+            Add(faults, VehicleFaultType.Pull, "it pulls too little to climb a slope of 20 percent.");
         }
 
         float held = file.Mass * Gravity * drive.Grip * driven / axles.Length;
         if (pull > 1.5f * held)
         {
-            library.Warn(file.Path + ": it pulls far more than its driven wheels hold, so they spin from rest.");
+            Add(faults, VehicleFaultType.Pull, "it pulls far more than its driven wheels hold, so they spin from rest.");
         }
     }
 }

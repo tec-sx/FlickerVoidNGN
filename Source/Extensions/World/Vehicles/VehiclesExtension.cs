@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Extensions.Vehicles.Driving;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Rules;
@@ -80,7 +81,12 @@ public sealed class VehiclesExtension : GameModule
         VehicleFile? file = _library!.Find(path);
         if (file is not null)
         {
-            VehicleCheck.Tell(file, _library, game.Engine.Resources);
+            List<VehicleFault> faults = new List<VehicleFault>();
+            VehicleCheck.Find(file, game.Engine.Resources, faults);
+            for (int i = 0; i < faults.Count; i++)
+            {
+                _library.Warn(path + ": " + faults[i].Text);
+            }
         }
 
         return true;

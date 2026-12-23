@@ -1666,6 +1666,22 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
   </Style>
+  <!-- A vehicle to start from: its picture over its name. -->
+  <Style Selector="Button.layerSwatch.vehicle">
+    <Setter Property="Width" Value="92" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Margin" Value="0,0,4,4" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.layerSwatch.vehicle Border.picture">
+    <Setter Property="Height" Value="56" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
+  </Style>
   <Style Selector="ToggleButton.layerSwatch:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />

@@ -27,6 +27,7 @@
     <ProjectReference Include="../Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../Extensions/World/Water/Straylight.Extensions.Water.csproj" />
     <ProjectReference Include="../Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <ProjectReference Include="../Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
   </ItemGroup>
@@ -35,6 +36,8 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
+    <AvaloniaResource Include="Vehicles/Presets/*.png" />
+    <EmbeddedResource Include="../Extensions/World/Vehicles/Content/*.slvehicle" LogicalName="Vehicles/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Tools/Blender/flickervoid_round_trip.py" LogicalName="flickervoid_round_trip.py" />
   </ItemGroup>
   <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->

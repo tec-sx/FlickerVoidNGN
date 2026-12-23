@@ -193,7 +193,7 @@ public sealed partial class MainWindowViewModel
 
     private static bool IsShownInGame(string fullPath)
     {
-        string[] extensions = new string[] { ".slenv", ".slmood", ".slmat", ".slmaster", ".slflow", ".slfoliage", ".slcharacter", ".slblend", ".slanim", ".slmotions" };
+        string[] extensions = new string[] { ".slenv", ".slmood", ".slmat", ".slmaster", ".slflow", ".slfoliage", ".slvehicle", ".slcharacter", ".slblend", ".slanim", ".slmotions" };
         for (int i = 0; i < extensions.Length; i++)
         {
             if (fullPath.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))
