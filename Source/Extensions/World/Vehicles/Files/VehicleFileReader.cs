@@ -13,6 +13,7 @@ namespace Straylight.Extensions.Vehicles.Files;
 internal static class VehicleFileReader
 {
     private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper" };
+    private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
 
     public static VehicleFile? Read(JsonElement root, string path, List<string> problems)
     {
@@ -27,6 +28,7 @@ internal static class VehicleFileReader
         file.Seats = ReadSeats(fields, file);
         file.Helpers = ReadHelpers(fields);
         file.Damage = ReadDamage(fields);
+        file.Sounds = ReadSounds(fields, file.Drive);
         file.CenterOfMass = fields.Vector("centerOfMass"u8, new Vector3(0, file.Wheels.Radius, 0));
         fields.TellUnread();
         if (file.Hull.Length == 0)
@@ -78,6 +80,8 @@ internal static class VehicleFileReader
             material.Name = property.Name;
             material.File = item.Text("file"u8, string.Empty);
             material.Dented = item.Text("dented"u8, string.Empty);
+            material.Lit = item.Text("lit"u8, string.Empty);
+            material.Bright = item.Text("bright"u8, string.Empty);
             materials.Add(material);
         }
 
@@ -118,6 +122,8 @@ internal static class VehicleFileReader
                 {
                     item.Tell("material"u8, "names no material of the file, so it is drawn with the default.");
                 }
+
+                piece.Lamp = (VehicleLampType)item.Word("lamp"u8, LampNames, 0);
             }
 
             pieces.Add(piece);
@@ -573,6 +579,27 @@ internal static class VehicleFileReader
         damage.WreckSpeed = fields.Number("wreckSpeed"u8, 14, damage.DentSpeed + 1, 100);
         damage.BreaksDown = fields.Switch("breaksDown"u8, false);
         return damage;
+    }
+
+    private static VehicleSounds ReadSounds(FieldReader root, VehicleDrive drive)
+    {
+        VehicleSounds sounds = new VehicleSounds();
+        FieldReader fields = root.Inside("sounds"u8);
+        sounds.Idle = fields.Text("idle"u8, string.Empty);
+        sounds.Running = fields.Text("running"u8, string.Empty);
+        sounds.IdleRpm = fields.Number("idleRpm"u8, drive.Idle, 100, 10000);
+        sounds.RunningRpm = fields.Number("runningRpm"u8, MathF.Max(drive.Redline / 2, sounds.IdleRpm + 1), sounds.IdleRpm + 1, 30000);
+        sounds.Gears = fields.Int("gears"u8, 4, 1, 8);
+        sounds.Tyres = fields.Text("tyres"u8, string.Empty);
+        sounds.Skid = fields.Text("skid"u8, string.Empty);
+        sounds.Wind = fields.Text("wind"u8, string.Empty);
+        sounds.Start = fields.Text("start"u8, string.Empty);
+        sounds.Stop = fields.Text("stop"u8, string.Empty);
+        sounds.Horn = fields.Text("horn"u8, string.Empty);
+        sounds.Door = fields.Text("door"u8, string.Empty);
+        sounds.Knock = fields.Text("knock"u8, string.Empty);
+        sounds.Crash = fields.Text("crash"u8, string.Empty);
+        return sounds;
     }
 
     private static float GetArea(Vector2[] outline)

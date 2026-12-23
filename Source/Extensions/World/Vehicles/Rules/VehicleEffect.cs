@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
@@ -12,6 +13,12 @@ public sealed class VehicleEffect : Effect
     private readonly VehicleSubject _subject;
 
     public readonly VehicleEffectType Type;
+
+    /// <summary>Whether it is locked and its lamps are on, and which indicators blink (an <see cref="IndicatorType"/>); null and -1 leave them as they are.</summary>
+    public bool? Locked;
+    public bool? Lamps;
+    public int Indicators = -1;
+    public bool Honks;
 
     /// <summary>The door it opens or shuts, or the part it takes off.</summary>
     public string Part = string.Empty;
@@ -45,11 +52,8 @@ public sealed class VehicleEffect : Effect
 
         switch (Type)
         {
-            case VehicleEffectType.Lock:
-                _vehicles.SetLocked(vehicle, true);
-                break;
-            case VehicleEffectType.Unlock:
-                _vehicles.SetLocked(vehicle, false);
+            case VehicleEffectType.Set:
+                Set(vehicle);
                 break;
             case VehicleEffectType.OpenDoor:
                 _vehicles.OpenDoor(vehicle, Part, true);
@@ -76,6 +80,29 @@ public sealed class VehicleEffect : Effect
             default:
                 Park(vehicle);
                 break;
+        }
+    }
+
+    private void Set(Entity vehicle)
+    {
+        if (Locked.HasValue)
+        {
+            _vehicles.SetLocked(vehicle, Locked.Value);
+        }
+
+        if (Lamps.HasValue)
+        {
+            _vehicles.Lamps.SetOn(vehicle, Lamps.Value);
+        }
+
+        if (Indicators >= 0)
+        {
+            _vehicles.Lamps.SetIndicators(vehicle, (IndicatorType)Indicators);
+        }
+
+        if (Honks)
+        {
+            _vehicles.Honk(vehicle);
         }
     }
 

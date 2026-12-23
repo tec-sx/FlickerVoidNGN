@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Making;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Graphics.Looks;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Layers;
@@ -119,6 +117,8 @@ public sealed class VehicleWear
                 _vehicles.MakePart(row, i);
             }
         }
+
+        _vehicles.Lamps.Refresh(row);
 
         SetCondition(vehicle, VehicleSideType.None, 1);
     }
@@ -279,19 +279,19 @@ public sealed class VehicleWear
             return;
         }
 
-        MeshLookTable looks = _game.Graphics.Meshes;
         for (int i = 0; i < vehicle.Parts.Length; i++)
         {
             LookSlot[] slots = vehicle.Model.Parts[i].Slots;
             for (int slot = 0; slot < slots.Length && !vehicle.Parts[i].IsNone; slot++)
             {
-                Material? material = vehicle.Model.GetMaterial(in slots[slot], isDented);
-                if (slots[slot].Side == side && material is not null)
+                if (slots[slot].Side == side)
                 {
-                    looks.SetMaterial(vehicle.Parts[i], slot, material);
+                    _vehicles.Lamps.Paint(vehicle, i, slot);
                 }
             }
         }
+
+        _vehicles.Lamps.Refresh(vehicle);
     }
 
     // The part of the side that comes off next: the nearest to the point; -1 when none is left.
@@ -329,6 +329,7 @@ public sealed class VehicleWear
         Vector3 position = _game.Transforms.GetWorldPosition(entity);
         Quaternion rotation = _game.Transforms.GetWorldRotation(entity);
         _vehicles.TakeOff(vehicle, part);
+        _vehicles.Lamps.Refresh(vehicle);
         _game.Transforms.SetParent(entity, Entity.None);
         _game.Transforms.SetWorld(entity, position, rotation);
 

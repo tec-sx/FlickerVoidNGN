@@ -21,6 +21,12 @@ internal readonly struct VehicleSides
         _half = hull.Extents;
     }
 
+    /// <summary>Whether the point is nearer to the tail than to the nose.</summary>
+    public bool IsBehind(Vector3 point)
+    {
+        return point.Z < _middle.Z;
+    }
+
     /// <summary>The side a knock at the point lands on.</summary>
     public VehicleSideType FindSide(Vector3 point)
     {

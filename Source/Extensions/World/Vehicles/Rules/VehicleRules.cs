@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -13,8 +14,10 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// </summary>
 internal sealed class VehicleRules
 {
-    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked" };
+    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit" };
     private static readonly string[] SideNames = new string[] { "", "front", "rear", "left", "right" };
+
+    private static readonly string[] IndicatorNames = new string[] { "", "none", "left", "right", "both" };
 
     private readonly VehicleTable _vehicles;
     private readonly EntityNames _names;
@@ -67,15 +70,26 @@ internal sealed class VehicleRules
         return condition;
     }
 
+    // Only what it names is set; the rest stays as it is.
     private Effect ReadSet(FieldReader fields)
     {
-        VehicleEffectType type = VehicleEffectType.Unlock;
-        if (fields.Switch("locked"u8, true))
+        VehicleEffect effect = Make(fields, VehicleEffectType.Set);
+        effect.Locked = ReadChoice(fields, "locked"u8);
+        effect.Lamps = ReadChoice(fields, "lamps"u8);
+        effect.Indicators = fields.Word("indicators"u8, IndicatorNames, 0) - 1;
+        effect.Honks = fields.Switch("horn"u8, false);
+        return effect;
+    }
+
+    private static bool? ReadChoice(FieldReader fields, ReadOnlySpan<byte> name)
+    {
+        JsonElement value;
+        if (!fields.TryGet(name, out value))
         {
-            type = VehicleEffectType.Lock;
+            return null;
         }
 
-        return Make(fields, type);
+        return fields.Switch(name, false);
     }
 
     private Effect ReadOpenDoor(FieldReader fields)

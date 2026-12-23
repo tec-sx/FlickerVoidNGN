@@ -8,6 +8,7 @@ using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Extensions.Vehicles.Tests.Files;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -39,6 +40,7 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     private Game? _game;
     private bool _playing = true;
     private bool _drawn;
+    private bool _heard;
 
     public VehicleTableTestsBuilder()
     {
@@ -117,6 +119,13 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>With sound, mixed and played nowhere.</summary>
+    public VehicleTableTestsBuilder Heard()
+    {
+        _heard = true;
+        return this;
+    }
+
     public VehicleTableTestsBuilder Editing()
     {
         _playing = false;
@@ -158,7 +167,12 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
-        options.Presentation = _drawn;
+        options.Presentation = _drawn || _heard;
+        if (_heard)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         if (_drawn)
         {
             GraphicsOptions graphics = new GraphicsOptions();

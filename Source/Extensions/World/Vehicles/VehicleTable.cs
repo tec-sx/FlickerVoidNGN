@@ -6,8 +6,11 @@ using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Extensions.Vehicles.Making;
+using Straylight.Extensions.Vehicles.Marks;
 using Straylight.Extensions.Vehicles.Seats;
+using Straylight.Extensions.Vehicles.Sounds;
 using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
@@ -36,6 +39,11 @@ public sealed class VehicleTable
 
     /// <summary>What knocks have done to them.</summary>
     public readonly VehicleWear Wear;
+
+    public readonly VehicleLamps Lamps;
+
+    internal readonly VehicleVoices Voices;
+    internal readonly WheelMarks Marks;
 
     /// <summary>In metres: one that falls so far under where it was parked is put back there.</summary>
     internal const float FallDepth = 200;
@@ -67,6 +75,9 @@ public sealed class VehicleTable
         _events = game.Events.Declare<VehicleEvent>(this);
         Seats = new VehicleSeats(game, this);
         Wear = new VehicleWear(game, this);
+        Lamps = new VehicleLamps(game, this);
+        Voices = new VehicleVoices(game, this, _events);
+        Marks = new WheelMarks(game);
     }
 
     public int Count
@@ -173,6 +184,7 @@ public sealed class VehicleTable
             }
         }
 
+        Lamps.Refresh(vehicle);
         if (velocity != Vector3.Zero || turning != Vector3.Zero)
         {
             physics.SetVelocity(entity, velocity);
@@ -379,6 +391,11 @@ public sealed class VehicleTable
             return false;
         }
 
+        if (row.Open[door] != open)
+        {
+            Voices.Play(row, row.File.Sounds.Door);
+        }
+
         row.Open[door] = open;
         if (!_opening.Contains(row))
         {
@@ -386,6 +403,12 @@ public sealed class VehicleTable
         }
 
         return true;
+    }
+
+    public void Honk(Entity vehicle)
+    {
+        Vehicle row = Get(vehicle);
+        Voices.Play(row, row.File.Sounds.Horn);
     }
 
     /// <summary>Whether the door stands open or is on its way there.</summary>
@@ -501,6 +524,8 @@ public sealed class VehicleTable
             Entity last = _map.GetEntity(_map.Count - 1);
             Remove(last);
         }
+
+        Marks.Clear();
     }
 
     /// <summary>Makes the vehicles of files changed on disk again; one whose file can no longer be read keeps the one it has.</summary>
@@ -544,7 +569,11 @@ public sealed class VehicleTable
         else
         {
             _driven.Remove(vehicle);
+            vehicle.IsBraking = false;
         }
+
+        Voices.SetRunning(vehicle, isDriven);
+        Lamps.Refresh(vehicle);
     }
 
     internal Vehicle Get(Entity entity)
@@ -656,8 +685,10 @@ public sealed class VehicleTable
         }
 
         vehicle.Occupants = new Entity[model.File.Seats.Length];
+        vehicle.Lights = new Entity[model.Lamps.Length];
         vehicle.Grip = 1;
         vehicle.Wheels = new Entity[model.WheelNames.Length];
+        vehicle.Marks = new WheelMark[model.WheelNames.Length];
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
             Transform place = PlaceWheel(model.Wheels[i].Position, Quaternion.Identity);
@@ -681,6 +712,8 @@ public sealed class VehicleTable
 
     private void Unmake(Vehicle vehicle)
     {
+        Lamps.Forget(vehicle);
+        Voices.Forget(vehicle);
         Wear.DropLoose(vehicle);
         _game.Physics.RemoveBody(vehicle.Entity);
         if (_game.Animation.Reaches.IsOwned(vehicle.Entity))
@@ -751,8 +784,7 @@ public sealed class VehicleTable
 
             for (int i = 0; i < slots; i++)
             {
-                bool isDented = vehicle.Condition[(int)made.Slots[i].Side] < VehicleWear.Dents;
-                _painted[i] = vehicle.Model.GetMaterial(in made.Slots[i], isDented)!;
+                _painted[i] = Lamps.GetMaterial(vehicle, in made.Slots[i])!;
             }
 
             ReadOnlySpan<Material> materials = new ReadOnlySpan<Material>(_painted, 0, slots);

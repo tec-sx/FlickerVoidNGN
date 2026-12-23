@@ -1,0 +1,9 @@
+// Red glass with a small bulb behind it.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.05, 0.03],
+    "glow": 1.8,
+    "lit": 0.3
+  }
+}

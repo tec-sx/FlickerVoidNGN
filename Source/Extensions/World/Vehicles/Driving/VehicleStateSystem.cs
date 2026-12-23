@@ -48,20 +48,21 @@ internal sealed class VehicleStateSystem : GameSystem
 
     private void MoveOn(float seconds)
     {
+        float rain = _vehicles.GetRain();
         ReadOnlySpan<Entity> awake = _game.Physics.Wheels.Awake;
         for (int i = 0; i < awake.Length; i++)
         {
             Vehicle? vehicle = _vehicles.Find(awake[i]);
             if (vehicle is not null)
             {
-                TurnWheels(vehicle);
+                TurnWheels(vehicle, rain);
                 Look(vehicle);
             }
         }
 
         _vehicles.Wear.TakeKnocks();
 
-        bool wipes = _vehicles.GetRain() > WipesFrom;
+        bool wipes = rain > WipesFrom;
         List<Vehicle> driven = _vehicles.Driven;
         for (int i = 0; i < driven.Count; i++)
         {
@@ -148,10 +149,12 @@ internal sealed class VehicleStateSystem : GameSystem
         }
     }
 
-    private void TurnWheels(Vehicle vehicle)
+    private void TurnWheels(Vehicle vehicle, float rain)
     {
         Span<WheelState> states = stackalloc WheelState[WheeledTable.MostWheels];
         _game.Physics.Wheels.GetWheels(vehicle.Entity, states);
+        _vehicles.Marks.Follow(vehicle, states, vehicle.File.Wheels.Width, rain);
+        vehicle.Slip = 0;
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
             if (vehicle.Wheels[i].IsNone)
@@ -160,6 +163,12 @@ internal sealed class VehicleStateSystem : GameSystem
             }
 
             ref WheelState state = ref states[i];
+            if (state.HasContact)
+            {
+                float slip = MathF.Max(MathF.Abs(state.SlipAlong), MathF.Abs(state.SlipAcross));
+                vehicle.Slip = MathF.Max(vehicle.Slip, slip);
+            }
+
             Transform place = VehicleTable.PlaceWheel(state.Position, state.Rotation);
             _game.Transforms.SetLocal(vehicle.Wheels[i], in place);
         }

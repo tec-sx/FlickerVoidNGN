@@ -40,6 +40,7 @@ public sealed class VehicleFile
     public VehicleSeat[] Seats = Array.Empty<VehicleSeat>();
     public VehicleHelper[] Helpers = Array.Empty<VehicleHelper>();
     public VehicleDamage Damage;
+    public VehicleSounds Sounds = new VehicleSounds();
 
     public VehicleFile(string path)
     {

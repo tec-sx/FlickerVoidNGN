@@ -62,6 +62,8 @@ public sealed class VehiclesExtension : GameModule
         game.Frame.Add(FramePhaseType.Logic, drive, 20);
         VehicleStateSystem state = new VehicleStateSystem(game, _vehicles);
         game.Frame.Add(FramePhaseType.Simulated, state, 0);
+        VehiclePresentationSystem presentation = new VehiclePresentationSystem(_vehicles);
+        game.Frame.Add(FramePhaseType.Presentation, presentation, 0);
     }
 
     /// <summary>Reads a vehicle's file and tells what would drive badly.</summary>

@@ -9,8 +9,8 @@
     "trim": {"file": "Extensions/Vehicles/Materials/Trim.slmat"},
     "leather": {"file": "Extensions/Vehicles/Materials/Tan Leather.slmat"},
     "tyre": {"file": "Extensions/Vehicles/Materials/Tyre.slmat"},
-    "head lens": {"file": "Extensions/Vehicles/Materials/Head Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat"},
-    "tail lens": {"file": "Extensions/Vehicles/Materials/Tail Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat"}
+    "head lens": {"file": "Extensions/Vehicles/Materials/Head Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat", "lit": "Extensions/Vehicles/Materials/Head Lens Lit.slmat"},
+    "tail lens": {"file": "Extensions/Vehicles/Materials/Tail Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat", "lit": "Extensions/Vehicles/Materials/Tail Lens Lit.slmat", "bright": "Extensions/Vehicles/Materials/Tail Lens Bright.slmat"}
   },
   "hull": [
     {"profile": [[0.5, 0.3], [0.55, 0.85], [0.3, 1], [-0.6, 0.88], [-0.8, 0.8], [-0.5, 0.25], [0.36, 0.25]], "width": 0.36}
@@ -68,7 +68,7 @@
       {"cylinder": [0.052, 0.018, 18], "bevel": 0.006, "position": [0.275, 1.243, 0.353], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome", "mirror": true},
       {"cylinder": [0.088, 0.03, 22], "bevel": 0.01, "position": [0, 0.859, 0.624], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome"},
       {"cylinder": [0.085, 0.12, 22], "bevel": 0.035, "position": [0, 0.859, 0.569], "rotation": [0, -0.70711, 0, 0.70711], "material": "trim"},
-      {"cylinder": [0.076, 0.03, 22], "bevel": 0.012, "position": [0, 0.859, 0.635], "rotation": [0, -0.70711, 0, 0.70711], "material": "head lens"},
+      {"cylinder": [0.076, 0.03, 22], "bevel": 0.012, "position": [0, 0.859, 0.635], "rotation": [0, -0.70711, 0, 0.70711], "material": "head lens", "lamp": "head"},
       {"cylinder": [0.045, 0.04, 16], "bevel": 0.008, "position": [0, 0.973, 0.453], "rotation": [-0.35356, -0.61238, 0.35356, 0.61238], "material": "trim"}
     ] },
     { "id": "mudguard.1", "detaches": true, "moves": {"by": "steer", "pivot": [0, 0.733, 0.453], "axis": [0, 0.891, -0.454], "angle": -30}, "pieces": [
@@ -78,7 +78,7 @@
     { "id": "mudguard.2", "detaches": true, "pieces": [
       {"profile": [[-0.426, 0.519], [-0.486, 0.585], [-0.559, 0.635], [-0.643, 0.666], [-0.731, 0.675], [-0.819, 0.663], [-0.902, 0.629], [-0.974, 0.577], [-1.031, 0.509], [-1.07, 0.429], [-1.089, 0.342], [-1.076, 0.341], [-1.058, 0.425], [-1.02, 0.502], [-0.965, 0.567], [-0.896, 0.618], [-0.816, 0.65], [-0.731, 0.662], [-0.646, 0.653], [-0.565, 0.624], [-0.494, 0.576], [-0.437, 0.512]], "width": 0.145, "bevel": 0.004, "material": "paint"},
       {"cylinder": [0.009, 0.358, 8], "position": [0.085, 0.485, -0.762], "rotation": [0, 0.14816, 0.69141, 0.70711], "material": "chrome", "mirror": true},
-      {"cylinder": [0.04, 0.05, 16], "bevel": 0.014, "position": [0, 0.7, -1.02], "rotation": [0, -0.70711, 0, 0.70711], "material": "tail lens"},
+      {"cylinder": [0.04, 0.05, 16], "bevel": 0.014, "position": [0, 0.7, -1.02], "rotation": [0, -0.70711, 0, 0.70711], "material": "tail lens", "lamp": "tail"},
       {"cylinder": [0.046, 0.05, 16], "position": [0, 0.7, -0.995], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome"},
       {"box": [0.04, 0.05, 0.08], "position": [0, 0.665, -0.97], "material": "trim"},
       {"box": [0.17, 0.13, 0.01], "position": [0, 0.505, -1.082], "rotation": [0.08716, 0, 0, 0.99619], "material": "cream"},
@@ -121,5 +121,20 @@
     {"id": "Pillion", "sit": [0, 0.48, -0.52], "stand": [0.75, 0, -0.55], "parameter": "Sitting"}
   ],
   "helpers": {"Exhaust": [-0.19, 0.345, -0.9], "Engine": [0, 0.45, 0.1]},
-  "damage": {"dentSpeed": 4, "wreckSpeed": 14}
+  "damage": {"dentSpeed": 4, "wreckSpeed": 14},
+  "sounds": {
+    "idle": "Extensions/Vehicles/Sounds/Motorcycle Idle.slsound",
+    "running": "Extensions/Vehicles/Sounds/Motorcycle Running.slsound",
+    "idleRpm": 1000,
+    "runningRpm": 4500,
+    "gears": 5,
+    "tyres": "Extensions/Vehicles/Sounds/Tyres.slsound",
+    "skid": "Extensions/Vehicles/Sounds/Skid.slsound",
+    "wind": "Extensions/Vehicles/Sounds/Wind.slsound",
+    "start": "Extensions/Vehicles/Sounds/Motorcycle Start.slsound",
+    "stop": "Extensions/Vehicles/Sounds/Motorcycle Stop.slsound",
+    "horn": "Extensions/Vehicles/Sounds/Motorcycle Horn.slsound",
+    "knock": "Extensions/Vehicles/Sounds/Knock.slsound",
+    "crash": "Extensions/Vehicles/Sounds/Crash.slsound"
+  }
 }

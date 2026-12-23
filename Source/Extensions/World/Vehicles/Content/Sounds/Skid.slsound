@@ -1,0 +1,1 @@
+{ "clips": ["Extensions/Vehicles/Sounds/Skid.ogg"], "bus": "effects", "loops": true, "volume": 0.55, "near": 3, "range": 50 }

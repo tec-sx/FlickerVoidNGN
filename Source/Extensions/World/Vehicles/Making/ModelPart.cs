@@ -24,6 +24,9 @@ internal sealed class ModelPart
     public Mesh? Mesh;
     public LookSlot[] Slots = Array.Empty<LookSlot>();
 
+    /// <summary>The lamps in it, their places about the origin.</summary>
+    public ModelLamp[] Lamps = Array.Empty<ModelLamp>();
+
     /// <summary>What it falls as once it came off; made when the first does.</summary>
     public ShapeHandle Loose = ShapeHandle.None;
 }

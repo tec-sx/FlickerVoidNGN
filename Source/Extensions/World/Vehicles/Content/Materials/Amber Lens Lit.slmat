@@ -1,0 +1,9 @@
+// Orange glass with its bulb lit.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.4, 0.05],
+    "glow": 5,
+    "lit": 0.3
+  }
+}

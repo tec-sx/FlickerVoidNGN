@@ -63,6 +63,8 @@ internal sealed class VehicleDriveSystem : GameSystem
             shaped.Throttle = 0;
         }
 
+        vehicle.Pull = shaped.Throttle;
+        _vehicles.Lamps.SetBraking(vehicle, shaped.Brake > vehicle.File.Drive.EngineBrake);
         SetGrip(vehicle, grip);
         wheels.SetInput(vehicle.Entity, shaped.Throttle, vehicle.Steer, shaped.Brake, shaped.HandBrake);
     }

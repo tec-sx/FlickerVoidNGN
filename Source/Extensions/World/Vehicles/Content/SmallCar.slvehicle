@@ -10,9 +10,9 @@
     "leather": {"file": "Extensions/Vehicles/Materials/Tan Leather.slmat"},
     "tyre": {"file": "Extensions/Vehicles/Materials/Tyre.slmat"},
     "rim": {"file": "Extensions/Vehicles/Materials/Cream Paint.slmat", "dented": "Extensions/Vehicles/Materials/Cream Paint Dented.slmat"},
-    "head lens": {"file": "Extensions/Vehicles/Materials/Head Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat"},
-    "tail lens": {"file": "Extensions/Vehicles/Materials/Tail Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat"},
-    "amber lens": {"file": "Extensions/Vehicles/Materials/Amber Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat"}
+    "head lens": {"file": "Extensions/Vehicles/Materials/Head Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat", "lit": "Extensions/Vehicles/Materials/Head Lens Lit.slmat"},
+    "tail lens": {"file": "Extensions/Vehicles/Materials/Tail Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat", "lit": "Extensions/Vehicles/Materials/Tail Lens Lit.slmat", "bright": "Extensions/Vehicles/Materials/Tail Lens Bright.slmat"},
+    "amber lens": {"file": "Extensions/Vehicles/Materials/Amber Lens.slmat", "dented": "Extensions/Vehicles/Materials/Cracked Glass.slmat", "lit": "Extensions/Vehicles/Materials/Amber Lens Lit.slmat"}
   },
   "hull": [
     {"profile": [[1.86, 0.3], [1.84, 0.68], [1.45, 0.86], [0.7, 0.94], [-1.62, 0.94], [-1.86, 0.7], [-1.86, 0.3], [-1.7, 0.2], [1.7, 0.2]], "width": 1.6},
@@ -48,16 +48,16 @@
       {"profile": [[-0.49, 0.92], [-1.17, 0.92], [-1.01, 1.365], [-0.48, 1.365]], "width": 0.015, "lean": -0.125, "position": [0.728, 0, 0], "material": "glass", "mirror": true},
       {"profile": [[0.755, 0.915], [0.72, 0.915], [0.72, 0.932], [0.755, 0.932]], "width": 1.42, "material": "chrome"},
       {"cylinder": [0.125, 0.09, 20], "bevel": 0.025, "position": [0.54, 0.655, 1.775], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome", "mirror": true},
-      {"cylinder": [0.1, 0.05, 20], "bevel": 0.02, "position": [0.54, 0.655, 1.815], "rotation": [0, -0.70711, 0, 0.70711], "material": "head lens", "mirror": true},
-      {"box": [0.12, 0.045, 0.03], "bevel": 0.008, "position": [0.56, 0.47, 1.835], "material": "amber lens", "mirror": true},
+      {"cylinder": [0.1, 0.05, 20], "bevel": 0.02, "position": [0.54, 0.655, 1.815], "rotation": [0, -0.70711, 0, 0.70711], "material": "head lens", "mirror": true, "lamp": "head"},
+      {"box": [0.12, 0.045, 0.03], "bevel": 0.008, "position": [0.56, 0.47, 1.835], "material": "amber lens", "mirror": true, "lamp": "indicator"},
       {"profile": [[1.8, 0.55], [1.845, 0.55], [1.832, 0.71], [1.78, 0.72]], "width": 0.66, "bevel": 0.01, "material": "trim"},
       {"box": [0.62, 0.012, 0.02], "position": [0, 0.575, 1.838], "material": "chrome"},
       {"box": [0.62, 0.012, 0.02], "position": [0, 0.61, 1.838], "material": "chrome"},
       {"box": [0.62, 0.012, 0.02], "position": [0, 0.645, 1.838], "material": "chrome"},
       {"box": [0.62, 0.012, 0.02], "position": [0, 0.68, 1.838], "material": "chrome"},
       {"cylinder": [0.045, 0.03, 16], "bevel": 0.01, "position": [0, 0.63, 1.85], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome"},
-      {"box": [0.1, 0.2, 0.04], "bevel": 0.012, "position": [0.62, 0.56, -1.83], "material": "tail lens", "mirror": true},
-      {"box": [0.1, 0.06, 0.04], "bevel": 0.012, "position": [0.62, 0.765, -1.808], "material": "amber lens", "mirror": true},
+      {"box": [0.1, 0.2, 0.04], "bevel": 0.012, "position": [0.62, 0.56, -1.83], "material": "tail lens", "mirror": true, "lamp": "tail"},
+      {"box": [0.1, 0.06, 0.04], "bevel": 0.012, "position": [0.62, 0.765, -1.808], "material": "amber lens", "mirror": true, "lamp": "indicator"},
       {"box": [0.3, 0.03, 0.03], "bevel": 0.008, "position": [0, 0.72, -1.835], "material": "chrome"},
       {"box": [0.42, 0.11, 0.012], "position": [0, 0.575, -1.845], "material": "rim"},
       {"cylinder": [0.028, 0.2, 12], "bevel": 0.004, "position": [0.42, 0.235, -1.8], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome"},
@@ -145,5 +145,21 @@
     {"id": "Behind.Right", "sit": [-0.33, 0.3, -0.62], "door": "door.1R", "stand": [-1.45, 0, -0.35], "parameter": "Sitting"}
   ],
   "helpers": {"Exhaust": [0.42, 0.235, -1.92], "Engine": [0, 0.6, 1.3], "Camera.Inside": [0, 1.15, -0.75]},
-  "damage": {"dentSpeed": 4, "wreckSpeed": 14}
+  "damage": {"dentSpeed": 4, "wreckSpeed": 14},
+  "sounds": {
+    "idle": "Extensions/Vehicles/Sounds/Car Idle.slsound",
+    "running": "Extensions/Vehicles/Sounds/Car Running.slsound",
+    "idleRpm": 900,
+    "runningRpm": 3200,
+    "gears": 4,
+    "tyres": "Extensions/Vehicles/Sounds/Tyres.slsound",
+    "skid": "Extensions/Vehicles/Sounds/Skid.slsound",
+    "wind": "Extensions/Vehicles/Sounds/Wind.slsound",
+    "start": "Extensions/Vehicles/Sounds/Car Start.slsound",
+    "stop": "Extensions/Vehicles/Sounds/Car Stop.slsound",
+    "horn": "Extensions/Vehicles/Sounds/Car Horn.slsound",
+    "door": "Extensions/Vehicles/Sounds/Door.slsound",
+    "knock": "Extensions/Vehicles/Sounds/Knock.slsound",
+    "crash": "Extensions/Vehicles/Sounds/Crash.slsound"
+  }
 }
