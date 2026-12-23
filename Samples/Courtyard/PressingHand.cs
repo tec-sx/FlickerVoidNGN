@@ -8,7 +8,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// A hand that does what it is told, one thing every half second (<c>--press 0x3,Enter,Tab,228:96</c>), for a run with nobody at the keys and
-/// for pictures of the menus: a number clicks on the entity with that id, two on that pixel, a key's name presses the key and any other word waits.
+/// for pictures of the menus: a number clicks on the entity with that id, two click on that pixel, a key's name presses the key and any other word waits.
 /// </summary>
 internal sealed class PressingHand
 {
@@ -20,6 +20,7 @@ internal sealed class PressingHand
     private int _next;
     private Key _held;
     private bool _clicked;
+    private double _nextAt = First;
 
     public PressingHand(Game game, string presses)
     {
@@ -43,11 +44,12 @@ internal sealed class PressingHand
         }
 
         double now = _game.Engine.Time.Total.TotalSeconds;
-        if (_next == _presses.Length || now < First + (_next * Between))
+        if (_next == _presses.Length || now < _nextAt)
         {
             return;
         }
 
+        _nextAt = now + Between;
         string press = _presses[_next];
         _next++;
         if (press.StartsWith("0x", StringComparison.Ordinal))

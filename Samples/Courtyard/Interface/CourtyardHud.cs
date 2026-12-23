@@ -378,7 +378,7 @@ public sealed class CourtyardHud : GameSystem
 
     private void UpdatePrompt()
     {
-        if (_interactions is null)
+        if (_interactions is null || _drivingShown)
         {
             Actions.SetPointing(false);
             return;
