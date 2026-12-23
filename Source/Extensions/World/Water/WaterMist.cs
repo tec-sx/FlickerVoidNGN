@@ -30,13 +30,13 @@ internal sealed class WaterMist
     public void Update(WaterBody body)
     {
         WaterLook look = body.Look;
-        if (_game.Graphics is null || body.Bed is null || body.Course is not null || look.MistDensity <= 0)
+        if (body.Bed is null || body.Course is not null || look.MistDensity <= 0)
         {
             Clear(body);
             return;
         }
 
-        FogTable fog = _game.Graphics.Fog;
+        FogTable fog = _game.Lighting.Fog;
         Vector3 size = body.Box.Max - body.Box.Min;
         size.Y = look.MistHeight;
         Vector3 place = (body.Box.Min + body.Box.Max) / 2;

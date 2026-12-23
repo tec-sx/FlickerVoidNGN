@@ -814,15 +814,9 @@ public sealed class BuildingTable
             _game.Transforms.SetLocal(part.Entity, in place);
         }
 
-        RenderManager? graphics = _game.Graphics;
-        if (graphics is null)
-        {
-            return;
-        }
-
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
-        graphics.Indoors.Add(part.Entity, in indoor);
+        _game.Lighting.Indoors.Add(part.Entity, in indoor);
     }
 
     private MadePart MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)

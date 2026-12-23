@@ -124,6 +124,11 @@ public sealed class PerceptionTable
             throw new ArgumentException("A perceiver sees and hears 0 to 200 metres far.", nameof(description));
         }
 
+        if (!(description.NearRange >= 0 && description.NearRange <= description.SightRange))
+        {
+            throw new ArgumentException("A perceiver sees all round it from 0 metres to as far as it sees.", nameof(description));
+        }
+
         int row = _perceivers.Add(entity);
         if (row == _descriptions.Length)
         {
@@ -375,7 +380,7 @@ public sealed class PerceptionTable
                     continue;
                 }
 
-                Append(ref _heardEvents, ref _heardEventCount, new PerceptionEvent(perceiver, noise.Source, noise.Point, noise.Kind));
+                Append(ref _heardEvents, ref _heardEventCount, new PerceptionEvent(perceiver, noise.Source, noise.Point, noise.Kind, noise.Loudness));
             }
         }
     }
@@ -397,7 +402,8 @@ public sealed class PerceptionTable
         float halfCos = MathF.Cos(senses.SightAngle * 0.5f);
         float range = senses.SightRange;
         float rangeSquared = range * range;
-        ReadOnlySpan<Entity> found = _proximity.FindAllNear(eyes, range, Tag.None);
+        float nearSquared = senses.NearRange * senses.NearRange;
+        ReadOnlySpan<Entity> found = _proximity.FindAllNear(eyes, range, senses.Notices);
         if (_looked.Length < found.Length)
         {
             _looked = new Entity[found.Length * 2];
@@ -421,7 +427,7 @@ public sealed class PerceptionTable
                 continue;
             }
 
-            if (!all)
+            if (!all && distanceSquared > nearSquared)
             {
                 float acrossSquared = toward.X * toward.X + toward.Z * toward.Z;
                 float dot = toward.X * facing.X + toward.Z * facing.Y;

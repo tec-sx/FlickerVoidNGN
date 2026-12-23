@@ -42,7 +42,7 @@ public static class KindExamples
         new KindExample("joint", "{ \"type\": \"hinge\", \"parent\": \"" + Post + "\", \"point\": [0, 0, 0.45], \"axis\": [1, 0, 0], \"min\": -100, \"max\": 90, \"maxForce\": 500, \"target\": 30, \"speed\": 45 }", Body),
         new KindExample("joint", "{ \"type\": \"slider\", \"parent\": \"" + Post + "\", \"axis\": [1, 0, 0], \"min\": -1, \"max\": 2, \"maxForce\": 500, \"target\": 0.5, \"speed\": 0.25 }", Body),
         new KindExample("mover", "{ \"speed\": 1.2, \"runSpeed\": 3, \"turnSpeed\": 200, \"groundOffset\": 0.9, \"rootMotion\": true }"),
-        new KindExample("perceiver", "{ \"sightRange\": 12, \"sightAngle\": 100, \"hearingRange\": 17, \"eyeHeight\": 1.5, \"lineOfSight\": false, \"interval\": 0.3 }"),
+        new KindExample("perceiver", "{ \"sightRange\": 12, \"sightAngle\": 100, \"hearingRange\": 17, \"eyeHeight\": 1.5, \"lineOfSight\": false, \"interval\": 0.3, \"nearRange\": 1.2, \"notices\": \"Perceivable.Person\" }"),
         new KindExample("perceivable", "{ \"height\": 1.6, \"kind\": \"Perceivable.Person\" }"),
         new KindExample("animator", "{ \"actor\": \"Kits/Creatures/Biped/Person.slcharacter\", \"plays\": { \"FullBody\": \"Clips/Sit.slclip\" }, \"parameters\": { \"Sitting\": 1 }, \"fade\": 0.3, \"speed\": 0.5, \"measureMotion\": false }"),
         new KindExample("animator", "{ \"skeleton\": \"Kits/Creatures/Biped/Humanoid.slskeleton\", \"model\": \"Kits/Creatures/Biped/Person.glb\" }"),

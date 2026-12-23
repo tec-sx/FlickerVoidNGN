@@ -12,11 +12,15 @@ public readonly struct PerceptionEvent
     public readonly Vector3 Point;
     public readonly Tag Kind;
 
-    public PerceptionEvent(Entity perceiver, Entity target, Vector3 point, Tag kind)
+    /// <summary>A heard noise's loudness; 0 for what was seen and lost.</summary>
+    public readonly float Loudness;
+
+    public PerceptionEvent(Entity perceiver, Entity target, Vector3 point, Tag kind, float loudness = 0)
     {
         Perceiver = perceiver;
         Target = target;
         Point = point;
         Kind = kind;
+        Loudness = loudness;
     }
 }

@@ -42,7 +42,7 @@ public sealed class NavigationManager
         Proximity = new ProximityGrid(transforms, tags, ProximityGrid.DefaultCellSize);
         Perception = new PerceptionTable(transforms, physics, tags, Proximity, ProximityGrid.DefaultCellSize);
         kinds.Register(new MoverKind(Movers));
-        kinds.Register(new PerceiverKind(Perception));
+        kinds.Register(new PerceiverKind(Perception, tags));
         kinds.Register(new PerceivableKind(Perception, tags));
         _tags = tags;
         tasks.Register("moveTo", ReadMoveTo);

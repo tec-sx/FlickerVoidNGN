@@ -47,7 +47,8 @@ public sealed class RenderManager : IDisposable
     private readonly TransformManager _transforms;
     private readonly AnimationManager _animation;
     private readonly GraphicsManager _graphics;
-    private readonly LayerScenes _scenes = new LayerScenes();
+    private readonly LightingManager _lighting;
+    private readonly LayerScenes _scenes;
     private readonly List<RenderView> _views = new List<RenderView>();
     private readonly RenderScene _empty = new RenderScene();
     private readonly bool[] _drawn = new bool[RenderLayers.Count];
@@ -57,17 +58,19 @@ public sealed class RenderManager : IDisposable
     private bool _disposed;
 
     /// <summary>The main view draws into the window when there is one and the description doesn't ask otherwise, else into a texture of its size.</summary>
-    public RenderManager(EntityManager entities, TransformManager transforms, ComponentKinds kinds, VolumeShapes volumes, AnimationManager animation, GraphicsManager graphics, ResourceManager resources, in RenderViewDescription main, LogCategory log)
+    public RenderManager(EntityManager entities, TransformManager transforms, ComponentKinds kinds, VolumeShapes volumes, AnimationManager animation, LightingManager lighting, GraphicsManager graphics, ResourceManager resources, in RenderViewDescription main, LogCategory log)
     {
         _entities = entities;
         _transforms = transforms;
         _animation = animation;
         _graphics = graphics;
+        _lighting = lighting;
+        _scenes = lighting.Scenes;
         Outlines = new OutlineRequests();
         Meshes = new MeshLookTable(transforms, entities, _scenes, Outlines, resources, graphics.Materials.Default, log);
-        Lights = new LightTable(transforms, entities, _scenes);
-        Fog = new FogTable(transforms, entities, _scenes);
-        Indoors = new IndoorTable(transforms, entities, _scenes);
+        Lights = lighting.Lights;
+        Fog = lighting.Fog;
+        Indoors = lighting.Indoors;
         Probes = new ProbeTable(transforms, entities, _scenes);
         Batches = new InstanceBatchTable(transforms, entities, _scenes, graphics.Materials.Default);
         Touches = new TouchTable(transforms, entities);
@@ -85,29 +88,19 @@ public sealed class RenderManager : IDisposable
         _scenes.Get(main.Layer);
         GraphicsScenes scenes = new GraphicsScenes(resources);
         kinds.Register(new MeshLookKind(this, scenes, animation.Animators));
-        kinds.Register(new LightKind(this, resources, false));
-        kinds.Register(new LightKind(this, resources, true));
-        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Fog));
-        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Indoor));
-        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Probes));
+        kinds.Register(new VolumeKind(Probes, volumes, resources, VolumeKind.Probes));
         kinds.Register(new InstanceBatchKind(this, scenes));
         kinds.Register(new TouchKind(Touches));
     }
 
     /// <summary>
     /// Declares the kinds a Render Manager reads as left out, for a game with no graphics (a server, a test): its scenes keep
-    /// their looks, lights, volumes and batches and write them back, with no warning.
+    /// their looks, probes and batches and write them back, with no warning. Its lights, indoor boxes and fog it keeps.
     /// </summary>
     public static void LeaveOutKinds(ComponentKinds kinds)
     {
         kinds.LeaveOut(MeshLookKind.Key);
-        kinds.LeaveOut(LightKind.PointKey);
-        kinds.LeaveOut(LightKind.SpotKey);
-        for (int i = 0; i < VolumeKind.Keys.Length; i++)
-        {
-            kinds.LeaveOut(VolumeKind.Keys[i]);
-        }
-
+        kinds.LeaveOut(VolumeKind.Keys[VolumeKind.Probes]);
         kinds.LeaveOut(InstanceBatchKind.Key);
         kinds.LeaveOut(TouchKind.Key);
     }
@@ -231,9 +224,7 @@ public sealed class RenderManager : IDisposable
 
             bool active = _entities.IsActive(entity);
             Meshes.SetActive(entity, active);
-            Lights.SetActive(entity, active);
-            Fog.SetActive(entity, active);
-            Indoors.SetActive(entity, active);
+            _lighting.SetActive(entity, active);
             Probes.SetActive(entity, active);
             Batches.SetActive(entity, active);
         }
@@ -301,9 +292,6 @@ public sealed class RenderManager : IDisposable
     public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         Meshes.RemoveDestroyed(destroyed);
-        Lights.RemoveDestroyed(destroyed);
-        Fog.RemoveDestroyed(destroyed);
-        Indoors.RemoveDestroyed(destroyed);
         Probes.RemoveDestroyed(destroyed);
         Batches.RemoveDestroyed(destroyed);
         Touches.RemoveDestroyed(destroyed);
@@ -420,9 +408,7 @@ public sealed class RenderManager : IDisposable
         }
 
         int written = Meshes.WriteMoved(moved, _stamp);
-        written += Lights.WriteMoved(moved);
-        written += Fog.WriteMoved(moved);
-        written += Indoors.WriteMoved(moved);
+        written += _lighting.WriteMoved(moved);
         written += Probes.WriteMoved(moved);
         written += Batches.WriteMoved(moved);
         return written;

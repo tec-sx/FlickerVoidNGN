@@ -30,22 +30,20 @@ internal sealed class VolumeKind : ComponentKind
 
     internal static readonly string[] Keys = new string[] { "fog", "indoor", "probes" };
 
-    private readonly RenderManager _graphics;
     private readonly VolumeShapes _shapes;
-    private readonly ResourceManager _resources;
+    private readonly ResourceManager? _resources;
     private readonly int _volume;
     private readonly VolumeTable _volumes;
 
-    public VolumeKind(RenderManager graphics, VolumeShapes shapes, ResourceManager resources, int volume)
+    public VolumeKind(VolumeTable volumes, VolumeShapes shapes, ResourceManager? resources, int volume)
         : base(Keys[volume], 43 + volume)
     {
-        _graphics = graphics;
+        _volumes = volumes;
         _shapes = shapes;
         _resources = resources;
         _volume = volume;
         if (volume == Fog)
         {
-            _volumes = graphics.Fog;
             SetRange("density", 0, MaximumDensity);
             SetRange("edgeSoftness", 0, 1);
             SetMinimum("color", 0);
@@ -56,13 +54,11 @@ internal sealed class VolumeKind : ComponentKind
         }
         else if (volume == Indoor)
         {
-            _volumes = graphics.Indoors;
             SetRange("ambient", 0, 100);
             SetRange("outsideMuted", 0, 1);
         }
         else
         {
-            _volumes = graphics.Probes;
             SetRange("counts", 1, IrradianceProbes.MaxCount);
         }
     }
@@ -96,19 +92,22 @@ internal sealed class VolumeKind : ComponentKind
                     fog.Shape = FogShape.Ball;
                 }
 
-                _graphics.Fog.Add(entity, in fog);
+                FogTable fogs = (FogTable)_volumes;
+                fogs.Add(entity, in fog);
             }
             else if (_volume == Indoor)
             {
                 IndoorDescription indoor = new IndoorDescription(shape.Size, 0.2f, 0.8f);
                 indoor.Ambient = fields.Number("ambient"u8, indoor.Ambient);
                 indoor.OutsideMuted = fields.Number("outsideMuted"u8, indoor.OutsideMuted);
-                _graphics.Indoors.Add(entity, in indoor);
+                IndoorTable indoors = (IndoorTable)_volumes;
+                indoors.Add(entity, in indoor);
             }
             else
             {
                 ProbeDescription probes = ReadProbes(fields, shape.Size, context, i);
-                _graphics.Probes.Add(entity, in probes);
+                ProbeTable tables = (ProbeTable)_volumes;
+                tables.Add(entity, in probes);
             }
 
             _volumes.SetLayer(entity, layer);
@@ -120,7 +119,8 @@ internal sealed class VolumeKind : ComponentKind
         writer.WriteStartObject();
         if (_volume == Fog)
         {
-            FogVolume fog = _graphics.Fog.Get(entity);
+            FogTable fogs = (FogTable)_volumes;
+            FogVolume fog = fogs.Get(entity);
             writer.WriteNumber("density", fog.Density);
             FieldWriter.Vector(writer, "color"u8, fog.Color);
             writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
@@ -131,13 +131,15 @@ internal sealed class VolumeKind : ComponentKind
         }
         else if (_volume == Indoor)
         {
-            IndoorDescription indoor = _graphics.Indoors.Get(entity);
+            IndoorTable indoors = (IndoorTable)_volumes;
+            IndoorDescription indoor = indoors.Get(entity);
             writer.WriteNumber("ambient", indoor.Ambient);
             writer.WriteNumber("outsideMuted", indoor.OutsideMuted);
         }
         else
         {
-            ProbeDescription probes = _graphics.Probes.Get(entity);
+            ProbeTable tables = (ProbeTable)_volumes;
+            ProbeDescription probes = tables.Get(entity);
             writer.WriteStartArray("counts");
             writer.WriteNumberValue(probes.CountX);
             writer.WriteNumberValue(probes.CountY);
@@ -206,7 +208,7 @@ internal sealed class VolumeKind : ComponentKind
 
         IrradianceProbes? read;
         string? problem;
-        if (!_resources.TryLoad<IrradianceProbes>(baked, out read, out problem))
+        if (!_resources!.TryLoad<IrradianceProbes>(baked, out read, out problem))
         {
             context.Problem(index, "its baked probes " + baked + " can't be read: " + problem);
             return probes;
