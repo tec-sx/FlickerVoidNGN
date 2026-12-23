@@ -41,6 +41,7 @@ public sealed class SolidTable : IDisposable
     private bool[] _obstacles;
     private Mesh?[] _meshRows;
     private ShapeHandle[] _bodyShapes;
+    private Solid?[] _bodySolids;
     private int _made;
     private bool _disposed;
 
@@ -68,6 +69,7 @@ public sealed class SolidTable : IDisposable
         _obstacles = new bool[capacity];
         _meshRows = new Mesh?[capacity];
         _bodyShapes = new ShapeHandle[capacity];
+        _bodySolids = new Solid?[capacity];
         SolidLoader loader = new SolidLoader();
         string[] extensions = new string[] { SolidLoader.Extension };
         ResourceType<Solid> type = ResourceType.Binary<Solid>("solid", loader, extensions);
@@ -133,6 +135,7 @@ public sealed class SolidTable : IDisposable
         _obstacles[row] = description.IsObstacle;
         _meshRows[row] = null;
         _bodyShapes[row] = ShapeHandle.None;
+        _bodySolids[row] = description.BodyShape;
         _triangles.Write(description.Shape);
         try
         {
@@ -185,6 +188,7 @@ public sealed class SolidTable : IDisposable
         description.Body = _bodies[row];
         description.Mass = _masses[row];
         description.IsObstacle = _obstacles[row];
+        description.BodyShape = _bodySolids[row];
         return description;
     }
 
@@ -256,6 +260,7 @@ public sealed class SolidTable : IDisposable
     private void Replace(Entity entity, int row, Solid shape)
     {
         _shapes[row] = shape;
+        _bodySolids[row] = null;
         _triangles.Write(shape);
         Mesh? mesh = _meshRows[row];
         if (mesh is not null)
@@ -316,7 +321,14 @@ public sealed class SolidTable : IDisposable
             return;
         }
 
-        ReadOnlySpan<Vector3> points = _shapes[row].Points;
+        Solid solid = _shapes[row];
+        if (_bodySolids[row] is not null)
+        {
+            solid = _bodySolids[row]!;
+            _triangles.Write(solid);
+        }
+
+        ReadOnlySpan<Vector3> points = solid.Points;
         ShapeHandle shape;
         BodyKindType kind;
         if (body == SolidBodyType.Dynamic)
@@ -327,7 +339,7 @@ public sealed class SolidTable : IDisposable
         else
         {
             ReadOnlySpan<int> indices = new ReadOnlySpan<int>(_triangles.BodyIndices, 0, _triangles.BodyIndexCount);
-            if (_shapes[row].IsClosed)
+            if (solid.IsClosed)
             {
                 shape = _physics.Shapes.AddClosedTriangles(points, indices);
             }
@@ -380,6 +392,7 @@ public sealed class SolidTable : IDisposable
             _obstacles[row] = _obstacles[moved];
             _meshRows[row] = _meshRows[moved];
             _bodyShapes[row] = _bodyShapes[moved];
+            _bodySolids[row] = _bodySolids[moved];
         }
 
         _shapes[moved] = null!;
@@ -387,6 +400,7 @@ public sealed class SolidTable : IDisposable
         _materials[moved] = null!;
         _meshRows[moved] = null;
         _bodyShapes[moved] = ShapeHandle.None;
+        _bodySolids[moved] = null;
     }
 
     private void ReleaseShape(int row)
@@ -463,5 +477,6 @@ public sealed class SolidTable : IDisposable
         Array.Resize(ref _obstacles, capacity);
         Array.Resize(ref _meshRows, capacity);
         Array.Resize(ref _bodyShapes, capacity);
+        Array.Resize(ref _bodySolids, capacity);
     }
 }

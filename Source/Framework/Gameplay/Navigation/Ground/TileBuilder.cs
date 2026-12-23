@@ -51,7 +51,7 @@ internal sealed class TileBuilder
         return new RcConfig(
             true, options.TileCells, options.TileCells, border, RcPartition.LAYERS, cell, cell * 0.5f, options.MaxSlope,
             options.WalkerHeight, options.WalkerRadius, options.StepHeight, leastRegion, 20 * 20 * cell * cell, 12, 1.3f,
-            NavigationTile.MaxCorners, 6, 1, true, true, true, walkable, false);
+            NavigationTile.MaxCorners, 6, 1, false, false, true, walkable, false);
     }
 
     /// <summary>
@@ -105,9 +105,78 @@ internal sealed class TileBuilder
             }
         }
 
+        RcFilters.FilterLowHangingWalkableObstacles(context, config.WalkableClimb, solid);
+        FilterLedges(solid, config.WalkableHeight, config.WalkableClimb);
         RcBuilder builder = new RcBuilder();
         RcBuilderResult result = builder.Build(context, 0, 0, null, config, solid, false);
         Take(result.Mesh, triangles, areas, into);
+    }
+
+    // Takes the ground from every span with a drop deeper than a step beside it. Recast's own filter also takes it where the ground
+    // rises by more than a step over two cells, which is any slope over 37 degrees and many under it, whatever the options allow.
+    private static void FilterLedges(RcHeightfield solid, int walkableHeight, int walkableClimb)
+    {
+        int width = solid.width;
+        int height = solid.height;
+        for (int z = 0; z < height; z++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int cell = x + (z * width);
+                bool rim = x == 0 || z == 0 || x == width - 1 || z == height - 1;
+                for (RcSpan? span = solid.spans[cell]; span is not null; span = span.next)
+                {
+                    if (span.area == RcRecast.RC_NULL_AREA)
+                    {
+                        continue;
+                    }
+
+                    if (rim || Drops(span, solid.spans[cell - 1], walkableHeight, walkableClimb) || Drops(span, solid.spans[cell + 1], walkableHeight, walkableClimb) ||
+                        Drops(span, solid.spans[cell - width], walkableHeight, walkableClimb) || Drops(span, solid.spans[cell + width], walkableHeight, walkableClimb))
+                    {
+                        span.area = RcRecast.RC_NULL_AREA;
+                    }
+                }
+            }
+        }
+    }
+
+    // Whether one who steps from the span into the column beside it, where there is room to, falls deeper than a step.
+    private static bool Drops(RcSpan span, RcSpan? beside, int walkableHeight, int walkableClimb)
+    {
+        int floor = span.smax;
+        int ceiling = CeilingOf(span);
+        int underneath = RcRecast.RC_SPAN_MAX_HEIGHT;
+        if (beside is not null)
+        {
+            underneath = beside.smin;
+        }
+
+        if (Math.Min(ceiling, underneath) - floor >= walkableHeight)
+        {
+            return true;
+        }
+
+        for (; beside is not null; beside = beside.next)
+        {
+            int room = Math.Min(ceiling, CeilingOf(beside)) - Math.Max(floor, beside.smax);
+            if (room >= walkableHeight && beside.smax - floor < -walkableClimb)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int CeilingOf(RcSpan span)
+    {
+        if (span.next is null)
+        {
+            return RcRecast.RC_SPAN_MAX_HEIGHT;
+        }
+
+        return span.next.smin;
     }
 
     // Recast lays out only a shape's faces; a closed shape is filled from its lowest face to its highest in each cell its middle is
