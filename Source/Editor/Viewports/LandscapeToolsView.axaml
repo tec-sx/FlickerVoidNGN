@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.LandscapeToolsView"
+             Classes="properties"
+             x:DataType="viewports:LandscapeToolsViewModel">
+  <!-- The Tool tab in Landscape: the brush and the tool in hand, the ground's layers, the ground itself. -->
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                             Kind="{Binding Key}" ToolTip.Tip="{Binding Hint}" />
+    <Border DockPanel.Dock="Left" Classes="rail">
+      <controls:SideRail ItemsSource="{Binding Tabs}" SelectedItem="{Binding Tab}"
+                         IconOf="{x:Static viewports:LandscapeTabIcons.Icon}" NameOf="{x:Static viewports:LandscapeTabIcons.Name}" />
+    </Border>
+    <Border DockPanel.Dock="Top" Classes="railTitle">
+      <TextBlock Text="{Binding TabTitle}" />
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <StackPanel IsVisible="{Binding IsToolTab}">
+          <controls:PanelCard Header="Brush" Icon="{x:Static shell:LucideIcons.Brush}" Summary="{Binding BrushSummary}" IsVisible="{Binding ShowsBrush}">
+            <StackPanel Spacing="2">
+              <viewports:BrushDiagram Radius="{Binding Size}" Strength="{Binding Strength}" Falloff="{Binding Falloff}"
+                                      Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The brush from the side" />
+              <controls:PanelRow Label="Size" ToolTip.Tip="From its middle to its rim ([ and ], Ctrl+wheel, or F and drag)">
+                <inspector:DragNumberBox Value="{Binding Size}" Unit="m" Minimum="0.25" Maximum="256" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Strength" ToolTip.Tip="How fast it works (Shift+wheel, or Shift+F and drag)">
+                <inspector:DragNumberBox Value="{Binding Strength}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Falloff" ToolTip.Tip="How much of it fades out toward the rim (Alt+wheel)">
+                <inspector:DragNumberBox Value="{Binding Falloff}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <ContentControl Content="{Binding Panel}" HorizontalContentAlignment="Stretch" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="12,10">
+            <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.Info}" VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1" Classes="faint small" Text="{Binding Hint}" TextWrapping="Wrap" />
+          </Grid>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding IsLayersTab}">
+          <TextBlock Classes="hint small" Text="The scene has no ground yet: create one on the Ground tab." TextWrapping="Wrap" Margin="12,10" IsVisible="{Binding !HasGround}" />
+          <controls:PanelCard Header="Layers" Icon="{x:Static shell:LucideIcons.Layers}" IsVisible="{Binding HasGround}">
+            <controls:PanelCard.Actions>
+              <Button Classes="icon small" Command="{Binding AddLayerCommand}" ToolTip.Tip="Add a layer" AutomationProperties.Name="Add a layer">
+                <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              </Button>
+            </controls:PanelCard.Actions>
+            <viewports:LayerSwatches DataContext="{Binding Terrain}" />
+          </controls:PanelCard>
+          <controls:PanelCard Header="{Binding LayerName}" Icon="{x:Static shell:LucideIcons.Tag}" IsVisible="{Binding HasGround}">
+            <StackPanel Spacing="2">
+              <controls:PanelRow Label="Name">
+                <TextBox Text="{Binding LayerName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Layer name" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Colour" ToolTip.Tip="Its mean colour, which the map and what grows on the ground read">
+                <inspector:ColorFieldView DataContext="{Binding LayerColor}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Painting" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open the material" Command="{Binding OpenMaterialCommand}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding IsGroundTab}">
+          <controls:PanelCard Header="Create ground" Icon="{x:Static shell:LucideIcons.Mountain}" IsVisible="{Binding !HasGround}">
+            <StackPanel Spacing="2">
+              <controls:PanelRow Label="Size" ToolTip.Tip="Metres a side; it can be resized later">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Ground size in metres" ItemsSource="{Binding SizeChoices}" SelectedIndex="{Binding SizeIndex, Mode=TwoWay}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Cell" ToolTip.Tip="Metres from one height to the next: finer shows smaller shapes and takes more memory">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Ground cell in metres" ItemsSource="{Binding CellChoices}" SelectedIndex="{Binding CellIndex, Mode=TwoWay}" />
+              </controls:PanelRow>
+              <TextBlock Classes="faint small" Text="{Binding CreateText}" TextWrapping="Wrap" Margin="0,4" />
+              <Button x:Name="CreateButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Create ground"
+                      IsEnabled="{Binding CanCreate}" Command="{Binding CreateGroundCommand}" ToolTip.Tip="Make a flat ground about the scene's middle" />
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Ground" Icon="{x:Static shell:LucideIcons.Mountain}" IsVisible="{Binding HasGround}">
+            <StackPanel Spacing="2">
+              <controls:PanelRow Label="File">
+                <TextBlock Text="{Binding GroundFile}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding GroundFile}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Size">
+                <TextBlock Text="{Binding GroundSize}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Cell">
+                <TextBlock Text="{Binding GroundCell}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Material" ToolTip.Tip="{Binding GroundMaterial}">
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open" Command="{Binding OpenMaterialCommand}" AutomationProperties.Name="Open the ground's material" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Resize" Icon="{x:Static shell:LucideIcons.Scale}" IsVisible="{Binding HasGround}">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="faint small" Text="{Binding TileText}" TextWrapping="Wrap" Margin="0,0,0,4" />
+              <controls:PanelRow Label="West, east">
+                <controls:NumberStrip>
+                  <inspector:DragNumberBox Axis="W" Value="{Binding West}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the west" />
+                  <inspector:DragNumberBox Axis="E" Value="{Binding East}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the east" />
+                </controls:NumberStrip>
+              </controls:PanelRow>
+              <controls:PanelRow Label="North, south">
+                <controls:NumberStrip>
+                  <inspector:DragNumberBox Axis="N" Value="{Binding North}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the north" />
+                  <inspector:DragNumberBox Axis="S" Value="{Binding South}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the south" />
+                </controls:NumberStrip>
+              </controls:PanelRow>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,6,0,0">
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel" IsEnabled="{Binding CanResize}" Command="{Binding CancelResizeCommand}" />
+                <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Apply" IsEnabled="{Binding CanResize}" Command="{Binding ResizeCommand}" />
+              </Grid>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

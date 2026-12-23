@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
@@ -82,6 +83,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.PropertyChanged += HandleViewportChanged;
+        viewport.Landscape.Ground.Content = content;
+        viewport.LandscapeTools.MaterialRequested += OpenContentFile;
         viewport.MeshTools.PropertyChanged += HandleMeshToolsChanged;
         viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
@@ -349,6 +352,26 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private IReadOnlyList<string>? _unsavedPaths;
 
+    /// <summary>The unsaved content files, a ground's many tiles as the one file it is to a person.</summary>
+    private void AddUnsavedContent(List<string> paths)
+    {
+        IReadOnlyList<string> found = _content.UnsavedPaths;
+        for (int i = 0; i < found.Count; i++)
+        {
+            string path = found[i];
+            string? head = TerrainDocument.FindHead(path);
+            if (head is not null)
+            {
+                path = head;
+            }
+
+            if (!paths.Contains(path))
+            {
+                paths.Add(path);
+            }
+        }
+    }
+
     /// <summary>The files with unsaved edits, scene first, shared by the count, the markers and the close prompt.</summary>
     public IReadOnlyList<string> UnsavedPaths
     {
@@ -366,7 +389,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 paths.Add(scene.ScenePath ?? NoLevelName);
             }
 
-            paths.AddRange(_content.UnsavedPaths);
+            AddUnsavedContent(paths);
             _unsavedPaths = paths;
             return paths;
         }
@@ -542,12 +565,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
             UpdateToolTab();
         }
 
+        if (e.PropertyName == nameof(ViewportViewModel.LandscapeChips))
+        {
+            ShowLandscapeTool();
+        }
+
         if (e.PropertyName == nameof(ViewportViewModel.IsArchitect))
         {
             ShowBuildingParts();
         }
 
-        if (e.PropertyName == nameof(ViewportViewModel.IsGreybox))
+        if (e.PropertyName == nameof(ViewportViewModel.ModeType))
         {
             OnPropertyChanged(nameof(AddChoices));
         }

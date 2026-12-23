@@ -71,7 +71,7 @@ public sealed partial class ViewportViewModel
         ViewportLayer layer = new ViewportLayer(hidden, covers);
         if (covers)
         {
-            layer.IsGreybox = IsGreybox;
+            layer.ModeType = ModeType;
             layer.Selected = Selection.Selected;
             layer.KeptInColour = Scene.View.KeptInColour;
             layer.SeeThrough = Scene.View.SeeThrough;
@@ -105,9 +105,10 @@ public sealed partial class ViewportViewModel
         ViewportLayer layer = _below[last];
         _below.RemoveAt(last);
         Mode = layer.Mode;
+        ShowSceneMode();
         if (layer.IsCovered)
         {
-            IsGreybox = layer.IsGreybox;
+            ModeType = layer.ModeType;
             Selection.Select(layer.Selected);
             Scene.View.GreyAllBut(layer.KeptInColour);
             Scene.View.SetSeeThrough(layer.SeeThrough);

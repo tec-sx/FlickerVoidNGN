@@ -191,6 +191,10 @@ public readonly struct KeyChord
                 return NumPadText + ".";
             case ViewportKey.Escape:
                 return "Esc";
+            case ViewportKey.BracketLeft:
+                return "[";
+            case ViewportKey.BracketRight:
+                return "]";
             default:
                 return key.ToString();
         }

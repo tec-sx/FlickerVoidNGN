@@ -338,6 +338,15 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             return;
         }
 
+        ChordModifiers held = ViewportKeys.GetModifiers(e.KeyModifiers);
+        // Shift turns some systems' wheel sideways.
+        double turned = e.Delta.Y + e.Delta.X;
+        if (ViewModel is not null && ViewModel.Scroll((float)turned * NotchesPerDelta, held))
+        {
+            e.Handled = true;
+            return;
+        }
+
         _wheel += (float)e.Delta.Y * NotchesPerDelta;
         _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         e.Handled = true;
@@ -371,7 +380,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
                 ChordModifiers modifiers = ViewportKeys.GetModifiers(e.KeyModifiers);
                 if (!firstPress && (key == ViewportKey.Escape ||
                     viewModel.Tools.Bindings.Is(ViewportBindings.Edit, key, modifiers) ||
-                    viewModel.Tools.Bindings.Is(ViewportBindings.SwitchMode, key, modifiers)))
+                    viewModel.Tools.Bindings.Is(ViewportBindings.SwitchMode, key, modifiers) ||
+                    viewModel.Tools.Bindings.Is(ViewportBindings.SwitchModeBack, key, modifiers)))
                 {
                     e.Handled = true;
                     return;

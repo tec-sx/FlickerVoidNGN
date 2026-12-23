@@ -21,6 +21,7 @@ public static class ViewportBindings
     public const string Resize = "Viewport.Resize";
     public const string Edit = "Viewport.Edit";
     public const string SwitchMode = "Viewport.SwitchMode";
+    public const string SwitchModeBack = "Viewport.SwitchModeBack";
     public const string SelectAll = "Viewport.SelectAll";
     public const string SelectNone = "Viewport.SelectNone";
     public const string InvertSelection = "Viewport.InvertSelection";
@@ -60,7 +61,8 @@ public static class ViewportBindings
         bindings.Add(Viewport, "Rotate", "Rotate tool", KeyChord.None);
         bindings.Add(Viewport, "Scale", "Scale tool", KeyChord.None);
         bindings.Add(Viewport, "Edit", "Step through Greybox and editing", new KeyChord(ViewportKey.Tab));
-        bindings.Add(Viewport, "SwitchMode", "Composition or Greybox", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl));
+        bindings.Add(Viewport, "SwitchMode", "Next mode: Composition, Greybox, Landscape", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl));
+        bindings.Add(Viewport, "SwitchModeBack", "Mode before", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl | ChordModifiers.Shift));
         bindings.Add(Viewport, "SelectAll", "Select all", new KeyChord(ViewportKey.A));
         bindings.Add(Viewport, "SelectNone", "Select none", new KeyChord(ViewportKey.A, ChordModifiers.Alt));
         bindings.Add(Viewport, "InvertSelection", "Invert selection", new KeyChord(ViewportKey.I, ChordModifiers.Ctrl));

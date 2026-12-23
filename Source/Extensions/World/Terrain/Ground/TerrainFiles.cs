@@ -28,7 +28,10 @@ internal static class TerrainFiles
     /// <summary>How far, in metres, two tiles' files may differ along the edge they share.</summary>
     private const float SeamTolerance = 0.001f;
 
-    /// <summary>The ground as its files have it, its final ground not yet made; null, and told, when its head can't be read.</summary>
+    /// <summary>
+    /// The ground as its files have it, its final ground not yet made; null, and told, when its head can't be read. An empty tile's file
+    /// is one an editor took back: its tile is flat.
+    /// </summary>
     public static TerrainGrid? Load(ResourceManager resources, string path, TagRegistry tags, List<string> problems)
     {
         TerrainHead? head = LoadHead(resources, path, tags, problems);
@@ -42,23 +45,28 @@ internal static class TerrainFiles
         string[] files = resources.List(GetTileFolder(path), "*" + TileExtension);
         for (int i = 0; i < files.Length; i++)
         {
-            int tileX;
-            int tileZ;
-            if (!TryParseTilePath(files[i], out tileX, out tileZ))
-            {
-                problems.Add(files[i] + " is no tile's name, such as x07z12.sltile, so it is left out.");
-                continue;
-            }
-
-            if (tileX >= grid.TilesX || tileZ >= grid.TilesZ)
-            {
-                problems.Add(files[i] + " lies outside a ground of " + grid.TilesX + " by " + grid.TilesZ + " tiles, so it is left out.");
-                continue;
-            }
-
             try
             {
                 byte[] file = resources.ReadBytes(files[i]);
+                if (file.Length == 0)
+                {
+                    continue;
+                }
+
+                int tileX;
+                int tileZ;
+                if (!TryParseTilePath(files[i], out tileX, out tileZ))
+                {
+                    problems.Add(files[i] + " is no tile's name, such as x07z12.sltile, so it is left out.");
+                    continue;
+                }
+
+                if (tileX >= grid.TilesX || tileZ >= grid.TilesZ)
+                {
+                    problems.Add(files[i] + " lies outside a ground of " + grid.TilesX + " by " + grid.TilesZ + " tiles, so it is left out.");
+                    continue;
+                }
+
                 ReadTile(file, files[i], grid, tileX, tileZ, read, problems);
                 read[(tileZ * grid.TilesX) + tileX] = true;
             }

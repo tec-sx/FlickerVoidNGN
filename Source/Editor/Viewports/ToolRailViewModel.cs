@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Tools;
 
@@ -74,6 +75,11 @@ public sealed partial class ToolRailViewModel : ObservableObject
             return groups;
         }
 
+        if (_viewport.IsLandscape && !_viewport.IsCreating)
+        {
+            return BuildLandscape(_viewport.Landscape);
+        }
+
         if (_viewport.IsGreybox)
         {
             AddGreyboxGroup(groups);
@@ -110,6 +116,34 @@ public sealed partial class ToolRailViewModel : ObservableObject
         ToolItem item = new ToolItem(name, GetGesture(binding), icon, run, isActive);
         item.IsEnabled = !tools.IsConfirming || tools.ActiveTool == tool;
         return item;
+    }
+
+    /// <summary>The Landscape mode's: Select, then a button for each group, which takes the tool last in hand of it.</summary>
+    private IReadOnlyList<ToolGroup> BuildLandscape(LandscapeMode landscape)
+    {
+        List<ToolGroup> groups = new List<ToolGroup>();
+        List<ToolItem> select = new List<ToolItem>();
+        Action putDown = PutDownTool;
+        select.Add(new ToolItem("Select", "Esc", nameof(LucideIcons.Select), putDown, landscape.Tool is null));
+        groups.Add(new ToolGroup(select, false));
+        List<ToolItem> items = new List<ToolItem>();
+        IReadOnlyList<LandscapeGroup> found = landscape.Tools.Groups;
+        for (int i = 0; i < found.Count; i++)
+        {
+            LandscapeRailGroup taken = new LandscapeRailGroup(_viewport, found[i]);
+            Action run = taken.Run;
+            bool isActive = landscape.Tool is not null && landscape.Group == found[i];
+            items.Add(new ToolItem(found[i].Name, null, found[i].Icon, run, isActive));
+        }
+
+        groups.Add(new ToolGroup(items, true));
+        return groups;
+    }
+
+    private void PutDownTool()
+    {
+        _viewport.TakeLandscapeTool(null);
+        Refresh();
     }
 
     /// <summary>The tools inside a building, in place of the gizmo's: picking and changing the plan, then adding to it.</summary>
@@ -168,7 +202,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
 
     private void HandleViewportChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ViewportViewModel.GizmoMode) || e.PropertyName == nameof(ViewportViewModel.IsGreybox))
+        if (e.PropertyName == nameof(ViewportViewModel.GizmoMode) || e.PropertyName == nameof(ViewportViewModel.ModeType))
         {
             Refresh();
         }
@@ -181,6 +215,25 @@ public sealed partial class ToolRailViewModel : ObservableObject
         if (mesh)
         {
             Refresh();
+        }
+    }
+
+    /// <summary>A group of the Landscape mode's tools on the rail.</summary>
+    private sealed class LandscapeRailGroup
+    {
+        private readonly ViewportViewModel _viewport;
+        private readonly LandscapeGroup _group;
+
+        public LandscapeRailGroup(ViewportViewModel viewport, LandscapeGroup group)
+        {
+            _viewport = viewport;
+            _group = group;
+        }
+
+        public void Run()
+        {
+            _viewport.TakeLandscapeTool(_group.LastTool);
+            _viewport.ToolRail.Refresh();
         }
     }
 

@@ -297,6 +297,12 @@ public sealed class EditorScene : IDisposable
         _view.ShowFile(path, contents);
     }
 
+    /// <summary>Loads the scene into the game again at the next frame, as when a file it reads went back to what the disk has.</summary>
+    public void ShowAgain()
+    {
+        _reload = true;
+    }
+
     private static string ReplaceEnvironment(string text, string environment)
     {
         JsonObject? file = JsonNode.Parse(text) as JsonObject;
@@ -444,6 +450,18 @@ public sealed class EditorScene : IDisposable
         EntitiesStep step = new EntitiesStep("Add " + name, this, entity, document.IndexOf(entity), true);
         History.Record(step);
         return entity;
+    }
+
+    /// <summary>A name no other entity of the scene has: the given one, or it with the next free number.</summary>
+    public string MakeName(string name)
+    {
+        HashSet<string> taken = GetNames();
+        if (!taken.Contains(name))
+        {
+            return name;
+        }
+
+        return GetFreeName(name, taken);
     }
 
     /// <summary>

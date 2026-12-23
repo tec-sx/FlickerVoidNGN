@@ -303,6 +303,7 @@ public sealed partial class ViewportViewModel
         switch (id)
         {
             case ViewportBindings.SwitchMode:
+            case ViewportBindings.SwitchModeBack:
                 return false;
             case ViewportBindings.Edit:
                 LeaveTop();

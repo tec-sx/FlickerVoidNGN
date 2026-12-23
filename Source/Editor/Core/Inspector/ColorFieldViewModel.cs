@@ -61,14 +61,20 @@ public sealed class ColorFieldViewModel : FieldViewModel
         Write(linear);
     }
 
+    /// <summary>A linear colour as a screen shows it.</summary>
+    public static Vector3 ToSrgb(Vector3 linear)
+    {
+        float red = ToSrgbByte(linear.X) / 255f;
+        float green = ToSrgbByte(linear.Y) / 255f;
+        float blue = ToSrgbByte(linear.Z) / 255f;
+        return new Vector3(red, green, blue);
+    }
+
     private void Display(Vector3 linear)
     {
         Vector3 previous = _linear;
         _linear = linear;
-        float red = ToSrgbByte(linear.X) / 255f;
-        float green = ToSrgbByte(linear.Y) / 255f;
-        float blue = ToSrgbByte(linear.Z) / 255f;
-        Vector3 color = new Vector3(red, green, blue);
+        Vector3 color = ToSrgb(linear);
         SetProperty(ref _color, color, nameof(Color));
         if (previous.X != linear.X)
         {

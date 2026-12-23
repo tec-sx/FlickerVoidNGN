@@ -22,7 +22,7 @@ internal sealed class ViewportLayer
     /// <summary>Whether a creator covers it with a stage of its own, so its view is kept and given back.</summary>
     public bool IsCovered { get; }
 
-    public bool IsGreybox { get; set; }
+    public ViewportModeType ModeType { get; set; }
 
     public Entity? Selected { get; set; }
 

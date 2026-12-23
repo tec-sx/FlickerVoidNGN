@@ -683,8 +683,8 @@ public sealed class ViewportViewModelMeshTests : IDisposable
             window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             viewport.MeshTools.IsConfirming.Should().BeFalse();
             view.Focus().Should().BeTrue();
-            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Control);
-            window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.Control);
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Control | RawInputModifiers.Shift);
+            window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.Control | RawInputModifiers.Shift);
             viewport.IsComposition.Should().BeTrue();
             viewport.IsMeshEntered.Should().BeFalse();
             button.IsChecked.Should().BeTrue();
@@ -696,7 +696,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
     }
 
     [Fact]
-    public void CompositionWaitsForTheExtrudeThenCtrlTabLeavesWithTheEditUndoable()
+    public void CompositionWaitsForTheExtrudeThenCtrlShiftTabLeavesWithTheEditUndoable()
     {
         ViewportViewModel viewport = EnterBlock();
         string saved = _builder.ReadSavedScene();
@@ -707,7 +707,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.IsGreybox.Should().BeTrue();
         viewport.MeshTools.IsConfirming.Should().BeTrue();
         viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl | ChordModifiers.Shift);
 
         viewport.Mode.Should().BeSameAs(viewport.SceneMode);
         viewport.IsComposition.Should().BeTrue();
@@ -740,7 +740,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.IsGreybox.Should().BeTrue();
         if (composition)
         {
-            viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
+            viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl | ChordModifiers.Shift);
         }
         else
         {

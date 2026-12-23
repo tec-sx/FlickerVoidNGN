@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Terrain.Ground;
 
@@ -54,6 +55,25 @@ public sealed class TerrainHead
         return cell == 0.25f || cell == 0.5f || cell == 1 || cell == 2;
     }
 
+    /// <summary>Gives it the layers of <see cref="DefaultMaterial"/>, in its paintings' order, each with its painting's mean colour.</summary>
+    public void SetDefaultLayers(TagRegistry tags)
+    {
+        TerrainLayer[] layers = new TerrainLayer[6];
+        layers[0] = MakeLayer(tags, "Grass", "Surface.Grass", new Vector3(0.171f, 0.205f, 0.05f));
+        layers[1] = MakeLayer(tags, "Dirt", "Surface.Dirt", new Vector3(0.183f, 0.126f, 0.073f));
+        layers[2] = MakeLayer(tags, "Rock", "Surface.Stone", new Vector3(0.178f, 0.161f, 0.141f));
+        layers[3] = MakeLayer(tags, "Sand", "Surface.Sand", new Vector3(0.524f, 0.386f, 0.216f));
+        layers[4] = MakeLayer(tags, "Snow", "Surface.Snow", new Vector3(0.762f, 0.789f, 0.844f));
+        layers[5] = MakeLayer(tags, "Cobble", "Surface.Stone", new Vector3(0.238f, 0.203f, 0.164f));
+        SetLayers(layers);
+    }
+
+    /// <summary>The head as its file has it.</summary>
+    public byte[] ToFile(TagRegistry tags)
+    {
+        return TerrainFiles.WriteHead(this, tags);
+    }
+
     public void SetLayers(ReadOnlySpan<TerrainLayer> layers)
     {
         if (layers.Length < 1 || layers.Length > MostLayers)
@@ -69,5 +89,13 @@ public sealed class TerrainHead
 
         _names = names;
         _layers = layers.ToArray();
+    }
+
+    // The surface is left empty in a game that has no such tag.
+    private static TerrainLayer MakeLayer(TagRegistry tags, string name, string surface, Vector3 color)
+    {
+        Tag tag;
+        tags.TryGet(surface, out tag);
+        return new TerrainLayer(name, tag, color);
     }
 }

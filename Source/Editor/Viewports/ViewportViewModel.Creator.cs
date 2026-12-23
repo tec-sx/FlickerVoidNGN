@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Viewports;
 
@@ -37,7 +38,7 @@ public sealed partial class ViewportViewModel
         LeaveCreator();
         CreatorFile = file;
         PushMode(creator, true);
-        IsGreybox = false;
+        ModeType = ViewportModeType.Composition;
         Selection.Select(null);
         FrameCreation();
     }
@@ -93,6 +94,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsCreating));
         OnPropertyChanged(nameof(CreatorFile));
         OnPropertyChanged(nameof(IsCharacter));
+        NotifyLandscapeBars();
         NotifyMusic();
     }
 }

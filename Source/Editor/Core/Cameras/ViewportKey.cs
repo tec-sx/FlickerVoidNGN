@@ -59,4 +59,6 @@ public enum ViewportKey
     Period,
     Minus,
     Backspace,
+    BracketLeft,
+    BracketRight,
 }

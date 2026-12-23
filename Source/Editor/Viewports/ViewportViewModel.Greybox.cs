@@ -18,7 +18,7 @@ namespace Straylight.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
 {
-    private bool _greybox;
+    private ViewportModeType _modeType;
     private bool _snapBeforeGreybox;
     private bool _gridBeforeGreybox;
     private ViewportShading _compositionShading = ViewportShading.Game;
@@ -27,22 +27,50 @@ public sealed partial class ViewportViewModel
     /// <summary>
     /// Whether the scene is in Greybox, where shapes are made: the picture is flat on a dark ground with the grid and snap on, a click
     /// picks only shapes, the rail and the right-click menu add them. Composition, the other mode, is the scene as the game draws it.
-    /// Ctrl+Tab switches; the scene, its undo and its save are the same in both.
+    /// Ctrl+Tab goes to the next mode; the scene, its undo and its save are the same in all.
     /// </summary>
     public bool IsGreybox
     {
-        get { return _greybox; }
+        get { return _modeType == ViewportModeType.Greybox; }
         set
         {
-            if (_greybox == value || (value && (IsCreating || IsPlaying)))
+            if (value)
+            {
+                ModeType = ViewportModeType.Greybox;
+            }
+            else if (IsGreybox)
+            {
+                ModeType = ViewportModeType.Composition;
+            }
+        }
+    }
+
+    /// <summary>Which of the level's three modes the scene is in: Composition, Greybox or Landscape. A creator and the game played are in none but Composition.</summary>
+    public ViewportModeType ModeType
+    {
+        get { return _modeType; }
+        set
+        {
+            if (_modeType == value || (value != ViewportModeType.Composition && (IsCreating || IsPlaying)))
             {
                 return;
             }
 
-            _greybox = value;
-            SceneMode.IsGreybox = value;
+            if (IsGreybox)
+            {
+                Gizmo.MoveSnap.IsOn = _snapBeforeGreybox;
+                ShowGrid = _gridBeforeGreybox;
+            }
+
+            if (IsLandscape)
+            {
+                Landscape.Choose(null);
+            }
+
+            _modeType = value;
+            SceneMode.IsGreybox = IsGreybox;
             ApplyShading();
-            if (value)
+            if (IsGreybox)
             {
                 _snapBeforeGreybox = Gizmo.MoveSnap.IsOn;
                 _gridBeforeGreybox = ShowGrid;
@@ -50,46 +78,94 @@ public sealed partial class ViewportViewModel
                 ShowGrid = true;
                 DropNonShapes();
             }
-            else
-            {
-                Gizmo.MoveSnap.IsOn = _snapBeforeGreybox;
-                ShowGrid = _gridBeforeGreybox;
-            }
 
-            OnPropertyChanged(nameof(IsGreybox));
-            OnPropertyChanged(nameof(IsComposition));
-            Status = "Composition.";
-            if (value)
-            {
-                string? key = GetGesture(ViewportBindings.SwitchMode);
-                Status = "Greybox: right-click the grid to add a shape.";
-                if (key is not null)
-                {
-                    Status = Status + " " + key + " goes back to Composition.";
-                }
-            }
+            ShowSceneMode();
+            NotifyModeType();
+            Status = GetModeHint();
         }
     }
 
-    /// <summary>Whether the scene is in Composition, as the game draws it: the other side of <see cref="IsGreybox"/>.</summary>
+    /// <summary>The scene's own mode, or Landscape's over it, takes the pointer while nothing is entered.</summary>
+    private void ShowSceneMode()
+    {
+        if (_below.Count > 0)
+        {
+            return;
+        }
+
+        IViewportMode shown = SceneMode;
+        if (IsLandscape)
+        {
+            shown = Landscape;
+            if (_pointerSeen)
+            {
+                Landscape.PointerMoved(_pointer, _pointerWidth, _pointerHeight);
+            }
+
+            if (Landscape.Group is null)
+            {
+                Landscape.Show(Tools.Landscape.Groups[0]);
+            }
+        }
+
+        if (Mode != shown)
+        {
+            Mode = shown;
+            NotifyModes();
+        }
+    }
+
+    // Told even when the mode did not change, which restores the one-way toggle buttons.
+    private void NotifyModeType()
+    {
+        OnPropertyChanged(nameof(ModeType));
+        OnPropertyChanged(nameof(IsGreybox));
+        OnPropertyChanged(nameof(IsComposition));
+        OnPropertyChanged(nameof(IsLandscape));
+        NotifyLandscapeBars();
+    }
+
+    private string GetModeHint()
+    {
+        string? key = GetGesture(ViewportBindings.SwitchMode);
+        string next = string.Empty;
+        if (key is not null)
+        {
+            next = " " + key + " goes to the next mode.";
+        }
+
+        switch (_modeType)
+        {
+            case ViewportModeType.Greybox:
+                return "Greybox: right-click the grid to add a shape." + next;
+            case ViewportModeType.Landscape:
+                if (Landscape.Ground.FindEntity() is null)
+                {
+                    return "Landscape: the scene has no ground yet. Create one in the Tool panel.";
+                }
+
+                return "Landscape: pick a tool, then drag over the ground." + next;
+            default:
+                return "Composition.";
+        }
+    }
+
+    /// <summary>Whether the scene is in Composition, as the game draws it.</summary>
     public bool IsComposition
     {
-        get { return !_greybox; }
+        get { return _modeType == ViewportModeType.Composition; }
     }
 
     /// <summary>An explicit switch to Composition leaves the in-place editor, unlike hiding it under a creator.</summary>
     [RelayCommand]
     public void ChooseComposition()
     {
-        if (IsGreybox && CanChangeMode() && TryLeaveEntered(ChooseComposition))
+        if (!IsComposition && CanChangeMode() && TryLeaveEntered(ChooseComposition))
         {
-            IsGreybox = false;
-            return;
+            ModeType = ViewportModeType.Composition;
         }
 
-        // Restore the one-way toggle buttons when the mode did not change.
-        OnPropertyChanged(nameof(IsGreybox));
-        OnPropertyChanged(nameof(IsComposition));
+        NotifyModeType();
     }
 
     private bool CanChangeMode()
@@ -100,7 +176,7 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        if (IsTransforming || SceneMode.IsDragging || MeshTools.IsConfirming || Mesh?.IsTransforming == true || Mesh?.IsBoxing == true)
+        if (Landscape.IsBusy || IsTransforming || SceneMode.IsDragging || MeshTools.IsConfirming || Mesh?.IsTransforming == true || Mesh?.IsBoxing == true)
         {
             Warn("Finish or cancel the current edit before changing modes.");
             return false;
@@ -118,17 +194,41 @@ public sealed partial class ViewportViewModel
             IsGreybox = true;
         }
 
-        OnPropertyChanged(nameof(IsGreybox));
-        OnPropertyChanged(nameof(IsComposition));
+        NotifyModeType();
+    }
+
+    /// <summary>Ctrl+Tab: Composition, Greybox, Landscape and round again, or back with Shift.</summary>
+    private void SwitchModeType(bool isBack)
+    {
+        bool toGreybox = IsComposition;
+        bool toLandscape = IsGreybox && OffersLandscape;
+        if (isBack)
+        {
+            toGreybox = IsLandscape || (IsComposition && !OffersLandscape);
+            toLandscape = IsComposition && OffersLandscape;
+        }
+
+        if (toGreybox)
+        {
+            ChooseGreybox();
+        }
+        else if (toLandscape)
+        {
+            ChooseLandscape();
+        }
+        else
+        {
+            ChooseComposition();
+        }
     }
 
     /// <summary>How the viewport draws the scene in the mode it is in; each mode keeps its own, Game in Composition and Greybox in Greybox at first.</summary>
     public ViewportShading Shading
     {
-        get { return _greybox ? _greyboxShading : _compositionShading; }
+        get { return IsGreybox ? _greyboxShading : _compositionShading; }
         set
         {
-            if (_greybox)
+            if (IsGreybox)
             {
                 GreyboxShading = value;
             }
@@ -139,7 +239,7 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>How the viewport draws the scene in Composition.</summary>
+    /// <summary>How the viewport draws the scene in Composition, and in Landscape, which shows the same picture.</summary>
     public ViewportShading CompositionShading
     {
         get { return _compositionShading; }
@@ -302,7 +402,7 @@ public sealed partial class ViewportViewModel
     /// <summary>A key in Greybox: a tool's key adds its shape at the pivot. True when the key was used.</summary>
     private bool GreyboxKeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
-        if (!_greybox)
+        if (!IsGreybox)
         {
             return false;
         }

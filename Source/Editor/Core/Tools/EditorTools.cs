@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Game;
 
@@ -22,6 +23,11 @@ public sealed class EditorTools
     private readonly KeyBindings _bindings = new KeyBindings();
     private readonly List<ISettingsProvider> _settings = new List<ISettingsProvider>();
 
+    public EditorTools()
+    {
+        Landscape = new LandscapeTools(_bindings);
+    }
+
     /// <summary>The list with the Greybox base's shapes in it.</summary>
     public static EditorTools CreateDefault()
     {
@@ -31,8 +37,12 @@ public sealed class EditorTools
         tools.AddSettings(new KeyBindingSettings());
         GreyboxTools.Register(tools);
         Architect.ArchitectTools.Register(tools);
+        TerrainTools.Register(tools);
         return tools;
     }
+
+    /// <summary>The Landscape mode's tools in groups, which the systems with something in the landscape add.</summary>
+    public LandscapeTools Landscape { get; }
 
     /// <summary>Every tool's keys, in sections by tool.</summary>
     public KeyBindings Bindings

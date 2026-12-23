@@ -106,6 +106,32 @@ public sealed class TerrainFilesTests : IDisposable
     }
 
     [Fact]
+    public void AnEditorIsGivenEachFileThatChangedOnceAndAFlatTileAsAnEmptyOneThatReadsAsFlat()
+    {
+        TerrainTable table = _builder.WithTiles(2, 1).Build();
+        table.Save(_builder.Game.Engine.Resources, Head);
+        table.BaseHeights[5] = 2;
+        table.MarkChanged(5, 0, 5, 0, TerrainDataType.Heights);
+        string path;
+        byte[] contents;
+
+        table.TryTakeUnsaved(Head, out path, out contents).Should().BeTrue();
+        path.Should().Be("Scenes/Hill.tiles/x00z00.sltile");
+        contents.Length.Should().Be(16912);
+        table.TryTakeUnsaved(Head, out path, out contents).Should().BeFalse();
+        table.BaseHeights[5] = 0;
+        table.MarkChanged(5, 0, 5, 0, TerrainDataType.Heights);
+        table.TryTakeUnsaved(Head, out path, out contents).Should().BeTrue();
+        contents.Should().BeEmpty();
+        _builder.Files.Add("Scenes/Hill.tiles/x07z00.sltile", contents);
+
+        TerrainTable read = Read();
+
+        _reader.Warnings().Should().BeEmpty();
+        read.BaseHeights.ContainsAnyExcept(0f).Should().BeFalse();
+    }
+
+    [Fact]
     public void ASmallerGroundLeavesNoFilesBehind()
     {
         TerrainTable table = _builder.WithTiles(2, 1).Build();
