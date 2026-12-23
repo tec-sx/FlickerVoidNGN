@@ -26,4 +26,7 @@ internal struct GpuWaterFrame
     /// <summary>What the surface draw leaves for the shading, and the depth behind the water.</summary>
     public uint Surface;
     public uint DepthBehind;
+
+    /// <summary>The painted ripples and foam a look without its own takes (WaterPaint.hlsl).</summary>
+    public uint Paint;
 }

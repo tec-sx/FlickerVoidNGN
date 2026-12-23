@@ -39,12 +39,14 @@ public sealed class WaterSurfaces
 
     /// <summary>
     /// A half-float picture of the water's velocity (red on x, green on z, metres a second), its foam (blue, 0 to 1) and its depth
-    /// (alpha, metres, below 0 on dry ground), read by the mesh's uv, and on a following grid by the place in the world; none is
-    /// deep still water.
+    /// (alpha, metres, below 0 on dry ground); none is deep still water, as is what lies round a following grid's.
     /// </summary>
     public readonly TextureHandle[] Map = new TextureHandle[Capacity];
 
-    /// <summary>For a following grid, where its map lies: the least x and z it covers, then 1 over its size on both.</summary>
+    /// <summary>
+    /// What the map covers: the least x and z, then 1 over its size on both; for a ribbon the distance along its course and the share
+    /// across it stand for x and z.
+    /// </summary>
     public readonly Vector4[] MapPlace = new Vector4[Capacity];
 
     /// <summary>Adds a surface of still water with every field empty and returns its row, or -1 when there are <see cref="Capacity"/>.</summary>

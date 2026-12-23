@@ -5,6 +5,7 @@
 
 #include "Frame.hlsl"
 #include "SkyLight.hlsl"
+#include "Waves.hlsl"
 
 struct WaterConstants
 {
@@ -25,19 +26,7 @@ struct WaterFrame
     float PreviousTime;
     uint Surface;
     uint DepthBehind;
-};
-
-// Mirrors WaterWaves: eight waves, four to a row.
-struct Waves
-{
-    float4 DirectionX[2];
-    float4 DirectionZ[2];
-    float4 Number[2];
-    float4 Frequency[2];
-    float4 Amplitude[2];
-    float4 Steepness[2];
-    float4 Phase[2];
-    float4 Geometric[2];
+    uint Paint;
 };
 
 // Mirrors WaterLookValues.
@@ -111,26 +100,8 @@ WaterFrame LoadWaterFrame(FrameData frame)
     water.PreviousTime = buffer.Load<float>(224);
     water.Surface = buffer.Load<uint>(228);
     water.DepthBehind = buffer.Load<uint>(232);
+    water.Paint = buffer.Load<uint>(236);
     return water;
-}
-
-Waves LoadWaves(ByteAddressBuffer buffer, uint offset)
-{
-    Waves waves;
-    for (uint half = 0; half < 2; half++)
-    {
-        uint at = offset + half * 16;
-        waves.DirectionX[half] = buffer.Load<float4>(at);
-        waves.DirectionZ[half] = buffer.Load<float4>(at + 32);
-        waves.Number[half] = buffer.Load<float4>(at + 64);
-        waves.Frequency[half] = buffer.Load<float4>(at + 96);
-        waves.Amplitude[half] = buffer.Load<float4>(at + 128);
-        waves.Steepness[half] = buffer.Load<float4>(at + 160);
-        waves.Phase[half] = buffer.Load<float4>(at + 192);
-        waves.Geometric[half] = buffer.Load<float4>(at + 224);
-    }
-
-    return waves;
 }
 
 WaterBody LoadWaterBody(FrameData frame, uint row)
@@ -153,6 +124,25 @@ WaterBody LoadWaterBody(FrameData frame, uint row)
     body.Attributes = buffer.Load<uint>(offset + 424);
     body.Origin = buffer.Load<float2>(offset + 432);
     return body;
+}
+
+// A surface's map at a place of it (x and z, or along a ribbon and the share across it): how fast the water runs on x and z, the foam
+// it carries, and how deep it is.
+float4 MapAt(FrameData frame, WaterBody body, float2 place)
+{
+    float4 open = float4(0, 0, 0, DeepWater);
+    if (body.Map == None)
+    {
+        return open;
+    }
+
+    float2 uv = (place - body.MapPlace.xy) * body.MapPlace.zw;
+    if (body.Type == WaterFollowing && any(saturate(uv) != uv))
+    {
+        return open;
+    }
+
+    return Textures[body.Map].SampleLevel(Samplers[frame.ClampSampler], uv, 0);
 }
 
 SkyPicture WaterSky(WaterFrame water)

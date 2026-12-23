@@ -8,6 +8,8 @@
 // canvas; where nothing was drawn the target is left transparent, for the sky or a stage's background.
 
 #include "DepthTone.hlsl"
+#include "Noise.hlsl"
+#include "Rain.hlsl"
 #include "Shading.hlsl"
 
 struct LightingConstants
@@ -42,28 +44,6 @@ static const uint FogVolumeSize = 112;
 // How far the noise moves a fog's density at a share of 1, each way.
 static const float FogNoiseReach = 2;
 
-// A value between 0 and 1 for a corner of the noise's grid.
-float FogNoiseCorner(int3 corner)
-{
-    return HashToUnit(Hash(uint(corner.x) + Hash(uint(corner.y) + Hash(uint(corner.z)))));
-}
-
-// Smooth value noise between 0 and 1 over a grid of unit cells.
-float FogValueNoise(float3 position)
-{
-    float3 cell = floor(position);
-    float3 fraction = position - cell;
-    float3 blend = fraction * fraction * (3 - 2 * fraction);
-    int3 corner = int3(cell);
-    float x00 = lerp(FogNoiseCorner(corner), FogNoiseCorner(corner + int3(1, 0, 0)), blend.x);
-    float x10 = lerp(FogNoiseCorner(corner + int3(0, 1, 0)), FogNoiseCorner(corner + int3(1, 1, 0)), blend.x);
-    float x01 = lerp(FogNoiseCorner(corner + int3(0, 0, 1)), FogNoiseCorner(corner + int3(1, 0, 1)), blend.x);
-    float x11 = lerp(FogNoiseCorner(corner + int3(0, 1, 1)), FogNoiseCorner(corner + int3(1, 1, 1)), blend.x);
-    float y0 = lerp(x00, x10, blend.y);
-    float y1 = lerp(x01, x11, blend.y);
-    return lerp(y0, y1, blend.z);
-}
-
 // What a share of noise does to a density at a point: 1 where the noise is middling, more or less round it, never below 0.
 float FogNoiseFactor(float noise, float share)
 {
@@ -74,7 +54,7 @@ float FogNoiseFactor(float noise, float share)
 float FogNoiseAt(float3 position, float3 drift, float scale)
 {
     float3 place = (position - drift) / max(scale, 1e-3);
-    return 0.65 * FogValueNoise(place) + 0.35 * FogValueNoise(place * 2.03 + 17.1);
+    return 0.65 * ValueNoise(place) + 0.35 * ValueNoise(place * 2.03 + 17.1);
 }
 
 // The density a fog volume adds at a point: its own, thinned over its soft edge and upward by its falloff from its bottom.
@@ -262,47 +242,6 @@ void FogIntegrateMain(uint3 id : SV_DispatchThreadID)
 static const float PuddleScale = 0.6;
 static const float PuddleFlatness = 0.8;
 
-// Rain drops ring outward over wet ground: one ring at a time in each cell of this size, each living a fraction of a second.
-static const float RippleCell = 0.5;
-static const float RippleRate = 1.6;
-static const float RippleRadius = 0.15;
-static const float RippleWidth = 0.02;
-
-// How the rain's rings tilt the ground's normal at a point: the rings of its own cell and the cells round it, those that rain
-// has started, each widening and fading over its life.
-float2 RippleTilt(float2 ground, float rain, float time)
-{
-    float2 tilt = 0;
-    int2 home = int2(floor(ground / RippleCell));
-    for (int y = -1; y <= 1; y++)
-    {
-        for (int x = -1; x <= 1; x++)
-        {
-            int2 cell = home + int2(x, y);
-            uint hash = Hash(uint(cell.x) * 73856093u ^ uint(cell.y) * 19349663u);
-            float2 offset = float2(HashToUnit(hash), HashToUnit(Hash(hash)));
-            float phase = HashToUnit(Hash(hash + 1u));
-            float cycle = time * RippleRate + phase;
-            uint drop = uint(floor(cycle));
-            float chance = HashToUnit(Hash(hash ^ drop));
-            if (chance > rain)
-            {
-                continue;
-            }
-
-            float life = cycle - floor(cycle);
-            float2 center = (float2(cell) + 0.1 + 0.8 * offset) * RippleCell;
-            float2 away = ground - center;
-            float reach = length(away);
-            float ring = (reach - life * RippleRadius) / RippleWidth;
-            float strength = exp(-ring * ring) * (1 - life);
-            tilt += away / max(reach, 1e-4) * strength;
-        }
-    }
-
-    return tilt;
-}
-
 // Rain wets a surface outdoors, less where it faces down: wet paint darkens by almost half and its highlight grows stronger and
 // tighter. On near flat ground it gathers in puddles, darker still, glossy as a mirror and flat, and drops ring over it.
 void Wet(FrameData frame, float3 worldPosition, inout float3 normal, inout float3 albedo, inout Material material)
@@ -327,7 +266,7 @@ void Wet(FrameData frame, float3 worldPosition, inout float3 normal, inout float
 
     float2 ground = worldPosition.xz;
     float3 place = float3(ground * PuddleScale, 0);
-    float noise = 0.65 * FogValueNoise(place) + 0.35 * FogValueNoise(place * 2.7 + 5.3);
+    float noise = 0.65 * ValueNoise(place) + 0.35 * ValueNoise(place * 2.7 + 5.3);
     float threshold = lerp(0.8, 0.52, rain);
     float puddle = smoothstep(threshold, threshold + 0.04, noise) * flat;
     albedo *= 1 - 0.6 * puddle;

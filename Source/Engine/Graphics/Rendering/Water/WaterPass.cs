@@ -33,6 +33,8 @@ internal sealed class WaterPass : IDisposable
         PixelFormat.Rgba16Float, PixelFormat.Rg16Float, PixelFormat.R16Float, PixelFormat.Rg16Float,
     };
 
+    private const int PaintSize = 512;
+
     private readonly GraphicsDevice _device;
     private readonly ShaderLibrary _shaders;
     private readonly FrameBufferRing _data;
@@ -47,6 +49,10 @@ internal sealed class WaterPass : IDisposable
     private GpuPipeline? _shadePipeline;
     private GpuTexture? _surface;
     private GpuTexture? _depthBehind;
+
+    // The ripples and the foam of looks that name no paintings, made on the GPU in the first frame of water.
+    private GpuTexture? _paint;
+    private bool _painted;
 
     public WaterPass(GraphicsDevice device, ShaderLibrary shaders, int framesInFlight)
     {
@@ -111,6 +117,7 @@ internal sealed class WaterPass : IDisposable
         frame.PreviousTime = before;
         frame.Surface = _surface!.BindlessIndex;
         frame.DepthBehind = _depthBehind!.BindlessIndex;
+        frame.Paint = _paint!.BindlessIndex;
         ReadOnlySpan<GpuWaterFrame> header = new ReadOnlySpan<GpuWaterFrame>(in frame);
         ReadOnlySpan<byte> headerBytes = MemoryMarshal.AsBytes(header);
         ReadOnlySpan<GpuWater> rows = new ReadOnlySpan<GpuWater>(_rows, 0, _count);
@@ -127,6 +134,12 @@ internal sealed class WaterPass : IDisposable
         if (_count == 0)
         {
             return;
+        }
+
+        if (!_painted)
+        {
+            Paint(context.Commands);
+            _painted = true;
         }
 
         CopyBehind(context);
@@ -207,6 +220,24 @@ internal sealed class WaterPass : IDisposable
         float x = MathF.Round(center.X / FollowingStep) * FollowingStep;
         float z = MathF.Round(center.Z / FollowingStep) * FollowingStep;
         return new Vector2(x, z);
+    }
+
+    private void Paint(CommandList commands)
+    {
+        ShaderBytecode shader = _shaders.Load("WaterPaint", "ComputeMain");
+        ComputePipelineDescription description = new ComputePipelineDescription(shader);
+        description.Name = "Water paint";
+        using GpuPipeline pipeline = _device.CreateComputePipeline(description);
+        GpuTexture paint = _paint!;
+        commands.Barrier(paint, ResourceState.ShaderWrite);
+        commands.SetPipeline(pipeline);
+        WaterConstants constants = new WaterConstants();
+        constants.Output = paint.BindlessIndex;
+        commands.PushConstants(constants);
+        commands.Dispatch(PaintSize / GroupSize, PaintSize / GroupSize);
+        commands.Barrier(paint, ResourceState.CopyDestination);
+        commands.FillMipLevels(paint);
+        commands.Barrier(paint, ResourceState.ShaderRead);
     }
 
     private void CopyBehind(RenderContext context)
@@ -296,6 +327,12 @@ internal sealed class WaterPass : IDisposable
             ComputePipelineDescription shade = new ComputePipelineDescription(shadeShader);
             shade.Name = "Water shading";
             _shadePipeline = _device.CreateComputePipeline(shade);
+            TextureUsage paintUsage = TextureUsage.ShaderRead | TextureUsage.ShaderWrite | TextureUsage.CopySource | TextureUsage.CopyDestination;
+            int levels = TextureDescription.CountMipLevels(PaintSize, PaintSize);
+            TextureDescription paint = new TextureDescription(PaintSize, PaintSize, PixelFormat.Rgba16Float, paintUsage, levels);
+            paint.Name = "Water paint";
+            _paint = _device.CreateTexture(paint);
+            _painted = false;
         }
 
         ScreenTargets targets = context.Targets;
@@ -332,8 +369,10 @@ internal sealed class WaterPass : IDisposable
         {
             _drawPipeline.Dispose();
             _shadePipeline!.Dispose();
+            _paint!.Dispose();
             _drawPipeline = null;
             _shadePipeline = null;
+            _paint = null;
         }
 
         ReleaseTargets();

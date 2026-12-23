@@ -1,7 +1,10 @@
 // Draws a water surface into the scene's depth and motion and into the water's own target, which WaterShading.hlsl lights once a
-// pixel: where its waves move its vertices, which way it faces at each pixel, and how much foam lies on it.
+// pixel: where its waves move its vertices, which way it faces at each pixel under its waves, its painted ripples and the rain, and
+// how much foam lies on it.
 
 #include "GBuffer.hlsl"
+#include "Noise.hlsl"
+#include "Rain.hlsl"
 #include "Water.hlsl"
 
 [[vk::push_constant]] ConstantBuffer<WaterConstants> Pass : register(b0, space0);
@@ -9,13 +12,29 @@
 static const uint PositionStride = 12;
 static const uint AttributeStride = 20;
 
+// The cells of a following grid double in size each time the way from its middle does: so many of them reach there.
+static const float CellsToMiddle = 32;
+
+// Painted ripples and foam are carried by the water for so many seconds before they are laid anew, half of them in turn.
+static const float CarryTime = 2;
+
+// How fast ripples run before a wind that raises the waves whole, in metres a second, and how wide the patches of ruffled and of
+// smooth water are that a lighter wind leaves.
+static const float RippleRun = 0.35;
+static const float GustSize = 7;
+
+// How often a second foam breathes at the shore: whole turns in the time after which the waves come round.
+static const float ShoreTurn = TwoPi * 1043 / 4096;
+
 struct SurfaceVertex
 {
     float4 Position : SV_Position;
     float4 PreviousClip : TEXCOORD0;
     float3 World : TEXCOORD1;
-    // Where the water rests, on x and z.
+    // Where the water rests: x and z, or along a ribbon's course and the share across it.
     float2 Rest : TEXCOORD2;
+    // A ribbon's metres across its course, how much it climbs a metre along it, and its speed.
+    float3 Course : TEXCOORD3;
 };
 
 // The first in WaterPass.SurfaceFormats' order: how much the ripples too small to see spread the highlights, how far the surface
@@ -28,30 +47,202 @@ struct SurfaceTargets
     float2 Motion : SV_Target3;
 };
 
+float3 PlaceAt(WaterBody body, float3 rest, float3 normal, float share, float cell, float time)
+{
+    if (body.Type == WaterRibbon)
+    {
+        rest.y += RiverRipple(body.Waves, body.Look.Ripple, normal.x, normal.y, normal.z, time);
+        return rest;
+    }
+
+    WaveShares shares = MovingShares(body.Waves, share, cell);
+    return rest + MoveWaves(body.Waves, shares, rest.xz, time).Offset;
+}
+
 SurfaceVertex VertexMain(uint vertex : SV_VertexID)
 {
     FrameData frame = LoadFrame(Pass.Frame);
+    WaterFrame water = LoadWaterFrame(frame);
     WaterBody body = LoadWaterBody(frame, Pass.Row);
     ByteAddressBuffer vertices = Buffers[body.Vertices];
     float3 place = vertices.Load<float3>(body.Positions + vertex * PositionStride);
+    float3 normal = vertices.Load<float3>(body.Attributes + vertex * AttributeStride);
+    float2 uv = vertices.Load<float2>(body.Attributes + vertex * AttributeStride + 12);
+    float cell = 0;
+    if (body.Type == WaterFollowing)
+    {
+        cell = max(abs(place.x), abs(place.z)) / CellsToMiddle;
+    }
+
     float3 rest = place + float3(body.Origin.x, body.Level, body.Origin.y);
     SurfaceVertex output;
-    output.Position = mul(float4(rest, 1), frame.ViewProjection);
-    output.PreviousClip = mul(float4(rest, 1), frame.PreviousViewProjection);
-    output.World = rest;
     output.Rest = rest.xz;
+    if (body.Type == WaterRibbon)
+    {
+        output.Rest = normal.xy;
+    }
+
+    float share = body.Share * DepthShare(MapAt(frame, body, output.Rest).a, body.Look.DampDepth);
+    output.World = PlaceAt(body, rest, normal, share, cell, water.Time);
+    float3 before = PlaceAt(body, rest, normal, share, cell, water.PreviousTime);
+    output.Position = mul(float4(output.World, 1), frame.ViewProjection);
+    output.PreviousClip = mul(float4(before, 1), frame.PreviousViewProjection);
+    output.Course = float3(uv, normal.z);
     return output;
+}
+
+// One layer of a painting at a place in metres across the way the water runs and along it: laid twice, each carried by the flow and
+// faded out before it is drawn too long, half a turn after the other (Waterways' way, after Valve's; MIT, see THIRD-PARTY-NOTICES.md).
+float4 Carried(FrameData frame, WaterFrame water, uint map, float2 place, float2 flow, float scale, float shift)
+{
+    float4 sum = 0;
+    float squares = 0;
+    for (uint turn = 0; turn < 2; turn++)
+    {
+        float cycle = water.Time / CarryTime + shift + 0.5 * turn;
+        float laid = floor(cycle);
+        float phase = cycle - laid;
+        float weight = 1 - abs(2 * phase - 1);
+        float2 uv = (place - flow * (phase - 0.5) * CarryTime) / scale + frac(laid * float2(0.24, 0.2083)) + 0.5 * turn;
+        sum += Textures[map].Sample(Samplers[frame.MaterialSampler], uv) * weight;
+        squares += weight * weight;
+    }
+
+    // Two paintings half shown each tilt less than one whole.
+    sum.xy /= sqrt(squares);
+    return sum;
+}
+
+// The tilt of a layer of ripples across and along the way the water runs, and in z the tilt lost to the painting's coarser levels.
+float3 Ripples(FrameData frame, WaterFrame water, WaterBody body, float2 place, float2 flow, float scale, float shift)
+{
+    if (body.NormalMap != None)
+    {
+        float4 painted = Carried(frame, water, body.NormalMap, place, flow, scale, shift);
+        return float3(painted.xy * 2 - 1, 0);
+    }
+
+    float4 painted = Carried(frame, water, water.Paint, place, flow, scale, shift);
+    return float3(painted.xy, max(painted.z - dot(painted.xy, painted.xy), 0));
+}
+
+float FoamPaint(FrameData frame, WaterFrame water, WaterBody body, float2 place, float2 flow, float shift)
+{
+    float scale = body.Look.FoamScale;
+    if (body.FoamMap != None)
+    {
+        return Carried(frame, water, body.FoamMap, place, flow, scale, shift).r;
+    }
+
+    return Carried(frame, water, water.Paint, place, flow, scale, shift).a;
 }
 
 SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
 {
     FrameData frame = LoadFrame(Pass.Frame);
+    WaterFrame water = LoadWaterFrame(frame);
+    WaterBody body = LoadWaterBody(frame, Pass.Row);
+    WaterLook look = body.Look;
+    float3 position = input.World;
+    float2 stepX = ddx(position.xz);
+    float2 stepY = ddy(position.xz);
+    float footprint = max(length(stepX), length(stepY));
+    float4 map = MapAt(frame, body, input.Rest);
+    float share = body.Share * DepthShare(map.a, look.DampDepth);
+    float time = water.Time;
+
+    // The big waves, whole at each pixel whatever the mesh could move, and the way the water runs.
     float3 normal = float3(0, 1, 0);
+    float lost = 0;
+    float fold = 0;
+    float crest = 0;
+    float2 along = float2(body.Waves.DirectionX[0].x, body.Waves.DirectionZ[0].x);
+    if (dot(along, along) == 0)
+    {
+        along = float2(0, -1);
+    }
+
+    float2 across = float2(-along.y, along.x);
+    float2 place = float2(dot(input.Rest, across), dot(input.Rest, along));
+    float2 carried = map.xy + body.Drift;
+    float ruffle = 1;
+    if (body.Type == WaterRibbon)
+    {
+        // Downstream on x and z: the way the distance along the course grows fastest over the picture.
+        float2 grown = float2(ddx(input.Rest.x), ddy(input.Rest.x));
+        float area = stepX.x * stepY.y - stepX.y * stepY.x;
+        float2 downstream = float2(grown.x * stepY.y - grown.y * stepX.y, grown.y * stepX.x - grown.x * stepY.x) * sign(area);
+        along = downstream / max(length(downstream), 1e-12);
+        across = float2(-along.y, along.x);
+        place = float2(input.Course.x, input.Rest.x);
+        normal = float3(-along.x * input.Course.y, 1, -along.y * input.Course.y);
+        ruffle = 1 + min(length(map.xy) / 3, 1);
+    }
+    else
+    {
+        WaveShares shares = SeenShares(body.Waves, share, ddx(input.Rest), ddy(input.Rest), lost);
+        WavePoint moved = MoveWaves(body.Waves, shares, input.Rest, time);
+        normal = moved.Normal;
+        fold = saturate(1 - moved.Area);
+        // A crest that folds breaks, and leaves its foam on the water it ran over.
+        float broken = moved.Area;
+        for (uint past = 1; past <= 3; past++)
+        {
+            WavePoint earlier = MoveWaves(body.Waves, shares, input.Rest, time - past * 0.45);
+            broken = min(broken, earlier.Area + past * 0.09);
+        }
+
+        crest = look.FoamCrest * saturate((0.62 - broken) / 0.35);
+        // A light wind ruffles a lake in patches.
+        float2 blown = (place - float2(0, time * RippleRun)) / GustSize;
+        float gust = 0.65 * ValueNoise(float3(blown, 0)) + 0.35 * ValueNoise(float3(blown * 2.7, 9));
+        float patches = lerp(0.3, 1.25, smoothstep(0.3, 0.62, gust));
+        ruffle = (0.55 + 0.45 * share) * lerp(patches, 1, saturate(share * 1.4 - 0.3));
+        carried += along * RippleRun * (0.35 + 0.65 * share);
+    }
+
+    float2 flow = float2(dot(carried, across), dot(carried, along));
+
+    // The painted ripples, broad ones and across them finer ones, each a turn apart so no tile shows.
+    float shift = ValueNoise(float3(position.xz / 2, 0));
+    float strength = look.DetailStrength * ruffle;
+    float3 broad = Ripples(frame, water, body, place, flow, look.DetailScale, shift);
+    static const float2 Turned = float2(0.8829, 0.4695);
+    float2 fineFlow = float2(dot(flow, Turned), dot(flow, float2(-Turned.y, Turned.x)));
+    float2 finePlace = float2(dot(place, Turned), dot(place, float2(-Turned.y, Turned.x)));
+    float3 fine = Ripples(frame, water, body, finePlace, fineFlow, look.DetailScale / 2.7, 1 - shift);
+    fine.xy = float2(fine.x * Turned.x - fine.y * Turned.y, fine.x * Turned.y + fine.y * Turned.x);
+    float2 tilt = (broad.xy + 0.45 * fine.xy) * strength;
+    lost += (broad.z + 0.2 * fine.z) * strength * strength;
+    normal.xz += across * tilt.x + along * tilt.y;
+    if (frame.Rain > 0 && !IsIndoors(frame, position))
+    {
+        float seen = saturate(2 - footprint / 0.02);
+        float rain = saturate(frame.Rain);
+        normal.xz += RippleTilt(position.xz, rain, time) * 0.35 * seen;
+        lost += rain * 0.004 * (1 - seen * seen);
+    }
+
+    normal = normalize(normal);
+
+    // Foam: on folded crests, round whatever cuts the surface, and where the flow whips it up, shown through its painting.
+    float3 bed = WorldAtPixel(frame, input.Position.xy, Textures[water.DepthBehind].Load(int3(input.Position.xy, 0)).r);
+    float shallow = max(position.y - bed.y, 0) / max(look.FoamShore, 1e-3);
+    float lap = 0.6 + 0.4 * sin(6 * shallow + ShoreTurn * time + 6 * ValueNoise(float3(position.xz, 3)));
+    float shore = saturate(1 - shallow) * lap;
+    float mask = saturate(max(max(crest, shore), look.FoamFlow * map.b));
+    float foam = 0;
+    if (mask > 0)
+    {
+        float paint = FoamPaint(frame, water, body, place, flow, shift);
+        foam = smoothstep(1 - mask, 1 - mask + 0.22, paint);
+    }
+
     float row = Pass.Row + 1;
     SurfaceTargets output;
-    output.Surface = float4(0, 0, 0, front ? row : -row);
+    output.Surface = float4(lost, fold, foam, front ? row : -row);
     output.Normal = EncodeNormal(normal);
-    output.ObjectDepth = dot(float4(input.World, 1), frame.DepthAxis);
+    output.ObjectDepth = dot(float4(position, 1), frame.DepthAxis);
     float2 previous = ClipToPixel(frame, input.PreviousClip);
     output.Motion = previous - (input.Position.xy - frame.Jitter);
     return output;
