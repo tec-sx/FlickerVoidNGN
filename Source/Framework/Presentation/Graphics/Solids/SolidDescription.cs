@@ -21,6 +21,9 @@ public struct SolidDescription
 
     public SolidBodyType Body;
 
+    /// <summary>What its body is made of when that is not the shape seen, as a ramp under a stair's steps; null for the shape.</summary>
+    public Solid? BodyShape;
+
     /// <summary>A dynamic body's mass in kilograms; 0 takes it from the hull at the density of water.</summary>
     public float Mass;
 

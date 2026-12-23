@@ -15,8 +15,9 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Samples.Showcase;
 
 /// <summary>
-/// Nine levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
-/// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool and a street. <c>--window</c> shows them, going from one to
+/// Ten levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
+/// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool, a street and a house of three storeys beside the same one
+/// cut open. <c>--window</c> shows them, going from one to
 /// the next as <see cref="LevelSystem"/> says; with no window it plays 60 frames of the first level and draws nothing.
 /// <c>--scene Wood</c> names the level, <c>--camera Low</c> one of its cameras and <c>--hour 15</c> the hour. <c>--picture wood.png</c>
 /// draws it off screen, <c>--width 960</c> across (1920 when not given, at 16 to 9), and writes the last frame; <c>--frames N</c> plays

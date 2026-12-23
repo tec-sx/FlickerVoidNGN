@@ -252,6 +252,22 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return room.Name;
             }
 
+            PlanStairs? stairs = mode.EditedStairs;
+            if (stairs is not null)
+            {
+                return mode.SelectedStairs is null ? "New stairs" : StairsName(stairs);
+            }
+
+            if (mode.SelectedHole is not null)
+            {
+                return "Hole " + mode.SelectedId.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (mode.EditedRoof is not null)
+            {
+                return mode.SelectedRoof is null ? "New roof" : "Roof";
+            }
+
             return mode.Building.Name;
         }
     }
@@ -932,6 +948,10 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Pillar", ArchitectToolType.Pillar, Core.Architect.ArchitectTools.Pillar, Tools);
         AddToolChoice(choices, "Opening", ArchitectToolType.Opening, Core.Architect.ArchitectTools.Opening, Tools);
         AddToolChoice(choices, "Door or window", ArchitectToolType.Fitting, Core.Architect.ArchitectTools.Fitting, Tools);
+        AddToolChoice(choices, "Stairs", ArchitectToolType.Stairs, Core.Architect.ArchitectTools.Stairs, Tools);
+        AddToolChoice(choices, "Hole in the floor", ArchitectToolType.Hole, Core.Architect.ArchitectTools.Hole, Tools);
+        AddToolChoice(choices, "Roof", ArchitectToolType.Roof, Core.Architect.ArchitectTools.Roof, Tools);
+        choices.Add(new MenuChoice("Add a storey", AddStorey, Building, null, GetGesture(Core.Architect.ArchitectTools.AddStorey)));
         choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, GetGesture(ViewportBindings.Delete)));
         choices.Add(new MenuChoice("Leave", _viewport.LeaveTop, Building, null, _viewport.LeaveGesture));
         return choices;
@@ -951,6 +971,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                     LoadFittings();
                 }
 
+                RefreshStoreys(mode);
                 RefreshParts(mode);
                 FollowMode(mode);
             }
@@ -1029,6 +1050,8 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             PlanPillar pillar = storey.Pillars[i];
             wanted.Add(new ArchitectPart(PlanPartType.Pillar, pillar.Id, ArchitectMode.PillarName(pillar), "Pillar", 1));
         }
+
+        AddBetweenStoreys(mode, wanted);
 
         bool same = wanted.Count == Parts.Count;
         for (int i = 0; same && i < wanted.Count; i++)

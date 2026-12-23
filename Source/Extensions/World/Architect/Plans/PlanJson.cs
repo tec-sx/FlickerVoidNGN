@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
 using Straylight.Framework.Reading;
 
@@ -11,7 +12,8 @@ namespace Straylight.Extensions.Architect.Plans;
 /// "thickness": 0.15, "height": 1.2, "bulge": 0.8, "segments": 10 } ], "openings": [ { "id": 11, "wall": 5, "along": 2.1, "width": 1, "height": 2.1, "anchor":
 /// "bottom", "lift": 0, "corners": [1, 1, 0, 0], "fitting": "&lt;id&gt;" } ], "rooms": [ { "name": "Hall", "x": 3, "z": 2.5,
 /// "ambient": 0.2, "outsideMuted": 0.8 } ], "pillars": [ { "id": 20, "x": 1, "z": 2, "size": 0.4, "round": true } ], "cornerPillars":
-/// true, "cornerPillarSize": 0.5 } ] }</c>. A corner is a plain number (a round corner of that size) or <c>{ "size":
+/// true, "cornerPillarSize": 0.5 } ] }</c>, its stairs, holes, lifts, roofs and site as <see cref="PlanPieceJson"/> has them. Storeys
+/// are put in order from the lowest and stand on each other; a level that says otherwise is told. A corner is a plain number (a round corner of that size) or <c>{ "size":
 /// [across, up], "profile": "pointed", "amount": 1 }</c>. What is left out takes its default, and a part that can't be read is told and left out.
 /// </summary>
 public static class PlanJson
@@ -26,7 +28,11 @@ public static class PlanJson
     /// <summary>The longest a wall, opening or part is, and the farthest a corner lies from the building's middle, in metres.</summary>
     public const float MostLength = 1000;
 
+    /// <summary>The storeys one building has at most.</summary>
+    public const int MostStoreys = 16;
+
     private const float Thinnest = 0.01f;
+    private const int MostId = 65535;
 
     /// <summary>The whole plan in the value for tools that write it again, or false with the first thing wrong in it.</summary>
     public static bool TryRead(JsonElement value, out BuildingPlan plan, out string problem)
@@ -71,6 +77,7 @@ public static class PlanJson
         plan.Wall = row.Number("wall"u8, plan.Wall, Thinnest, MostLength);
         plan.Floor = row.Number("floor"u8, plan.Floor, Thinnest, MostLength);
         plan.Material = row.Text("material"u8, string.Empty);
+        PlanPieceJson.ReadSite(row, plan.Site);
         JsonElement storeys;
         if (!row.TryGetList("storeys"u8, out storeys))
         {
@@ -83,11 +90,61 @@ public static class PlanJson
             if (fields.IsObject)
             {
                 PlanStorey storey = ReadStorey(fields);
-                plan.Storeys.Add(storey);
+                int id = fields.Int("id"u8, plan.Storeys.Count, 0, MostId);
+                AddStorey(row, plan, storey, id);
             }
         }
 
+        Stack(row, plan);
+        PlanPieceJson.ReadPieces(row, plan);
         return plan;
+    }
+
+    // Puts the storey in its place by its level, its id its own; one more than a building has is told and left out.
+    private static void AddStorey(FieldReader row, BuildingPlan plan, PlanStorey storey, int id)
+    {
+        int count = plan.Storeys.Count;
+        if (count == MostStoreys)
+        {
+            row.Tell("storeys"u8, "are more than 16, so 16 are made.");
+            return;
+        }
+
+        storey.Id = id;
+        while (plan.IndexOf(storey.Id) >= 0)
+        {
+            storey.Id++;
+        }
+
+        if (storey.Id != id)
+        {
+            row.Tell("storeys"u8, "have the id " + id + " twice; the second takes " + storey.Id + ".");
+        }
+
+        int at = count;
+        while (at > 0 && plan.Storeys[at - 1].Level > storey.Level)
+        {
+            at--;
+        }
+
+        plan.Storeys.Insert(at, storey);
+    }
+
+    private static void Stack(FieldReader row, BuildingPlan plan)
+    {
+        for (int i = 1; i < plan.Storeys.Count; i++)
+        {
+            float level = plan.Storeys[i].Level;
+            float stacked = plan.GetStacked(i);
+            if (MathF.Abs(level - stacked) > 0.001f)
+            {
+                string stands = level.ToString("0.###", CultureInfo.InvariantCulture);
+                string ends = stacked.ToString("0.###", CultureInfo.InvariantCulture);
+                row.Tell("storeys"u8, "have " + plan.GetName(i) + " at " + stands + " m, but the storey under it ends at " + ends + " m; it is set on it.");
+            }
+
+            plan.Storeys[i].Level = stacked;
+        }
     }
 
     public static void Write(Utf8JsonWriter writer, BuildingPlan plan)
@@ -99,19 +156,23 @@ public static class PlanJson
         {
             writer.WriteString("material", plan.Material);
         }
+
+        PlanPieceJson.WriteSite(writer, plan.Site);
         writer.WriteStartArray("storeys");
         for (int i = 0; i < plan.Storeys.Count; i++)
         {
-            WriteStorey(writer, plan.Storeys[i]);
+            WriteStorey(writer, plan.Storeys[i], i);
         }
 
         writer.WriteEndArray();
+        PlanPieceJson.WritePieces(writer, plan);
         writer.WriteEndObject();
     }
 
     private static PlanStorey ReadStorey(FieldReader fields)
     {
         PlanStorey storey = new PlanStorey();
+        storey.Name = fields.Text("name"u8, string.Empty);
         storey.Level = fields.Number("level"u8, storey.Level, -MostLength, MostLength);
         storey.Height = fields.Number("height"u8, storey.Height, Thinnest, MostLength);
         storey.Ceiling = fields.Switch("ceiling"u8, storey.Ceiling);
@@ -164,6 +225,7 @@ public static class PlanJson
                     PlanRoom room = new PlanRoom(name, x, z);
                     room.Ambient = read.Number("ambient"u8, room.Ambient, 0, 1);
                     room.OutsideMuted = read.Number("outsideMuted"u8, room.OutsideMuted, 0, 1);
+                    room.Reverb = read.Number("reverb"u8, room.Reverb, 0, 1);
                     storey.Rooms.Add(room);
                 }
             }
@@ -187,6 +249,7 @@ public static class PlanJson
             }
         }
 
+        PlanPieceJson.ReadStorey(fields, storey);
         return storey;
     }
 
@@ -422,9 +485,20 @@ public static class PlanJson
         writer.WriteEndArray();
     }
 
-    private static void WriteStorey(Utf8JsonWriter writer, PlanStorey storey)
+    // A storey's id is written when it is not its place in the list, which is what it takes without one.
+    private static void WriteStorey(Utf8JsonWriter writer, PlanStorey storey, int index)
     {
         writer.WriteStartObject();
+        if (storey.Id != index)
+        {
+            writer.WriteNumber("id", storey.Id);
+        }
+
+        if (storey.Name.Length > 0)
+        {
+            writer.WriteString("name", storey.Name);
+        }
+
         writer.WriteNumber("level", storey.Level);
         writer.WriteNumber("height", storey.Height);
         if (storey.Ceiling)
@@ -516,6 +590,11 @@ public static class PlanJson
                 writer.WriteNumber("outsideMuted", room.OutsideMuted);
             }
 
+            if (room.Reverb != PlanRoom.DefaultReverb)
+            {
+                writer.WriteNumber("reverb", room.Reverb);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -546,6 +625,7 @@ public static class PlanJson
             writer.WriteEndArray();
         }
 
+        PlanPieceJson.WriteStorey(writer, storey);
         writer.WriteEndObject();
     }
 

@@ -61,4 +61,6 @@ public enum ViewportKey
     Backspace,
     BracketLeft,
     BracketRight,
+    PageUp,
+    PageDown,
 }

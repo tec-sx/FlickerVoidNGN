@@ -26,6 +26,7 @@
     <Project Path="../Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/World/">
+    <Project Path="../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
     <Project Path="../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
     <Project Path="../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <Project Path="../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />

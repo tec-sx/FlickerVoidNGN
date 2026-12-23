@@ -302,7 +302,23 @@ public sealed partial class ViewportViewModel
             return true;
         }
 
+        // Tab and F change what is drawn while stairs or a roof are in hand; else they are the viewport's.
+        if (key == ViewportKey.Tab && modifiers == ChordModifiers.None && architect.TakeNextKind())
+        {
+            return true;
+        }
+
+        if (key == ViewportKey.F && modifiers == ChordModifiers.None && architect.FlipTurn())
+        {
+            return true;
+        }
+
         KeyBinding? binding = bindings.Find(Core.Architect.ArchitectTools.Section, key, modifiers);
+        if (binding is not null && Core.Architect.ArchitectTools.RunStorey(architect, binding.Id))
+        {
+            return true;
+        }
+
         ArchitectToolType tool;
         if (binding is not null && Core.Architect.ArchitectTools.TryGetTool(binding.Id, out tool))
         {

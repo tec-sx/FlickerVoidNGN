@@ -38,7 +38,7 @@ public static class PlanEdits
     // How many halvings find how far a push or a move may go.
     private const int SoundSteps = 20;
 
-    /// <summary>An id no corner, wall, opening or pillar of the storey has.</summary>
+    /// <summary>An id no corner, wall, opening, pillar, stair or hole of the storey has.</summary>
     public static int NextId(PlanStorey storey)
     {
         int highest = 0;
@@ -60,6 +60,16 @@ public static class PlanEdits
         for (int i = 0; i < storey.Pillars.Count; i++)
         {
             highest = Math.Max(highest, storey.Pillars[i].Id);
+        }
+
+        for (int i = 0; i < storey.Stairs.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Stairs[i].Id);
+        }
+
+        for (int i = 0; i < storey.Holes.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Holes[i].Id);
         }
 
         return highest + 1;

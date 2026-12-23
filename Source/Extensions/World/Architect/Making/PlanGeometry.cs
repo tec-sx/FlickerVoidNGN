@@ -432,6 +432,81 @@ public static class PlanGeometry
         return sum;
     }
 
+    public static void GetBounds(ReadOnlySpan<Vector2> points, out Vector2 min, out Vector2 max)
+    {
+        min = points[0];
+        max = min;
+        for (int i = 1; i < points.Length; i++)
+        {
+            min = Vector2.Min(min, points[i]);
+            max = Vector2.Max(max, points[i]);
+        }
+    }
+
+    /// <summary>How much of the line from start to end lies inside the convex polygon, which runs counter-clockwise, in metres.</summary>
+    public static float GetInside(ReadOnlySpan<Vector2> polygon, Vector2 start, Vector2 end)
+    {
+        Vector2 way = end - start;
+        float first = 0;
+        float last = 1;
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            Vector2 corner = polygon[i];
+            Vector2 edge = polygon[(i + 1) % polygon.Length] - corner;
+            float at = Cross(edge, start - corner);
+            float step = Cross(edge, way);
+            if (MathF.Abs(step) < 1e-9f)
+            {
+                if (at <= 0)
+                {
+                    return 0;
+                }
+
+                continue;
+            }
+
+            float met = -at / step;
+            if (step > 0)
+            {
+                first = MathF.Max(first, met);
+            }
+            else
+            {
+                last = MathF.Min(last, met);
+            }
+        }
+
+        return MathF.Max(0, last - first) * way.Length();
+    }
+
+    /// <summary>Whether two edges of the outline that are not neighbours cross.</summary>
+    public static bool CrossesItself(ReadOnlySpan<Vector2> outline)
+    {
+        int count = outline.Length;
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 a = outline[i];
+            Vector2 b = outline[(i + 1) % count];
+            for (int j = i + 2; j < count; j++)
+            {
+                if (i == 0 && j == count - 1)
+                {
+                    continue;
+                }
+
+                Vector2 c = outline[j];
+                Vector2 d = outline[(j + 1) % count];
+                bool parted = Cross(b - a, c - a) * Cross(b - a, d - a) < 0;
+                if (parted && Cross(d - c, a - c) * Cross(d - c, b - c) < 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static bool Contains(ReadOnlySpan<Vector2> polygon, Vector2 point)
     {
         bool inside = false;

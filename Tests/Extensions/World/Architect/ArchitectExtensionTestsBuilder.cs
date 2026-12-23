@@ -7,6 +7,7 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Layers;
 
@@ -51,6 +52,51 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
             "{ \"id\": 6, \"from\": 2, \"to\": 3, \"outside\": true }, { \"id\": 7, \"from\": 3, \"to\": 10, \"outside\": true }, " +
             "{ \"id\": 12, \"from\": 10, \"to\": 4, \"outside\": true }, " + left + "{ \"id\": 13, \"from\": 9, \"to\": 10 } ], " +
             "\"openings\": [], \"rooms\": [ { \"name\": \"Room\", \"x\": 4.5, \"z\": 2 } ] } ] }";
+    }
+
+    /// <summary>One storey of a box of eight metres by six, its walls numbered from <paramref name="first"/>, with what else it has.</summary>
+    public static string Storey(int id, string level, string height, int first, string more)
+    {
+        string text = "{ \"id\": " + id + ", \"level\": " + level + ", \"height\": " + height + ", " +
+            "\"corners\": [ { \"id\": 1, \"x\": 0, \"z\": 0 }, { \"id\": 2, \"x\": 8, \"z\": 0 }, { \"id\": 3, \"x\": 8, \"z\": 6 }, { \"id\": 4, \"x\": 0, \"z\": 6 } ], " +
+            "\"walls\": [ { \"id\": W0, \"from\": 1, \"to\": 2, \"outside\": true }, { \"id\": W1, \"from\": 2, \"to\": 3, \"outside\": true }, " +
+            "{ \"id\": W2, \"from\": 3, \"to\": 4, \"outside\": true }, { \"id\": W3, \"from\": 4, \"to\": 1, \"outside\": true } ]";
+        for (int i = 0; i < 4; i++)
+        {
+            text = text.Replace("W" + i, (first + i).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (more.Length > 0)
+        {
+            text = text + ", " + more;
+        }
+
+        return text + " }";
+    }
+
+    /// <summary>A plan of the storeys, with what the building has beside them.</summary>
+    public static string House(string storeys, string more)
+    {
+        string text = "{ \"wall\": 0.3, \"floor\": 0.2, \"storeys\": [ " + storeys + " ]";
+        if (more.Length > 0)
+        {
+            text = text + ", " + more;
+        }
+
+        return text + " }";
+    }
+
+    /// <summary>Two storeys, the ground 3 m high with what is given and the upper one at 3.2 m.</summary>
+    public static string TwoStoreys(string ground, string upper)
+    {
+        return House(Storey(0, "0", "3", 5, ground) + ", " + Storey(1, "3.2", "2.8", 15, upper), string.Empty);
+    }
+
+    /// <summary>Somebody who walks at 1.5 m a second.</summary>
+    public static string Walker(string id, float x, float y, float z)
+    {
+        string place = string.Format(System.Globalization.CultureInfo.InvariantCulture, "[{0}, {1}, {2}]", x, y, z);
+        return "{ \"id\": \"" + id + "\", \"name\": \"Walker\", \"transform\": { \"position\": " + place + " }, \"mover\": { \"speed\": 1.5 } }";
     }
 
     private string? _scene;
@@ -165,6 +211,51 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
         }
 
         return distance;
+    }
+
+    /// <summary>How far down a ray from the point goes before it hits a body; the whole distance when it hits none.</summary>
+    public float CastDown(float x, float y, float z, float distance)
+    {
+        Ray ray = new Ray(new Vector3(x, y, z), -Vector3.UnitY);
+        RayHit hit;
+        if (_game!.Physics.Raycast(in ray, distance, LayerMask.All, out hit))
+        {
+            return hit.Distance;
+        }
+
+        return distance;
+    }
+
+    /// <summary>Runs until the ground is built, ten seconds at most.</summary>
+    public void RunUntilWalkable()
+    {
+        for (int i = 0; i < 500 && (i < 3 || _game!.Navigation.Paths.IsBuilding); i++)
+        {
+            Run();
+        }
+    }
+
+    private bool IsStill(Entity walker)
+    {
+        MoverStateType state = _game!.Navigation.Movers.GetState(walker);
+        return state == MoverStateType.Idle || state == MoverStateType.Blocked;
+    }
+
+    /// <summary>Sends the walker and runs until it stands still, so many seconds at most; where it is then.</summary>
+    public Vector3 Walk(Entity walker, Vector3 to, float seconds)
+    {
+        _game!.Navigation.Movers.MoveTo(walker, to, false);
+        int frames = (int)(seconds / FrameSeconds);
+        for (int i = 0; i < frames; i++)
+        {
+            Run();
+            if (IsStill(walker))
+            {
+                break;
+            }
+        }
+
+        return _game.Transforms.GetWorldPosition(walker);
     }
 
     /// <summary>The building's row as its scene file holds it.</summary>

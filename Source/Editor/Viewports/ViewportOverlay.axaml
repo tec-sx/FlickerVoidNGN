@@ -119,6 +119,9 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <!-- Inside a building: its storeys, at the right under the axes. -->
+    <viewports:StoreyBarView DataContext="{Binding ArchitectTools}" IsVisible="{Binding IsInside}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                             Margin="12,136,12,0" />
     <!-- The labels of a building or a Landscape tool over the view: rooms, lengths, heights and what a drag changes. -->
     <ItemsControl ItemsSource="{Binding ArchitectLabels}" IsHitTestVisible="False" IsVisible="{Binding ShowsLabels}">
       <ItemsControl.ItemsPanel>

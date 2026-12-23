@@ -101,7 +101,7 @@ public sealed partial class ArchitectToolsViewModel
 
         if (part.Type != PlanPartType.Wall)
         {
-            return part.Type == PlanPartType.Opening || part.Type == PlanPartType.Pillar;
+            return part.Type == PlanPartType.Opening || part.Type >= PlanPartType.Pillar;
         }
 
         if (mode.PickedWallIds.Count == 1 || _partSearch.Length == 0)
@@ -136,7 +136,7 @@ public sealed partial class ArchitectToolsViewModel
         string search = _partSearch.Trim();
         object? key = _partFilter?.Key;
         List<ArchitectPart> shown = new List<ArchitectPart>();
-        Span<int> counts = stackalloc int[(int)PlanPartType.Pillar + 1];
+        Span<int> counts = stackalloc int[(int)PlanPartType.Roof + 1];
         counts.Clear();
         int all = 0;
         foreach (ArchitectPart part in Parts)
@@ -163,7 +163,8 @@ public sealed partial class ArchitectToolsViewModel
                 new FilterPill("Rooms", counts[(int)PlanPartType.Room], PlanPartType.Room),
                 new FilterPill("Walls", counts[(int)PlanPartType.Wall], PlanPartType.Wall),
                 new FilterPill("Openings", counts[(int)PlanPartType.Opening], PlanPartType.Opening),
-                new FilterPill("Pillars", counts[(int)PlanPartType.Pillar], PlanPartType.Pillar)
+                new FilterPill("Pillars", counts[(int)PlanPartType.Pillar], PlanPartType.Pillar),
+                new FilterPill("Stairs", counts[(int)PlanPartType.Stairs], PlanPartType.Stairs)
             };
             foreach (FilterPill filter in PartFilters)
             {

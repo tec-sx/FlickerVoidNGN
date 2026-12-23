@@ -7,10 +7,10 @@ namespace Straylight.Framework.Navigation;
 public sealed class NavigationOptions
 {
     /// <summary>Metres across a cell of the ground's grid; heights are kept at half of it.</summary>
-    public float CellSize = 0.2f;
+    public float CellSize = 0.15f;
 
     /// <summary>Cells along a side of a tile.</summary>
-    public int TileCells = 24;
+    public int TileCells = 32;
 
     /// <summary>The walker the ground is built for: how far from walls it keeps.</summary>
     public float WalkerRadius = 0.3f;

@@ -20,7 +20,6 @@ internal sealed class TileBuilder
     private const float SurfaceTolerance = 0.01f;
 
     private readonly RcConfig _config;
-    private readonly RcConfig _coveredConfig;
     private readonly float _tileSize;
     private readonly float _border;
 
@@ -29,9 +28,9 @@ internal sealed class TileBuilder
         float cell = options.CellSize;
         float area = cell * cell;
         int border = RcConfig.CalcBorder(options.WalkerRadius, cell);
-        _config = Configure(options, border, 8 * 8 * area);
-        // Ground is cut where its kind changes, and a narrow strip of a kind left out for its size would be a wall between the others.
-        _coveredConfig = Configure(options, border, 4 * area);
+        // Ground is cut where its kind changes and where a stair or a bridge runs over it, and a narrow strip left out for its size would
+        // be a wall between the others.
+        _config = Configure(options, border, 4 * area);
         _tileSize = options.TileSize;
         _border = border * cell;
         Margin = _border + cell;
@@ -51,7 +50,7 @@ internal sealed class TileBuilder
         return new RcConfig(
             true, options.TileCells, options.TileCells, border, RcPartition.LAYERS, cell, cell * 0.5f, options.MaxSlope,
             options.WalkerHeight, options.WalkerRadius, options.StepHeight, leastRegion, 20 * 20 * cell * cell, 12, 1.3f,
-            NavigationTile.MaxCorners, 6, 1, true, true, true, walkable, false);
+            NavigationTile.MaxCorners, 6, 1, false, false, true, walkable, false);
     }
 
     /// <summary>
@@ -95,19 +94,83 @@ internal sealed class TileBuilder
         int[] areas = RcRecast.MarkWalkableTriangles(context, _config.WalkableSlopeAngle, points, indices, count, _config.WalkableAreaMod);
         RcRasterizations.RasterizeTriangles(context, points, indices, areas, count, solid, _config.WalkableClimb);
         FillSolids(triangles, solid, _config.WalkableClimb);
-        RcConfig config = _config;
-        if (covers.Count > 0)
+        for (int i = 0; i < covers.Count; i++)
         {
-            config = _coveredConfig;
-            for (int i = 0; i < covers.Count; i++)
+            covers[i].Mark(solid);
+        }
+
+        RcFilters.FilterLowHangingWalkableObstacles(context, _config.WalkableClimb, solid);
+        FilterLedges(solid, _config.WalkableHeight, _config.WalkableClimb);
+        RcBuilder builder = new RcBuilder();
+        RcBuilderResult result = builder.Build(context, 0, 0, null, _config, solid, false);
+        Take(result.Mesh, triangles, areas, into);
+    }
+
+    // Takes the ground from every span with a drop deeper than a step beside it. Recast's own filter also takes it where the ground
+    // rises by more than a step over two cells, which is any slope over 37 degrees and many under it, whatever the options allow.
+    private static void FilterLedges(RcHeightfield solid, int walkableHeight, int walkableClimb)
+    {
+        int width = solid.width;
+        int height = solid.height;
+        for (int z = 0; z < height; z++)
+        {
+            for (int x = 0; x < width; x++)
             {
-                covers[i].Mark(solid);
+                int cell = x + (z * width);
+                bool rim = x == 0 || z == 0 || x == width - 1 || z == height - 1;
+                for (RcSpan? span = solid.spans[cell]; span is not null; span = span.next)
+                {
+                    if (span.area == RcRecast.RC_NULL_AREA)
+                    {
+                        continue;
+                    }
+
+                    if (rim || Drops(span, solid.spans[cell - 1], walkableHeight, walkableClimb) || Drops(span, solid.spans[cell + 1], walkableHeight, walkableClimb) ||
+                        Drops(span, solid.spans[cell - width], walkableHeight, walkableClimb) || Drops(span, solid.spans[cell + width], walkableHeight, walkableClimb))
+                    {
+                        span.area = RcRecast.RC_NULL_AREA;
+                    }
+                }
+            }
+        }
+    }
+
+    // Whether one who steps from the span into the column beside it, where there is room to, falls deeper than a step.
+    private static bool Drops(RcSpan span, RcSpan? beside, int walkableHeight, int walkableClimb)
+    {
+        int floor = span.smax;
+        int ceiling = CeilingOf(span);
+        int underneath = RcRecast.RC_SPAN_MAX_HEIGHT;
+        if (beside is not null)
+        {
+            underneath = beside.smin;
+        }
+
+        if (Math.Min(ceiling, underneath) - floor >= walkableHeight)
+        {
+            return true;
+        }
+
+        for (; beside is not null; beside = beside.next)
+        {
+            int room = Math.Min(ceiling, CeilingOf(beside)) - Math.Max(floor, beside.smax);
+            if (room >= walkableHeight && beside.smax - floor < -walkableClimb)
+            {
+                return true;
             }
         }
 
-        RcBuilder builder = new RcBuilder();
-        RcBuilderResult result = builder.Build(context, 0, 0, null, config, solid, false);
-        Take(result.Mesh, triangles, areas, into);
+        return false;
+    }
+
+    private static int CeilingOf(RcSpan span)
+    {
+        if (span.next is null)
+        {
+            return RcRecast.RC_SPAN_MAX_HEIGHT;
+        }
+
+        return span.next.smin;
     }
 
     // Recast lays out only a shape's faces; a closed shape is filled from its lowest face to its highest in each cell its middle is
@@ -173,8 +236,8 @@ internal sealed class TileBuilder
         }
     }
 
-    // Recast stands each corner on the top of the layer its ground is in, a layer above the ground or less; each is laid on the
-    // highest walkable triangle under it within that layer. The triangles are sorted first into a grid over the corners, so a
+    // Recast stands each corner on the top of the layer its cell's highest ground is in, on a slope up to two layers above the ground at
+    // the corner; each is laid on the highest walkable triangle under it within three. The triangles are sorted first into a grid over the corners, so a
     // corner tries only those over its cell.
     private static void LayOnSurfaces(TriangleList triangles, int[] areas, float layer, Span<Vector3> corners)
     {
@@ -198,7 +261,7 @@ internal sealed class TileBuilder
             Vector3 corner = corners[i];
             int cell = cells.Find(corner.X, corner.Z);
             float best = float.MinValue;
-            float lowest = corner.Y - layer - SurfaceTolerance;
+            float lowest = corner.Y - (layer * 3) - SurfaceTolerance;
             float highest = corner.Y + SurfaceTolerance;
             for (int e = starts[cell]; e < starts[cell + 1]; e++)
             {
