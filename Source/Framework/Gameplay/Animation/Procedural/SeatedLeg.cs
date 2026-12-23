@@ -12,13 +12,16 @@ internal struct SeatedLeg
     // The share of the leg's length a foot is put within, so a long leg stays bent.
     private const float Reach = 0.96f;
 
+    // The share of the thigh its knee sinks below the hip at most: a chair a little high for a leg still leaves the foot on the ground.
+    private const float Sinks = 0.16f;
+
     public Vector2 Foot;
     public Vector2 Knee;
 
     /// <summary>The leg whose hip is <paramref name="height"/> over where its ankle stands, its foot put <paramref name="further"/> ahead.</summary>
     public static SeatedLeg Find(float thigh, float calf, float height, float further)
     {
-        float down = MathF.Min(height, calf * 0.98f);
+        float down = MathF.Min(height, (calf * 0.98f) + (thigh * Sinks));
 
         // The lower the seat for the leg, the further ahead the foot goes, so the knee does not rise to the chin.
         float ahead = (thigh * 0.92f) + ((calf - down) * 0.6f) + further;

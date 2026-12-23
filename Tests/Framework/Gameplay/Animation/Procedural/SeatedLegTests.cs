@@ -15,9 +15,19 @@ public class SeatedLegTests
 
         leg.Knee.Length().Should().BeApproximately(thigh, 0.001f);
         Vector2.Distance(leg.Knee, leg.Foot).Should().BeApproximately(calf, 0.001f);
-        leg.Knee.Y.Should().BeGreaterThan(-0.05f, "a thigh lies on the seat");
+        leg.Knee.Y.Should().BeGreaterThan(-0.08f, "a thigh lies on the seat");
         leg.Foot.Y.Should().BeGreaterThanOrEqualTo(-height - 0.001f, "no foot is in the ground");
         leg.Foot.X.Should().BeGreaterThan(leg.Knee.X * 0.6f);
+    }
+
+    [Fact]
+    public void AGrownLegStandsFlatOnTheGroundBeforeAChair()
+    {
+        // A seat 46.5 cm high, the hip joint 9 cm over it and the ankle 8 cm over the ground.
+        SeatedLeg leg = SeatedLeg.Find(0.43f, 0.42f, 0.475f, 0);
+
+        leg.Foot.Y.Should().BeApproximately(-0.475f, 0.001f);
+        leg.Knee.Y.Should().BeInRange(-0.08f, 0);
     }
 
     [Theory]

@@ -110,7 +110,7 @@ public sealed class ResidentTests : IDisposable
             ankle.Should().BeGreaterThan(0.05f * size, "{0} has no foot in the floor", name);
             if (size > 0.9f)
             {
-                ankle.Should().BeLessThan(0.14f, "{0} has the feet on the floor", name);
+                ankle.Should().BeLessThan(0.1f * size, "{0} has the feet on the floor", name);
             }
 
             (hand.Y - hip.Y).Should().BeInRange(0, 0.3f, "{0} has the hands on the knees", name);
