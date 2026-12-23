@@ -660,6 +660,7 @@ public sealed class Renderer : IDisposable
         PickLevels(context);
         _shadows.Plan(context);
         CullTraced(context);
+        WaterPass.CullMirrored(context);
         Lap(RenderSteps.Culling);
         _skinning.Prepare(context);
         Lap(RenderSteps.Skinning);

@@ -1,10 +1,12 @@
 // Lights the water WaterSurface.hlsl drew, a thread a pixel, over the lit scene: the scene behind it seen through the water, which
-// bends it, takes the light's colours one after another and lays its own over what is far down, under the mirror of the sky, the
-// highlights of the sun and the lamps, and the foam. Alpha is the paint's: thin over clear shallows, thicker than whole where foam lies.
+// bends it, takes the light's colours one after another and lays its own over what is far down, under the mirror of the sky and of
+// what stands over it, the highlights of the sun and the lamps, and the foam. Alpha is the paint's: thin over clear shallows, thicker
+// than whole where foam lies.
 
 #include "Caustics.hlsl"
 #include "Shading.hlsl"
 #include "Water.hlsl"
+#include "WaterMirror.hlsl"
 
 [[vk::push_constant]] ConstantBuffer<WaterConstants> Pass : register(b0, space0);
 
@@ -104,6 +106,12 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     {
         sun *= SampleShadow(frame, frame.SunShadow, surface.Position, up, 0);
     }
+#ifdef WATER_RAYS
+    else if (sun > 0 && any(frame.SunLight > 0))
+    {
+        sun *= TraceVisibility(frame, surface.Position + up * RayLift, toSun, 1e6);
+    }
+#endif
 
     float3 sunLight = frame.SunLight * sun;
     float3 indoorPoint = IndoorPoint(surface.Position, up);
@@ -118,6 +126,14 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         Light lamp = LoadLight(frame, buffer.Load<uint>(frame.IndicesOffset + (range.x + index) * 4));
         float3 direction;
         float3 incoming = IncomingLight(frame, lamp, surface.Position, up, texel, false, direction);
+#ifdef WATER_RAYS
+        if (lamp.RayShadow != None && lamp.Shadow == None && any(incoming > 0))
+        {
+            float3 origin = surface.Position + up * RayLift;
+            incoming *= TraceVisibility(frame, origin, direction, max(distance(lamp.Position, origin) - LampClearance, 0));
+        }
+#endif
+
         highlights += incoming * Highlight(surface, direction);
         lamps += incoming * (0.3 + 0.7 * saturate(direction.y));
     }
@@ -154,11 +170,17 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 mirror = IsIndoors(frame, surface.Position)
         ? ambient
         : SkyAlong(frame, water.Sky, WaterSky(water), water.Grade, mirrored);
+    float foam = drawn.b;
+    float3 skyHue = mirror / max(Luminance(mirror), 1e-4);
+    if (foam < 0.95)
+    {
+        float4 mirroredScene = MirrorAlong(frame, water, surface.Position, mirrored);
+        mirror = lerp(mirror, mirroredScene.rgb, mirroredScene.a);
+    }
+
     float3 color = lerp(through, mirror, surface.Fresnel) + highlights;
 
     // Foam throws all light back, the sky's in the sky's own colour.
-    float foam = drawn.b;
-    float3 skyHue = mirror / max(Luminance(mirror), 1e-4);
     float3 foamLight = ambient * lerp(1, skyHue, 0.5) + lamps + sunLight * (0.45 + 0.55 * saturate(dot(surface.Normal, toSun)));
     color = lerp(color, look.FoamColor * foamLight, foam);
     if (frame.FogVolume != None)

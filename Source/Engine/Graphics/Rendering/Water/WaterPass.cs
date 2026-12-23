@@ -41,6 +41,7 @@ internal sealed class WaterPass : IDisposable
     private float _time;
     private GpuPipeline? _drawPipeline;
     private GpuPipeline? _shadePipeline;
+    private bool _shadesWithRays;
     private GpuTexture? _surface;
     private GpuTexture? _depthBehind;
 
@@ -62,6 +63,51 @@ internal sealed class WaterPass : IDisposable
         get
         {
             return _drawPipeline != null;
+        }
+    }
+
+    /// <summary>
+    /// Has rays meet what the water in view may mirror: whatever stands in the view turned over at each surface's level. Run before the
+    /// draws are gathered.
+    /// </summary>
+    public static void CullMirrored(RenderContext context)
+    {
+        WaterSurfaces waters = context.Scene.Waters;
+        if (waters.Count == 0 || !context.RayTracing || !context.DrawsWater)
+        {
+            return;
+        }
+
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
+        ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
+        ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
+        ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
+        Span<int> room = context.GetCasterRoom(count);
+        byte[] use = context.RowUse;
+        Frustum view = new Frustum(context.View.ViewProjection);
+        for (int row = 0; row < waters.Count; row++)
+        {
+            Bounds box = waters.Box[row];
+            if (!waters.IsWhole(row) || (waters.Type[row] != WaterSurfaceType.Following && !view.Intersects(box)))
+            {
+                continue;
+            }
+
+            float level = waters.Type[row] == WaterSurfaceType.Ribbon ? (box.Min.Y + box.Max.Y) / 2 : waters.Level[row];
+            Plane surface = new Plane(Vector3.UnitY, -level);
+            Matrix4x4 turned = Matrix4x4.CreateReflection(surface) * context.View.ViewProjection;
+            Frustum mirror = new Frustum(turned);
+            int found = mirror.CullSpheres(x, y, z, radius, room);
+            for (int index = 0; index < found; index++)
+            {
+                int mesh = room[index];
+                if ((meshes.Flags[mesh] & MeshFlags.OutlineOnly) == 0 && y[mesh] + radius[mesh] > level)
+                {
+                    use[mesh] = (byte)(use[mesh] | RenderContext.InRays);
+                }
+            }
         }
     }
 
@@ -265,16 +311,27 @@ internal sealed class WaterPass : IDisposable
             draw.Depth = new DepthState(true, true);
             draw.Name = "Water surface";
             _drawPipeline = _device.CreateGraphicsPipeline(draw);
-            ShaderBytecode shadeShader = _shaders.Load("WaterShading", "ComputeMain");
-            ComputePipelineDescription shade = new ComputePipelineDescription(shadeShader);
-            shade.Name = "Water shading";
-            _shadePipeline = _device.CreateComputePipeline(shade);
             TextureUsage paintUsage = TextureUsage.ShaderRead | TextureUsage.ShaderWrite | TextureUsage.CopySource | TextureUsage.CopyDestination;
             int levels = TextureDescription.CountMipLevels(PaintSize, PaintSize);
             TextureDescription paint = new TextureDescription(PaintSize, PaintSize, PixelFormat.Rgba16Float, paintUsage, levels);
             paint.Name = "Water paint";
             _paint = _device.CreateTexture(paint);
             _painted = false;
+        }
+
+        if (_shadePipeline == null || _shadesWithRays != context.RayTracing)
+        {
+            if (_shadePipeline != null)
+            {
+                _shadePipeline.Dispose();
+            }
+
+            _shadesWithRays = context.RayTracing;
+            string name = _shadesWithRays ? "WaterShadingRays" : "WaterShading";
+            ShaderBytecode shadeShader = _shaders.Load(name, "ComputeMain");
+            ComputePipelineDescription shade = new ComputePipelineDescription(shadeShader);
+            shade.Name = "Water shading";
+            _shadePipeline = _device.CreateComputePipeline(shade);
         }
 
         ScreenTargets targets = context.Targets;
