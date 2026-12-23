@@ -108,10 +108,27 @@ public sealed class SubjectTable
         return place;
     }
 
+    internal void SetMood(LightingMood? mood)
+    {
+        _mood = mood;
+    }
+
+    /// <summary>How one of these clothes would show at the place, going this fast, were it there; it carries no marks.</summary>
+    internal SubjectState Imagine(Vector3 place, float height, float speed, ulong wears)
+    {
+        SubjectState state = default;
+        state.Light = SampleLight(place + new Vector3(0, height, 0));
+        state.Move = GetMove(speed);
+        SetWear(wears, ref state);
+        state.Crowd = 1 / (1 + (_settings.CrowdWeight * CountCrowd(Entity.None, place)));
+        state.Visibility = GetVisibility(in state);
+        return state;
+    }
+
     internal void Update(float seconds, LightingMood? mood)
     {
         _time += seconds;
-        _mood = mood;
+        SetMood(mood);
         Samples = 0;
         SampleWaiting();
         for (int i = 0; i < _watched.Count; i++)
@@ -269,13 +286,18 @@ public sealed class SubjectTable
         ReadWear(subject, ref state);
         state.Crowd = 1 / (1 + (_settings.CrowdWeight * CountCrowd(subject, place)));
         state.Marks = _marks.FindCarried(subject);
+        state.Visibility = GetVisibility(in state);
+    }
+
+    private float GetVisibility(in SubjectState state)
+    {
         float rain = 0;
         if (_mood is not null)
         {
             rain = _mood.Rain * _settings.RainSight;
         }
 
-        state.Visibility = state.Light * state.Move * state.Wear * state.Crowd * (1 - rain);
+        return state.Light * state.Move * state.Wear * state.Crowd * (1 - rain);
     }
 
     // Its way since the last sample, or its walk's own speed when there was none lately.
@@ -309,12 +331,28 @@ public sealed class SubjectTable
 
     private void ReadWear(Entity subject, ref SubjectState state)
     {
+        ulong wears = 0;
+        List<WearFactor> wear = _settings.Wear;
+        for (int i = 0; i < wear.Count; i++)
+        {
+            if (_game.EntityTags.Has(subject, wear[i].Tag))
+            {
+                wears |= 1ul << i;
+            }
+        }
+
+        SetWear(wears, ref state);
+    }
+
+    // Bit i for the settings' piece i.
+    private void SetWear(ulong wears, ref SubjectState state)
+    {
         float sight = 1;
         float within = float.MaxValue;
         List<WearFactor> wear = _settings.Wear;
         for (int i = 0; i < wear.Count; i++)
         {
-            if (_game.EntityTags.Has(subject, wear[i].Tag))
+            if ((wears & (1ul << i)) != 0)
             {
                 sight *= wear[i].Sight;
                 within = Math.Min(within, wear[i].KnownWithin);

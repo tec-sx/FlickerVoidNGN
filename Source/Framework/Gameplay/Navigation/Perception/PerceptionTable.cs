@@ -316,6 +316,43 @@ public sealed class PerceptionTable
         return false;
     }
 
+    /// <summary>
+    /// Whether the perceiver has the point in its view now, wherever it looked last, and whether something solid stands before it;
+    /// for asking about places nobody is at.
+    /// </summary>
+    public bool HasInView(Entity perceiver, Vector3 point, out bool isHidden)
+    {
+        isHidden = false;
+        ref PerceiverDescription senses = ref _descriptions[PerceiverRow(perceiver)];
+        Vector3 eyes = _transforms.GetWorldPosition(perceiver) + new Vector3(0, senses.EyeHeight, 0);
+        Vector3 toward = point - eyes;
+        float distance = toward.Length();
+        if (distance > senses.SightRange)
+        {
+            return false;
+        }
+
+        if (senses.SightAngle < MathF.Tau - 1e-4f && distance > senses.NearRange)
+        {
+            Vector3 forward = Vector3.Transform(Vector3.UnitZ, _transforms.GetWorldRotation(perceiver));
+            Vector2 facing = new Vector2(forward.X, forward.Z);
+            float length = facing.Length();
+            if (length >= 1e-5f && IsBeside(toward, facing / length, MathF.Cos(senses.SightAngle * 0.5f)))
+            {
+                return false;
+            }
+        }
+
+        if (senses.NeedsLineOfSight && distance > 1e-4f)
+        {
+            int rays = _rays;
+            isHidden = IsHidden(perceiver, Entity.None, eyes, toward / distance, distance);
+            _rays = rays;
+        }
+
+        return true;
+    }
+
     /// <summary>What the perceiver saw at its last look.</summary>
     public ReadOnlySpan<Entity> GetSeen(Entity perceiver)
     {
@@ -461,14 +498,9 @@ public sealed class PerceptionTable
                 continue;
             }
 
-            if (!all && distanceSquared > nearSquared)
+            if (!all && distanceSquared > nearSquared && IsBeside(toward, facing, halfCos))
             {
-                float acrossSquared = toward.X * toward.X + toward.Z * toward.Z;
-                float dot = toward.X * facing.X + toward.Z * facing.Y;
-                if (acrossSquared > 1e-8f && dot < halfCos * MathF.Sqrt(acrossSquared))
-                {
-                    continue;
-                }
+                continue;
             }
 
             if (senses.NeedsLineOfSight && distanceSquared > 1e-8f)
@@ -485,6 +517,14 @@ public sealed class PerceptionTable
         }
 
         Compare(row, perceiver, looked);
+    }
+
+    // Outside the angle the perceiver sees in, about where it faces.
+    private static bool IsBeside(Vector3 toward, Vector2 facing, float halfCos)
+    {
+        float acrossSquared = toward.X * toward.X + toward.Z * toward.Z;
+        float dot = toward.X * facing.X + toward.Z * facing.Y;
+        return acrossSquared > 1e-8f && dot < halfCos * MathF.Sqrt(acrossSquared);
     }
 
     // Whether a wall or a moving body other than the two stands between the eyes and the target.

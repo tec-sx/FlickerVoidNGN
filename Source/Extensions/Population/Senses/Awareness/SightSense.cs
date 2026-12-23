@@ -56,13 +56,7 @@ internal sealed class SightSense
     private void Look(int row, Entity perceiver, in PerceiverDescription eyes, ReadOnlySpan<Entity> seen, float seconds)
     {
         ref readonly SensesDescription senses = ref _awareness.GetRow(row).Description;
-        float acuity = _awareness.GetRow(row).SightAcuity;
-        float focusCos = MathF.Cos(senses.FocusAngle / 2);
-        Vector3 from = _game.Transforms.GetWorldPosition(perceiver);
-        from.Y += eyes.EyeHeight;
-        Vector3 forward = Vector3.Transform(Vector3.UnitZ, _game.Transforms.GetWorldRotation(perceiver));
-        Vector2 facing = new Vector2(forward.X, forward.Z);
-        facing /= MathF.Max(facing.Length(), 1e-5f);
+        Gaze gaze = new Gaze(_game, perceiver, in eyes, in senses, _awareness.GetRow(row).SightAcuity);
         PerceptionTable perception = _game.Navigation.Perception;
         Pairs += seen.Length;
         for (int i = 0; i < seen.Length; i++)
@@ -71,42 +65,14 @@ internal sealed class SightSense
             ref readonly SubjectState state = ref _subjects.Look(subject);
             Vector3 place = _game.Transforms.GetWorldPosition(subject);
             Vector3 middle = place + new Vector3(0, perception.GetHeight(subject), 0);
-            Vector3 toward = middle - from;
-            float distance = toward.Length();
-            bool isNear = distance <= eyes.NearRange;
-            float strength = state.Visibility * acuity;
-            if (!isNear)
-            {
-                Vector2 across = new Vector2(toward.X, toward.Z);
-                if (Vector2.Dot(across, facing) < focusCos * across.Length())
-                {
-                    strength *= senses.Periphery;
-                }
-
-                strength *= 1 - ((distance - eyes.NearRange) / MathF.Max(eyes.SightRange - eyes.NearRange, 1e-3f));
-            }
-
-            if (strength > 0)
-            {
-                strength = Math.Clamp(strength * _screens.GetThrough(from, middle, distance), 0, 1);
-            }
-
-            if (isNear)
-            {
-                strength = MathF.Max(strength, _settings.NearStrength);
-            }
-
+            float distance;
+            float strength = gaze.GetStrength(middle, state.Visibility, _screens, _settings, out distance);
             if (strength < _settings.Faint)
             {
                 continue;
             }
 
-            float cap = AwarenessTable.MostUnsure;
-            if (strength >= _settings.Clear && distance <= state.KnownWithin)
-            {
-                cap = 1;
-            }
-
+            float cap = Gaze.GetCap(strength, distance, state.KnownWithin, _settings);
             float amount = strength / senses.NoticeSeconds * seconds;
             _awareness.Sense(row, subject, perception.GetKind(subject), place, strength, amount, cap, SenseType.Sight);
         }

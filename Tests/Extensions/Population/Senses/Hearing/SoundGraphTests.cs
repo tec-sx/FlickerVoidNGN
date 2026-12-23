@@ -136,6 +136,34 @@ public sealed class SoundGraphTests : IDisposable
     }
 
     [Fact]
+    public void AMaskThatCountsWhilePlayingDrownsNothingOnceItIsSilent()
+    {
+        _builder.WithSound().Build();
+        Entity band = _builder.Place(new Vector3(1, 0, 0));
+        _builder.Senses.Sounds.AddMask(band, 0.8f, 10, true);
+        float silent = _builder.Senses.Sounds.GetFloor(Vector3.Zero);
+        _builder.Game.Audio!.Emitters.Add(band, "Band.slsound", false);
+        float still = _builder.Senses.Sounds.GetFloor(Vector3.Zero);
+        _builder.Senses.Sounds.AddMask(band, 0.8f, 10, false);
+
+        silent.Should().Be(0, "it has no emitter to play on");
+        still.Should().Be(0);
+        _builder.Senses.Sounds.GetFloor(Vector3.Zero).Should().BeApproximately(0.72f, 0.001f);
+    }
+
+    [Fact]
+    public void AMaskThatCountsWhilePlayingDrownsAsLongAsItPlays()
+    {
+        _builder.WithFile("Band.slsound", """{ "sounds": [ "Band.ogg" ] }""").WithSound().Build();
+        Entity band = _builder.Place(new Vector3(1, 0, 0));
+        _builder.Game.Entities.SetActive(band, false);
+        _builder.Game.Audio!.Emitters.Add(band, "Band.slsound", true);
+        _builder.Senses.Sounds.AddMask(band, 0.8f, 10, true);
+
+        _builder.Senses.Sounds.GetFloor(Vector3.Zero).Should().BeApproximately(0.72f, 0.001f);
+    }
+
+    [Fact]
     public void AWalkerStepsEveryStrideLouderAsItRunsAndQuieterAsItSneaks()
     {
         _builder.WithSettings("""{ "wear": [ { "tag": "Worn.Boots", "noise": 2 } ], "grounds": [ { "tag": "Surface.Gravel", "noise": 1.5 } ] }""").Build();
