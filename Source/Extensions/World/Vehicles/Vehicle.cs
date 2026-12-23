@@ -15,6 +15,10 @@ internal sealed class Vehicle
     /// <summary>In the order of the file's parts.</summary>
     public Entity[] Parts = Array.Empty<Entity>();
 
+    /// <summary>How far each part is along its move (a door open, the lock from left to right), and whether each door is to be open.</summary>
+    public float[] Moved = Array.Empty<float>();
+    public bool[] Open = Array.Empty<bool>();
+
     /// <summary>From the front axle to the rear, left before right.</summary>
     public Entity[] Wheels = Array.Empty<Entity>();
 
@@ -27,6 +31,9 @@ internal sealed class Vehicle
     public VehicleControls Controls;
     public float Steer;
     public float Grip = 1;
+
+    /// <summary>How far the wipers are through going to and fro, 0 to 1.</summary>
+    public float Wiping;
 
     public VehicleFile File
     {

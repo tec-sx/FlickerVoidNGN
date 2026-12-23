@@ -6,6 +6,7 @@ using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Solids;
 using Straylight.Framework.Physics.Shapes;
@@ -38,8 +39,13 @@ internal sealed class VehicleModel
     public readonly WheelDescription[] Wheels;
     public readonly string[] WheelNames;
 
-    /// <summary>The seat that drives, or -1.</summary>
+    /// <summary>The seat that drives, and the part that turns with the steering; -1 for none.</summary>
     public readonly int DrivingSeat;
+    public readonly int SteeringPart = -1;
+
+    /// <summary>Where it is reached and got into from: every helper, and each seat's places as <c>&lt;Seat&gt;.Stand</c>, <c>.Sit</c>, <c>.Handle</c>, <c>.Hand.Left</c> and <c>.Hand.Right</c>.</summary>
+    public readonly ReachPoint Reach;
+    public readonly ReachPlace[] Places;
 
     /// <summary>How many vehicles there are of it.</summary>
     public int Users;
@@ -78,10 +84,17 @@ internal sealed class VehicleModel
                 origin = part.Move.Pivot;
             }
 
+            if (part.Move.Type == VehicleMoveType.Steer && SteeringPart < 0)
+            {
+                SteeringPart = i;
+            }
+
             Parts[i] = MakePart(maker, meshes, part.Pieces, origin, name + part.Id);
         }
 
         Wheel = MakePart(maker, meshes, file.Wheels.Pieces, Vector3.Zero, name + "wheel");
+        Places = SeatPlaces.Make(file, Parts);
+        Reach = SeatPlaces.GetReach(file, Parts, in Hull);
     }
 
     /// <summary>The material of a part's slot, as its side stands now; null draws with the default one.</summary>

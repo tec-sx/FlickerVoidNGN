@@ -178,6 +178,26 @@ public sealed class ShapeTableTests : IDisposable
     }
 
     [Fact]
+    public void AHeldShapeOutlivesItsLastBodySoTheBodyCanBeMadeAgain()
+    {
+        ShapeTable shapes = _builder.Build();
+        ShapeHandle box = shapes.AddBox(new Vector3(0.5f));
+        Entity entity = _builder.AddBody(box, new Vector3(0, 2, 0));
+        shapes.Release(box);
+        BodyDescription description = _builder.World.Physics.GetDescription(entity);
+
+        shapes.Hold(box);
+        _builder.World.Physics.RemoveBody(entity);
+        shapes.Contains(box).Should().BeTrue();
+        _builder.World.Physics.AddBody(entity, in description);
+        shapes.Drop(box);
+
+        shapes.Contains(box).Should().BeTrue("its body is made with it again");
+        _builder.World.Physics.RemoveBody(entity);
+        shapes.Contains(box).Should().BeFalse();
+    }
+
+    [Fact]
     public void AReleasedShapeNobodyIsMadeWithGoesAtOnce()
     {
         ShapeTable shapes = _builder.Build();

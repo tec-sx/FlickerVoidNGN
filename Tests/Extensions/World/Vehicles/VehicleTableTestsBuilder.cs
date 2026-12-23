@@ -8,7 +8,12 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Vehicles.Tests.Files;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Physics.Shapes;
 
 namespace Straylight.Extensions.Vehicles.Tests;
 
@@ -25,6 +30,8 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     public const string TestFile = "Test.slvehicle";
 
     private readonly List<string> _entities = new List<string>();
+    private readonly List<VehicleEvent> _told = new List<VehicleEvent>();
+    private Entity _driver;
     private Game? _game;
     private bool _playing = true;
 
@@ -157,6 +164,10 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         {
             _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
             _game.RunFrame();
+            foreach (VehicleEvent told in _game.Events.Get<VehicleEvent>().AsSpan())
+            {
+                _told.Add(told);
+            }
         }
     }
 
@@ -189,16 +200,52 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     }
 
     /// <summary>Puts someone in the driving seat.</summary>
-    public void SitDown()
+    public Entity SitDown()
     {
-        Vehicle vehicle = Extension.Vehicles.Get(Vehicle);
-        Extension.Vehicles.SetOccupant(vehicle, vehicle.Model.DrivingSeat, _game!.Entities.Create());
+        _driver = AddPerson(new Vector3(50, 0, 50));
+        Extension.Vehicles.Seats.Seat(Vehicle, 0, _driver).Should().BeTrue();
+        return _driver;
     }
 
     public void StandUp()
     {
-        Vehicle vehicle = Extension.Vehicles.Get(Vehicle);
-        Extension.Vehicles.SetOccupant(vehicle, vehicle.Model.DrivingSeat, Entity.None);
+        Extension.Vehicles.Seats.Unseat(_driver, new Vector3(50, 0, 50), Quaternion.Identity).Should().BeTrue();
+    }
+
+    /// <summary>A person of 1.8 m who walks, with their origin at their middle, 0.9 m over their feet.</summary>
+    public Entity AddPerson(Vector3 feet)
+    {
+        Entity person = _game!.Entities.Create();
+        Transform place = Transform.Identity;
+        place.Position = feet + new Vector3(0, 0.9f, 0);
+        _game.Transforms.Add(person, in place, Entity.None);
+        ShapeHandle capsule = Physics.Shapes.AddCapsule(0.3f, 1.8f);
+        BodyDescription body = BodyDescription.Of(BodyKindType.Kinematic, capsule);
+        body.Layer = PhysicsLayerType.Character;
+        Physics.AddBody(person, in body);
+        Physics.Shapes.Release(capsule);
+        MoverDescription mover = MoverDescription.Of(1.4f);
+        mover.GroundOffset = 0.9f;
+        _game.Navigation.Movers.Add(person, in mover);
+        AnimatorDescription animator = new AnimatorDescription();
+        _game.Animation.Animators.Add(person, animator);
+        return person;
+    }
+
+    /// <summary>A wall, or anything else still, as a box of the size standing at the place.</summary>
+    public VehicleTableTestsBuilder WithWall(Vector3 foot, Vector3 size, string id)
+    {
+        Vector3 middle = foot + new Vector3(0, size.Y / 2, 0);
+        Vector3 half = size / 2;
+        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Wall\", \"transform\": { \"position\": " + Text(middle) + " }, \"rigidBody\": { \"shape\": { \"box\": " + Text(half) + " } } }");
+    }
+
+    public List<VehicleEvent> Told
+    {
+        get
+        {
+            return _told;
+        }
     }
 
     public Entity Find(string id)

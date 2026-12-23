@@ -96,7 +96,7 @@ internal sealed class ReachKind : ComponentKind
 
     public override bool Has(Entity entity)
     {
-        return _reaches.Has(entity);
+        return _reaches.Has(entity) && !_reaches.IsOwned(entity);
     }
 
     public override void Remove(Entity entity)

@@ -28,7 +28,7 @@ internal sealed class VehicleDriveSystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
-        float grip = GetGrip();
+        float grip = 1 - (1 - WetGrip) * _vehicles.GetRain();
         List<Vehicle> driven = _vehicles.Driven;
         for (int i = 0; i < driven.Count; i++)
         {
@@ -84,17 +84,5 @@ internal sealed class VehicleDriveSystem : GameSystem
 
         vehicle.Grip = grip;
         _game.Physics.Wheels.SetGrip(vehicle.Entity, grip);
-    }
-
-    // The roads are as wet as the mood's rain draws them.
-    private float GetGrip()
-    {
-        if (_game.Direction is null)
-        {
-            return 1;
-        }
-
-        float rain = Math.Clamp(_game.Direction.Mood.Current.Rain, 0, 1);
-        return 1 - (1 - WetGrip) * rain;
     }
 }

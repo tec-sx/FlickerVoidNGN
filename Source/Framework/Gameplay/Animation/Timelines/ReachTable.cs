@@ -15,12 +15,14 @@ public sealed class ReachTable
     private readonly TransformManager _transforms;
     private ReachPoint[] _points;
     private ReachPlace[][] _places;
+    private bool[] _owned;
 
     public ReachTable(TransformManager transforms)
     {
         _transforms = transforms;
         _points = new ReachPoint[_map.Capacity];
         _places = new ReachPlace[_map.Capacity][];
+        _owned = new bool[_map.Capacity];
     }
 
     public int Count
@@ -34,19 +36,20 @@ public sealed class ReachTable
     /// <summary>Gives the entity its reach point and named places, in place of any it had.</summary>
     public void Add(Entity entity, in ReachPoint point, ReachPlace[] places)
     {
-        int row = _map.GetRow(entity);
-        if (row < 0)
-        {
-            row = _map.Add(entity);
-            if (_points.Length < _map.Capacity)
-            {
-                Array.Resize(ref _points, _map.Capacity);
-                Array.Resize(ref _places, _map.Capacity);
-            }
-        }
+        Add(entity, in point, places, false);
+    }
 
-        _points[row] = point;
-        _places[row] = places;
+    /// <summary>As <see cref="Add"/>, for another table that makes the row and takes it away, so the entity's <c>reach</c> is not written with its scene.</summary>
+    public void AddOwned(Entity entity, in ReachPoint point, ReachPlace[] places)
+    {
+        Add(entity, in point, places, true);
+    }
+
+    /// <summary>Whether another table made the row with <see cref="AddOwned"/>.</summary>
+    public bool IsOwned(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        return row >= 0 && _owned[row];
     }
 
     public bool Remove(Entity entity)
@@ -60,6 +63,7 @@ public sealed class ReachTable
 
         _points[gap] = _points[last];
         _places[gap] = _places[last];
+        _owned[gap] = _owned[last];
         _places[last] = Array.Empty<ReachPlace>();
         return true;
     }
@@ -170,5 +174,24 @@ public sealed class ReachTable
         }
 
         return found;
+    }
+
+    private void Add(Entity entity, in ReachPoint point, ReachPlace[] places, bool owned)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            row = _map.Add(entity);
+            if (_points.Length < _map.Capacity)
+            {
+                Array.Resize(ref _points, _map.Capacity);
+                Array.Resize(ref _places, _map.Capacity);
+                Array.Resize(ref _owned, _map.Capacity);
+            }
+        }
+
+        _points[row] = point;
+        _places[row] = places;
+        _owned[row] = owned;
     }
 }

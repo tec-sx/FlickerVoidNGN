@@ -317,12 +317,14 @@ public sealed class ShapeTable : IDisposable
         }
     }
 
-    internal void Hold(ShapeHandle shape)
+    /// <summary>Keeps the shape although its maker released it, as each body made with it does, until <see cref="Drop"/>: for a body taken away for a while.</summary>
+    public void Hold(ShapeHandle shape)
     {
         _holders[SlotOf(shape)]++;
     }
 
-    internal void Drop(ShapeHandle shape)
+    /// <summary>Gives up one <see cref="Hold"/>.</summary>
+    public void Drop(ShapeHandle shape)
     {
         int slot = SlotOf(shape);
         _holders[slot]--;
