@@ -37,6 +37,7 @@ internal sealed class WaterPass : IDisposable
     private readonly FrameBufferRing _data;
     private readonly WaterRows _rows = new WaterRows();
     private readonly WaterSimulation _simulation;
+    private readonly Underwater _under;
     private readonly ColorTarget[] _targets = new ColorTarget[4];
     private float _time;
     private GpuPipeline? _drawPipeline;
@@ -55,6 +56,7 @@ internal sealed class WaterPass : IDisposable
         _shaders = shaders;
         _data = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Water");
         _simulation = new WaterSimulation(device, shaders);
+        _under = new Underwater(device, shaders);
     }
 
     /// <summary>Whether it holds any pipeline or texture.</summary>
@@ -64,6 +66,12 @@ internal sealed class WaterPass : IDisposable
         {
             return _drawPipeline != null;
         }
+    }
+
+    /// <summary>Finds whether the eye may be in the water; run before the lights are gathered, as under water the sun's shadow map is walked through.</summary>
+    public void FindEye(RenderContext context)
+    {
+        _under.FindEye(context);
     }
 
     /// <summary>
@@ -131,7 +139,7 @@ internal sealed class WaterPass : IDisposable
         }
 
         Vector4 window = _simulation.PlaceWindow(context);
-        _rows.Gather(context, window);
+        _rows.Gather(context, window, _under);
         if (_rows.Count == 0)
         {
             return;
@@ -162,6 +170,7 @@ internal sealed class WaterPass : IDisposable
         frame.DepthBehind = _depthBehind!.BindlessIndex;
         frame.Paint = _paint!.BindlessIndex;
         _simulation.Prepare(context, _rows, ref frame);
+        _under.Prepare(context, ref frame);
         ReadOnlySpan<GpuWater> rows = new ReadOnlySpan<GpuWater>(_rows.Data, 0, _rows.Count);
         ReadOnlySpan<byte> rowBytes = MemoryMarshal.AsBytes(rows);
         ReadOnlySpan<byte> touches = _simulation.Touches;
@@ -188,7 +197,7 @@ internal sealed class WaterPass : IDisposable
 
     public void Execute(RenderContext context)
     {
-        if (!_rows.AnyInView)
+        if (!_rows.AnyInView && !context.EyeInWater)
         {
             return;
         }
@@ -202,6 +211,12 @@ internal sealed class WaterPass : IDisposable
         CopyBehind(context);
         DrawSurfaces(context);
         Shade(context);
+    }
+
+    /// <summary>Lays the water over an eye in it: run after the rain, the beams and the haze, which are the air's.</summary>
+    public void DrawUnder(RenderContext context)
+    {
+        _under.Execute(context, _rows);
     }
 
     public void Dispose()
@@ -376,5 +391,6 @@ internal sealed class WaterPass : IDisposable
 
         ReleaseTargets();
         _simulation.Dispose();
+        _under.Dispose();
     }
 }

@@ -226,12 +226,12 @@ internal sealed class LightGatherPass
     }
 
     /// <summary>
-    /// Whether a light's shadow is drawn into the atlas: always while it isn't traced, and while it is, still for the fog and the
-    /// sun's beams, which read the atlas as they walk through the air.
+    /// Whether a light's shadow is drawn into the atlas: always while it isn't traced, and while it is, still for the fog, the sun's
+    /// beams and an eye under water, which read the atlas as they walk through the air or the water.
     /// </summary>
     private static bool MapsShadows(RenderContext context, bool untraced)
     {
-        return untraced || !context.RayTracing || FogVolumePass.HasFog(context) || context.Mood.BeamIntensity > 0;
+        return untraced || !context.RayTracing || FogVolumePass.HasFog(context) || context.Mood.BeamIntensity > 0 || context.EyeInWater;
     }
 
     /// <summary>The box of the probes this frame traces, whose rays meet what lamps outside the view light.</summary>

@@ -21,6 +21,9 @@ internal sealed class WaterRows
     public readonly GpuWater[] Data = new GpuWater[WaterSurfaces.Capacity];
     public readonly bool[] InView = new bool[WaterSurfaces.Capacity];
 
+    /// <summary>Whether the eye may be under the row.</summary>
+    public readonly bool[] OverEye = new bool[WaterSurfaces.Capacity];
+
     /// <summary>Whether any row is near enough for the simulation, and any in view.</summary>
     public bool AnyNear;
     public bool AnyInView;
@@ -31,8 +34,8 @@ internal sealed class WaterRows
     private readonly int[] _firstIndex = new int[WaterSurfaces.Capacity];
     private readonly int[] _indexCount = new int[WaterSurfaces.Capacity];
 
-    /// <summary>Gathers the surfaces in view and those over the window (least and most x and z).</summary>
-    public void Gather(RenderContext context, Vector4 window)
+    /// <summary>Gathers the surfaces in view, those over the window (least and most x and z) and those over an eye in the water.</summary>
+    public void Gather(RenderContext context, Vector4 window, Underwater under)
     {
         Count = 0;
         AnyNear = false;
@@ -53,7 +56,8 @@ internal sealed class WaterRows
             Bounds box = waters.Box[row];
             bool near = follows || (box.Min.X < window.Z && box.Max.X > window.X && box.Min.Z < window.W && box.Max.Z > window.Y);
             bool inView = follows || frustum.Intersects(box);
-            if (!near && !inView)
+            bool over = context.EyeInWater && under.IsOver(waters, row);
+            if (!near && !inView && !over)
             {
                 continue;
             }
@@ -61,6 +65,7 @@ internal sealed class WaterRows
             AnyNear |= near;
             AnyInView |= inView;
             InView[Count] = inView;
+            OverEye[Count] = over;
             _indices[Count] = place.Buffer;
             _firstIndex[Count] = place.FirstIndex;
             _indexCount[Count] = place.IndexCount;

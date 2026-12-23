@@ -37,6 +37,12 @@ struct WaterFrame
     uint Ripples;
     uint RipplesBefore;
     uint Touches;
+    // The water over the eye (Underwater.cs): the least x and z its picture covers, how many metres, the height its heights count
+    // from, and the picture, none while the eye is over the water.
+    float2 NearMin;
+    float NearSize;
+    float NearLevel;
+    uint Near;
 };
 
 // Mirrors WaterLookValues.
@@ -130,6 +136,10 @@ WaterFrame LoadWaterFrame(FrameData frame)
     water.Ripples = buffer.Load<uint>(272);
     water.RipplesBefore = buffer.Load<uint>(276);
     water.Touches = buffer.Load<uint>(280);
+    water.NearMin = buffer.Load<float2>(284);
+    water.NearSize = buffer.Load<float>(292);
+    water.NearLevel = buffer.Load<float>(296);
+    water.Near = buffer.Load<uint>(300);
     return water;
 }
 
@@ -203,6 +213,53 @@ float3 RestAt(WaterBody body, uint vertex, out float3 normal, out float2 uv, out
     float3 place = vertices.Load<float3>(body.Positions + vertex * 12) + float3(body.Origin.x, body.Level, body.Origin.y);
     rest = body.Type == WaterRibbon ? normal.xy : place.xz;
     return place;
+}
+
+// So many of a following grid's cells reach from any place on it to its middle.
+static const float CellsToMiddle = 32;
+
+// A vertex of a surface's mesh where the waves move it now, and where they had it the frame before.
+struct WaterVertex
+{
+    float3 World;
+    float3 Before;
+    // Where the water rests: x and z, or along a ribbon's course and the share across it.
+    float2 Rest;
+    // A ribbon's metres across its course, how much it climbs a metre along it, and its speed.
+    float3 Course;
+};
+
+float3 PlaceAt(WaterBody body, float3 rest, float3 normal, float share, float cell, float time)
+{
+    if (body.Type == WaterRibbon)
+    {
+        rest.y += RiverRipple(body.Waves, body.Look.Ripple, normal.x, normal.y, normal.z, time);
+        return rest;
+    }
+
+    WaveShares shares = MovingShares(body.Waves, share, cell);
+    return rest + MoveWaves(body.Waves, shares, rest.xz, time).Offset;
+}
+
+WaterVertex LoadWaterVertex(FrameData frame, WaterFrame water, WaterBody body, uint vertex)
+{
+    WaterVertex output;
+    float3 normal;
+    float2 uv;
+    float3 rest = RestAt(body, vertex, normal, uv, output.Rest);
+    // The cells of a following grid double in size each time the way from its middle does.
+    float cell = 0;
+    if (body.Type == WaterFollowing)
+    {
+        float2 away = abs(rest.xz - body.Origin);
+        cell = max(away.x, away.y) / CellsToMiddle;
+    }
+
+    float share = body.Share * DepthShare(MapAt(frame, body, output.Rest).a, body.Look.DampDepth);
+    output.World = PlaceAt(body, rest, normal, share, cell, water.Time);
+    output.Before = PlaceAt(body, rest, normal, share, cell, water.PreviousTime);
+    output.Course = float3(uv, normal.z);
+    return output;
 }
 
 // The ripples and the foam the simulation holds at a place: the ripples' height, their speed, the foam and how much they gather the

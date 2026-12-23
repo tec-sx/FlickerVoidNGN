@@ -63,6 +63,7 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<GpuWaterFrame>("Time").ToInt32().Should().Be(220);
         Marshal.OffsetOf<GpuWaterFrame>("WetHeight").ToInt32().Should().Be(240);
         Marshal.OffsetOf<GpuWaterFrame>("Touches").ToInt32().Should().Be(280);
+        Marshal.OffsetOf<GpuWaterFrame>("Near").ToInt32().Should().Be(300);
         Marshal.SizeOf<GpuTouch>().Should().Be(GpuTouch.Size).And.Be(32);
         Marshal.SizeOf<WaterConstants>().Should().Be(12);
     }

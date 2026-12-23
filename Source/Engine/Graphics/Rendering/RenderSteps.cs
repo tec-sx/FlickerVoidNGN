@@ -26,16 +26,17 @@ internal static class RenderSteps
     public const int Weather = 20;
     public const int Beams = 21;
     public const int DepthFade = 22;
-    public const int Upscale = 23;
-    public const int Post = 24;
-    public const int DebugView = 25;
-    public const int Outlines = 26;
-    public const int Transition = 27;
+    public const int Underwater = 23;
+    public const int Upscale = 24;
+    public const int Post = 25;
+    public const int DebugView = 26;
+    public const int Outlines = 27;
+    public const int Transition = 28;
 
     public static readonly string[] Names = new string[]
     {
         "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Instancing",
         "Water simulation", "Shadows", "Geometry", "Screen shadows", "Shadow rays", "Fog", "Lighting", "Sky", "Water", "Glass", "Weather",
-        "Beams", "Depth fade", "Upscale", "Post", "Debug view", "Outlines", "Transition",
+        "Beams", "Depth fade", "Under water", "Upscale", "Post", "Debug view", "Outlines", "Transition",
     };
 }

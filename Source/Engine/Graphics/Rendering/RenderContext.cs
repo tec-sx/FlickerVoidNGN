@@ -182,6 +182,9 @@ public sealed class RenderContext
     public bool DrawsWater { get; internal set; }
     public uint Water { get; internal set; } = GpuLight.None;
 
+    /// <summary>Whether the lens may reach into the scene's water.</summary>
+    public bool EyeInWater { get; internal set; }
+
     public DepthFade DepthFade { get; internal set; }
 
     /// <summary>Whether the depth fade is measured from <see cref="Focus"/>, else from the camera.</summary>

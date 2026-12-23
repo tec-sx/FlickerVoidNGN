@@ -48,4 +48,13 @@ internal struct GpuWaterFrame
 
     /// <summary>The byte of this buffer the touches start at.</summary>
     public uint Touches;
+
+    /// <summary>
+    /// The picture of the water over an eye in it (Underwater.cs): the least x and z it covers, over how many metres, the height its
+    /// heights count from, and the picture, none while the eye is over the water.
+    /// </summary>
+    public Vector2 NearMin;
+    public float NearSize;
+    public float NearLevel;
+    public uint Near;
 }

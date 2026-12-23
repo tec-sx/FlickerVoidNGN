@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Waves.hlsl"
+#include "Water.hlsl"
 
 // The eight ripples: the way each runs, scaled by how many radians it turns a metre. Their curvature is the same, their lengths from
 // 1.9 to 0.37 metres, and no two run alike, so the net never repeats to the eye.
@@ -46,4 +46,36 @@ float CausticAt(float2 place, float depth, float ruffle, float time)
     curve *= reach;
     float area = (1 + curve.x) * (1 + curve.y) - curve.z * curve.z;
     return 1 / max(abs(area), 0.18);
+}
+
+float Luminance(float3 color)
+{
+    return dot(color, float3(0.2126, 0.7152, 0.0722));
+}
+
+// The way to the sun as seen from in the water, which bends it up: never lower than 41 degrees over the horizon.
+float3 SunInWater(float3 toSun)
+{
+    float2 along = toSun.xz * 0.75;
+    return float3(along.x, sqrt(1 - dot(along, along)), along.y);
+}
+
+// By how much the net brightens or darkens what lies so deep under the water, where the light of the sun and other light meet.
+float NetOn(FrameData frame, WaterFrame water, WaterBody body, float3 bed, float deep, float3 toSun, float3 sunLight, float3 otherLight)
+{
+    WaterLook look = body.Look;
+    if (look.Caustics <= 0 || deep <= 0 || deep >= look.CausticDepth || all(sunLight <= 0))
+    {
+        return 1;
+    }
+
+    // The net lies where the light came through the surface.
+    float3 bent = SunInWater(toSun);
+    float2 entered = bed.xz + bent.xz / bent.y * deep;
+    float gathered = RippleAt(frame, water, entered).a;
+    float ruffle = 0.55 + 0.45 * body.Share + 0.5 * frame.Rain;
+    float net = CausticAt(entered, deep, ruffle, water.Time) * gathered;
+    float direct = Luminance(sunLight) / max(Luminance(sunLight) + Luminance(otherLight), 1e-4);
+    float shown = look.Caustics * direct * saturate(toSun.y * 3) * smoothstep(0, 0.25, 1 - deep / look.CausticDepth);
+    return max(1 + shown * (net * 0.62 - 1) * 0.6, 0.35);
 }

@@ -40,7 +40,7 @@ bool ShowsAt(FrameData frame, WaterFrame water, float3 place, out float2 pixel, 
 
 static const float MirrorReach = 300;
 
-// How far over the water a ray leaves it.
+// How far along its way a ray from the water starts.
 static const float RayLift = 0.02;
 
 // The light of the lamps on a surface the screen does not show, by the cluster nearest to it on the screen.
@@ -61,11 +61,12 @@ float3 LampsNear(FrameData frame, float2 pixel, Material material, HitSurface su
     return light;
 }
 
-// What the water at a place mirrors along a direction, and how much of the mirror it fills.
-float4 MirrorAlong(FrameData frame, WaterFrame water, float3 position, float3 direction)
+// The light of what stands along a direction from a place on the water, how much of what is seen there it fills and how far it is.
+float4 SeenAlong(FrameData frame, WaterFrame water, float3 position, float3 direction, out float reach)
 {
-    float3 origin = position + float3(0, RayLift, 0);
+    float3 origin = position + direction * RayLift;
     RayHit hit = TraceClosest(frame, origin, direction, MirrorReach);
+    reach = hit.Distance;
     if (!hit.Hit)
     {
         return 0;
@@ -106,8 +107,9 @@ static const uint MarchHalvings = 5;
 // Over how much of the picture's height the mirror gives way to the sky before the picture ends.
 static const float EdgeFade = 0.08;
 
-float4 MirrorAlong(FrameData frame, WaterFrame water, float3 position, float3 direction)
+float4 SeenAlong(FrameData frame, WaterFrame water, float3 position, float3 direction, out float reach)
 {
+    reach = MirrorReach;
     // A straight line is one on the screen too, the depth buffer's depth along it.
     float4 first = mul(float4(position, 1), frame.ViewProjection);
     float4 last = mul(float4(position + direction * MirrorReach, 1), frame.ViewProjection);
@@ -148,10 +150,12 @@ float4 MirrorAlong(FrameData frame, WaterFrame water, float3 position, float3 di
         }
 
         there = from + way * far;
+        float3 place = WorldAtPixel(frame, there.xy, there.z);
         float2 pixel;
         float3 color;
-        if (ShowsAt(frame, water, WorldAtPixel(frame, there.xy, there.z), pixel, color))
+        if (ShowsAt(frame, water, place, pixel, color))
         {
+            reach = distance(place, position);
             float2 border = min(pixel, frame.TargetSize - pixel);
             return float4(color, saturate(min(border.x, border.y) / (EdgeFade * frame.TargetSize.y)));
         }
@@ -163,3 +167,14 @@ float4 MirrorAlong(FrameData frame, WaterFrame water, float3 position, float3 di
 }
 
 #endif
+
+// The light that comes from along a direction to a place on the water where nothing stands in its way.
+float3 OpenAlong(FrameData frame, WaterFrame water, float3 position, float3 direction, float3 ambient)
+{
+    if (IsIndoors(frame, position))
+    {
+        return ambient;
+    }
+
+    return SkyAlong(frame, water.Sky, WaterSky(water), water.Grade, direction);
+}

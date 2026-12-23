@@ -1,7 +1,8 @@
 // Lights the water WaterSurface.hlsl drew, a thread a pixel, over the lit scene: the scene behind it seen through the water, which
 // bends it, takes the light's colours one after another and lays its own over what is far down, under the mirror of the sky and of
 // what stands over it, the highlights of the sun and the lamps, and the foam. Alpha is the paint's: thin over clear shallows, thicker
-// than whole where foam lies.
+// than whole where foam lies. An eye under the water sees the surface from below: the world above through a window overhead, and
+// round it the mirror of the deep.
 
 #include "Caustics.hlsl"
 #include "Shading.hlsl"
@@ -59,9 +60,35 @@ float4 SeenThrough(FrameData frame, WaterFrame water, WaterLook look, int2 own, 
     return Textures[frame.Behind].Load(int3(there, 0));
 }
 
-float Luminance(float3 color)
+// The surface from under it. Straight up the light comes in from the whole sky, bent into a window (Snell's), and beyond its rim the
+// surface mirrors the bed and the deep. `light` is all that falls on the water, `foam` hides it.
+float3 FromBelow(FrameData frame, WaterFrame water, WaterLook look, WaterPoint surface, float3 toSun, float3 sunLight, float3 ambient, float3 light, float foam)
 {
-    return dot(color, float3(0.2126, 0.7152, 0.0722));
+    static const float WaterIndex = 1.333;
+    float3 inward = -surface.ToCamera;
+    float facing = dot(surface.Normal, surface.ToCamera);
+    float window = 1 - WaterIndex * WaterIndex * (1 - facing * facing);
+    float3 deep = look.Scatter * light;
+    float3 color;
+    float reach;
+    if (window <= 0)
+    {
+        float4 mirrored = SeenAlong(frame, water, surface.Position, reflect(inward, surface.Normal), reach);
+        float3 kept = exp(-(look.Absorption + look.Murk) * reach) * mirrored.a;
+        color = mirrored.rgb * kept + deep * (1 - kept);
+    }
+    else
+    {
+        float3 outward = refract(inward, surface.Normal, WaterIndex);
+        float4 seen = SeenAlong(frame, water, surface.Position, outward, reach);
+        float3 open = OpenAlong(frame, water, surface.Position, outward, ambient);
+        float toward = saturate(dot(outward, toSun));
+        open += sunLight * (6 * pow(toward, 400) + 0.5 * pow(toward, 24));
+        float mirror = WaterReflectance + (1 - WaterReflectance) * pow(1 - sqrt(window), 5);
+        color = lerp(lerp(open, seen.rgb, seen.a), deep, mirror);
+    }
+
+    return lerp(color, look.FoamColor * light * 0.5, foam);
 }
 
 [numthreads(8, 8, 1)]
@@ -91,6 +118,12 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     surface.Position = WorldAtPixel(frame, pixel, depth);
     surface.ToCamera = ToCamera(frame, surface.Position);
     surface.Normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
+    bool below = drawn.a < 0 && water.Near != None;
+    if (below)
+    {
+        surface.Normal = -surface.Normal;
+    }
+
     // A ripple's far side is not seen: it turns to where it just would be.
     float away = dot(surface.Normal, surface.ToCamera);
     surface.Normal = normalize(surface.Normal + surface.ToCamera * max(0.02 - away, 0));
@@ -109,7 +142,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
 #ifdef WATER_RAYS
     else if (sun > 0 && any(frame.SunLight > 0))
     {
-        sun *= TraceVisibility(frame, surface.Position + up * RayLift, toSun, 1e6);
+        sun *= TraceVisibility(frame, surface.Position + toSun * RayLift, toSun, 1e6);
     }
 #endif
 
@@ -129,7 +162,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
 #ifdef WATER_RAYS
         if (lamp.RayShadow != None && lamp.Shadow == None && any(incoming > 0))
         {
-            float3 origin = surface.Position + up * RayLift;
+            float3 origin = surface.Position + direction * RayLift;
             incoming *= TraceVisibility(frame, origin, direction, max(distance(lamp.Position, origin) - LampClearance, 0));
         }
 #endif
@@ -138,25 +171,22 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         lamps += incoming * (0.3 + 0.7 * saturate(direction.y));
     }
 
+    float foam = drawn.b;
+    float3 inWater = ambient + lamps + sunLight * (0.3 + 0.7 * saturate(toSun.y));
+    if (below)
+    {
+        float3 underside = FromBelow(frame, water, look, surface, toSun, sunLight, ambient, inWater, foam);
+        RWTextures[Pass.Output][id.xy] = float4(underside, 1);
+        return;
+    }
+
     // Through the water: the light's colours go one after another, red first, and what floats in it hides the rest.
     float3 bed;
     float4 behind = SeenThrough(frame, water, look, int2(id.xy), depth, surface.Position, surface.Normal, bed);
     float reach = distance(bed, surface.Position);
     float deep = max(surface.Position.y - bed.y, 0);
-    if (look.Caustics > 0 && deep > 0 && deep < look.CausticDepth && any(sunLight > 0))
-    {
-        // The net lies where the light came through the surface, and fades where a pixel holds more than a thread of it.
-        float2 entered = bed.xz + toSun.xz / max(toSun.y, 0.25) * deep * 0.75;
-        float gathered = RippleAt(frame, water, entered).a;
-        float ruffle = 0.55 + 0.45 * body.Share + 0.5 * frame.Rain;
-        float net = CausticAt(entered, deep, ruffle, water.Time) * gathered;
-        float direct = Luminance(sunLight) / max(Luminance(sunLight) + Luminance(ambient + lamps), 1e-4);
-        float shown = look.Caustics * direct * saturate(toSun.y * 3) * smoothstep(0, 0.25, 1 - deep / look.CausticDepth);
-        behind.rgb *= max(1 + shown * (net * 0.62 - 1) * 0.6, 0.35);
-    }
-
+    behind.rgb *= NetOn(frame, water, body, bed, deep, toSun, sunLight, ambient + lamps);
     float hidden = 1 - exp(-look.Murk * reach);
-    float3 inWater = ambient + lamps + sunLight * (0.3 + 0.7 * saturate(toSun.y));
     float3 through = behind.rgb * exp(-look.Absorption * reach) * (1 - hidden) + look.Scatter * inWater * hidden;
 
     // A crest that folds is thin, and a low sun behind it shines through.
@@ -167,15 +197,13 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 mirrored = reflect(-surface.ToCamera, surface.Normal);
     mirrored.y = max(mirrored.y + 2 * drawn.r / (facing + rough + 1e-4), 0.02);
     mirrored = normalize(mirrored);
-    float3 mirror = IsIndoors(frame, surface.Position)
-        ? ambient
-        : SkyAlong(frame, water.Sky, WaterSky(water), water.Grade, mirrored);
-    float foam = drawn.b;
+    float3 mirror = OpenAlong(frame, water, surface.Position, mirrored, ambient);
     float3 skyHue = mirror / max(Luminance(mirror), 1e-4);
     if (foam < 0.95)
     {
-        float4 mirroredScene = MirrorAlong(frame, water, surface.Position, mirrored);
-        mirror = lerp(mirror, mirroredScene.rgb, mirroredScene.a);
+        float far;
+        float4 scene = SeenAlong(frame, water, surface.Position, mirrored, far);
+        mirror = lerp(mirror, scene.rgb, scene.a);
     }
 
     float3 color = lerp(through, mirror, surface.Fresnel) + highlights;

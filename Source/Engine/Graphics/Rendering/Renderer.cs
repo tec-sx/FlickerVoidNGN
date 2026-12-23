@@ -641,6 +641,7 @@ public sealed class Renderer : IDisposable
         CullView(context);
         _instancing.Cull(context);
         Lap(RenderSteps.Culling);
+        _water.FindEye(context);
         _lightGather.Prepare(context);
         Lap(RenderSteps.Lights);
         ProbePass? probesFrom = null;
@@ -769,6 +770,9 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.DepthFade);
         _depthFade.Execute(context);
         EndStep(commands, RenderSteps.DepthFade);
+        BeginStep(commands, RenderSteps.Underwater);
+        _water.DrawUnder(context);
+        EndStep(commands, RenderSteps.Underwater);
         BeginStep(commands, RenderSteps.Upscale);
         _upscale.Execute(context);
         EndStep(commands, RenderSteps.Upscale);

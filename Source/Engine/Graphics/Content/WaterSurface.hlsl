@@ -9,9 +9,6 @@
 
 [[vk::push_constant]] ConstantBuffer<WaterConstants> Pass : register(b0, space0);
 
-// So many of a following grid's cells reach from any place on it to its middle.
-static const float CellsToMiddle = 32;
-
 // Painted ripples and foam are carried by the water for so many seconds before they are laid anew, half of them in turn.
 static const float CarryTime = 2;
 
@@ -30,9 +27,7 @@ struct SurfaceVertex
     float4 Position : SV_Position;
     float4 PreviousClip : TEXCOORD0;
     float3 World : TEXCOORD1;
-    // Where the water rests: x and z, or along a ribbon's course and the share across it.
     float2 Rest : TEXCOORD2;
-    // A ribbon's metres across its course, how much it climbs a metre along it, and its speed.
     float3 Course : TEXCOORD3;
 };
 
@@ -46,41 +41,18 @@ struct SurfaceTargets
     float2 Motion : SV_Target3;
 };
 
-float3 PlaceAt(WaterBody body, float3 rest, float3 normal, float share, float cell, float time)
-{
-    if (body.Type == WaterRibbon)
-    {
-        rest.y += RiverRipple(body.Waves, body.Look.Ripple, normal.x, normal.y, normal.z, time);
-        return rest;
-    }
-
-    WaveShares shares = MovingShares(body.Waves, share, cell);
-    return rest + MoveWaves(body.Waves, shares, rest.xz, time).Offset;
-}
-
 SurfaceVertex VertexMain(uint vertex : SV_VertexID)
 {
     FrameData frame = LoadFrame(Pass.Frame);
     WaterFrame water = LoadWaterFrame(frame);
     WaterBody body = LoadWaterBody(frame, Pass.Row);
+    WaterVertex moved = LoadWaterVertex(frame, water, body, vertex);
     SurfaceVertex output;
-    float3 normal;
-    float2 uv;
-    float3 rest = RestAt(body, vertex, normal, uv, output.Rest);
-    // The cells of a following grid double in size each time the way from its middle does.
-    float cell = 0;
-    if (body.Type == WaterFollowing)
-    {
-        float2 away = abs(rest.xz - body.Origin);
-        cell = max(away.x, away.y) / CellsToMiddle;
-    }
-
-    float share = body.Share * DepthShare(MapAt(frame, body, output.Rest).a, body.Look.DampDepth);
-    output.World = PlaceAt(body, rest, normal, share, cell, water.Time);
-    float3 before = PlaceAt(body, rest, normal, share, cell, water.PreviousTime);
-    output.Position = mul(float4(output.World, 1), frame.ViewProjection);
-    output.PreviousClip = mul(float4(before, 1), frame.PreviousViewProjection);
-    output.Course = float3(uv, normal.z);
+    output.Position = mul(float4(moved.World, 1), frame.ViewProjection);
+    output.PreviousClip = mul(float4(moved.Before, 1), frame.PreviousViewProjection);
+    output.World = moved.World;
+    output.Rest = moved.Rest;
+    output.Course = moved.Course;
     return output;
 }
 
@@ -178,16 +150,20 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
         normal = moved.Normal;
         fold = saturate(1 - moved.Area);
         // A crest that folds breaks, and leaves its foam on the water it ran over.
-        float broken = moved.Area;
-        for (uint past = 1; past <= 3; past++)
+        if (look.FoamCrest > 0)
         {
-            WavePoint earlier = MoveWaves(body.Waves, shares, input.Rest, time - past * 0.45);
-            broken = min(broken, earlier.Area + past * 0.09);
+            float broken = moved.Area;
+            for (uint past = 1; past <= 3; past++)
+            {
+                WavePoint earlier = MoveWaves(body.Waves, shares, input.Rest, time - past * 0.45);
+                broken = min(broken, earlier.Area + past * 0.09);
+            }
+
+            // Not all along it at once.
+            float torn = 0.6 * ValueNoise(float3(input.Rest / 9, 0.3 * time)) + 0.4 * ValueNoise(float3(input.Rest / 2.6, 0.4 * time));
+            crest = min(look.FoamCrest * saturate((0.6 + 0.32 * torn - broken) / 0.4), 0.85);
         }
 
-        // Not all along it at once.
-        float torn = 0.6 * ValueNoise(float3(input.Rest / 9, 0.3 * time)) + 0.4 * ValueNoise(float3(input.Rest / 2.6, 0.4 * time));
-        crest = min(look.FoamCrest * saturate((0.6 + 0.32 * torn - broken) / 0.4), 0.85);
         // A light wind ruffles a lake in patches.
         float2 blown = (place - float2(0, time * RippleRun)) / GustSize;
         float gust = 0.65 * ValueNoise(float3(blown, 0)) + 0.35 * ValueNoise(float3(blown * 2.7, 9));
@@ -232,11 +208,18 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     normal = normalize(normal);
 
     // Foam: on folded crests, round whatever cuts the surface, and where the flow whips it up, shown through its painting.
+    // Seen from under it the surface has the air behind it, not its bed.
     float3 bed = BedAt(frame, water, int2(input.Position.xy), position);
-    float shallow = max(position.y - bed.y, 0) / max(look.FoamShore, 1e-3);
-    float lap = 0.6 + 0.4 * sin(6 * shallow + ShoreTurn * time + 6 * ValueNoise(float3(position.xz, 3)));
-    float gathered = smoothstep(0.2, 0.7, ValueNoise(float3(position.xz / 2.3, 0.1 * time)));
-    float shore = saturate(1 - shallow) * lap * lerp(gathered, 1, saturate(share * 2));
+    float deep = front || water.Near == None ? max(position.y - bed.y, 0) : DeepWater;
+    float shallow = deep / max(look.FoamShore, 1e-3);
+    float shore = 0;
+    if (shallow < 1)
+    {
+        float lap = 0.6 + 0.4 * sin(6 * shallow + ShoreTurn * time + 6 * ValueNoise(float3(position.xz, 3)));
+        float gathered = smoothstep(0.2, 0.7, ValueNoise(float3(position.xz / 2.3, 0.1 * time)));
+        shore = (1 - shallow) * lap * lerp(gathered, 1, saturate(share * 2));
+    }
+
     float mask = min(max(max(crest, shore), look.FoamFlow * max(map.b, ripple.b)), 0.9);
     float foam = 0;
     if (mask > 0)
