@@ -15,7 +15,7 @@ public sealed class GraphicsDeviceOptions
     public string Adapter = "";
 
     /// <summary>The features to turn on where the GPU has them; leaving one out runs as on a GPU without it.</summary>
-    public GraphicsFeatures Features = GraphicsFeatures.RayQueries | GraphicsFeatures.Dlss | GraphicsFeatures.RayReconstruction;
+    public GraphicsFeatures Features = GraphicsFeatures.RayQueries | GraphicsFeatures.Dlss | GraphicsFeatures.RayReconstruction | GraphicsFeatures.FourSamples;
 
     /// <summary>
     /// The seconds the engine waits for the GPU to finish something before it takes the device for lost, so a driver that hangs ends

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
@@ -271,6 +272,12 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
             {
                 ConfigVariable vSync = ConfigVariable.CreateBoolean("r.VSync", "The test renderer's v-sync.", true, false);
                 configuration.Add(vSync);
+            }
+
+            if (configuration.FindVariable("r.AntiAliasing") is null)
+            {
+                ConfigVariable antiAliasing = ConfigVariable.CreateChoice("r.AntiAliasing", "The test renderer's anti-aliasing.", AntiAliasing.DlssQuality, false);
+                configuration.Add(antiAliasing);
             }
 
             if (configuration.FindVariable("audio.Master") is null)

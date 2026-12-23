@@ -338,6 +338,38 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void TheAntiAliasingRowListsItsFiveChoicesAndSetsMsaa()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode graphicsNode = builder.Kit.PauseMenu!.Pages[1].Children[0].Children[0];
+        builder.Kit.PauseMenu.Menu.Go(graphicsNode);
+        builder.Frame();
+        SettingsContent graphics = (SettingsContent)graphicsNode.Content!;
+        SettingLine? antiAliasing = null;
+        foreach (SettingGroup group in graphics.Groups)
+        {
+            foreach (SettingLine line in group.Lines)
+            {
+                if (line.Name == "Anti-aliasing")
+                {
+                    antiAliasing = line;
+                }
+            }
+        }
+
+        antiAliasing!.Value = 2;
+        builder.Frame();
+
+        antiAliasing.Row.Choices.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
+        antiAliasing.ValueText.Should().Be("MSAA 4x");
+        builder.Game.Engine.Configuration.FindVariable("r.AntiAliasing")!.Text.Should().Be("Msaa4x");
+    }
+
+    [Fact]
     public void AWindowChangeAsksToBeKeptAndGoesBackWhenNot()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();

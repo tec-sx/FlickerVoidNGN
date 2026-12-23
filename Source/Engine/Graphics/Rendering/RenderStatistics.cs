@@ -62,6 +62,9 @@ public sealed class RenderStatistics
     /// <summary>Whether CMAA2 smoothed the graded picture's edges.</summary>
     public bool EdgesSmoothed;
 
+    /// <summary>Whether the edges were mixed by depth at four samples a pixel (MSAA 4x) before CMAA2 smoothed the rest.</summary>
+    public bool Covered;
+
     public void Reset()
     {
         Meshes = 0;

@@ -25,6 +25,9 @@ public sealed class GraphicsPipelineDescription
     /// <summary>Shown in debuggers and validation messages.</summary>
     public string? Name;
 
+    /// <summary>The samples a pixel of the targets it draws into: 1 or 4.</summary>
+    public int Samples = 1;
+
     public GraphicsPipelineDescription(ShaderBytecode vertexShader, ShaderBytecode? pixelShader, PixelFormat[] colorFormats)
     {
         VertexShader = vertexShader;

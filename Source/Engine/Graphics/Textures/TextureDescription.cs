@@ -16,6 +16,9 @@ public struct TextureDescription
     /// <summary>Shown in debuggers and validation messages.</summary>
     public string? Name;
 
+    /// <summary>The samples a pixel: 4 for a multisampled target (<see cref="Devices.GraphicsFeatures.FourSamples"/>), else one.</summary>
+    public int Samples;
+
     public TextureDescription(int width, int height, PixelFormat format, TextureUsage usage, int mipLevels = 1)
     {
         Width = width;

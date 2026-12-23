@@ -18,7 +18,7 @@ namespace Straylight.Kits.Interface.Settings;
 public sealed class SettingsParts
 {
     /// <summary>The choices of <c>r.AntiAliasing</c> that DLSS does not draw, where Ray Reconstruction has nothing to do.</summary>
-    private static readonly string[] WithoutDlss = new string[] { "Off", "Cmaa2" };
+    private static readonly string[] WithoutDlss = new string[] { "Off", "Cmaa2", "Msaa4x" };
 
     private static readonly string[] Borderless = new string[] { nameof(WindowMode.Borderless) };
 
@@ -143,7 +143,7 @@ public sealed class SettingsParts
         if (antiAliasing is not null)
         {
             SettingRow row = new SettingRow(antiAliasing, SettingTexts.AntiAliasing, SettingTexts.AntiAliasingLine, texts);
-            LocalizedText[] names = new LocalizedText[] { SettingTexts.AntiAliasingOff, SettingTexts.Cmaa2, SettingTexts.Dlaa, SettingTexts.DlssQuality };
+            LocalizedText[] names = new LocalizedText[] { SettingTexts.AntiAliasingOff, SettingTexts.Cmaa2, SettingTexts.Msaa4x, SettingTexts.Dlaa, SettingTexts.DlssQuality };
             row.NameChoices(names);
             image.Add(Line(row, 0, SettingTexts.AntiAliasingCost, SettingTexts.AntiAliasingNeeds, SettingTexts.AntiAliasingWithout));
         }

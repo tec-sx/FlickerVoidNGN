@@ -50,8 +50,8 @@ public sealed class GraphicsSettings
         Probes = ConfigVariable.CreateBoolean("r.Probes", "Lights the scene with its irradiance probes.", true);
         RayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces shadows, ambient occlusion and live probes where the GPU has ray queries.", true);
         LiveProbes = ConfigVariable.CreateBoolean("r.LiveProbes", "Updates the irradiance probes with traced rays every frame (with ray tracing).", true);
-        AntiAliasing = ConfigVariable.CreateChoice("r.AntiAliasing", "How the game's edges are smoothed: Off, Cmaa2 (any GPU), Dlaa or DlssQuality (DLSS; drawn with Cmaa2 where the GPU has none).", Rendering.AntiAliasing.DlssQuality);
-        ViewportAntiAliasing = ConfigVariable.CreateChoice("r.ViewportAntiAliasing", "How an editor viewport's edges are smoothed: Off, Cmaa2, Dlaa or DlssQuality.", Rendering.AntiAliasing.Cmaa2);
+        AntiAliasing = ConfigVariable.CreateChoice("r.AntiAliasing", "How the game's edges are smoothed: Off, Cmaa2 or Msaa4x (any GPU), Dlaa or DlssQuality (DLSS; drawn with Cmaa2 where the GPU has none).", Rendering.AntiAliasing.DlssQuality);
+        ViewportAntiAliasing = ConfigVariable.CreateChoice("r.ViewportAntiAliasing", "How an editor viewport's edges are smoothed: Off, Cmaa2, Msaa4x, Dlaa or DlssQuality.", Rendering.AntiAliasing.Cmaa2);
         RayReconstruction = ConfigVariable.CreateBoolean("r.RayReconstruction", "Denoises traced shadows and occlusion with DLSS Ray Reconstruction while DLSS upscales.", true);
         DepthFades = ConfigVariable.CreateBoolean("r.DepthFades", "Draws the main camera's depth fade.", true);
         Water = ConfigVariable.CreateBoolean("r.Water", "Draws the scene's water.", true);

@@ -184,6 +184,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 TimestampMask = ulong.MaxValue >> (64 - (int)Math.Min(timestampBits, 64));
             }
 
+            SampleCountFlags fourSamples = properties.Limits.FramebufferDepthSampleCounts & properties.Limits.SampledImageDepthSampleCounts & SampleCountFlags.Count4Bit;
+            if ((options.Features & GraphicsFeatures.FourSamples) != 0 && fourSamples != 0)
+            {
+                Features |= GraphicsFeatures.FourSamples;
+            }
+
             if ((options.Features & GraphicsFeatures.RayQueries) != 0 && HasRayQueries(PhysicalDevice))
             {
                 Features |= GraphicsFeatures.RayQueries;

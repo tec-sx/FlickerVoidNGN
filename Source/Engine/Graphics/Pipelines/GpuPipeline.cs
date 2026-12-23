@@ -195,6 +195,11 @@ public sealed unsafe class GpuPipeline : IDisposable
             SType = StructureType.PipelineMultisampleStateCreateInfo,
             RasterizationSamples = SampleCountFlags.Count1Bit,
         };
+        if (description.Samples == 4)
+        {
+            multisample.RasterizationSamples = SampleCountFlags.Count4Bit;
+        }
+
         PipelineDepthStencilStateCreateInfo depth = new PipelineDepthStencilStateCreateInfo
         {
             SType = StructureType.PipelineDepthStencilStateCreateInfo,

@@ -28,4 +28,10 @@ public enum GraphicsFeatures : byte
     /// Reconstruction runtime is beside the program and runs on the GPU.
     /// </summary>
     RayReconstruction = 8,
+
+    /// <summary>
+    /// Depth targets of four samples a pixel can be drawn into and read sample by sample, as Vulkan asks of every GPU; found, and
+    /// asked for so that a test can go without.
+    /// </summary>
+    FourSamples = 16,
 }
