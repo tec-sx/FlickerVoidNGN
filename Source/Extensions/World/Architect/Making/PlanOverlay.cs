@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Straylight.Extensions.Architect.Making;
 
@@ -14,18 +15,25 @@ public sealed class PlanOverlay
     /// <summary>Points nearer to each other than this are one.</summary>
     public const float Weld = 0.001f;
 
+    // Twice the square metres of an ear whose middle is well clear of its sides.
+    private const float WideEar = 0.02f;
+
     private readonly List<Vector2> _loopPoints = new List<Vector2>();
     private readonly List<int> _loopStarts = new List<int>();
     private readonly List<int> _loopLayers = new List<int>();
+    private readonly List<Reach> _loopReaches = new List<Reach>();
     private readonly List<Vector2> _points = new List<Vector2>();
     private readonly Dictionary<long, int> _cells = new Dictionary<long, int>();
     private readonly List<int> _from = new List<int>();
     private readonly List<int> _to = new List<int>();
     private readonly List<Cut> _cuts = new List<Cut>();
+    private readonly List<Reach> _reaches = new List<Reach>();
     private readonly HashSet<long> _edges = new HashSet<long>();
     private readonly List<int> _edgeFrom = new List<int>();
     private readonly List<int> _edgeTo = new List<int>();
     private readonly List<int> _group = new List<int>();
+    private readonly List<int> _lefts = new List<int>();
+    private readonly List<int> _rights = new List<int>();
     private readonly List<List<int>> _leaving = new List<List<int>>();
     private readonly Dictionary<long, int> _faceOf = new Dictionary<long, int>();
     private readonly List<Vector2> _facePoints = new List<Vector2>();
@@ -50,6 +58,7 @@ public sealed class PlanOverlay
         _loopPoints.Clear();
         _loopStarts.Clear();
         _loopLayers.Clear();
+        _loopReaches.Clear();
         _points.Clear();
         _cells.Clear();
         _from.Clear();
@@ -71,6 +80,10 @@ public sealed class PlanOverlay
             return;
         }
 
+        Vector2 min;
+        Vector2 max;
+        PlanGeometry.GetBounds(loop, out min, out max);
+        _loopReaches.Add(new Reach(_loopStarts.Count, min, max));
         _loopStarts.Add(_loopPoints.Count);
         _loopLayers.Add(layer);
         for (int i = 0; i < loop.Length; i++)
@@ -260,14 +273,28 @@ public sealed class PlanOverlay
     private void CutSegments()
     {
         _cuts.Clear();
-        int count = _from.Count;
-        for (int i = 0; i < count; i++)
+        _reaches.Clear();
+        for (int i = 0; i < _from.Count; i++)
         {
             _cuts.Add(new Cut(i, 0, _from[i]));
             _cuts.Add(new Cut(i, 1, _to[i]));
-            for (int j = i + 1; j < count; j++)
+            Reach reach = new Reach(i, _points[_from[i]], _points[_to[i]]);
+            _reaches.Add(reach);
+        }
+
+        // In order of where they start along x, a segment meets only those after it that start before it ends.
+        _reaches.Sort();
+        Span<Reach> reaches = CollectionsMarshal.AsSpan(_reaches);
+        for (int i = 0; i < reaches.Length; i++)
+        {
+            ref readonly Reach reach = ref reaches[i];
+            for (int j = i + 1; j < reaches.Length && reaches[j].MinX <= reach.MaxX + Weld; j++)
             {
-                Cross(i, j);
+                ref readonly Reach other = ref reaches[j];
+                if (other.MinY <= reach.MaxY + Weld && reach.MinY <= other.MaxY + Weld)
+                {
+                    Cross(reach.Number, other.Number);
+                }
             }
         }
 
@@ -290,12 +317,6 @@ public sealed class PlanOverlay
         Vector2 b = _points[_to[i]];
         Vector2 c = _points[_from[j]];
         Vector2 d = _points[_to[j]];
-        if (MathF.Max(a.X, b.X) < MathF.Min(c.X, d.X) - Weld || MathF.Max(c.X, d.X) < MathF.Min(a.X, b.X) - Weld ||
-            MathF.Max(a.Y, b.Y) < MathF.Min(c.Y, d.Y) - Weld || MathF.Max(c.Y, d.Y) < MathF.Min(a.Y, b.Y) - Weld)
-        {
-            return;
-        }
-
         bool met = CutAt(i, a, b, _from[j]);
         met |= CutAt(i, a, b, _to[j]);
         met |= CutAt(j, c, d, _from[i]);
@@ -382,52 +403,45 @@ public sealed class PlanOverlay
             Join(_edgeFrom[i], _edgeTo[i]);
         }
 
-        int points = _points.Count;
-        List<int> groups = new List<int>();
-        for (int i = 0; i < points; i++)
+        _lefts.Clear();
+        _rights.Clear();
+        int groups = 0;
+        for (int i = 0; i < _points.Count; i++)
         {
-            int root = Root(i);
-            if (!groups.Contains(root))
+            _lefts.Add(-1);
+            _rights.Add(-1);
+            if (Root(i) == i)
             {
-                groups.Add(root);
+                groups++;
             }
         }
 
-        if (groups.Count < 2)
+        if (groups < 2)
         {
             return;
         }
 
-        int[] of = new int[points];
-        for (int i = 0; i < points; i++)
+        for (int i = 0; i < _points.Count; i++)
         {
-            of[i] = Root(i);
-        }
-
-        for (int g = 0; g < groups.Count; g++)
-        {
-            int left = -1;
-            int right = -1;
-            for (int i = 0; i < points; i++)
+            int root = Root(i);
+            if (_lefts[root] < 0 || _points[i].X < _points[_lefts[root]].X)
             {
-                if (of[i] != groups[g])
-                {
-                    continue;
-                }
-
-                if (left < 0 || _points[i].X < _points[left].X)
-                {
-                    left = i;
-                }
-
-                if (right < 0 || _points[i].X > _points[right].X)
-                {
-                    right = i;
-                }
+                _lefts[root] = i;
             }
 
-            BridgeFrom(left, -1);
-            BridgeFrom(right, 1);
+            if (_rights[root] < 0 || _points[i].X > _points[_rights[root]].X)
+            {
+                _rights[root] = i;
+            }
+        }
+
+        for (int i = 0; i < _lefts.Count; i++)
+        {
+            if (Root(i) == i)
+            {
+                BridgeFrom(_lefts[i], -1);
+                BridgeFrom(_rights[i], 1);
+            }
         }
     }
 
@@ -437,15 +451,18 @@ public sealed class PlanOverlay
         Vector2 at = _points[point];
         float best = float.MaxValue;
         int hit = -1;
-        for (int i = 0; i < _edgeFrom.Count; i++)
+        ReadOnlySpan<Vector2> points = CollectionsMarshal.AsSpan(_points);
+        ReadOnlySpan<int> starts = CollectionsMarshal.AsSpan(_edgeFrom);
+        ReadOnlySpan<int> ends = CollectionsMarshal.AsSpan(_edgeTo);
+        for (int i = 0; i < starts.Length; i++)
         {
-            if (_edgeFrom[i] == point || _edgeTo[i] == point)
+            if (starts[i] == point || ends[i] == point)
             {
                 continue;
             }
 
-            Vector2 a = _points[_edgeFrom[i]];
-            Vector2 b = _points[_edgeTo[i]];
+            Vector2 a = points[starts[i]];
+            Vector2 b = points[ends[i]];
             float low = MathF.Min(a.Y, b.Y);
             float high = MathF.Max(a.Y, b.Y);
             if (at.Y < low - Weld || at.Y > high + Weld)
@@ -539,8 +556,14 @@ public sealed class PlanOverlay
     private void AddLeaving(int from, int to)
     {
         List<int> leaving = _leaving[from];
-        float angle = AngleOf(from, to);
         int at = leaving.Count;
+        if (at == 0)
+        {
+            leaving.Add(to);
+            return;
+        }
+
+        float angle = AngleOf(from, to);
         while (at > 0 && AngleOf(from, leaving[at - 1]) > angle)
         {
             at--;
@@ -549,10 +572,17 @@ public sealed class PlanOverlay
         leaving.Insert(at, to);
     }
 
+    // A number that grows with the angle of the way from one point to the other, from -2 to 2.
     private float AngleOf(int from, int to)
     {
         Vector2 way = _points[to] - _points[from];
-        return MathF.Atan2(way.Y, way.X);
+        float across = way.X / (MathF.Abs(way.X) + MathF.Abs(way.Y));
+        if (way.Y < 0)
+        {
+            return across - 1;
+        }
+
+        return 1 - across;
     }
 
     private void WalkFace(int from, int to)
@@ -611,7 +641,7 @@ public sealed class PlanOverlay
         }
     }
 
-    // A point within the loop: the middle of its first ear with no other point in it.
+    // A point within the loop: the middle of its first ear with no other point in it that is not a sliver, else of its largest.
     private static Vector2 FindInside(ReadOnlySpan<Vector2> loop)
     {
         int count = loop.Length;
@@ -640,6 +670,10 @@ public sealed class PlanOverlay
             {
                 largest = area;
                 best = (a + b + c) / 3;
+                if (area > WideEar)
+                {
+                    break;
+                }
             }
         }
 
@@ -651,6 +685,12 @@ public sealed class PlanOverlay
         uint layers = 0;
         for (int i = 0; i < _loopStarts.Count; i++)
         {
+            Reach reach = _loopReaches[i];
+            if (point.X < reach.MinX || point.X > reach.MaxX || point.Y < reach.MinY || point.Y > reach.MaxY)
+            {
+                continue;
+            }
+
             int start = _loopStarts[i];
             int end = _loopPoints.Count;
             if (i + 1 < _loopStarts.Count)
@@ -678,6 +718,30 @@ public sealed class PlanOverlay
     private static long Key(int from, int to)
     {
         return ((long)from << 32) | (uint)to;
+    }
+
+    /// <summary>The bounds of a segment or of a loop, by its number.</summary>
+    private readonly struct Reach : IComparable<Reach>
+    {
+        public readonly int Number;
+        public readonly float MinX;
+        public readonly float MaxX;
+        public readonly float MinY;
+        public readonly float MaxY;
+
+        public Reach(int number, Vector2 from, Vector2 to)
+        {
+            Number = number;
+            MinX = MathF.Min(from.X, to.X);
+            MaxX = MathF.Max(from.X, to.X);
+            MinY = MathF.Min(from.Y, to.Y);
+            MaxY = MathF.Max(from.Y, to.Y);
+        }
+
+        public int CompareTo(Reach other)
+        {
+            return MinX.CompareTo(other.MinX);
+        }
     }
 
     /// <summary>A place along a segment where it is cut, and the point there.</summary>
