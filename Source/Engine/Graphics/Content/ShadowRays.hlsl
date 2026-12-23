@@ -19,6 +19,11 @@
 // the pixel at its edge, an edge that stands still keeps its history, and where a history gave way much the count starts low
 // again. The history keeps the averaged occlusion in red, which the lighting pass reads, how many frames it holds in green and
 // the surface's view depth in blue.
+//
+// Most of a picture is wholly lit or wholly dark, so SortMain goes between the two: TraceMain leaves beside the occlusion what
+// the pixel's five rays said, a bit each in one channel, SortMain gathers them four pixels a fetch and marks each tile of eight
+// pixels a side where they all say the same, to four pixels round it, and in such a tile FilterMain reads the pixel's own
+// sample alone.
 
 #include "Frame.hlsl"
 #include "GBuffer.hlsl"
@@ -37,6 +42,8 @@ struct ShadowRayConstants
     // None when there is no history to filter with.
     uint PreviousVisibility;
     uint PreviousHistory;
+    // A texel a tile, written by SortMain: red 1 where all of the tile's rays say the same, green where the lights' do.
+    uint Tiles;
     uint Number;
     // The tangent of half the sun's angle.
     float SunRadius;
@@ -68,6 +75,12 @@ static const float WidestHalfShadow = 47;
 
 // How far the means reach, in pixels: the taps lie two pixels apart to there, and one apart round the pixel.
 static const float Reach = 4;
+
+static const uint TileSize = 8;
+
+// What a pixel's rays said, a bit each (the sun, the three lamps, the occlusion), as TraceMain leaves it in the occlusion's
+// green; a pixel of the sky says what a lit one does.
+static const float AllLit = 31;
 
 // Over how much, beyond the grains of this frame's mean, a history that lies off it passes over into the mean, and how far a
 // history gave way when the count starts again.
@@ -240,7 +253,7 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
     if (depth >= 1)
     {
         raw[id.xy] = 1;
-        rawOcclusion[id.xy] = 1;
+        rawOcclusion[id.xy] = float4(1, AllLit / 255, 0, 0);
         return;
     }
 
@@ -266,20 +279,74 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
     visibility.b = TraceLamp(frame, Pass.Lamp1, origin, position, id.xy, perPixel);
     visibility.a = TraceLamp(frame, Pass.Lamp2, origin, position, id.xy, perPixel);
     raw[id.xy] = visibility;
-    rawOcclusion[id.xy] = TraceOcclusion(frame, origin, normal, id.xy);
+    float occlusion = TraceOcclusion(frame, origin, normal, id.xy);
+    float4 lit = step(0.75, visibility);
+    float said = dot(lit, float4(1, 2, 4, 8)) + occlusion * 16;
+    rawOcclusion[id.xy] = float4(occlusion, said / 255, 0, 0);
 }
 
-// Where the mean's tap lies from the pixel: five by five two pixels apart, then the eight beside the pixel.
-static const int2 Beside[8] = { int2(-1, -1), int2(0, -1), int2(1, -1), int2(-1, 0), int2(1, 0), int2(-1, 1), int2(0, 1), int2(1, 1) };
-
-int2 TapOffset(uint tap)
+// Marks in red the tile where every ray of its pixels and of the four pixels round it said the same, and in green the one where
+// the lights' rays did and the occlusion's alone differ: a quad of pixels a fetch.
+[numthreads(8, 8, 1)]
+void SortMain(uint3 id : SV_DispatchThreadID)
 {
-    if (tap < 25)
+    FrameData frame = LoadFrame(Pass.Frame);
+    uint2 tiles = (uint2(frame.TargetSize) + TileSize - 1) / TileSize;
+    if (any(id.xy >= tiles))
     {
-        return (int2(tap % 5, tap / 5) - 2) * 2;
+        return;
     }
 
-    return Beside[tap - 25];
+    Texture2D rawOcclusion = Textures[Pass.RawOcclusion];
+    SamplerState sampler = Samplers[frame.ClampSampler];
+    float2 corner = float2(id.xy * TileSize) - Reach + 1;
+    uint everywhere = 255;
+    uint somewhere = 0;
+    for (uint quad = 0; quad < 64; quad++)
+    {
+        float2 between = corner + float2(quad % 8, quad / 8) * 2;
+        float4 four = rawOcclusion.GatherGreen(sampler, between / frame.TargetSize);
+        uint4 said = uint4(four * 255 + 0.5);
+        everywhere &= said.x & said.y & said.z & said.w;
+        somewhere |= said.x | said.y | said.z | said.w;
+    }
+
+    uint differing = everywhere ^ somewhere;
+    float same = differing == 0 ? 1 : 0;
+    float shadowsSame = (differing & 15) == 0 ? 1 : 0;
+    RWTextures[Pass.Tiles][id.xy] = float4(same, shadowsSame, 0, 0);
+}
+
+// Where the mean's tap lies from the pixel, the nearest first: the pixel, the eight beside it, then the rest of five by five
+// two pixels apart. So a mean that reaches less far ends its loops sooner.
+static const int2 Taps[33] = {
+    int2(0, 0),
+    int2(-1, 0), int2(1, 0), int2(0, -1), int2(0, 1),
+    int2(-1, -1), int2(1, -1), int2(-1, 1), int2(1, 1),
+    int2(-2, 0), int2(2, 0), int2(0, -2), int2(0, 2),
+    int2(-2, -2), int2(2, -2), int2(-2, 2), int2(2, 2),
+    int2(-4, 0), int2(4, 0), int2(0, -4), int2(0, 4),
+    int2(-4, -2), int2(4, -2), int2(-4, 2), int2(4, 2), int2(-2, -4), int2(2, -4), int2(-2, 4), int2(2, 4),
+    int2(-4, -4), int2(4, -4), int2(-4, 4), int2(4, 4) };
+
+// How far each ring of taps lies, and the count of taps to its end.
+static const float RingFar[8] = { 0, 1, 1.41422, 2, 2.82843, 4, 4.47214, 5.65686 };
+
+static const uint RingEnd[8] = { 1, 5, 9, 13, 17, 21, 29, 33 };
+
+// How many of the taps, from the first, lie within the reach.
+uint TapsWithin(float reach)
+{
+    uint taps = 0;
+    for (uint ring = 0; ring < 8; ring++)
+    {
+        if (RingFar[ring] <= reach)
+        {
+            taps = RingEnd[ring];
+        }
+    }
+
+    return taps;
 }
 
 // The history at the place the pixel's surface had in the frame before, between its four pixels, of those that then showed the
@@ -356,20 +423,45 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float2 pixel = float2(id.xy) + 0.5;
     float3 position = WorldAtPixel(frame, pixel, depth);
     float viewDepth = dot(float4(position, 1), frame.DepthAxis);
-    // This frame's samples round the pixel. Where they all say the same, and the history says it too, nothing is left to filter:
-    // most of a picture.
     Texture2D raw = Textures[Pass.Raw];
     Texture2D rawOcclusion = Textures[Pass.RawOcclusion];
     int2 last = int2(frame.TargetSize) - 1;
+    // The motion is without the jitter, and each frame's samples were moved by its own.
+    float2 motion = Textures[frame.GBufferMotion].Load(texel).xy;
+    float2 previousPixel = pixel + motion - frame.Jitter + frame.PreviousJitter;
+    float depthThen = dot(float4(position, 1), Pass.PreviousDepthAxis);
+    float4 previous;
+    float previousOcclusion;
+    float count;
+    ReadHistory(frame, previousPixel, depthThen, previous, previousOcclusion, count);
+    float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
+
+    // In a tile SortMain marked, the pixel's own sample stands for all of them and no other is fetched, and in one where the
+    // occlusion's rays alone differ, those within its mean's reach: the loop's end is the tile's, so that a GPU, and a
+    // processor drawing eight pixels at once, leaves it for the whole tile.
     float4 samples[33];
     float occlusions[33];
-    float4 least = 1;
-    float4 most = 0;
-    float2 occlusionRange = float2(1, 0);
-    float4 widestNear = 0;
-    for (uint first = 0; first < 33; first++)
+    float2 sorted = Textures[Pass.Tiles].Load(int3(id.xy / TileSize, 0)).rg;
+    float4 own = raw.Load(texel);
+    float ownOcclusion = rawOcclusion.Load(texel).r;
+    float4 least = step(0.75, own);
+    float4 most = least;
+    float2 occlusionRange = ownOcclusion;
+    float4 widestNear = (1 - least) * own / WidthSteps;
+    uint fetched = 33;
+    if (sorted.g > 0.5)
     {
-        int2 at = clamp(int2(id.xy) + TapOffset(first), 0, last);
+        fetched = TapsWithin(occlusionReach + 0.5);
+    }
+
+    if (sorted.r > 0.5)
+    {
+        fetched = 0;
+    }
+
+    for (uint first = 0; first < fetched; first++)
+    {
+        int2 at = clamp(int2(id.xy) + Taps[first], 0, last);
         float4 value = raw.Load(int3(at, 0));
         float there = rawOcclusion.Load(int3(at, 0)).r;
         samples[first] = value;
@@ -381,14 +473,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         occlusionRange = float2(min(occlusionRange.x, there), max(occlusionRange.y, there));
     }
 
-    // The motion is without the jitter, and each frame's samples were moved by its own.
-    float2 motion = Textures[frame.GBufferMotion].Load(texel).xy;
-    float2 previousPixel = pixel + motion - frame.Jitter + frame.PreviousJitter;
-    float depthThen = dot(float4(position, 1), Pass.PreviousDepthAxis);
-    float4 previous;
-    float previousOcclusion;
-    float count;
-    ReadHistory(frame, previousPixel, depthThen, previous, previousOcclusion, count);
+    // Where this frame's samples round the pixel all say the same, and the history says it too, nothing is left to filter.
     bool agreed = all(least == most) && occlusionRange.x == occlusionRange.y;
     bool settled = count <= 0 || (all(abs(previous - most) < Settled) && abs(previousOcclusion - occlusionRange.x) < Settled);
     if (agreed && settled)
@@ -398,19 +483,25 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         return;
     }
 
+    for (uint rest = fetched; rest < 33; rest++)
+    {
+        samples[rest] = own;
+        occlusions[rest] = ownOcclusion;
+    }
+
     float3 normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
     float perPixel = max(distance(WorldAtPixel(frame, pixel + float2(1, 0), depth), position), 1e-5);
 
     // Those on the pixel's own surface, and the widest half shadow any blocked ray among them tells of. A sample farther off
     // than the widest half shadow of them all and the occlusion's mean reach weighs nothing and is not looked at.
-    float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
     float4 reachNear = min(widestNear * 0.5, Reach) + 1.5;
     float needed = max(max(max(reachNear.r, reachNear.g), max(reachNear.b, reachNear.a)), occlusionReach + 0.5);
+    uint taps = TapsWithin(needed);
     float reaches[33];
     float4 widest = 0;
-    for (uint tap = 0; tap < 33; tap++)
+    for (uint tap = 0; tap < taps; tap++)
     {
-        int2 offset = TapOffset(tap);
+        int2 offset = Taps[tap];
         int2 at = int2(id.xy) + offset;
         float far = length(float2(offset));
         reaches[tap] = -1;
@@ -434,7 +525,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         widest = max(widest, blocked * value / WidthSteps);
     }
 
-    // The centre is the thirteenth tap. A mean draws in as the frames gather, so what stands still ends as sharp as its samples.
+    // The centre is the first tap. A mean draws in as the frames gather, so what stands still ends as sharp as its samples.
     float gathered = saturate((count - 1) / (MaxHistory - 1));
     float4 widthReach = min(widest * 0.5, Reach);
     float4 shadowReach = widthReach * lerp(1, 0.35, gathered);
@@ -444,7 +535,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float4 wideReach = widthReach + saturate(widest - 1);
     least = 1;
     most = 0;
-    float4 own = step(0.75, samples[12]);
+    float4 ownLit = step(0.75, samples[0]);
     float4 agreeing = 0;
     float4 sum = 0;
     float4 sumWeights = 0;
@@ -452,7 +543,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float4 wideWeights = 0;
     float occlusionSum = 0;
     float occlusionWeights = 0;
-    for (uint tap = 0; tap < 33; tap++)
+    for (uint tap = 0; tap < taps; tap++)
     {
         float far = reaches[tap];
         if (far < 0)
@@ -465,7 +556,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         float4 near = step(far, widthReach + 1.5);
         least = min(least, lerp(1, lit, near));
         most = max(most, lit * near);
-        agreeing += (1 - abs(lit - own)) * step(far, 1.5);
+        agreeing += (1 - abs(lit - ownLit)) * step(far, 1.5);
         sum += lit * weight;
         sumWeights += weight;
         float4 wideWeight = saturate(1 - far / (wideReach + 0.5));
@@ -492,7 +583,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float4 held = lerp(previous, wideMean, beyond);
     held = clamp(held, least, most);
     float4 ownLeeway = saturate((9 - agreeing) * Disagreeing + max(widest - 1, 0) * 0.5);
-    held = clamp(held, own - ownLeeway, own + ownLeeway);
+    held = clamp(held, ownLit - ownLeeway, ownLit + ownLeeway);
     float occlusionLeeway = lerp(1, 0.15 + 0.6 / sqrt(max(occlusionWeights, 1)), step(4, occlusionWeights));
     float heldOcclusion = clamp(previousOcclusion, occlusionMean - occlusionLeeway, occlusionMean + occlusionLeeway);
     float4 gave = abs(previous - held);

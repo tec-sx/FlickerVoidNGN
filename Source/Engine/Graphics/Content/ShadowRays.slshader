@@ -1,1 +1,1 @@
-{ "entryPoints": { "TraceMain": "Compute", "FilterMain": "Compute" } }
+{ "entryPoints": { "TraceMain": "Compute", "SortMain": "Compute", "FilterMain": "Compute" } }

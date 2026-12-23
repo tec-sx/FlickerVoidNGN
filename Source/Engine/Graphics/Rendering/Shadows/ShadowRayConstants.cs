@@ -18,6 +18,9 @@ internal struct ShadowRayConstants
     /// <summary>None when there is no history to filter with.</summary>
     public uint PreviousVisibility;
     public uint PreviousHistory;
+
+    /// <summary>A texel a tile, written by the sort: 1 where all of the tile's rays say the same.</summary>
+    public uint Tiles;
     public uint Number;
 
     /// <summary>The tangent of half the sun's angle.</summary>
