@@ -103,9 +103,46 @@ public sealed class DoorMakerTests
         OpeningShape shape = DoorMakerTestsBuilder.Doorway();
         DoorMaker maker = new DoorMaker();
 
-        Solid? frame = maker.MakeFrame(in shape, 0.06f, DoorMakerTestsBuilder.Wall);
+        Solid? frame = maker.MakeFrame(in shape, 0.06f, DoorMakerTestsBuilder.Wall, false);
 
         frame.Should().NotBeNull();
         frame!.Points.Length.Should().Be(24, "three bands: the two sides and the top");
+    }
+
+    [Fact]
+    public void AFrameCoversTheWallsCutSoTheTwoShareNoFace()
+    {
+        OpeningShape shape = DoorMakerTestsBuilder.Doorway();
+        DoorMaker maker = new DoorMaker();
+
+        Solid? frame = maker.MakeFrame(in shape, 0.06f, DoorMakerTestsBuilder.Wall, false);
+
+        float side = shape.Width / 2;
+        for (int i = 0; i < frame!.PointCount; i++)
+        {
+            Vector3 point = frame.GetPoint(i);
+            MathF.Abs(MathF.Abs(point.X) - side).Should().BeGreaterThan(0.005f);
+            MathF.Abs(point.Y - shape.Top).Should().BeGreaterThan(0.005f);
+        }
+    }
+
+    [Fact]
+    public void AWindowHasASashPartedByBarsAndASillUnderIt()
+    {
+        OpeningShape shape = DoorMakerTestsBuilder.Doorway();
+        shape.Bottom = 0.9f;
+        shape.Top = 2.2f;
+        DoorMaker maker = new DoorMaker();
+
+        Solid? frame = maker.MakeFrame(in shape, 0.06f, DoorMakerTestsBuilder.Wall, true);
+
+        frame!.PointCount.Should().Be(11 * 8, "four bands, four sides of the sash, a bar each way and the sill");
+        float lowest = 0;
+        for (int i = 0; i < frame.PointCount; i++)
+        {
+            lowest = MathF.Min(lowest, frame.GetPoint(i).Y);
+        }
+
+        lowest.Should().BeApproximately(-0.06f, 0.001f, "the frame's foot is the lowest, just under the sill");
     }
 }

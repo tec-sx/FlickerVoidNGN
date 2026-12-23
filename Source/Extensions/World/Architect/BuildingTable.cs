@@ -35,7 +35,9 @@ public sealed partial class BuildingTable
     private const ulong PillarPart = 9;
     private const ulong CornerPillarPart = 10;
     private const ulong LiningPart = 18;
-    private const ulong EdgePart = 19;
+    private const ulong FinishPart = 19;
+    private const ulong PaintPart = 21;
+    private const ulong SkirtingPart = 24;
 
     /// <summary>The glass a window's pane and a leaf's window are drawn with.</summary>
     public const string GlassMaterial = "Engine/Rendering/Materials/Window.slmat";
@@ -434,10 +436,10 @@ public sealed partial class BuildingTable
             }
 
             record.Space.AddStorey(storey, work.Outlines);
-            PlaceSlabs(building, record, work, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
+            PlaceSlabs(building, record, work, work.FloorCuts, FloorPart, "floor", number, s == 0, storey.Level - plan.Floor);
             if (storey.Ceiling)
             {
-                PlaceSlabs(building, record, work, work.CeilingCuts, CeilingPart, "ceiling", number, storey.Level + storey.Height);
+                PlaceSlabs(building, record, work, work.CeilingCuts, CeilingPart, "ceiling", number, s == 0, storey.Level + storey.Height);
             }
 
             int first = fitting;
@@ -462,10 +464,7 @@ public sealed partial class BuildingTable
                     }
 
                     PlaceSolid(building, record, id, "wall", number, what, made, material);
-                    if (wall.Outside && plan.InsideMaterial.Length > 0)
-                    {
-                        PlaceLining(building, record, storey, wall, made, work);
-                    }
+                    PlaceLining(building, record, storey, wall, made, work);
                 }
             }
 
@@ -609,7 +608,7 @@ public sealed partial class BuildingTable
             framePlace.Scale = Vector3.One / stood.Scale;
         }
 
-        Solid? frame = _doors.MakeFrame(in shape, look.Frame, thickness);
+        Solid? frame = _doors.MakeFrame(in shape, look.Frame, thickness, look.Window && look.Door is null);
         if (frame is not null)
         {
             EntityId id = PartId(FramePart, storey, number);
@@ -799,18 +798,35 @@ public sealed partial class BuildingTable
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
     }
 
+    // The paper on an outside wall's room side and the skirting along any wall, where the plan names a material for them.
     private void PlaceLining(Entity building, Building record, PlanStorey storey, PlanWall wall, Solid made, StoreyWork work)
     {
-        Solid? lining = _linings.MakePaper(storey, wall, made, work);
-        if (lining is null)
+        Solid? paper = null;
+        if (wall.Outside && record.Plan.InsideMaterial.Length > 0)
         {
-            return;
+            paper = _linings.MakePaper(storey, wall, made, work);
         }
 
         string what = wall.Id.ToString(CultureInfo.InvariantCulture);
-        EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
-        SolidDescription description = LookOf(lining, record.Plan.InsideMaterial);
-        PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
+        if (paper is not null)
+        {
+            EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
+            SolidDescription description = LookOf(paper, record.Plan.InsideMaterial);
+            PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
+        }
+
+        Solid? skirting = null;
+        if (record.Plan.TrimMaterial.Length > 0)
+        {
+            skirting = _linings.MakeSkirting(storey, wall, made, work);
+        }
+
+        if (skirting is not null)
+        {
+            EntityId id = PartId(SkirtingPart, (ulong)storey.Id, (ulong)wall.Id);
+            SolidDescription description = LookOf(skirting, record.Plan.TrimMaterial);
+            PlacePart(building, record, building, id, "skirting", storey.Id, what, Transform.Identity, in description);
+        }
     }
 
     private static bool IsSame(Solid? shape, Solid? other)

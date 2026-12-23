@@ -2,18 +2,19 @@
 
 #pragma once
 
-// A number from 0 to 1 that changes from one cell of the size to the next, the same in every frame.
-float CellNoise(float3 position, float size)
-{
-    float3 cell = floor(position / max(size, 0.01));
-    return frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453);
-}
+#include "Noise.hlsl"
 
-// Brightens or darkens the color a little from patch to patch, by up to a quarter at full variation.
+// Brightens or darkens the color a little from place to place, with no edge between the places, by up to a quarter at full variation.
 float3 VaryTint(float3 color, float3 position, float variation, float size)
 {
-    float shade = CellNoise(position, size) * 2 - 1;
-    return color * (1 + shade * variation * 0.25);
+    if (variation <= 0)
+    {
+        return color;
+    }
+
+    float3 place = position / max(size, 0.01);
+    float shade = 0.65 * ValueNoise(place) + 0.35 * ValueNoise(place * 2.7 + 5.3);
+    return color * (1 + (shade * 2 - 1) * variation * 0.25);
 }
 
 // Lays a layer of the tint, times its painting where it has one (its alpha is where it lies), over the color by the amount.
