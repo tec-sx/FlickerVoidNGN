@@ -69,12 +69,6 @@ public sealed partial class BuildingTable
     private void PlaceRoofs(Entity building, Building record, List<string> problems)
     {
         BuildingPlan plan = record.Plan;
-        for (int i = 0; i < plan.Elevators.Count; i++)
-        {
-            string elevator = plan.Elevators[i].Id.ToString(CultureInfo.InvariantCulture);
-            problems.Add("its elevator " + elevator + " is kept in the plan, but elevators are not made yet.");
-        }
-
         for (int i = 0; i < plan.Roofs.Count; i++)
         {
             PlanRoof roof = plan.Roofs[i];

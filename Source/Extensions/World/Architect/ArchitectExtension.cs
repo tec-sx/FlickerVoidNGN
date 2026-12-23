@@ -1,3 +1,4 @@
+using Straylight.Extensions.Architect.Elevators;
 using Straylight.Framework;
 
 namespace Straylight.Extensions.Architect;
@@ -20,6 +21,7 @@ public sealed class ArchitectExtension : GameModule
     private BuildingTable? _buildings;
     private FittingKind? _fittings;
     private ArchitectSystem? _system;
+    private ElevatorSystem? _elevators;
 
     public override string Name
     {
@@ -56,6 +58,11 @@ public sealed class ArchitectExtension : GameModule
         game.Components.Register(kind);
         _system = new ArchitectSystem(_buildings);
         game.Frame.Add(FramePhaseType.Logic, _system);
+        _elevators = new ElevatorSystem(_buildings.Elevators);
+        game.Frame.Add(FramePhaseType.Logic, _elevators);
+        game.Saves.Register(new ElevatorSection(game, _buildings.Elevators));
+        ElevatorRules rules = new ElevatorRules(_buildings, game.Names, game.Transforms);
+        rules.Register(game.Rules);
     }
 
     public override void Unload(Game game)
@@ -63,6 +70,11 @@ public sealed class ArchitectExtension : GameModule
         if (_system is not null)
         {
             game.Frame.Remove(_system);
+        }
+
+        if (_elevators is not null)
+        {
+            game.Frame.Remove(_elevators);
         }
     }
 }

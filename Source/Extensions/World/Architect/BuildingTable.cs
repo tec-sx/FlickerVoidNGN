@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
+using Straylight.Extensions.Architect.Elevators;
 using Straylight.Extensions.Architect.Making;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework;
@@ -62,6 +63,7 @@ public sealed partial class BuildingTable
     {
         _game = game;
         _fittings = fittings;
+        Elevators = new ElevatorTable(game);
     }
 
     public int Count
@@ -233,6 +235,7 @@ public sealed partial class BuildingTable
         }
 
         _buildings.Remove(building);
+        Elevators.RemoveAll(building);
         _released.Add(record);
     }
 
@@ -345,6 +348,7 @@ public sealed partial class BuildingTable
 
     private void DestroyParts(Building record)
     {
+        Elevators.RemoveAll(record.Entity);
         for (int i = 0; i < record.Parts.Count; i++)
         {
             Entity part = record.Parts[i];
@@ -416,6 +420,7 @@ public sealed partial class BuildingTable
             PlaceStairs(building, record, s);
         }
 
+        PlaceElevators(building, record);
         PlaceRoofs(building, record, problems);
 
         // Parts the plan no longer makes go.

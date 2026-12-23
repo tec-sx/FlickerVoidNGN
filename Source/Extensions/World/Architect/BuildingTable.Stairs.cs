@@ -27,7 +27,7 @@ public sealed partial class BuildingTable
     private readonly List<Vector2> _wallPath = new List<Vector2>();
     private readonly List<Vector2[]> _stairsHole = new List<Vector2[]>();
 
-    // Works out every storey's areas and stairs, then what each cuts out of the floors and ceilings of others.
+    // Works out every storey's areas, stairs and lifts, then what each cuts out of the floors and ceilings of others.
     private void Prepare(Entity building, BuildingPlan plan, List<string> problems)
     {
         Vector3 way = Vector3.Transform(Vector3.UnitZ, _game.Transforms.GetWorldRotation(building));
@@ -72,6 +72,8 @@ public sealed partial class BuildingTable
                 LayStairs(plan, s, storey.Stairs[i], problems);
             }
         }
+
+        CutShafts(plan, problems);
     }
 
     private void LayStairs(BuildingPlan plan, int s, PlanStairs stairs, List<string> problems)

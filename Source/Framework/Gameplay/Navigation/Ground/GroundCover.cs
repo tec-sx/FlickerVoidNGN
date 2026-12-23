@@ -68,7 +68,7 @@ internal sealed class GroundCover
 
                 if (depth > _cover.DeepDepth && _cover.DeepKind != 0)
                 {
-                    found.area = _cover.DeepKind;
+                    found.area = _cover.DeepKind == NavigationAreas.NoGround ? RcRecast.RC_NULL_AREA : _cover.DeepKind;
                 }
                 else if (depth > _cover.ShallowDepth && _cover.ShallowKind != 0 && found.area == RcRecast.RC_WALKABLE_AREA)
                 {
