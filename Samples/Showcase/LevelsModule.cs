@@ -7,7 +7,7 @@ namespace Straylight.Samples.Showcase;
 /// <summary>The levels in their order, and, where the game reads input, the hand that goes from one to the next (<see cref="LevelSystem"/>).</summary>
 public sealed class LevelsModule : GameModule
 {
-    private static readonly string[] Names = new string[] { "Valley", "River", "Wood", "Meadow", "Lake", "Sea", "Canal", "Pool", "Street", "House" };
+    private static readonly string[] Names = new string[] { "Valley", "River", "Wood", "Meadow", "Lake", "Sea", "Canal", "Pool", "Street", "House", "Tavern" };
 
     public override string Name
     {

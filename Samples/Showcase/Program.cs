@@ -15,10 +15,10 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Samples.Showcase;
 
 /// <summary>
-/// Ten levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
-/// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool, a street and a house of three storeys beside the same one
-/// cut open. <c>--window</c> shows them, going from one to
-/// the next as <see cref="LevelSystem"/> says; with no window it plays 60 frames of the first level and draws nothing.
+/// Eleven levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
+/// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool, a street, a house of three storeys beside the same one
+/// cut open, and a tavern by the light of its candles. <c>--window</c> shows them, going from one to the next as
+/// <see cref="LevelSystem"/> says; with no window it plays 60 frames of the first level and draws nothing.
 /// <c>--scene Wood</c> names the level, <c>--camera Low</c> one of its cameras and <c>--hour 15</c> the hour. <c>--picture wood.png</c>
 /// draws it off screen, <c>--width 960</c> across (1920 when not given, at 16 to 9), and writes the last frame; <c>--frames N</c> plays
 /// N frames, <c>--profile</c> tells what each part of the frame costs, <c>--validation</c> turns the graphics device's checks on, and

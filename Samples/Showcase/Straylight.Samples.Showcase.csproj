@@ -8,6 +8,7 @@
     <ProjectReference Include="../../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />

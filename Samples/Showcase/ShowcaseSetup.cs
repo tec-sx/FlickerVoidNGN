@@ -4,6 +4,7 @@ using Straylight.Extensions.Architect;
 using Straylight.Extensions.Atmosphere;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Foliage;
+using Straylight.Extensions.Props;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Water;
@@ -22,7 +23,7 @@ public sealed class ShowcaseSetup : GameSetup
         options.Engine.Resources.Sources = new IFileSource[] { _files };
         options.TagsFile = "Tags.sltags";
         options.InputMap = "Input/Showcase.slinput";
-        options.Modules = new GameModule[] { new CameraExtension(), new AtmosphereExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new VehiclesExtension(), new ArchitectExtension(), new LevelsModule() };
+        options.Modules = new GameModule[] { new CameraExtension(), new AtmosphereExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new VehiclesExtension(), new PropsExtension(), new ArchitectExtension(), new LevelsModule() };
         options.Seed = 1;
     }
 
