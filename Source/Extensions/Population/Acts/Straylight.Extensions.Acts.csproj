@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../Character/Straylight.Extensions.Character.csproj" />
+    <ProjectReference Include="../../World/Props/Straylight.Extensions.Props.csproj" />
     <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
     <ProjectReference Include="../../../Framework/Gameplay/Animation/Straylight.Framework.Animation.csproj" />
     <ProjectReference Include="../../../Framework/Gameplay/Navigation/Straylight.Framework.Navigation.csproj" />

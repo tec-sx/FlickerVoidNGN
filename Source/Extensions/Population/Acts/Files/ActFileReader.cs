@@ -273,12 +273,31 @@ internal sealed class ActFileReader
             meet.Height = inside.Number("height"u8, 0, -MostMetres, MostMetres);
             meet.Joint = inside.Text("joint"u8, string.Empty);
             meet.Of = ReadRoleList(inside, "of"u8, version);
+            meet.On = ReadThing(inside, meet, version);
             byte[] name = System.Text.Encoding.UTF8.GetBytes(property.Name);
             fields.Skip(name);
             meets.Add(meet);
         }
 
         version.Meets = meets.ToArray();
+    }
+
+    private int ReadThing(FieldReader fields, ActMeet meet, ActVersion version)
+    {
+        string name = fields.Text("on"u8, string.Empty);
+        if (name.Length == 0)
+        {
+            return -1;
+        }
+
+        int role = _file.FindRole(name);
+        if (role < _file.People)
+        {
+            _problems.Add(_file.Path + ": the version " + version.Name + " has the meet " + meet.Name + " on " + name + ", which is none of its things.");
+            return -1;
+        }
+
+        return role;
     }
 
     private void ReadRing(FieldReader fields, ActVersion version)

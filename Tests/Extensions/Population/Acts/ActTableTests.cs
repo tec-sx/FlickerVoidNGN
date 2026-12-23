@@ -1,6 +1,8 @@
 using System.Numerics;
 using Straylight.Extensions.Acts.Placing;
 using Straylight.Framework.Animation.Timelines;
+using Straylight.Extensions.Props.Holding;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
 using static Straylight.Extensions.Acts.Tests.ActTableTestsBuilder;
@@ -294,6 +296,58 @@ public sealed class ActTableTests
     }
 
     [Fact]
+    public void CanActSaysWhatIsLackingUnlessTheFileSaysItsOwn()
+    {
+        using ActTableTestsBuilder builder = Two().WithPerson(Cato, new Vector3(4, 0, 0), "Cato").WithAct(Pair(version: Lasting)).Build();
+        builder.AskWhy("{ \"type\": \"canAct\", \"act\": \"" + Act + "\" }", Ada, Bram).Should().Be("Not now", "nothing is lacking and nobody asks");
+        builder.Start(Bram, Cato);
+
+        builder.AskWhy("{ \"type\": \"canAct\", \"act\": \"" + Act + "\" }", Ada, Bram).Should().Be("Busy already");
+        builder.AskWhy("{ \"type\": \"canAct\", \"act\": \"" + Act + "\", \"failureText\": { \"key\": \"Test.Later\", \"text\": \"Later\" } }", Ada, Bram).Should().Be("Later");
+    }
+
+    [Fact]
+    public void WhoWaitsLooksAtWhoIsComingUntilItBegins()
+    {
+        using ActTableTestsBuilder builder = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, -0.5f), "Ada").WithPerson(Bram, new Vector3(0, 0, 5), "Bram")
+            .WithAct("{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" } ], \"spot\": { \"at\": \"Lead\" }, \"versions\": [ " + PairVersion("Usual") + " ] }").Build();
+        int run = builder.Start();
+        builder.Run(1.5f);
+        ActStateType state = builder.Acts.GetState(run);
+        Vector3 look;
+        bool looks = builder.TryGetLook(Ada, out look);
+        Vector3 bram = builder.Place(Bram);
+        bool looksBack = builder.TryGetLook(Bram, out _);
+        builder.RunTo(run, ActStateType.Enter);
+        builder.Run();
+
+        state.Should().Be(ActStateType.Approach);
+        looks.Should().BeTrue();
+        look.X.Should().BeApproximately(bram.X, 0.1f, "she looks ahead from where she stands");
+        look.Z.Should().BeApproximately(bram.Z + 0.5f, 0.1f);
+        look.Y.Should().BeGreaterThan(bram.Y);
+        looksBack.Should().BeFalse("who walks looks where they go");
+        builder.TryGetLook(Ada, out _).Should().BeFalse("the act says where they look now");
+    }
+
+    [Fact]
+    public void WhomTheSpotFollowsWalksAtThePaceOfTheSlowest()
+    {
+        using ActTableTestsBuilder builder = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, 0), "Ada").WithPerson(Bram, new Vector3(-0.6f, 0, 0), "Bram", speed: 0.75f).WithAct(LeadAlong()).Build();
+        int run = builder.Start();
+        builder.RunTo(run, ActStateType.Hold);
+        builder.Movers.MoveTo(builder.Find(Ada), new Vector3(0, 0, 6), false);
+        builder.Run(2);
+        float together = builder.Movers.GetSpeed(builder.Find(Ada));
+        builder.Acts.End(run);
+        builder.Run(2);
+        float alone = builder.Movers.GetSpeed(builder.Find(Ada));
+
+        together.Should().BeApproximately(0.75f, 0.05f);
+        alone.Should().BeApproximately(1.5f, 0.05f);
+    }
+
+    [Fact]
     public void AThingTakenAwayMeanwhileEndsNothing()
     {
         string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" } ], \"things\": [ { \"name\": \"Crate\" } ], \"versions\": [ " + PairVersion("Usual", version: Lasting) + " ] }";
@@ -367,6 +421,107 @@ public sealed class ActTableTests
         }
 
         least.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void PeopleLiftAPropBetweenThemWalkWithItAndPutItDownAsItWas(int people)
+    {
+        using ActTableTestsBuilder builder = Porters().Build();
+        Dictionary<string, Entity> given = Give(builder, people);
+        int run = builder.Start(given: given);
+        builder.RunTo(run, ActStateType.Hold);
+        builder.Run(0.5f);
+        Vector3 lifted = builder.Place(Crate);
+        bool isHeld = builder.Props.Holds.IsHeld(builder.Find(Crate));
+
+        builder.Movers.MoveTo(builder.Find(Ada), new Vector3(-0.5f, 0, 5), false);
+        float lowest = 1;
+        float farthest = 0;
+        for (int i = 0; i < 210; i++)
+        {
+            builder.Run();
+            Vector3 place = builder.Place(Crate);
+            lowest = MathF.Min(lowest, place.Y);
+            farthest = MathF.Max(farthest, MathF.Abs(Vector3.Distance(place with { Y = 0 }, builder.Place(Ada)) - 0.5f));
+        }
+
+        Vector3 carried = builder.Place(Crate);
+        builder.Acts.End(run);
+        builder.Run(4);
+
+        isHeld.Should().BeTrue("the act holds it as anything carried is held");
+        lifted.Y.Should().BeApproximately(0.6f, 0.03f);
+        lowest.Should().BeGreaterThan(0.5f);
+        farthest.Should().BeLessThan(0.2f, "it goes with who leads");
+        carried.Z.Should().BeGreaterThan(4);
+        builder.Acts.GetState(run).Should().Be(ActStateType.None);
+        builder.Place(Crate).Y.Should().BeApproximately(0, 0.02f);
+        builder.Props.Holds.IsHeld(builder.Find(Crate)).Should().BeFalse();
+        builder.Game.Physics.GetVelocity(builder.Find(Crate)).Length().Should().BeLessThan(0.05f);
+    }
+
+    [Fact]
+    public void APropThatSlipsFromTheirHandsEndsTheAct()
+    {
+        using ActTableTestsBuilder builder = Porters().Build();
+        int run = builder.Start(given: Give(builder, 2));
+        builder.RunTo(run, ActStateType.Hold);
+
+        builder.Props.Holds.Release(builder.Acts.GetSpot(run), Vector3.Zero);
+        builder.Run(1.5f);
+
+        builder.WasTold(ActEventType.Cut).Should().BeTrue();
+        builder.Acts.GetState(run).Should().Be(ActStateType.None);
+        builder.Place(Crate).Y.Should().BeApproximately(0, 0.02f);
+    }
+
+    [Fact]
+    public void APropInHandsOrTooHeavyForThoseWhoAreThereIsRefusedInWords()
+    {
+        using ActTableTestsBuilder builder = Porters(150).Build();
+        string tooHeavy = builder.Refuse(given: Give(builder, 2));
+        int run = builder.Start(given: Give(builder, 3));
+        builder.Acts.Withdraw(run);
+        HoldDescription hold = HoldDescription.Default();
+        builder.Props.Holds.Hold(builder.Find(Daan), builder.Find(Crate), in hold);
+        string inHands = builder.Refuse(given: Give(builder, 3));
+
+        run.Should().BeGreaterThan(0, "three can lift what two can't");
+        tooHeavy.Should().Be("Crate is too heavy for those who are there.");
+        inHands.Should().Be("Crate is in somebody's hands, sat on or broken.");
+    }
+
+    // Two to four beside a crate that is lifted 0.6 m, held while they walk and put down again.
+    private static ActTableTestsBuilder Porters(float mass = 14)
+    {
+        string warp = "{ \"binding\": \"Crate\", \"kind\": \"warp\", \"clips\": [ { \"type\": \"warp\", \"start\": 0.2, \"length\": 0.8, \"target\": { \"binding\": \"";
+        string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" }, { \"name\": \"Third\", \"from\": \"given\", \"optional\": true }, { \"name\": \"Fourth\", \"from\": \"given\", \"optional\": true } ], "
+            + "\"things\": [ { \"name\": \"Crate\" } ], \"spot\": { \"at\": \"Crate\", \"follows\": \"Lead\" }, \"versions\": [ { \"name\": \"Usual\", "
+            + "\"marks\": { \"Lead\": { \"at\": [0.5, 0] }, \"Other\": { \"at\": [-0.5, 0] }, \"Third\": { \"at\": [0.5, -0.6] }, \"Fourth\": { \"at\": [-0.5, -0.6] }, \"Crate\": { \"height\": 0.6 } }, "
+            + "\"meets\": { \"Down\": { \"at\": [0, 0] } }, \"enter\": { \"lanes\": [ " + Play("Lead", "Give.slclip", 1.2f) + ", " + warp + "Crate\", \"place\": \"Mark\" } } ] } ] }"
+            + Part("hold", Events("Lead", "{ \"name\": \"Round\", \"time\": 0.5 }"), Play("Third", "Take.slclip", 0.5f), Play("Fourth", "Take.slclip", 0.5f), Play("Other", "Take.slclip", 0.5f))
+            + Part("leave", Play("Lead", "Give.slclip", 1.2f), warp + "Spot\", \"place\": \"Down\" } } ] }") + " } ] }";
+        return new ActTableTestsBuilder().WithPerson(Ada, new Vector3(-1.5f, 0, -1), "Ada").WithPerson(Bram, new Vector3(1.5f, 0, -1), "Bram")
+            .WithPerson(Cato, new Vector3(-1.5f, 0, -2), "Cato").WithPerson(Daan, new Vector3(1.5f, 0, -2), "Daan").WithCrate(Vector3.Zero, mass).WithAct(act);
+    }
+
+    private static Dictionary<string, Entity> Give(ActTableTestsBuilder builder, int people)
+    {
+        Dictionary<string, Entity> given = new Dictionary<string, Entity> { ["Crate"] = builder.Find(Crate) };
+        if (people > 2)
+        {
+            given["Third"] = builder.Find(Cato);
+        }
+
+        if (people > 3)
+        {
+            given["Fourth"] = builder.Find(Daan);
+        }
+
+        return given;
     }
 
     internal static string LeadAlong()

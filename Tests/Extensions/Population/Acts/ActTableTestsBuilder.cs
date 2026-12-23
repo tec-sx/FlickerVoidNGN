@@ -6,12 +6,14 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Acts.Placing;
 using Straylight.Extensions.Character;
+using Straylight.Extensions.Props;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Animation.Clips;
 using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Animation.Tests.Clips;
 using Straylight.Framework.Animation.Tests.Frames;
+using Straylight.Framework.Animation.Procedural;
 using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
@@ -39,6 +41,7 @@ public sealed class ActTableTestsBuilder : IDisposable
     private readonly AnimationManagerTestsBuilder _animation = new AnimationManagerTestsBuilder();
     private Game? _game;
     private bool _allowsProblems;
+    private PropsExtension? _props;
 
     public ActTableTestsBuilder()
     {
@@ -67,6 +70,8 @@ public sealed class ActTableTestsBuilder : IDisposable
     public Game Game => _game!;
 
     public ActTable Acts => Extension.Acts;
+
+    public PropTable Props => _props!.Props;
 
     public MoverTable Movers => _game!.Navigation.Movers;
 
@@ -107,17 +112,26 @@ public sealed class ActTableTestsBuilder : IDisposable
         return this;
     }
 
-    public ActTableTestsBuilder WithPerson(string id, Vector3 feet, string name = "Person", string more = "", float scale = 1, float yaw = 0)
+    public ActTableTestsBuilder WithPerson(string id, Vector3 feet, string name = "Person", string more = "", float scale = 1, float yaw = 0, float speed = 1.5f)
     {
         Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(yaw));
         string rotation = "[0, " + Text(turn.Y) + ", 0, " + Text(turn.W) + "]";
         string size = "[" + Text(scale) + ", " + Text(scale) + ", " + Text(scale) + "]";
-        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"transform\": { \"position\": " + Text(feet) + ", \"rotation\": " + rotation + ", \"scale\": " + size + " }, \"animator\": { \"actor\": \"Person.slcharacter\", \"plays\": { \"FullBody\": \"Idle.slclip\" } }, \"mover\": { \"speed\": 1.5 }" + more + " }");
+        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"transform\": { \"position\": " + Text(feet) + ", \"rotation\": " + rotation + ", \"scale\": " + size + " }, \"animator\": { \"actor\": \"Person.slcharacter\", \"plays\": { \"FullBody\": \"Idle.slclip\" } }, \"mover\": { \"speed\": " + Text(speed) + " }" + more + " }");
     }
 
     public ActTableTestsBuilder WithBox(Vector3 middle, Vector3 half, string id = "0000000000000002", string more = "")
     {
         return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Box\", \"transform\": { \"position\": " + Text(middle) + " }, \"rigidBody\": { \"shape\": { \"box\": " + Text(half) + " } }" + more + " }");
+    }
+
+    /// <summary>A loose crate of the Props extension, half a metre wide, which is listed too.</summary>
+    public ActTableTestsBuilder WithCrate(Vector3 place, float mass = 14)
+    {
+        _props = new PropsExtension();
+        Files.Add(PropsExtension.Folder + "Matter.slmatter", "{ \"matter\": [ { \"name\": \"Wood\", \"density\": 600, \"breakSpeed\": 6 } ] }");
+        Files.Add("Crate.slprop", "{ \"matter\": \"Wood\", \"body\": \"loose\", \"mass\": " + Text(mass) + ", \"parts\": [ { \"id\": 1, \"box\": [0.5, 0.5, 0.5] } ] }");
+        return WithEntity("{ \"id\": \"" + Crate + "\", \"name\": \"Crate\", \"transform\": { \"position\": " + Text(place) + " }, \"prop\": { \"file\": \"Crate.slprop\" } }");
     }
 
     public ActTableTestsBuilder WithEntity(string entry)
@@ -147,7 +161,7 @@ public sealed class ActTableTestsBuilder : IDisposable
         options.Navigation.CellSize = 0.15f;
         options.Navigation.WalkerRadius = 0.25f;
         options.Saves = new MemoryFileSource("saves");
-        options.Modules = new GameModule[] { new CharacterExtension(), Extension };
+        options.Modules = _props is null ? new GameModule[] { new CharacterExtension(), Extension } : new GameModule[] { new CharacterExtension(), Extension, _props };
         options.StartScene = "Start.slscene";
         options.StartPlaying = true;
         _game = Game.Create(options);
@@ -191,10 +205,10 @@ public sealed class ActTableTestsBuilder : IDisposable
     }
 
     /// <summary>What it says of an act that does not start.</summary>
-    public string Refuse(string lead = Ada, string target = Bram)
+    public string Refuse(string lead = Ada, string target = Bram, IReadOnlyDictionary<string, Entity>? given = null)
     {
         ActRefusal why;
-        Acts.CanStart(Act, Find(lead), Find(target), null, out why).Should().BeFalse();
+        Acts.CanStart(Act, Find(lead), Find(target), given, out why).Should().BeFalse();
         return why.Describe(Extension.Library.Find(Act), _game!.Names);
     }
 
@@ -238,6 +252,24 @@ public sealed class ActTableTestsBuilder : IDisposable
         using JsonDocument document = JsonDocument.Parse(condition);
         Condition read = _game!.Rules.ReadCondition(document.RootElement);
         return read.Evaluate(new RuleContext(Find(by), Find(target), _game.Facts, _game.EntityTags, _game.Entities));
+    }
+
+    /// <summary>What a condition says when it fails, once it was asked.</summary>
+    public string AskWhy(string condition, string by, string target)
+    {
+        using JsonDocument document = JsonDocument.Parse(condition);
+        Condition read = _game!.Rules.ReadCondition(document.RootElement);
+        read.Evaluate(new RuleContext(Find(by), Find(target), _game.Facts, _game.EntityTags, _game.Entities));
+        return read.FailureText.Text;
+    }
+
+    /// <summary>Where somebody looks, from their own place and facing.</summary>
+    public bool TryGetLook(string id, out Vector3 place)
+    {
+        RigTarget target;
+        bool looks = _game!.Animation.Animators.GetInstance(Find(id))!.Inputs.TryGetTarget(AnimationTargets.Look, out target);
+        place = target.Position;
+        return looks;
     }
 
     public void Do(string effect, string by, string target)

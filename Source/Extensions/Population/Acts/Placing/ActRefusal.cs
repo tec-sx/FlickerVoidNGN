@@ -1,5 +1,6 @@
 using Straylight.Extensions.Acts.Files;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Acts.Placing;
 
@@ -24,6 +25,40 @@ public struct ActRefusal
         refusal.Role = role;
         refusal.Who = who;
         return refusal;
+    }
+
+    /// <summary>The reason as the player reads it: <c>No room here</c>.</summary>
+    public LocalizedText GetText()
+    {
+        switch (Type)
+        {
+            case ActRefusalType.Engaged:
+                return ActTexts.Busy;
+            case ActRefusalType.InUse:
+                return ActTexts.InUse;
+            case ActRefusalType.TooHeavy:
+                return ActTexts.TooHeavy;
+            case ActRefusalType.TooFar:
+                return ActTexts.TooFar;
+            case ActRefusalType.WrongSide:
+                return ActTexts.WrongSide;
+            case ActRefusalType.WrongHeight:
+                return ActTexts.WrongHeight;
+            case ActRefusalType.NothingBehind:
+            case ActRefusalType.NothingBeside:
+                return ActTexts.WrongPlace;
+            case ActRefusalType.NoGround:
+            case ActRefusalType.Uneven:
+                return ActTexts.NoGround;
+            case ActRefusalType.NoRoom:
+            case ActRefusalType.InTheWay:
+            case ActRefusalType.Taken:
+                return ActTexts.NoRoom;
+            case ActRefusalType.Missing:
+                return ActTexts.Nobody;
+            default:
+                return ActTexts.NotNow;
+        }
     }
 
     /// <summary>The reason as a designer reads it: <c>Standing: no room for Bram.</c> Makes text, so it is not for every frame.</summary>
@@ -65,6 +100,10 @@ public struct ActRefusal
                 return who + " is in an act already.";
             case ActRefusalType.NotAccepted:
                 return who + " is not what " + role + " takes.";
+            case ActRefusalType.InUse:
+                return who + " is in somebody's hands, sat on or broken.";
+            case ActRefusalType.TooHeavy:
+                return who + " is too heavy for those who are there.";
             case ActRefusalType.Condition:
                 return who + " is not as " + role + " has to be.";
             case ActRefusalType.TooFar:

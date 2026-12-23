@@ -36,7 +36,15 @@ internal sealed class ActPlacer
         {
             ActMeet meet = version.Meets[i];
             float height = meet.Height + FindJointHeight(meet, cast);
-            layout.SetMeet(i, new Vector3(meet.At.X, height, meet.At.Y));
+            Vector3 point = new Vector3(meet.At.X, height, meet.At.Y);
+            if (meet.On >= 0)
+            {
+                // Where it is once the thing is carried, for a mark that is fitted to it.
+                ActMark carried = version.Marks[meet.On];
+                point += new Vector3(carried.At.X, carried.Height, carried.At.Y);
+            }
+
+            layout.SetMeet(i, point);
         }
 
         for (int role = 0; role < file.Roles.Length; role++)

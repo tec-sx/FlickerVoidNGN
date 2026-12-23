@@ -2,6 +2,7 @@ using Straylight.Framework;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Acts.Rules;
 
@@ -33,9 +34,9 @@ internal sealed class ActRules
 
     private Condition ReadCan(FieldReader fields)
     {
-        ActCondition condition = new ActCondition(_acts, new ActCast(fields, _game.Names));
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        ActCast cast = new ActCast(fields, _game.Names);
+        LocalizedText failureText = fields.Localized("failureText"u8);
+        return new ActCondition(_acts, cast, failureText);
     }
 
     private Condition ReadIn(FieldReader fields)
@@ -43,9 +44,8 @@ internal sealed class ActRules
         ActCast cast = new ActCast(fields, _game.Names);
         RuleSubjectType on = fields.Subject(RuleSubjectType.Instigator);
         ActStateType state = (ActStateType)fields.Word("state"u8, States, 0);
-        ActCondition condition = new ActCondition(_acts, cast, on, state);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        LocalizedText failureText = fields.Localized("failureText"u8);
+        return new ActCondition(_acts, cast, on, state, failureText);
     }
 
     private Effect ReadStart(FieldReader fields)

@@ -20,6 +20,12 @@ public enum ActRefusalType
     /// <summary>Somebody is not what the role takes.</summary>
     NotAccepted,
 
+    /// <summary>A thing to lift is in somebody's hands, broken or sat on.</summary>
+    InUse,
+
+    /// <summary>A thing is heavier than those who are there can lift.</summary>
+    TooHeavy,
+
     /// <summary>What the version asks of somebody does not hold.</summary>
     Condition,
 

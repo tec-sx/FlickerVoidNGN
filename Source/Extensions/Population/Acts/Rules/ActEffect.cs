@@ -5,8 +5,8 @@ namespace Straylight.Extensions.Acts.Rules;
 
 /// <summary>
 /// The effects "startAct", which has the instigator start an act with the target; "endAct", which ends the one the subject is in;
-/// "leaveAct", which has the subject leave it by their role's rule; and "joinAct", which has the instigator take the role named in the
-/// act the target is in.
+/// "leaveAct", which has the subject leave it by their role's rule; and "joinAct", which has the other of the two take the role named in
+/// the act the subject is in.
 /// </summary>
 internal sealed class ActEffect : Effect
 {
@@ -48,7 +48,8 @@ internal sealed class ActEffect : Effect
             }
             else
             {
-                _acts.Join(run, _role, context.Instigator);
+                Entity joins = context.Get(_on == RuleSubjectType.Target ? RuleSubjectType.Instigator : RuleSubjectType.Target);
+                _acts.Join(run, _role, joins);
             }
         }
     }

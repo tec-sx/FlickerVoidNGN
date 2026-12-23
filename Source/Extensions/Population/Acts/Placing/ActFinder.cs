@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Extensions.Acts.Files;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Animation.Timelines;
 
@@ -11,10 +12,12 @@ internal sealed class ActFinder : PlaceFinder
 {
     public const string Mark = "Mark";
 
+    private readonly TransformManager _transforms;
     private readonly ActRun[] _runs;
 
-    public ActFinder(ActRun[] runs)
+    public ActFinder(TransformManager transforms, ActRun[] runs)
     {
+        _transforms = transforms;
         _runs = runs;
     }
 
@@ -55,7 +58,7 @@ internal sealed class ActFinder : PlaceFinder
                     return false;
                 }
 
-                place = new AnimationTarget(run.Layout.GetMeet(meet), run.Layout.Rotation, true, 1);
+                place = FindMeet(run, meet);
                 return true;
             }
 
@@ -69,5 +72,20 @@ internal sealed class ActFinder : PlaceFinder
         }
 
         return false;
+    }
+
+    // A point of a thing goes with it, wherever it hangs or falls.
+    private AnimationTarget FindMeet(ActRun run, int index)
+    {
+        ActMeet meet = run.Version.Meets[index];
+        if (meet.On < 0 || !_transforms.Has(run.Cast[meet.On]))
+        {
+            return new AnimationTarget(run.Layout.GetMeet(index), run.Layout.Rotation, true, 1);
+        }
+
+        Vector3 local = new Vector3(-meet.At.X, meet.Height, meet.At.Y);
+        Matrix4x4 world = _transforms.GetWorld(run.Cast[meet.On]);
+        Vector3 place = Vector3.Transform(local, world);
+        return new AnimationTarget(place, _transforms.GetWorldRotation(run.Cast[meet.On]), true, 1);
     }
 }
