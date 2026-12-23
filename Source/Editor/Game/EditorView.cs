@@ -96,8 +96,8 @@ public sealed class EditorView : IDisposable
     /// <summary>How many frames' copies into the shared texture may be on the GPU at once.</summary>
     private const int SharedFramesInFlight = 3;
 
-    /// <summary>A frame longer than this, such as a pause in the debugger, counts as this long while playing.</summary>
-    private static readonly TimeSpan LongestFrame = TimeSpan.FromMilliseconds(100);
+    /// <summary>A frame longer than the physics steps in one, such as after a pause in the debugger, counts as that long while playing, so no body falls behind the clock.</summary>
+    private static readonly TimeSpan LongestFrame = TimeSpan.FromSeconds(PhysicsManager.MaxStepsPerFrame * PhysicsManager.StepSeconds);
 
     public EditorView(GameSetup setup, string builtContent, int width, int height, ILogOutput[] log)
     {

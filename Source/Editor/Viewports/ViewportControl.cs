@@ -880,9 +880,10 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
                 MoveCamera(seconds, size.Height);
                 Draw(viewModel, size);
             }
-            catch (Exception exception) when (exception is InvalidOperationException or IOException or Straylight.Engine.Services.Resources.ResourceException)
+            catch (Exception exception)
             {
-                viewModel.Status = exception.Message;
+                // Whatever a frame threw, the next is asked for: one not caught here would end the loop, and the view would stand still.
+                viewModel.TellFailedFrame(exception);
             }
         }
 

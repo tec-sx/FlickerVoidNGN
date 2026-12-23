@@ -42,6 +42,7 @@ public sealed class EditorTools
         FoliageTools.Register(tools);
         Water.WaterTools.Register(tools);
         Senses.SensesTools.Register(tools);
+        Vehicles.VehicleDriveKeys.Register(tools.Bindings);
         return tools;
     }
 

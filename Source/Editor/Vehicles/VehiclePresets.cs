@@ -12,8 +12,8 @@ public static class VehiclePresets
     private const string Folder = "Vehicles/";
     private const string Extension = ".slvehicle";
 
-    private static readonly string[] Files = new string[] { "SmallCar", "Van", "Truck", "Motorcycle", "MotorBoat", "RowingBoat" };
-    private static readonly string[] Names = new string[] { "Small car", "Van", "Truck", "Motorcycle", "Motor boat", "Rowing boat" };
+    private static readonly string[] Files = new string[] { "SmallCar", "Van", "Truck", "Motorcycle", "MotorBoat", "RowingBoat", "Trailer" };
+    private static readonly string[] Names = new string[] { "Small car", "Van", "Truck", "Motorcycle", "Motor boat", "Rowing boat", "Trailer" };
 
     public static int Count
     {

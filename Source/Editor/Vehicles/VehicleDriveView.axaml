@@ -11,7 +11,7 @@
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Data="{x:Static shell:LucideIcons.Gauge}" />
           <TextBlock Text="Test drive" VerticalAlignment="Center" />
-          <TextBlock Text="T" Classes="faint small" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StartKey}" Classes="faint small" VerticalAlignment="Center" />
         </StackPanel>
       </ToggleButton>
       <TextBlock Text="{Binding Speed}" Width="64" TextAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsDriving}" />

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Vehicles;
 using Straylight.Editor.Tests.Vehicles;
 using Straylight.Editor.Vehicles;
@@ -82,6 +83,47 @@ public sealed class VehicleStageTests : IDisposable
         _builder.Main.Viewport.Camera.Pivot.Z.Should().BeApproximately(pivot.Z, 0.5f);
         _builder.ReadFile().ToJsonString().Should().Be(before);
         editor.IsUnsaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ATestDriveIsTimedByTheGamesClockHoweverSlowlyItIsDrawn()
+    {
+        _builder.Build("SmallCar");
+        VehicleStage stage = _builder.Stage;
+        _builder.Main.Viewport.Scene.ShowChanges();
+        stage.Drive(true);
+        HashSet<ViewportKey> keys = new HashSet<ViewportKey>() { ViewportKey.W };
+        ViewportInput input = new ViewportInput(ViewportButtons.None, false, keys, Vector2.Zero, 0);
+        TimeSpan step = TimeSpan.FromSeconds(1.0 / 15);
+        for (int i = 0; i < 120; i++)
+        {
+            stage.Advance(in input, 2);
+            _builder.Main.Viewport.Scene.Game.Engine.Time.Advance(step);
+            _builder.Main.Viewport.Scene.Game.RunFrame();
+        }
+
+        stage.Reading.Seconds.Should().BeInRange(4.5f, 6.5f);
+    }
+
+    [Fact]
+    public void ATestDriveHasItsOwnKeysAndTheBarReadsThem()
+    {
+        _builder.Build("SmallCar");
+        VehicleStage stage = _builder.Stage;
+        VehicleDriveViewModel bar = new VehicleDriveViewModel(stage);
+        bar.Measured.Should().Be("W, A, S, D and Space");
+
+        stage.Keys.Set(stage.Keys.Get(VehicleDriveKeys.Start)!, new KeyChord(ViewportKey.J));
+        stage.Keys.Set(stage.Keys.Get(VehicleDriveKeys.Forward)!, new KeyChord(ViewportKey.I));
+
+        bar.StartKey.Should().Be("J");
+        bar.Tip.Should().Be("Test drive (J): I, A, S, D drive, Space is the hand brake, Esc puts it back");
+        stage.KeyPressed(ViewportKey.T).Should().BeFalse();
+        stage.KeyPressed(ViewportKey.J).Should().BeTrue();
+        HashSet<ViewportKey> keys = new HashSet<ViewportKey>() { ViewportKey.I };
+        ViewportInput input = new ViewportInput(ViewportButtons.None, false, keys, Vector2.Zero, 0);
+        VehicleDriveKeys.Read(stage.Keys, VehicleDriveKeys.Forward, in input).Should().Be(1);
+        VehicleDriveKeys.Read(stage.Keys, VehicleDriveKeys.Back, in input).Should().Be(0);
     }
 
     [Fact]
