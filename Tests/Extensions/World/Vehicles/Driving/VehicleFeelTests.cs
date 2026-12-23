@@ -107,11 +107,11 @@ public class VehicleFeelTests
     }
 
     [Theory]
-    [InlineData("SmallCar", 8)]
-    [InlineData("Van", 8)]
-    [InlineData("Truck", 8)]
-    [InlineData("Motorcycle", 45)]
-    public void FullLockAtFullSpeedNeverRollsIt(string name, float most)
+    [InlineData("SmallCar", 3.55f)]
+    [InlineData("Van", 3.94f)]
+    [InlineData("Truck", 2.36f)]
+    [InlineData("Motorcycle", 24.7f)]
+    public void FullLockAtFullSpeedLeansItAndNeverRollsIt(string name, float degrees)
     {
         using VehicleTableTestsBuilder builder = OnTheRoad(name);
         builder.SpeedUp(builder.Vehicles.GetFile(builder.Vehicle).Drive.TopSpeed - 1.5f);
@@ -130,7 +130,7 @@ public class VehicleFeelTests
         }
 
         TestContext.Current.TestOutputHelper!.WriteLine(name + ": leans " + leaned + " degrees");
-        leaned.Should().BeLessThan(most);
+        leaned.Should().BeInRange(degrees * (1 - Room), degrees * (1 + Room));
     }
 
     [Theory]
