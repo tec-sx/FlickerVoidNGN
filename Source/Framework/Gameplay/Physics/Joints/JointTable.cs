@@ -14,7 +14,8 @@ namespace Straylight.Framework.Physics.Joints;
 /// <summary>
 /// Hinges and sliders between a dynamic body and its parent's body (or the world), driven to a target at a speed: a door's angle,
 /// a platform's height. Where a joint was made is 0. A joint holds its target with a stiff spring, and on its way there is turned
-/// or pushed at the speed asked for, no faster than its motor's torque or force allows; a free one has no motor.
+/// or pushed at the speed asked for, no faster than its motor's torque or force allows; a free one has no motor. A ball only holds
+/// a point of two bodies together, as a trailer hangs on its hitch, and has neither value nor target.
 /// </summary>
 public sealed class JointTable : IDisposable
 {
@@ -74,10 +75,7 @@ public sealed class JointTable : IDisposable
     public JointHandle AddHinge(Entity body, Entity parent, in HingeDescription description)
     {
         Check(body, parent, description.Axis, description.Min, description.Max);
-        if (!Finite.Is(description.Point) || description.Point.LengthSquared() > ShapeTable.MostSize * ShapeTable.MostSize)
-        {
-            throw new ArgumentException("A hinge's point is within 10 km of its body.", nameof(description));
-        }
+        CheckPoint(description.Point);
 
         Matrix4x4 world = _transforms.GetWorld(body);
         Quaternion turn = _transforms.GetWorldRotation(body);
@@ -157,6 +155,21 @@ public sealed class JointTable : IDisposable
         return Keep(constraint, JointKindType.Slider, body, parent, Vector3.Zero, description.Axis, min, max, force);
     }
 
+    /// <summary>Holds the point of the body, in its space, where it is now on <paramref name="parent"/>'s body or, with none, the world.</summary>
+    public JointHandle AddBall(Entity body, Entity parent, Vector3 point)
+    {
+        Check(body, parent, Vector3.UnitY, 0, 0);
+        CheckPoint(point);
+        Matrix4x4 world = _transforms.GetWorld(body);
+        Vector3 held = Vector3.Transform(point, world);
+        Jolt.PointConstraintSettings settings = new Jolt.PointConstraintSettings();
+        settings.Space = Jolt.ConstraintSpace.WorldSpace;
+        settings.Point1 = held;
+        settings.Point2 = held;
+        Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
+        return Keep(constraint, JointKindType.Ball, body, parent, point, Vector3.UnitY, 0, 0, 0);
+    }
+
     public bool Contains(JointHandle joint)
     {
         return _map.Contains(joint.Value);
@@ -166,7 +179,7 @@ public sealed class JointTable : IDisposable
     public void SetTarget(JointHandle joint, float value, float speed)
     {
         int slot = SlotOf(joint);
-        if (!Finite.Is(value) || !Finite.Is(speed))
+        if (!Finite.Is(value) || !Finite.Is(speed) || _kinds[slot] == JointKindType.Ball)
         {
             return;
         }
@@ -370,8 +383,21 @@ public sealed class JointTable : IDisposable
             return hinge.CurrentAngle;
         }
 
+        if (_kinds[slot] == JointKindType.Ball)
+        {
+            return 0;
+        }
+
         Jolt.SliderConstraint slider = (Jolt.SliderConstraint)constraint;
         return slider.CurrentPosition;
+    }
+
+    private static void CheckPoint(Vector3 point)
+    {
+        if (!Finite.Is(point) || point.LengthSquared() > ShapeTable.MostSize * ShapeTable.MostSize)
+        {
+            throw new ArgumentException("A joint's point is within 10 km of its body.", nameof(point));
+        }
     }
 
     private static void Check(Entity body, Entity parent, Vector3 axis, float min, float max)

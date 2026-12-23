@@ -78,7 +78,7 @@ public sealed class VehicleReshapeTests
 
         VehicleFigures.GetSeconds(file, 50 / VehicleFigures.KilometresAnHour).Should().BeApproximately(5.3f, 1);
         VehicleFigures.GetTurningCircle(file).Should().BeApproximately(10, 1);
-        VehicleFigures.GetLean(file).Should().BeInRange(3.9f, 5.5f);
+        VehicleFigures.GetLean(file).Should().BeInRange(2.8f, 4);
         VehicleFigures.RollsOver(file).Should().BeFalse();
     }
 

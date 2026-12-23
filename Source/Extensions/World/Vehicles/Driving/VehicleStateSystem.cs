@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Extensions.Vehicles.Boats;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -9,7 +10,7 @@ using Straylight.Framework.Physics.Wheels;
 namespace Straylight.Extensions.Vehicles.Driving;
 
 /// <summary>
-/// After the bodies have moved: turns the wheels, the steering, the wipers and the doors as they go now, has knocks harm what
+/// After the bodies have moved: turns the wheels, the steering, the oars, the wipers and the doors as they go now, has knocks harm what
 /// they met, tells what befell the vehicles since the last time, and makes those of files changed on disk again, while editing too.
 /// </summary>
 internal sealed class VehicleStateSystem : GameSystem
@@ -60,6 +61,7 @@ internal sealed class VehicleStateSystem : GameSystem
             {
                 TurnWheels(vehicle, rain);
                 Look(vehicle);
+                _vehicles.Wading.Follow(vehicle);
             }
         }
 
@@ -158,6 +160,11 @@ internal sealed class VehicleStateSystem : GameSystem
             {
                 float across = 0.5f - 0.5f * MathF.Cos(MathF.Tau * vehicle.Wiping);
                 _vehicles.TurnPart(vehicle, i, across);
+            }
+            else if (type == VehicleMoveType.Oar)
+            {
+                Quaternion turned = OarStroke.Turn(in parts[i].Move, vehicle);
+                _vehicles.TurnPart(vehicle, i, turned);
             }
         }
     }

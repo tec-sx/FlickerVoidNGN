@@ -75,7 +75,7 @@ public sealed class VehicleWear
         }
     }
 
-    /// <summary>Whether a wrecked front keeps its engine from pulling, as its file has it, until it is repaired.</summary>
+    /// <summary>Whether its engine is kept from pulling: by a wrecked front, as its file has it, until it is repaired, or by water while it stands too deep in it.</summary>
     public bool IsStalled(Entity vehicle)
     {
         return IsStalled(_vehicles.Get(vehicle));
@@ -125,6 +125,11 @@ public sealed class VehicleWear
 
     internal static bool IsStalled(Vehicle vehicle)
     {
+        if (vehicle.IsFlooded)
+        {
+            return true;
+        }
+
         return vehicle.File.Damage.BreaksDown && vehicle.Condition[(int)VehicleSideType.Front] <= 0;
     }
 

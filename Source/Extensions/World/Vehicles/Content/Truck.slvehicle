@@ -115,7 +115,10 @@
       {"profile": [[0.76, 0.98], [1.26, 0.98], [1.3, 1.14], [1.22, 1.19], [0.8, 1.15]], "width": 1.78, "bevel": 0.04, "material": "leather"},
       {"profile": [[0.86, 1.14], [0.76, 1.13], [0.7, 1.7], [0.78, 1.74], [0.82, 1.7]], "width": 1.78, "bevel": 0.04, "material": "leather"},
       {"profile": [[1.94, 1.16], [1.76, 1.24], [1.72, 1.44], [1.82, 1.58], [1.94, 1.61]], "width": 1.86, "bevel": 0.02, "material": "trim"},
-      {"cylinder": [0.026, 0.44, 10], "position": [0.5, 1.373, 1.643], "rotation": [0.25341, -0.66014, -0.25341, 0.66014], "material": "trim"}
+      {"cylinder": [0.026, 0.44, 10], "position": [0.5, 1.373, 1.643], "rotation": [0.25341, -0.66014, -0.25341, 0.66014], "material": "trim"},
+      {"box": [0.05, 0.04, 0.31], "bevel": 0.008, "position": [0, 0.355, -3.61], "material": "trim"},
+      {"cylinder": [0.014, 0.07, 10], "position": [0, 0.415, -3.74], "rotation": [0, 0, 0.70711, 0.70711], "material": "chrome"},
+      {"cylinder": [0.026, 0.045, 14], "bevel": 0.013, "position": [0, 0.46, -3.74], "rotation": [0, 0, 0.70711, 0.70711], "material": "chrome"}
     ] },
     { "id": "door.1L", "detaches": true, "moves": {"by": "door", "pivot": [1.01, 0.79, 1.915], "axis": [0, 1, 0], "angle": -60}, "pieces": [
       {"profile": [[1.92, 0.79], [1.92, 1.62], [0.775, 1.62], [0.775, 0.79]], "width": 0.055, "lean": -0.03, "bevel": 0.016, "position": [1, 0, 0], "material": "paint"},
@@ -194,12 +197,12 @@
       {"z": 2.1, "halfTrack": 1.0, "steer": 38, "brake": 9000, "handBrake": 0, "travel": 0.14, "frequency": 1.4, "damping": 0.7},
       {"z": -2.1, "halfTrack": 1.0, "steer": 0, "driven": true, "brake": 7000, "handBrake": 16000, "travel": 0.14, "frequency": 1.6, "damping": 0.7}
     ] },
-  "drive": {"torque": 1300, "idle": 700, "redline": 3000, "topSpeed": 18, "reverseSpeed": 5, "grip": 0.9, "slideGrip": 0.83, "antiRoll": 200, "steerSpeed": 10, "steerSeconds": 0.8, "engineBrake": 0.06},
+  "drive": {"torque": 1300, "idle": 700, "redline": 3000, "topSpeed": 18, "reverseSpeed": 5, "grip": 0.9, "slideGrip": 0.83, "antiRoll": 40000, "steerSpeed": 10, "steerSeconds": 0.8, "engineBrake": 0.06},
   "seats": [
     {"id": "Driver", "drives": true, "sit": [0.5, 0.98, 1.02], "door": "door.1L", "stand": [1.85, 0, 1.15], "hands": [[0.71, 1.55, 1.46], [0.29, 1.55, 1.46]], "parameter": "Sitting"},
     {"id": "Passenger", "sit": [-0.5, 0.98, 1.02], "door": "door.1R", "stand": [-1.85, 0, 1.15], "parameter": "Sitting"}
   ],
-  "helpers": {"Exhaust": [0, 0.55, -2.1], "Engine": [0, 1.1, 2.8], "Camera.Inside": [0, 1.95, 0.8], "Load": [0, 0.98, -1.5], "Hitch": [0, 0.7, -3.6]},
+  "helpers": {"Exhaust": [0, 0.55, -2.1], "Engine": [0, 1.1, 2.8], "Camera.Inside": [0, 1.95, 0.8], "Load": [0, 0.98, -1.5], "Hitch": [0, 0.46, -3.74]},
   "damage": {"dentSpeed": 4, "wreckSpeed": 14},
   "sounds": {
     "idle": "Extensions/Vehicles/Sounds/Truck Idle.slsound",

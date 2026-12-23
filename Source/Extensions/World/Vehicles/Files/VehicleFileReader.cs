@@ -12,7 +12,10 @@ namespace Straylight.Extensions.Vehicles.Files;
 /// </summary>
 internal static class VehicleFileReader
 {
-    private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper" };
+    // How deep a vehicle wades whose file does not say.
+    private const float WadeOfRadius = 1.6f;
+
+    private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper", "oar" };
     private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
 
     public static VehicleFile? Read(JsonElement root, string path, List<string> problems)
@@ -334,6 +337,7 @@ internal static class VehicleFileReader
         wheels.Radius = fields.Number("radius"u8, 0.3f, 0.05f, 3);
         wheels.Width = fields.Number("width"u8, 0.2f, 0.02f, 2);
         wheels.Inertia = fields.Number("inertia"u8, 0.9f, 0.01f, 1000);
+        wheels.Wade = fields.Number("wade"u8, wheels.Radius * WadeOfRadius, 0.05f, 5);
         wheels.Pieces = ReadPieces(fields, "pieces"u8, "piece", file, VehicleFile.MostPieces);
         JsonElement list;
         if (!fields.TryGetList("axles"u8, out list))
@@ -406,7 +410,7 @@ internal static class VehicleFileReader
         drive.ReverseSpeed = fields.Number("reverseSpeed"u8, 7, 0.5f, 20);
         drive.Grip = fields.Number("grip"u8, 1, 0.1f, 3);
         drive.SlideGrip = fields.Number("slideGrip"u8, 0.83f, 0.1f, 1);
-        drive.AntiRoll = fields.Number("antiRoll"u8, 0, 0, 10000);
+        drive.AntiRoll = fields.Number("antiRoll"u8, 0, 0, 100000);
         drive.Lean = fields.Number("lean"u8, 0, 0, 60);
         drive.SteerSpeed = fields.Number("steerSpeed"u8, 14, 2, 80);
         drive.SteerSeconds = fields.Number("steerSeconds"u8, 0.8f, 0.1f, 3);
@@ -627,6 +631,7 @@ internal static class VehicleFileReader
         sounds.Door = fields.Text("door"u8, string.Empty);
         sounds.Knock = fields.Text("knock"u8, string.Empty);
         sounds.Crash = fields.Text("crash"u8, string.Empty);
+        sounds.Stroke = fields.Text("stroke"u8, string.Empty);
         return sounds;
     }
 

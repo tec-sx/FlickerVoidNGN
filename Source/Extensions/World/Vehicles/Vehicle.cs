@@ -6,6 +6,7 @@ using Straylight.Extensions.Vehicles.Making;
 using Straylight.Extensions.Vehicles.Marks;
 using Straylight.Extensions.Vehicles.Sounds;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Physics.Joints;
 
 namespace Straylight.Extensions.Vehicles;
 
@@ -27,6 +28,13 @@ internal sealed class Vehicle
 
     /// <summary>How far through a stroke its oars are, 0 to 1.</summary>
     public float Stroke;
+
+    /// <summary>How hard it is rowed, from 0 at rest to 1 ahead and -1 back.</summary>
+    public float Rowing;
+
+    /// <summary>Whether it stands in water, and deeper than its engine takes.</summary>
+    public bool IsWet;
+    public bool IsFlooded;
 
     /// <summary>Who sits in each seat of the file, or none.</summary>
     public Entity[] Occupants = Array.Empty<Entity>();
@@ -81,6 +89,11 @@ internal sealed class Vehicle
     /// <summary>The rail it drives along by itself while nobody drives it, or none, and how fast at most.</summary>
     public Entity Route;
     public float RouteSpeed;
+
+    /// <summary>The trailer it tows, or what tows it, and the ball it hangs on then.</summary>
+    public Entity Trailer;
+    public Entity Tractor;
+    public JointHandle Coupling;
 
     /// <summary>Where it was made, and whether play did anything to it since, which a save keeps.</summary>
     public Vector3 MadePosition;

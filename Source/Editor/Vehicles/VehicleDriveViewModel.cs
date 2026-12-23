@@ -29,6 +29,12 @@ public sealed class VehicleDriveViewModel : ObservableObject
         get { return _stage.CanDrive; }
     }
 
+    /// <summary>The key that starts it.</summary>
+    public string StartKey
+    {
+        get { return GetKey(VehicleDriveKeys.Start); }
+    }
+
     public string Tip
     {
         get
@@ -38,7 +44,15 @@ public sealed class VehicleDriveViewModel : ObservableObject
                 return "A test drive needs wheels and a seat that drives; a boat is tried on a scene's water.";
             }
 
-            return "Test drive (T): W, A, S and D drive, the space bar is the hand brake, Esc puts it back";
+            string text = "Test drive";
+            string start = StartKey;
+            if (start.Length > 0)
+            {
+                text += " (" + start + ")";
+            }
+
+            string brake = GetKey(VehicleDriveKeys.HandBrake);
+            return text + ": " + DrivingKeys + " drive, " + brake + " is the hand brake, Esc puts it back";
         }
     }
 
@@ -55,7 +69,8 @@ public sealed class VehicleDriveViewModel : ObservableObject
             VehicleReading reading = _stage.Reading;
             if (reading.Seconds <= 0)
             {
-                return "W, A, S, D and Space";
+                string brake = GetKey(VehicleDriveKeys.HandBrake);
+                return DrivingKeys + " and " + brake;
             }
 
             string text = "0 to 50 in " + reading.Seconds.ToString("0.0") + " s";
@@ -72,6 +87,23 @@ public sealed class VehicleDriveViewModel : ObservableObject
     public void Show()
     {
         OnPropertyChanged(string.Empty);
+    }
+
+    private string DrivingKeys
+    {
+        get
+        {
+            string forward = GetKey(VehicleDriveKeys.Forward);
+            string left = GetKey(VehicleDriveKeys.Left);
+            string back = GetKey(VehicleDriveKeys.Back);
+            string right = GetKey(VehicleDriveKeys.Right);
+            return forward + ", " + left + ", " + back + ", " + right;
+        }
+    }
+
+    private string GetKey(string action)
+    {
+        return VehicleDriveKeys.GetText(_stage.Keys, action);
     }
 
     private void Toggle()

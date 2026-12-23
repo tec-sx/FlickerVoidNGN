@@ -14,8 +14,12 @@ public class WheelMarksTests
         builder.SitDown();
         builder.SpeedUp(14);
         List<Entity> before = Marks(builder);
-        before.Count.Should().BeLessThan(12, "only the start spun a wheel");
         float from = builder.Place.Z;
+        foreach (Entity mark in before)
+        {
+            float along = builder.Game.Transforms.GetWorldPosition(mark).Z;
+            along.Should().BeLessThan(8, "only the start spun a wheel");
+        }
 
         builder.Drive(0, 0, 1, 1);
         builder.RunUntilSlower(0.1f);

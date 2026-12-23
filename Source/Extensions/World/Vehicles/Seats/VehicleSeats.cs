@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Vehicles.Boats;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
@@ -243,12 +244,19 @@ public sealed class VehicleSeats
         SetHand(who, RightArm, right, in world);
     }
 
-    /// <summary>Where the driver's hands are as the steering is turned now, in the vehicle's space.</summary>
+    /// <summary>Where the driver's hands are as the steering is turned now, or each on the oar of its side, in the vehicle's space.</summary>
     internal static void GetHands(Vehicle vehicle, out Vector3 left, out Vector3 right)
     {
         ref readonly VehicleSeat place = ref vehicle.File.Seats[vehicle.Model.DrivingSeat];
         left = place.LeftHand;
         right = place.RightHand;
+        if (vehicle.File.Boat is not null && vehicle.File.Boat.StrokeSeconds > 0)
+        {
+            left = OnOar(vehicle, left);
+            right = OnOar(vehicle, right);
+            return;
+        }
+
         int wheel = vehicle.Model.SteeringPart;
         if (wheel < 0)
         {
@@ -259,6 +267,22 @@ public sealed class VehicleSeats
         Quaternion turned = VehicleTable.TurnOf(in move, vehicle.Moved[wheel]);
         left = move.Pivot + Vector3.Transform(left - move.Pivot, turned);
         right = move.Pivot + Vector3.Transform(right - move.Pivot, turned);
+    }
+
+    private static Vector3 OnOar(Vehicle vehicle, Vector3 hand)
+    {
+        VehiclePart[] parts = vehicle.File.Parts;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            VehicleMove move = parts[i].Move;
+            if (move.Type == VehicleMoveType.Oar && move.Pivot.X * hand.X > 0)
+            {
+                Quaternion turned = OarStroke.Turn(in move, vehicle);
+                return move.Pivot + Vector3.Transform(hand - move.Pivot, turned);
+            }
+        }
+
+        return hand;
     }
 
     /// <summary>

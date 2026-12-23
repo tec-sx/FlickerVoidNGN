@@ -31,8 +31,8 @@ namespace Straylight.Samples.Courtyard.Interface;
 
 /// <summary>
 /// The courtyard's pages and HUD parts, pushed into the Interface kit's shell: the compass in the top strip, the minimap, the waypoint
-/// and the tracked quest's next step at the top right, the offers of what the player points at in the action bar (the conversation in
-/// its place while one goes on), and the ITEMS and MAP pages after GAME, the MAP page with the quests. Its turn, after the kit's and
+/// and the tracked quest's next step at the top right, the offers of what the player points at in the action bar (the keys of driving
+/// or the conversation in its place while the player drives or talks), and the ITEMS and MAP pages after GAME, the MAP page with the quests. Its turn, after the kit's and
 /// paused or not, brings them up to date from the interactions, the maps, the conversation and the quests; it makes nothing each frame.
 /// </summary>
 public sealed class CourtyardHud : GameSystem
@@ -57,6 +57,7 @@ public sealed class CourtyardHud : GameSystem
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
     private readonly AttributesKit? _attributes;
     private readonly DrivingKit? _driving;
+    private readonly DrivingPrompt? _drivingPrompt;
     private bool _compassShown;
     private bool _drivingShown;
     private bool _talking;
@@ -75,6 +76,12 @@ public sealed class CourtyardHud : GameSystem
         _quests = quests;
         _attributes = attributes;
         _driving = driving;
+        if (driving is not null)
+        {
+            DrivingKey[] keys = driving.GetKeys();
+            _drivingPrompt = new DrivingPrompt(game, keys);
+        }
+
         RunsWhilePaused = true;
         if (game.UI is not null)
         {
@@ -202,6 +209,7 @@ public sealed class CourtyardHud : GameSystem
         if (isShown != _drivingShown)
         {
             _drivingShown = isShown;
+            _drivingPrompt!.Forget();
             _kit.SetHudPart(HudPartType.BottomRight, isShown ? Speed : null);
         }
     }
@@ -378,6 +386,13 @@ public sealed class CourtyardHud : GameSystem
 
     private void UpdatePrompt()
     {
+        if (_drivingShown)
+        {
+            _drivingPrompt!.Show(Actions.Prompt);
+            Actions.SetPointing(true);
+            return;
+        }
+
         if (_interactions is null)
         {
             Actions.SetPointing(false);

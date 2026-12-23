@@ -55,7 +55,7 @@ public sealed class WheeledTableTestsBuilder : IDisposable
         WheeledDescription description = WheeledDescription.Default;
         description.Torque = 190;
         description.TopSpeed = 25;
-        description.AntiRoll = 45;
+        description.AntiRoll = 5000;
         return description;
     }
 
@@ -88,11 +88,21 @@ public sealed class WheeledTableTestsBuilder : IDisposable
         return Car(position, Quaternion.Identity, new Vector3(0, 0.5f, 0));
     }
 
+    public Entity Car(Vector3 position, in WheeledDescription description)
+    {
+        return Car(position, Quaternion.Identity, new Vector3(0, 0.5f, 0), in description);
+    }
+
     /// <summary>A car standing at the place, the middle of its mass at a point of its own space.</summary>
     public Entity Car(Vector3 position, Quaternion rotation, Vector3 centerOfMass)
     {
+        return Car(position, rotation, centerOfMass, CarDescription());
+    }
+
+    private Entity Car(Vector3 position, Quaternion rotation, Vector3 centerOfMass, in WheeledDescription description)
+    {
         Entity car = Hull(position, rotation, new Vector3(1.6f, 1.15f, 3.7f), 0.18f, CarMass, centerOfMass);
-        Physics.Wheels.Add(car, CarDescription(), CarWheels());
+        Physics.Wheels.Add(car, in description, CarWheels());
         return car;
     }
 

@@ -151,6 +151,14 @@ public sealed class VehicleLamps
         }
 
         Light(vehicle, _game.Lighting.Lights);
+        if (!vehicle.Trailer.IsNone)
+        {
+            Vehicle trailer = _vehicles.Get(vehicle.Trailer);
+            trailer.HeadOn = vehicle.HeadOn;
+            trailer.IsBraking = vehicle.IsBraking;
+            trailer.Indicators = vehicle.Indicators;
+            Refresh(trailer);
+        }
     }
 
     /// <summary>Paints a slot of a part as its side stands and its lamp shines now.</summary>

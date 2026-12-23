@@ -12,6 +12,8 @@ using Straylight.Extensions.Vehicles.Making;
 using Straylight.Extensions.Vehicles.Marks;
 using Straylight.Extensions.Vehicles.Seats;
 using Straylight.Extensions.Vehicles.Sounds;
+using Straylight.Extensions.Vehicles.Towing;
+using Straylight.Extensions.Vehicles.Wading;
 using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
@@ -43,9 +45,13 @@ public sealed class VehicleTable
 
     public readonly VehicleLamps Lamps;
 
+    /// <summary>Which tows which.</summary>
+    public readonly VehicleTowing Towing;
+
     internal readonly VehicleVoices Voices;
     internal readonly WheelMarks Marks;
     internal readonly BoatDriver Boats;
+    internal readonly VehicleWading Wading;
 
     /// <summary>In metres: one that falls so far under where it was parked is put back there.</summary>
     internal const float FallDepth = 200;
@@ -79,9 +85,11 @@ public sealed class VehicleTable
         Seats = new VehicleSeats(game, this);
         Wear = new VehicleWear(game, this);
         Lamps = new VehicleLamps(game, this);
+        Towing = new VehicleTowing(game, this);
         Voices = new VehicleVoices(game, this, _events);
         Marks = new WheelMarks(game);
         Boats = new BoatDriver(game, this, library);
+        Wading = new VehicleWading(game, this);
     }
 
     public int Count
@@ -167,6 +175,8 @@ public sealed class VehicleTable
         VehicleControls controls = vehicle.Controls;
         bool[] open = vehicle.Open;
         Entity[] parts = vehicle.Parts;
+        Entity trailer = vehicle.Trailer;
+        Entity tractor = vehicle.Tractor;
         _running.Remove(vehicle);
         PhysicsManager physics = _game.Physics;
         Vector3 velocity = physics.GetVelocity(entity);
@@ -203,6 +213,15 @@ public sealed class VehicleTable
         {
             physics.SetVelocity(entity, velocity);
             physics.SetAngularVelocity(entity, turning);
+        }
+
+        if (!trailer.IsNone)
+        {
+            Towing.HitchStraight(trailer, entity);
+        }
+        else if (!tractor.IsNone)
+        {
+            Towing.HitchStraight(entity, tractor);
         }
     }
 
@@ -283,10 +302,21 @@ public sealed class VehicleTable
         return Get(vehicle).IsOverturned;
     }
 
-    /// <summary>Puts it somewhere at rest, on its brakes, whoever sits in it still seated.</summary>
+    /// <summary>Whether it stands deeper in water than it wades, so its engine is out until it stands in less.</summary>
+    public bool IsFlooded(Entity vehicle)
+    {
+        return Get(vehicle).IsFlooded;
+    }
+
+    /// <summary>
+    /// Puts it somewhere at rest, on its brakes, whoever sits in it still seated and its trailer straight behind it; a trailer is let
+    /// go by what tows it.
+    /// </summary>
     public void Park(Entity vehicle, Vector3 position, Quaternion rotation)
     {
         Vehicle row = Get(vehicle);
+        Entity trailer = row.Trailer;
+        Towing.Part(row);
         PhysicsManager physics = _game.Physics;
         physics.SetPlace(vehicle, position, rotation);
         physics.SetVelocity(vehicle, Vector3.Zero);
@@ -300,6 +330,10 @@ public sealed class VehicleTable
         row.ParkedPosition = position;
         row.ParkedRotation = rotation;
         row.IsUsed = true;
+        if (!trailer.IsNone)
+        {
+            Towing.HitchStraight(trailer, vehicle);
+        }
     }
 
     /// <summary>Puts it back where it last stood with nobody driving.</summary>
@@ -517,10 +551,20 @@ public sealed class VehicleTable
         }
 
         vehicle.Moved[part] = share;
-        ref readonly VehicleMove move = ref vehicle.File.Parts[part].Move;
+        Quaternion rotation = TurnOf(in vehicle.File.Parts[part].Move, share);
+        TurnPart(vehicle, part, rotation);
+    }
+
+    internal void TurnPart(Vehicle vehicle, int part, Quaternion rotation)
+    {
+        if (vehicle.Parts[part].IsNone)
+        {
+            return;
+        }
+
         Transform place = Transform.Identity;
-        place.Position = move.Pivot;
-        place.Rotation = TurnOf(in move, share);
+        place.Position = vehicle.File.Parts[part].Move.Pivot;
+        place.Rotation = rotation;
         _game.Transforms.SetLocal(vehicle.Parts[part], in place);
     }
 
@@ -645,7 +689,7 @@ public sealed class VehicleTable
     }
 
     // The engine runs while someone drives it or it follows a route; its lamps are lit anew, as only a driver's throw shadows.
-    private void StartOrStop(Vehicle vehicle)
+    internal void StartOrStop(Vehicle vehicle)
     {
         bool runs = vehicle.Runs;
         if (runs && !_running.Contains(vehicle))
@@ -657,9 +701,10 @@ public sealed class VehicleTable
             _running.Remove(vehicle);
             vehicle.IsBraking = false;
             vehicle.Controls = new VehicleControls();
+            Boats.Rest(vehicle);
         }
 
-        Voices.SetRunning(vehicle, runs);
+        Voices.SetRunning(vehicle, runs && !vehicle.IsFlooded);
         Lamps.Refresh(vehicle);
     }
 
@@ -808,6 +853,8 @@ public sealed class VehicleTable
 
     private void Unmake(Vehicle vehicle)
     {
+        Towing.Part(vehicle);
+        Wading.Forget(vehicle);
         Lamps.Forget(vehicle);
         Voices.Forget(vehicle);
         Wear.DropLoose(vehicle);

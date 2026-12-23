@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Lamps;
@@ -9,8 +10,8 @@ namespace Straylight.Extensions.Vehicles;
 
 /// <summary>
 /// What play did to the vehicles, in a save: of each that is not as its scene made it, where it stands and how it moves, its lamps
-/// and its wear, the parts that came off and the doors that stand open, who sits in it and the route it follows. Seats and parts go
-/// by their names, so a file changed since loses only what it no longer has.
+/// and its wear, the parts that came off and the doors that stand open, who sits in it, the route it follows and the trailer on its
+/// hitch. Seats and parts go by their names, so a file changed since loses only what it no longer has.
 /// </summary>
 public sealed class VehicleSection : SaveSection
 {
@@ -18,6 +19,8 @@ public sealed class VehicleSection : SaveSection
 
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
+    private readonly List<Entity> _tractors = new List<Entity>();
+    private readonly List<Entity> _trailers = new List<Entity>();
 
     internal VehicleSection(Game game, VehicleTable vehicles)
     {
@@ -37,7 +40,7 @@ public sealed class VehicleSection : SaveSection
     {
         get
         {
-            return 1;
+            return 2;
         }
     }
 
@@ -67,8 +70,11 @@ public sealed class VehicleSection : SaveSection
         }
     }
 
+    // The trailers are hung on last, once everything stands where it did.
     public override void Read(ref SaveReader reader, int version)
     {
+        _tractors.Clear();
+        _trailers.Clear();
         int count = reader.ReadCount(sizeof(ulong));
         for (int i = 0; i < count; i++)
         {
@@ -79,7 +85,16 @@ public sealed class VehicleSection : SaveSection
             {
                 Vehicle vehicle = _vehicles.Get(entity);
                 Read(ref block, vehicle);
+                if (version > 1)
+                {
+                    ReadTrailer(ref block, entity);
+                }
             }
+        }
+
+        for (int i = 0; i < _tractors.Count; i++)
+        {
+            _vehicles.Towing.Hitch(_trailers[i], _tractors[i]);
         }
     }
 
@@ -125,6 +140,24 @@ public sealed class VehicleSection : SaveSection
 
         writer.Write(route);
         writer.Write(vehicle.RouteSpeed);
+        EntityId trailer = EntityId.None;
+        if (!vehicle.Trailer.IsNone)
+        {
+            trailer = _game.Names.GetId(vehicle.Trailer);
+        }
+
+        writer.Write(trailer);
+    }
+
+    private void ReadTrailer(ref SaveReader reader, Entity tractor)
+    {
+        EntityId id = reader.ReadId();
+        Entity trailer = _game.Names.Find(id);
+        if (!trailer.IsNone && _vehicles.Has(trailer))
+        {
+            _tractors.Add(tractor);
+            _trailers.Add(trailer);
+        }
     }
 
     // Only one that is off the vehicle or stands open is written, by its name.

@@ -25,6 +25,9 @@ public sealed class VehicleSounds
     public string Horn = string.Empty;
     public string Door = string.Empty;
 
+    /// <summary>The oars go into the water.</summary>
+    public string Stroke = string.Empty;
+
     /// <summary>It is knocked, and hard enough to wreck.</summary>
     public string Knock = string.Empty;
     public string Crash = string.Empty;

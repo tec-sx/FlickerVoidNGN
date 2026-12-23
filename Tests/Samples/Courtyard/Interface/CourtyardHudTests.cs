@@ -1,6 +1,11 @@
 using System;
+using System.Numerics;
 using Straylight.Engine.Input;
+using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Input;
+using Straylight.Framework.Rules;
+using Straylight.Kits.Driving;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Pages;
 using Straylight.Kits.Interface.Title;
@@ -29,6 +34,33 @@ public sealed class CourtyardHudTests
         actions.Prompt.Offers[0].Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         actions.Prompt.Offers[1].IsShown.Should().BeFalse();
         builder.Kit.Hud!.HubHint.Label.Text.Should().Be("Hub");
+    }
+
+    [Fact]
+    public void TheKeysOfDrivingAreThoseTheInputMapBindsAlsoAfterOneIsBoundAnew()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        Game game = builder.Build();
+        DrivingKit driving = new DrivingKit();
+        DrivingKey[] keys = driving.GetKeys();
+        DrivingPrompt driven = new DrivingPrompt(game, keys);
+        PromptModel prompt = new PromptModel();
+
+        driven.Show(prompt);
+
+        prompt.Offers[0].Keys.Should().Equal("W", "A", "S", "D");
+        prompt.Offers[0].Name.Should().Be("Drive and steer");
+        prompt.Offers[1].Keys.Should().Equal("Space");
+        prompt.Offers[1].Name.Should().Be("Handbrake", "the pedals are on no key of the keyboard");
+        prompt.Offers[2].Keys.Should().Equal("E");
+        prompt.Offers[3].IsShown.Should().BeFalse();
+
+        InputBinding other = InputBinding.OfKey(Key.Q);
+        Tag brake = game.Tags.Declare("Input.Drive.HandBrake");
+        game.Input!.Bindings.Bind(brake, Vector2.UnitX, in other);
+        driven.Show(prompt);
+
+        prompt.Offers[1].Keys.Should().Equal("Q");
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Creations;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
@@ -54,6 +55,7 @@ public sealed class VehicleStage : CreationStage
     private bool _settled;
     private bool _driving;
     private VehicleReading _reading;
+    private TimeSpan _now;
     private float _timed;
     private float _brakedFrom;
     private Vector3 _brakedAt;
@@ -62,11 +64,18 @@ public sealed class VehicleStage : CreationStage
         : base(scene, camera, ScenePath, path, history, save)
     {
         _editing = editing;
+        Keys.Changed += TellKeys;
         Show();
     }
 
-    /// <summary>Raised when a test drive starts, ends or measured something.</summary>
+    /// <summary>Raised when a test drive starts, ends or measured something, and when its keys changed.</summary>
     public event Action? DriveChanged;
+
+    /// <summary>The editor's key bindings, with those of a test drive (<see cref="VehicleDriveKeys"/>).</summary>
+    public KeyBindings Keys
+    {
+        get { return Scene.Tools.Bindings; }
+    }
 
     public bool IsDriving
     {
@@ -95,7 +104,7 @@ public sealed class VehicleStage : CreationStage
         high = new Vector3(half, front.Y, front.X);
     }
 
-    /// <summary>Drives it with W, A, S, D and the space bar from where it stands, the view going along, or ends that and puts it back.</summary>
+    /// <summary>Drives it with the keys of <see cref="VehicleDriveKeys"/> from where it stands, the view going along, or ends that and puts it back.</summary>
     public void Drive(bool drives)
     {
         Entity vehicle;
@@ -110,6 +119,7 @@ public sealed class VehicleStage : CreationStage
         if (drives)
         {
             _reading = new VehicleReading();
+            _now = Scene.Game.Engine.Time.Total;
             _timed = 0;
             _brakedFrom = 0;
             Entity driver = Scene.Game.Names.Find(DriverId);
@@ -140,7 +150,7 @@ public sealed class VehicleStage : CreationStage
             return true;
         }
 
-        if (key == ViewportKey.T && CanDrive)
+        if (CanDrive && Keys.Is(VehicleDriveKeys.Start, key, ChordModifiers.None))
         {
             Drive(true);
             return true;
@@ -159,12 +169,18 @@ public sealed class VehicleStage : CreationStage
         }
 
         VehicleControls controls = new VehicleControls();
-        controls.Throttle = Press(in input, ViewportKey.W) - Press(in input, ViewportKey.S);
-        controls.Steer = Press(in input, ViewportKey.D) - Press(in input, ViewportKey.A);
-        controls.HandBrake = Press(in input, ViewportKey.Space);
+        KeyBindings keys = Keys;
+        controls.Throttle = VehicleDriveKeys.Read(keys, VehicleDriveKeys.Forward, in input) - VehicleDriveKeys.Read(keys, VehicleDriveKeys.Back, in input);
+        controls.Steer = VehicleDriveKeys.Read(keys, VehicleDriveKeys.Right, in input) - VehicleDriveKeys.Read(keys, VehicleDriveKeys.Left, in input);
+        controls.HandBrake = VehicleDriveKeys.Read(keys, VehicleDriveKeys.HandBrake, in input);
         vehicles.SetControls(vehicle, in controls);
         Vector3 place = Scene.Game.Transforms.GetWorldPosition(vehicle);
-        Measure(vehicles.GetSpeed(vehicle), place, controls.Throttle, seconds);
+
+        // By the game's clock, which falls behind the room's where frames are slow.
+        TimeSpan now = Scene.Game.Engine.Time.Total;
+        TimeSpan passed = now - _now;
+        _now = now;
+        Measure(vehicles.GetSpeed(vehicle), place, controls.Throttle, (float)passed.TotalSeconds);
         Vector3 pivot = place + new Vector3(0, 0.6f, 0);
         Camera.LookAt(pivot, Camera.Yaw, Camera.Pitch, Camera.PivotDistance);
     }
@@ -299,6 +315,7 @@ public sealed class VehicleStage : CreationStage
 
     public override void Dispose()
     {
+        Keys.Changed -= TellKeys;
         PointerReleased();
         _driving = false;
         Scene.View.IsRunning = false;
@@ -344,14 +361,9 @@ public sealed class VehicleStage : CreationStage
         entities.Add(entity);
     }
 
-    private static float Press(in ViewportInput input, ViewportKey key)
+    private void TellKeys()
     {
-        if (input.IsHeld(key))
-        {
-            return 1;
-        }
-
-        return 0;
+        DriveChanged?.Invoke();
     }
 
     private static void DrawSteering(OverlayBuilder overlay, Vector3 wheel, float steer, float radius)

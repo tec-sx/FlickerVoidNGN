@@ -13,6 +13,7 @@ public class VehicleFileTests
     [InlineData("Van")]
     [InlineData("Truck")]
     [InlineData("Motorcycle")]
+    [InlineData("Trailer")]
     public void EveryPresetReadsWithoutAWordAndWritesBackTheSame(string name)
     {
         string json = VehicleFileTestsBuilder.ReadPreset(name);

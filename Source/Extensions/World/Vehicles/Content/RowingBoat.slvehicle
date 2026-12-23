@@ -33,23 +33,28 @@
       {"box": [1.14, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.38, -1.35], "material": "wood"},
       {"box": [1.18, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.38, -0.35], "material": "wood"},
       {"box": [1.04, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.38, 0.75], "material": "wood"},
-      {"box": [0.05, 0.09, 0.09], "bevel": 0.01, "position": [0.675, 0.57, 0.06], "material": "trim", "mirror": true}
+      {"box": [0.05, 0.09, 0.09], "bevel": 0.01, "position": [0.675, 0.57, -0.72], "material": "trim", "mirror": true}
     ] },
-    { "id": "oar.L", "pieces": [
-      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [1.015, 0.505, 0.06], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"},
-      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [1.839, 0.3, 0.06], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"}
+    { "id": "oar.L", "moves": {"by": "oar", "pivot": [0.675, 0.59, -0.72], "axis": [0.9703, -0.24192, 0], "angle": 32}, "pieces": [
+      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [1.015, 0.505, -0.72], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"},
+      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [1.839, 0.3, -0.72], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"}
     ] },
-    { "id": "oar.R", "pieces": [
-      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [-1.015, 0.505, 0.06], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"},
-      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [-1.839, 0.3, 0.06], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"}
+    { "id": "oar.R", "moves": {"by": "oar", "pivot": [-0.675, 0.59, -0.72], "axis": [-0.9703, -0.24192, 0], "angle": 32}, "pieces": [
+      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [-1.015, 0.505, -0.72], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"},
+      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [-1.839, 0.3, -0.72], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"}
     ] }
   ],
   "boat": {"thrust": 0.9, "reverseThrust": 0.6, "rudder": 0.5, "propeller": [0, 0.1, -0.3], "strokeSeconds": 2.2, "buoyancy": 4.2, "linearDrag": 0.35, "angularDrag": 0.8, "wake": 0.8},
   "drive": {"topSpeed": 2.5, "steerSeconds": 1.2},
   "seats": [
-    {"id": "Rower", "drives": true, "sit": [0, 0.45, -0.35], "facing": 180, "stand": [1.25, 0.45, -0.35], "parameter": "Sitting"},
+    {"id": "Rower", "drives": true, "sit": [0, 0.45, -0.35], "facing": 180, "stand": [1.25, 0.45, -0.35], "hands": [[-0.32, 0.68, -0.72], [0.32, 0.68, -0.72]], "parameter": "Sitting"},
     {"id": "Stern", "sit": [0, 0.45, -1.35], "stand": [1.25, 0.45, -1.35], "parameter": "Sitting"}
   ],
+  "sounds": {
+    "stroke": "Extensions/Vehicles/Sounds/Oar.slsound",
+    "knock": "Extensions/Vehicles/Sounds/Knock.slsound",
+    "crash": "Extensions/Vehicles/Sounds/Crash.slsound"
+  },
   "helpers": {"Mooring": [0, 0.55, 1.7]},
   "damage": {"dentSpeed": 4, "wreckSpeed": 12}
 }

@@ -238,6 +238,7 @@ public class VehicleTableTests
     [InlineData("Van")]
     [InlineData("Truck")]
     [InlineData("Motorcycle")]
+    [InlineData("Trailer")]
     public void TheCheckHasNothingToSayOfThePresets(string name)
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder();

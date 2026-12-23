@@ -20,6 +20,10 @@ internal sealed class BoatDriver
     // The rudder's hold on a boat that stands, from the water its propeller throws.
     private const float RudderAtRest = 0.3f;
 
+    // In metres: the ring a blade makes, and how far it presses the water down.
+    private const float BladeRing = 0.3f;
+    private const float BladePush = 0.05f;
+
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
     private readonly VehicleLibrary _library;
@@ -84,7 +88,10 @@ internal sealed class BoatDriver
         }
 
         vehicle.Pull = asked.Throttle;
-        vehicle.Stroke = NextStroke(vehicle.Stroke, pull, boat.StrokeSeconds, seconds);
+        float before = vehicle.Stroke;
+        bool rows = pull != 0 || MathF.Abs(asked.Steer) > 0;
+        vehicle.Stroke = NextStroke(before, rows, boat.StrokeSeconds, seconds);
+        vehicle.Rowing = OarStroke.Settle(vehicle.Rowing, pull, seconds);
         if (vehicle.IsOverturned || _water is null || seconds <= 0)
         {
             return;
@@ -99,6 +106,11 @@ internal sealed class BoatDriver
 
         if (boat.StrokeSeconds > 0)
         {
+            if (vehicle.Stroke > 0 && (before == 0 || vehicle.Stroke < before))
+            {
+                Splash(vehicle, in water);
+            }
+
             float wave = MathF.Sin(MathF.Tau * vehicle.Stroke);
             pull *= MathF.PI / 2 * MathF.Max(wave, 0) * 2;
         }
@@ -122,6 +134,51 @@ internal sealed class BoatDriver
         }
     }
 
+    /// <summary>Nobody rows it: its oars lie as they are drawn.</summary>
+    public void Rest(Vehicle vehicle)
+    {
+        vehicle.Stroke = 0;
+        vehicle.Rowing = 0;
+        VehiclePart[] parts = vehicle.File.Parts;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i].Move.Type == VehicleMoveType.Oar)
+            {
+                _vehicles.TurnPart(vehicle, i, Quaternion.Identity);
+            }
+        }
+    }
+
+    // The blades go in: a ring round each and one sound.
+    private void Splash(Vehicle vehicle, in WaterSample water)
+    {
+        VehiclePart[] parts = vehicle.File.Parts;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            VehicleMove move = parts[i].Move;
+            if (move.Type != VehicleMoveType.Oar)
+            {
+                continue;
+            }
+
+            float reach = 0;
+            VehiclePiece[] pieces = parts[i].Pieces;
+            for (int piece = 0; piece < pieces.Length; piece++)
+            {
+                float along = Vector3.Dot(pieces[piece].Position - move.Pivot, move.Axis);
+                reach = MathF.Max(reach, along);
+            }
+
+            Quaternion turned = OarStroke.Turn(in move, vehicle);
+            Vector3 blade = move.Pivot + Vector3.Transform(move.Axis * reach, turned);
+            Vector3 place = _vehicles.ToWorld(vehicle.Entity, blade);
+            place.Y = water.Height;
+            _water!.Ripples.Add(place, BladeRing, -BladePush);
+        }
+
+        _vehicles.Voices.Play(vehicle, vehicle.File.Sounds.Stroke);
+    }
+
     private static float DriveSteer(float steer, float asked, float lockSeconds, float seconds)
     {
         float most = 2 / lockSeconds * seconds;
@@ -130,9 +187,9 @@ internal sealed class BoatDriver
     }
 
     // Oars pull in the first half of a stroke and come back over the water in the last, and rest where a stroke begins.
-    private static float NextStroke(float stroke, float pull, float strokeSeconds, float seconds)
+    private static float NextStroke(float stroke, bool rows, float strokeSeconds, float seconds)
     {
-        if (strokeSeconds <= 0 || (pull == 0 && stroke == 0))
+        if (strokeSeconds <= 0 || (!rows && stroke == 0))
         {
             return 0;
         }
@@ -143,7 +200,7 @@ internal sealed class BoatDriver
             return stroke;
         }
 
-        if (pull == 0)
+        if (!rows)
         {
             return 0;
         }

@@ -9,8 +9,8 @@ using Straylight.Framework.Physics.Wheels;
 namespace Straylight.Extensions.Vehicles.Driving;
 
 /// <summary>
-/// Before the bodies move: tells the wheels of every driven vehicle what its driver asks, shaped to it, and lets the others that
-/// still roll brake. Vehicles at rest that nobody drives are not looked at.
+/// Before the bodies move: tells the wheels of every driven vehicle what its driver asks, shaped to it, and its trailer's to brake
+/// with it, and lets the others that still roll brake. Vehicles at rest that nobody drives are not looked at.
 /// </summary>
 internal sealed class VehicleDriveSystem : GameSystem
 {
@@ -56,7 +56,7 @@ internal sealed class VehicleDriveSystem : GameSystem
         for (int i = 0; i < awake.Length; i++)
         {
             Vehicle? vehicle = _vehicles.Find(awake[i]);
-            if (vehicle is not null && !vehicle.Runs)
+            if (vehicle is not null && !vehicle.Runs && !IsPulled(vehicle))
             {
                 RollOut(vehicle, grip);
             }
@@ -72,17 +72,45 @@ internal sealed class VehicleDriveSystem : GameSystem
         }
 
         float speed = wheels.GetSpeed(vehicle.Entity);
-        vehicle.Steer = DriveShaping.Steer(vehicle.Steer, vehicle.Controls.Steer, speed, vehicle.File.Drive, seconds);
-        VehicleControls shaped = DriveShaping.Shape(in vehicle.Controls, speed, vehicle.File.Drive);
+        bool backs;
+        float steer = _vehicles.Towing.SteerBack(vehicle, speed, out backs);
+        float shapedBy = speed;
+        if (backs)
+        {
+            shapedBy = 0;
+        }
+
+        vehicle.Steer = DriveShaping.Steer(vehicle.Steer, steer, shapedBy, vehicle.File.Drive, seconds);
+        VehicleControls asked = vehicle.Controls;
         if (vehicle.IsOverturned || VehicleWear.IsStalled(vehicle))
         {
-            shaped.Throttle = 0;
+            asked.Throttle = 0;
         }
+
+        // It stays where the water stopped it, and does not roll on into the deep.
+        if (vehicle.IsFlooded)
+        {
+            asked.Brake = 1;
+        }
+
+        VehicleControls shaped = DriveShaping.Shape(in asked, speed, vehicle.File.Drive);
 
         vehicle.Pull = shaped.Throttle;
         _vehicles.Lamps.SetBraking(vehicle, shaped.Brake > vehicle.File.Drive.EngineBrake);
         SetGrip(vehicle, grip);
         wheels.SetInput(vehicle.Entity, shaped.Throttle, vehicle.Steer, shaped.Brake, shaped.HandBrake);
+        if (!vehicle.Trailer.IsNone)
+        {
+            Vehicle trailer = _vehicles.Get(vehicle.Trailer);
+            SetGrip(trailer, grip);
+            wheels.SetInput(trailer.Entity, 0, 0, shaped.Brake, shaped.HandBrake);
+        }
+    }
+
+    // Whether what it hangs on is driven, and brakes it.
+    private bool IsPulled(Vehicle vehicle)
+    {
+        return !vehicle.Tractor.IsNone && _vehicles.Get(vehicle.Tractor).Runs;
     }
 
     private void RollOut(Vehicle vehicle, float grip)

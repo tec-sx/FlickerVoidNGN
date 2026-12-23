@@ -10,11 +10,11 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// <summary>
 /// Reads the conditions and effects of vehicles: <c>vehicleState</c>, <c>vehicleCondition</c> and <c>vehicleSeatFree</c>;
 /// <c>setVehicle</c>, <c>openVehicleDoor</c>, <c>damageVehicle</c>, <c>detachVehiclePart</c>, <c>repairVehicle</c>,
-/// <c>rightVehicle</c>, <c>parkVehicle</c> and <c>driveVehicle</c>.
+/// <c>rightVehicle</c>, <c>parkVehicle</c>, <c>driveVehicle</c> and <c>hitchTrailer</c>.
 /// </summary>
 internal sealed class VehicleRules
 {
-    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit" };
+    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit", "towing", "flooded" };
     private static readonly string[] SideNames = new string[] { "", "front", "rear", "left", "right" };
 
     private static readonly string[] IndicatorNames = new string[] { "", "none", "left", "right", "both" };
@@ -41,6 +41,7 @@ internal sealed class VehicleRules
         rules.RegisterEffect("rightVehicle", ReadRight);
         rules.RegisterEffect("parkVehicle", ReadPark);
         rules.RegisterEffect("driveVehicle", ReadDrive);
+        rules.RegisterEffect("hitchTrailer", ReadHitch);
     }
 
     private Condition ReadState(FieldReader fields)
@@ -154,6 +155,20 @@ internal sealed class VehicleRules
         VehicleEffect effect = Make(fields, VehicleEffectType.Drive);
         effect.At = fields.Id("route"u8);
         effect.Speed = fields.Number("speed"u8, 6, 0.5f, 60);
+        return effect;
+    }
+
+    // The trailer named, or the nearest behind when none is.
+    private Effect ReadHitch(FieldReader fields)
+    {
+        VehicleEffectType type = VehicleEffectType.Unhitch;
+        if (fields.Switch("hitched"u8, true))
+        {
+            type = VehicleEffectType.Hitch;
+        }
+
+        VehicleEffect effect = Make(fields, type);
+        effect.At = fields.Id("trailer"u8);
         return effect;
     }
 

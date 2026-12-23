@@ -6,6 +6,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Gizmos;
@@ -17,6 +18,7 @@ using Straylight.Editor.Core.Selection;
 using Straylight.Editor.Core.Senses;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
+using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
@@ -388,9 +390,25 @@ public sealed partial class ViewportViewModel : ObservableObject
         Scene.View.Feed(input);
     }
 
+    /// <summary>Says in the status bar why a frame was not drawn, and in the log, once while the next ones fail alike, where it went wrong.</summary>
+    public void TellFailedFrame(Exception exception)
+    {
+        string text = "The view could not be drawn: " + exception.Message;
+        Status = text;
+        if (string.Equals(text, _failedFrame, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _failedFrame = text;
+        LogCategory log = Scene.View.Game.Engine.Log.Category("Editor");
+        log.Write(LogLevel.Error, text, exception);
+    }
+
     /// <summary>Called after each frame the viewport drew, so panels that follow the scene, such as the inspector, can refresh.</summary>
     public void FrameDrawn()
     {
+        _failedFrame = string.Empty;
         string problem = Scene.View.Problem;
         if (!string.Equals(problem, _shownProblem, StringComparison.Ordinal))
         {
@@ -420,6 +438,7 @@ public sealed partial class ViewportViewModel : ObservableObject
 
     /// <summary>Why the game could not load the scene shown last, as warned; empty when it loaded.</summary>
     private string _shownProblem = string.Empty;
+    private string _failedFrame = string.Empty;
 
     /// <summary>Raised after each frame the viewport drew.</summary>
     public event Action? Drawn;

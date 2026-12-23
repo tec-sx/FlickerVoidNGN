@@ -247,13 +247,27 @@ public sealed class WheeledTableTests : IDisposable
         rear.X.Should().BeApproximately(1, 0.001f);
     }
 
-    // The packaged Jolt's bar is not in newtons a metre (its source's is): a new package that changes its unit fails here.
-    [Fact]
-    public void AntiRollOfFortyFiveLeansACarByAboutFourDegreesUnderOneGSideways()
+    // Jolt's bar is not in newtons a metre, so the table converts it: a new package that changes its unit fails here.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5000)]
+    [InlineData(20000)]
+    public void UnderOneGSidewaysItLeansAsFarAsItsSpringsAndItsBarSay(float bar)
     {
         _builder.Build();
         PhysicsManager physics = _builder.Physics;
-        Entity car = _builder.Car(Vector3.Zero);
+        WheeledDescription description = WheeledTableTestsBuilder.CarDescription();
+        description.AntiRoll = bar;
+        Entity car = _builder.Car(Vector3.Zero, in description);
+        float stiff = 0;
+        foreach (WheelDescription wheel in WheeledTableTestsBuilder.CarWheels())
+        {
+            float turning = MathF.Tau * wheel.Frequency;
+            float spring = WheeledTableTestsBuilder.CarMass / 4 * turning * turning;
+            stiff += (spring + (2 * bar)) * wheel.Position.X * wheel.Position.X;
+        }
+
+        float expected = float.RadiansToDegrees(WheeledTableTestsBuilder.CarMass * 9.81f * 0.5f / stiff);
         for (int i = 0; i < 300; i++)
         {
             Vector3 middle = _builder.Place(car) + new Vector3(0, 0.5f, 0);
@@ -263,7 +277,7 @@ public sealed class WheeledTableTests : IDisposable
             _builder.Step();
         }
 
-        _builder.Lean(car).Should().BeInRange(3, 4.5f);
+        _builder.Lean(car).Should().BeInRange(expected * 0.8f, expected * 1.05f);
     }
 
     [Fact]
