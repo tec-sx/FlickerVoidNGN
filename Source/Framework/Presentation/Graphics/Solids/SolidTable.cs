@@ -39,6 +39,7 @@ public sealed class SolidTable : IDisposable
     private SolidBodyType[] _bodies;
     private float[] _masses;
     private bool[] _obstacles;
+    private bool[] _sharedTextures;
     private Mesh?[] _meshRows;
     private ShapeHandle[] _bodyShapes;
     private Solid?[] _bodySolids;
@@ -67,6 +68,7 @@ public sealed class SolidTable : IDisposable
         _bodies = new SolidBodyType[capacity];
         _masses = new float[capacity];
         _obstacles = new bool[capacity];
+        _sharedTextures = new bool[capacity];
         _meshRows = new Mesh?[capacity];
         _bodyShapes = new ShapeHandle[capacity];
         _bodySolids = new Solid?[capacity];
@@ -133,10 +135,11 @@ public sealed class SolidTable : IDisposable
         _bodies[row] = description.Body;
         _masses[row] = description.Mass;
         _obstacles[row] = description.IsObstacle;
+        _sharedTextures[row] = description.SharesTexture;
         _meshRows[row] = null;
         _bodyShapes[row] = ShapeHandle.None;
         _bodySolids[row] = description.BodyShape;
-        _triangles.Write(description.Shape);
+        _triangles.Write(description.Shape, description.SharesTexture);
         try
         {
             AddLook(entity, row);
@@ -188,6 +191,7 @@ public sealed class SolidTable : IDisposable
         description.Body = _bodies[row];
         description.Mass = _masses[row];
         description.IsObstacle = _obstacles[row];
+        description.SharesTexture = _sharedTextures[row];
         description.BodyShape = _bodySolids[row];
         return description;
     }
@@ -261,7 +265,7 @@ public sealed class SolidTable : IDisposable
     {
         _shapes[row] = shape;
         _bodySolids[row] = null;
-        _triangles.Write(shape);
+        _triangles.Write(shape, _sharedTextures[row]);
         Mesh? mesh = _meshRows[row];
         if (mesh is not null)
         {
@@ -390,6 +394,7 @@ public sealed class SolidTable : IDisposable
             _bodies[row] = _bodies[moved];
             _masses[row] = _masses[moved];
             _obstacles[row] = _obstacles[moved];
+            _sharedTextures[row] = _sharedTextures[moved];
             _meshRows[row] = _meshRows[moved];
             _bodyShapes[row] = _bodyShapes[moved];
             _bodySolids[row] = _bodySolids[moved];
@@ -475,6 +480,7 @@ public sealed class SolidTable : IDisposable
         Array.Resize(ref _bodies, capacity);
         Array.Resize(ref _masses, capacity);
         Array.Resize(ref _obstacles, capacity);
+        Array.Resize(ref _sharedTextures, capacity);
         Array.Resize(ref _meshRows, capacity);
         Array.Resize(ref _bodyShapes, capacity);
         Array.Resize(ref _bodySolids, capacity);

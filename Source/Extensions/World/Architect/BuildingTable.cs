@@ -805,6 +805,7 @@ public sealed partial class BuildingTable
     {
         SolidDescription description = SolidDescription.Of(solid);
         description.Material = material;
+        description.SharesTexture = true;
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
     }
 
@@ -822,6 +823,7 @@ public sealed partial class BuildingTable
         {
             EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
             SolidDescription description = LookOf(paper, record.Plan.InsideMaterial);
+            description.SharesTexture = true;
             PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
         }
 

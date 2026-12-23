@@ -55,6 +55,35 @@ public sealed class BuildingMaterialsTests : IDisposable
     }
 
     [Fact]
+    public void AFacadesTextureRunsOnFromTheGroundToTheEaveAndPastItsWindows()
+    {
+        string window = "\"openings\": [ { \"id\": 9, \"wall\": 11, \"along\": 3, \"width\": 1, \"height\": 1, \"anchor\": \"free\", \"lift\": 1, \"window\": true } ]";
+        string storeys = ArchitectExtensionTestsBuilder.Storey(0, "0", "3", 11, window) + ", " + ArchitectExtensionTestsBuilder.Storey(1, "3.2", "3", 21, string.Empty);
+        Game game = Build(ArchitectExtensionTestsBuilder.House(storeys, string.Empty));
+        string[] parts = new string[] { "floor", "wall.11", "floor.1", "wall.1.21" };
+        SolidTriangles triangles = new SolidTriangles();
+        int seen = 0;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            SolidDescription description = game.Solids.GetDescription(_builder.FindPart(parts[i]));
+            triangles.Write(description.Shape, description.SharesTexture);
+            for (int v = 0; v < triangles.VertexCount; v++)
+            {
+                if (triangles.Attributes[v].Normal.Z < -0.99f)
+                {
+                    System.Numerics.Vector3 point = triangles.Positions[v];
+                    System.Numerics.Vector2 uv = triangles.Attributes[v].Uv;
+                    uv.X.Should().BeApproximately(-point.X, 0.001f, parts[i]);
+                    uv.Y.Should().BeApproximately(-point.Y, 0.001f, parts[i]);
+                    seen++;
+                }
+            }
+        }
+
+        seen.Should().BeGreaterThan(20);
+    }
+
+    [Fact]
     public void AFloorOverAnotherStoreyIsPaintedUnderneathAndTheLowestIsNot()
     {
         string storeys = ArchitectExtensionTestsBuilder.Storey(0, "0", "3", 11, string.Empty) + ", " + ArchitectExtensionTestsBuilder.Storey(1, "3.2", "3", 21, string.Empty);
