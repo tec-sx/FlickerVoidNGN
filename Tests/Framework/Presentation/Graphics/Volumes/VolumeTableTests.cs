@@ -55,28 +55,48 @@ public sealed class VolumeTableTests : IDisposable
     }
 
     [Fact]
-    public void TheCutawayFollowsItsIndoorVolumesRow()
+    public void AnIndoorVolumeTurnsWithItsEntity()
     {
         Game game = _builder.Build();
-        Entity hall = _builder.AddEntity(new Vector3(0, 1, 0));
-        Entity cellar = _builder.AddEntity(new Vector3(0, -2, 0));
-        IndoorDescription indoor = new IndoorDescription(new Vector3(4, 2, 4), 0.2f, 0.5f);
-        IndoorTable volumes = game.Graphics!.Indoors;
-        volumes.Add(hall, in indoor);
-        volumes.Add(cellar, in indoor);
+        Entity room = _builder.AddEntity(new Vector3(5, 1.5f, 2));
+        IndoorDescription indoor = new IndoorDescription(new Vector3(4, 3, 6), 0.3f, 0.8f);
+        game.Graphics!.Indoors.Add(room, in indoor);
+        IndoorVolumes rows = game.Graphics.GetScene(RenderLayers.World).Indoors;
 
-        volumes.SetCutaway(cellar);
-        _builder.Run(1);
-        RenderScene scene = game.Graphics.GetScene(RenderLayers.World);
-        scene.Cutaway.Should().Be(1);
+        for (int degrees = 0; degrees < 360; degrees += 15)
+        {
+            Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
+            game.Transforms.SetWorld(room, new Vector3(5, 1.5f, 2), turn);
+            _builder.Run(1);
 
-        volumes.Remove(hall);
-        _builder.Run(1);
-        scene.Cutaway.Should().Be(0);
+            Vector3 middle = new Vector3(5, 1.5f, 2);
+            Vector3 inside = middle + Vector3.Transform(new Vector3(1.9f, 1.4f, 2.9f), turn);
+            Vector3 beside = middle + Vector3.Transform(new Vector3(2.1f, 0, 0), turn);
+            Vector3 behind = middle + Vector3.Transform(new Vector3(0, 0, 3.1f), turn);
+            Contains(rows, inside).Should().BeTrue("turned by {0} degrees", degrees);
+            Contains(rows, beside).Should().BeFalse("turned by {0} degrees", degrees);
+            Contains(rows, behind).Should().BeFalse("turned by {0} degrees", degrees);
+        }
+    }
 
-        volumes.SetCutaway(Entity.None);
+    [Fact]
+    public void OnlyTheWorldsLayerIsCutAway()
+    {
+        Game game = _builder.Build();
+        Cutaway cutaway = new Cutaway();
+        cutaway.OpensHouse = true;
+        cutaway.Top = 2.5f;
+
+        game.Graphics!.Indoors.Cutaway = cutaway;
         _builder.Run(1);
-        scene.Cutaway.Should().Be(-1);
+
+        game.Graphics.GetScene(RenderLayers.World).Cutaway.Should().Be(cutaway);
+    }
+
+    private static bool Contains(IndoorVolumes rows, Vector3 point)
+    {
+        Vector3 within = rows.ToBox(0, point);
+        return Vector3.Max(within, rows.Min[0]) == within && Vector3.Min(within, rows.Max[0]) == within;
     }
 
     [Fact]

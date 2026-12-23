@@ -102,7 +102,8 @@ public sealed class LightSampler
         float least = 1;
         for (int i = 0; i < indoors.Count; i++)
         {
-            bool inside = Vector3.Max(point, indoors.Min[i]) == point && Vector3.Min(point, indoors.Max[i]) == point;
+            Vector3 within = indoors.ToBox(i, point);
+            bool inside = Vector3.Max(within, indoors.Min[i]) == within && Vector3.Min(within, indoors.Max[i]) == within;
             if (inside && indoors.Ambient[i] < least)
             {
                 least = indoors.Ambient[i];

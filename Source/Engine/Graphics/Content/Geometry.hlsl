@@ -20,7 +20,7 @@ GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
 {
     FrameData frame = LoadFrame(Scene.Frame);
     Draw draw = LoadDraw(frame, input.Draw);
-    if (IsCut(frame, draw, input.WorldPosition))
+    if (IsCut(frame, draw, input.WorldPosition, input.Position.xy))
     {
         discard;
     }

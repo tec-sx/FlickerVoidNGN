@@ -22,12 +22,8 @@ public sealed class RenderScene
     public readonly WaterSurfaces Waters = new WaterSurfaces();
     public readonly TouchPoints Touches = new TouchPoints();
 
-    /// <summary>
-    /// The row of <see cref="Indoors"/> the camera looks into, or -1: whatever stands between the camera and its box is cut away from
-    /// the view (never from shadows) but for meshes marked <see cref="MeshFlags.Uncut"/>, and the world outside it is muted by its
-    /// <see cref="IndoorVolumes.OutsideMuted"/>.
-    /// </summary>
-    public int Cutaway = -1;
+    /// <summary>What is cut away so that the camera looks into a building.</summary>
+    public Cutaway Cutaway;
 
     /// <summary>The poses the mesh rows name; begun each frame by whatever animates, never by <see cref="Clear"/>.</summary>
     public readonly SkinPalette Skins = new SkinPalette();
@@ -87,7 +83,7 @@ public sealed class RenderScene
         Indoors.Clear();
         Waters.Clear();
         Touches.Clear();
-        Cutaway = -1;
+        Cutaway = new Cutaway();
         CameraCount = 0;
         HasFocus = false;
         Focus = Vector3.Zero;

@@ -116,13 +116,6 @@ float RibbonShown(WaterBody body, float3 position, float along)
     return smoothstep(0, 1, ends / RibbonEnds + 0.5 * (ValueNoise(float3(position.xz * 1.4, 5)) - 0.5) * saturate(2 - ends / RibbonEnds));
 }
 
-// Another share for every pixel each frame, which the upscaler blends to a soft edge.
-float Dither(FrameData frame, float2 pixel)
-{
-    float2 moved = pixel + frame.Jitter * 61;
-    return frac(52.9829189 * frac(dot(moved, float2(0.06711056, 0.00583715))));
-}
-
 SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
 {
     FrameData frame = LoadFrame(Pass.Frame);

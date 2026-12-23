@@ -140,9 +140,16 @@ struct FrameData
     float4 TouchRect;
     // The point the view is about, its w 0 without one.
     float4 Focus;
+
+    // The sine and cosine of the cutaway's turn, the height a house is cut at and the metres over it in which it thins out.
+    float2 CutTurn;
+    float HouseTop;
+    float HouseSoft;
+    float3 HouseMin;
+    float3 HouseMax;
 };
 
-static const uint FrameDataSize = 752;
+static const uint FrameDataSize = 800;
 static const uint None = 0xFFFFFFFF;
 
 // PCG's output hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
@@ -260,6 +267,11 @@ FrameData LoadFrame(uint index)
     frame.TouchMap = buffer.Load<uint>(712);
     frame.TouchRect = buffer.Load<float4>(720);
     frame.Focus = buffer.Load<float4>(736);
+    frame.CutTurn = buffer.Load<float2>(752);
+    frame.HouseTop = buffer.Load<float>(760);
+    frame.HouseSoft = buffer.Load<float>(764);
+    frame.HouseMin = buffer.Load<float3>(768);
+    frame.HouseMax = buffer.Load<float3>(784);
     frame.Buffer = index;
     return frame;
 }
@@ -315,15 +327,37 @@ static const float IndoorMargin = 0.05;
 // faces, so a door leaf set in a wall's outer side still reads as inside the room it faces, and the wall's outer face as outside.
 static const float IndoorReach = 0.3;
 
+// The bits of FrameData.Cut.
+static const uint CutRoom = 1;
+static const uint CutHouse = 2;
+
 bool IsInBox(float3 position, float3 boxMin, float3 boxMax)
 {
     return all(position >= boxMin - IndoorMargin) && all(position <= boxMax + IndoorMargin);
 }
 
+// A point or a way as a box turned about the up axis is told in, by the sine and cosine of its turn.
+float3 ToBox(float2 turn, float3 v)
+{
+    return float3(turn.y * v.x - turn.x * v.z, v.y, turn.x * v.x + turn.y * v.z);
+}
+
+float3 ToIndoorBox(float sine, float3 position)
+{
+    return ToBox(float2(sine, sqrt(1 - sine * sine)), position);
+}
+
+// Another share for every pixel each frame, which the upscaler blends to a soft edge.
+float Dither(FrameData frame, float2 pixel)
+{
+    float2 moved = pixel + frame.Jitter * 61;
+    return frac(52.9829189 * frac(dot(moved, float2(0.06711056, 0.00583715))));
+}
+
 // Greys and darkens the world outside the cutaway's box by its muting, so the room it looks into stands out.
 float3 MuteOutside(FrameData frame, float3 color, float3 worldPosition)
 {
-    if (frame.Cut == 0 || frame.CutMuted <= 0 || IsInBox(worldPosition, frame.CutMin, frame.CutMax))
+    if ((frame.Cut & CutRoom) == 0 || frame.CutMuted <= 0 || IsInBox(ToBox(frame.CutTurn, worldPosition), frame.CutMin, frame.CutMax))
     {
         return color;
     }
@@ -335,7 +369,6 @@ float3 MuteOutside(FrameData frame, float3 color, float3 worldPosition)
 
 static const uint IndoorSize = 32;
 
-// The share of the mood's ambient light at a point: the least of the indoor volumes it stands in, else all of it.
 // Whether the point stands inside any indoor volume.
 bool IsIndoors(FrameData frame, float3 worldPosition)
 {
@@ -344,8 +377,8 @@ bool IsIndoors(FrameData frame, float3 worldPosition)
     {
         uint offset = frame.IndoorsOffset + index * IndoorSize;
         float3 boxMin = buffer.Load<float3>(offset);
-        float3 boxMax = buffer.Load<float3>(offset + 16);
-        if (IsInBox(worldPosition, boxMin, boxMax))
+        float4 boxMaxTurn = buffer.Load<float4>(offset + 16);
+        if (IsInBox(ToIndoorBox(boxMaxTurn.w, worldPosition), boxMin, boxMaxTurn.xyz))
         {
             return true;
         }
@@ -360,6 +393,7 @@ float3 IndoorPoint(float3 worldPosition, float3 normal)
     return worldPosition + normal * IndoorReach;
 }
 
+// The share of the mood's ambient light at a point: the least of the indoor volumes it stands in, else all of it.
 float IndoorAmbient(FrameData frame, float3 worldPosition)
 {
     ByteAddressBuffer buffer = Buffers[frame.Buffer];
@@ -369,8 +403,8 @@ float IndoorAmbient(FrameData frame, float3 worldPosition)
         uint offset = frame.IndoorsOffset + index * IndoorSize;
         float3 boxMin = buffer.Load<float3>(offset);
         float boxAmbient = buffer.Load<float>(offset + 12);
-        float3 boxMax = buffer.Load<float3>(offset + 16);
-        if (IsInBox(worldPosition, boxMin, boxMax))
+        float4 boxMaxTurn = buffer.Load<float4>(offset + 16);
+        if (IsInBox(ToIndoorBox(boxMaxTurn.w, worldPosition), boxMin, boxMaxTurn.xyz))
         {
             ambient = min(ambient, boxAmbient);
         }
