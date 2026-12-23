@@ -23,6 +23,9 @@ internal sealed class BodyTable
     public float[] Masses;
     public float[] Frictions;
     public float[] Restitutions;
+    public Vector3[] CentersOfMass;
+    public float[] LinearDampings;
+    public float[] AngularDampings;
     public Vector3[] PreviousPositions;
     public Quaternion[] PreviousRotations;
     public Vector3[] Positions;
@@ -47,6 +50,9 @@ internal sealed class BodyTable
         Masses = new float[size];
         Frictions = new float[size];
         Restitutions = new float[size];
+        CentersOfMass = new Vector3[size];
+        LinearDampings = new float[size];
+        AngularDampings = new float[size];
         PreviousPositions = new Vector3[size];
         PreviousRotations = new Quaternion[size];
         Positions = new Vector3[size];
@@ -97,6 +103,9 @@ internal sealed class BodyTable
             Masses[row] = Masses[movedRow];
             Frictions[row] = Frictions[movedRow];
             Restitutions[row] = Restitutions[movedRow];
+            CentersOfMass[row] = CentersOfMass[movedRow];
+            LinearDampings[row] = LinearDampings[movedRow];
+            AngularDampings[row] = AngularDampings[movedRow];
             PreviousPositions[row] = PreviousPositions[movedRow];
             PreviousRotations[row] = PreviousRotations[movedRow];
             Positions[row] = Positions[movedRow];
@@ -123,6 +132,9 @@ internal sealed class BodyTable
         Array.Resize(ref Masses, size);
         Array.Resize(ref Frictions, size);
         Array.Resize(ref Restitutions, size);
+        Array.Resize(ref CentersOfMass, size);
+        Array.Resize(ref LinearDampings, size);
+        Array.Resize(ref AngularDampings, size);
         Array.Resize(ref PreviousPositions, size);
         Array.Resize(ref PreviousRotations, size);
         Array.Resize(ref Positions, size);

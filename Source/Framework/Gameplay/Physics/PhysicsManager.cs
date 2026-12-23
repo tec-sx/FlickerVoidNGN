@@ -47,6 +47,7 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>The heaviest body, in kilograms, and the fastest or hardest a velocity or an impulse asks for.</summary>
     public const float MostMass = 1e9f;
 
+    private const float MostDamping = 10;
     private const int MaxBodyPairs = 65536;
     private const int MaxContactConstraints = 16384;
     private const int OptimizeAfter = 64;
@@ -269,6 +270,11 @@ public sealed class PhysicsManager : IDisposable
             throw new ArgumentException("A body's mass and friction are not below 0 and its restitution is 0 to 1.", nameof(description));
         }
 
+        if (!IsWithin(description.CenterOfMass, ShapeTable.MostSize) || !IsWithin(description.LinearDamping, MostDamping) || !IsWithin(description.AngularDamping, MostDamping))
+        {
+            throw new ArgumentException("A body's dampings are 0 to 10 and the middle of its mass is within 10 km.", nameof(description));
+        }
+
         Vector3 position = _transforms.GetWorldPosition(entity);
         Quaternion rotation = _transforms.GetWorldRotation(entity);
         if (!IsWithin(position, MostReach) || !Finite.Is(rotation) || rotation.LengthSquared() < 0.5f)
@@ -277,12 +283,22 @@ public sealed class PhysicsManager : IDisposable
         }
 
         Jolt.BodyCreationSettings settings = Shapes.GetSettings(description.Shape);
+        Jolt.Shape? weighted = null;
+        if (description.Kind == BodyKindType.Dynamic && description.CenterOfMass != Vector3.Zero)
+        {
+            Jolt.Shape shape = Shapes.Get(description.Shape);
+            weighted = new Jolt.OffsetCenterOfMassShape(in description.CenterOfMass, shape);
+            settings = new Jolt.BodyCreationSettings(weighted, in position, in rotation, Jolt.MotionType.Dynamic, PhysicsLayers.Of(description.Layer));
+        }
+
         settings.Position = position;
         settings.Rotation = rotation;
         settings.MotionType = ToMotion(description.Kind);
         settings.ObjectLayer = PhysicsLayers.Of(description.Layer);
         settings.Friction = description.Friction;
         settings.Restitution = description.Restitution;
+        settings.LinearDamping = description.LinearDamping;
+        settings.AngularDamping = description.AngularDamping;
         settings.IsSensor = false;
         settings.AllowSleeping = true;
         settings.CollideKinematicVsNonDynamic = false;
@@ -306,6 +322,12 @@ public sealed class PhysicsManager : IDisposable
         }
 
         Jolt.BodyID id = Bodies.CreateAndAddBody(settings, activation);
+        if (weighted is not null)
+        {
+            settings.Dispose();
+            weighted.Dispose();
+        }
+
         if (id.IsInvalid)
         {
             throw new InvalidOperationException("The physics world holds no more bodies.");
@@ -328,6 +350,9 @@ public sealed class PhysicsManager : IDisposable
         _table.Masses[row] = description.Mass;
         _table.Frictions[row] = description.Friction;
         _table.Restitutions[row] = description.Restitution;
+        _table.CentersOfMass[row] = description.CenterOfMass;
+        _table.LinearDampings[row] = description.LinearDamping;
+        _table.AngularDampings[row] = description.AngularDamping;
         _table.PreviousPositions[row] = position;
         _table.PreviousRotations[row] = rotation;
         _table.Positions[row] = position;
@@ -441,6 +466,9 @@ public sealed class PhysicsManager : IDisposable
         description.Mass = _table.Masses[row];
         description.Friction = _table.Frictions[row];
         description.Restitution = _table.Restitutions[row];
+        description.CenterOfMass = _table.CentersOfMass[row];
+        description.LinearDamping = _table.LinearDampings[row];
+        description.AngularDamping = _table.AngularDampings[row];
         description.Layer = _table.Layers[row];
         description.IsObstacle = _table.Obstacles[row];
         description.IsOwned = _table.Owned[row];
@@ -473,6 +501,19 @@ public sealed class PhysicsManager : IDisposable
         return Bodies.IsActive(in id);
     }
 
+    /// <summary>Wakes a sleeping body; one that never moves is left as it is.</summary>
+    public void Wake(Entity entity)
+    {
+        int row = RowOf(entity);
+        if (_table.Kinds[row] == BodyKindType.Static)
+        {
+            return;
+        }
+
+        Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
+        Bodies.ActivateBody(in id);
+    }
+
     public Vector3 GetVelocity(Entity entity)
     {
         int row = RowOf(entity);
@@ -483,6 +524,22 @@ public sealed class PhysicsManager : IDisposable
 
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
         return Bodies.GetLinearVelocity(in id);
+    }
+
+    /// <summary>How fast the body's point at this place in the world moves, by its velocity and its turning.</summary>
+    public Vector3 GetPointVelocity(Entity entity, Vector3 point)
+    {
+        int row = RowOf(entity);
+        if (_table.Kinds[row] == BodyKindType.Static)
+        {
+            return Vector3.Zero;
+        }
+
+        Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
+        // The binding's own GetPointVelocity reads memory that is not the velocity.
+        Vector3 middle = Bodies.GetCenterOfMassPosition(in id);
+        Vector3 turning = Bodies.GetAngularVelocity(in id);
+        return Bodies.GetLinearVelocity(in id) + Vector3.Cross(turning, point - middle);
     }
 
     /// <summary>Wakes the body when the velocity is not zero.</summary>
@@ -519,19 +576,21 @@ public sealed class PhysicsManager : IDisposable
     /// <summary>Changes a dynamic body's velocity at once by the impulse over its mass, and wakes it.</summary>
     public void AddImpulse(Entity entity, Vector3 impulse)
     {
-        int row = RowOf(entity);
-        if (_table.Kinds[row] != BodyKindType.Dynamic)
+        Jolt.BodyID id = PushedIdOf(entity);
+        if (IsTaken(impulse, MostMass))
         {
-            throw new InvalidOperationException("Only a dynamic body takes an impulse.");
+            Bodies.AddImpulse(in id, in impulse);
         }
+    }
 
-        if (!IsTaken(impulse, MostMass))
+    /// <summary>The same at a point in the world, which turns the body too when it is beside the middle of its mass.</summary>
+    public void AddImpulse(Entity entity, Vector3 impulse, Vector3 point)
+    {
+        Jolt.BodyID id = PushedIdOf(entity);
+        if (IsTaken(impulse, MostMass) && IsTaken(point, MostReach))
         {
-            return;
+            Bodies.AddImpulse(in id, in impulse, in point);
         }
-
-        Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
-        Bodies.AddImpulse(in id, in impulse);
     }
 
     /// <summary>
@@ -1644,6 +1703,17 @@ public sealed class PhysicsManager : IDisposable
         if (_table.Kinds[row] == BodyKindType.Static)
         {
             throw new InvalidOperationException("A static body does not move.");
+        }
+
+        return new Jolt.BodyID(_table.Ids[row]);
+    }
+
+    private Jolt.BodyID PushedIdOf(Entity entity)
+    {
+        int row = RowOf(entity);
+        if (_table.Kinds[row] != BodyKindType.Dynamic)
+        {
+            throw new InvalidOperationException("Only a dynamic body takes an impulse.");
         }
 
         return new Jolt.BodyID(_table.Ids[row]);

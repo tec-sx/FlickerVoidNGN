@@ -143,6 +143,90 @@ public sealed class PhysicsManagerTests : IDisposable
     }
 
     [Fact]
+    public void AnImpulseBesideTheMiddleTurnsTheBodyAsWellAsPushingIt()
+    {
+        PhysicsManager physics = _builder.Build();
+        Entity box = _builder.Box(new Vector3(0, 3, 0), BodyKindType.Dynamic, new Vector3(0.5f), PhysicsLayerType.Moving, 2);
+
+        physics.AddImpulse(box, new Vector3(4, 0, 0), new Vector3(0, 3, 0.5f));
+
+        physics.GetVelocity(box).X.Should().BeApproximately(2, 0.0001f);
+        physics.GetAngularVelocity(box).Y.Should().BeGreaterThan(1);
+        Vector3 pushed = physics.GetPointVelocity(box, new Vector3(0, 3, 0.5f));
+        Vector3 across = physics.GetPointVelocity(box, new Vector3(0, 3, -0.5f));
+        pushed.X.Should().BeGreaterThan(2);
+        across.X.Should().BeLessThan(2);
+    }
+
+    [Fact]
+    public void AStaticBodyTakesNoImpulseAtAPointAndNoneOfItsPointsMove()
+    {
+        PhysicsManager physics = _builder.Build();
+        Entity floor = _builder.Floor();
+        Action push = () => physics.AddImpulse(floor, Vector3.UnitX, Vector3.Zero);
+
+        push.Should().Throw<InvalidOperationException>();
+        physics.GetPointVelocity(floor, Vector3.One).Should().Be(Vector3.Zero);
+    }
+
+    [Fact]
+    public void ASleepingBodyIsWokenAndAStaticOneIsLeftAsItIs()
+    {
+        PhysicsManager physics = _builder.Build();
+        Entity floor = _builder.Floor();
+        Entity box = _builder.Box(new Vector3(0, 0.5f, 0), BodyKindType.Dynamic);
+        _builder.Run(2);
+        physics.IsAwake(box).Should().BeFalse();
+
+        physics.Wake(box);
+        physics.Wake(floor);
+
+        physics.IsAwake(box).Should().BeTrue();
+        physics.IsAwake(floor).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ABodyWithItsMassLowAndToOneSideRightsItselfAboutIt()
+    {
+        PhysicsManager physics = _builder.Build();
+        _builder.Floor();
+        Entity weighted = _builder.Place(new Vector3(0, 1.2f, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.6f), Entity.None);
+        BodyDescription description = BodyDescription.Of(BodyKindType.Dynamic, physics.Shapes.AddSphere(1));
+        description.CenterOfMass = new Vector3(0, -0.6f, 0);
+        description.AngularDamping = 2;
+        physics.AddBody(weighted, description);
+
+        _builder.Run(8);
+
+        Vector3 up = Vector3.Transform(Vector3.UnitY, _builder.Transforms.GetWorldRotation(weighted));
+        up.Y.Should().BeGreaterThan(0.99f);
+        _builder.Transforms.GetWorldPosition(weighted).Y.Should().BeApproximately(1, Rest);
+        physics.GetDescription(weighted).CenterOfMass.Should().Be(description.CenterOfMass);
+    }
+
+    [Fact]
+    public void DampingSlowsABodyThatNothingTouches()
+    {
+        PhysicsManager physics = _builder.Build();
+        Entity free = _builder.Place(new Vector3(0, 50, 0));
+        Entity thick = _builder.Place(new Vector3(10, 50, 0));
+        ShapeHandle shape = physics.Shapes.AddSphere(0.5f);
+        BodyDescription description = BodyDescription.Of(BodyKindType.Dynamic, shape);
+        description.LinearDamping = 0;
+        physics.AddBody(free, description);
+        description.LinearDamping = 2;
+        physics.AddBody(thick, description);
+        physics.SetVelocity(free, new Vector3(0, 0, 10));
+        physics.SetVelocity(thick, new Vector3(0, 0, 10));
+
+        _builder.Run(1);
+
+        physics.GetVelocity(free).Z.Should().BeApproximately(10, 0.001f);
+        physics.GetVelocity(thick).Z.Should().BeLessThan(2);
+        physics.GetDescription(thick).LinearDamping.Should().Be(2);
+    }
+
+    [Fact]
     public void AVelocitySetIsTheVelocityRead()
     {
         PhysicsManager physics = _builder.Build();
