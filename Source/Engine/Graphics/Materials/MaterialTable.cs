@@ -247,6 +247,31 @@ public sealed class MaterialTable : IDisposable
         return _values[row];
     }
 
+    /// <summary>What a material gives a number its master declares, its parents' and the default counted in; 0 when the master declares none of the name.</summary>
+    public float GetNumber(Material material, string parameter)
+    {
+        int master = GetMaster(material.Handle);
+        if (master == NoMaster)
+        {
+            return 0;
+        }
+
+        ReadOnlySpan<uint> values = GetValues(material.Handle);
+        List<ShaderParameter> own = _masterFiles[master].Parameters;
+        int at = MaterialLayout.CountValues(_scene) + MaterialLayout.ModelValues;
+        for (int index = 0; index < own.Count; index++)
+        {
+            if (own[index].Components == 1 && own[index].Name == parameter)
+            {
+                return BitConverter.UInt32BitsToSingle(values[at]);
+            }
+
+            at += own[index].Components;
+        }
+
+        return 0;
+    }
+
     internal string GetMasterPath(int master)
     {
         return _masterPaths[master];

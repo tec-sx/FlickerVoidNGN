@@ -17,10 +17,18 @@ internal sealed class FoliageBatches
     /// <summary>Plants at least so high are drawn a cell at a time.</summary>
     public const float TallFrom = 2;
 
+    // A batch's key is the plant's number, the individual in three bits, the square in four, and whether they are stumps.
+    private const int VariantShift = 5;
+    private const int VariantMask = 7;
+
+    // The season is followed in so many steps, so a slow autumn seldom touches a batch.
+    private const float FallSteps = 16;
+
     private readonly InstanceBatchTable? _table;
     private ulong[] _keys = new ulong[64];
     private int[] _order = new int[64];
     private Instance[] _copies = new Instance[64];
+    private float _leafFall;
 
     /// <summary>Without graphics nothing is drawn.</summary>
     public FoliageBatches(RenderManager? graphics)
@@ -47,6 +55,7 @@ internal sealed class FoliageBatches
         int runs = CountRuns(count);
         ulong[] keys = new ulong[runs];
         BatchHandle[] handles = new BatchHandle[runs];
+        Plant?[] plants = new Plant?[runs];
         int start = 0;
         for (int run = 0; run < runs; run++)
         {
@@ -68,7 +77,13 @@ internal sealed class FoliageBatches
             }
 
             ReadOnlySpan<Instance> copies = new ReadOnlySpan<Instance>(_copies, 0, end - start);
+            ref StandingPlant first = ref cell.Plants[_order[start]];
             keys[run] = key;
+            if (first.State != PlantStateType.Felled)
+            {
+                plants[run] = first.Plant;
+            }
+
             if (old < cell.BatchCount && oldKeys[old] == key)
             {
                 handles[run] = oldBatches[old];
@@ -77,7 +92,6 @@ internal sealed class FoliageBatches
             }
             else
             {
-                ref StandingPlant first = ref cell.Plants[_order[start]];
                 handles[run] = AddBatch(first.Plant, first.Variant, first.State == PlantStateType.Felled, copies);
             }
 
@@ -92,7 +106,37 @@ internal sealed class FoliageBatches
 
         cell.BatchKeys = keys;
         cell.Batches = handles;
+        cell.BatchPlants = plants;
         cell.BatchCount = runs;
+    }
+
+    /// <summary>What throws the shadows of the batches written from now on; true when it is not what those there have, and each cell is to be shaded.</summary>
+    public bool SetLeafFall(float leafFall)
+    {
+        leafFall = MathF.Round(leafFall * FallSteps) / FallSteps;
+        if (_table is null || leafFall == _leafFall)
+        {
+            return false;
+        }
+
+        _leafFall = leafFall;
+        return true;
+    }
+
+    /// <summary>Gives the cell's batches the shadows of the season.</summary>
+    public void Shade(FoliageCell cell)
+    {
+        for (int i = 0; i < cell.BatchCount; i++)
+        {
+            Plant? plant = cell.BatchPlants[i];
+            if (plant is null || plant.Falls <= 0)
+            {
+                continue;
+            }
+
+            int variant = (int)(cell.BatchKeys[i] >> VariantShift) & VariantMask;
+            _table!.SetShadow(cell.Batches[i], plant.File.CastsShadows, plant.GetShadow(variant, _leafFall));
+        }
     }
 
     private int SortPlants(FoliageCell cell)
@@ -123,7 +167,7 @@ internal sealed class FoliageBatches
                 square = (ulong)(row * FoliageCell.Quarters + column);
             }
 
-            ulong key = (ulong)plant.Plant.Number << 8 | (ulong)plant.Variant << 5 | square << 1;
+            ulong key = (ulong)plant.Plant.Number << 8 | (ulong)plant.Variant << VariantShift | square << 1;
             if (felled)
             {
                 key |= 1;
@@ -163,7 +207,7 @@ internal sealed class FoliageBatches
 
         BatchHandle batch = batches.Add(plant.Meshes[variant], plant.Materials[variant], copies, LeastScale, MostScale, RenderLayers.World);
         batches.SetSway(batch, in plant.Sway);
-        batches.SetShadow(batch, plant.File.CastsShadows, plant.Shadows[variant]);
+        batches.SetShadow(batch, plant.File.CastsShadows, plant.GetShadow(variant, _leafFall));
         batches.SetDetail(batch, plant.File.Detail, plant.File.IsTuft);
         return batch;
     }

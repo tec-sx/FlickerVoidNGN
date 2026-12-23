@@ -93,6 +93,22 @@ public sealed class MaterialTableTests : IDisposable
     }
 
     [Fact]
+    public void GivesANumberOfTheMastersOwnFromTheMaterialItsParentOrTheDefault()
+    {
+        _builder.Files.Add("Mine/Skin.slmat", """{ "parent": "Engine/Rendering/Masters/Skin.slmaster", "parameters": { "scatterWidth": 0.25 } }""");
+        _builder.Files.Add("Mine/Child.slmat", """{ "parent": "Mine/Skin.slmat" }""");
+        _builder.Files.Add("Mine/Plain.slmat", """{ "parent": "Engine/Rendering/Masters/Skin.slmaster" }""");
+        MaterialTable materials = _builder.Build().Materials;
+
+        Material child = _builder.Resources.Load<Material>("Mine/Child.slmat");
+        Material plain = _builder.Resources.Load<Material>("Mine/Plain.slmat");
+
+        materials.GetNumber(child, "scatterWidth").Should().Be(0.25f);
+        materials.GetNumber(plain, "scatterWidth").Should().BeGreaterThan(0);
+        materials.GetNumber(child, "noSuchNumber").Should().Be(0);
+    }
+
+    [Fact]
     public void FlagsWhatThePassesDrawApart()
     {
         MaterialTable materials = _builder.Build().Materials;

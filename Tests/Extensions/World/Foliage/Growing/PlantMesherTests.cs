@@ -40,13 +40,31 @@ public sealed class PlantMesherTests
 
         file = PlantHabits.Make(PlantHabitType.Round);
         PlantGrower.Grow(file, 0, _skeleton);
-        PlantMesher.BuildShadow(file, _skeleton, _mesh);
+        PlantMesher.BuildShadow(file, _skeleton, 0, _mesh);
         CountInsideOut().Should().BeLessThan(_mesh.CountTriangles(0) / 50);
         _mesh.CountTriangles(0).Should().BeLessThan(1500);
 
         PlantMesher.BuildStump(file, _skeleton, default, _mesh);
         CountInsideOut().Should().Be(0);
         MathF.Abs(Top() - file.Stump).Should().BeLessThan(0.05f);
+    }
+
+    [Fact]
+    public void ShadowsLoseTheirSolidsStepByStepAndGainTwigsAtTheLast()
+    {
+        PlantFile file = PlantHabits.Make(PlantHabitType.Round);
+        PlantGrower.Grow(file, 0, _skeleton);
+        PlantMesher.BuildShadow(file, _skeleton, 0, _mesh);
+        int whole = _mesh.CountTriangles(0);
+        int solids = (int)MathF.Ceiling(_skeleton.ClumpCount * file.ShadowDensity) * 8;
+
+        PlantMesher.BuildShadow(file, _skeleton, 1, _mesh);
+        int half = _mesh.CountTriangles(0);
+        PlantMesher.BuildShadow(file, _skeleton, 2, _mesh);
+
+        half.Should().BeInRange(whole - solids / 2 - 8, whole - solids / 2 + 8);
+        _mesh.PartCount.Should().Be(1);
+        _mesh.CountTriangles(0).Should().BeGreaterThan(whole - solids);
     }
 
     [Fact]

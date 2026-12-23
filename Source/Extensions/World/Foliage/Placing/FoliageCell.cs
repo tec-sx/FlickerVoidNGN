@@ -1,4 +1,5 @@
 using System;
+using Straylight.Extensions.Foliage.Plants;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Batches;
 using Straylight.Framework.Physics.Shapes;
@@ -20,9 +21,10 @@ internal sealed class FoliageCell
     /// <summary>How many of the plants keep others away from them.</summary>
     public int ClearerCount;
 
-    /// <summary>The batches in the order of their keys, which name the plant, its individual and the square.</summary>
+    /// <summary>The batches in the order of their keys, which name the plant, its individual and the square; a batch of stumps has no plant.</summary>
     public ulong[] BatchKeys = Array.Empty<ulong>();
     public BatchHandle[] Batches = Array.Empty<BatchHandle>();
+    public Plant?[] BatchPlants = Array.Empty<Plant?>();
     public int BatchCount;
 
     /// <summary>The trunks' body, none while no plant of the cell blocks.</summary>

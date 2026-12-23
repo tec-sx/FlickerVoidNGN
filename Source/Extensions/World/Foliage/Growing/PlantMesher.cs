@@ -13,6 +13,9 @@ internal static class PlantMesher
 {
     public const int Levels = 4;
 
+    /// <summary>How many meshes throw an individual's shadow through the year: with all its leaves, half of them, and none.</summary>
+    public const int ShadowSteps = 3;
+
     /// <summary>A clump card's uv stands this far inside its tile, so neighbours never bleed in and its corner is told by its uv.</summary>
     private const float TileMargin = 0.01f;
 
@@ -34,12 +37,20 @@ internal static class PlantMesher
         }
     }
 
-    public static void BuildShadow(PlantFile file, PlantSkeleton skeleton, PlantMesh mesh)
+    /// <summary>What throws the shadow at a step: solids for the leaves still on, and finer wood once none hide it.</summary>
+    public static void BuildShadow(PlantFile file, PlantSkeleton skeleton, int step, PlantMesh mesh)
     {
         mesh.Clear();
-        AddWood(file, skeleton, 2, mesh);
+        int wood = 2;
+        if (step == ShadowSteps - 1)
+        {
+            wood = 1;
+        }
+
+        AddWood(file, skeleton, wood, mesh);
         mesh.EndPart(PlantMesh.Bark, file.BarkColor, default);
-        int solids = (int)MathF.Ceiling(skeleton.ClumpCount * file.ShadowDensity);
+        float left = 1 - step / (ShadowSteps - 1f);
+        int solids = (int)MathF.Ceiling(skeleton.ClumpCount * file.ShadowDensity * left);
         for (int i = 0; i < solids; i++)
         {
             Vector3 middle = skeleton.ClumpCenter[i] - skeleton.ClumpNormal[i] * (0.5f * skeleton.ClumpSide[i]);

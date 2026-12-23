@@ -2,6 +2,7 @@ using System;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
+using Straylight.Extensions.Foliage.Growing;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Foliage.Plants;
@@ -18,7 +19,7 @@ public sealed class Plant : IDisposable
         File = file;
         Meshes = new Mesh[file.Variants];
         Materials = new Material[file.Variants][];
-        Shadows = new Mesh?[file.Variants];
+        Shadows = new Mesh?[file.Variants * PlantMesher.ShadowSteps];
         Stumps = new Mesh?[file.Variants];
     }
 
@@ -48,8 +49,11 @@ public sealed class Plant : IDisposable
 
     public Material[][] Materials { get; }
 
-    /// <summary>What throws an individual's shadow; null for one that throws none.</summary>
-    public Mesh?[] Shadows { get; }
+    /// <summary>What throws an individual's shadow at each step of <see cref="PlantMesher.ShadowSteps"/>, one individual after another; null where it throws none, and after the first step of a plant that keeps its leaves.</summary>
+    internal Mesh?[] Shadows { get; }
+
+    /// <summary>How many of its leaves fall in a season that drops all, from 0 to 1, as its material says.</summary>
+    internal float Falls;
 
     /// <summary>What a felled individual leaves; null for a plant that leaves nothing.</summary>
     public Mesh?[] Stumps { get; }
@@ -57,13 +61,24 @@ public sealed class Plant : IDisposable
     /// <summary>What a stump is drawn with.</summary>
     public Material[] StumpMaterials { get; internal set; } = Array.Empty<Material>();
 
+    /// <summary>What throws an individual's shadow in a season that has dropped so much of the leaves, from 0 to 1; null for a plant that throws none.</summary>
+    public Mesh? GetShadow(int variant, float leafFall)
+    {
+        int step = (int)MathF.Round(Math.Clamp(leafFall * Falls, 0, 1) * (PlantMesher.ShadowSteps - 1));
+        return Shadows[variant * PlantMesher.ShadowSteps + step];
+    }
+
     public void Dispose()
     {
         for (int i = 0; i < Meshes.Length; i++)
         {
             Meshes[i]?.Dispose();
-            Shadows[i]?.Dispose();
             Stumps[i]?.Dispose();
+        }
+
+        for (int i = 0; i < Shadows.Length; i++)
+        {
+            Shadows[i]?.Dispose();
         }
     }
 }

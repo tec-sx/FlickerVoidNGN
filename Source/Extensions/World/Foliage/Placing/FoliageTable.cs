@@ -204,6 +204,14 @@ public sealed class FoliageTable
             }
         }
 
+        if (_game.Direction is not null && _batches.SetLeafFall(_game.Direction.Mood.Current.LeafFall))
+        {
+            foreach (KeyValuePair<long, FoliageCell> cell in _cells)
+            {
+                _batches.Shade(cell.Value);
+            }
+        }
+
         FollowSources();
         if (_terrain is not null)
         {

@@ -28,6 +28,9 @@ public sealed class PlantLibrary : IDisposable
     /// <summary>The finest level of a plant that many copies are drawn of has no more triangles.</summary>
     private const int MostTriangles = 6000;
 
+    /// <summary>The Leaf master's number for how much of the leaves the season drops.</summary>
+    private const string FallsParameter = "falls";
+
     private static readonly JsonDocumentOptions Options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private static readonly string[] StrokeNames = Enum.GetNames<StrokeType>();
@@ -84,6 +87,11 @@ public sealed class PlantLibrary : IDisposable
     internal Plant Grow(string name, PlantFile file)
     {
         Plant plant = new Plant(name, file);
+        if (_graphics is not null && file.CastsShadows && file.Leaves.Clumps > 0)
+        {
+            plant.Falls = _graphics.Materials.GetNumber(FindMaterial(file.LeafMaterial), FallsParameter);
+        }
+
         if (file.Species.Length > 0)
         {
             plant.Species = _tags.Declare(file.Species);
@@ -119,8 +127,7 @@ public sealed class PlantLibrary : IDisposable
             plant.Materials[variant] = MakeMaterials(file, _mesh);
             if (file.CastsShadows && !file.IsTuft)
             {
-                PlantMesher.BuildShadow(file, _skeleton, _mesh);
-                plant.Shadows[variant] = _mesh.Upload(_graphics.Meshes, title + " shadow");
+                AddShadows(plant, variant, title);
             }
 
             if (file.Stump > 0 && !file.IsTuft)
@@ -166,6 +173,22 @@ public sealed class PlantLibrary : IDisposable
         if (file.Leaves.Texture.Length > 0)
         {
             CheckNamed(resources, path, file.Leaves.Texture, problems);
+        }
+    }
+
+    // One mesh for a plant that keeps its leaves, else one for each step they fall in.
+    private void AddShadows(Plant plant, int variant, string title)
+    {
+        int steps = 1;
+        if (plant.Falls > 0)
+        {
+            steps = PlantMesher.ShadowSteps;
+        }
+
+        for (int step = 0; step < steps; step++)
+        {
+            PlantMesher.BuildShadow(plant.File, _skeleton, step, _mesh);
+            plant.Shadows[variant * PlantMesher.ShadowSteps + step] = _mesh.Upload(_graphics!.Meshes, title + " shadow " + step.ToString(CultureInfo.InvariantCulture));
         }
     }
 
