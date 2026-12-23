@@ -68,6 +68,12 @@ public sealed class TerrainTableTestsBuilder : IDisposable
         return this;
     }
 
+    public TerrainTableTestsBuilder WithMaterial(string path)
+    {
+        _head.Material = path;
+        return this;
+    }
+
     public TerrainTableTestsBuilder At(Vector3 place)
     {
         _place = place;

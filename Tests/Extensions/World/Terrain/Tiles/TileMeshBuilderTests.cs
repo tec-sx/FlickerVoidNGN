@@ -26,7 +26,7 @@ public sealed class TileMeshBuilderTests
             Vector3 second = _builder.Positions[_builder.Indices[i + 1]];
             Vector3 third = _builder.Positions[_builder.Indices[i + 2]];
             // A front is clockwise, so its cross product points into the ground.
-            Vector3.Cross(second - first, third - first).Y.Should().BePositive();
+            Vector3.Cross(second - first, third - first).Y.Should().BeNegative();
         }
     }
 

@@ -57,7 +57,12 @@ public sealed class TerrainExtension : GameModule
         }
 
         List<string> problems = new List<string>();
-        TerrainFiles.Load(game.Engine.Resources, path, game.Tags, problems);
+        TerrainGrid? grid = TerrainFiles.Load(game.Engine.Resources, path, game.Tags, problems);
+        if (grid is not null)
+        {
+            GroundMaterial.Check(game.Engine.Resources, grid.Head, path, problems);
+        }
+
         LogCategory log = game.Engine.Log.Category(Name);
         for (int i = 0; i < problems.Count; i++)
         {

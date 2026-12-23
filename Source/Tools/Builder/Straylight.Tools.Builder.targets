@@ -24,6 +24,7 @@
     <!-- An extension's content goes to Extensions/<Name> and a kit's to Kits/<Name>, for a program that references it. -->
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Debug" OutputFolder="Extensions/Debug" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Architect/Content" Assembly="Straylight.Extensions.Architect" OutputFolder="Extensions/Architect" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Terrain/Content" Assembly="Straylight.Extensions.Terrain" OutputFolder="Extensions/Terrain" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/World/Creatures/Content" Assembly="Straylight.Kits.Creatures" OutputFolder="Kits/Creatures" />
   </ItemGroup>
 

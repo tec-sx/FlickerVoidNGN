@@ -17,7 +17,8 @@ public static class MasterCode
 
     /// <summary>
     /// The code for the master whose HLSL is <paramref name="hlslFile"/>, with its parameters starting <paramref name="offset"/>
-    /// bytes in, for the pass whose pixel shader <paramref name="passFile"/> holds.
+    /// bytes in, for the pass whose pixel shader <paramref name="passFile"/> holds. A master with a table among its parameters reads a
+    /// row of it by <c>MasterParametersOffset</c> instead of loading them all.
     /// </summary>
     public static string Generate(string hlslFile, IReadOnlyList<ShaderParameter> parameters, int offset, string passFile = GeometryFile)
     {
@@ -45,6 +46,8 @@ public static class MasterCode
         }
 
         code.AppendLine("};");
+        code.AppendLine();
+        code.AppendLine(CultureInfo.InvariantCulture, $"static const uint MasterParametersOffset = {offset};");
         code.AppendLine();
         code.AppendLine("MasterParameters LoadMasterParameters(FrameData frame, uint place)");
         code.AppendLine("{");

@@ -51,11 +51,11 @@ internal static class TileMeshBuilder
                 uint c = a + TerrainGrid.TileSamples;
                 uint d = c + 1;
                 indices[written] = a;
-                indices[written + 1] = c;
-                indices[written + 2] = d;
+                indices[written + 1] = d;
+                indices[written + 2] = c;
                 indices[written + 3] = a;
-                indices[written + 4] = d;
-                indices[written + 5] = b;
+                indices[written + 4] = b;
+                indices[written + 5] = d;
                 written += 6;
             }
         }

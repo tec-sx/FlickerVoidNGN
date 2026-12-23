@@ -2,11 +2,14 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -35,7 +38,8 @@ internal sealed class TerrainTiles
     private readonly uint[] _indices = Array.Empty<uint>();
     private readonly uint[] _texels = Array.Empty<uint>();
     private readonly MeshPart[] _part = new MeshPart[1];
-    private readonly Material[] _material = Array.Empty<Material>();
+    private readonly LogCategory _log;
+    private readonly Material[] _material = new Material[1];
 
     // A row a tile.
     private Mesh?[] _meshes = Array.Empty<Mesh?>();
@@ -46,6 +50,7 @@ internal sealed class TerrainTiles
     public TerrainTiles(Game game)
     {
         _game = game;
+        _log = game.Engine.Log.Category("Terrain");
         if (game.Graphics is not null)
         {
             _graphics = game.Engine.Graphics;
@@ -74,6 +79,7 @@ internal sealed class TerrainTiles
         _pictures = new Texture?[count];
         _shapes = new ShapeHandle[count];
         _made++;
+        LoadMaterial(grid.Head.Material);
         EntityId groundId = _game.Names.GetId(ground);
         float side = TerrainGrid.TileCells * grid.Cell;
         for (int tile = 0; tile < count; tile++)
@@ -173,6 +179,26 @@ internal sealed class TerrainTiles
                 MakeBody(grid, tile);
             }
         }
+    }
+
+    // The ground's material; the extension's own, and told, where it can't be read.
+    private void LoadMaterial(string path)
+    {
+        if (_graphics is null)
+        {
+            return;
+        }
+
+        ResourceManager resources = _game.Engine.Resources;
+        Material? material;
+        string? problem;
+        if (!resources.TryLoad<Material>(path, out material, out problem))
+        {
+            _log.Write(LogLevel.Warning, "The ground's material " + path + " can't be read (" + problem + "); it is drawn with " + TerrainHead.DefaultMaterial + ".");
+            material = resources.Load<Material>(TerrainHead.DefaultMaterial);
+        }
+
+        _material[0] = material!;
     }
 
     private static int FindNearest(TerrainGrid grid, Vector3 focus, TileFlags wanted)

@@ -54,6 +54,12 @@ https://github.com/zeux/meshoptimizer (v1.2)
 
 Used in: `Source/Native/MeshOptimizer` and `Source/Tools/Builder/Models` (the builder's simplified levels of detail call its C interface). Nothing of it is in this repository: the build scripts fetch and build it. Licensed under the [MIT License](https://opensource.org/licenses/MIT), Copyright (c) Arseny Kapoulkine.
 
+## hextile-demo
+
+https://github.com/mmikk/hextile-demo
+
+Used in: `Source/Extensions/World/Terrain/Content/Masters/HexTiling.hlsli` (the ground's paintings scattered in hexagons, ported from `hextiling.h` without the hexagons' turns). Licensed under the [MIT License](https://github.com/mmikk/hextile-demo/blob/main/LICENSE), Copyright (c) 2022 mmikk.
+
 ## NVorbis
 
 `Source/Engine/Sound` decodes Ogg Vorbis files through the NVorbis package.

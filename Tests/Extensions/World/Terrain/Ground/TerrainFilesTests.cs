@@ -276,6 +276,36 @@ public sealed class TerrainFilesTests : IDisposable
         _builder.Warnings().Should().Contain(Head).And.Contain("tiles");
     }
 
+    [Theory]
+    [InlineData("""{ "parent": "Extensions/Terrain/Masters/Ground.slmaster", "parameters": { "layer0": "A.png" } }""", "layer Dirt")]
+    [InlineData("""{ "parent": "Extensions/Terrain/Materials/Ground.slmat", "parameters": { "texture": "A.png" } }""", "texture")]
+    [InlineData("""{ "parent": "Engine/Rendering/Masters/Painted.slmaster" }""", "Ground.slmaster")]
+    [InlineData("""{ }""", "Ground.slmaster")]
+    [InlineData("""{ "parent": "Materials/Hill.slmat" }""", "come back")]
+    [InlineData("""not a material""", "can't be read")]
+    public void TheContentCheckTellsWhatIsWrongWithAGroundsMaterial(string material, string told)
+    {
+        string head = PlainHead.Replace("\"cell\"", "\"material\": \"Materials/Hill.slmat\", \"cell\"", StringComparison.Ordinal);
+        _builder.WithFiles(Head, head).WithFiles("Materials/Hill.slmat", material).Build();
+
+        _builder.Extension.Check(_builder.Game, Head);
+
+        _builder.Warnings().Should().Contain(Head).And.Contain(told);
+        _builder.Warnings().Should().NotContain("\n", "one thing is wrong");
+    }
+
+    [Fact]
+    public void AMaterialWhoseParentPaintsEveryLayerIsRight()
+    {
+        string head = PlainHead.Replace("\"cell\"", "\"material\": \"Materials/Hill.slmat\", \"cell\"", StringComparison.Ordinal);
+        const string Material = """{ "parent": "Extensions/Terrain/Materials/Ground.slmat", "parameters": { "scale0": 6 } }""";
+        _builder.WithFiles(Head, head).WithFiles("Materials/Hill.slmat", Material).Build();
+
+        _builder.Extension.Check(_builder.Game, Head);
+
+        _builder.Warnings().Should().BeEmpty();
+    }
+
     [Fact]
     public void AWholeGroundOfFilesIsReadWithinASecond()
     {
