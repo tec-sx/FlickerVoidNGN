@@ -232,6 +232,13 @@ public sealed class Renderer : IDisposable
     /// </summary>
     public AntiAliasing AntiAliasing { get; set; }
 
+    /// <summary>
+    /// Moves the picture by parts of a pixel, right and down, while no upscaler draws the view: pictures drawn with shifts spread
+    /// over the pixel sum to a supersampled one, the reference anti-aliasing is judged by, which moving an orthographic camera
+    /// cannot give as its view steps in whole pixels.
+    /// </summary>
+    public Vector2 SampleShift { get; set; }
+
     /// <summary>Whether DLSS Ray Reconstruction denoises the traced shadows and occlusion while it upscales a frame that traces rays, in place of the renderer's own filter; on by default, where the device has it.</summary>
     public bool RayReconstruction { get; set; } = true;
 
@@ -540,6 +547,11 @@ public sealed class Renderer : IDisposable
             int phases = JitterSequence.Phases(renderWidth, width, denoises);
             jitter = _jitter.Next(phases);
             materialBias = _sharpBias;
+        }
+
+        if (upscaler == null)
+        {
+            jitter = SampleShift;
         }
 
         GpuSampler materialSampler = EnsureMaterialSampler(materialBias);

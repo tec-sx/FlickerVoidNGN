@@ -133,6 +133,36 @@ public sealed class RendererAntiAliasingTests : IDisposable
         renderer.Statistics.EdgesSmoothed.Should().BeTrue("so no GPU is left without anti-aliasing by the default");
     }
 
+    [Fact]
+    public void ASampleShiftMovesThePictureByThatManyPixelsRightAndDown()
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        PlaceSlantedFloor();
+
+        uint[] plain = _builder.Render();
+        renderer.SampleShift = new Vector2(1, 2);
+        uint[] moved = _builder.Render();
+        renderer.SampleShift = new Vector2(0.5f, 0);
+        uint[] between = _builder.Render();
+
+        int wrong = 0;
+        for (int y = 4; y < Size - 4; y++)
+        {
+            for (int x = 4; x < Size - 4; x++)
+            {
+                int was = RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(plain, x - 1, y - 2));
+                int now = RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(moved, x, y));
+                if (Math.Abs(was - now) > 2)
+                {
+                    wrong++;
+                }
+            }
+        }
+
+        wrong.Should().Be(0, "an orthographic view steps in whole pixels by itself, and the shift moves its picture within them");
+        between.Should().NotEqual(plain, "half a pixel puts other samples on the slanted edges");
+    }
+
     private void PlaceSlantedFloor()
     {
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
