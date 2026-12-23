@@ -1,4 +1,5 @@
 using System;
+using Straylight.Extensions.Vehicles.Driving;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Framework;
 
@@ -54,7 +55,9 @@ public sealed class VehiclesExtension : GameModule
         _vehicles = new VehicleTable(game, _library);
         VehicleKind kind = new VehicleKind(_vehicles, _library);
         game.Components.Register(kind);
-        VehicleStateSystem state = new VehicleStateSystem(_vehicles);
+        VehicleDriveSystem drive = new VehicleDriveSystem(game, _vehicles);
+        game.Frame.Add(FramePhaseType.Logic, drive, 20);
+        VehicleStateSystem state = new VehicleStateSystem(game, _vehicles);
         game.Frame.Add(FramePhaseType.Simulated, state, 0);
     }
 

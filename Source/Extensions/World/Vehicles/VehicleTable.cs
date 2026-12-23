@@ -22,6 +22,9 @@ namespace Straylight.Extensions.Vehicles;
 /// </summary>
 public sealed class VehicleTable
 {
+    /// <summary>In metres a second: what nobody drives is parked under it.</summary>
+    internal const float ParkedSpeed = 0.2f;
+
     private readonly Game _game;
     private readonly VehicleLibrary _library;
     private readonly PartMaker _maker = new PartMaker();
@@ -29,6 +32,7 @@ public sealed class VehicleTable
     private readonly Dictionary<Entity, Entity> _owners = new Dictionary<Entity, Entity>();
     private readonly Dictionary<VehicleFile, VehicleModel> _models = new Dictionary<VehicleFile, VehicleModel>();
     private readonly List<Entity> _changed = new List<Entity>();
+    private readonly List<Vehicle> _driven = new List<Vehicle>();
     private Vehicle[] _vehicles;
     private Material[] _painted = new Material[16];
     private int _made;
@@ -54,6 +58,15 @@ public sealed class VehicleTable
         get
         {
             return _map.Entities;
+        }
+    }
+
+    /// <summary>Those with someone in the driving seat.</summary>
+    internal List<Vehicle> Driven
+    {
+        get
+        {
+            return _driven;
         }
     }
 
@@ -123,6 +136,7 @@ public sealed class VehicleTable
         }
 
         Vehicle vehicle = _vehicles[row];
+        _driven.Remove(vehicle);
         Unmake(vehicle);
         LeaveModel(vehicle.Model);
         int gap;
@@ -138,6 +152,37 @@ public sealed class VehicleTable
         {
             Remove(destroyed[i]);
         }
+    }
+
+    /// <summary>
+    /// What its driver asks, until asked again or the driving seat empties; kept to nothing while nobody sits there. A player, a
+    /// state tree and a script drive by the same call.
+    /// </summary>
+    public void SetControls(Entity vehicle, in VehicleControls controls)
+    {
+        Vehicle row = Get(vehicle);
+        if (row.IsDriven)
+        {
+            row.Controls = controls;
+        }
+    }
+
+    /// <summary>Metres a second along its nose, less than 0 backwards.</summary>
+    public float GetSpeed(Entity vehicle)
+    {
+        return _game.Physics.Wheels.GetSpeed(vehicle);
+    }
+
+    /// <summary>Whether someone sits in the seat that drives.</summary>
+    public bool IsDriven(Entity vehicle)
+    {
+        return Get(vehicle).IsDriven;
+    }
+
+    /// <summary>Whether it stands with nobody driving.</summary>
+    public bool IsParked(Entity vehicle)
+    {
+        return !Get(vehicle).IsDriven && MathF.Abs(GetSpeed(vehicle)) < ParkedSpeed;
     }
 
     public bool IsLocked(Entity vehicle)
@@ -216,6 +261,28 @@ public sealed class VehicleTable
             {
                 Set(_changed[i], read);
             }
+        }
+    }
+
+    /// <summary>Puts a person in a seat or takes them out of it; what the last driver asked goes with them.</summary>
+    internal void SetOccupant(Vehicle vehicle, int seat, Entity who)
+    {
+        bool wasDriven = vehicle.IsDriven;
+        vehicle.Occupants[seat] = who;
+        bool isDriven = vehicle.IsDriven;
+        if (wasDriven == isDriven)
+        {
+            return;
+        }
+
+        vehicle.Controls = new VehicleControls();
+        if (isDriven)
+        {
+            _driven.Add(vehicle);
+        }
+        else
+        {
+            _driven.Remove(vehicle);
         }
     }
 
@@ -298,6 +365,8 @@ public sealed class VehicleTable
             vehicle.Parts[i] = MakePart(entity, id, model.File.Parts[i].Id, in place, model, model.Parts[i]);
         }
 
+        vehicle.Occupants = new Entity[model.File.Seats.Length];
+        vehicle.Grip = 1;
         vehicle.Wheels = new Entity[model.WheelNames.Length];
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
@@ -313,7 +382,7 @@ public sealed class VehicleTable
         _game.Physics.AddBody(entity, in body);
         WheeledTable wheels = _game.Physics.Wheels;
         wheels.Add(entity, in model.Driving, model.Wheels);
-        wheels.SetInput(entity, 0, 0, 1, 1);
+        wheels.SetInput(entity, 0, vehicle.Steer, 1, 1);
     }
 
     private void Unmake(Vehicle vehicle)
@@ -331,7 +400,7 @@ public sealed class VehicleTable
     }
 
     // The wheel's outer side is drawn toward +X, so one on the right is turned round.
-    private static Transform PlaceWheel(Vector3 position, Quaternion rotation)
+    internal static Transform PlaceWheel(Vector3 position, Quaternion rotation)
     {
         Transform place = Transform.Identity;
         place.Position = position;

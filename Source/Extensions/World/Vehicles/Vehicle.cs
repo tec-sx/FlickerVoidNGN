@@ -18,13 +18,31 @@ internal sealed class Vehicle
     /// <summary>From the front axle to the rear, left before right.</summary>
     public Entity[] Wheels = Array.Empty<Entity>();
 
+    /// <summary>Who sits in each seat of the file, or none.</summary>
+    public Entity[] Occupants = Array.Empty<Entity>();
+
     public bool IsLocked;
+
+    /// <summary>What its driver asks, the lock its wheels have now, and the share of its grip the wet leaves.</summary>
+    public VehicleControls Controls;
+    public float Steer;
+    public float Grip = 1;
 
     public VehicleFile File
     {
         get
         {
             return Model.File;
+        }
+    }
+
+    /// <summary>Whether someone sits in the seat that drives.</summary>
+    public bool IsDriven
+    {
+        get
+        {
+            int seat = Model.DrivingSeat;
+            return seat >= 0 && !Occupants[seat].IsNone;
         }
     }
 }

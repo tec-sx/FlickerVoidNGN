@@ -38,6 +38,9 @@ internal sealed class VehicleModel
     public readonly WheelDescription[] Wheels;
     public readonly string[] WheelNames;
 
+    /// <summary>The seat that drives, or -1.</summary>
+    public readonly int DrivingSeat;
+
     /// <summary>How many vehicles there are of it.</summary>
     public int Users;
 
@@ -55,6 +58,7 @@ internal sealed class VehicleModel
         CenterOffset = file.CenterOfMass - shapes.GetCenterOfMass(Shape);
         Sides = new VehicleSides(in Hull);
         Driving = DescribeDrive(file.Drive);
+        DrivingSeat = file.FindDrivingSeat();
         Wheels = DescribeWheels(file.Wheels, out WheelNames);
         _materials = new Material?[file.Materials.Length];
         _dented = new Material?[file.Materials.Length];

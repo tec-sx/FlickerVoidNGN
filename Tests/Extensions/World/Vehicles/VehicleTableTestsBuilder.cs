@@ -71,6 +71,33 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
     }
 
+    public Vector3 Place
+    {
+        get
+        {
+            return _game!.Transforms.GetWorldPosition(Vehicle);
+        }
+    }
+
+    /// <summary>Along its nose, in metres a second.</summary>
+    public float Speed
+    {
+        get
+        {
+            return Extension.Vehicles.GetSpeed(Vehicle);
+        }
+    }
+
+    /// <summary>Degrees its roof is off upright.</summary>
+    public float Lean
+    {
+        get
+        {
+            Vector3 up = Vector3.Transform(Vector3.UnitY, _game!.Transforms.GetWorldRotation(Vehicle));
+            return float.RadiansToDegrees(MathF.Acos(Math.Clamp(up.Y, -1, 1)));
+        }
+    }
+
     public VehicleTableTestsBuilder Editing()
     {
         _playing = false;
@@ -131,6 +158,47 @@ public sealed class VehicleTableTestsBuilder : IDisposable
             _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
             _game.RunFrame();
         }
+    }
+
+    public void Drive(float throttle, float steer = 0, float brake = 0, float handBrake = 0)
+    {
+        VehicleControls controls = new VehicleControls { Throttle = throttle, Steer = steer, Brake = brake, HandBrake = handBrake };
+        Extension.Vehicles.SetControls(Vehicle, in controls);
+    }
+
+    /// <summary>Drives straight on until it is this fast.</summary>
+    public void SpeedUp(float speed)
+    {
+        Drive(1);
+        for (int i = 0; i < 60 * 60 && Speed < speed; i++)
+        {
+            Run();
+        }
+
+        Speed.Should().BeGreaterThanOrEqualTo(speed);
+    }
+
+    public void RunUntilSlower(float speed)
+    {
+        for (int i = 0; i < 60 * 60 && Speed > speed; i++)
+        {
+            Run();
+        }
+
+        Speed.Should().BeLessThanOrEqualTo(speed);
+    }
+
+    /// <summary>Puts someone in the driving seat.</summary>
+    public void SitDown()
+    {
+        Vehicle vehicle = Extension.Vehicles.Get(Vehicle);
+        Extension.Vehicles.SetOccupant(vehicle, vehicle.Model.DrivingSeat, _game!.Entities.Create());
+    }
+
+    public void StandUp()
+    {
+        Vehicle vehicle = Extension.Vehicles.Get(Vehicle);
+        Extension.Vehicles.SetOccupant(vehicle, vehicle.Model.DrivingSeat, Entity.None);
     }
 
     public Entity Find(string id)

@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Physics.Wheels;
+
+namespace Straylight.Extensions.Vehicles.Driving;
+
+/// <summary>
+/// Before the bodies move: tells the wheels of every driven vehicle what its driver asks, shaped to it, and lets the others that
+/// still roll brake. Vehicles at rest that nobody drives are not looked at.
+/// </summary>
+internal sealed class VehicleDriveSystem : GameSystem
+{
+    // The share of the grip left on a road as wet as rain makes it, and by how much it must change to be told.
+    private const float WetGrip = 0.7f;
+    private const float GripStep = 0.05f;
+
+    private readonly Game _game;
+    private readonly VehicleTable _vehicles;
+
+    public VehicleDriveSystem(Game game, VehicleTable vehicles)
+        : base("Vehicle driving")
+    {
+        _game = game;
+        _vehicles = vehicles;
+    }
+
+    public override void Update(in FrameTime time)
+    {
+        float grip = GetGrip();
+        List<Vehicle> driven = _vehicles.Driven;
+        for (int i = 0; i < driven.Count; i++)
+        {
+            Drive(driven[i], grip, time.Seconds);
+        }
+
+        ReadOnlySpan<Entity> awake = _game.Physics.Wheels.Awake;
+        for (int i = 0; i < awake.Length; i++)
+        {
+            Vehicle? vehicle = _vehicles.Find(awake[i]);
+            if (vehicle is not null && !vehicle.IsDriven)
+            {
+                RollOut(vehicle, grip);
+            }
+        }
+    }
+
+    private void Drive(Vehicle vehicle, float grip, float seconds)
+    {
+        WheeledTable wheels = _game.Physics.Wheels;
+        if (wheels.IsDirected(vehicle.Entity))
+        {
+            return;
+        }
+
+        float speed = wheels.GetSpeed(vehicle.Entity);
+        vehicle.Steer = DriveShaping.Steer(vehicle.Steer, vehicle.Controls.Steer, speed, vehicle.File.Drive, seconds);
+        VehicleControls shaped = DriveShaping.Shape(in vehicle.Controls, speed, vehicle.File.Drive);
+        SetGrip(vehicle, grip);
+        wheels.SetInput(vehicle.Entity, shaped.Throttle, vehicle.Steer, shaped.Brake, shaped.HandBrake);
+    }
+
+    private void RollOut(Vehicle vehicle, float grip)
+    {
+        WheeledTable wheels = _game.Physics.Wheels;
+        if (wheels.IsDirected(vehicle.Entity))
+        {
+            return;
+        }
+
+        float speed = wheels.GetSpeed(vehicle.Entity);
+        VehicleControls shaped = DriveShaping.RollOut(speed);
+        SetGrip(vehicle, grip);
+        wheels.SetInput(vehicle.Entity, 0, vehicle.Steer, shaped.Brake, shaped.HandBrake);
+    }
+
+    private void SetGrip(Vehicle vehicle, float grip)
+    {
+        if (MathF.Abs(grip - vehicle.Grip) < GripStep)
+        {
+            return;
+        }
+
+        vehicle.Grip = grip;
+        _game.Physics.Wheels.SetGrip(vehicle.Entity, grip);
+    }
+
+    // The roads are as wet as the mood's rain draws them.
+    private float GetGrip()
+    {
+        if (_game.Direction is null)
+        {
+            return 1;
+        }
+
+        float rain = Math.Clamp(_game.Direction.Mood.Current.Rain, 0, 1);
+        return 1 - (1 - WetGrip) * rain;
+    }
+}
