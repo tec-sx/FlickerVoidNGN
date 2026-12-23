@@ -1,0 +1,9 @@
+{
+  "waves": { "wavelength": 1.5, "height": 0.02, "steepness": 0.2, "spread": 180, "calm": 0.6, "dampDepth": 0.3 },
+  "river": { "ripple": 0.03 },
+  "color": { "absorption": [4, 2.2, 3.2], "scatter": [0.05, 0.045, 0.02], "murk": 6, "peak": 0 },
+  "surface": { "gloss": 0.6, "reflection": 0.6, "refraction": 0.02, "detailScale": 0.7, "detailStrength": 0.3, "paint": 1 },
+  "foam": { "color": [0.6, 0.57, 0.42], "crest": 0, "shore": 0.2, "flow": 1.6, "life": 12 },
+  "caustics": { "strength": 0 },
+  "under": { "shafts": 0 }
+}

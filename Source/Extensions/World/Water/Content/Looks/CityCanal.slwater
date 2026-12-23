@@ -1,0 +1,7 @@
+{
+  "waves": { "wavelength": 2.5, "height": 0.05, "steepness": 0.3, "spread": 90, "calm": 0.5, "dampDepth": 0.5 },
+  "color": { "absorption": [0.9, 0.5, 0.6], "scatter": [0.035, 0.05, 0.04], "murk": 1.2, "peak": 0.1 },
+  "surface": { "gloss": 0.95, "detailScale": 1.1, "detailStrength": 0.2, "paint": 0.85 },
+  "foam": { "crest": 0, "shore": 0.08 },
+  "caustics": { "strength": 0.2, "depth": 1 }
+}
