@@ -80,6 +80,8 @@ public sealed class RendererProbeTests : IDisposable
             baked = baker.Bake(_builder.Scene, 0, 3);
         }
 
+        // The baked picture is drawn without rays, so without their occlusion: the live one leaves it out too.
+        renderer.Mood.AmbientOcclusion = 0;
         uint[] live = _builder.RenderFrames(48);
         _builder.Scene.ProbeVolumes.Baked[0] = baked;
         renderer.RayTracing = false;
@@ -89,7 +91,7 @@ public sealed class RendererProbeTests : IDisposable
         int bakedRed = RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(lit, BesideTheWall, Middle));
         renderer.Context.HasProbes.Should().BeTrue("the volume has baked probes");
         bakedRed.Should().BeGreaterThan(10);
-        int tolerance = Math.Max(3, bakedRed / 5);
+        int tolerance = Math.Max(3, bakedRed / 10);
         liveRed.Should().BeCloseTo(bakedRed, (uint)tolerance, "the bake traces the same rays the live probes do");
     }
 
