@@ -1,0 +1,15 @@
+// A sack of grain.
+{
+  "matter": "Cloth",
+  "body": "loose",
+  "mass": 20,
+  "looks": [
+    { "name": "Sack", "file": "Extensions/Props/Materials/Sackcloth.slmat" },
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "lathe": [[0.15, 0], [0.2, 0.04], [0.215, 0.16], [0.2, 0.33], [0.15, 0.45], [0.06, 0.52], [0.045, 0.545]], "sides": 14, "position": [0, 0, 0], "look": "Sack" },
+    { "id": 2, "lathe": [[0.045, 0], [0.09, 0.05], [0.1, 0.075]], "sides": 12, "wall": 0.008, "position": [0, 0.545, 0], "look": "Sack", "solid": false },
+    { "id": 3, "lathe": [[0.052, 0], [0.055, 0.012], [0.05, 0.024]], "sides": 12, "position": [0, 0.533, 0], "look": "Oak", "solid": false }
+  ]
+}

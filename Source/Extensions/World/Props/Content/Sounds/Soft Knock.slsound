@@ -1,0 +1,12 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Soft Knock 1.ogg",
+    "Extensions/Props/Sounds/Soft Knock 2.ogg",
+    "Extensions/Props/Sounds/Soft Knock 3.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.7,
+  "near": 1.5,
+  "range": 16,
+  "pitchSpread": 0.06
+}

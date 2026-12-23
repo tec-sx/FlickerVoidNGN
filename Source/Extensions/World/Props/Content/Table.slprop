@@ -1,0 +1,26 @@
+// A long kitchen table: heavy, and it stands still.
+{
+  "matter": "Hardwood",
+  "mass": 38,
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" }
+  ],
+  "variants": [
+    { "name": "Dark", "looks": { "Oak": "Extensions/Props/Materials/Dark Wood.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "name": "Top.1", "box": [1.6, 0.04, 0.194], "bevel": 0.006, "position": [0.0, 0.72, -0.297], "look": "Oak" },
+    { "id": 2, "name": "Top.2", "box": [1.6, 0.04, 0.194], "bevel": 0.006, "position": [0.0, 0.72, -0.099], "look": "Oak" },
+    { "id": 3, "name": "Top.3", "box": [1.6, 0.04, 0.194], "bevel": 0.006, "position": [0.0, 0.72, 0.099], "look": "Oak" },
+    { "id": 4, "name": "Top.4", "box": [1.6, 0.04, 0.194], "bevel": 0.006, "position": [0.0, 0.72, 0.297], "look": "Oak" },
+    { "id": 5, "box": [0.075, 0.72, 0.075], "bevel": 0.008, "position": [-0.7, 0.0, -0.32], "look": "Oak" },
+    { "id": 6, "box": [0.075, 0.72, 0.075], "bevel": 0.008, "position": [-0.7, 0.0, 0.32], "look": "Oak" },
+    { "id": 7, "box": [0.03, 0.09, 0.565], "bevel": 0.008, "position": [-0.7, 0.63, 0.0], "look": "Oak", "solid": false },
+    { "id": 8, "box": [0.075, 0.72, 0.075], "bevel": 0.008, "position": [0.7, 0.0, -0.32], "look": "Oak" },
+    { "id": 9, "box": [0.075, 0.72, 0.075], "bevel": 0.008, "position": [0.7, 0.0, 0.32], "look": "Oak" },
+    { "id": 10, "box": [0.03, 0.09, 0.565], "bevel": 0.008, "position": [0.7, 0.63, 0.0], "look": "Oak", "solid": false },
+    { "id": 11, "box": [1.33, 0.09, 0.03], "bevel": 0.008, "position": [0.0, 0.63, -0.32], "look": "Oak", "solid": false },
+    { "id": 12, "box": [1.33, 0.09, 0.03], "bevel": 0.008, "position": [0.0, 0.63, 0.32], "look": "Oak", "solid": false }
+  ],
+  "break": { "type": "cells", "pieces": 2, "speed": 0, "seed": 5 }
+}

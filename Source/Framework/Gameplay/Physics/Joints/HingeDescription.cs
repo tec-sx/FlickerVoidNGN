@@ -13,4 +13,13 @@ public struct HingeDescription
     public float Min;
     public float Max;
     public float MaxTorque;
+
+    /// <summary>No motor holds it: it swings and turns by itself, slowed by <see cref="Friction"/>.</summary>
+    public bool IsFree;
+
+    /// <summary>The torque, in newton metres, a free hinge resists turning with.</summary>
+    public float Friction;
+
+    /// <summary>How fast, in swings a second, a free hinge is pulled back to where it was made; 0 is not.</summary>
+    public float Frequency;
 }

@@ -1,0 +1,12 @@
+// Bare pine: pale and dry.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.86, 0.66, 0.42],
+    "texture": "Extensions/Props/Materials/Grain.png",
+    "rampSoftness": 0.7,
+    "wrap": 0.15,
+    "specular": 0.15,
+    "glossiness": 0.3
+  }
+}

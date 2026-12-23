@@ -170,7 +170,13 @@ public sealed class AudioManager : IDisposable
     /// <summary>Plays a sound from a point in the world; a flat sound is heard as it is.</summary>
     public VoiceHandle Play(SoundDefinition sound, Vector3 point)
     {
-        return Start(sound, point, Entity.None, true, 0, 1, Entity.None);
+        return Start(sound, point, Entity.None, true, 0, 1, Entity.None, 1);
+    }
+
+    /// <summary>Plays a sound from a point in the world at a share of its own volume, its pitch times the factor: how hard a thing fell and how big it is.</summary>
+    public VoiceHandle Play(SoundDefinition sound, Vector3 point, float volume, float pitch)
+    {
+        return Start(sound, point, Entity.None, true, 0, volume, Entity.None, pitch);
     }
 
     /// <summary>Plays a sound on an entity it follows; one without a place is heard as it is.</summary>
@@ -183,13 +189,13 @@ public sealed class AudioManager : IDisposable
     public VoiceHandle Play(SoundDefinition sound, Entity source, float delay)
     {
         bool placed = !source.IsNone && _transforms.Has(source);
-        return Start(sound, Vector3.Zero, source, placed, delay, 1, Entity.None);
+        return Start(sound, Vector3.Zero, source, placed, delay, 1, Entity.None, 1);
     }
 
     /// <summary>Plays a sound as it is, in both ears, not in the world: the interface's clicks.</summary>
     public VoiceHandle PlayFlat(SoundDefinition sound)
     {
-        return Start(sound, Vector3.Zero, Entity.None, false, 0, 1, Entity.None);
+        return Start(sound, Vector3.Zero, Entity.None, false, 0, 1, Entity.None, 1);
     }
 
     /// <summary>Fades a voice out over the seconds and ends it.</summary>
@@ -336,7 +342,7 @@ public sealed class AudioManager : IDisposable
     internal VoiceHandle PlayEmitter(SoundDefinition sound, Entity emitter, float volume)
     {
         bool placed = _transforms.Has(emitter);
-        return Start(sound, Vector3.Zero, emitter, placed, 0, volume, emitter);
+        return Start(sound, Vector3.Zero, emitter, placed, 0, volume, emitter, 1);
     }
 
     /// <summary>An emitter's volume over its play's.</summary>
@@ -380,7 +386,7 @@ public sealed class AudioManager : IDisposable
         return left * left;
     }
 
-    private VoiceHandle Start(SoundDefinition sound, Vector3 point, Entity source, bool placed, float delay, float scale, Entity emitter)
+    private VoiceHandle Start(SoundDefinition sound, Vector3 point, Entity source, bool placed, float delay, float scale, Entity emitter, float pitchScale)
     {
         if (_disposed || sound.Clips.Length == 0)
         {
@@ -423,7 +429,7 @@ public sealed class AudioManager : IDisposable
 
         int clip = PickClip(sound);
         float gain = sound.Volume * (1 - (_random.NextSingle() * sound.VolumeSpread));
-        float pitch = sound.Pitch * (1 + (((2 * _random.NextSingle()) - 1) * sound.PitchSpread));
+        float pitch = sound.Pitch * pitchScale * (1 + (((2 * _random.NextSingle()) - 1) * sound.PitchSpread));
         VoiceDescription description = new VoiceDescription(sound.Bus);
         description.Pitch = pitch;
         description.Loops = sound.Loops;

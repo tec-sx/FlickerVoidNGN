@@ -1,0 +1,12 @@
+// Burnt through: black and cracked, ash on its edges.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Char.png",
+    "tint": [0.55, 0.5, 0.48],
+    "rampSoftness": 0.9,
+    "wrap": 0.1,
+    "specular": 0.05,
+    "glossiness": 0.2
+  }
+}

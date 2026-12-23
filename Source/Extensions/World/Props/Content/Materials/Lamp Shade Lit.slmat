@@ -1,0 +1,10 @@
+// The linen with the bulb behind it.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Sackcloth.png",
+    "tint": [1, 0.72, 0.42],
+    "glow": 1.9,
+    "lit": 0.4
+  }
+}

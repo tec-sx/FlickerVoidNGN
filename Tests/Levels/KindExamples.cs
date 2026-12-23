@@ -103,6 +103,7 @@ public static class KindExamples
             """),
         new KindExample("fitting", "{ \"width\": 1.8, \"height\": 1.7, \"anchor\": \"free\", \"lift\": 0.2, \"corners\": [0.1, 0.2, 0.3, 0.4], \"frame\": 0.07, \"window\": false, \"glass\": true, "
             + "\"door\": { \"leaves\": 2, \"motion\": \"swing\", \"hinge\": \"left\", \"slide\": \"right\", \"opens\": \"in\", \"angle\": 80, \"thickness\": 0.06, \"margin\": 0.03, \"handleHeight\": 1.1, \"handleInset\": 0.12, \"windowWidth\": 0.3, \"windowHeight\": 0.4, \"windowFrom\": 1.3, \"windowGlass\": false }, \"resize\": true }"),
+        new KindExample("prop", "{ \"file\": \"Extensions/Props/Crate.slprop\", \"variant\": \"Red\", \"wear\": 0.5, \"body\": \"still\", \"broke\": [{ \"type\": \"igniteProp\" }] }"),
         new KindExample("vehicle", "{ \"file\": \"Extensions/Vehicles/SmallCar.slvehicle\", \"locked\": true, \"lamps\": true, \"condition\": [1, 0.5, 1, 0.25] }"),
         new KindExample("startCamera", "{ \"transition\": { \"type\": \"fade\", \"seconds\": 0.4, \"inSeconds\": 1, \"color\": [0.1, 0.2, 0.3] } }", "\"camera\": { }"),
         new KindExample("cameraCue", "{ \"camera\": \"" + Camera + "\", \"switch\": \"push\", \"transition\": { \"type\": \"blend\", \"seconds\": 2, \"ease\": \"easeIn\" }, \"on\": \"both\", \"exitCamera\": \"" + Camera + "\", \"exitTransition\": { \"type\": \"dissolve\", \"seconds\": 0.7 }, \"once\": true, \"when\": [ { \"type\": \"fact\", \"fact\": \"Found.Key\" } ] }", "\"trigger\": " + Shape),

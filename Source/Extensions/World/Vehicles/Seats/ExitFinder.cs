@@ -26,7 +26,7 @@ internal sealed class ExitFinder
     // Under this it lies on its side or its roof.
     private const float Upright = 0.5f;
 
-    private static readonly LayerMask Standing = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
+    private static readonly LayerMask Standing = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Loose);
     private static readonly LayerMask InTheWay = Standing.With(PhysicsLayerType.Character);
 
     private readonly PhysicsManager _physics;

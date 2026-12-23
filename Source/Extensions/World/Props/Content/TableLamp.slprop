@@ -1,0 +1,18 @@
+// A small lamp for a table or a chest.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "mass": 1.6,
+  "looks": [
+    { "name": "Blue", "file": "Extensions/Props/Materials/Blue Glaze.slmat" },
+    { "name": "Shade", "file": "Extensions/Props/Materials/Lamp Shade.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Foot", "lathe": [[0.055, 0], [0.06, 0.01], [0.075, 0.06], [0.07, 0.11], [0.03, 0.16], [0.014, 0.18], [0.013, 0.22]], "sides": 16, "position": [0, 0, 0], "look": "Blue" },
+    { "id": 2, "name": "Shade", "lathe": [[0.12, 0], [0.07, 0.14]], "sides": 18, "wall": 0.005, "position": [0, 0.21, 0], "look": "Shade", "matter": "Cloth" }
+  ],
+  "helpers": [
+    { "name": "Bulb", "type": "light", "position": [0, 0.27, 0], "color": [1, 0.68, 0.36], "intensity": 5, "range": 4.5, "glow": { "look": "Shade", "file": "Extensions/Props/Materials/Lamp Shade Lit.slmat" } }
+  ],
+  "break": { "type": "cells", "pieces": 6, "layers": 2 }
+}

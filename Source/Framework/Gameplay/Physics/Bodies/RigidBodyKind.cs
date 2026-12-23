@@ -21,7 +21,7 @@ internal sealed class RigidBodyKind : ComponentKind
     public const string Key = "rigidBody";
 
     private static readonly string[] KindNames = { "static", "kinematic", "dynamic" };
-    private static readonly string[] LayerNames = { "static", "moving", "character", "debris" };
+    private static readonly string[] LayerNames = { "static", "moving", "character", "debris", "loose" };
 
     private readonly PhysicsManager _physics;
     private readonly PhysicsScenes _scenes;

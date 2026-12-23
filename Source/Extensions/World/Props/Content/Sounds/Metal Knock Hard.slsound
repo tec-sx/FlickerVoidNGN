@@ -1,0 +1,11 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Metal Knock Hard 1.ogg",
+    "Extensions/Props/Sounds/Metal Knock Hard 2.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.6,
+  "near": 1.5,
+  "range": 40,
+  "pitchSpread": 0.06
+}

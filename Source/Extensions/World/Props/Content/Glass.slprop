@@ -1,0 +1,12 @@
+// A drinking glass.
+{
+  "matter": "Glass",
+  "body": "loose",
+  "looks": [
+    { "name": "Clear", "file": "Extensions/Props/Materials/Clear Glass.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.028, 0], [0.031, 0.006], [0.038, 0.11]], "sides": 14, "wall": 0.003, "position": [0, 0, 0], "look": "Clear" }
+  ],
+  "break": { "type": "cells", "pieces": 5, "layers": 1 }
+}

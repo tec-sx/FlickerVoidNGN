@@ -1,0 +1,12 @@
+// A green blue coat on wood, brushed on.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.16, 0.36, 0.36],
+    "texture": "Extensions/Props/Materials/Coat.png",
+    "rampSoftness": 0.7,
+    "wrap": 0.15,
+    "specular": 0.3,
+    "glossiness": 0.45
+  }
+}

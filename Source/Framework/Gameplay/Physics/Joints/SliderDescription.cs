@@ -9,4 +9,8 @@ public struct SliderDescription
     public float Min;
     public float Max;
     public float MaxForce;
+
+    /// <summary>No motor holds it: it slides by itself, slowed by <see cref="Friction"/> newtons.</summary>
+    public bool IsFree;
+    public float Friction;
 }

@@ -1,0 +1,39 @@
+// A nailed crate to carry: 14 kg of planks that burst when it is thrown at a wall.
+{
+  "matter": "Wood",
+  "body": "loose",
+  "mass": 14,
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" },
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" }
+  ],
+  "variants": [
+    { "name": "Red", "looks": { "Oak": "Extensions/Props/Materials/Red Paint.slmat" } },
+    { "name": "Teal", "looks": { "Oak": "Extensions/Props/Materials/Teal Paint.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "box": [0.48, 0.018, 0.48], "bevel": 0.008, "position": [0.0, 0.012, 0.0], "look": "Oak" },
+    { "id": 2, "name": "Lid", "box": [0.488, 0.018, 0.488], "bevel": 0.008, "position": [0.0, 0.474, 0.0], "look": "Oak" },
+    { "id": 3, "box": [0.018, 0.48, 0.47], "bevel": 0.008, "position": [0.23, 0.01, 0.0], "look": "Oak" },
+    { "id": 4, "box": [0.018, 0.48, 0.47], "bevel": 0.008, "position": [-0.23, 0.01, 0.0], "look": "Oak" },
+    { "id": 5, "box": [0.47, 0.48, 0.018], "bevel": 0.008, "position": [0.0, 0.01, 0.23], "look": "Oak" },
+    { "id": 6, "box": [0.47, 0.48, 0.018], "bevel": 0.008, "position": [0.0, 0.01, -0.23], "look": "Oak" },
+    { "id": 7, "box": [0.05, 0.5, 0.05], "bevel": 0.008, "position": [0.225, 0.0, 0.225], "look": "Pine" },
+    { "id": 8, "box": [0.05, 0.5, 0.05], "bevel": 0.008, "position": [0.225, 0.0, -0.225], "look": "Pine" },
+    { "id": 9, "box": [0.05, 0.5, 0.05], "bevel": 0.008, "position": [-0.225, 0.0, 0.225], "look": "Pine" },
+    { "id": 10, "box": [0.05, 0.5, 0.05], "bevel": 0.008, "position": [-0.225, 0.0, -0.225], "look": "Pine" },
+    { "id": 11, "box": [0.026, 0.05, 0.4], "bevel": 0.008, "position": [0.237, 0.0, 0.0], "look": "Pine", "solid": false },
+    { "id": 12, "box": [0.026, 0.05, 0.4], "bevel": 0.008, "position": [-0.237, 0.0, 0.0], "look": "Pine", "solid": false },
+    { "id": 13, "box": [0.4, 0.05, 0.026], "bevel": 0.008, "position": [0.0, 0.0, 0.237], "look": "Pine", "solid": false },
+    { "id": 14, "box": [0.4, 0.05, 0.026], "bevel": 0.008, "position": [0.0, 0.0, -0.237], "look": "Pine", "solid": false },
+    { "id": 15, "box": [0.026, 0.05, 0.4], "bevel": 0.008, "position": [0.237, 0.45, 0.0], "look": "Pine", "solid": false },
+    { "id": 16, "box": [0.026, 0.05, 0.4], "bevel": 0.008, "position": [-0.237, 0.45, 0.0], "look": "Pine", "solid": false },
+    { "id": 17, "box": [0.4, 0.05, 0.026], "bevel": 0.008, "position": [0.0, 0.45, 0.237], "look": "Pine", "solid": false },
+    { "id": 18, "box": [0.4, 0.05, 0.026], "bevel": 0.008, "position": [0.0, 0.45, -0.237], "look": "Pine", "solid": false },
+    { "id": 19, "box": [0.5657, 0.04, 0.02], "bevel": 0.005, "position": [0.0141, 0.2359, 0.238], "rotation": [0.0, 0.0, 0.3827, 0.9239], "look": "Pine", "solid": false },
+    { "id": 20, "box": [0.5657, 0.04, 0.02], "bevel": 0.005, "position": [-0.0141, 0.2359, -0.238], "rotation": [0.0, 0.0, -0.3827, 0.9239], "look": "Pine", "solid": false },
+    { "id": 21, "box": [0.02, 0.04, 0.5657], "bevel": 0.005, "position": [0.238, 0.2359, -0.0141], "rotation": [0.3827, 0.0, 0.0, 0.9239], "look": "Pine", "solid": false },
+    { "id": 22, "box": [0.02, 0.04, 0.5657], "bevel": 0.005, "position": [-0.238, 0.2359, 0.0141], "rotation": [-0.3827, 0.0, 0.0, 0.9239], "look": "Pine", "solid": false }
+  ],
+  "break": { "type": "cells", "pieces": 2, "speed": 6, "seed": 3 }
+}

@@ -1,0 +1,12 @@
+// Tooled green leather.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Coat.png",
+    "tint": [0.11, 0.24, 0.14],
+    "rampSoftness": 0.7,
+    "wrap": 0.2,
+    "specular": 0.4,
+    "glossiness": 0.5
+  }
+}

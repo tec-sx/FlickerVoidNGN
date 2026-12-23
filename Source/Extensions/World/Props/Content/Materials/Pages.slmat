@@ -1,0 +1,11 @@
+// The edges of paper.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.88, 0.82, 0.68],
+    "rampSoftness": 1,
+    "wrap": 0.3,
+    "specular": 0,
+    "glossiness": 0.1
+  }
+}

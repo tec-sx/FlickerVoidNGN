@@ -31,6 +31,7 @@
     <Project Path="../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
     <Project Path="../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <Project Path="../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+    <Project Path="../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <Project Path="../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <Project Path="../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
   </Folder>
@@ -63,6 +64,7 @@
     <Project Path="../Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
     <Project Path="../Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
     <Project Path="../Source/Kits/Protagonist/Driving/Straylight.Kits.Driving.csproj" />
+    <Project Path="../Source/Kits/Protagonist/Handling/Straylight.Kits.Handling.csproj" />
     <Project Path="../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
     <Project Path="../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
   </Folder>

@@ -1,0 +1,29 @@
+// A wardrobe: opening one door opens the other.
+{
+  "matter": "Hardwood",
+  "mass": 80,
+  "looks": [
+    { "name": "Dark", "file": "Extensions/Props/Materials/Dark Wood.slmat" },
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" },
+    { "name": "Brass", "file": "Engine/Rendering/Materials/Brass.slmat" },
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "box": [0.028, 1.85, 0.55], "bevel": 0.008, "position": [-0.536, 0.0, 0.0], "look": "Dark" },
+    { "id": 2, "box": [0.028, 1.85, 0.55], "bevel": 0.008, "position": [0.536, 0.0, 0.0], "look": "Dark" },
+    { "id": 3, "box": [1.16, 0.05, 0.6], "bevel": 0.014, "position": [0.0, 1.85, 0.0], "look": "Dark" },
+    { "id": 4, "box": [1.044, 1.75, 0.014], "bevel": 0.008, "position": [0.0, 0.1, -0.268], "look": "Dark" },
+    { "id": 5, "box": [1.044, 0.08, 0.52], "bevel": 0.008, "position": [0.0, 0.0, -0.01], "look": "Dark" },
+    { "id": 6, "box": [1.044, 0.02, 0.47], "bevel": 0.003, "position": [0.0, 1.54, -0.02], "look": "Pine" },
+    { "id": 7, "cylinder": [0.013, 1.044, 12], "position": [0.522, 1.42, -0.02], "rotation": [0.0, 0.0, 0.7071, 0.7071], "look": "Brass", "solid": false, "matter": "Metal" },
+    { "id": 8, "name": "Door.Left", "box": [0.538, 1.75, 0.022], "bevel": 0.008, "position": [-0.274, 0.09, 0.288], "look": "Dark", "joint": { "type": "hinge", "axis": [0, -1.0, 0], "point": [-0.546, 0.965, 0.277], "max": 105, "open": 100, "speed": 120 } },
+    { "id": 9, "box": [0.404, 0.735, 0.012], "bevel": 0.006, "position": [-0.274, 0.195, 0.303], "look": "Oak", "parent": 8, "solid": false },
+    { "id": 10, "box": [0.404, 0.63, 0.012], "bevel": 0.006, "position": [-0.274, 1.0875, 0.303], "look": "Oak", "parent": 8, "solid": false },
+    { "id": 11, "lathe": [[0.009, 0], [0.01, 0.014], [0.02, 0.02], [0.017, 0.034]], "sides": 10, "position": [-0.045, 0.95, 0.299], "rotation": [0.7071, 0.0, 0.0, 0.7071], "look": "Brass", "parent": 8, "solid": false, "matter": "Metal" },
+    { "id": 12, "name": "Door.Right", "box": [0.538, 1.75, 0.022], "bevel": 0.008, "position": [0.274, 0.09, 0.288], "look": "Dark", "joint": { "type": "hinge", "axis": [0, 1.0, 0], "point": [0.546, 0.965, 0.277], "max": 105, "open": 100, "speed": 120, "drive": "follows", "leader": 8 } },
+    { "id": 13, "box": [0.404, 0.735, 0.012], "bevel": 0.006, "position": [0.274, 0.195, 0.303], "look": "Oak", "parent": 12, "solid": false },
+    { "id": 14, "box": [0.404, 0.63, 0.012], "bevel": 0.006, "position": [0.274, 1.0875, 0.303], "look": "Oak", "parent": 12, "solid": false },
+    { "id": 15, "lathe": [[0.009, 0], [0.01, 0.014], [0.02, 0.02], [0.017, 0.034]], "sides": 10, "position": [0.045, 0.95, 0.299], "rotation": [0.7071, 0.0, 0.0, 0.7071], "look": "Brass", "parent": 12, "solid": false, "matter": "Metal" }
+  ],
+  "break": { "type": "parts", "speed": 0 }
+}

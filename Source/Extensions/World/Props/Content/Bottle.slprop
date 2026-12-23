@@ -1,0 +1,12 @@
+// A wine bottle.
+{
+  "matter": "Glass",
+  "body": "loose",
+  "looks": [
+    { "name": "Glass", "file": "Engine/Rendering/Materials/Bottle.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.034, 0], [0.038, 0.006], [0.038, 0.17], [0.034, 0.2], [0.016, 0.235], [0.0145, 0.285], [0.017, 0.29], [0.017, 0.3]], "sides": 14, "wall": 0.004, "position": [0, 0, 0], "look": "Glass" }
+  ],
+  "break": { "type": "cells", "pieces": 6, "layers": 3 }
+}

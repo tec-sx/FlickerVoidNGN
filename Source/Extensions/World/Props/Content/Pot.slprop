@@ -1,0 +1,16 @@
+// A clay storage jar that breaks into shards.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "looks": [
+    { "name": "Clay", "file": "Extensions/Props/Materials/Clay.slmat" }
+  ],
+  "variants": [
+    { "name": "Blue", "looks": { "Clay": "Extensions/Props/Materials/Blue Glaze.slmat" } },
+    { "name": "Cream", "looks": { "Clay": "Extensions/Props/Materials/Cream Glaze.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.085, 0], [0.13, 0.05], [0.168, 0.14], [0.172, 0.21], [0.15, 0.29], [0.108, 0.345], [0.098, 0.37], [0.118, 0.4]], "sides": 18, "wall": 0.012, "position": [0, 0, 0], "look": "Clay" }
+  ],
+  "break": { "type": "cells", "pieces": 7, "layers": 3 }
+}

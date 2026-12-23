@@ -14,7 +14,7 @@ namespace Straylight.Framework.Physics.Joints;
 /// <summary>
 /// Hinges and sliders between a dynamic body and its parent's body (or the world), driven to a target at a speed: a door's angle,
 /// a platform's height. Where a joint was made is 0. A joint holds its target with a stiff spring, and on its way there is turned
-/// or pushed at the speed asked for, no faster than its motor's torque or force allows.
+/// or pushed at the speed asked for, no faster than its motor's torque or force allows; a free one has no motor.
 /// </summary>
 public sealed class JointTable : IDisposable
 {
@@ -22,6 +22,7 @@ public sealed class JointTable : IDisposable
     private const float PositionTolerance = 0.001f;
     private const float HoldFrequency = 10;
     private const float HoldDamping = 1;
+    private const float SpringDamping = 0.15f;
     private const float DefaultLimit = 100000;
 
     private readonly PhysicsManager _physics;
@@ -96,11 +97,24 @@ public sealed class JointTable : IDisposable
         settings.NormalAxis2 = normal;
         settings.LimitsMin = min;
         settings.LimitsMax = max;
-        settings.MotorSettings = new Jolt.MotorSettings(HoldFrequency, HoldDamping, DefaultLimit, torque);
+        float frequency = HoldFrequency;
+        float damping = HoldDamping;
+        if (description.IsFree)
+        {
+            frequency = Math.Clamp(description.Frequency, 0, HoldFrequency);
+            damping = SpringDamping;
+            settings.MaxFrictionTorque = Math.Clamp(description.Friction, 0, DefaultLimit);
+        }
+
+        settings.MotorSettings = new Jolt.MotorSettings(frequency, damping, DefaultLimit, torque);
         Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
         Jolt.HingeConstraint hinge = (Jolt.HingeConstraint)constraint;
-        hinge.MotorState = Jolt.MotorState.Position;
-        hinge.TargetAngle = 0;
+        if (!description.IsFree || frequency > 0)
+        {
+            hinge.MotorState = Jolt.MotorState.Position;
+            hinge.TargetAngle = 0;
+        }
+
         return Keep(constraint, JointKindType.Hinge, body, parent, description.Point, description.Axis, min, max, torque);
     }
 
@@ -127,10 +141,19 @@ public sealed class JointTable : IDisposable
         settings.LimitsMin = min;
         settings.LimitsMax = max;
         settings.MotorSettings = new Jolt.MotorSettings(HoldFrequency, HoldDamping, force, DefaultLimit);
+        if (description.IsFree)
+        {
+            settings.MaxFrictionForce = Math.Clamp(description.Friction, 0, DefaultLimit);
+        }
+
         Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
         Jolt.SliderConstraint slider = (Jolt.SliderConstraint)constraint;
-        slider.MotorState = Jolt.MotorState.Position;
-        slider.TargetPosition = 0;
+        if (!description.IsFree)
+        {
+            slider.MotorState = Jolt.MotorState.Position;
+            slider.TargetPosition = 0;
+        }
+
         return Keep(constraint, JointKindType.Slider, body, parent, Vector3.Zero, description.Axis, min, max, force);
     }
 

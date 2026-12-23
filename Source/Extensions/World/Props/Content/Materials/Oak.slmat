@@ -1,0 +1,12 @@
+// Oiled oak: honey brown, the grain in brush strokes.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.62, 0.41, 0.24],
+    "texture": "Extensions/Props/Materials/Grain.png",
+    "rampSoftness": 0.7,
+    "wrap": 0.15,
+    "specular": 0.25,
+    "glossiness": 0.4
+  }
+}
