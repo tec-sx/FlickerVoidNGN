@@ -36,14 +36,14 @@ internal sealed class PlantSkeleton
     public float[] ClumpWeight = new float[64];
     public float[] ClumpPhase = new float[64];
     public byte[] ClumpTile = new byte[64];
-    public int[] ClumpMass = new int[64];
 
     /// <summary>The first of the clumps that are blossom; the rest are leaves.</summary>
     public int BlossomCount;
 
+    /// <summary>The balls the crown is laid in as: their middles and half their sizes each way.</summary>
     public int MassCount;
-    public Vector3[] MassCenter = new Vector3[48];
-    public float[] MassRadius = new float[48];
+    public readonly Vector3[] MassCenter = new Vector3[42];
+    public readonly Vector3[] MassHalf = new Vector3[42];
 
     public void Clear()
     {
@@ -113,7 +113,6 @@ internal sealed class PlantSkeleton
         Array.Resize(ref ClumpWeight, count);
         Array.Resize(ref ClumpPhase, count);
         Array.Resize(ref ClumpTile, count);
-        Array.Resize(ref ClumpMass, count);
     }
 
     /// <summary>Where a branch is at a share of its length, how it is turned there and how thick it is.</summary>

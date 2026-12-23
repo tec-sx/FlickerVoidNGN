@@ -88,6 +88,12 @@ internal sealed class PlantFile
         sway.Radius = radius;
         sway.FadeTo = Fade;
         sway.Facing = Leaves.Facing;
+        if (IsTuft)
+        {
+            // Of a tuft only the heads are cards, and a flower looks at whoever looks at it.
+            sway.Facing = 1;
+        }
+
         return sway;
     }
 }

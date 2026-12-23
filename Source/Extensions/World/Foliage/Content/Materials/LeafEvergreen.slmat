@@ -1,5 +1,5 @@
 // Needles and scales, which the season leaves alone.
 {
   "parent": "Extensions/Foliage/Masters/Leaf.slmaster",
-  "parameters": { "cutoff": 0.5, "wrap": 0.3, "rampSoftness": 0.75, "shadowTint": [0.05, 0.1, 0.07], "scatter": [0.4, 0.6, 0.3], "scatterWidth": 0.6, "turns": 0, "falls": 0 }
+  "parameters": { "cutoff": 0.5, "wrap": 0.2, "rampSoftness": 0.75, "shadowTint": [0.05, 0.1, 0.07], "scatter": [0.4, 0.6, 0.3], "scatterWidth": 0.6, "turns": 0, "falls": 0 }
 }

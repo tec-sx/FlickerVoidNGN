@@ -99,7 +99,7 @@ internal static class PlantPainter
                 PaintClump(tile, 48, 0.17f, 0.24f, 0.22f, 0.8f, 0.31f, ref random);
                 break;
             case StrokeType.Needle:
-                PaintClump(tile, 90, 0.2f, 0.32f, 0.05f, 0.5f, 0.24f, ref random);
+                PaintBough(tile, ref random);
                 break;
             case StrokeType.Frond:
                 PaintStrands(tile, ref random);
@@ -146,6 +146,26 @@ internal static class PlantPainter
             Vector2 foot = Hold(middle - along);
             Vector2 tip = Hold(middle + along);
             tile.PaintLeaf(foot, tip, width, roundness, value, 0.03f);
+        }
+    }
+
+    // A bough of needles seen from outside: fans that hang from its spine, the lower and later ones lighter at their tips.
+    private static void PaintBough(PaintedTile tile, ref SeededRandom random)
+    {
+        const int Fans = 9;
+        for (int i = 0; i < Fans; i++)
+        {
+            float layer = (float)i / (Fans - 1);
+            float aside = (Fraction(i * 0.618034f) - 0.5f) * 0.62f;
+            Vector2 root = new Vector2(0.5f + aside, 0.16f + 0.34f * layer - 0.35f * MathF.Abs(aside) * layer);
+            for (int k = 0; k < 13; k++)
+            {
+                float turn = ((k + random.NextSingle()) / 13 - 0.5f) * 2.3f + aside * 1.1f;
+                float length = 0.4f * (1 - 0.22f * MathF.Abs(turn)) * (0.8f + 0.3f * random.NextSingle());
+                Vector2 tip = root + new Vector2(MathF.Sin(turn), MathF.Cos(turn) * 0.95f) * length;
+                float value = 0.5f + 0.42f * layer + 0.1f * random.NextSingle();
+                tile.PaintLeaf(root, Hold(tip), 0.055f, 0.55f, value, 0);
+            }
         }
     }
 
@@ -197,9 +217,12 @@ internal static class PlantPainter
         }
     }
 
+    // A flower on its stalk, seen a little from above.
     private static void PaintFlower(PaintedTile tile, ref SeededRandom random)
     {
         int petals = 6 + random.Next(0, 3);
+        Vector2 middle = new Vector2(0.5f, 0.3f);
+        tile.PaintBlade(new Vector2(0.5f, 1), new Vector2(0.47f, 0.7f), middle, 0.012f, 0.3f);
         for (int i = 0; i < petals * 2; i++)
         {
             float bearing = MathF.Tau * (i + 0.5f * (i / petals)) / petals + 0.15f * random.NextSingle();
@@ -210,22 +233,22 @@ internal static class PlantPainter
                 value = 0.98f;
             }
 
-            Vector2 middle = new Vector2(0.5f, 0.5f);
-            tile.PaintLeaf(middle + along * 0.04f, middle + along * (0.44f - 0.08f * (i / petals)), 0.24f, 0.45f, value, 0.04f);
+            tile.PaintLeaf(middle + along * 0.03f, middle + along * (0.27f - 0.05f * (i / petals)), 0.24f, 0.45f, value, 0.04f);
         }
 
-        tile.PaintLeaf(new Vector2(0.41f, 0.5f), new Vector2(0.59f, 0.5f), 0.45f, 0.4f, 0.42f, 0);
+        tile.PaintLeaf(middle - new Vector2(0.055f, 0), middle + new Vector2(0.055f, 0), 0.45f, 0.4f, 0.4f, 0);
     }
 
     // A reed's plume: short strokes along an upright spine, thickest in the middle.
     private static void PaintPlume(PaintedTile tile, ref SeededRandom random)
     {
+        tile.PaintBlade(new Vector2(0.5f, 1.02f), new Vector2(0.49f, 0.8f), new Vector2(0.5f, 0.5f), 0.014f, 0.5f);
         for (int i = 0; i < 70; i++)
         {
             float share = random.NextSingle();
-            float body = 0.13f * MathF.Pow(4 * share * (1 - share), 0.6f) + 0.015f;
+            float body = 0.1f * MathF.Pow(4 * share * (1 - share), 0.6f) + 0.015f;
             float aside = random.NextSingle() * 2 - 1;
-            Vector2 foot = new Vector2(0.5f + aside * body * 0.5f, 0.97f - 0.86f * share);
+            Vector2 foot = new Vector2(0.5f + aside * body * 0.5f, 0.68f - 0.56f * share);
             Vector2 tip = foot + new Vector2(aside * body * 0.9f, -0.11f);
             tile.PaintLeaf(foot, Hold(tip), 0.14f, 0.7f, 0.55f + 0.45f * i / 70, 0.02f);
         }
@@ -359,6 +382,11 @@ internal static class PlantPainter
         }
 
         return passing * 4f / level.Length;
+    }
+
+    private static float Fraction(float value)
+    {
+        return value - MathF.Floor(value);
     }
 
     private static float Smooth(float value, float least, float most)

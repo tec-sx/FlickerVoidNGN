@@ -37,17 +37,17 @@ internal static class PlantHabits
                 SetOrder(file, 1, 13, 48, 0.36f, 0.4f, 0.32f, 5, 4);
                 SetOrder(file, 2, 4, 45, 0.55f, 0.6f, 0.3f, 4, 3);
                 SetOrder(file, 3, 3, 40, 0.5f, 0.65f, 0.3f, 3, 3);
-                FillCrown(file, CrownShapeType.Flame, -0.2f, true, StrokeType.Pointed, 150, 0.8f, 3);
+                FillCrown(file, CrownShapeType.Flame, -0.2f, true, StrokeType.Pointed, 170, 0.8f, 5);
                 file.LeafColor = new Vector3(0.3f, 0.42f, 0.1f);
                 file.BarkColor = new Vector3(0.72f, 0.7f, 0.64f);
                 file.Fade = 0.3f;
                 break;
             case PlantHabitType.Weeping:
-                FillWood(file, 8, 0.5f, 0.3f, 0.5f, 0.05f, 0.5f);
-                SetOrder(file, 1, 7, 55, 0.75f, 0.5f, 0.4f, 7, 5);
-                SetOrder(file, 2, 6, 55, 0.7f, 0.55f, 0.3f, 6, 4);
+                FillWood(file, 8, 0.72f, 0.3f, 0.5f, 0.05f, 0.5f);
+                SetOrder(file, 1, 9, 50, 0.6f, 0.5f, 0.4f, 7, 5);
+                SetOrder(file, 2, 5, 50, 0.6f, 0.55f, 0.3f, 6, 4);
                 SetOrder(file, 3, 3, 30, 0.9f, 0.6f, 0.3f, 5, 3);
-                FillCrown(file, CrownShapeType.Hemisphere, -0.8f, true, StrokeType.Frond, 260, 0.95f, 4);
+                FillCrown(file, CrownShapeType.Hemisphere, -0.8f, false, StrokeType.Frond, 280, 1, 0);
                 file.LeafColor = new Vector3(0.29f, 0.41f, 0.12f);
                 file.Touch = 0.2f;
                 break;
@@ -108,10 +108,10 @@ internal static class PlantHabits
                 break;
             default:
                 FillWood(file, 9, 0.55f, 0.28f, 0.6f, 0.04f, 0.25f);
-                SetOrder(file, 1, 7, 58, 0.62f, 0.55f, 0.35f, 6, 5);
+                SetOrder(file, 1, 8, 62, 0.66f, 0.55f, 0.42f, 6, 5);
                 SetOrder(file, 2, 4, 50, 0.55f, 0.6f, 0.3f, 4, 4);
                 SetOrder(file, 3, 3, 38, 0.5f, 0.65f, 0.3f, 3, 3);
-                FillCrown(file, CrownShapeType.Sphere, 0.1f, true, StrokeType.Broad, 200, 1.05f, 5);
+                FillCrown(file, CrownShapeType.Sphere, 0.1f, true, StrokeType.Broad, 240, 1.05f, 6);
                 break;
         }
 

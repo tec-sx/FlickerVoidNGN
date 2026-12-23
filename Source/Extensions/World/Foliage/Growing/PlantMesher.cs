@@ -42,13 +42,7 @@ internal static class PlantMesher
         int solids = (int)MathF.Ceiling(skeleton.ClumpCount * file.ShadowDensity);
         for (int i = 0; i < solids; i++)
         {
-            Vector3 inside = skeleton.MassCenter[skeleton.ClumpMass[i]];
-            if (file.Leaves.Masses == 0)
-            {
-                inside = new Vector3(0, skeleton.ClumpCenter[i].Y, 0);
-            }
-
-            Vector3 middle = Vector3.Lerp(inside, skeleton.ClumpCenter[i], 0.8f);
+            Vector3 middle = skeleton.ClumpCenter[i] - skeleton.ClumpNormal[i] * (0.5f * skeleton.ClumpSide[i]);
             VertexSway sway = new VertexSway(skeleton.ClumpWeight[i], skeleton.ClumpPhase[i], 0, 1);
             AddSolid(middle, 0.55f * skeleton.ClumpSide[i], sway, mesh);
         }
@@ -278,7 +272,7 @@ internal static class PlantMesher
         int first = mesh.VertexCount;
         for (int i = 0; i < 4; i++)
         {
-            float bearing = MathF.Tau * i / 4;
+            float bearing = MathF.Tau * (i + sway.Phase / 64f) / 4;
             Vector3 outward = new Vector3(MathF.Cos(bearing), 0, MathF.Sin(bearing));
             mesh.AddVertex(center + outward * radius, outward, Vector2.Zero, sway);
         }

@@ -27,7 +27,9 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     surface.Albedo.rgb *= lerp(float3(0.82, 0.96, 1.16), float3(1.14, 1.03, 0.78), saturate(value * 1.4 - 0.4));
     surface.Albedo.rgb = VaryPlant(surface.Albedo.rgb, chance, parameters.Variation);
     surface.Albedo.rgb = VaryPlant(surface.Albedo.rgb, branch, parameters.Variation * 0.7);
-    surface.Albedo.rgb *= input.Plant.x;
+
+    // The shade inside a crown is the sky's: cooler the deeper it is.
+    surface.Albedo.rgb *= input.Plant.x * lerp(float3(0.7, 0.95, 1.25), 1, input.Plant.x);
 
     if (parameters.RootBlend > 0 && frame.GroundColor != None)
     {

@@ -106,10 +106,10 @@ internal static class TuftBuilder
         float phase;
         int tile;
         Place(file, variant, card, cards, out root, out side, out outward, out height, out phase, out tile);
-        float half = file.Tuft.Width * 0.25f * growth;
+        float half = file.Tuft.Width * 0.32f * growth;
         VertexSway sway = new VertexSway(1, phase, half, 1);
         half = sway.Half / 255f * VertexSway.MostHalf;
-        Vector3 center = Bend(file, root, outward, height, 0.92f);
+        Vector3 center = Bend(file, root, outward, height, 0.85f) + new Vector3(0, 0.3f * half, 0);
         Vector3 normal = Vector3.Normalize(new Vector3(0, 1, 0) + outward * 0.35f);
         Vector3 across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, normal));
         PlantMesher.AddCard(center, across * half, Vector3.Cross(normal, across) * half, normal, tile & 1, sway, mesh);
