@@ -53,6 +53,28 @@ public abstract class TimelineClip
         return weight;
     }
 
+    /// <summary>How much the clip counts at <paramref name="time"/> when it lasts on past its end: rising over its blend in and never falling.</summary>
+    public float WeightHeldAt(float time)
+    {
+        if (time < Start)
+        {
+            return 0;
+        }
+
+        float weight = 1;
+        if (BlendIn > 0)
+        {
+            weight = Math.Clamp((time - Start) / BlendIn, 0, 1);
+        }
+
+        if (Curve == FadeCurve.Ease)
+        {
+            return Ease.InOut(weight);
+        }
+
+        return weight;
+    }
+
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {

@@ -8,4 +8,7 @@ public enum TimelineEnd
 
     /// <summary>They hold the timeline's last poses until it is stopped, as an actor sitting down stays seated.</summary>
     Hold,
+
+    /// <summary>It starts again with the time left over, its scopes kept, until it is stopped, as a dance goes round.</summary>
+    Loop,
 }

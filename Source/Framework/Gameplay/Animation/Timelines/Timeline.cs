@@ -87,9 +87,10 @@ public sealed class Timeline
     /// <summary>
     /// Checks the file against the setup's scopes and orders its clips, then has its blocks check themselves; throws on a binding,
     /// lane, place, <c>Use</c> event or block that makes no sense, and lists as problems what the setup's <paramref name="nodes"/>
-    /// can't play and what its blocks find wrong.
+    /// can't play and what its blocks find wrong. A timeline of no setup, which its caller plays on actors of several, is given no
+    /// scopes and no nodes and not checked against any: a lane its actor has no scope for plays nothing.
     /// </summary>
-    public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string> scopes, IReadOnlyList<GraphNode> nodes)
+    public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string>? scopes, IReadOnlyList<GraphNode>? nodes)
     {
         TimelineBinding[] bindings = file.Bindings.ToArray();
         int player = -1;
@@ -142,7 +143,7 @@ public sealed class Timeline
                 throw new InvalidDataException("The timeline " + name + " has a play lane for " + lane.Binding + " that names no scope.");
             }
 
-            if (lane.Kind == TimelineLaneKind.Play && bound == player && !HasScope(scopes, lane.Scope))
+            if (lane.Kind == TimelineLaneKind.Play && bound == player && scopes is not null && !HasScope(scopes, lane.Scope))
             {
                 throw new InvalidDataException("The timeline " + name + " plays into the scope " + lane.Scope + ", which the setup hasn't.");
             }
@@ -156,7 +157,7 @@ public sealed class Timeline
                 length = MathF.Max(length, clips[clip].End);
             }
 
-            for (int clip = 0; clip < lane.Clips.Count; clip++)
+            for (int clip = 0; clip < lane.Clips.Count && nodes is not null; clip++)
             {
                 string? problem = FindProblem(lane.Clips[clip], nodes);
                 if (problem is not null)
