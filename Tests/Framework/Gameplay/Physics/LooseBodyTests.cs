@@ -125,7 +125,15 @@ public sealed class LooseBodyTests : IDisposable
 
         _builder.Run(0.4f);
 
-        (MathF.Abs(physics.Joints.GetValue(joint)) > 1).Should().Be(swings);
+        float angle = MathF.Abs(physics.Joints.GetValue(joint));
+        if (swings)
+        {
+            angle.Should().BeGreaterThan(1);
+        }
+        else
+        {
+            angle.Should().BeLessThan(0.1f);
+        }
     }
 
     [Fact]

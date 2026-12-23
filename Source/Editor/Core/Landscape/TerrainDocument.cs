@@ -348,7 +348,14 @@ public sealed class TerrainDocument
             return null;
         }
 
-        string? folder = Path.GetDirectoryName(path);
+        // Cut by hand, as the framework's own call turns a content path's slashes round on Windows.
+        int end = path.LastIndexOf('/');
+        if (end < 0)
+        {
+            return null;
+        }
+
+        string folder = path.Substring(0, end);
         return Path.ChangeExtension(folder, TerrainHead.Extension);
     }
 
