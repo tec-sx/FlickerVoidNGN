@@ -46,6 +46,9 @@ public static class AssetTypes
     /// <summary>A motion map: what each motion plays for the tags a character holds, edited in the setup editor's Motion map view.</summary>
     public static AssetType MotionMap { get; } = new("Motion Map", "Data", "#6FC9A4", ".slmotions");
 
+    /// <summary>What a few people do together, as handing something over or leading by the arm: its roles, marks and timelines.</summary>
+    public static AssetType Act { get; } = new("Act", "People", "#E39A6F", ".slact");
+
     public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".slmodel");
 
     public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".slmat")
@@ -132,7 +135,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".slproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Prop, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Prop, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Act, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -148,7 +151,7 @@ public static class AssetTypes
         new("All", []),
         new("Scenes", [Scene, Character], Scene.Color),
         new("Art", [Model, Material, Texture, Plant, Vehicle, Prop, Shader], Model.Color),
-        new("Animation", [Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap], Clip.Color),
+        new("Animation", [Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Act], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
         new("Data", [Data, Flow], Flow.Color),

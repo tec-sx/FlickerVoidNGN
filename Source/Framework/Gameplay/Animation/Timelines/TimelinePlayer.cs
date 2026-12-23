@@ -103,8 +103,57 @@ public sealed class TimelinePlayer
     /// <summary>Asks for the timeline of the setup of <paramref name="player"/> to play toward <paramref name="target"/> from the next frame.</summary>
     public void Play(Entity player, string timeline, Entity target)
     {
-        TimelineRequest request = new TimelineRequest(player, timeline, target, null, 0, false);
+        TimelineRequest request = new TimelineRequest(player, timeline, null, target, null, 0, false);
         _requests.Add(request);
+    }
+
+    /// <summary>
+    /// Asks for a timeline its caller compiled to play on <paramref name="player"/> toward <paramref name="target"/> from the next
+    /// frame, the entities <paramref name="given"/> by its bindings' names, from <paramref name="time"/>: 0, or where a save left it.
+    /// </summary>
+    public void Play(Entity player, Timeline timeline, Entity target, IReadOnlyDictionary<string, Entity>? given, float time)
+    {
+        TimelineRequest request = new TimelineRequest(player, timeline.Name, timeline, target, given, time, time > 0);
+        _requests.Add(request);
+    }
+
+    /// <summary>
+    /// Lets one bound actor go from what <paramref name="player"/> plays while the others play on: its scopes are given back over
+    /// <paramref name="blendOut"/> seconds and its lanes fall silent; false when nothing of the name is bound. The player is not let go.
+    /// </summary>
+    public bool Unbind(Entity player, string binding, float blendOut)
+    {
+        TimelinePlay? play = Find(player);
+        if (play is null)
+        {
+            return false;
+        }
+
+        int found = play.Timeline.FindBinding(binding);
+        if (found < 0 || found == play.Timeline.Player || play.Entities[found].IsNone)
+        {
+            return false;
+        }
+
+        AnimatedActor? actor = _animators.Find(play.Entities[found]);
+        for (int index = 0; index < play.Timeline.Tracks.Count; index++)
+        {
+            TimelineTrack track = play.Timeline.Tracks[index];
+            if (track.Binding != found || track.Lane.Kind != TimelineLaneKind.Play || play.Returned[index])
+            {
+                continue;
+            }
+
+            if (actor is not null)
+            {
+                actor.Release(track.Lane.Scope, play, blendOut);
+            }
+
+            play.Returned[index] = true;
+        }
+
+        play.Unbind(found);
+        return true;
     }
 
     /// <summary>
@@ -224,11 +273,11 @@ public sealed class TimelinePlayer
         _endedTold = EndedList.Count;
     }
 
-    /// <summary>The timeline the actor plays, as a save keeps it, its bindings by their entities' ids.</summary>
+    /// <summary>The timeline of its setup the actor plays, as a save keeps it, its bindings by their entities' ids; one its caller compiled is the caller's to keep.</summary>
     public SavedTimeline? Save(Entity player)
     {
         TimelinePlay? play = Find(player);
-        if (play is null)
+        if (play is null || play.IsGiven)
         {
             return null;
         }
@@ -269,7 +318,7 @@ public sealed class TimelinePlayer
         }
 
         Stop(player);
-        _requests.Add(new TimelineRequest(player, saved.Timeline, Entity.None, given, saved.Time, true));
+        _requests.Add(new TimelineRequest(player, saved.Timeline, null, Entity.None, given, saved.Time, true));
     }
 
     /// <summary>Forgets the plays and requests of destroyed actors, telling whoever waits.</summary>
@@ -475,8 +524,8 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            Timeline? timeline;
-            if (!actor.Setup.Graph.Timelines.TryGetValue(request.Timeline, out timeline))
+            Timeline? timeline = request.Compiled;
+            if (timeline is null && !actor.Setup.Graph.Timelines.TryGetValue(request.Timeline, out timeline))
             {
                 _log.Write(LogLevel.Warning, "The setup " + actor.SetupPath + " has no timeline " + request.Timeline + ".");
                 Refuse(request);
@@ -496,7 +545,7 @@ public sealed class TimelinePlayer
             }
 
             Entity[] entities = Bind(timeline, request);
-            TimelinePlay play = new TimelinePlay(timeline, entities, request.Time);
+            TimelinePlay play = new TimelinePlay(timeline, request.Compiled is not null, entities, request.Time);
             play.Restored = request.Restored;
             play.Started = request.Restored;
             play.PastCut = request.Restored && HasPassed(timeline, timeline.File.CutUntil, request.Time);
@@ -583,7 +632,7 @@ public sealed class TimelinePlayer
             for (int clip = 0; clip < found.Clips.Length; clip++)
             {
                 int binding = found.Places[clip];
-                TimelinePlace? wanted = PlaceOf(found.Clips[clip]);
+                TimelinePlace? wanted = found.Clips[clip].Place;
                 if (wanted is null || binding < 0 || IsRole(wanted.Place))
                 {
                     continue;
@@ -635,29 +684,6 @@ public sealed class TimelinePlayer
         return false;
     }
 
-    private static TimelinePlace? PlaceOf(TimelineClip clip)
-    {
-        WarpClip? warp = clip as WarpClip;
-        if (warp is not null)
-        {
-            return warp.Target;
-        }
-
-        LookClip? look = clip as LookClip;
-        if (look is not null)
-        {
-            return look.Target;
-        }
-
-        ReachClip? reach = clip as ReachClip;
-        if (reach is not null)
-        {
-            return reach.Target;
-        }
-
-        return null;
-    }
-
     /// <summary>Whether the place is found without a joint or named place of its own: a role of the thing, or a name a finder knows.</summary>
     private bool IsRole(string place)
     {
@@ -687,10 +713,17 @@ public sealed class TimelinePlayer
     private void StepPlay(TimelinePlay play, float seconds)
     {
         Timeline timeline = play.Timeline;
+        float left = seconds;
+        while (timeline.File.AtEnd == TimelineEnd.Loop && timeline.Length > 0 && play.Time + left >= timeline.Length)
+        {
+            left -= timeline.Length - play.Time;
+            GoRound(play);
+        }
+
         float from = play.Time;
         bool first = !play.Started;
         play.Started = true;
-        play.Time = MathF.Min(from + seconds, timeline.Length);
+        play.Time = MathF.Min(from + left, timeline.Length);
         float now = play.Time;
         for (int index = 0; index < timeline.Tracks.Count; index++)
         {
@@ -738,6 +771,28 @@ public sealed class TimelinePlayer
         {
             End(play, false);
         }
+    }
+
+    /// <summary>Tells what the looping timeline passes to its end and takes it back to its start, where each lane plays its first clip again.</summary>
+    private void GoRound(TimelinePlay play)
+    {
+        Timeline timeline = play.Timeline;
+        for (int index = 0; index < timeline.Tracks.Count; index++)
+        {
+            TimelineTrack track = timeline.Tracks[index];
+            Entity entity = play.Entities[track.Binding];
+            play.Current[index] = -1;
+            if (!_entities.IsAlive(entity))
+            {
+                continue;
+            }
+
+            Sound(track, entity, play.Time, timeline.Length, !play.Started);
+            Pass(play, track, entity, play.Time, timeline.Length, !play.Started);
+        }
+
+        play.Time = 0;
+        play.Started = false;
     }
 
     /// <summary>
@@ -820,7 +875,17 @@ public sealed class TimelinePlayer
         for (int clip = 0; clip < track.Clips.Length; clip++)
         {
             TimelineClip timed = track.Clips[clip];
-            float weight = timed.WeightAt(now);
+            WarpClip? warp = timed as WarpClip;
+            float weight;
+            if (warp is null && StaysOn(play.Timeline, timed))
+            {
+                weight = timed.WeightHeldAt(now);
+            }
+            else
+            {
+                weight = timed.WeightAt(now);
+            }
+
             AnimationTarget place;
             if (weight <= 0 || !TryPlace(play, index, clip, out place))
             {
@@ -828,7 +893,6 @@ public sealed class TimelinePlayer
             }
 
             TimelineCue cue = Take(actor);
-            WarpClip? warp = timed as WarpClip;
             if (warp is not null)
             {
                 string name = play.Timeline.Tracks[index].WarpNames[clip];
@@ -858,7 +922,7 @@ public sealed class TimelinePlayer
         {
             TimelineClip timed = track.Clips[clip];
             AttachClip? attach = timed as AttachClip;
-            if (attach is null || now < timed.Start || now >= timed.End)
+            if (attach is null || now < timed.Start || (now >= timed.End && !StaysOn(play.Timeline, timed)))
             {
                 continue;
             }
@@ -869,6 +933,12 @@ public sealed class TimelinePlayer
                 Attachments.Add(new TimelineAttachment(item, carrier, attach.Socket, attach.Offset, attach.Rotation));
             }
         }
+    }
+
+    /// <summary>Whether the clip lasts to the end of a timeline that holds there or goes round, so it is on as long as that is.</summary>
+    private static bool StaysOn(Timeline timeline, TimelineClip clip)
+    {
+        return timeline.File.AtEnd != TimelineEnd.Return && clip.End >= timeline.Length;
     }
 
     private void Sound(TimelineTrack track, Entity entity, float from, float now, bool first)
@@ -989,7 +1059,7 @@ public sealed class TimelinePlayer
         place = default;
         TimelineTrack found = play.Timeline.Tracks[track];
         int binding = found.Places[clip];
-        TimelinePlace? wanted = PlaceOf(found.Clips[clip]);
+        TimelinePlace? wanted = found.Clips[clip].Place;
         if (wanted is null || binding < 0)
         {
             return false;

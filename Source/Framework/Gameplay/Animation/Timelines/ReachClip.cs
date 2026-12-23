@@ -13,6 +13,14 @@ public sealed class ReachClip : TimelineClip
     /// <summary>Whether the limb's end turns to the place's rotation as well (into the face, for a <c>Reach</c>); it only moves otherwise.</summary>
     public bool Turn;
 
+    public override TimelinePlace? Place
+    {
+        get
+        {
+            return Target;
+        }
+    }
+
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         Limb = reader.ReadString(data, "limb", Limb);

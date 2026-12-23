@@ -341,6 +341,108 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void PlaysATimelineItsCallerCompiledOnTheEntitiesGivenAndSkipsAnEmptyRole()
+    {
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("", PlayLane("Lead", Plays("Open.slclip", 0, 1)), PlayLane("Other", Plays("Swing.slclip", 0, 1)), PlayLane("Third", Plays("Swing.slclip", 0, 1)));
+        Dictionary<string, Entity> given = new Dictionary<string, Entity> { ["Other"] = _builder.Innkeeper };
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, given, 0);
+
+        _builder.Play(Frame, 3);
+
+        _builder.IsPlaying(_builder.Hero, "Open.slclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Innkeeper, "Swing.slclip").Should().BeTrue();
+        _builder.Timelines.Save(_builder.Hero).Should().BeNull("its caller keeps it");
+        _builder.Play(Frame, 40);
+        _builder.Ended.Should().ContainSingle().Which.Timeline.Should().Be("Act");
+    }
+
+    [Fact]
+    public void PlaysAGivenTimelineFromATime()
+    {
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("", PlayLane("Lead", Plays("Open.slclip", 0, 1)), EventLane("Lead", Event("Early", 0.2f), Event("Late", 0.8f)));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, null, 0.5f);
+
+        _builder.Play(Frame, 20);
+
+        _builder.Events.Should().ContainSingle().Which.Name.Should().Be("Late");
+    }
+
+    [Fact]
+    public void ALoopStartsAgainInTheFrameItEndsAndKeepsItsScopes()
+    {
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("\"atEnd\": \"loop\"", PlayLane("Lead", Plays("Open.slclip", 0, 1)), EventLane("Lead", Event("Round", 0)));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, null, 0);
+
+        for (int frame = 0; frame < 75; frame++)
+        {
+            _builder.Play(Frame);
+            _builder.IsPlaying(_builder.Hero, "Open.slclip").Should().BeTrue();
+        }
+
+        _builder.Events.Count(passed => passed.Name == "Round").Should().Be(3);
+        _builder.Timelines.Find(_builder.Hero)!.Time.Should().BeApproximately(0.5f, 0.01f);
+        _builder.Ended.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ALoopGoesRoundAllocatingNothing()
+    {
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("\"atEnd\": \"loop\"", PlayLane("Lead", Plays("Open.slclip", 0, 1, 0.1f)));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, null, 0);
+        _builder.Run(Frame, 100);
+
+        long least = long.MaxValue;
+        for (int round = 0; round < 4; round++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            _builder.Run(Frame, 35);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        least.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("hold")]
+    [InlineData("loop")]
+    public void AReachThatLastsToTheEndStaysOnWhileTheTimelineHoldsOrGoesRound(string atEnd)
+    {
+        _builder.WithReach();
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("\"atEnd\": \"" + atEnd + "\"", Lane("Lead", "reach", Clip("reach", 0, 1, "\"limb\": \"Arm.Left\", \"blendIn\": 0, \"target\": " + Place("Other", "head"))));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, new Dictionary<string, Entity> { ["Other"] = _builder.Innkeeper }, 0);
+
+        for (int frame = 0; frame < 70; frame++)
+        {
+            _builder.Play(Frame);
+            _builder.Find(_builder.Hero).Cue.Targets[TimelineTestsBuilder.Limb].Weight.Should().Be(1);
+        }
+    }
+
+    [Fact]
+    public void AnActorLetGoGetsItsScopesBackWhileTheOthersPlayOn()
+    {
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("\"atEnd\": \"hold\"", PlayLane("Lead", Plays("Open.slclip", 0, 1)), PlayLane("Other", Plays("Swing.slclip", 0, 1)));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, new Dictionary<string, Entity> { ["Other"] = _builder.Innkeeper }, 0);
+        _builder.Play(Frame, 10);
+        float before = _builder.HeroInstance.GetPlayState("FullBody").Time;
+
+        bool let = _builder.Timelines.Unbind(_builder.Hero, "Other", 0.1f);
+        _builder.Play(Frame);
+
+        let.Should().BeTrue();
+        _builder.IsPlaying(_builder.Innkeeper, "Idle.slclip").Should().BeTrue();
+        _builder.HeroInstance.GetPlayState("FullBody").Time.Should().BeApproximately(before + Frame, 1e-4f);
+        _builder.Timelines.Unbind(_builder.Hero, "Other", 0.1f).Should().BeFalse();
+        _builder.Timelines.Unbind(_builder.Hero, "Lead", 0.1f).Should().BeFalse("the player is who plays it");
+    }
+
+    [Fact]
     public void RefusesATimelineWithoutAPlayer()
     {
         TimelineFile timeline = ReadTimeline("""{ "bindings": [ { "name": "Door", "source": "target" } ] }""");
@@ -945,5 +1047,18 @@ public sealed class TimelineTests : IDisposable
         _builder.Animation.Animators.TryGetJoint(_builder.Innkeeper, "spine", out seen, out turned).Should().BeTrue();
         _builder.HeroInstance.Inputs.TryGetTarget(AnimationTargets.Look, out RigTarget target).Should().BeTrue();
         target.Position.Should().BeApproximately(seen, 1e-3f);
+    }
+
+    /// <summary>A timeline compiled for no setup, its Lead the player, its Other and Third given by name.</summary>
+    private static CompiledTimeline CompileGiven(string fields, params string[] lanes)
+    {
+        string json = "{ \"bindings\": [ { \"name\": \"Lead\", \"source\": \"player\" }, { \"name\": \"Other\" }, { \"name\": \"Third\" } ], \"lanes\": [ " + string.Join(", ", lanes) + " ]";
+        if (fields.Length > 0)
+        {
+            json += ", " + fields;
+        }
+
+        TimelineFile file = ReadTimeline(json + " }");
+        return CompiledTimeline.Compile("Act", file, null, null);
     }
 }

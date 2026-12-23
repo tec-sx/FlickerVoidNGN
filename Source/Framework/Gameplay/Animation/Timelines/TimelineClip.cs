@@ -25,6 +25,15 @@ public abstract class TimelineClip
         }
     }
 
+    /// <summary>The place it warps to, looks at or reaches for; null for a clip of another kind.</summary>
+    public virtual TimelinePlace? Place
+    {
+        get
+        {
+            return null;
+        }
+    }
+
     /// <summary>How much the clip counts at <paramref name="time"/>: rising over its blend in and falling over its blend out, 0 outside it.</summary>
     public float WeightAt(float time)
     {
@@ -45,6 +54,28 @@ public abstract class TimelineClip
         }
 
         weight = Math.Clamp(weight, 0, 1);
+        if (Curve == FadeCurve.Ease)
+        {
+            return Ease.InOut(weight);
+        }
+
+        return weight;
+    }
+
+    /// <summary>How much the clip counts at <paramref name="time"/> when it lasts on past its end: rising over its blend in and never falling.</summary>
+    public float WeightHeldAt(float time)
+    {
+        if (time < Start)
+        {
+            return 0;
+        }
+
+        float weight = 1;
+        if (BlendIn > 0)
+        {
+            weight = Math.Clamp((time - Start) / BlendIn, 0, 1);
+        }
+
         if (Curve == FadeCurve.Ease)
         {
             return Ease.InOut(weight);

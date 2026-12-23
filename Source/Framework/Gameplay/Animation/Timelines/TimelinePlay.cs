@@ -12,9 +12,10 @@ public sealed class TimelinePlay
 {
     private readonly Entity[] _entities;
 
-    internal TimelinePlay(Timeline timeline, Entity[] entities, float time)
+    internal TimelinePlay(Timeline timeline, bool isGiven, Entity[] entities, float time)
     {
         Timeline = timeline;
+        IsGiven = isGiven;
         _entities = entities;
         Time = time;
         int tracks = timeline.Tracks.Count;
@@ -24,6 +25,9 @@ public sealed class TimelinePlay
     }
 
     public readonly Timeline Timeline;
+
+    /// <summary>Whether its caller compiled it, so its player's setup doesn't have it and its caller keeps it in saves.</summary>
+    public readonly bool IsGiven;
 
     public Entity Player
     {
@@ -65,6 +69,12 @@ public sealed class TimelinePlay
         {
             return Timeline.File.CanBeCut && !PastCut;
         }
+    }
+
+    /// <summary>Lets go of a binding's entity: none is bound from now on.</summary>
+    internal void Unbind(int binding)
+    {
+        _entities[binding] = Entity.None;
     }
 
     /// <summary>The clip each lane plays now, -1 before its first.</summary>

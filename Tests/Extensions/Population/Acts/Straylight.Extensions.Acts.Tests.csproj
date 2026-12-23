@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
+  </ItemGroup>
+  <!-- The Animation tests' builders, shared rather than copied: they reach only what Animation makes public. -->
+  <ItemGroup>
+    <Compile Include="../../../Framework/Gameplay/Animation/Skeletons/SkeletonTestsBuilder.cs" Link="Animation/SkeletonTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Skeletons/RigTestsBuilder.cs" Link="Animation/RigTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Clips/ClipCompressorTestsBuilder.cs" Link="Animation/ClipCompressorTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Frames/AnimationManagerTestsBuilder.cs" Link="Animation/AnimationManagerTestsBuilder.cs" />
+  </ItemGroup>
+</Project>

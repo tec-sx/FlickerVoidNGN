@@ -18,6 +18,7 @@
     <Project Path="../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/Population/">
+    <Project Path="../Source/Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
     <Project Path="../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
     <Project Path="../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <Project Path="../Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />

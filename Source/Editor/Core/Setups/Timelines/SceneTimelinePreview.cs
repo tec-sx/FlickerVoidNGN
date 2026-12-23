@@ -804,14 +804,20 @@ public sealed class SceneTimelinePreview : ITimelinePreview, IDisposable
     {
         FrameworkGame copy = _copy!;
         HashSet<string> marked = new HashSet<string>(StringComparer.Ordinal);
-        TimelinePlace? chosen = PlaceOf(request.Chosen);
+        TimelinePlace? chosen = null;
+        if (request.Chosen is not null)
+        {
+            chosen = request.Chosen.Place;
+        }
+
+
         for (int i = 0; i < timeline.Lanes.Count; i++)
         {
             TimelineLane lane = timeline.Lanes[i];
             for (int j = 0; j < lane.Clips.Count; j++)
             {
                 TimelineClip clip = lane.Clips[j];
-                TimelinePlace? place = PlaceOf(clip);
+                TimelinePlace? place = clip.Place;
                 Entity entity;
                 if (place is null || place.Place == TimelineStances.Stand || !_bound.TryGetValue(place.Binding, out entity))
                 {
@@ -917,29 +923,6 @@ public sealed class SceneTimelinePreview : ITimelinePreview, IDisposable
 
         position = found.Position;
         return true;
-    }
-
-    private static TimelinePlace? PlaceOf(TimelineClip? clip)
-    {
-        WarpClip? warp = clip as WarpClip;
-        if (warp is not null)
-        {
-            return warp.Target;
-        }
-
-        LookClip? look = clip as LookClip;
-        if (look is not null)
-        {
-            return look.Target;
-        }
-
-        ReachClip? reach = clip as ReachClip;
-        if (reach is not null)
-        {
-            return reach.Target;
-        }
-
-        return null;
     }
 
     private string NameOf(Entity entity)

@@ -1,0 +1,145 @@
+using System.IO;
+using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
+using Straylight.Engine.Graphics;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Engine.Services.Common;
+using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Acts;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Samples.Showcase;
+
+namespace Straylight.Samples.Courtyard.Tests;
+
+/// <summary>The yard with its keepers standing where a test puts them, minds of their own taken away, seen by a camera close to them when it is drawn.</summary>
+public sealed class KeeperActTestsBuilder : IDisposable
+{
+    private readonly CourtyardSetup _setup = new CourtyardSetup();
+    private readonly JsonNode _scene;
+    private readonly GameOptions _options = new GameOptions();
+    private Game? _game;
+
+    public KeeperActTestsBuilder()
+    {
+        string content = Path.Combine(AppContext.BaseDirectory, "Content");
+        _setup.Configure(_options, content);
+        string yard = File.ReadAllText(Path.Combine(content, "Scenes", "Courtyard.slscene"));
+        _scene = JsonNode.Parse(yard)!;
+    }
+
+    public KeeperActTestsBuilder WithPlace(ulong id, float x, float y, float z)
+    {
+        Find(id)["transform"]!["position"] = new JsonArray(x, y, z);
+        return this;
+    }
+
+    public KeeperActTestsBuilder WithView(Vector3 from, Vector3 to, int width)
+    {
+        JsonObject camera = Find(10);
+        camera.Remove("boom");
+        Matrix4x4 look = Matrix4x4.CreateWorld(from, Vector3.Normalize(to - from), Vector3.UnitY);
+        Quaternion rotation = Quaternion.CreateFromRotationMatrix(look);
+        camera["transform"]!["position"] = new JsonArray(from.X, from.Y, from.Z);
+        camera["transform"]!["rotation"] = new JsonArray(rotation.X, rotation.Y, rotation.Z, rotation.W);
+        if (width > 0)
+        {
+            _options.Engine.Graphics = new GraphicsOptions();
+            _options.MainView = new RenderViewDescription(width, width * 9 / 16, RenderLayers.World);
+            _options.MainView.Srgb = true;
+        }
+
+        return this;
+    }
+
+    public Game Build()
+    {
+        MemoryFileSource files = new MemoryFileSource("close", false);
+        files.Add("Scenes/Close.slscene", Encoding.UTF8.GetBytes(_scene.ToJsonString()));
+        _options.Engine.Resources.Sources = [.. _options.Engine.Resources.Sources, files];
+        _options.StartScene = "Scenes/Close.slscene";
+        _options.Engine.ManualTime = true;
+
+        // The paths' ground is built within the frames it takes, however fast they run.
+        _options.Engine.Workers = 0;
+        _options.Engine.Input = true;
+        _options.InputMap = "Input/Courtyard.slinput";
+        _game = Game.Create(_options);
+        if (_game.Graphics is not null)
+        {
+            _game.Graphics.MainView.Enabled = false;
+        }
+
+        Run(_game, 0.1f);
+        for (ulong id = 2; id <= 4; id++)
+        {
+            Entity keeper = _game.Names.Find(new EntityId(id));
+            _game.Behaviour.Remove(keeper);
+            _game.Navigation.Movers.Stop(keeper);
+        }
+
+        Run(_game, 0.4f);
+        return _game;
+    }
+
+    public static ActTable ActsOf(Game game)
+    {
+        return game.Modules.Get<ActsExtension>().Acts;
+    }
+
+    public static Vector3 Joint(Game game, Entity who, string joint)
+    {
+        Vector3 place;
+        game.Animation.Animators.TryGetJoint(who, joint, out place, out _).Should().BeTrue();
+        return place;
+    }
+
+    /// <summary>The way a joint faces, its +Z.</summary>
+    public static Vector3 Facing(Game game, Entity who, string joint)
+    {
+        Quaternion rotation;
+        game.Animation.Animators.TryGetJoint(who, joint, out _, out rotation).Should().BeTrue();
+        return Vector3.Transform(Vector3.UnitZ, rotation);
+    }
+
+    public static void Run(Game game, float seconds)
+    {
+        int frames = (int)MathF.Round(seconds * 60);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
+            game.RunFrame();
+        }
+    }
+
+    /// <summary>Runs the seconds, drawing only the last frames of them, enough for the smoothing over frames to settle, and writes the last one.</summary>
+    public static void RunToPicture(Game game, float seconds, string file)
+    {
+        const float drawn = 8 / 60f;
+        Run(game, seconds - drawn);
+        game.Graphics!.MainView.Enabled = true;
+        Run(game, drawn);
+        game.Graphics.MainView.Enabled = false;
+        PictureFile.Write(game.Engine.Graphics!.Device, game.Graphics.MainView.Target!, file);
+    }
+
+    public void Dispose()
+    {
+        _game?.Dispose();
+        _setup.Dispose();
+    }
+
+    private JsonObject Find(ulong id)
+    {
+        foreach (JsonNode? entity in _scene["entities"]!.AsArray())
+        {
+            if (Convert.ToUInt64(entity!["id"]!.GetValue<string>(), 16) == id)
+            {
+                return entity.AsObject();
+            }
+        }
+
+        throw new ArgumentException("No entity " + id + ".");
+    }
+}

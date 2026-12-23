@@ -7,6 +7,14 @@ public sealed class LookClip : TimelineClip
 {
     public TimelinePlace Target = new TimelinePlace();
 
+    public override TimelinePlace? Place
+    {
+        get
+        {
+            return Target;
+        }
+    }
+
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         Target = reader.ReadObject(data, "target", Target);

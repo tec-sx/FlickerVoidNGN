@@ -168,6 +168,20 @@ public sealed class StanceFinder : PlaceFinder
         return true;
     }
 
+    /// <summary>What a stance reads of the character reaching with the limb, at the size it is drawn; false when its actor is not known yet.</summary>
+    public bool TryMeasure(Entity user, string limb, out StanceBody body)
+    {
+        body = default;
+        if (_animators.GetSkeleton(user) is null)
+        {
+            return false;
+        }
+
+        float scale = _transforms.GetLocal(user).Scale.Y;
+        body = MeasureBody(user, limb, scale);
+        return true;
+    }
+
     /// <summary>What a stance reads of the user's character reaching with the limb, measured once and drawn at <paramref name="scale"/>.</summary>
     private StanceBody MeasureBody(Entity user, string limb, float scale)
     {
