@@ -142,6 +142,10 @@ public sealed class TerrainTableTests : IDisposable
         color.Should().Be(TerrainTableTestsBuilder.DirtColor);
         table.TryGetColor(0, 0, out color).Should().BeTrue();
         color.Should().Be(TerrainTableTestsBuilder.DirtColor * 0.5f);
+
+        table.Tone[0] = 0xFF808080;
+        table.TryGetColor(0, 0, out color).Should().BeTrue();
+        color.X.Should().BeApproximately(TerrainTableTestsBuilder.DirtColor.X * 0.55f, 1e-5f, "damp ground is darker");
     }
 
     [Fact]

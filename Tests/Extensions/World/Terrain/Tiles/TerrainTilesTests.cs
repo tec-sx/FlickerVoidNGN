@@ -1,9 +1,11 @@
 using System.Numerics;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
 using Straylight.Extensions.Terrain.Tiles;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics;
 
@@ -154,7 +156,7 @@ public sealed class TerrainTilesTests : IDisposable
 
         _builder.Game.Entities.Count.Should().Be(entities - 4);
         _builder.Game.Engine.Graphics.Meshes.Count.Should().Be(meshes - 4);
-        _builder.Game.Engine.Graphics.Textures.Count.Should().Be(textures - 4);
+        _builder.Game.Engine.Graphics.Textures.Count.Should().Be(textures - 5, "each tile had a picture and the ground one of its colour from above");
         _builder.Game.Physics.BodyCount.Should().Be(bodies - 4);
         _builder.Game.Graphics!.Meshes.Count.Should().Be(0);
     }
@@ -179,6 +181,39 @@ public sealed class TerrainTilesTests : IDisposable
         table.SettleNow();
         _builder.Game.Graphics.Meshes.IsVisible(tile).Should().BeTrue();
         _builder.Game.Physics.HasBody(tile).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TheSceneShowsTheGroundsColourFromAbove()
+    {
+        TerrainTable table = _builder.WithTiles(2, 1).At(new Vector3(-8, 2, 4)).WithView(64, 64).Build();
+        for (int z = 0; z < 2; z++)
+        {
+            _builder.CutCell(2, z);
+            _builder.CutCell(3, z);
+        }
+
+        RenderScene scene = _builder.Game.Graphics!.GetScene(RenderLayers.World);
+        GroundPicture colors = table.Colors!;
+        scene.GroundColor.IsNone.Should().BeFalse();
+        scene.GroundColorRect.Should().Be(new Vector4(-8, 4, 1f / 64, 1f / 32));
+        colors.Texels.Length.Should().Be(64 * 32);
+        colors.Texels[0].Should().Be(Srgb.Pack(TerrainTableTestsBuilder.GrassColor));
+        (colors.Texels[1] >> 24).Should().Be(0, "there is no ground there");
+        (colors.Texels[2] >> 24).Should().Be(255);
+
+        table.BaseControl.Slice(65, 64).Fill(1);
+        table.BaseControl.Slice(129 + 65, 64).Fill(1);
+        table.MarkChanged(65, 0, 128, 1, TerrainDataType.Control);
+        _builder.Run(2);
+        colors.Texels[40].Should().Be(Srgb.Pack(TerrainTableTestsBuilder.DirtColor));
+        colors.IsStale.Should().BeTrue("a picture was sent a moment ago");
+        _builder.Run(20);
+        colors.IsStale.Should().BeFalse();
+
+        table.Unload();
+        scene.GroundColor.IsNone.Should().BeTrue();
+        scene.GroundColorRect.Should().Be(Vector4.Zero);
     }
 
     [Fact]

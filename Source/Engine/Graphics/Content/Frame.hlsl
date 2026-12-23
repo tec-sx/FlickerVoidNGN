@@ -116,9 +116,13 @@ struct FrameData
     // The buffer every material's parameters lie in (Material.hlsl), and the sampler their paintings are read with.
     uint Materials;
     uint MaterialSampler;
+    // The ground's colour seen from above (RenderScene.GroundColor), linear, its alpha 0 where there is no ground, else None; and
+    // where it lies: the world's x and z of its first corner, then 1 over its width and its depth.
+    uint GroundColor;
+    float4 GroundColorRect;
 };
 
-static const uint FrameDataSize = 640;
+static const uint FrameDataSize = 672;
 static const uint None = 0xFFFFFFFF;
 
 // PCG's output hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
@@ -221,6 +225,8 @@ FrameData LoadFrame(uint index)
     frame.PreviousJoints = buffer.Load<uint>(628);
     frame.Materials = buffer.Load<uint>(632);
     frame.MaterialSampler = buffer.Load<uint>(636);
+    frame.GroundColor = buffer.Load<uint>(640);
+    frame.GroundColorRect = buffer.Load<float4>(656);
     frame.Buffer = index;
     return frame;
 }

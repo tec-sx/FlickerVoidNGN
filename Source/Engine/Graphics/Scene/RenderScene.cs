@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Textures;
 
 namespace Straylight.Engine.Graphics.Scene;
 
@@ -42,6 +43,15 @@ public sealed class RenderScene
     public RenderSky Sky;
 
     /// <summary>
+    /// The ground's colour seen from above, linear when read, its alpha 0 where there is no ground, for what stands or lies on it, such
+    /// as grass, to take its hue from; none without a ground.
+    /// </summary>
+    public TextureHandle GroundColor;
+
+    /// <summary>Where <see cref="GroundColor"/> lies: the world's x and z of its first corner, then 1 over its width and its depth in metres.</summary>
+    public Vector4 GroundColorRect;
+
+    /// <summary>
     /// How many seconds of weather the scene has seen, which wind, rain and drifting fog stand at: whoever draws the scene moves it
     /// on with the game's time, so they rest while the game does.
     /// </summary>
@@ -81,6 +91,8 @@ public sealed class RenderScene
         Time = 0;
         HasSky = false;
         Sky = new RenderSky();
+        GroundColor = TextureHandle.None;
+        GroundColorRect = Vector4.Zero;
     }
 
     /// <summary>Holds what <paramref name="other"/> holds from now, such as a dissolve drawing another renderer's scene.</summary>
@@ -103,5 +115,7 @@ public sealed class RenderScene
         Time = other.Time;
         HasSky = other.HasSky;
         Sky = other.Sky;
+        GroundColor = other.GroundColor;
+        GroundColorRect = other.GroundColorRect;
     }
 }

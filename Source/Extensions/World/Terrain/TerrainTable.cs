@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -260,7 +261,7 @@ public sealed class TerrainTable
         return true;
     }
 
-    /// <summary>The ground's colour as rays and the map see it, linear: its layers' mean colours by weight, times its tone.</summary>
+    /// <summary>The ground's colour as rays and the map see it, linear: its layers' mean colours by weight, times its tone and darker where it is damp.</summary>
     public bool TryGetColor(float x, float z, out Vector3 color)
     {
         TerrainGrid? grid = _grid;
@@ -321,10 +322,8 @@ public sealed class TerrainTable
                 Vector3 normal;
                 grid.TryGetNormal(x, z, out normal);
                 float lit = 0.6f + (0.4f * MathF.Max(Vector3.Dot(normal, light), 0));
-                texel[0] = ToSrgb(color.X * lit);
-                texel[1] = ToSrgb(color.Y * lit);
-                texel[2] = ToSrgb(color.Z * lit);
-                texel[3] = 255;
+                uint shown = Srgb.Pack(color * lit);
+                BinaryPrimitives.WriteUInt32LittleEndian(texel, shown);
             }
         }
     }
@@ -570,6 +569,7 @@ public sealed class TerrainTable
         FollowEntity(_grid);
         MakeFinal(_grid, _nextChanges);
         _tiles.Make(_grid, Focus, int.MaxValue, false);
+        _tiles.ShowColors(_grid, float.MaxValue);
         _isFresh = false;
     }
 
@@ -588,6 +588,15 @@ public sealed class TerrainTable
         get
         {
             return Loaded();
+        }
+    }
+
+    /// <summary>The ground's colour from above as the scene shows it; none in a game that draws nothing.</summary>
+    internal GroundPicture? Colors
+    {
+        get
+        {
+            return _tiles.Colors;
         }
     }
 
@@ -645,6 +654,7 @@ public sealed class TerrainTable
         }
 
         _tiles.Make(_grid, Focus, most, HoldsBodies);
+        _tiles.ShowColors(_grid, _game.Engine.Time.ElapsedSeconds);
     }
 
     internal void Dispose()
@@ -680,18 +690,6 @@ public sealed class TerrainTable
                 resources.Delete(files[i]);
             }
         }
-    }
-
-    private static byte ToSrgb(float linear)
-    {
-        float held = Math.Clamp(linear, 0, 1);
-        float shown = held * 12.92f;
-        if (held > 0.0031308f)
-        {
-            shown = (1.055f * MathF.Pow(held, 1 / 2.4f)) - 0.055f;
-        }
-
-        return (byte)((shown * 255) + 0.5f);
     }
 
     private TerrainGrid Loaded()

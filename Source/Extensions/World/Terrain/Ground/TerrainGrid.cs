@@ -29,6 +29,9 @@ internal sealed class TerrainGrid
     /// <summary>The bit of a cell with no ground in it.</summary>
     public const byte Hole = 1;
 
+    // How much of its colour wholly damp ground loses, as Ground.hlsl draws it.
+    private const float DampDarkens = 0.45f;
+
     public readonly TerrainHead Head;
     public readonly int TilesX;
     public readonly int TilesZ;
@@ -217,7 +220,7 @@ internal sealed class TerrainGrid
         return true;
     }
 
-    /// <summary>A sample's colour, linear: its layers' mean colours by how much each covers, times its tone.</summary>
+    /// <summary>A sample's colour, linear: its layers' mean colours by how much each covers, times its tone and darker where it is damp.</summary>
     public Vector3 GetSampleColor(int sample, ReadOnlySpan<TerrainLayer> layers)
     {
         uint control = Control[sample];
@@ -228,7 +231,8 @@ internal sealed class TerrainGrid
         Vector3 color = Vector3.Lerp(layers[below].Color, layers[over].Color, cover);
         uint tone = Tone[sample];
         Vector3 painted = new Vector3(tone & 255, (tone >> 8) & 255, (tone >> 16) & 255) / 128;
-        return color * painted;
+        float damp = (tone >> 24) / 255f;
+        return color * painted * (1 - (DampDarkens * damp));
     }
 
     /// <summary>

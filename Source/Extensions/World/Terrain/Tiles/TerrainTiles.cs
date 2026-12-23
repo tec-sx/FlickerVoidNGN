@@ -13,6 +13,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Shapes;
@@ -31,6 +32,7 @@ internal sealed class TerrainTiles
 
     private readonly Game _game;
     private readonly GraphicsManager? _graphics;
+    private readonly GroundPicture? _colors;
     private readonly EntityMap _tiles = new EntityMap(64);
     private readonly float[] _heights = new float[TileMeshBuilder.Vertices];
     private readonly Vector3[] _positions = Array.Empty<Vector3>();
@@ -53,11 +55,23 @@ internal sealed class TerrainTiles
         _log = game.Engine.Log.Category("Terrain");
         if (game.Graphics is not null)
         {
-            _graphics = game.Engine.Graphics;
+            GraphicsManager graphics = game.Engine.Graphics!;
+            RenderScene scene = game.Graphics.GetScene(RenderLayers.World);
+            _graphics = graphics;
+            _colors = new GroundPicture(graphics, scene);
             _positions = new Vector3[TileMeshBuilder.Vertices];
             _attributes = new VertexAttributes[TileMeshBuilder.Vertices];
             _indices = new uint[TileMeshBuilder.MostIndices];
             _texels = new uint[TileMapBuilder.Width * TileMapBuilder.Height];
+        }
+    }
+
+    /// <summary>The whole ground's colour from above; none in a game that draws nothing.</summary>
+    public GroundPicture? Colors
+    {
+        get
+        {
+            return _colors;
         }
     }
 
@@ -80,6 +94,7 @@ internal sealed class TerrainTiles
         _shapes = new ShapeHandle[count];
         _made++;
         LoadMaterial(grid.Head.Material);
+        _colors?.Begin(grid);
         EntityId groundId = _game.Names.GetId(ground);
         float side = TerrainGrid.TileCells * grid.Cell;
         for (int tile = 0; tile < count; tile++)
@@ -102,6 +117,7 @@ internal sealed class TerrainTiles
     public void End()
     {
         PhysicsManager physics = _game.Physics;
+        _colors?.End();
         for (int tile = _tiles.Count - 1; tile >= 0; tile--)
         {
             Entity entity = _tiles.GetEntity(tile);
@@ -163,6 +179,11 @@ internal sealed class TerrainTiles
             grid.Flags[tile] &= ~wanted;
             if (_graphics is not null)
             {
+                if ((flags & (TileFlags.Picture | TileFlags.Mesh)) != 0)
+                {
+                    _colors!.Write(grid, tile % grid.TilesX, tile / grid.TilesX);
+                }
+
                 if ((flags & TileFlags.Picture) != 0)
                 {
                     MakePicture(grid, tile);
@@ -179,6 +200,12 @@ internal sealed class TerrainTiles
                 MakeBody(grid, tile);
             }
         }
+    }
+
+    /// <summary>Shows the ground's colour from above as the tiles made so far have it, so many seconds after the last time.</summary>
+    public void ShowColors(TerrainGrid grid, float seconds)
+    {
+        _colors?.Show(grid, seconds);
     }
 
     // The ground's material; the extension's own, and told, where it can't be read.

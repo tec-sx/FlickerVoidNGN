@@ -102,6 +102,8 @@ internal sealed class FrameDataWriter : IDisposable
         WriteLights(ref data, context, lightsOffset, shadowsOffset, clustersOffset, indicesOffset);
         WriteAir(ref data, context);
         WriteTargets(ref data, context);
+        data.GroundColor = LightGatherPass.GetIndexOrNone(context.Textures, context.Scene.GroundColor);
+        data.GroundColorRect = context.Scene.GroundColorRect;
 
         // Ray Reconstruction asks for samples that hold no pattern, so a denoised frame's noise is drawn afresh by its number.
         data.NoiseFrame = GpuLight.None;
