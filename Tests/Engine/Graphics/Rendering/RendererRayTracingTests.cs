@@ -424,6 +424,24 @@ public sealed class RendererRayTracingTests : IDisposable
         left.Should().BeLessThan(TrailAllowed, "and no choice's history keeps it where it was");
     }
 
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(30, 4.3)]
+    public void AMovingThingsShadowKeepsItsHistory(float sunAngle, double allowed)
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        _yard!.Mood.SunAngle = sunAngle;
+        int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
+        _builder.RenderFrames(24);
+
+        // The shadow ends on columns 40 to 47; its edges and half shadows lie within two pixels more.
+        uint[] moving = MoveThePlank(plank, -0.75f, 0.25f, 8);
+        uint[] settled = _builder.RenderFrames(32);
+
+        double grains = RootMeanSquare(moving, settled, 38, 49);
+        grains.Should().BeLessThan(allowed, "the shadow's history is read where the shadow was, by its caster's motion at the ray's hit");
+    }
+
     [Fact]
     public void TheFloorAMovingThingLeavesShowsNoTrail()
     {

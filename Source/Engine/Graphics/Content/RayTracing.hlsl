@@ -57,8 +57,9 @@ bool IsPainted(FrameData frame, uint drawIndex, uint triangleIndex, float2 baryc
 }
 
 // How far along the ray from the origin, along the unit direction, something the scene draws blocks it within the distance:
-// the first found, not the nearest; under 0 when nothing does.
-float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance)
+// the first found, not the nearest; under 0 when nothing does. `moved` is how far from there the blocker's point lay the frame
+// before, by its draw's two places: nothing for a batch's copy, which stands.
+float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance, out float3 moved)
 {
     RayDesc ray;
     ray.Origin = origin;
@@ -78,12 +79,26 @@ float TraceBlocker(FrameData frame, float3 origin, float3 direction, float dista
         }
     }
 
+    moved = 0;
     if (query.CommittedStatus() == COMMITTED_NOTHING)
     {
         return -1;
     }
 
-    return query.CommittedRayT();
+    float reached = query.CommittedRayT();
+    Draw draw = LoadDraw(frame, query.CommittedInstanceID());
+    float3 hit = origin + direction * reached;
+    float3 local = mul(query.CommittedWorldToObject3x4(), float4(hit, 1));
+    float4 now = mul(float4(local, 1), draw.World);
+    float4 before = mul(float4(local, 1), draw.PreviousWorld);
+    moved = before.xyz - now.xyz;
+    return reached;
+}
+
+float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance)
+{
+    float3 moved;
+    return TraceBlocker(frame, origin, direction, distance, moved);
 }
 
 // 1 when nothing the scene draws blocks the ray from the origin along the unit direction within the distance, else 0.
