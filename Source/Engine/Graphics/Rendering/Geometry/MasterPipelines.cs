@@ -10,7 +10,8 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 
 /// <summary>
 /// The pipelines a pass draws masters' materials with, one a master by its number in the material table, made from the master's
-/// compiled pixel shader the first time it is asked for, without culling when it is two-sided, and made again once the table's
+/// compiled pixel shader the first time it is asked for, without culling when it is two-sided, with the vertex shader that sways when
+/// it sways, and made again once the table's
 /// version of the master moves on (its file or its shader changed).
 /// </summary>
 internal sealed class MasterPipelines : IDisposable
@@ -19,6 +20,7 @@ internal sealed class MasterPipelines : IDisposable
     private readonly ResourceManager _resources;
     private readonly MaterialTable _materials;
     private readonly ShaderBytecode _vertexShader;
+    private readonly ShaderBytecode _swayShader;
     private readonly PixelFormat[] _colorFormats;
     private readonly PixelFormat _depthFormat;
     private readonly DepthState _depth;
@@ -26,12 +28,13 @@ internal sealed class MasterPipelines : IDisposable
     private GpuPipeline?[] _pipelines = new GpuPipeline?[8];
     private int[] _versions = new int[8];
 
-    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name)
+    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, ShaderBytecode swayShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name)
     {
         _device = device;
         _resources = resources;
         _materials = materials;
         _vertexShader = vertexShader;
+        _swayShader = swayShader;
         _colorFormats = colorFormats;
         _depthFormat = depthFormat;
         _depth = depth;
@@ -66,7 +69,13 @@ internal sealed class MasterPipelines : IDisposable
         string shaderPath = MasterFile.GetShaderPath(masterPath, entryPoint);
         byte[] code = _resources.ReadBytes(shaderPath);
         ShaderBytecode pixelShader = new ShaderBytecode(code, entryPoint);
-        GraphicsPipelineDescription description = new GraphicsPipelineDescription(_vertexShader, pixelShader, _colorFormats);
+        ShaderBytecode vertexShader = _vertexShader;
+        if (file.Sways)
+        {
+            vertexShader = _swayShader;
+        }
+
+        GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, _colorFormats);
         description.DepthFormat = _depthFormat;
         description.Depth = _depth;
         description.CullMode = CullMode.Back;

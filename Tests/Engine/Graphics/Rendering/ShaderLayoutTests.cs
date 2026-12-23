@@ -21,7 +21,7 @@ public sealed class ShaderLayoutTests
     [Fact]
     public void FrameDataIsTheSizeFrameHlslReads()
     {
-        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(672);
+        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(752);
         Marshal.OffsetOf<FrameData>("AccelerationStructure").ToInt32().Should().Be(508);
         Marshal.OffsetOf<FrameData>("Behind").ToInt32().Should().Be(592);
         Marshal.OffsetOf<FrameData>("SunShadow").ToInt32().Should().Be(132);
@@ -30,18 +30,23 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<FrameData>("GroundColor").ToInt32().Should().Be(640);
         Marshal.OffsetOf<FrameData>("GroundColorRect").ToInt32().Should().Be(656);
         Marshal.OffsetOf<FrameData>("Water").ToInt32().Should().Be(644);
+        Marshal.OffsetOf<FrameData>("WindAlong").ToInt32().Should().Be(672);
+        Marshal.OffsetOf<FrameData>("TouchMap").ToInt32().Should().Be(712);
+        Marshal.OffsetOf<FrameData>("Focus").ToInt32().Should().Be(736);
     }
 
     [Fact]
     public void ADrawRecordIsTheSizeDrawHlslReads()
     {
-        Marshal.SizeOf<GpuDraw>().Should().Be(GpuDraw.Size).And.Be(240);
+        Marshal.SizeOf<GpuDraw>().Should().Be(GpuDraw.Size).And.Be(272);
         Marshal.OffsetOf<GpuDraw>("Vertices").ToInt32().Should().Be(160);
         Marshal.OffsetOf<GpuDraw>("Center").ToInt32().Should().Be(196);
         Marshal.OffsetOf<GpuDraw>("Skin").ToInt32().Should().Be(212);
         Marshal.OffsetOf<GpuDraw>("Morphs").ToInt32().Should().Be(228);
         Marshal.OffsetOf<GpuDraw>("Attributes").ToInt32().Should().Be(172);
         Marshal.OffsetOf<GpuDraw>("FirstVertex").ToInt32().Should().Be(232);
+        Marshal.OffsetOf<GpuDraw>("Bend").ToInt32().Should().Be(240);
+        Marshal.OffsetOf<GpuDraw>("Sway").ToInt32().Should().Be(256);
     }
 
     [Fact]

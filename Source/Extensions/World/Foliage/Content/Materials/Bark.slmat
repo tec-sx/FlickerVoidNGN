@@ -1,0 +1,5 @@
+// Bark.
+{
+  "parent": "Extensions/Foliage/Masters/Bark.slmaster",
+  "parameters": { "wrap": 0.2, "rampSoftness": 0.8 }
+}

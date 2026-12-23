@@ -8,13 +8,13 @@ namespace Straylight.Engine.Graphics.Rendering.Frame;
 /// shadow atlas, the irradiance volume, the camera, the fog, the screen shadows, the depth fade, the cutaway and the indoor volumes,
 /// the traced shadows and occlusion, the view of the frame before, where the draws start, the depth and the G-buffer, the scene's
 /// acceleration structure, the sun's light, the haze, the lit fog volume, the rain, the lit scene behind glass, the reflected world,
-/// the sun shadow's colour and darkness, the joints of this frame and the one before, the ground's colour from above and the water. 672 bytes, so
-/// the lights after it stay 16-byte aligned.
+/// the sun shadow's colour and darkness, the joints of this frame and the one before, the ground's colour from above, the water, and
+/// the wind, the leaves' season, the touch map and the focus for what sways. 752 bytes, so the lights after it stay 16-byte aligned.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FrameData
 {
-    public const int Size = 672;
+    public const int Size = 752;
 
     public Matrix4x4 ViewProjection;
     public Vector4 DepthAxis;
@@ -106,4 +106,17 @@ internal struct FrameData
     public uint GroundColorPadding1;
     public uint GroundColorPadding2;
     public Vector4 GroundColorRect;
+    public Vector2 WindAlong;
+    public float WindSpeed;
+    public float WindGust;
+    public float WindTravel;
+    public float PreviousWindTravel;
+    public float WindTime;
+    public float PreviousWindTime;
+    public float LeafTurn;
+    public float LeafFall;
+    public uint TouchMap;
+    public uint TouchPadding;
+    public Vector4 TouchRect;
+    public Vector4 Focus;
 }

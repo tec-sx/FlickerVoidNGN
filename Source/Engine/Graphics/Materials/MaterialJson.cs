@@ -86,6 +86,12 @@ public static class MaterialJson
                 continue;
             }
 
+            if (property.NameEquals("sways"))
+            {
+                master.Sways = property.Value.ValueKind == JsonValueKind.True;
+                continue;
+            }
+
             if (property.NameEquals("parameters"))
             {
                 master.Parameters = ReadParameters(property.Value, path);

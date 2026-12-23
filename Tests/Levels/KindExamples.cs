@@ -55,6 +55,7 @@ public static class KindExamples
         new KindExample("solid", "{ \"file\": \"Solids/Wedge.slsolid\", \"body\": \"none\" }"),
         new KindExample("meshLook", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"flags\": [ \"uncut\", \"greyed\" ], \"visible\": false, \"layer\": 3 }"),
         new KindExample("instanceBatch", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"minScale\": 0.8, \"maxScale\": 1.2, \"visible\": false, \"layer\": 3, \"copies\": [ [1, 2, 3, 90, 0.6, 2, 40], [4, 5, 6, 45, 1, 1, 200] ] }"),
+        new KindExample("touches", "{ \"radius\": 0.45 }"),
         new KindExample("pointLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"sourceRadius\": 0.07, \"castsShadows\": true, \"on\": false, \"layer\": 3 }"),
         new KindExample("spotLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"innerAngle\": 25, \"outerAngle\": 42, \"sourceRadius\": 0.07, \"castsShadows\": true, \"cookie\": \"Engine/Rendering/Reflections/Quarry.dds\", \"on\": false, \"layer\": 3 }"),
         new KindExample("fog", "{ \"density\": 0.15, \"color\": [1, 0.9, 0.8], \"edgeSoftness\": 0.4, \"heightFalloff\": 0.5, \"noise\": 0.6, \"noiseScale\": 3, \"windSpeed\": 0.7, \"layer\": 3 }", Volume),
@@ -81,6 +82,9 @@ public static class KindExamples
         new KindExample("water", "{ \"shape\": \"sea\", \"look\": \"Extensions/Water/Looks/GreySea.slwater\", \"heading\": 250, \"shore\": 512 }"),
         new KindExample("floats", "{ \"buoyancy\": 1.8, \"linearDrag\": 0.7, \"angularDrag\": 0.1, \"wake\": 0.5, \"extent\": [0.4, 0.3, 0.6] }", Body),
         new KindExample("wades", "{ \"floatDepth\": 1.4, \"swims\": false }", "\"mover\": { \"speed\": 1.2 }"),
+        new KindExample("foliage", "{ \"plant\": \"Foliage/Oak.slfoliage\", \"variant\": 2, \"scale\": 1.2 }"),
+        new KindExample("foliageScatter", "{ \"shape\": \"box\", \"size\": [12, 8], \"height\": 16, \"seed\": 9, \"plants\": [ { \"plant\": \"Foliage/Oak.slfoliage\", \"spacing\": 4, \"density\": 0.5, \"slope\": [0, 30], \"altitude\": [0, 80], \"layer\": \"Road\", \"layerLeast\": 0.25, \"noise\": [24, 0.5], \"keepsClear\": 2.5, \"scale\": [0.5, 1.25] }, { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
+        new KindExample("foliageScatter", "{ \"shape\": \"disc\", \"radius\": 6, \"plants\": [ { \"plant\": \"Foliage/Grass.slfoliage\" } ] }"),
         new KindExample("building", """
             { "wall": 0.25, "floor": 0.15, "material": "Engine/Rendering/Materials/Concrete.slmat", "storeys": [ { "level": 0.5, "height": 3.1, "ceiling": true,
               "corners": [ { "id": 1, "x": 0, "z": 0 }, { "id": 2, "x": 6, "z": 0 }, { "id": 3, "x": 6, "z": 4 }, { "id": 4, "x": 0, "z": 4 } ],

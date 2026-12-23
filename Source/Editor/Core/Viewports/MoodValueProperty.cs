@@ -299,7 +299,11 @@ public sealed class MoodValueProperty : IEditableValue
             case MoodValues.DepthNearAmount:
             case MoodValues.DepthNearBurn:
             case MoodValues.DepthFarAmount:
+            case MoodValues.WindGust:
+            case MoodValues.LeafTurn:
+            case MoodValues.LeafFall:
                 return new RangeAttribute(0d, 1d);
+            case MoodValues.Wind:
             case MoodValues.SunAngle:
             case MoodValues.SunDiscSize:
             case MoodValues.MoonDiscSize:

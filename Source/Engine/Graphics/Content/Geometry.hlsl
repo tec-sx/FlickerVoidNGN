@@ -32,8 +32,8 @@ GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
         discard;
     }
 
-    // A two-sided master's back faces turn their normal toward the camera; the rest are culled.
-    if (!front)
+    // A two-sided master's back faces turn their normal toward the camera, but for one that is not their card's; the rest are culled.
+    if (!front && !surface.KeepsNormal)
     {
         surface.Normal = -surface.Normal;
     }

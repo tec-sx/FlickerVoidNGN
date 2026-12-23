@@ -13,6 +13,7 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Batches;
 using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Graphics.Looks;
+using Straylight.Framework.Graphics.Touches;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Graphics.Volumes;
 
@@ -33,6 +34,9 @@ public sealed class RenderManager : IDisposable
     public readonly IndoorTable Indoors;
     public readonly ProbeTable Probes;
     public readonly InstanceBatchTable Batches;
+
+    /// <summary>Who parts the grass and rings the water.</summary>
+    public readonly TouchTable Touches;
     public readonly OutlineRequests Outlines;
     public readonly RenderView MainView;
 
@@ -66,6 +70,7 @@ public sealed class RenderManager : IDisposable
         Indoors = new IndoorTable(transforms, entities, _scenes);
         Probes = new ProbeTable(transforms, entities, _scenes);
         Batches = new InstanceBatchTable(transforms, entities, _scenes, graphics.Materials.Default);
+        Touches = new TouchTable(transforms, entities);
         if (graphics.Swapchain is not null && !main.OffScreen)
         {
             Renderer renderer = graphics.CreateRenderer(graphics.Swapchain.Format);
@@ -86,6 +91,7 @@ public sealed class RenderManager : IDisposable
         kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Indoor));
         kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Probes));
         kinds.Register(new InstanceBatchKind(this, scenes));
+        kinds.Register(new TouchKind(Touches));
     }
 
     /// <summary>
@@ -103,6 +109,7 @@ public sealed class RenderManager : IDisposable
         }
 
         kinds.LeaveOut(InstanceBatchKind.Key);
+        kinds.LeaveOut(TouchKind.Key);
     }
 
     /// <summary>The views made with <see cref="CreateView"/>, drawn in the order they were made, before the main view.</summary>
@@ -255,6 +262,8 @@ public sealed class RenderManager : IDisposable
     public void Render(float seconds)
     {
         Update();
+        TouchPoints touches = _scenes.Get(RenderLayers.World).Touches;
+        Touches.Write(touches, seconds);
         _time += seconds;
         long start = TimeManager.GetTimestamp();
         Array.Clear(_drawn);
@@ -263,8 +272,8 @@ public sealed class RenderManager : IDisposable
         CommandList? commands = _graphics.BeginFrame(out back);
         if (commands is null)
         {
-            Meshes.TellSeen(_animation.Animators, _drawn);
             _scenes.ClearTouches();
+            Meshes.TellSeen(_animation.Animators, _drawn);
             Statistics.DrawMilliseconds = 0;
             return;
         }
@@ -278,9 +287,12 @@ public sealed class RenderManager : IDisposable
             _graphics.EndFailedFrame();
             throw;
         }
+        finally
+        {
+            _scenes.ClearTouches();
+        }
 
         _graphics.EndFrame();
-        _scenes.ClearTouches();
         Meshes.TellSeen(_animation.Animators, _drawn);
         Statistics.DrawMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
@@ -294,6 +306,7 @@ public sealed class RenderManager : IDisposable
         Indoors.RemoveDestroyed(destroyed);
         Probes.RemoveDestroyed(destroyed);
         Batches.RemoveDestroyed(destroyed);
+        Touches.RemoveDestroyed(destroyed);
         Outlines.RemoveDestroyed(destroyed);
     }
 

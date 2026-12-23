@@ -272,10 +272,17 @@ internal sealed class CasterChanges
 
         for (int index = 0; index < batches.Length; index++)
         {
+            // A batch that casts none has no look and no ball, so nothing of it draws a shadow anew.
             ref readonly BatchDraw batch = ref batches[index];
-            int look = LookOf(context, in batch);
-            BoundingSphere sphere = BoundingSphere.FromBounds(in batch.Box);
-            Vector4 ball = new Vector4(sphere.Center, sphere.Radius);
+            int look = 0;
+            Vector4 ball = Vector4.Zero;
+            if (context.Scene.InstanceBatches.CastsShadows[batch.Row])
+            {
+                look = LookOf(context, in batch);
+                BoundingSphere sphere = BoundingSphere.FromBounds(in batch.Box);
+                ball = new Vector4(sphere.Center, sphere.Radius);
+            }
+
             if (index < _batchCount)
             {
                 if (_batchLook[index] == look && _batchBall[index] == ball)

@@ -16,7 +16,21 @@ static const uint FlagInstancedSkin = 32;
 // that depth for the depth tone, and for a part's instanced skins its skin beside its vertices (where it starts, its influences,
 // method and most weights packed, and where a mixed part's blends start), its first copy and where its morph moves start; then the
 // first of its part's vertices in the mesh, which its skin's vertices count from, and the first of its part's indices in their
-// buffer, which a ray's hit triangle counts from.
+// buffer, which a ray's hit triangle counts from; and how a batch's copies sway (SwayProfile.cs), with where each vertex's share of
+// it starts beside the vertices (VertexSway.cs), 0 for a mesh without.
+struct SwayProfile
+{
+    float Bend;
+    float Branch;
+    float Flutter;
+    float Touch;
+    float Height;
+    float Radius;
+    float FadeTo;
+    float Facing;
+    uint Vertices;
+};
+
 struct Draw
 {
     float4x4 World;
@@ -42,9 +56,10 @@ struct Draw
     uint Morphs;
     uint FirstVertex;
     uint FirstIndex;
+    SwayProfile Sway;
 };
 
-static const uint DrawSize = 240;
+static const uint DrawSize = 272;
 
 static const uint PositionStride = 12;
 
@@ -84,6 +99,16 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.Morphs = buffer.Load<uint>(offset + 228);
     draw.FirstVertex = buffer.Load<uint>(offset + 232);
     draw.FirstIndex = buffer.Load<uint>(offset + 236);
+    uint4 sway = buffer.Load4(offset + 240);
+    draw.Sway.Bend = f16tof32(sway.x);
+    draw.Sway.Branch = f16tof32(sway.x >> 16);
+    draw.Sway.Flutter = f16tof32(sway.y);
+    draw.Sway.Touch = f16tof32(sway.y >> 16);
+    draw.Sway.Height = f16tof32(sway.z);
+    draw.Sway.Radius = f16tof32(sway.z >> 16);
+    draw.Sway.FadeTo = f16tof32(sway.w);
+    draw.Sway.Facing = f16tof32(sway.w >> 16);
+    draw.Sway.Vertices = buffer.Load<uint>(offset + 256);
     return draw;
 }
 

@@ -13,6 +13,9 @@ public ref struct MeshData
 {
     public ReadOnlySpan<Vector3> Positions;
     public ReadOnlySpan<VertexAttributes> Attributes;
+
+    /// <summary>How each vertex goes along when the mesh sways, one a vertex; empty for a mesh that never does.</summary>
+    public ReadOnlySpan<VertexSway> Sway;
     public ReadOnlySpan<uint> Indices;
     public ReadOnlySpan<MeshPart> Parts;
     public ReadOnlySpan<int> LevelParts;

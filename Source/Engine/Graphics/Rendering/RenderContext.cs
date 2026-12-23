@@ -99,6 +99,13 @@ public sealed class RenderContext
 
     public LightingMood Mood { get; internal set; } = new LightingMood();
 
+    /// <summary>The mood's wind where the scene's time stands, from when the frame's data is written.</summary>
+    public Wind Wind { get; internal set; }
+
+    /// <summary>The picture of how far the plants near the view are pushed aside, none while all stand, and where it lies: its least x and z and 1 over its size.</summary>
+    public uint TouchMap { get; internal set; }
+    public Vector4 TouchRect { get; internal set; }
+
     /// <summary>Which of the frames in flight this is; per-frame buffers indexed by it are safe to overwrite.</summary>
     public int FrameSlot { get; internal set; }
 

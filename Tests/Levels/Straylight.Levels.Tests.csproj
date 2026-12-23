@@ -12,6 +12,7 @@
     <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
     <ProjectReference Include="../../Source/Kits/Narrative/Dialogue/Straylight.Kits.Dialogue.csproj" />
     <ProjectReference Include="../../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />

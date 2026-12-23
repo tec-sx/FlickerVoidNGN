@@ -32,6 +32,7 @@ internal sealed class GeometryPass : IDisposable
     public GeometryPass(GraphicsDevice device, ShaderLibrary shaders, ResourceManager resources, MaterialTable materials)
     {
         ShaderBytecode vertexShader = shaders.Load("Scene", "VertexMain");
+        ShaderBytecode swayShader = shaders.Load("Scene", "SwayVertexMain");
         ShaderBytecode pixelShader = shaders.Load("Scene", "GeometryMain");
         PixelFormat[] formats = GBuffer.Formats;
         DepthState depth = new DepthState(true, true);
@@ -41,7 +42,7 @@ internal sealed class GeometryPass : IDisposable
         description.CullMode = CullMode.Back;
         description.Name = "Geometry";
         _pipeline = device.CreateGraphicsPipeline(description);
-        _masters = new MasterPipelines(device, resources, materials, vertexShader, formats, ScreenTargets.DepthFormat, depth, "Geometry");
+        _masters = new MasterPipelines(device, resources, materials, vertexShader, swayShader, formats, ScreenTargets.DepthFormat, depth, "Geometry");
         _targets = new ColorTarget[formats.Length];
     }
 

@@ -41,6 +41,24 @@ public sealed class InstanceBatches
     /// <summary>A simpler mesh the shadows draw in place of the batch's own at every distance, such as a shell round a canopy's leaf cards; none for its own.</summary>
     public MeshHandle[] ShadowMesh = Array.Empty<MeshHandle>();
 
+    /// <summary>How its copies move in the wind, yield to touches and fade before the focus.</summary>
+    public SwayProfile[] Sway = Array.Empty<SwayProfile>();
+
+    /// <summary>Whether its copies are drawn into shadows and seen by rays.</summary>
+    public bool[] CastsShadows = Array.Empty<bool>();
+
+    /// <summary>
+    /// What a copy's size on screen is multiplied by before the mesh's level of detail is picked for the whole batch; 0 draws the
+    /// finest level at any size.
+    /// </summary>
+    public float[] DetailScale = Array.Empty<float>();
+
+    /// <summary>
+    /// Whether fewer copies are drawn, each larger, once they are too small for the coarsest level: the owner's first ones, so it
+    /// orders them for any first share to lie evenly. For batches that cast no shadow.
+    /// </summary>
+    public bool[] Thins = Array.Empty<bool>();
+
     public int[] MaterialStart = Array.Empty<int>();
     public int[] MaterialCount = Array.Empty<int>();
 
@@ -48,7 +66,7 @@ public sealed class InstanceBatches
     public MaterialHandle[] Materials = Array.Empty<MaterialHandle>();
     public int MaterialTotal;
 
-    /// <summary>Adds a batch of the owner's first <paramref name="count"/> copies at full size, with no stand-in, no shadow mesh and no materials.</summary>
+    /// <summary>Adds a batch of the owner's first <paramref name="count"/> copies at full size, standing still, with no stand-in, no shadow mesh and no materials.</summary>
     public int Add(int id, MeshHandle mesh, Instance[] copies, int count, uint version)
     {
         int row = Count;
@@ -68,6 +86,10 @@ public sealed class InstanceBatches
         StandIn[row] = MeshHandle.None;
         StandInDistance[row] = float.PositiveInfinity;
         ShadowMesh[row] = MeshHandle.None;
+        Sway[row] = SwayProfile.Still;
+        CastsShadows[row] = true;
+        DetailScale[row] = 0;
+        Thins[row] = false;
         MaterialStart[row] = MaterialTotal;
         MaterialCount[row] = 0;
         Count = row + 1;
@@ -108,11 +130,11 @@ public sealed class InstanceBatches
         return new ReadOnlySpan<Instance>(Copies[row], 0, CopyCount[row]);
     }
 
-    /// <summary>The scale range as the shaders read it: the smallest and the largest as two halves.</summary>
-    public uint PackScales(int row)
+    /// <summary>The scale range as the shaders read it, both ends grown so many times: the smallest and the largest as two halves.</summary>
+    public uint PackScales(int row, float growth)
     {
-        Half smallest = (Half)MinScale[row];
-        Half largest = (Half)MaxScale[row];
+        Half smallest = (Half)(MinScale[row] * growth);
+        Half largest = (Half)(MaxScale[row] * growth);
         ushort smallestBits = BitConverter.HalfToUInt16Bits(smallest);
         ushort largestBits = BitConverter.HalfToUInt16Bits(largest);
         return smallestBits | ((uint)largestBits << 16);
@@ -136,6 +158,10 @@ public sealed class InstanceBatches
         TableArrays.Resize(ref StandIn, rows);
         TableArrays.Resize(ref StandInDistance, rows);
         TableArrays.Resize(ref ShadowMesh, rows);
+        TableArrays.Resize(ref Sway, rows);
+        TableArrays.Resize(ref CastsShadows, rows);
+        TableArrays.Resize(ref DetailScale, rows);
+        TableArrays.Resize(ref Thins, rows);
         TableArrays.Resize(ref MaterialStart, rows);
         TableArrays.Resize(ref MaterialCount, rows);
         TableArrays.Resize(ref Materials, materials);
@@ -154,6 +180,10 @@ public sealed class InstanceBatches
         TableArrays.Copy(other.StandIn, ref StandIn, count);
         TableArrays.Copy(other.StandInDistance, ref StandInDistance, count);
         TableArrays.Copy(other.ShadowMesh, ref ShadowMesh, count);
+        TableArrays.Copy(other.Sway, ref Sway, count);
+        TableArrays.Copy(other.CastsShadows, ref CastsShadows, count);
+        TableArrays.Copy(other.DetailScale, ref DetailScale, count);
+        TableArrays.Copy(other.Thins, ref Thins, count);
         TableArrays.Copy(other.MaterialStart, ref MaterialStart, count);
         TableArrays.Copy(other.MaterialCount, ref MaterialCount, count);
         TableArrays.Copy(other.Materials, ref Materials, other.MaterialTotal);

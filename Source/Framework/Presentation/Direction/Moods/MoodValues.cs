@@ -7,7 +7,7 @@ namespace Straylight.Framework.Direction.Moods;
 
 /// <summary>
 /// The values of the Engine's lighting mood by the names files give them (the field's name, starting small: <c>sunColor</c>), each
-/// with its kind and its owner, and laid out as one row of 114 numbers (a colour or a direction three of them) with five choices
+/// with its kind and its owner, and laid out as one row of 118 numbers (a colour or a direction three of them) with five choices
 /// beside, so moods blend as rows of numbers and are written into the Engine's <see cref="LightingMood"/> once a frame. A number
 /// has the least and the most it takes beside its name. The table is the one place that lists them; its order is the mood's.
 /// Pattern: Table.
@@ -15,10 +15,10 @@ namespace Straylight.Framework.Direction.Moods;
 public static class MoodValues
 {
     /// <summary>How many values a mood has.</summary>
-    public const int Count = 85;
+    public const int Count = 89;
 
     /// <summary>How many numbers a row of them takes.</summary>
-    public const int FloatCount = 114;
+    public const int FloatCount = 118;
 
     public const int SunDirection = 0;
     public const int Ambient = 1;
@@ -105,6 +105,10 @@ public static class MoodValues
     public const int DepthFarStart = 82;
     public const int DepthFarEnd = 83;
     public const int DepthFarAmount = 84;
+    public const int Wind = 85;
+    public const int WindGust = 86;
+    public const int LeafTurn = 87;
+    public const int LeafFall = 88;
 
     private static readonly string[] Names = new string[Count];
     private static readonly MoodValueKindType[] Kinds = new MoodValueKindType[Count];
@@ -205,6 +209,10 @@ public static class MoodValues
         AddNumber("depthFarStart", MoodOwnerType.Lens, Down, Up);
         AddNumber("depthFarEnd", MoodOwnerType.Lens, Down, Up);
         AddNumber("depthFarAmount", MoodOwnerType.Lens, 0, 1);
+        AddNumber("wind", MoodOwnerType.World, 0, 30);
+        AddNumber("windGust", MoodOwnerType.World, 0, 1);
+        AddNumber("leafTurn", MoodOwnerType.World, 0, 1);
+        AddNumber("leafFall", MoodOwnerType.World, 0, 1);
     }
 
     /// <summary>The value of the name; -1 for a name the mood does not have.</summary>
@@ -439,6 +447,14 @@ public static class MoodValues
         at++;
         mood.DepthFarAmount = numbers[at];
         at++;
+        mood.Wind = numbers[at];
+        at++;
+        mood.WindGust = numbers[at];
+        at++;
+        mood.LeafTurn = numbers[at];
+        at++;
+        mood.LeafFall = numbers[at];
+        at++;
     }
 
     /// <summary>Reads every value of the Engine's mood into the sample.</summary>
@@ -610,6 +626,14 @@ public static class MoodValues
         numbers[at] = mood.DepthFarEnd;
         at++;
         numbers[at] = mood.DepthFarAmount;
+        at++;
+        numbers[at] = mood.Wind;
+        at++;
+        numbers[at] = mood.WindGust;
+        at++;
+        numbers[at] = mood.LeafTurn;
+        at++;
+        numbers[at] = mood.LeafFall;
         at++;
     }
 

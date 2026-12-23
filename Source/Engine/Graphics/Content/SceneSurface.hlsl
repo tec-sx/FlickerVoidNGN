@@ -17,6 +17,7 @@
 #include "GBuffer.hlsl"
 #include "Instance.hlsl"
 #include "SkinnedCopy.hlsl"
+#include "Sway.hlsl"
 
 struct SceneConstants
 {
@@ -43,10 +44,12 @@ struct VertexOutput
     nointerpolation float3 Center : TEXCOORD2;
     // The draw's number, by which the pixel finds its record.
     nointerpolation uint Draw : TEXCOORD3;
+    // For a mesh that sways, the vertex's shade and its branch's place in the swing (VertexSway.cs); else 1 and 0.
+    float2 Plant : TEXCOORD4;
 };
 
 // Where a batch's copy, by its instance's number, places its model, and where the copy's box centre then stands.
-float4x4 CopyWorld(Draw draw, uint instanceId, inout float3 center)
+float4x4 CopyWorld(Draw draw, uint instanceId, inout float3 center, out Instance copy)
 {
     uint index = instanceId;
     if (Scene.Visible != None)
@@ -54,15 +57,15 @@ float4x4 CopyWorld(Draw draw, uint instanceId, inout float3 center)
         index = Buffers[Scene.Visible].Load<uint>(instanceId * 4);
     }
 
-    Instance copy = LoadInstance(Buffers[Scene.Copies], index);
+    copy = LoadInstance(Buffers[Scene.Copies], index);
     float size = InstanceScale(copy, draw.Scales);
     float4x4 world = InstanceWorld(copy, size);
     center = mul(float4(center, 1), world).xyz;
     return world;
 }
 
-// Where the frame's view, jittered for an upscaler, puts the vertex.
-VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
+// Where the frame's view, jittered for an upscaler, puts the vertex; `sways` moves a batch's copies as its profile says.
+VertexOutput Project(FrameData frame, uint vertexId, uint instanceId, bool sways)
 {
     uint number = Scene.Copies == None ? instanceId : Scene.Draw;
     Draw draw = LoadDraw(frame, number);
@@ -71,6 +74,7 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     float3 center = draw.Center;
     bool skinned = (draw.Flags & FlagInstancedSkin) != 0;
     SkinnedCopy copy = (SkinnedCopy)0;
+    Instance instance = (Instance)0;
     if (skinned)
     {
         copy = LoadSkinnedCopy(Buffers[Scene.Copies], draw.FirstCopy + instanceId);
@@ -80,7 +84,7 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     }
     else if (Scene.Copies != None)
     {
-        placement = CopyWorld(draw, instanceId, center);
+        placement = CopyWorld(draw, instanceId, center, instance);
         previousPlacement = placement;
     }
 
@@ -111,11 +115,28 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     float mirror = sign(dot(basis[0], cofactor[0]));
 
     VertexOutput output;
-    output.Position = mul(world, frame.ViewProjection);
-    output.WorldPosition = world.xyz;
     output.Normal = mul(normal, cofactor) * mirror;
     output.Uv = vertices.Load<float2>(attributeOffset + AttributeUv);
+    output.Plant = float2(1, 0);
     float4 previousWorld = mul(float4(previousPosition, 1), previousPlacement);
+    if (sways && draw.Sway.Height > 0)
+    {
+        float4 weights = float4(0, 0, 0, 1);
+        if (draw.Sway.Vertices != 0)
+        {
+            uint packed = vertices.Load<uint>(draw.Sway.Vertices + vertexId * 4);
+            weights = float4(packed & 0xFF, (packed >> 8) & 0xFF, (packed >> 16) & 0xFF, packed >> 24) / 255;
+        }
+
+        SwayedVertex swayed = SwayVertex(frame, draw.Sway, world.xyz, output.Normal, output.Uv, instance, InstanceScale(instance, draw.Scales), weights);
+        world.xyz = swayed.Position;
+        previousWorld.xyz = swayed.Previous;
+        output.Normal = swayed.Normal;
+        output.Plant = weights.ag;
+    }
+
+    output.Position = mul(world, frame.ViewProjection);
+    output.WorldPosition = world.xyz;
     output.PreviousClip = mul(previousWorld, frame.PreviousViewProjection);
     output.Center = center;
     output.Draw = number;
@@ -125,14 +146,21 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
 VertexOutput VertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
     FrameData frame = LoadFrame(Scene.Frame);
-    return Project(frame, vertexId, instanceId);
+    return Project(frame, vertexId, instanceId, false);
+}
+
+// The masters' that sway.
+VertexOutput SwayVertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
+{
+    FrameData frame = LoadFrame(Scene.Frame);
+    return Project(frame, vertexId, instanceId, true);
 }
 
 // For passes drawing at the output's size, such as the outlines' silhouettes: where the view puts the vertex without the jitter.
 VertexOutput SilhouetteVertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
     FrameData frame = LoadFrame(Scene.Frame);
-    VertexOutput output = Project(frame, vertexId, instanceId);
+    VertexOutput output = Project(frame, vertexId, instanceId, false);
     output.Position = Unjitter(frame, output.Position);
     return output;
 }
@@ -236,12 +264,14 @@ float3 PaletteColor(Material material, float3 paint)
 static const float ImpastoCover = 0.1;
 
 // A draw's surface at a pixel before any light: its color and coverage, its normal tilted by a painting's relief, and how thick
-// its paint stands (1 where the impasto hides the canvas).
+// its paint stands (1 where the impasto hides the canvas). A normal that is its mass's rather than its card's, as a leaf's is its
+// crown's, is kept on the card's back.
 struct Surface
 {
     float4 Albedo;
     float3 Normal;
     float Impasto;
+    bool KeepsNormal;
 };
 
 Surface ReadSurface(VertexOutput input, Draw draw, Material material)
@@ -264,6 +294,7 @@ Surface ReadSurface(VertexOutput input, Draw draw, Material material)
     float3 positionX = ddx(input.WorldPosition);
     float3 positionY = ddy(input.WorldPosition);
     surface.Impasto = 0;
+    surface.KeepsNormal = false;
     if (material.Texture != None && material.Relief != None)
     {
         float height = RaiseRelief(material, sampler, uv, uvX, uvY, positionX, positionY, surface.Normal);

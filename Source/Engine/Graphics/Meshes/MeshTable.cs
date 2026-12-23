@@ -458,14 +458,14 @@ public sealed class MeshTable : IDisposable
     // The new contents lie elsewhere than the old ones, which what is drawn already may still read.
     private void Store(int row, in MeshData data)
     {
-        MeshPlace place = TakePlace(data.Positions.Length, data.Indices.Length, 0);
+        MeshPlace place = TakePlace(data.Positions.Length, data.Sway.Length, data.Indices.Length, 0);
         Fill(place, data);
         MeshPart[] parts = data.Parts.ToArray();
         Keep(row, place, data, parts, ReadOnlySpan<float>.Empty, null, null);
     }
 
     // A piece of the shared buffers with room for the mesh's vertices and indices, one after another, and its skins behind them.
-    private MeshPlace TakePlace(int vertexCount, int indexCount, long skinBytes)
+    private MeshPlace TakePlace(int vertexCount, int swayCount, int indexCount, long skinBytes)
     {
         MeshPlace place = new MeshPlace();
         place.VertexCount = vertexCount;
@@ -475,7 +475,8 @@ public sealed class MeshTable : IDisposable
         long positions = (long)vertexCount * PositionSize;
         long attributes = (long)vertexCount * AttributesSize;
         long indices = (long)indexCount * sizeof(uint);
-        long size = positions + attributes + indices + skinBytes;
+        long sway = (long)swayCount * VertexSway.Size;
+        long size = positions + attributes + sway + indices + skinBytes;
         if (size == 0)
         {
             return place;
@@ -487,7 +488,12 @@ public sealed class MeshTable : IDisposable
         place.Vertices.Positions = (uint)start;
         place.Vertices.PreviousPositions = (uint)start;
         place.Vertices.Attributes = (uint)(start + positions);
-        place.FirstIndex = (int)((start + positions + attributes) / sizeof(uint));
+        if (swayCount > 0)
+        {
+            place.Vertices.Sway = (uint)(start + positions + attributes);
+        }
+
+        place.FirstIndex = (int)((start + positions + attributes + sway) / sizeof(uint));
         return place;
     }
 
@@ -499,6 +505,12 @@ public sealed class MeshTable : IDisposable
             _device.Upload(place.Buffer!, place.Vertices.Positions, positions);
             ReadOnlySpan<byte> attributes = MemoryMarshal.AsBytes(data.Attributes);
             _device.Upload(place.Buffer!, place.Vertices.Attributes, attributes);
+        }
+
+        if (data.Sway.Length > 0)
+        {
+            ReadOnlySpan<byte> sway = MemoryMarshal.AsBytes(data.Sway);
+            _device.Upload(place.Buffer!, place.Vertices.Sway, sway);
         }
 
         if (data.Indices.Length > 0)
@@ -721,7 +733,7 @@ public sealed class MeshTable : IDisposable
         bool kept = false;
         try
         {
-            place = TakePlace(vertexCount, indexCount, skinBytes);
+            place = TakePlace(vertexCount, 0, indexCount, skinBytes);
             int firstVertex = 0;
             int firstIndex = 0;
             long skinAt = place.Range.Start + place.Range.Size - skinBytes;

@@ -1,0 +1,20 @@
+{
+  // Leaves, needles, petals, grass and reeds as painted clumps on cards that sway: light bleeds through them in the scatter colour, and
+  // the season turns and drops them.
+  "shadingModel": "Skin",
+  "twoSided": true,
+  "sways": true,
+  "parameters": [
+    // The colour light takes on its way through a leaf, and how far round to the shadow side it comes.
+    { "name": "scatter", "type": "color", "default": [0.55, 0.75, 0.2] },
+    { "name": "scatterWidth", "type": "float", "default": 0.8, "minimum": 0, "maximum": 1 },
+    // How far one plant's colour lies from the next's.
+    { "name": "variation", "type": "float", "default": 0.12, "minimum": 0, "maximum": 0.5 },
+    // The colour the season turns leaves to, how much it does, and how much it drops them.
+    { "name": "autumn", "type": "color", "default": [0.62, 0.26, 0.05] },
+    { "name": "turns", "type": "float", "default": 1, "minimum": 0, "maximum": 1 },
+    { "name": "falls", "type": "float", "default": 1, "minimum": 0, "maximum": 1 },
+    // How much a tuft's root takes the colour of the ground under it.
+    { "name": "rootBlend", "type": "float", "default": 0, "minimum": 0, "maximum": 1 }
+  ]
+}
