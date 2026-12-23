@@ -220,7 +220,8 @@ internal sealed class WaterSimulation : IDisposable
         commands.Barrier(target, ResourceState.RenderTarget);
         _target[0] = new ColorTarget(target, load, clear);
         commands.BeginRendering(_target);
-        commands.SetViewport(new Viewport(0, 0, Size, Size));
+        Viewport viewport = new Viewport(0, 0, Size, Size);
+        commands.SetViewport(viewport);
         commands.SetScissor(0, 0, Size, Size);
     }
 

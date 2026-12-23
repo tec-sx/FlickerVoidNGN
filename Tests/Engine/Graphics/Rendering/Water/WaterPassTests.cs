@@ -147,6 +147,20 @@ public sealed class WaterPassTests : IDisposable
     }
 
     [Fact]
+    public void GlassOverTheWaterShowsTheWaterBehindIt()
+    {
+        AddFloor(-3, Red);
+        _builder.AddGlass(new Vector3(-2, 1, -2), new Vector3(2, 1.1f, 2));
+        Vector3 dry = ColorAt(_builder.Render(), 0.5f, 0.5f);
+        _builder.AddLake(0, 20, 2, Lake);
+
+        Vector3 wet = ColorAt(_builder.Render(), 0.5f, 0.5f);
+
+        wet.X.Should().BeLessThan(0.7f * dry.X);
+        (wet.Z / wet.X).Should().BeGreaterThan(1.5f * dry.Z / dry.X);
+    }
+
+    [Fact]
     public void ASurfaceWithANumberThatIsNoneIsLeftOut()
     {
         AddFloor(-1, White);

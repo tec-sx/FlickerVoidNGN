@@ -4,6 +4,7 @@ using System.Runtime.Intrinsics;
 using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -162,6 +163,14 @@ internal sealed class WaterPassTestsBuilder : IDisposable
         MeshHandle mesh = AddMesh(positions, attributes, indices, part);
         BoundingSphere bounds = _manager!.Meshes.GetBounds(mesh);
         Scene.Meshes.Add(Scene.Meshes.Count + 1, Matrix4x4.Identity, mesh, bounds);
+    }
+
+    /// <summary>A pane of green bottle glass.</summary>
+    public void AddGlass(Vector3 min, Vector3 max)
+    {
+        AddBox(min, max, Vector3.One);
+        MaterialHandle bottle = _graphics.Resources.Load<Material>("Engine/Rendering/Materials/Bottle.slmat").Handle;
+        Scene.Meshes.SetMaterials(Scene.Meshes.Count - 1, new MaterialHandle[] { bottle });
     }
 
     /// <summary>A flat lake round the origin, so wide on both sides, of cells of the size given, and returns its row.</summary>

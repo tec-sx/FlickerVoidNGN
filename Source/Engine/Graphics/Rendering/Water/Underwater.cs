@@ -60,9 +60,12 @@ internal sealed class Underwater : IDisposable
         {
             float x = (corner & 1) == 0 ? -1 : 1;
             float y = corner < 2 ? -1 : 1;
-            Vector4 place = Vector4.Transform(new Vector4(x, y, 0, 1), toWorld);
+            Vector4 clip = new Vector4(x, y, 0, 1);
+            Vector4 place = Vector4.Transform(clip, toWorld);
             Vector3 point = new Vector3(place.X, place.Y, place.Z) / place.W;
-            _lens = new Bounds(Vector3.Min(_lens.Min, point), Vector3.Max(_lens.Max, point));
+            Vector3 least = Vector3.Min(_lens.Min, point);
+            Vector3 most = Vector3.Max(_lens.Max, point);
+            _lens = new Bounds(least, most);
         }
 
         for (int row = 0; row < waters.Count; row++)
@@ -100,7 +103,8 @@ internal sealed class Underwater : IDisposable
 
         // A little more than the lens, so that its rim is a texel in.
         Vector3 size = _lens.Max - _lens.Min;
-        float span = MathF.Max(MathF.Max(size.X, size.Z), 0.001f) * 1.2f;
+        float wider = MathF.Max(size.X, size.Z);
+        float span = MathF.Max(wider, 0.001f) * 1.2f;
         Vector3 middle = (_lens.Min + _lens.Max) / 2;
         frame.Near = _near!.BindlessIndex;
         frame.NearMin = new Vector2(middle.X - (span / 2), middle.Z - (span / 2));
@@ -123,7 +127,8 @@ internal sealed class Underwater : IDisposable
         commands.Barrier(near, ResourceState.RenderTarget);
         _target[0] = new ColorTarget(near, LoadAction.Clear, Vector4.Zero);
         commands.BeginRendering(_target);
-        commands.SetViewport(new Viewport(0, 0, NearSize, NearSize));
+        Viewport viewport = new Viewport(0, 0, NearSize, NearSize);
+        commands.SetViewport(viewport);
         commands.SetScissor(0, 0, NearSize, NearSize);
         commands.SetPipeline(_nearPipeline!);
         for (int row = 0; row < rows.Count; row++)
