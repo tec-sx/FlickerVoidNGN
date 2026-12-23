@@ -51,9 +51,64 @@ public sealed class ArchitectToolsViewTests : IDisposable
     }
 
     [Fact]
+    public void TheGroundUnderAHouseIsLevelledPaintedAndPutBackAStepAtATime()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        ArchitectToolsViewModel tools = viewport.ArchitectTools;
+        bool before = tools.LevelsGround;
+
+        tools.LevelsGround = true;
+        tools.SiteMargin = 40;
+        PlanSite site = viewport.Architect!.Plan.Site;
+        string row = viewport.Architect.Building.Entry[ArchitectMode.BuildingKind]!.ToJsonString();
+
+        before.Should().BeFalse();
+        site.Margin.Should().Be(10, "a level ground reaches ten metres at most");
+        row.Should().Contain("\"site\"");
+        tools.HasGround.Should().BeFalse("the scene has none, so the card says so");
+        tools.HasCellar.Should().BeFalse();
+        tools.SiteLayers.Should().Equal("None");
+        viewport.Scene.History.Undo().Should().BeTrue();
+        tools.LevelsGround.Should().BeTrue();
+        tools.SiteMargin.Should().Be(PlanSite.DefaultMargin);
+        viewport.Scene.History.Undo().Should().BeTrue();
+        tools.LevelsGround.Should().BeFalse();
+        viewport.Scene.History.CanUndo.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task EscapeRestoresAnUnequalLinkedPairInADraftAndInThePlan()
     {
         await HeadlessEditor.Session.Dispatch(CheckCancel, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task APanelStaysWhereItIsWhenAnotherPartIsShownInIt()
+    {
+        await HeadlessEditor.Session.Dispatch(CheckScroll, CancellationToken.None);
+    }
+
+    private void CheckScroll()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        ArchitectToolsViewModel tools = viewport.ArchitectTools;
+        tools.Choose(ArchitectToolType.Opening);
+        Window window = _builder.Show(tools);
+        try
+        {
+            window.Height = 260;
+            tools.KindIndex = ArchitectToolsViewModel.DoorKind;
+            window.UpdateLayout();
+            HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Dispose();
+            ArchitectToolsView view = (ArchitectToolsView)window.Content!;
+            ScrollViewer scroll = view.GetControl<ButtonGroup>("OpeningKinds").FindAncestorOfType<ScrollViewer>()!;
+            scroll.Extent.Height.Should().BeGreaterThan(scroll.Viewport.Height + 100);
+            scroll.Offset.Y.Should().Be(0);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private void CheckCancel()

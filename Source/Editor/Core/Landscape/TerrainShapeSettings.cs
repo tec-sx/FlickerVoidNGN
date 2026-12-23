@@ -191,16 +191,7 @@ public sealed class TerrainShapeSettings : ObservableObject
     {
         get
         {
-            string layer = LayerName;
-            for (int i = 1; i < Layers.Count; i++)
-            {
-                if (string.Equals(Layers[i], layer, StringComparison.Ordinal))
-                {
-                    return i;
-                }
-            }
-
-            return 0;
+            return LayerChoices.IndexOf(Layers, LayerName);
         }
         set
         {
