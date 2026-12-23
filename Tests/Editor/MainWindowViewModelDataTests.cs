@@ -86,6 +86,46 @@ public sealed class MainWindowViewModelDataTests : IDisposable
     }
 
     [Fact]
+    public void TheTableOfModifiersHasAColumnForEachNumberTheyChangeAndWritesALineWhereThereWasNone()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"value\": 2 }"))
+            .WithFile("Data/Manners.sldata", Modifier("Perk.Manners", "Manners", "")).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("modifier");
+        DefinitionColumn persuasion = table.Columns[1];
+        DefinitionCell manners = table.Rows[0].Cells[persuasion.Index];
+        bool unsaid = manners.IsUnsaid;
+
+        ((NumberFieldViewModel)manners.Field).Value = 3;
+        main.SaveAssets();
+
+        persuasion.Label.Should().Be("Persuasion");
+        ((NumberFieldViewModel)table.Rows[1].Cells[persuasion.Index].Field).Value.Should().Be(2);
+        unsaid.Should().BeTrue();
+        manners.IsUnsaid.Should().BeFalse();
+        string written = ReadText("Data/Manners.sldata");
+        written.Should().Contain("\"attribute\": \"Skill.Persuasion\"").And.Contain("\"value\": 3");
+    }
+
+    [Fact]
+    public void AValueIsCopiedFromTheFirstChosenRowDownToTheOthers()
+    {
+        MainWindowViewModel main = _builder.WithFile("Data/Persuasion.sldata", Skill("Skill.Persuasion", "Persuasion", 10))
+            .WithFile("Data/Perception.sldata", Skill("Skill.Perception", "Perception", 5)).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("attribute");
+        DefinitionColumn most = table.Columns.Single(column => column.Label == "Most");
+        table.Rows[0].IsChosen = true;
+        bool alone = table.HasSeveralChosen;
+        table.Rows[1].IsChosen = true;
+
+        table.CopyDownCommand.Execute(most);
+        main.SaveAssets();
+
+        alone.Should().BeFalse();
+        table.HasSeveralChosen.Should().BeTrue();
+        ReadText("Data/Persuasion.sldata").Should().Contain("\"most\": 5");
+    }
+
+    [Fact]
     public void ALineIsAddedToAModifierAndTakenAwayAgain()
     {
         MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"value\": 2 }")).ViewModel;

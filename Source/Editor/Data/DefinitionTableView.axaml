@@ -19,15 +19,21 @@
     <Style Selector="Border.tableRow.chosen">
       <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
     </Style>
+    <Style Selector="ContentControl.unsaid">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <Style Selector="ContentControl.unsaid:pointerover, ContentControl.unsaid:focus-within">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
   </UserControl.Styles>
   <DockPanel Background="{StaticResource EditorPanelBrush}">
     <controls:SearchBox DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Search by name or file" />
     <TextBlock DockPanel.Dock="Bottom" Classes="hint" Margin="12,6" TextWrapping="Wrap"
-               Text="A change in a chosen row is made in every chosen row. Edits are held until the assets are saved (Ctrl Shift S)." />
+               Text="A change in a chosen row is made in every chosen row, and the arrow over a column copies the first one's value down to them. Edits are held until the assets are saved (Ctrl Shift S)." />
     <TextBlock DockPanel.Dock="Bottom" Classes="hint" Margin="12,4" TextWrapping="Wrap" Foreground="{StaticResource EditorDeleteBrush}" Text="{Binding Problem}"
                IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <ScrollViewer HorizontalScrollBarVisibility="Auto">
-      <StackPanel HorizontalAlignment="Left">
+      <StackPanel>
         <Border Classes="tableRow" Background="{StaticResource EditorDeepBrush}">
           <StackPanel Orientation="Horizontal">
             <CheckBox Width="32" Margin="8,0,0,0" IsChecked="{Binding ChoosesAll}" ToolTip.Tip="Choose every row shown" />
@@ -35,16 +41,25 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="data:DefinitionColumn">
-                  <Button Classes="quiet" Width="148" Padding="6,0" HorizontalContentAlignment="Left" ToolTip.Tip="Sort by it"
-                          Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).SortCommand}" CommandParameter="{Binding}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
-                      <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsFalling}" />
-                      <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsRising}">
-                        <PathIcon.RenderTransform><ScaleTransform ScaleY="-1" /></PathIcon.RenderTransform>
-                      </PathIcon>
-                    </StackPanel>
-                  </Button>
+                  <DockPanel Width="148">
+                    <Panel DockPanel.Dock="Right" IsVisible="{Binding HasValues}">
+                      <Button Classes="icon small" ToolTip.Tip="Copy the first chosen row's value down to the others"
+                              IsVisible="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).HasSeveralChosen}"
+                              Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).CopyDownCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" />
+                      </Button>
+                    </Panel>
+                    <Button Classes="quiet" Padding="6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="Sort by it"
+                            Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).SortCommand}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                        <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsFalling}" />
+                        <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsRising}">
+                          <PathIcon.RenderTransform><ScaleTransform ScaleY="-1" /></PathIcon.RenderTransform>
+                        </PathIcon>
+                      </StackPanel>
+                    </Button>
+                  </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -64,7 +79,7 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="data:DefinitionCell">
-                        <ContentControl Width="136" Margin="6,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{Binding Field}" />
+                        <ContentControl Classes.unsaid="{Binding IsUnsaid}" Width="136" Margin="6,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{Binding Field}" />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

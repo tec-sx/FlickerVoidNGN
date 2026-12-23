@@ -1040,7 +1040,7 @@
         <Setter Property="Margin" Value="0,3,0,0" />
       </Style>
       <Style Selector="^:nested /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Margin" Value="20,2,0,0" />
+        <Setter Property="Margin" Value="12,2,0,0" />
       </Style>
     </ControlTheme>
     <!-- A list in a panel (rule R29): the rows on a darker well, the button adding one at its foot. -->

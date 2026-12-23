@@ -16,6 +16,15 @@ public sealed partial class DefinitionColumn : ObservableObject
     /// <summary>Its cell in each row; -1 for the names.</summary>
     public int Index { get; }
 
+    /// <summary>Whether its cells hold values, which can be copied from row to row; the names can't.</summary>
+    public bool HasValues
+    {
+        get
+        {
+            return Index >= 0;
+        }
+    }
+
     [ObservableProperty]
     public partial bool IsRising { get; set; }
 

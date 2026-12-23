@@ -197,7 +197,8 @@ public sealed partial class MainWindowViewModel
 
     public DefinitionTableViewModel CreateTable(string kind)
     {
-        return new DefinitionTableViewModel(_content, Viewport.Scene.Game.Definitions, kind, OpenContentFile);
+        Straylight.Framework.Game game = Viewport.Scene.Game;
+        return new DefinitionTableViewModel(_content, game.Definitions, game.Tags, kind, OpenContentFile);
     }
 
     private void ShowData(string path, DataObjectViewModel form, bool restoring)
