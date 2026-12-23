@@ -10,9 +10,12 @@ namespace Straylight.Extensions.Terrain.Modifiers;
 /// </summary>
 internal sealed class ModifierRaster
 {
+    // A row of the tile's samples and room after the last one for the rest of a vector, 16 floats at the most.
+    private const int Stride = TerrainGrid.TileSamples + 15;
+
     // For each sample of the tile the metres to where a modifier is flat, 0 or less where it is, and the height it wants there.
-    private readonly float[] _edges = new float[TerrainGrid.TileSamples * TerrainGrid.TileSamples];
-    private readonly float[] _targets = new float[TerrainGrid.TileSamples * TerrainGrid.TileSamples];
+    private readonly float[] _edges = new float[Stride * TerrainGrid.TileSamples];
+    private readonly float[] _targets = new float[Stride * TerrainGrid.TileSamples];
 
     // The samples of the tile, and those of them under the modifier at work, by their places on the whole ground.
     private SampleArea _tile;
@@ -85,10 +88,10 @@ internal sealed class ModifierRaster
         return area;
     }
 
-    // A row's place in the tile's arrays, from its first sample under the modifier.
-    private int GetRow(int z)
+    // The place of a row's first sample under the modifier, in arrays of so many a row.
+    private int GetRow(int z, int stride)
     {
-        return ((z - _tile.FirstZ) * TerrainGrid.TileSamples) + _under.FirstX - _tile.FirstX;
+        return ((z - _tile.FirstZ) * stride) + _under.FirstX - _tile.FirstX;
     }
 
     private void Clear()
@@ -96,7 +99,7 @@ internal sealed class ModifierRaster
         int width = _under.LastX - _under.FirstX + 1;
         for (int z = _under.FirstZ; z <= _under.LastZ; z++)
         {
-            int row = GetRow(z);
+            int row = GetRow(z, Stride);
             _edges.AsSpan(row, width).Fill(float.MaxValue);
         }
     }
@@ -117,7 +120,7 @@ internal sealed class ModifierRaster
         int width = _under.LastX - _under.FirstX + 1;
         for (int z = _under.FirstZ; z <= _under.LastZ; z++)
         {
-            int row = GetRow(z);
+            int row = GetRow(z, Stride);
             _targets.AsSpan(row, width).Fill(area.Points[0].Y);
             float worldZ = grid.Origin.Z + (z * grid.Cell);
             FlipInside(grid, area.Points, worldZ, _edges.AsSpan(row, width));
@@ -158,7 +161,8 @@ internal sealed class ModifierRaster
         }
     }
 
-    // The metres from the samples round a straight piece to its flat part, kept where no piece before was nearer.
+    // The metres from the samples round a straight piece to its flat part, kept where no piece before was nearer. A vector may reach
+    // past the last sample, where the piece is out of reach or the row is padded.
     private void MeasurePiece(TerrainGrid grid, in Vector4 from, in Vector4 to, float bank)
     {
         Vector2 start = new Vector2(from.X, from.Z);
@@ -169,29 +173,37 @@ internal sealed class ModifierRaster
         SampleArea near = FindSamples(grid, least, most);
         Vector2 way = end - start;
         float squared = way.LengthSquared();
-        float inverse = 0;
+        Vector2 share = Vector2.Zero;
         if (squared > 0)
         {
-            inverse = 1 / squared;
+            share = way / squared;
         }
 
         for (int z = near.FirstZ; z <= near.LastZ; z++)
         {
-            int row = ((z - _tile.FirstZ) * TerrainGrid.TileSamples) - _tile.FirstX;
+            int row = ((z - _tile.FirstZ) * Stride) - _tile.FirstX;
             float offZ = grid.Origin.Z + (z * grid.Cell) - start.Y;
-            for (int x = near.FirstX; x <= near.LastX; x++)
+            for (int x = near.FirstX; x <= near.LastX; x += Vector<float>.Count)
             {
-                float offX = grid.Origin.X + (x * grid.Cell) - start.X;
-                float along = Math.Clamp(((offX * way.X) + (offZ * way.Y)) * inverse, 0, 1);
-                float awayX = offX - (way.X * along);
-                float awayZ = offZ - (way.Y * along);
-                float distance = MathF.Sqrt((awayX * awayX) + (awayZ * awayZ));
-                float edge = distance - from.W - ((to.W - from.W) * along);
-                if (edge < _edges[row + x])
-                {
-                    _edges[row + x] = edge;
-                    _targets[row + x] = from.Y + ((to.Y - from.Y) * along);
-                }
+                Vector<float> samples = new Vector<float>(x) + Vector<float>.Indices;
+                Vector<float> offX = new Vector<float>(grid.Origin.X) + (samples * grid.Cell) - new Vector<float>(start.X);
+                Vector<float> along = (offX * share.X) + new Vector<float>(offZ * share.Y);
+                along = Vector.Max(along, Vector<float>.Zero);
+                along = Vector.Min(along, Vector<float>.One);
+                Vector<float> awayX = offX - (along * way.X);
+                Vector<float> awayZ = new Vector<float>(offZ) - (along * way.Y);
+                Vector<float> distance = Vector.SquareRoot((awayX * awayX) + (awayZ * awayZ));
+                Vector<float> edge = distance - new Vector<float>(from.W) - (along * (to.W - from.W));
+                Vector<float> target = new Vector<float>(from.Y) + (along * (to.Y - from.Y));
+                Span<float> edges = _edges.AsSpan(row + x, Vector<float>.Count);
+                Span<float> targets = _targets.AsSpan(row + x, Vector<float>.Count);
+                Vector<float> edgeBefore = new Vector<float>(edges);
+                Vector<float> targetBefore = new Vector<float>(targets);
+                Vector<int> isNearer = Vector.LessThan(edge, edgeBefore);
+                edge = Vector.ConditionalSelect(isNearer, edge, edgeBefore);
+                target = Vector.ConditionalSelect(isNearer, target, targetBefore);
+                edge.CopyTo(edges);
+                target.CopyTo(targets);
             }
         }
     }
@@ -200,11 +212,11 @@ internal sealed class ModifierRaster
     {
         for (int z = _under.FirstZ; z < _under.LastZ; z++)
         {
-            int row = GetRow(z);
-            int cell = ((z - _tile.FirstZ) * TerrainGrid.TileCells) + _under.FirstX - _tile.FirstX;
+            int row = GetRow(z, Stride);
+            int cell = GetRow(z, TerrainGrid.TileCells);
             for (int x = 0; x < _under.LastX - _under.FirstX; x++)
             {
-                int below = row + x + TerrainGrid.TileSamples;
+                int below = row + x + Stride;
                 if (_edges[row + x] < 0 && _edges[row + x + 1] < 0 && _edges[below] < 0 && _edges[below + 1] < 0)
                 {
                     cells[cell + x] |= TerrainGrid.Hole;
@@ -218,17 +230,19 @@ internal sealed class ModifierRaster
         int width = _under.LastX - _under.FirstX + 1;
         for (int z = _under.FirstZ; z <= _under.LastZ; z++)
         {
-            int row = GetRow(z);
-            for (int sample = row; sample < row + width; sample++)
+            int row = GetRow(z, Stride);
+            int first = GetRow(z, TerrainGrid.TileSamples);
+            Span<float> into = heights.Slice(first, width);
+            for (int x = 0; x < width; x++)
             {
-                float strength = GetStrength(_edges[sample], modifier.Bank);
+                float strength = GetStrength(_edges[row + x], modifier.Bank);
                 if (strength == 0)
                 {
                     continue;
                 }
 
-                float height = heights[sample];
-                float target = Math.Clamp(_targets[sample] - zero, TerrainGrid.LowestHeight, TerrainGrid.HighestHeight);
+                float height = into[x];
+                float target = Math.Clamp(_targets[row + x] - zero, TerrainGrid.LowestHeight, TerrainGrid.HighestHeight);
                 float wanted = target;
                 if (strength < 1)
                 {
@@ -244,7 +258,7 @@ internal sealed class ModifierRaster
                     wanted = MathF.Max(wanted, height);
                 }
 
-                heights[sample] = wanted;
+                into[x] = wanted;
             }
         }
     }
@@ -254,13 +268,15 @@ internal sealed class ModifierRaster
         int width = _under.LastX - _under.FirstX + 1;
         for (int z = _under.FirstZ; z <= _under.LastZ; z++)
         {
-            int row = GetRow(z);
-            for (int sample = row; sample < row + width; sample++)
+            int row = GetRow(z, Stride);
+            int first = GetRow(z, TerrainGrid.TileSamples);
+            Span<uint> into = control.Slice(first, width);
+            for (int x = 0; x < width; x++)
             {
-                float cover = GetStrength(_edges[sample], modifier.Bank / 4);
+                float cover = GetStrength(_edges[row + x], modifier.Bank / 4);
                 if (cover > 0)
                 {
-                    control[sample] = SampleLayers.Cover(control[sample], layer, cover);
+                    into[x] = SampleLayers.Cover(into[x], layer, cover);
                 }
             }
         }

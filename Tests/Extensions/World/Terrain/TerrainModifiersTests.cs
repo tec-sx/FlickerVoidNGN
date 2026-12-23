@@ -1,6 +1,7 @@
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Extensions.Terrain.Modifiers;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
@@ -305,6 +306,49 @@ public sealed class TerrainModifiersTests : IDisposable
         table.GetLayerWeights(21.5f, 16, weights);
         weights[1].Should().BeApproximately(0.3f, 0.01f, "where the road is all but gone the two stay as they were");
         weights[2].Should().Be(0);
+    }
+
+    [Fact]
+    public void TwoTilesComeToTheSameWhereTheyMeet()
+    {
+        TerrainTable table = _builder.WithTiles(2, 2).At(new Vector3(0.1f, 0.7f, -3.3f)).Build();
+        _builder.Shape(Waves);
+        Random random = new Random(3);
+        for (int i = 0; i < 12; i++)
+        {
+            Entity owner = _builder.AddOwner((ulong)i + 1);
+            Vector3[] points = new Vector3[5];
+            float[] halfWidths = new float[5];
+            for (int p = 0; p < points.Length; p++)
+            {
+                points[p] = new Vector3(random.NextSingle() * 64, random.NextSingle() * 5, random.NextSingle() * 60);
+                halfWidths[p] = random.NextSingle() * 4;
+            }
+
+            _builder.Modifiers.SetPath(owner, points, halfWidths, random.NextSingle() * 6, (TerrainModifierModeType)(i % 3));
+            _builder.Modifiers.SetLayer(owner, "Rock");
+            _builder.Modifiers.SetArea(owner, Square(random.NextSingle() * 64, random.NextSingle() * 60, 3), 2, 5, TerrainModifierModeType.Set);
+        }
+
+        table.SettleNow();
+        float[] west = new float[65 * 65];
+        float[] east = new float[65 * 65];
+        uint[] westControl = new uint[65 * 65];
+        uint[] eastControl = new uint[65 * 65];
+        byte[] cells = new byte[64 * 64];
+        ModifierRaster raster = new ModifierRaster();
+        raster.Lay(table.Grid, 0, 1, _builder.Modifiers.Order, west, westControl, cells);
+        raster.Lay(table.Grid, 1, 1, _builder.Modifiers.Order, east, eastControl, cells);
+
+        int shaped = 0;
+        for (int row = 0; row < 65; row++)
+        {
+            east[row * 65].Should().Be(west[(row * 65) + 64]);
+            eastControl[row * 65].Should().Be(westControl[(row * 65) + 64]);
+            shaped += Convert.ToInt32(west[(row * 65) + 64] != 0);
+        }
+
+        shaped.Should().BeGreaterThan(20);
     }
 
     [Fact]
