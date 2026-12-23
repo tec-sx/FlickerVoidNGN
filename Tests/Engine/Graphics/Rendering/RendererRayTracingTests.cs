@@ -18,6 +18,10 @@ public sealed class RendererRayTracingTests : IDisposable
     private const int BesideBlocker = 24;
     private const int LampShadowed = 42;
 
+    // How far, in steps of red, a filtered picture may lie from the settled one where a plank passed, and on a first frame.
+    private const double TrailAllowed = 1.8;
+    private const double FirstFrameAllowed = 3;
+
     private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
 
     public void Dispose()
@@ -349,6 +353,70 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
+    public void AMovingThingsShadowIsAsDarkAsAStillOnes()
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
+        _builder.RenderFrames(24);
+
+        // Two pixels a frame; at the end the plank covers columns 32 to 39 and its shadow falls on 40 to 47.
+        uint[] moving = MoveThePlank(plank, -0.75f, 0.25f, 8);
+        uint[] settled = _builder.RenderFrames(32);
+
+        double movingShadow = MeanRed(moving, 40, 46);
+        double settledShadow = MeanRed(settled, 40, 46);
+        double lit = MeanRed(settled, 17, 20);
+        settledShadow.Should().BeLessThan(lit - 20, "the plank half a unit up hides this from the slanted sun");
+        movingShadow.Should().BeApproximately(settledShadow, 5, "a hard shadow follows its caster at once, all but the pixel at its front");
+    }
+
+    [Fact]
+    public void TheFloorAMovingThingLeavesShowsNoTrail()
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
+        _builder.RenderFrames(24);
+
+        // The plank was over columns 16 to 23 and its shadow on 24 to 31, where it passed over since.
+        uint[] moving = MoveThePlank(plank, -0.75f, 0.25f, 8);
+        uint[] settled = _builder.RenderFrames(32);
+
+        double left = RootMeanSquare(moving, settled, 16, 30);
+        left.Should().BeLessThan(TrailAllowed, "neither the shadow nor the occlusion's grains stay where the plank was");
+    }
+
+    [Fact]
+    public void TheFirstFrameAfterACutIsSmoothedInSpace()
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+        uint[] settled = _builder.RenderFrames(32);
+
+        _builder.Scene.Cuts++;
+        uint[] first = _builder.Render();
+
+        double grains = RootMeanSquare(first, settled, 16, 47);
+        grains.Should().BeLessThan(FirstFrameAllowed, "a frame without history takes its mean from the pixels round each pixel");
+    }
+
+    [Fact]
+    public void AStillPictureKeepsItsShadowsEdgeSharp()
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+
+        uint[] settled = _builder.RenderFrames(32);
+
+        // The shadow falls on columns 36 to 43: its last pixel but one is dark, the next but one beyond it lit.
+        double inside = MeanRed(settled, 42, 42);
+        double outside = MeanRed(settled, 46, 46);
+        double lit = MeanRed(settled, 17, 20);
+        double dark = MeanRed(settled, 38, 41);
+        inside.Should().BeApproximately(dark, 4, "a hard shadow is dark to its edge");
+        outside.Should().BeApproximately(lit, 6, "and the floor beside it lit");
+    }
+
+    [Fact]
     public void DrawsATracedFrameLikeTheLastWithoutAllocating()
     {
         Renderer renderer = _builder.Build();
@@ -386,6 +454,67 @@ public sealed class RendererRayTracingTests : IDisposable
     {
         MeshHandle floor = PlaceFloor();
         return _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+    }
+
+    /// <summary>The floor under a sun slanted to +x with the ambient light's occlusion, both traced and filtered, returning the floor's mesh.</summary>
+    private MeshHandle PlaceTheFilteredYard()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        renderer.Mood.AmbientOcclusion = 1;
+        renderer.Mood.AmbientOcclusionRadius = 0.6f;
+        return PlaceFloor();
+    }
+
+    /// <summary>Draws the frames in which the plank goes along x from one place to the other in even steps, returning the last.</summary>
+    private uint[] MoveThePlank(int plank, float from, float to, int frames)
+    {
+        uint[] pixels = Array.Empty<uint>();
+        for (int frame = 1; frame <= frames; frame++)
+        {
+            float x = from + ((to - from) * frame / frames);
+            _builder.Scene.Meshes.World[plank] = Matrix4x4.CreateScale(0.25f) * Matrix4x4.CreateTranslation(x, 0.5f, 0);
+            _builder.Scene.Meshes.BoundsX[plank] = x;
+            pixels = _builder.Render();
+        }
+
+        return pixels;
+    }
+
+    /// <summary>The mean red of the columns, both counted, on the six rows round the middle.</summary>
+    private static double MeanRed(uint[] pixels, int first, int last)
+    {
+        double sum = 0;
+        int count = 0;
+        for (int row = Middle - 3; row < Middle + 3; row++)
+        {
+            for (int column = first; column <= last; column++)
+            {
+                sum += RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(pixels, column, row));
+                count++;
+            }
+        }
+
+        return sum / count;
+    }
+
+    /// <summary>How far the picture's red lies from the other's over the columns, both counted, on the sixteen rows round the middle.</summary>
+    private static double RootMeanSquare(uint[] pixels, uint[] other, int first, int last)
+    {
+        double sum = 0;
+        int count = 0;
+        for (int row = Middle - 8; row < Middle + 8; row++)
+        {
+            for (int column = first; column <= last; column++)
+            {
+                double off = RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(pixels, column, row)) - (double)RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(other, column, row));
+                sum += off * off;
+                count++;
+            }
+        }
+
+        return Math.Sqrt(sum / count);
     }
 
     /// <summary>The red of the pixel in the column on the middle row.</summary>
