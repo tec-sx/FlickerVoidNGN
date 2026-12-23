@@ -46,7 +46,7 @@ public static class WatchRun
 
             AwarenessType stage = awareness.GetStage(keeper, player);
             Vector3 place = game.Transforms.GetWorldPosition(player);
-            if (game.Engine.Time.Total >= nextLine)
+            if (game.Engine.Time.Total >= nextLine && place.X < Goal.X - 0.1f)
             {
                 nextLine += TimeSpan.FromSeconds(1);
                 float light = senses.Subjects.SampleLight(place + new Vector3(0, game.Navigation.Perception.GetHeight(player), 0));

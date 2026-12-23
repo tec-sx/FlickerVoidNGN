@@ -92,5 +92,9 @@ internal sealed class SensesSystem : GameSystem
         _smell.Update(seconds);
         _telling.Update(seconds);
         Awareness.Settle(seconds);
+        if (_game.Lines.On)
+        {
+            SensesLines.Draw(_game, Awareness);
+        }
     }
 }

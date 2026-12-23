@@ -16,6 +16,7 @@ using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Audio;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Debugging;
 using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
@@ -67,6 +68,9 @@ public sealed class Game : IDisposable
     public readonly WorldClock Clock;
     public readonly RandomStreams Random;
     public readonly EventLists Events;
+
+    /// <summary>What the systems draw over the world this frame, while a debug page shows it.</summary>
+    public readonly DebugLines Lines = new DebugLines();
     public readonly TextManager Texts;
     public readonly SceneManager Scenes;
     public readonly FlowManager Flow;
@@ -399,6 +403,7 @@ public sealed class Game : IDisposable
         }
 
         Frame.Profile.Clear();
+        Lines.Clear();
         _mark = TimeManager.GetTimestamp();
         float unscaled = Engine.Time.ElapsedSeconds;
         if (_window is not null)
