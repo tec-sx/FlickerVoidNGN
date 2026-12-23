@@ -807,6 +807,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     /// <summary>How often a hidden viewport looks whether it is shown again.</summary>
     public static readonly TimeSpan HiddenInterval = TimeSpan.FromMilliseconds(200);
 
+    private static readonly TimeSpan SlowFrame = TimeSpan.FromMilliseconds(16);
+
     private void QueueNextFrame()
     {
         if (!_running || _updateQueued)
@@ -868,6 +870,14 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             {
                 viewModel.Status = exception.Message;
             }
+        }
+
+        // A picture that took longer than the display shows one is followed by a pause half as long, or the panels never get their turn.
+        TimeSpan took = _clock.Elapsed;
+        if (took > SlowFrame)
+        {
+            DispatcherTimer.RunOnce(QueueNextFrame, took / 2, DispatcherPriority.Background);
+            return;
         }
 
         QueueNextFrame();
