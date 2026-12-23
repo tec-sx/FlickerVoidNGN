@@ -28,6 +28,9 @@ public static class Program
     private const int Frames = 60;
     private const int DefaultWidth = 1920;
 
+    /// <summary>The frames the renderer's costs are averaged over: a third of those played, so the last ones are past the loading.</summary>
+    private const int ProfiledFrames = 20;
+
     public static int Main(string[] args)
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
@@ -106,6 +109,7 @@ public static class Program
                 Renderer renderer = game.Graphics.MainView.Renderer;
                 renderer.Sky = true;
                 renderer.Profiling = profiling;
+                renderer.Profile.Window = ProfiledFrames;
             }
 
             float hour = ReadNumber(args, "--hour", -1);
