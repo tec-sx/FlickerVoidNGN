@@ -15,8 +15,6 @@ internal sealed class AtmosphereSystem : GameSystem
     private readonly DayLight? _light;
     private readonly Tag _hourFact;
     private readonly Tag _dayFact;
-    private int _hour = -1;
-    private int _day = -1;
 
     public AtmosphereSystem(Game game, DayLight? light)
         : base("Atmosphere")
@@ -32,20 +30,10 @@ internal sealed class AtmosphereSystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
-        int hour = (int)_clock.Hour;
-        if (hour != _hour)
-        {
-            _hour = hour;
-            _facts.Set(_hourFact, FactValue.From(hour));
-        }
-
-        int day = _clock.Day;
-        if (day != _day)
-        {
-            _day = day;
-            _facts.Set(_dayFact, FactValue.From(day));
-        }
-
+        FactValue hour = FactValue.From((int)_clock.Hour);
+        FactValue day = FactValue.From(_clock.Day);
+        _facts.Set(_hourFact, hour);
+        _facts.Set(_dayFact, day);
         if (_light is not null)
         {
             _light.Update();
