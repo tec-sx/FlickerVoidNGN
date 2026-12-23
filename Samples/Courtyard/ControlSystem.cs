@@ -3,7 +3,6 @@ using System.Numerics;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Input;
-using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;
@@ -31,7 +30,6 @@ public sealed class ControlSystem : GameSystem
         _point = game.Tags.Declare("Input.Point");
         _quit = game.Tags.Declare("Input.Quit");
         RunsWhilePaused = true;
-        input.Pointer.HoverLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Character).With(PhysicsLayerType.Loose);
     }
 
     public override void Update(in FrameTime time)
