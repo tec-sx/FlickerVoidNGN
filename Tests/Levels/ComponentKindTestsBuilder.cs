@@ -18,6 +18,7 @@ using Straylight.Extensions.Terrain;
 using Straylight.Framework;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
+using Straylight.Kits.Attributes;
 using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
@@ -39,7 +40,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
 
     private const string Tags = """
         { "tags": [ "Role.Keeper", "Status.Tired", "Area.Yard", "Perceivable.Person", "Mix.Cellar", "Found.Key", "Found.Inn", "Lamp.Lit", "Item.Ale", "Item.Coat",
-          "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring", "Thing.Bell", "Marker.Inn", "Speaker.Keeper" ] }
+          "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring", "Thing.Bell", "Marker.Inn", "Speaker.Keeper", "Person.Keeper", "Skill.Eyes", "Perk.Keen" ] }
         """;
 
     private Game? _game;
@@ -48,6 +49,9 @@ public sealed class ComponentKindTestsBuilder : IDisposable
     {
         Files.Add("Tags.sltags", Tags);
         Files.Add("Data/Ale.sldata", "{ \"type\": \"item\", \"id\": \"Item.Ale\", \"name\": { \"key\": \"Ale\", \"text\": \"Ale\" }, \"category\": \"Item.Drink\", \"weight\": 0.5, \"maxStack\": 5 }");
+        Files.Add("Data/Eyes.sldata", "{ \"type\": \"attribute\", \"id\": \"Skill.Eyes\", \"most\": 10 }");
+        Files.Add("Data/Keen.sldata", "{ \"type\": \"modifier\", \"id\": \"Perk.Keen\", \"lines\": [ { \"attribute\": \"Skill.Eyes\", \"value\": 1 } ] }");
+        Files.Add("Data/KeeperSheet.sldata", "{ \"type\": \"sheet\", \"id\": \"Person.Keeper\" }");
         Files.Add("Data/Coat.sldata", "{ \"type\": \"item\", \"id\": \"Item.Coat\", \"name\": { \"key\": \"Coat\", \"text\": \"Coat\" }, \"weight\": 2, \"slot\": \"Slot.Coat\" }");
         Files.Add("Data/Person.sldata", "{ \"type\": \"interactor\", \"id\": \"Interactor.Person\", \"reach\": 1.5, \"range\": 4, \"angle\": 60 }");
         Files.Add("Data/Bell.sldata", "{ \"type\": \"interactable\", \"id\": \"Interactable.Bell\", \"name\": { \"key\": \"Bell\", \"text\": \"Bell\" }, \"kind\": \"Thing.Bell\", \"offers\": [ ] }");
@@ -96,7 +100,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.Modules = new GameModule[]
         {
             new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new ArchitectExtension(), new VehiclesExtension(),
-            new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(),
+            new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };
         try

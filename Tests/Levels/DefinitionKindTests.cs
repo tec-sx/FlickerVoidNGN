@@ -14,6 +14,11 @@ public sealed class DefinitionKindTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
     public void AWrongValueInAnyFieldIsToldAndTheGamePlaysOn(int sample)
     {
         SweepCase whole = new SweepCase("none", "none", DefinitionKindTestsBuilder.Samples[sample], false);

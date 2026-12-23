@@ -8,12 +8,10 @@ namespace Straylight.Framework.Rules;
 public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>> where T : Definition
 {
     private readonly DefinitionLibrary _library;
-    private readonly TagRegistry _tags;
 
-    public DefinitionRefConverter(DefinitionLibrary library, TagRegistry tags)
+    public DefinitionRefConverter(DefinitionLibrary library)
     {
         _library = library;
-        _tags = tags;
     }
 
     public override DefinitionRef<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -22,7 +20,7 @@ public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>> 
         string? name = reader.GetString();
         if (!string.IsNullOrEmpty(name))
         {
-            reference.Id = _tags.Get(name);
+            reference.Id = _library.Tags.Get(name);
         }
 
         _library.AddPending(reference);
@@ -37,6 +35,6 @@ public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>> 
             return;
         }
 
-        writer.WriteStringValue(_tags.GetName(value.Id));
+        writer.WriteStringValue(_library.Tags.GetName(value.Id));
     }
 }

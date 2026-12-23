@@ -4,7 +4,10 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Tests.Sweeps;
+using Straylight.Kits.Attributes;
+using Straylight.Kits.Attributes.Rolls;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Inventory;
@@ -22,7 +25,8 @@ public sealed class DefinitionKindTestsBuilder
 {
     private const string Tags = """
         { "tags": [ "Item.Ale", "Item.Drink", "Slot.Hand", "Thing.Bell", "Interactable.Bell", "Interactor.Ada", "Interactor.Person", "Role.Keeper", "Action.Ring", "Action.Kick",
-          "Input.Use", "Bell.Rung", "Map.Town", "Marker.Bell", "Quest.Ring", "Quest.Ring.Rung", "Speaker.Bell" ] }
+          "Input.Use", "Bell.Rung", "Map.Town", "Marker.Bell", "Quest.Ring", "Quest.Ring.Rung", "Speaker.Bell", "Person.Ada", "Skill.Ears", "Skill.Hands", "Skill.Kind",
+          "Perk.Keen", "Drink", "Status.Keen", "Ability.Listen", "Check.Tune", "Bell.Loudness" ] }
         """;
 
     private const string Controls = """
@@ -33,15 +37,16 @@ public sealed class DefinitionKindTestsBuilder
 
     private const string Scene = """
         { "entities": [
-          { "id": "00000000000000a1", "name": "Ada", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Ada", "focus": "nearest" }, "player": { },
+          { "id": "00000000000000a1", "name": "Ada", "transform": { "position": [0, 0, 0] }, "interactor": { "definition": "Interactor.Ada", "focus": "nearest" }, "player": { }, "attributes": { "sheet": "Person.Ada" },
             "inventory": { "items": [ { "item": "Item.Ale", "count": 3 } ], "money": 5 } },
-          { "id": "00000000000000b1", "name": "Bell", "transform": { "position": [0, 0, 1] }, "interactable": { "definition": "Interactable.Bell" },
+          { "id": "00000000000000b1", "name": "Bell", "transform": { "position": [0, 0, 1] }, "interactable": { "definition": "Interactable.Bell" }, "attributes": { "values": [ { "attribute": "Skill.Hands", "value": 3 } ] },
             "mapMarker": { "definition": "Marker.Bell" }, "dialogue": { "speaker": "Speaker.Bell", "conversation": "" } } ] }
         """;
 
     private static readonly string[] Paths = new string[]
     {
         "Data/Ale.sldata", "Data/Bell.sldata", "Data/Ada.sldata", "Data/Town.sldata", "Data/BellMarker.sldata", "Data/Ring.slquest", "Data/Bell.slspeaker",
+        "Data/Ears.sldata", "Data/Hands.sldata", "Data/Keen.sldata", "Data/Tune.sldata", "Data/AdaSheet.sldata",
     };
 
     /// <summary>A file of every data kind the kits declare, with every field it has.</summary>
@@ -80,6 +85,26 @@ public sealed class DefinitionKindTestsBuilder
         """
         { "id": "Speaker.Bell", "name": { "key": "TheBell", "text": "The bell" }, "portrait": "Bell.png" }
         """,
+        """
+        { "type": "attribute", "id": "Skill.Ears", "name": { "key": "Ears", "text": "Ears" }, "category": "Skill.Kind", "least": 1, "most": 20, "mostFrom": "Skill.Hands", "start": 5,
+          "rounding": "down", "lessIsBetter": false }
+        """,
+        """
+        { "type": "attribute", "id": "Skill.Hands", "name": { "key": "Hands", "text": "Hands" }, "most": 90, "offset": 2, "from": [ { "attribute": "Bell.Loudness", "times": 2 } ] }
+        """,
+        """
+        { "type": "modifier", "id": "Perk.Keen", "name": { "key": "Keen", "text": "Keen" }, "category": "Skill.Kind", "lines": [ { "attribute": "Skill.Ears", "op": "times", "value": 2, "perLevel": 1,
+          "while": [ { "type": "fact", "fact": "Bell.Rung", "compare": "less", "value": 100 } ] } ], "tags": [ "Status.Keen" ], "grants": [ "Ability.Listen" ],
+          "while": [ { "type": "fact", "fact": "Bell.Rung", "compare": "less", "value": 100 } ], "group": "Drink", "levels": 3, "endsOn": "Bell.Rung", "uses": 5, "hours": 9, "standing": false,
+          "source": "Item.Ale", "requires": { "conditions": [ { "type": "fact", "fact": "Bell.Rung", "compare": "less", "value": 100 } ], "needs": { "key": "Quiet", "text": "Quiet" } } }
+        """,
+        """
+        { "type": "check", "id": "Check.Tune", "name": { "key": "Tune", "text": "Tune" }, "attribute": "Skill.Ears", "dice": 2, "sides": 8, "difficulty": 9, "against": "Skill.Hands", "extremes": true,
+          "again": "always", "bonuses": [ { "name": { "key": "Near", "text": "Near" }, "value": 1, "advantage": 1, "conditions": [ { "type": "fact", "fact": "Bell.Rung", "compare": "less", "value": 100 } ] } ] }
+        """,
+        """
+        { "type": "sheet", "id": "Person.Ada", "name": { "key": "Ada", "text": "Ada" }, "kept": true, "values": [ { "attribute": "Skill.Ears", "value": 7 } ], "modifiers": [ "Perk.Keen" ] }
+        """,
     };
 
     /// <summary>Plays a new game whose sample at the index is the case's: Ada rings the bell and drinks. Answers what was told, a line each.</summary>
@@ -97,6 +122,7 @@ public sealed class DefinitionKindTestsBuilder
             files.Add(Paths[i], json);
         }
 
+        files.Add("Data/Loudness.sldata", "{ \"type\": \"attribute\", \"id\": \"Bell.Loudness\", \"start\": 6 }");
         files.Add("Tags.sltags", Tags);
         files.Add("Controls.slinput", Controls);
         files.Add("Yard.slscene", Scene);
@@ -114,7 +140,8 @@ public sealed class DefinitionKindTestsBuilder
         options.StartScene = "Yard.slscene";
         options.Seed = 5;
         InventoryKit inventory = new InventoryKit();
-        options.Modules = new GameModule[] { new InteractionKit(), inventory, new MapKit(), new DialogueKit(), new StoryKit() };
+        AttributesKit attributes = new AttributesKit();
+        options.Modules = new GameModule[] { new InteractionKit(), inventory, attributes, new MapKit(), new DialogueKit(), new StoryKit() };
         using Game game = Game.Create(options);
         Run(game, 3);
         game.Engine.Input!.Events.Add(InputEvent.KeyDown(Key.E));
@@ -126,6 +153,16 @@ public sealed class DefinitionKindTestsBuilder
             Entity ada = game.Names.Find(EntityId.Parse("00000000000000a1"));
             inventory.Inventories.Equip(ada, ale);
             inventory.Inventories.Use(ada, ale);
+        }
+
+        CheckDefinition? tune;
+        if (game.Definitions.TryGet<CheckDefinition>(game.Tags.Get("Check.Tune"), out tune))
+        {
+            Entity ada = game.Names.Find(EntityId.Parse("00000000000000a1"));
+            Entity bell = game.Names.Find(EntityId.Parse("00000000000000b1"));
+            RuleContext context = new RuleContext(ada, bell, game.Facts, game.EntityTags, game.Entities);
+            attributes.Checks.GetOdds(tune!, in context);
+            attributes.Checks.Roll(tune!, in context);
         }
 
         Run(game, 10);
