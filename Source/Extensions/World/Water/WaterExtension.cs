@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Water.Floats;
 using Straylight.Extensions.Water.Looks;
+using Straylight.Extensions.Water.Wading;
 using Straylight.Framework;
 
 namespace Straylight.Extensions.Water;
@@ -20,6 +22,9 @@ public sealed class WaterExtension : GameModule
     private readonly List<GameSystem> _systems = new List<GameSystem>();
     private WaterLookLibrary? _looks;
     private WaterTable? _waters;
+    private FloatTable? _floats;
+    private WadeTable? _wades;
+    private RippleList? _ripples;
 
     public override string Name
     {
@@ -38,6 +43,33 @@ public sealed class WaterExtension : GameModule
         }
     }
 
+    /// <summary>The bodies that float.</summary>
+    public FloatTable Floats
+    {
+        get
+        {
+            return _floats!;
+        }
+    }
+
+    /// <summary>The movers that wade and swim.</summary>
+    public WadeTable Wades
+    {
+        get
+        {
+            return _wades!;
+        }
+    }
+
+    /// <summary>Touches of the water: whoever throws a stone in rings it here.</summary>
+    public RippleList Ripples
+    {
+        get
+        {
+            return _ripples!;
+        }
+    }
+
     public WaterLookLibrary Looks
     {
         get
@@ -50,12 +82,19 @@ public sealed class WaterExtension : GameModule
     {
         _looks = new WaterLookLibrary(game.Engine.Resources, game.Engine.Log.Category(Name));
         _waters = new WaterTable(game, _looks);
+        _ripples = new RippleList(game);
+        _floats = new FloatTable(game, _waters, _ripples, _waters.Sounds);
+        _wades = new WadeTable(game, _waters, _ripples, _waters.Sounds);
         game.Components.Register(new WaterKind(_waters));
-        Add(game, FramePhaseType.Logic, new WaterSystem(_waters, WaterStepType.Follow), BeforeTerrain);
-        Add(game, FramePhaseType.Logic, new WaterSystem(_waters, WaterStepType.Bake), AfterTerrain);
-        Add(game, FramePhaseType.Presentation, new WaterSystem(_waters, WaterStepType.Present), 0);
-        Add(game, FramePhaseType.Settled, new WaterSystem(_waters, WaterStepType.Follow), BeforeTerrain);
-        Add(game, FramePhaseType.Settled, new WaterSystem(_waters, WaterStepType.BakeLoaded), AfterTerrain);
+        game.Components.Register(new FloatsKind(_floats));
+        game.Components.Register(new WadesKind(_wades));
+        Add(game, FramePhaseType.Logic, WaterStepType.Follow, BeforeTerrain);
+        Add(game, FramePhaseType.Logic, WaterStepType.Bake, AfterTerrain);
+        Add(game, FramePhaseType.Logic, WaterStepType.Float, AfterTerrain + 1);
+        Add(game, FramePhaseType.Simulated, WaterStepType.Wade, 0);
+        Add(game, FramePhaseType.Presentation, WaterStepType.Present, 0);
+        Add(game, FramePhaseType.Settled, WaterStepType.Follow, BeforeTerrain);
+        Add(game, FramePhaseType.Settled, WaterStepType.BakeLoaded, AfterTerrain);
     }
 
     public override void Start(Game game)
@@ -88,8 +127,9 @@ public sealed class WaterExtension : GameModule
         _looks?.Dispose();
     }
 
-    private void Add(Game game, FramePhaseType phase, GameSystem system, int order)
+    private void Add(Game game, FramePhaseType phase, WaterStepType step, int order)
     {
+        GameSystem system = new WaterSystem(_waters!, _floats!, _wades!, step);
         _systems.Add(system);
         game.Frame.Add(phase, system, order);
     }

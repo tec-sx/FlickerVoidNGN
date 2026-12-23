@@ -42,6 +42,8 @@ public sealed class WaterTable
     private readonly WaterLookLibrary _looks;
     private readonly WaterDrawing? _drawing;
     private readonly WaterGround _ground;
+    private readonly WaterSounds _sounds;
+    private readonly WaterMist _mist;
     private readonly LogCategory _log;
     private readonly List<WaterBody> _bodies = new List<WaterBody>();
     private readonly List<Bounds> _changes = new List<Bounds>();
@@ -61,6 +63,8 @@ public sealed class WaterTable
         _log = game.Engine.Log.Category("Water");
         _reader = new BedReader(game, null);
         _ground = new WaterGround(game);
+        _sounds = new WaterSounds(game, this);
+        _mist = new WaterMist(game);
         if (game.Graphics is not null)
         {
             _drawing = new WaterDrawing(game);
@@ -356,6 +360,22 @@ public sealed class WaterTable
         _nextChanges.Clear();
     }
 
+    internal WaterGround Ground
+    {
+        get
+        {
+            return _ground;
+        }
+    }
+
+    internal WaterSounds Sounds
+    {
+        get
+        {
+            return _sounds;
+        }
+    }
+
     /// <summary>The wind, the time and what of them the renderer reads.</summary>
     internal void Present(float seconds)
     {
@@ -381,7 +401,11 @@ public sealed class WaterTable
             {
                 _drawing.Show(body, body.Share, body.Shape.Type == WaterShapeType.Sea ? _windWay * (_wind * DriftShare) : Vector2.Zero);
             }
+
+            _mist.Update(body);
         }
+
+        _sounds.Update();
     }
 
     internal void Dispose()
@@ -657,6 +681,8 @@ public sealed class WaterTable
         _nextChanges.Add(body.Box);
         body.Box = default;
         _ground.Uncover(body);
+        _sounds.Hush(body);
+        _mist.Clear(body);
         if (_terrain is not null && body.Shape.Carves)
         {
             _terrain.Modifiers.Remove(body.Entity);

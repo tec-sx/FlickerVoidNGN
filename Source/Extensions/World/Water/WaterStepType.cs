@@ -14,6 +14,12 @@ internal enum WaterStepType : byte
     /// <summary>The same once a scene was loaded: what it brought is baked before it is drawn.</summary>
     BakeLoaded,
 
+    /// <summary>Before the physics: what floats is given its water.</summary>
+    Float,
+
+    /// <summary>After the movers moved: who wades is slowed and lifted.</summary>
+    Wade,
+
     /// <summary>The wind and the time.</summary>
     Present,
 }
