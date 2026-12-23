@@ -56,6 +56,16 @@ public sealed class RandomStreams
         return ref _streams[slot][0];
     }
 
+    /// <summary>
+    /// Chance for one occasion, such as a try at a check, kept by nobody: the same for the same game, name and key whatever else was
+    /// rolled before, so loading a save rolls it no other way.
+    /// </summary>
+    public SeededRandom Make(Tag name, ulong key)
+    {
+        EntityId mixed = new EntityId(SeedOf(name)).Combine(new EntityId(key));
+        return new SeededRandom(mixed.Value);
+    }
+
     /// <summary>A new game's seed: every stream starts again from it.</summary>
     public void Reseed(ulong seed)
     {
@@ -84,10 +94,17 @@ public sealed class RandomStreams
         return _streams[slot][0].State;
     }
 
-    // FNV-1a over the name's characters, mixed with the game's seed.
     private ulong SeedOf(Tag stream)
     {
         string name = _tags.GetName(stream);
+        ulong hash = Hash(name);
+        EntityId mixed = new EntityId(_seed).Combine(new EntityId(hash));
+        return mixed.Value;
+    }
+
+    /// <summary>A name as a number that is the same on every run (FNV-1a over its characters).</summary>
+    public static ulong Hash(string name)
+    {
         ulong hash = 14695981039346656037UL;
         for (int i = 0; i < name.Length; i++)
         {
@@ -95,7 +112,6 @@ public sealed class RandomStreams
             hash *= 1099511628211UL;
         }
 
-        EntityId mixed = new EntityId(_seed).Combine(new EntityId(hash));
-        return mixed.Value;
+        return hash;
     }
 }

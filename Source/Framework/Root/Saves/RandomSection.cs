@@ -1,3 +1,4 @@
+using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Saves;
@@ -53,5 +54,12 @@ public sealed class RandomSection : SaveSection
                 _streams.Get(stream).State = state;
             }
         }
+    }
+
+    /// <summary>A new game rolls otherwise than the one before it.</summary>
+    public override void Reset()
+    {
+        EntityId next = new EntityId(_streams.Seed).Combine(new EntityId(1));
+        _streams.Reseed(next.Value);
     }
 }

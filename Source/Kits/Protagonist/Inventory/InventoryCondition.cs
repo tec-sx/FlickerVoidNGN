@@ -12,7 +12,7 @@ public sealed class InventoryCondition : Condition
 {
     public InventoryRuleType Type;
     public RuleSubjectType On;
-    public ItemReference? Item;
+    public DefinitionRef<ItemDefinition> Item = new DefinitionRef<ItemDefinition>();
     public Tag Category;
     public int Count = 1;
 
@@ -42,13 +42,13 @@ public sealed class InventoryCondition : Condition
                 return inventory.Money >= Count;
             case InventoryRuleType.Wearing:
             {
-                ItemDefinition? worn = Item!.Find();
+                ItemDefinition? worn = Item.Value;
                 return worn is not null && inventory.IsWearing(worn);
             }
 
             default:
             {
-                ItemDefinition? item = Item!.Find();
+                ItemDefinition? item = Item.Value;
                 return item is not null && inventory.Count(item) >= Count;
             }
         }

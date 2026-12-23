@@ -13,7 +13,7 @@ public sealed class InventoryEffect : Effect
 {
     public InventoryRuleType Type;
     public RuleSubjectType On;
-    public ItemReference? Item;
+    public DefinitionRef<ItemDefinition> Item = new DefinitionRef<ItemDefinition>();
     public int Count = 1;
 
     private readonly Inventories _inventories;
@@ -42,7 +42,7 @@ public sealed class InventoryEffect : Effect
                 return;
         }
 
-        ItemDefinition? item = Item!.Find();
+        ItemDefinition? item = Item.Value;
         if (item is null)
         {
             return;
