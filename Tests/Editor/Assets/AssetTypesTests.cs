@@ -29,6 +29,7 @@ public sealed class AssetTypesTests
     [InlineData("Environments/Yard.slenv", "Environment")]
     [InlineData("Cameras/Main.sllens", "Lens")]
     [InlineData("Flows/Bell.slflow", "Flow")]
+    [InlineData("Acts/Handover.slact", "Act")]
     [InlineData("Foliage/Oak.slfoliage", "Plant")]
     [InlineData("Sounds/Bell.slsound", "Sound")]
     [InlineData("Courtyard.slproject", "Project")]

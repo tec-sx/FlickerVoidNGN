@@ -246,6 +246,7 @@ public static class LucideIcons
     public static Geometry UsedBy { get; } = Parse("M3 19V5 M13 6l-6 6 6 6 M7 12h14");
     public static Geometry Uses { get; } = Parse("M17 12H3 M11 18l6-6-6-6 M21 5v14");
     public static Geometry Person { get; } = Parse("M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z M9 20l3-6 3 6 M6 8l6 2 6-2 M12 10v4");
+    public static Geometry People { get; } = Parse("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75");
     public static Geometry Quadruped { get; } = Parse("M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z");
     public static Geometry Volant { get; } = Parse("M16 7h.01 M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20 M20 7l2 .5-2 .5 M10 18v3 M14 17.75V21 M7 18a6 6 0 0 0 3.84-10.61");
     public static Geometry Film { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
@@ -530,6 +531,7 @@ public static class LucideIcons
         [nameof(Ghost)] = Ghost,
         [nameof(Flame)] = Flame,
         [nameof(Person)] = Person,
+        [nameof(People)] = People,
         [nameof(Quadruped)] = Quadruped,
         [nameof(Volant)] = Volant,
         [nameof(Film)] = Film,
