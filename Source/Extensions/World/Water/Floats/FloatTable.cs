@@ -20,6 +20,11 @@ public sealed class FloatTable
     // From this speed through the water a float leaves a wake, and falling in at this one it splashes.
     private const float WakeSpeed = 0.3f;
     private const float SplashSpeed = 2;
+
+    // A float parts the water at five places at once, each with so much of its speed, a little inside of its corners, where a hull is.
+    private const float WakeShare = 0.4f;
+    private const float WakeInset = 0.75f;
+    private const float LeastFall = 0.02f;
     private const float StrengthOfSpeed = 0.03f;
 
     private readonly Game _game;
@@ -90,7 +95,7 @@ public sealed class FloatTable
         return _rows.Get(entity).Submerged;
     }
 
-    internal void Update()
+    internal void Update(float seconds)
     {
         PhysicsManager physics = _game.Physics;
         ReadOnlySpan<Entity> entities = _rows.Entities;
@@ -105,7 +110,7 @@ public sealed class FloatTable
 
             if (physics.IsAwake(entity) || WaterMovedUnder(entity, in rows[i]))
             {
-                Hold(entity, ref rows[i]);
+                Hold(entity, ref rows[i], seconds);
             }
         }
     }
@@ -181,7 +186,7 @@ public sealed class FloatTable
         return moved;
     }
 
-    private void Hold(Entity entity, ref FloatRow row)
+    private void Hold(Entity entity, ref FloatRow row, float seconds)
     {
         PhysicsManager physics = _game.Physics;
         FloatDescription description = row.Description;
@@ -202,6 +207,7 @@ public sealed class FloatTable
             return;
         }
 
+        float rising = wasAfloat && seconds > 0 ? (line.Surface.Y - row.Surface) / seconds : 0;
         row.Surface = line.Surface.Y;
         row.Submerged = line.Submerged;
         physics.Fluids.Set(entity, line.Surface, line.Normal, line.Flow, description.Buoyancy, description.LinearDrag, description.AngularDrag);
@@ -214,25 +220,27 @@ public sealed class FloatTable
 
         if (description.Wake > 0 && line.Submerged < 1)
         {
-            LeaveWake(entity, in line, points, description.Wake);
+            Vector3 water = new Vector3(line.Flow.X, rising, line.Flow.Z);
+            LeaveWake(entity, in line, points, water, description.Wake * WakeShare);
         }
     }
 
-    // Its corners and its middle press on the water as they move through it, so a rocking crate rings and a hull draws its wake.
-    private void LeaveWake(Entity entity, in Waterline line, ReadOnlySpan<Vector3> points, float wake)
+    // Its sides press on the water as they move through it, so a rocking crate rings and a hull draws its wake.
+    private void LeaveWake(Entity entity, in Waterline line, ReadOnlySpan<Vector3> points, Vector3 water, float wake)
     {
         float radius = line.Least / 4;
         for (int i = 0; i < points.Length; i++)
         {
-            Vector3 point = new Vector3(points[i].X, line.Surface.Y, points[i].Z);
-            Vector3 through = _game.Physics.GetPointVelocity(entity, point) - line.Flow;
+            Vector3 point = Vector3.Lerp(line.Centre, points[i], WakeInset);
+            point.Y = line.Surface.Y;
+            Vector3 through = _game.Physics.GetPointVelocity(entity, point) - water;
             Vector3 level = new Vector3(through.X, 0, through.Z);
             if (level.Length() < WakeSpeed)
             {
                 through = new Vector3(0, through.Y, 0);
             }
 
-            if (MathF.Abs(through.Y) > 0.02f || through.X != 0 || through.Z != 0)
+            if (MathF.Abs(through.Y) > LeastFall || through.X != 0 || through.Z != 0)
             {
                 _ripples.Touch(point, radius, through * wake);
             }

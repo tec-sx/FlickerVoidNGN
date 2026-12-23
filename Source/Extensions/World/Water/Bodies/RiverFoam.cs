@@ -11,6 +11,7 @@ internal static class RiverFoam
 {
     private const float Inner = 0.85f;
     private const float FallFrom = 0.25f;
+    private const float MostRapid = 0.7f;
 
     /// <summary>Fills the bed's foams from its depths and flows; foam lasts so many seconds.</summary>
     public static void Lay(RiverCourse course, WaterBed bed, float life)
@@ -40,9 +41,11 @@ internal static class RiverFoam
                 // White water hangs down a fall in strands.
                 float strand = (0.5f * Noise(row * 0.9f, column * course.Step * 0.12f)) + (0.5f * Noise(row * 0.33f, 7 + (column * course.Step * 0.05f)));
                 float foam = fall * float.Lerp(0.35f, 0.85f, strand);
-                foam = MathF.Max(foam, (foot - fall) * 1.6f);
-                float rapid = Math.Clamp((speed - 2) / 3, 0, 1) * Math.Clamp(1.4f - (depth / 0.5f), 0, 1);
-                foam = MathF.Max(foam, rapid);
+                foam = MathF.Max(foam, MathF.Min((foot - fall) * 1.6f, 0.9f));
+                // Rapids break here and there, not all over.
+                float torn = Math.Clamp((Noise(row * 0.24f, 31 + (column * course.Step * 0.45f)) - 0.35f) * 2.5f, 0, 1);
+                float rapid = Math.Clamp((speed - 2) / 3, 0, 1) * Math.Clamp(1.4f - (depth / 0.5f), 0, 1) * torn;
+                foam = MathF.Max(foam, rapid * MostRapid);
                 if (MathF.Abs(FlowSolver.ToShare(row)) < Inner)
                 {
                     foam = MathF.Max(foam, Standing(bed, column, row) * Math.Clamp(speed / 0.8f, 0, 1));

@@ -16,6 +16,10 @@ internal sealed class WaterMesh
     private const int LeastAcross = 8;
     private const int MostAcross = 32;
 
+    // Over its last metres a river lies this much over what it runs into, where its end is torn thin.
+    private const float MouthLength = 5;
+    private const float MouthLift = 0.04f;
+
     // Half the cells along a side of a ring of the sea, how many rings of twice the cells of the one before there are, and how far the
     // last one's skirt reaches.
     private const int RingHalf = 64;
@@ -26,7 +30,7 @@ internal sealed class WaterMesh
     public VertexAttributes[] Attributes = Array.Empty<VertexAttributes>();
     public uint[] Indices = Array.Empty<uint>();
 
-    /// <summary>The cells of the grid that are wet, and one more round them, which the bank hides the edge of.</summary>
+    /// <summary>The cells of the grid that are wet or damp, and one more round them, which the bank hides the edge of.</summary>
     public static WaterMesh OfLake(WaterGrid grid, WaterBed bed)
     {
         int columns = grid.Columns;
@@ -106,12 +110,14 @@ internal sealed class WaterMesh
         int at = 0;
         for (int section = 0; section < course.Count; section++)
         {
+            float left = (course.Count - 1 - section) * course.Step;
+            float lift = MouthLift * Math.Clamp(1 - (left / MouthLength), 0, 1);
             for (int i = 0; i < line; i++)
             {
                 float share = ((float)i / cells * 2 * RiverCourse.Overlap) - RiverCourse.Overlap;
                 Vector3 place = course.GetPlace(section, share);
                 int vertex = (section * line) + i;
-                mesh.Positions[vertex] = new Vector3(place.X, place.Y - level, place.Z);
+                mesh.Positions[vertex] = new Vector3(place.X, place.Y - level + lift, place.Z);
                 Vector3 along = new Vector3(section * course.Step, share, course.Speeds[section]);
                 Vector2 across = new Vector2(course.GetAcross(section, share), course.Climbs[section]);
                 mesh.Attributes[vertex] = new VertexAttributes(along, across);
@@ -200,7 +206,7 @@ internal sealed class WaterMesh
         {
             for (int x = first; x <= last; x++)
             {
-                if (bed.Depths[(z * bed.Columns) + x] > 0)
+                if (bed.Depths[(z * bed.Columns) + x] > -WaterBed.Damp)
                 {
                     return true;
                 }

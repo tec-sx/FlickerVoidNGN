@@ -264,6 +264,7 @@ public sealed class RenderManager : IDisposable
         if (commands is null)
         {
             Meshes.TellSeen(_animation.Animators, _drawn);
+            _scenes.ClearTouches();
             Statistics.DrawMilliseconds = 0;
             return;
         }
@@ -279,6 +280,7 @@ public sealed class RenderManager : IDisposable
         }
 
         _graphics.EndFrame();
+        _scenes.ClearTouches();
         Meshes.TellSeen(_animation.Animators, _drawn);
         Statistics.DrawMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }

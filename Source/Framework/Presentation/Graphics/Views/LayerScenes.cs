@@ -27,6 +27,15 @@ internal sealed class LayerScenes
         return _scenes[layer];
     }
 
+    /// <summary>What touched the world this frame was drawn: the next frame's movers tell anew.</summary>
+    public void ClearTouches()
+    {
+        for (int i = 0; i < _scenes.Length; i++)
+        {
+            _scenes[i]?.Touches.Clear();
+        }
+    }
+
     public static void Check(int layer)
     {
         if ((uint)layer >= RenderLayers.Count)

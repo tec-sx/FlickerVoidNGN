@@ -39,7 +39,7 @@ internal sealed class WaterSystem : GameSystem
                 _waters.Bake(0, true);
                 break;
             case WaterStepType.Float:
-                _floats.Update();
+                _floats.Update(time.Seconds);
                 break;
             case WaterStepType.Wade:
                 _wades.Update(time.Seconds);

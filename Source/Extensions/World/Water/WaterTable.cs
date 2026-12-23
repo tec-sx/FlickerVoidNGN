@@ -617,7 +617,7 @@ public sealed class WaterTable
         for (int i = 0; i < _bodies.Count; i++)
         {
             RiverMouth mouth;
-            if (_bodies[i].Bed is not null && TryGetMouth(body, _bodies[i], out mouth))
+            if (TryGetMouth(body, _bodies[i], out mouth))
             {
                 _bodies[i].IsStale = true;
             }

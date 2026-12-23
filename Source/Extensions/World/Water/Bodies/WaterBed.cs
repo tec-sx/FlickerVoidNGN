@@ -13,6 +13,9 @@ internal sealed class WaterBed
     /// <summary>The rows of a river's grid.</summary>
     public const int RiverRows = 33;
 
+    /// <summary>How far over the level the ground is still wetted: the surface reaches as far under it.</summary>
+    public const float Damp = 0.4f;
+
     /// <summary>How deep water is where nothing is known of its bed.</summary>
     public const float Deep = 60;
 
