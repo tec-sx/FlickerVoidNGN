@@ -22,44 +22,44 @@ internal readonly struct VehicleSides
     }
 
     /// <summary>The side a knock at the point lands on.</summary>
-    public VehicleZoneType FindZone(Vector3 point)
+    public VehicleSideType FindSide(Vector3 point)
     {
         float along = point.Z - _middle.Z;
         if (along > EndShare * _half.Z)
         {
-            return VehicleZoneType.Front;
+            return VehicleSideType.Front;
         }
 
         if (along < -EndShare * _half.Z)
         {
-            return VehicleZoneType.Rear;
+            return VehicleSideType.Rear;
         }
 
         if (point.X > _middle.X)
         {
-            return VehicleZoneType.Left;
+            return VehicleSideType.Left;
         }
 
-        return VehicleZoneType.Right;
+        return VehicleSideType.Right;
     }
 
     /// <summary>The side a thing in the box belongs to; none for one that sits in the middle, such as a roof.</summary>
-    public VehicleZoneType FindZone(in Bounds box)
+    public VehicleSideType FindSide(in Bounds box)
     {
         if (box.IsEmpty)
         {
-            return VehicleZoneType.None;
+            return VehicleSideType.None;
         }
 
         Vector3 middle = box.Center;
-        VehicleZoneType zone = FindZone(middle);
-        bool across = zone == VehicleZoneType.Left || zone == VehicleZoneType.Right;
+        VehicleSideType side = FindSide(middle);
+        bool across = side == VehicleSideType.Left || side == VehicleSideType.Right;
         float aside = middle.X - _middle.X;
         if (across && aside * aside < MiddleShare * MiddleShare * _half.X * _half.X)
         {
-            return VehicleZoneType.None;
+            return VehicleSideType.None;
         }
 
-        return zone;
+        return side;
     }
 }

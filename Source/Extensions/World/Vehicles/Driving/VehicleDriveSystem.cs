@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics.Wheels;
@@ -57,6 +58,11 @@ internal sealed class VehicleDriveSystem : GameSystem
         float speed = wheels.GetSpeed(vehicle.Entity);
         vehicle.Steer = DriveShaping.Steer(vehicle.Steer, vehicle.Controls.Steer, speed, vehicle.File.Drive, seconds);
         VehicleControls shaped = DriveShaping.Shape(in vehicle.Controls, speed, vehicle.File.Drive);
+        if (vehicle.IsOverturned || VehicleWear.IsStalled(vehicle))
+        {
+            shaped.Throttle = 0;
+        }
+
         SetGrip(vehicle, grip);
         wheels.SetInput(vehicle.Entity, shaped.Throttle, vehicle.Steer, shaped.Brake, shaped.HandBrake);
     }

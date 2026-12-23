@@ -4,9 +4,11 @@ using System.Numerics;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Making;
 using Straylight.Extensions.Vehicles.Seats;
+using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
@@ -14,6 +16,7 @@ using Straylight.Framework.Events;
 using Straylight.Framework.Graphics;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Wheels;
 
 namespace Straylight.Extensions.Vehicles;
@@ -30,6 +33,12 @@ public sealed class VehicleTable
 
     /// <summary>Who sits where.</summary>
     public readonly VehicleSeats Seats;
+
+    /// <summary>What knocks have done to them.</summary>
+    public readonly VehicleWear Wear;
+
+    /// <summary>In metres: one that falls so far under where it was parked is put back there.</summary>
+    internal const float FallDepth = 200;
 
     // A door is open or shut in this many seconds.
     private const float DoorSeconds = 0.35f;
@@ -57,6 +66,7 @@ public sealed class VehicleTable
         _vehicles = new Vehicle[_map.Capacity];
         _events = game.Events.Declare<VehicleEvent>(this);
         Seats = new VehicleSeats(game, this);
+        Wear = new VehicleWear(game, this);
     }
 
     public int Count
@@ -111,6 +121,8 @@ public sealed class VehicleTable
         Vehicle vehicle = new Vehicle();
         vehicle.Entity = entity;
         vehicle.Model = TakeModel(file);
+        vehicle.ParkedPosition = _game.Transforms.GetWorldPosition(entity);
+        vehicle.ParkedRotation = _game.Transforms.GetWorldRotation(entity);
         int row = _map.Add(entity);
         if (row == _vehicles.Length)
         {
@@ -129,6 +141,7 @@ public sealed class VehicleTable
         Entity[] occupants = vehicle.Occupants;
         VehicleControls controls = vehicle.Controls;
         bool[] open = vehicle.Open;
+        Entity[] parts = vehicle.Parts;
         _driven.Remove(vehicle);
         PhysicsManager physics = _game.Physics;
         Vector3 velocity = physics.GetVelocity(entity);
@@ -144,11 +157,19 @@ public sealed class VehicleTable
             vehicle.Controls = controls;
         }
 
-        for (int i = 0; i < open.Length; i++)
+        for (int i = 0; i < parts.Length; i++)
         {
-            if (open[i])
+            string id = before.File.Parts[i].Id;
+            int part = file.FindPart(id);
+            if (part >= 0 && parts[i].IsNone)
             {
-                OpenDoor(entity, before.File.Parts[i].Id, true);
+                Entity lost = vehicle.Parts[part];
+                TakeOff(vehicle, part);
+                DestroyPart(lost);
+            }
+            else if (open[i])
+            {
+                OpenDoor(entity, id, true);
             }
         }
 
@@ -186,6 +207,7 @@ public sealed class VehicleTable
         {
             Remove(destroyed[i]);
             Seats.Forget(destroyed[i]);
+            ForgetPart(destroyed[i]);
         }
     }
 
@@ -218,6 +240,83 @@ public sealed class VehicleTable
     public bool IsParked(Entity vehicle)
     {
         return !Get(vehicle).IsDriven && MathF.Abs(GetSpeed(vehicle)) < ParkedSpeed;
+    }
+
+    /// <summary>Whether it lies on its side or its roof, where nobody can drive it.</summary>
+    public bool IsOverturned(Entity vehicle)
+    {
+        return Get(vehicle).IsOverturned;
+    }
+
+    /// <summary>Puts it somewhere at rest, on its brakes, whoever sits in it still seated.</summary>
+    public void Park(Entity vehicle, Vector3 position, Quaternion rotation)
+    {
+        Vehicle row = Get(vehicle);
+        PhysicsManager physics = _game.Physics;
+        physics.SetPlace(vehicle, position, rotation);
+        physics.SetVelocity(vehicle, Vector3.Zero);
+        physics.SetAngularVelocity(vehicle, Vector3.Zero);
+        physics.Wheels.SetInput(vehicle, 0, row.Steer, 1, 1);
+        physics.Wake(vehicle);
+        row.ParkedPosition = position;
+        row.ParkedRotation = rotation;
+    }
+
+    /// <summary>Puts it back where it last stood with nobody driving.</summary>
+    public void ParkAgain(Entity vehicle)
+    {
+        Vehicle row = Get(vehicle);
+        Park(vehicle, row.ParkedPosition, row.ParkedRotation);
+    }
+
+    /// <summary>Parks it where the entity stands, turned as that is.</summary>
+    internal void ParkAt(Entity vehicle, Entity place)
+    {
+        Vector3 position;
+        Quaternion rotation;
+        if (_game.Transforms.TryGetWorld(place, out position, out rotation))
+        {
+            Park(vehicle, position, rotation);
+        }
+    }
+
+    /// <summary>A point of the vehicle's space in the world.</summary>
+    internal Vector3 ToWorld(Entity vehicle, Vector3 point)
+    {
+        return Vector3.Transform(point, _game.Transforms.GetWorld(vehicle));
+    }
+
+    /// <summary>Stands it on its wheels where it lies, its nose the way it points now.</summary>
+    public void Right(Entity vehicle)
+    {
+        Vehicle row = Get(vehicle);
+        Matrix4x4 world = _game.Transforms.GetWorld(vehicle);
+        Bounds lying = row.Model.Hull.Transform(in world);
+        Vector3 nose = Vector3.TransformNormal(Vector3.UnitZ, world);
+        Vector3 up = Vector3.UnitY;
+        Vector3 position = lying.Center;
+        position.Y = lying.Min.Y;
+        Vector3 above = lying.Center + new Vector3(0, lying.Extents.Y, 0);
+        Ray down = new Ray(above, -Vector3.UnitY);
+        RayHit ground;
+        LayerMask still = LayerMask.Of(PhysicsLayerType.Static);
+        if (_game.Physics.Raycast(in down, 2 * lying.Extents.Y + 1, still, out ground))
+        {
+            position = ground.Point;
+            up = ground.Normal;
+        }
+
+        Vector3 left = Vector3.Cross(up, nose);
+        if (left.LengthSquared() < 1e-4f)
+        {
+            left = Vector3.Cross(up, Vector3.UnitZ);
+        }
+
+        left = Vector3.Normalize(left);
+        Vector3 ahead = Vector3.Cross(left, up);
+        Matrix4x4 standing = new Matrix4x4(left.X, left.Y, left.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1);
+        Quaternion rotation = Quaternion.CreateFromRotationMatrix(standing);
+        Park(vehicle, position, rotation);
     }
 
     public bool IsLocked(Entity vehicle)
@@ -301,6 +400,12 @@ public sealed class VehicleTable
     internal void Tell(in VehicleEvent told)
     {
         _told.Add(told);
+    }
+
+    internal void TellFallen(Vehicle vehicle)
+    {
+        string name = _game.Names.GetName(vehicle.Entity);
+        _library.Warn("The vehicle '" + name + "' fell out of the world and was put back where it was last parked.");
     }
 
     /// <summary>What was told since the last time is the list others read until the next, so each of them sees it once, wherever in the frame it runs.</summary>
@@ -478,6 +583,35 @@ public sealed class VehicleTable
         }
     }
 
+    // A part or a wheel destroyed by someone else is off its vehicle.
+    private void ForgetPart(Entity part)
+    {
+        Entity owner;
+        if (!_owners.Remove(part, out owner))
+        {
+            return;
+        }
+
+        Wear.Forget(part);
+        Vehicle? vehicle = Find(owner);
+        if (vehicle is null)
+        {
+            return;
+        }
+
+        int number = Array.IndexOf(vehicle.Parts, part);
+        if (number >= 0)
+        {
+            vehicle.Parts[number] = Entity.None;
+        }
+
+        number = Array.IndexOf(vehicle.Wheels, part);
+        if (number >= 0)
+        {
+            vehicle.Wheels[number] = Entity.None;
+        }
+    }
+
     private VehicleModel TakeModel(VehicleFile file)
     {
         VehicleModel? model;
@@ -518,9 +652,7 @@ public sealed class VehicleTable
         vehicle.Open = new bool[model.Parts.Length];
         for (int i = 0; i < vehicle.Parts.Length; i++)
         {
-            Transform place = Transform.Identity;
-            place.Position = model.Parts[i].Origin;
-            vehicle.Parts[i] = MakePart(entity, id, model.File.Parts[i].Id, in place, model, model.Parts[i]);
+            MakePart(vehicle, i);
         }
 
         vehicle.Occupants = new Entity[model.File.Seats.Length];
@@ -529,7 +661,7 @@ public sealed class VehicleTable
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
             Transform place = PlaceWheel(model.Wheels[i].Position, Quaternion.Identity);
-            vehicle.Wheels[i] = MakePart(entity, id, model.WheelNames[i], in place, model, model.Wheel);
+            vehicle.Wheels[i] = MakePart(entity, id, model.WheelNames[i], in place, vehicle, model.Wheel);
         }
 
         BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, model.Shape);
@@ -549,6 +681,7 @@ public sealed class VehicleTable
 
     private void Unmake(Vehicle vehicle)
     {
+        Wear.DropLoose(vehicle);
         _game.Physics.RemoveBody(vehicle.Entity);
         if (_game.Animation.Reaches.IsOwned(vehicle.Entity))
         {
@@ -581,13 +714,32 @@ public sealed class VehicleTable
         return place;
     }
 
-    private Entity MakePart(Entity vehicle, EntityId vehicleId, string name, in Transform place, VehicleModel model, ModelPart made)
+    /// <summary>Puts a part on the vehicle, shut and straight, as worn as its side is.</summary>
+    internal void MakePart(Vehicle vehicle, int part)
+    {
+        VehicleModel model = vehicle.Model;
+        EntityId id = _game.Names.GetId(vehicle.Entity);
+        Transform place = Transform.Identity;
+        place.Position = model.Parts[part].Origin;
+        vehicle.Parts[part] = MakePart(vehicle.Entity, id, model.File.Parts[part].Id, in place, vehicle, model.Parts[part]);
+    }
+
+    /// <summary>The part is the vehicle's no more; its entity is left as it is.</summary>
+    internal void TakeOff(Vehicle vehicle, int part)
+    {
+        _owners[vehicle.Parts[part]] = Entity.None;
+        vehicle.Parts[part] = Entity.None;
+        vehicle.Moved[part] = 0;
+        vehicle.Open[part] = false;
+    }
+
+    private Entity MakePart(Entity entity, EntityId vehicleId, string name, in Transform place, Vehicle vehicle, ModelPart made)
     {
         Entity part = _game.Entities.Create();
-        _game.Transforms.Add(part, in place, vehicle);
+        _game.Transforms.Add(part, in place, entity);
         EntityId id = vehicleId.Combine(IdOf(name));
         _game.Names.Set(part, id, name);
-        _owners[part] = vehicle;
+        _owners[part] = entity;
         RenderManager? graphics = _game.Graphics;
         if (graphics is not null && made.Mesh is not null)
         {
@@ -599,7 +751,8 @@ public sealed class VehicleTable
 
             for (int i = 0; i < slots; i++)
             {
-                _painted[i] = model.GetMaterial(in made.Slots[i], false)!;
+                bool isDented = vehicle.Condition[(int)made.Slots[i].Side] < VehicleWear.Dents;
+                _painted[i] = vehicle.Model.GetMaterial(in made.Slots[i], isDented)!;
             }
 
             ReadOnlySpan<Material> materials = new ReadOnlySpan<Material>(_painted, 0, slots);
@@ -610,7 +763,7 @@ public sealed class VehicleTable
     }
 
     // Its look goes at once, before the mesh the vehicles share may go.
-    private void DestroyPart(Entity part)
+    internal void DestroyPart(Entity part)
     {
         if (!_owners.Remove(part))
         {

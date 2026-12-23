@@ -131,7 +131,7 @@ public sealed class VehicleSeats
         _game.Transforms.SetParent(who, vehicle);
         SitDown(row, seat, who);
         _vehicles.SetOccupant(row, seat, who);
-        VehicleEvent entered = new VehicleEvent(vehicle, VehicleEventType.Entered, who, seat);
+        VehicleEvent entered = new VehicleEvent(vehicle, VehicleEventType.Entered, who, seat, 0);
         _vehicles.Tell(in entered);
         return true;
     }
@@ -166,7 +166,7 @@ public sealed class VehicleSeats
             _game.Physics.Shapes.Drop(person.Body.Shape);
         }
 
-        VehicleEvent left = new VehicleEvent(person.Vehicle.Entity, VehicleEventType.Left, who, person.Seat);
+        VehicleEvent left = new VehicleEvent(person.Vehicle.Entity, VehicleEventType.Left, who, person.Seat, 0);
         _vehicles.Tell(in left);
         return true;
     }
@@ -185,7 +185,7 @@ public sealed class VehicleSeats
         Quaternion rotation;
         if (!TryFindExit(vehicle, person.Seat, out position, out rotation))
         {
-            VehicleEvent blocked = new VehicleEvent(vehicle, VehicleEventType.Blocked, who, person.Seat);
+            VehicleEvent blocked = new VehicleEvent(vehicle, VehicleEventType.Blocked, who, person.Seat, 0);
             _vehicles.Tell(in blocked);
             return false;
         }

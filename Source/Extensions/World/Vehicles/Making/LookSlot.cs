@@ -5,5 +5,5 @@ internal struct LookSlot
 {
     /// <summary>The material's number in the file; -1 for the default one.</summary>
     public int Material;
-    public VehicleZoneType Zone;
+    public VehicleSideType Side;
 }

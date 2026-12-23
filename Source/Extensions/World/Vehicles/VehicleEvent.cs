@@ -11,17 +11,21 @@ public readonly struct VehicleEvent
     public readonly Entity Vehicle;
     public readonly VehicleEventType Type;
 
-    /// <summary>The person, or none.</summary>
+    /// <summary>The person who sits or sat, what it met, or the part that came off; or none.</summary>
     public readonly Entity Who;
 
-    /// <summary>The seat, by its number in the file.</summary>
+    /// <summary>The seat or the part by its number in the file, or the side (<see cref="VehicleSideType"/>).</summary>
     public readonly int Index;
 
-    public VehicleEvent(Entity vehicle, VehicleEventType type, Entity who, int index)
+    /// <summary>How fast the two met in a crash, in metres a second.</summary>
+    public readonly float Speed;
+
+    public VehicleEvent(Entity vehicle, VehicleEventType type, Entity who, int index, float speed)
     {
         Vehicle = vehicle;
         Type = type;
         Who = who;
         Index = index;
+        Speed = speed;
     }
 }

@@ -78,7 +78,7 @@ internal sealed class VehicleModel
         for (int i = 0; i < Parts.Length; i++)
         {
             VehiclePart part = file.Parts[i];
-            Vector3 origin = Vector3.Zero;
+            Vector3? origin = null;
             if (part.Move.Type != VehicleMoveType.None)
             {
                 origin = part.Move.Pivot;
@@ -157,7 +157,7 @@ internal sealed class VehicleModel
         }
     }
 
-    private ModelPart MakePart(PartMaker maker, MeshTable? meshes, VehiclePiece[] pieces, Vector3 origin, string name)
+    private ModelPart MakePart(PartMaker maker, MeshTable? meshes, VehiclePiece[] pieces, Vector3? origin, string name)
     {
         ModelPart part = maker.Make(File, pieces, origin, in Sides);
         if (meshes is not null && part.Solids.Length > 0)

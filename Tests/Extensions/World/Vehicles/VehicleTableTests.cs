@@ -118,6 +118,27 @@ public class VehicleTableTests
     }
 
     [Fact]
+    public void PartsSomeoneElseDestroysAreJustGone()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithPreset("SmallCar");
+        builder.Build();
+        builder.SitDown();
+        builder.Drive(0.5f, 1);
+        Entity loose = builder.Vehicles.FindPart(builder.Vehicle, "bumper.front");
+        builder.Vehicles.Wear.Detach(builder.Vehicle, "bumper.front");
+
+        builder.Game.Entities.Destroy(loose);
+        builder.Game.Entities.Destroy(builder.Vehicles.FindPart(builder.Vehicle, "steering"));
+        builder.Game.Entities.Destroy(builder.Vehicles.FindPart(builder.Vehicle, "wheel.1L"));
+        builder.Run(1);
+
+        builder.Vehicles.FindPart(builder.Vehicle, "steering").Should().Be(Entity.None);
+        builder.Vehicles.Wear.Repair(builder.Vehicle);
+        builder.Vehicles.FindPart(builder.Vehicle, "steering").Should().NotBe(Entity.None);
+        builder.Run(1);
+    }
+
+    [Fact]
     public void AChangedFileMakesItsVehiclesAgainWhereTheyStand()
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithVehicle(VehicleTableTestsBuilder.TestFile);
@@ -151,6 +172,65 @@ public class VehicleTableTests
 
         builder.Vehicles.GetFile(builder.Vehicle).Should().BeSameAs(before);
         builder.LogText().Should().Contain("can't be read");
+    }
+
+    [Fact]
+    public void OnItsRoofItIsOverturnedAndNotDrivenUntilItIsRighted()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithPreset("SmallCar");
+        builder.Build();
+        Entity driver = builder.SitDown();
+        builder.Run();
+
+        builder.TurnOver();
+
+        builder.Vehicles.IsOverturned(builder.Vehicle).Should().BeTrue();
+        builder.Told.Should().ContainSingle(e => e.Type == VehicleEventType.TurnedOver);
+        Vector3 lies = builder.Place;
+        builder.Drive(1);
+        builder.Run(2);
+        Vector3.Distance(lies, builder.Place).Should().BeLessThan(0.3f);
+        builder.Vehicles.Seats.Leave(driver).Should().BeTrue("one can get out of it");
+        builder.Game.Transforms.GetWorldPosition(driver).Y.Should().BeApproximately(0.9f, 0.05f);
+
+        builder.Vehicles.Right(builder.Vehicle);
+        builder.Run(2);
+
+        builder.Vehicles.IsOverturned(builder.Vehicle).Should().BeFalse();
+        builder.Told.Should().ContainSingle(e => e.Type == VehicleEventType.Righted);
+        builder.Lean.Should().BeLessThan(0.5f);
+        builder.Place.Y.Should().BeApproximately(0, 0.01f);
+        builder.Physics.Wheels.IsResting(builder.Vehicle).Should().BeTrue();
+    }
+
+    [Fact]
+    public void OneThatFallsOutOfTheWorldIsPutBackWhereItWasParked()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithPreset("SmallCar");
+        builder.Build();
+        builder.Run(1);
+        builder.SitDown();
+
+        builder.Physics.SetPlace(builder.Vehicle, new Vector3(0, -190, 0), Quaternion.Identity);
+        builder.Physics.Wake(builder.Vehicle);
+        builder.Run(3);
+
+        builder.Place.Length().Should().BeLessThan(0.02f);
+        builder.LogText().Should().Contain("fell out of the world");
+    }
+
+    [Fact]
+    public void AWornVehicleIsReadAndWrittenAndKeepsItsWearAsItsFileChanges()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithVehicle(VehiclesExtension.SmallCar, more: ", \"condition\": [0.5, 1, 1, 0.25]");
+        builder.Build();
+        builder.Vehicles.Wear.Detach(builder.Vehicle, "bumper.front");
+
+        builder.Write(builder.Vehicle).Should().Be("{\"file\":\"Extensions/Vehicles/SmallCar.slvehicle\",\"locked\":false,\"condition\":[0.5,1,1,0.25]}");
+        builder.Vehicles.Set(builder.Vehicle, builder.Extension.Library.Find(VehiclesExtension.SmallCar)!);
+        builder.Vehicles.Wear.GetCondition(builder.Vehicle, VehicleSideType.Right).Should().Be(0.25f);
+        builder.Vehicles.FindPart(builder.Vehicle, "bumper.front").Should().Be(Entity.None);
+        builder.Vehicles.FindPart(builder.Vehicle, "bumper.rear").Should().NotBe(Entity.None);
     }
 
     [Theory]

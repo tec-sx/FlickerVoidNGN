@@ -25,11 +25,10 @@ internal sealed class PartMaker
     private int _vertexCount;
     private int _indexCount;
 
-    /// <summary>The part, without its mesh, about the origin given.</summary>
-    public ModelPart Make(VehicleFile file, VehiclePiece[] pieces, Vector3 origin, in VehicleSides sides)
+    /// <summary>The part, without its mesh, about the origin given, or about its own middle when none is.</summary>
+    public ModelPart Make(VehicleFile file, VehiclePiece[] pieces, Vector3? origin, in VehicleSides sides)
     {
         ModelPart part = new ModelPart();
-        part.Origin = origin;
         _solids.Clear();
         _slotOf.Clear();
         _slots.Clear();
@@ -45,14 +44,23 @@ internal sealed class PartMaker
             }
         }
 
-        Matrix4x4 back = Matrix4x4.CreateTranslation(-origin);
+        if (origin.HasValue)
+        {
+            part.Origin = origin.Value;
+        }
+        else if (!part.Bounds.IsEmpty)
+        {
+            part.Origin = part.Bounds.Center;
+        }
+
+        Matrix4x4 back = Matrix4x4.CreateTranslation(-part.Origin);
         part.Solids = new Solid[_solids.Count];
         for (int i = 0; i < _solids.Count; i++)
         {
             part.Solids[i] = _solids[i].Transform(in back);
         }
 
-        part.Zone = sides.FindZone(in part.Bounds);
+        part.Side = sides.FindSide(in part.Bounds);
         part.Slots = _slots.ToArray();
         return part;
     }
@@ -90,11 +98,11 @@ internal sealed class PartMaker
     {
         LookSlot slot = new LookSlot();
         slot.Material = material;
-        slot.Zone = sides.FindZone(solid.GetBounds());
+        slot.Side = sides.FindSide(solid.GetBounds());
         int found = -1;
         for (int i = 0; i < _slots.Count; i++)
         {
-            if (_slots[i].Material == slot.Material && _slots[i].Zone == slot.Zone)
+            if (_slots[i].Material == slot.Material && _slots[i].Side == slot.Side)
             {
                 found = i;
             }

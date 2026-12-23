@@ -7,7 +7,7 @@ using Straylight.Framework.Physics.Shapes;
 
 namespace Straylight.Extensions.Vehicles.Making;
 
-/// <summary>A part, or the wheel, as made from its pieces: about its origin: its pivot when it turns, else the vehicle's.</summary>
+/// <summary>A part, or the wheel, as made from its pieces: about its origin, which is its pivot when it turns, a wheel's axle, or its own middle.</summary>
 internal sealed class ModelPart
 {
     public Vector3 Origin;
@@ -15,7 +15,7 @@ internal sealed class ModelPart
     /// <summary>In the vehicle's space.</summary>
     public Bounds Bounds = Bounds.Empty;
 
-    public VehicleZoneType Zone;
+    public VehicleSideType Side;
 
     /// <summary>The pieces' solids, about the origin.</summary>
     public Solid[] Solids = Array.Empty<Solid>();

@@ -3,12 +3,16 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Vehicles.Tests.Files;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
@@ -34,6 +38,7 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     private Entity _driver;
     private Game? _game;
     private bool _playing = true;
+    private bool _drawn;
 
     public VehicleTableTestsBuilder()
     {
@@ -105,6 +110,13 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>On a GPU, or the test is skipped without one.</summary>
+    public VehicleTableTestsBuilder Drawn()
+    {
+        _drawn = true;
+        return this;
+    }
+
     public VehicleTableTestsBuilder Editing()
     {
         _playing = false;
@@ -146,14 +158,38 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
-        options.Presentation = false;
+        options.Presentation = _drawn;
+        if (_drawn)
+        {
+            GraphicsOptions graphics = new GraphicsOptions();
+            graphics.Device.PipelineCacheFolder = null;
+            graphics.Device.Validation = true;
+            graphics.VSync = false;
+            options.Engine.Graphics = graphics;
+            options.MainView = new RenderViewDescription(64, 64, RenderLayers.World);
+        }
+
         options.Seed = 3;
         options.Navigation.CellSize = 2;
         options.Navigation.WalkerRadius = 2;
         options.Modules = new GameModule[] { Extension };
         options.StartScene = "Start.slscene";
         options.StartPlaying = _playing;
-        _game = Game.Create(options);
+        try
+        {
+            _game = Game.Create(options);
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Assert.Skip(exception.Message);
+            throw;
+        }
+
+        if (_game.Graphics is not null)
+        {
+            _game.Graphics.MainView.Renderer.RayTracing = false;
+        }
+
         return _game;
     }
 
@@ -238,6 +274,31 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         Vector3 middle = foot + new Vector3(0, size.Y / 2, 0);
         Vector3 half = size / 2;
         return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Wall\", \"transform\": { \"position\": " + Text(middle) + " }, \"rigidBody\": { \"shape\": { \"box\": " + Text(half) + " } } }");
+    }
+
+    /// <summary>A block of the mass thrown at the car from the place at the speed.</summary>
+    public Entity Throw(Vector3 from, Vector3 velocity, float mass)
+    {
+        Entity block = _game!.Entities.Create();
+        Transform place = Transform.Identity;
+        place.Position = from;
+        _game.Transforms.Add(block, in place, Entity.None);
+        ShapeHandle box = Physics.Shapes.AddBox(new Vector3(0.4f, 0.3f, 0.4f));
+        BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, box);
+        body.Mass = mass;
+        Physics.AddBody(block, in body);
+        Physics.Shapes.Release(box);
+        Physics.SetVelocity(block, velocity);
+        return block;
+    }
+
+    /// <summary>Turns the car over on its roof, where it falls and lies.</summary>
+    public void TurnOver()
+    {
+        Quaternion over = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 3);
+        Physics.SetPlace(Vehicle, Place + new Vector3(0, 2, 0), over);
+        Physics.Wake(Vehicle);
+        Run(4);
     }
 
     public List<VehicleEvent> Told

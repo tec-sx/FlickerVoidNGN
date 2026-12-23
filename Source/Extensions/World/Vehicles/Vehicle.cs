@@ -12,7 +12,7 @@ internal sealed class Vehicle
     public Entity Entity;
     public VehicleModel Model = null!;
 
-    /// <summary>In the order of the file's parts.</summary>
+    /// <summary>In the order of the file's parts; none for one that came off.</summary>
     public Entity[] Parts = Array.Empty<Entity>();
 
     /// <summary>How far each part is along its move (a door open, the lock from left to right), and whether each door is to be open.</summary>
@@ -26,6 +26,16 @@ internal sealed class Vehicle
     public Entity[] Occupants = Array.Empty<Entity>();
 
     public bool IsLocked;
+
+    /// <summary>1 for a sound side to 0 for a wrecked one, by <see cref="VehicleSideType"/>.</summary>
+    public float[] Condition = { 1, 1, 1, 1, 1 };
+
+    /// <summary>Whether it lies on its side or its roof.</summary>
+    public bool IsOverturned;
+
+    /// <summary>Where it last stood with nobody driving.</summary>
+    public Vector3 ParkedPosition;
+    public Quaternion ParkedRotation;
 
     /// <summary>What its driver asks, the lock its wheels have now, and the share of its grip the wet leaves.</summary>
     public VehicleControls Controls;
