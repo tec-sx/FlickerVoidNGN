@@ -40,9 +40,9 @@ public sealed class SolidTrianglesTests
         Solid below = Solid.Box(new Vector3(2, 1, 3));
         Solid above = below.Transform(Matrix4x4.CreateTranslation(0, 1, 0));
 
-        _triangles.Write(below, true);
+        _triangles.Write(below, true, null);
         Vector2 end = _triangles.Attributes[FindVertex(new Vector3(-1, 1, 1.5f), Vector3.UnitZ)].Uv;
-        _triangles.Write(above, true);
+        _triangles.Write(above, true, null);
         Vector2 start = _triangles.Attributes[FindVertex(new Vector3(-1, 1, 1.5f), Vector3.UnitZ)].Uv;
 
         start.Should().Be(end);

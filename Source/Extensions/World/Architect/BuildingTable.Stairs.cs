@@ -240,6 +240,7 @@ public sealed partial class BuildingTable
 
         SolidDescription description = LookOf(finish, material);
         description.SharesTexture = true;
+        description.Bends = _bends;
         MadePart part = PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
         part.IsCeiling = what.StartsWith("ceiling", StringComparison.Ordinal);
     }

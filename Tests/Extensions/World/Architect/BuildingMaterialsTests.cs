@@ -66,7 +66,7 @@ public sealed class BuildingMaterialsTests : IDisposable
         for (int i = 0; i < parts.Length; i++)
         {
             SolidDescription description = game.Solids.GetDescription(_builder.FindPart(parts[i]));
-            triangles.Write(description.Shape, description.SharesTexture);
+            triangles.Write(description.Shape, description.SharesTexture, description.Bends);
             for (int v = 0; v < triangles.VertexCount; v++)
             {
                 if (triangles.Attributes[v].Normal.Z < -0.99f)
@@ -81,6 +81,60 @@ public sealed class BuildingMaterialsTests : IDisposable
         }
 
         seen.Should().BeGreaterThan(20);
+    }
+
+    [Fact]
+    public void ARoundWallsTextureRunsOnOverItsPiecesPastItsWindowAndOverTheFloorsInIt()
+    {
+        string window = "\"openings\": [ { \"id\": 9, \"wall\": 12, \"along\": 4, \"width\": 1.5, \"height\": 1, \"anchor\": \"free\", \"lift\": 1, \"window\": true } ]";
+        string round = "\"to\": 3, \"bulge\": -3, \"segments\": 12, \"outside\"";
+        string storeys = ArchitectExtensionTestsBuilder.Storey(0, "0", "3", 11, window) + ", " + ArchitectExtensionTestsBuilder.Storey(1, "3.2", "3", 21, string.Empty);
+        storeys = storeys.Replace("\"to\": 3, \"outside\"", round);
+        Game game = Build(ArchitectExtensionTestsBuilder.House(storeys, string.Empty));
+        string[] parts = new string[] { "wall.12", "floor", "floor.1", "wall.1.22" };
+        SolidTriangles triangles = new SolidTriangles();
+        SortedDictionary<float, List<float>> alongs = new SortedDictionary<float, List<float>>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            SolidDescription description = game.Solids.GetDescription(_builder.FindPart(parts[i]));
+            triangles.Write(description.Shape, description.SharesTexture, description.Bends);
+            for (int v = 0; v < triangles.VertexCount; v++)
+            {
+                // The outer side of the half circle of three metres round x 8, z 3, its wall half as thick on either side.
+                System.Numerics.Vector3 point = triangles.Positions[v];
+                System.Numerics.Vector2 out2 = new System.Numerics.Vector2(point.X - 8, point.Z - 3);
+                System.Numerics.Vector3 normal = triangles.Attributes[v].Normal;
+                if (point.X < 8.3f || out2.Length() < 3.05f || ((normal.X * out2.X) + (normal.Z * out2.Y)) < 2.9f)
+                {
+                    continue;
+                }
+
+                float place = MathF.Round(MathF.Atan2(out2.Y, out2.X), 3);
+                if (!alongs.TryGetValue(place, out List<float>? found))
+                {
+                    found = new List<float>();
+                    alongs[place] = found;
+                }
+
+                found.Add(triangles.Attributes[v].Uv.X);
+            }
+        }
+
+        alongs.Should().HaveCountGreaterThan(10);
+        float last = float.NaN;
+        float lastPlace = 0;
+        foreach (KeyValuePair<float, List<float>> pair in alongs)
+        {
+            float along = pair.Value[0];
+            pair.Value.Should().OnlyContain(other => MathF.Abs(other - along) < 0.02f, "one place of the wall is one place of the texture, on each of its pieces and storeys");
+            if (!float.IsNaN(last))
+            {
+                MathF.Abs(along - last).Should().BeApproximately(3.12f * (pair.Key - lastPlace), 0.02f);
+            }
+
+            last = along;
+            lastPlace = pair.Key;
+        }
     }
 
     [Fact]

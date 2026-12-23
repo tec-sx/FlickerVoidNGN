@@ -484,7 +484,7 @@ public static class PlanPieceJson
         return roof;
     }
 
-    private static void WriteRoof(Utf8JsonWriter writer, PlanRoof roof)
+    internal static void WriteRoof(Utf8JsonWriter writer, PlanRoof roof)
     {
         writer.WriteStartObject();
         writer.WriteNumber("id", roof.Id);

@@ -72,7 +72,7 @@
             </controls:PanelCard>
             <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="{Binding FittingKey}" IsVisible="{Binding ShowsFittings}">
               <StackPanel>
-                <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
+                <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" AutoScrollToSelectedItem="False" />
                 <TextBlock Classes="hint small" Text="No fittings in the content." IsVisible="{Binding HasNoFittings}" />
               </StackPanel>
             </controls:PanelCard>
@@ -487,7 +487,7 @@
                 </controls:PanelRow>
               </StackPanel>
             </controls:PanelCard>
-            <controls:PanelCard Header="Materials" Icon="{x:Static shell:LucideIcons.Materials}" Note="Whole building">
+            <controls:PanelCard Header="Materials" Icon="{x:Static shell:LucideIcons.Materials}" Note="Building">
               <StackPanel>
                 <controls:PanelRow Label="Outside" ToolTip.Tip="The facade, and all that has no other material">
                   <inspector:AssetPickerView DataContext="{Binding OutsideMaterial}" />
@@ -501,6 +501,30 @@
                 <controls:PanelRow Label="Trim" ToolTip.Tip="The doors, frames, rails and skirtings">
                   <inspector:AssetPickerView DataContext="{Binding TrimMaterial}" />
                 </controls:PanelRow>
+              </StackPanel>
+            </controls:PanelCard>
+            <controls:PanelCard Header="Ground" Icon="{x:Static shell:LucideIcons.Mountain}" Note="Building">
+              <StackPanel Spacing="2">
+                <viewports:SiteDiagram IsLevel="{Binding LevelsGround}" HasCellar="{Binding HasCellar}" MarginAcross="{Binding SiteMargin}" Bank="{Binding SiteBank}"
+                                       Step="{Binding SiteStep}" Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The house's wall and the ground beside it" />
+                <TextBlock Text="The scene has no ground yet. Landscape makes one." Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !HasGround}" />
+                <controls:PanelRow Label="Level" ToolTip.Tip="Sets the ground level under the house; switched off, it is as it was before">
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LevelsGround}" />
+                </controls:PanelRow>
+                <StackPanel Spacing="2" IsVisible="{Binding LevelsGround}">
+                  <controls:PanelRow Label="Margin" ToolTip.Tip="How far it is level beyond the walls, in metres">
+                    <inspector:DragNumberBox Value="{Binding SiteMargin}" Unit="m" Minimum="0" Maximum="10" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Bank" ToolTip.Tip="From its edge to where the ground is as it was, in metres">
+                    <inspector:DragNumberBox Value="{Binding SiteBank}" Unit="m" Minimum="0" Maximum="20" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Step" ToolTip.Tip="How high the floor stands over it, in metres">
+                    <inspector:DragNumberBox Value="{Binding SiteStep}" Unit="m" Minimum="0.02" Maximum="0.35" Step="0.01" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Layer" ToolTip.Tip="The ground's layer laid over it">
+                    <ComboBox ItemsSource="{Binding SiteLayers}" SelectedIndex="{Binding SiteLayerIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Layer round the house" />
+                  </controls:PanelRow>
+                </StackPanel>
               </StackPanel>
             </controls:PanelCard>
           </StackPanel>

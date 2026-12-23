@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Solids;
 
 namespace Straylight.Extensions.Architect.Making;
 
@@ -14,6 +15,9 @@ public static class PlanGeometry
 {
     /// <summary>How far a mitre's corner may stand from the wall's corner, in wall thicknesses, before the end is cut square.</summary>
     public const float MitreLimit = 4;
+
+    // What lies on a round wall, its paper and the edge of a floor in it, stands off it by less than this.
+    private const float BendReach = 0.02f;
 
     public static Vector2 Left(Vector2 direction)
     {
@@ -92,24 +96,11 @@ public static class PlanGeometry
             return;
         }
 
-        // The arc through both corners whose middle stands the bulge off the chord's middle.
-        float half = length / 2;
-        float radius = ((half * half) + (bulge * bulge)) / (2 * reach);
-        Vector2 middle = (start + end) / 2;
-        Vector2 left = Left(chord / length);
-        float side = MathF.Sign(bulge);
-        Vector2 centre = middle - (left * (side * (radius - reach)));
-        float startAngle = MathF.Atan2(start.Y - centre.Y, start.X - centre.X);
-        float endAngle = MathF.Atan2(end.Y - centre.Y, end.X - centre.X);
-        Vector2 top = middle + (left * bulge);
-        float topAngle = MathF.Atan2(top.Y - centre.Y, top.X - centre.X);
-        float sweep = Wrap(endAngle - startAngle);
-        float toTop = Wrap(topAngle - startAngle);
-        if (MathF.Sign(sweep) != MathF.Sign(toTop) || MathF.Abs(toTop) > MathF.Abs(sweep))
-        {
-            sweep = sweep - (MathF.Sign(sweep) * MathF.Tau);
-        }
-
+        Vector2 centre;
+        float radius;
+        float startAngle;
+        float sweep;
+        GetArc(start, end, bulge, out centre, out radius, out startAngle, out sweep);
         int count = Math.Max(PlanWall.MinimumSegments, segments);
         path.Add(start);
         for (int step = 1; step < count; step++)
@@ -120,6 +111,46 @@ public static class PlanGeometry
         }
 
         path.Add(end);
+    }
+
+    /// <summary>The round wall between two corners bent by the bulge, whose faces a texture runs along, its thickness given.</summary>
+    public static TextureBend GetBend(Vector2 start, Vector2 end, float bulge, int segments, float thickness)
+    {
+        Vector2 centre;
+        float radius;
+        float startAngle;
+        float sweep;
+        GetArc(start, end, bulge, out centre, out radius, out startAngle, out sweep);
+        float middle = startAngle + (sweep / 2);
+        Vector2 way = new Vector2(MathF.Cos(middle), MathF.Sin(middle));
+        int count = Math.Max(PlanWall.MinimumSegments, segments);
+        float away = radius * MathF.Cos(sweep / (2 * count));
+        float reach = (thickness / 2) + BendReach;
+        return new TextureBend(centre, way, -sweep / 2, away - reach, away + reach);
+    }
+
+    // The arc through both corners whose middle stands the bulge off the chord's middle.
+    private static void GetArc(Vector2 start, Vector2 end, float bulge, out Vector2 centre, out float radius, out float startAngle, out float sweep)
+    {
+        Vector2 chord = end - start;
+        float length = chord.Length();
+        float reach = MathF.Abs(bulge);
+        float half = length / 2;
+        radius = ((half * half) + (bulge * bulge)) / (2 * reach);
+        Vector2 middle = (start + end) / 2;
+        Vector2 left = Left(chord / length);
+        float side = MathF.Sign(bulge);
+        centre = middle - (left * (side * (radius - reach)));
+        startAngle = MathF.Atan2(start.Y - centre.Y, start.X - centre.X);
+        float endAngle = MathF.Atan2(end.Y - centre.Y, end.X - centre.X);
+        Vector2 top = middle + (left * bulge);
+        float topAngle = MathF.Atan2(top.Y - centre.Y, top.X - centre.X);
+        sweep = Wrap(endAngle - startAngle);
+        float toTop = Wrap(topAngle - startAngle);
+        if (MathF.Sign(sweep) != MathF.Sign(toTop) || MathF.Abs(toTop) > MathF.Abs(sweep))
+        {
+            sweep = sweep - (MathF.Sign(sweep) * MathF.Tau);
+        }
     }
 
     private static float Wrap(float angle)

@@ -118,7 +118,7 @@ public sealed partial class ArchitectMode
             roof.Kind = kind;
             roof.Gables.Clear();
             roof.Gables.AddRange(before);
-            Reported?.Invoke("That side cannot end in a gable; it keeps its hip.");
+            Refused?.Invoke("That side cannot end in a gable; it keeps its hip.");
             return;
         }
 

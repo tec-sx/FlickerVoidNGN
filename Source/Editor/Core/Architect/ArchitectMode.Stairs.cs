@@ -302,7 +302,7 @@ public sealed partial class ArchitectMode
 
         if (StoreyIndex + 1 >= _plan.Storeys.Count)
         {
-            Reported?.Invoke("Add a storey above first (Ctrl+PgUp).");
+            Refused?.Invoke("Add a storey above first (Ctrl+PgUp).");
             return;
         }
 
@@ -320,7 +320,7 @@ public sealed partial class ArchitectMode
         _dragMoved = true;
         Write();
         Changed?.Invoke();
-        Reported?.Invoke("Stairs: drag the way one climbs. Tab changes the form, F the turn.");
+        ReportHint();
     }
 
     private bool TakeStairsHandle(Vector2 pixel, Ray ray)
@@ -421,7 +421,7 @@ public sealed partial class ArchitectMode
     {
         if (StoreyIndex == 0)
         {
-            Reported?.Invoke("The lowest floor has nothing under it.");
+            Refused?.Invoke("The lowest floor has nothing under it.");
             return;
         }
 
@@ -445,7 +445,7 @@ public sealed partial class ArchitectMode
         if (high.X - low.X < LeastHole || high.Y - low.Y < LeastHole)
         {
             History.CancelGroup();
-            Reported?.Invoke("Hole: drag from one corner to the other.");
+            ReportHint();
             Changed?.Invoke();
             return;
         }

@@ -2003,7 +2003,9 @@
     <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
     <Setter Property="BoxShadow" Value="{StaticResource EditorTabBottomBar}" />
   </Style>
+  <!-- All of its buttons are always shown; brought into view at a choice, they would scroll the panel they are in. -->
   <Style Selector="timelines|ButtonGroup.segments">
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource EditorPropertyEdgeBrush}" />
     <Setter Property="BorderThickness" Value="1" />

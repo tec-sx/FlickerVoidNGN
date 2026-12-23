@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
-using Straylight.Extensions.Terrain;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Landscape;
@@ -10,10 +9,8 @@ namespace Straylight.Editor.Core.Landscape;
 /// <summary>What the road and the area share: the rows of their panel over the shape in hand.</summary>
 public abstract class TerrainShapeTool : LandscapePointsTool
 {
-    private static readonly string[] _noLayers = new string[] { "None" };
-
     private readonly TerrainShapeSettings _settings;
-    private List<string> _layers = new List<string>();
+    private readonly LayerChoices _layers = new LayerChoices();
 
     protected TerrainShapeTool(bool isRoad)
     {
@@ -67,42 +64,7 @@ public abstract class TerrainShapeTool : LandscapePointsTool
 
     public IReadOnlyList<string> Layers
     {
-        get
-        {
-            TerrainTable? table = Mode.Ground.Table;
-            if (table is null)
-            {
-                return _noLayers;
-            }
-
-            if (!IsSame(table.LayerNames))
-            {
-                _layers = new List<string>();
-                _layers.Add(_noLayers[0]);
-                _layers.AddRange(table.LayerNames);
-            }
-
-            return _layers;
-        }
-    }
-
-    // The list stays the same object while the names do, or the field that shows it would forget its choice.
-    private bool IsSame(ReadOnlySpan<string> names)
-    {
-        if (_layers.Count != names.Length + 1)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (!string.Equals(names[i], _layers[i + 1], StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        get { return _layers.Find(Mode.Ground.Table, _settings.LayerName); }
     }
 
     public override string? FindProblem(LandscapeMode mode)

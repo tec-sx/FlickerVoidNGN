@@ -30,6 +30,9 @@ public struct SolidDescription
     /// <summary>Its texture is measured from its own origin and not from each face's top left, so it runs on over solids side by side that share a place, as a building's walls.</summary>
     public bool SharesTexture;
 
+    /// <summary>The round walls a shared texture runs along, on this solid's faces that are theirs; null for none.</summary>
+    public TextureBend[]? Bends;
+
     /// <summary>Paths go round it.</summary>
     public bool IsObstacle;
 

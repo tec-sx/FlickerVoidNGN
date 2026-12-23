@@ -121,6 +121,42 @@ public static class ArchitectTools
         return false;
     }
 
+    /// <summary>What to do with the tool in hand, for the status line.</summary>
+    public static string GetHint(ArchitectToolType tool)
+    {
+        switch (tool)
+        {
+            case ArchitectToolType.PushWall:
+                return "Push wall: drag a wall; its corners go along.";
+            case ArchitectToolType.MoveCorner:
+                return "Move corner: drag a corner.";
+            case ArchitectToolType.SplitWall:
+                return "Split wall: click a wall where it should be split.";
+            case ArchitectToolType.Arc:
+                return "Arc: click a wall, then drag its middle sideways.";
+            case ArchitectToolType.Wall:
+                return "Wall: click where it starts and where it ends; Escape stops.";
+            case ArchitectToolType.Room:
+                return "Room: drag from one corner to the other.";
+            case ArchitectToolType.Pillar:
+                return "Pillar: click where it should stand.";
+            case ArchitectToolType.Opening:
+                return "Opening: click a wall to cut it through.";
+            case ArchitectToolType.Fitting:
+                return "Door or window: click a wall; the Tool tab has the others.";
+            case ArchitectToolType.Stairs:
+                return "Stairs: drag the way one climbs. Tab changes the form, F the turn.";
+            case ArchitectToolType.Elevator:
+                return "Elevator: drag to where one steps in from. Tab changes its form, F turns its door round.";
+            case ArchitectToolType.Hole:
+                return "Hole: drag from one corner to the other.";
+            case ArchitectToolType.Roof:
+                return "Roof: click to put one on the building. Tab changes its form.";
+            default:
+                return "Drag a wall to push it, a corner to move it.";
+        }
+    }
+
     /// <summary>Does what a binding of the storeys tells the mode; false for any other.</summary>
     public static bool RunStorey(ArchitectMode mode, string binding)
     {

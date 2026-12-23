@@ -94,34 +94,56 @@ public sealed partial class BuildingTable
                 above = _work[s + 1].Outlines;
             }
 
-            _roofs.Make(plan, plan.Storeys[s], roof, _covered, above, what, problems);
-            if (_roofs.Roof is not null)
+            WriteRoofSource(plan, plan.Storeys[s], roof, above);
+            MadePiece piece = TakePiece(record.Roofs, roof.Id);
+            if (!TryKeep(record, piece, problems))
             {
-                Bounds bounds = _roofs.Roof.GetBounds();
-                record.Space.AddRoof(bounds.Max.Y);
-                SolidDescription description = SolidDescription.Of(_roofs.Roof);
-                description.Material = roof.Material;
-                if (roof.Material.Length == 0)
-                {
-                    description.Material = plan.Material;
-                }
-
-                EntityId id = PartId(RoofPart, 0, (ulong)roof.Id);
-                MadePart part = PlacePart(building, record, building, id, "roof", 0, number, Transform.Identity, in description);
-                part.Storey = roof.Storey;
-                part.IsRoof = true;
+                _making = piece;
+                MakeRoof(building, record, piece, plan.Storeys[s], roof, above);
+                _making = null;
+                problems.AddRange(piece.Problems);
             }
 
-            if (_roofs.Fills is not null)
-            {
-                SolidDescription description = SolidDescription.Of(_roofs.Fills);
-                description.Material = plan.Material;
-                EntityId id = PartId(GablePart, 0, (ulong)roof.Id);
-                MadePart part = PlacePart(building, record, building, id, "gable", 0, number, Transform.Identity, in description);
-                part.Storey = roof.Storey;
-                part.IsRoof = true;
-            }
+            record.Space.AddRoof(piece.Highest);
         }
+
+        ForgetGone(record, record.Roofs);
+    }
+
+    private void MakeRoof(Entity building, Building record, MadePiece piece, PlanStorey storey, PlanRoof roof, List<Vector2[]> above)
+    {
+        BuildingPlan plan = record.Plan;
+        string number = roof.Id.ToString(CultureInfo.InvariantCulture);
+        _roofs.Make(plan, storey, roof, _covered, above, "its roof " + number, piece.Problems);
+        piece.Highest = float.MinValue;
+        if (_roofs.Roof is not null)
+        {
+            Bounds bounds = _roofs.Roof.GetBounds();
+            piece.Highest = bounds.Max.Y;
+            string material = roof.Material;
+            if (material.Length == 0)
+            {
+                material = plan.Material;
+            }
+
+            EntityId id = PartId(RoofPart, 0, (ulong)roof.Id);
+            PlaceRoof(building, record, id, "roof", number, _roofs.Roof, material, roof.Storey);
+        }
+
+        if (_roofs.Fills is not null)
+        {
+            EntityId id = PartId(GablePart, 0, (ulong)roof.Id);
+            PlaceRoof(building, record, id, "gable", number, _roofs.Fills, plan.Material, roof.Storey);
+        }
+    }
+
+    private void PlaceRoof(Entity building, Building record, EntityId id, string kind, string number, Solid solid, string material, int storey)
+    {
+        SolidDescription description = SolidDescription.Of(solid);
+        description.Material = material;
+        MadePart part = PlacePart(building, record, building, id, kind, 0, number, Transform.Identity, in description);
+        part.Storey = storey;
+        part.IsRoof = true;
     }
 
     // The slabs' outlines the roof covers: the whole storey's, or those over its room.
