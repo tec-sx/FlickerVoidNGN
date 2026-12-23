@@ -1,0 +1,9 @@
+// The beads of a throw and the ring where it comes down: warm light that no shade touches.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.72, 0.34],
+    "glow": 1.4,
+    "lit": 0
+  }
+}

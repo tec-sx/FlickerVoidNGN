@@ -2,7 +2,6 @@ using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
-using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Interaction.Interactables;
@@ -93,10 +92,6 @@ public sealed class InteractionKit : GameModule
         }
 
         _interactions!.Input = game.Input;
-        if (game.Input.Pointer.HoverLayers.Bits == 0)
-        {
-            game.Input.Pointer.HoverLayers = LayerMask.All;
-        }
     }
 
     public override void Unload(Game game)

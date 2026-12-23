@@ -14,6 +14,13 @@ internal struct HeldThing
     public float Ahead;
     public float Height;
 
+    /// <summary>In radians about the vertical: how it is turned from the way its holder looks.</summary>
+    public float Spin;
+
+    /// <summary>Where it would be put or thrown now.</summary>
+    public bool IsAimed;
+    public Vector3 Aim;
+
     /// <summary>Where it is being put, and seconds it may still take.</summary>
     public bool IsPut;
     public Vector3 Place;

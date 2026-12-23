@@ -7,9 +7,9 @@ using Straylight.Framework.Rules;
 namespace Straylight.Kits.Handling;
 
 /// <summary>
-/// The handling kit, a module a game lists after Props: people pick up, carry, put down, throw and drag them. The game's hand calls
-/// <see cref="Hands"/> by a click; rules use the effects <c>pickUpProp</c>, <c>dragProp</c>, <c>putDown</c> and <c>throwAt</c> and the
-/// condition <c>holding</c>, so an interactable offers them as it offers anything.
+/// The handling kit, a module a game lists after Props: people pick up, carry, turn, put down, throw and drag them. The game's hand
+/// calls <see cref="Hands"/> by a click; rules use the effects <c>pickUpProp</c>, <c>dragProp</c>, <c>putDown</c>, <c>throwAt</c> and
+/// <c>turnHeld</c> and the conditions <c>holding</c> and <c>canHandle</c>, so an interactable offers them as it offers anything.
 /// </summary>
 public sealed class HandlingKit : GameModule
 {
@@ -20,6 +20,7 @@ public sealed class HandlingKit : GameModule
     private Game? _game;
     private PropTable? _props;
     private Hands? _hands;
+    private ThrowArc? _arc;
     private HandlingSystem? _system;
 
     public HandlingKit()
@@ -59,12 +60,19 @@ public sealed class HandlingKit : GameModule
         _game = game;
         _props = extension!.Props;
         _hands = new Hands(game, _props, _setup);
-        _system = new HandlingSystem(_hands);
+        if (game.Graphics is not null)
+        {
+            _arc = new ThrowArc(game, _hands);
+        }
+
+        _system = new HandlingSystem(game, _hands, _arc);
         game.Rules.RegisterEffect("pickUpProp", ReadPickUp);
         game.Rules.RegisterEffect("dragProp", ReadDrag);
         game.Rules.RegisterEffect("putDown", ReadPutDown);
         game.Rules.RegisterEffect("throwAt", ReadThrow);
+        game.Rules.RegisterEffect("turnHeld", ReadTurn);
         game.Rules.RegisterCondition(HoldingCondition.Name, ReadHolding);
+        game.Rules.RegisterCondition(CanHandleCondition.Name, ReadCanHandle);
         game.Saves.Register(new HandlingSection(game, _props, _hands));
         game.Frame.Add(FramePhaseType.Logic, _system, SystemOrder);
     }
@@ -75,6 +83,8 @@ public sealed class HandlingKit : GameModule
         {
             game.Frame.Remove(_system);
         }
+
+        _arc?.Clear();
     }
 
     private Effect ReadPickUp(FieldReader fields)
@@ -103,6 +113,21 @@ public sealed class HandlingKit : GameModule
         HandleEffect effect = Make(HandleEffectType.Throw);
         effect.At = fields.Id("at"u8);
         return effect;
+    }
+
+    private Effect ReadTurn(FieldReader fields)
+    {
+        HandleEffect effect = Make(HandleEffectType.Turn);
+        effect.Degrees = fields.Number("degrees"u8, 45, -360, 360);
+        return effect;
+    }
+
+    private Condition ReadCanHandle(FieldReader fields)
+    {
+        int by = fields.Word("by"u8, CanHandleCondition.Ways, 0);
+        CanHandleCondition condition = new CanHandleCondition(_hands!, _props!, _game!.Names, fields.Id("entity"u8), by);
+        condition.FailureText = fields.Localized("failureText"u8);
+        return condition;
     }
 
     private Condition ReadHolding(FieldReader fields)
