@@ -20,7 +20,7 @@ public sealed class ViewportViewModelFoliageTests : IDisposable
 
     private FoliageDocument Plants => _builder.Mode.Plants;
 
-    private FoliageToolSettings Settings => ((FoliageBrushTool)_builder.Mode.Tools.Groups[3].Tools[0]).Settings;
+    private FoliageToolSettings Settings => ((FoliageBrushTool)_builder.Mode.Tools.Groups.Single(group => group.Name == "Foliage").Tools[0]).Settings;
 
     [Fact]
     public void ThePaletteHasEveryPlantOfTheProjectWithTheFirstInHand()

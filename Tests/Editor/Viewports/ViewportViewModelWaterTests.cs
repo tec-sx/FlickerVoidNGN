@@ -28,7 +28,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         IReadOnlyList<ToolItem> groups = viewport.ToolRail.Groups[1].Items;
         groups[3].Command.Execute(null);
 
-        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water");
+        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water", "Foliage");
         viewport.LandscapeChips.Select(item => item.Name).Should().Equal("River", "Lake", "Sea");
         viewport.Landscape.Tool!.Name.Should().Be("River");
         viewport.LandscapeTools.Panel.Should().BeOfType<WaterToolSettings>().Which.IsRiver.Should().BeTrue();

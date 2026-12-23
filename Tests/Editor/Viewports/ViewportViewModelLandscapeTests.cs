@@ -52,7 +52,7 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         IReadOnlyList<ToolItem> groups = viewport.ToolRail.Groups[1].Items;
         groups[1].Command.Execute(null);
 
-        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Foliage", "Water");
+        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water", "Foliage");
         viewport.LandscapeChips.Select(item => item.Name).Should().Equal("Paint", "Tone", "Damp");
         viewport.LandscapeChips[0].IsActive.Should().BeTrue();
         viewport.LandscapeChips[0].Tip.Should().StartWith("Paint (P)\n");
@@ -314,7 +314,8 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
     {
         ViewportViewModel viewport = _builder.BuildWithGround();
         LandscapeToolsViewModel panel = viewport.LandscapeTools;
-        Vector3 before = _builder.Table.Layers[0].Color;
+        int hand = panel.LayerNumber;
+        Vector3 before = _builder.Table.Layers[hand].Color;
 
         viewport.Scene.History.BeginGroup("Drag value");
         for (int i = 1; i <= 20; i++)
@@ -323,11 +324,11 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         }
 
         viewport.Scene.History.EndGroup();
-        Vector3 after = _builder.Table.Layers[0].Color;
+        Vector3 after = _builder.Table.Layers[hand].Color;
         viewport.Scene.History.Undo();
 
         after.X.Should().BeApproximately(1, 0.01f);
-        _builder.Table.Layers[0].Color.Should().Be(before);
+        _builder.Table.Layers[hand].Color.Should().Be(before);
     }
 
     [Fact]
@@ -335,19 +336,20 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
     {
         ViewportViewModel viewport = _builder.BuildWithGround();
         LandscapeToolsViewModel panel = viewport.LandscapeTools;
+        int hand = panel.LayerNumber;
         TerrainLayer[] layers = _builder.Table.Layers.ToArray();
-        layers[0].Surface = viewport.Scene.Game.Tags.Declare("Surface.Moss");
+        layers[hand].Surface = viewport.Scene.Game.Tags.Declare("Surface.Moss");
         viewport.Landscape.Ground.SetLayers("Change surface", layers);
         panel.Refresh();
         string shown = string.Join(' ', panel.LayerSurface.Tags);
 
         panel.LayerSurface.RemoveCommand.Execute("Surface.Moss");
-        bool isNone = _builder.Table.Layers[0].Surface.IsNone;
+        bool isNone = _builder.Table.Layers[hand].Surface.IsNone;
         viewport.Scene.History.Undo();
 
         shown.Should().Be("Surface.Moss");
         isNone.Should().BeTrue();
-        _builder.Table.Layers[0].Surface.IsNone.Should().BeFalse();
+        _builder.Table.Layers[hand].Surface.IsNone.Should().BeFalse();
     }
 
     [Fact]

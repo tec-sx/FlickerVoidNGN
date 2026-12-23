@@ -27,7 +27,6 @@
     <ProjectReference Include="../Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../Extensions/World/Water/Straylight.Extensions.Water.csproj" />
     <ProjectReference Include="../Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
-    <ProjectReference Include="../Extensions/World/Water/Straylight.Extensions.Water.csproj" />
     <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
   </ItemGroup>

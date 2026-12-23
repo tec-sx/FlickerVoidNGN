@@ -420,7 +420,8 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     /// <summary>What the chosen layer is to steps, wheels and rules.</summary>
     public TagsFieldViewModel LayerSurface { get; }
 
-    private int LayerNumber
+    /// <summary>The number of the chosen layer among the ground's.</summary>
+    public int LayerNumber
     {
         get
         {

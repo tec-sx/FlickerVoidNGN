@@ -479,7 +479,7 @@ public sealed class FoliageSelectTool : LandscapeTool
 
                     Vector3 foot = new Vector3(x, height, z);
                     Vector3 top = foot + (Vector3.UnitY * heights[copy.Entry] * copy.GetScale());
-                    float distance = _mode.MeasurePixels(foot, top);
+                    float distance = _mode.MeasurePixels(foot, top, out _);
                     if (distance < least)
                     {
                         least = distance;
