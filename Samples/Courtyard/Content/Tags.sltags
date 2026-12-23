@@ -30,6 +30,7 @@
     "Interactable.Chest",
     "Interactable.Lantern",
     "Interactable.Loose",
+    "Interactable.Seat",
     "Interaction",
     "Interaction.Action",
     "Interaction.Action.AskApple",
