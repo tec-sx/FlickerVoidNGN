@@ -14,15 +14,15 @@ namespace Straylight.Editor.Core.Data;
 /// </summary>
 public sealed partial class DataListViewModel
 {
-    private readonly IList _list;
+    private readonly ObjectProperty _list;
     private readonly JsonTypeInfo _elementType;
     private readonly Action _edited;
     private readonly FindContentFiles? _files;
     private readonly Dictionary<string, Type> _choices = [];
 
-    public DataListViewModel(string label, IList list, JsonTypeInfo elementType, Action edited, FindContentFiles? files = null)
+    public DataListViewModel(ObjectProperty list, JsonTypeInfo elementType, Action edited, FindContentFiles? files = null)
     {
-        Label = label;
+        Label = list.Label;
         _list = list;
         _elementType = elementType;
         _edited = edited;
@@ -49,7 +49,7 @@ public sealed partial class DataListViewModel
         }
 
         AddChoices = addChoices;
-        foreach (object? item in list)
+        foreach (object? item in (IList)list.Get()!)
         {
             if (item is not null)
             {
@@ -75,10 +75,9 @@ public sealed partial class DataListViewModel
         Type type = _choices[choice];
         JsonTypeInfo typeInfo = _elementType.Options.GetTypeInfo(type);
         object item = typeInfo.CreateObject!();
-        _list.Add(item);
         DataListItemViewModel created = CreateItem(item);
         Items.Add(created);
-        _edited();
+        EditableList.Add(_list, item);
     }
 
     [RelayCommand]
@@ -91,8 +90,7 @@ public sealed partial class DataListViewModel
         }
 
         Items.RemoveAt(index);
-        _list.RemoveAt(index);
-        _edited();
+        EditableList.RemoveAt(_list, index);
     }
 
     private DataListItemViewModel CreateItem(object item)

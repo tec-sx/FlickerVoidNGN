@@ -2,6 +2,7 @@ using System.Collections;
 using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Data;
 
@@ -19,7 +20,7 @@ public sealed class DataObjectViewModel
         List<FieldViewModel> fields = [];
         List<DataObjectViewModel> objects = [];
         List<DataListViewModel> lists = [];
-        foreach (JsonPropertyInfo info in typeInfo.Properties)
+        foreach (JsonPropertyInfo info in Order(typeInfo))
         {
             if (info.Get is null || hidden?.Contains(info.Name) == true)
             {
@@ -31,7 +32,8 @@ public sealed class DataObjectViewModel
             object? value = info.Get(target);
             if (IsList(propertyType, value, out JsonTypeInfo? elementType))
             {
-                DataListViewModel list = new(label, (IList)value!, elementType!, edited, files);
+                ObjectProperty listed = new(target, info, edited);
+                DataListViewModel list = new(listed, elementType!, edited, files);
                 lists.Add(list);
                 continue;
             }
@@ -69,6 +71,27 @@ public sealed class DataObjectViewModel
     public IReadOnlyList<DataObjectViewModel> Objects { get; }
 
     public IReadOnlyList<DataListViewModel> Lists { get; }
+
+    // What every definition has, its name first, stands over what its kind adds; the metadata has it last.
+    private static List<JsonPropertyInfo> Order(JsonTypeInfo typeInfo)
+    {
+        List<JsonPropertyInfo> ordered = new List<JsonPropertyInfo>(typeInfo.Properties.Count);
+        int shared = 0;
+        foreach (JsonPropertyInfo info in typeInfo.Properties)
+        {
+            if (info.DeclaringType == typeof(Definition))
+            {
+                ordered.Insert(shared, info);
+                shared++;
+            }
+            else
+            {
+                ordered.Add(info);
+            }
+        }
+
+        return ordered;
+    }
 
     /// <summary>Whether the value is a list of objects, which gets a section per item rather than one field.</summary>
     private static bool IsList(JsonTypeInfo typeInfo, object? value, out JsonTypeInfo? elementType)

@@ -80,7 +80,7 @@ public sealed class DefinitionFormat
         {
             read = file.Deserialize(typeInfo);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException || exception is KeyNotFoundException)
         {
             throw new InvalidDataException(_path + " can't be read: " + exception.Message, exception);
         }

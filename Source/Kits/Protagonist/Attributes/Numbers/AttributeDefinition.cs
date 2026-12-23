@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Attributes.Numbers;
@@ -43,6 +44,7 @@ public sealed class AttributeDefinition : Definition
     internal const int Unplaced = -1;
 
     /// <summary>Whether it is worked out from others.</summary>
+    [JsonIgnore]
     public bool IsDerived
     {
         get
