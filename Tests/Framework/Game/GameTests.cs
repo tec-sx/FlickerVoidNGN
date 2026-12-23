@@ -595,6 +595,20 @@ public class GameTests
         module.Asked.Should().Contain("Weather/Rain.slrain").And.Contain("Weather/Notes.txt").And.NotContain("Flows/Good.slflow");
     }
 
+    [Fact]
+    public void ACheckLeavesOutWhatCameWithAModuleTheGameHasNotSwitchedOn()
+    {
+        CheckingModule module = new CheckingModule();
+        GameTestsBuilder builder = new GameTestsBuilder().WithModule(module);
+        builder.WithFile("Extensions/Checking/Rain.slrain", "{}").WithFile("Extensions/Other/Broken.slentity", "{").WithFile("Kits/Other/Broken.slflow", "{");
+        using Game game = builder.Build();
+
+        long problems = ContentCheck.Run(game);
+
+        problems.Should().Be(0, Told(builder));
+        module.Asked.Should().Equal("Extensions/Checking/Rain.slrain");
+    }
+
     private sealed class CheckingModule : GameModule
     {
         public readonly List<string> Asked = new List<string>();

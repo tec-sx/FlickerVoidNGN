@@ -22,6 +22,8 @@ public static class ContentCheck
     private const string SceneExtension = ".slscene";
     private const string TemplateExtension = ".slentity";
     private const string SolidExtension = ".slsolid";
+    private const string ExtensionsFolder = "Extensions/";
+    private const string KitsFolder = "Kits/";
 
     /// <summary>
     /// How many warnings and errors the game told since it was made, each with its file in the log. The game is stopped and its world
@@ -52,6 +54,11 @@ public static class ContentCheck
                 continue;
             }
 
+            if (IsLeftOut(game, paths[i]))
+            {
+                continue;
+            }
+
             try
             {
                 if (Check(game, own, paths[i]))
@@ -66,6 +73,42 @@ public static class ContentCheck
         }
 
         return read;
+    }
+
+    /// <summary>Whether the file came with a module the game has beside it and did not switch on: nothing here would read it (<c>Extensions/Name</c>, <c>Kits/Name</c>).</summary>
+    private static bool IsLeftOut(Game game, string path)
+    {
+        ReadOnlySpan<char> left = path;
+        if (left.StartsWith(ExtensionsFolder, StringComparison.Ordinal))
+        {
+            left = left.Slice(ExtensionsFolder.Length);
+        }
+        else if (left.StartsWith(KitsFolder, StringComparison.Ordinal))
+        {
+            left = left.Slice(KitsFolder.Length);
+        }
+        else
+        {
+            return false;
+        }
+
+        int end = left.IndexOf('/');
+        if (end < 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> name = left.Slice(0, end);
+        ReadOnlySpan<GameModule> modules = game.Modules.All;
+        for (int i = 0; i < modules.Length; i++)
+        {
+            if (name.SequenceEqual(modules[i].Name))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Reads the file; false for one no part and no module reads.</summary>
