@@ -205,13 +205,10 @@ internal sealed class VehicleVoices
         Entity entity = _game.Entities.Create();
         Transform place = Transform.Identity;
         place.Position = vehicle.Model.Hull.Center;
-        VehicleHelper[] helpers = vehicle.File.Helpers;
-        for (int i = 0; i < helpers.Length; i++)
+        int engine = vehicle.File.FindHelper(EngineHelper);
+        if (engine >= 0)
         {
-            if (string.Equals(helpers[i].Name, EngineHelper, StringComparison.Ordinal))
-            {
-                place.Position = helpers[i].Position;
-            }
+            place.Position = vehicle.File.Helpers[engine].Position;
         }
 
         _game.Transforms.Add(entity, in place, vehicle.Entity);

@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Vehicles.Making;
+using Straylight.Extensions.Vehicles.Towing;
 
 namespace Straylight.Extensions.Vehicles.Files;
 
@@ -56,7 +57,10 @@ public static class VehicleCheck
         }
 
         CheckBalance(file, faults);
-        CheckPull(file, faults);
+        if (!VehicleTowing.IsTrailer(file))
+        {
+            CheckPull(file, faults);
+        }
     }
 
     private static void Add(List<VehicleFault> faults, VehicleFaultType type, string text)
@@ -87,7 +91,14 @@ public static class VehicleCheck
         }
 
         Vector3 middle = file.CenterOfMass;
-        if (middle.Z >= front || middle.Z <= rear)
+        if (VehicleTowing.IsTrailer(file))
+        {
+            if (middle.Z <= (front + rear) / 2)
+            {
+                Add(faults, VehicleFaultType.Balance, "the middle of its mass is behind its wheels, so it lifts what tows it and sways.");
+            }
+        }
+        else if (middle.Z >= front || middle.Z <= rear)
         {
             Add(faults, VehicleFaultType.Balance, "the middle of its mass is not between its axles, so it tips over.");
         }

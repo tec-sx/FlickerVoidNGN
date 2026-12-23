@@ -104,6 +104,20 @@ public sealed class VehicleFile
         return -1;
     }
 
+    /// <summary>The helper's number, or -1.</summary>
+    public int FindHelper(string name)
+    {
+        for (int i = 0; i < Helpers.Length; i++)
+        {
+            if (string.Equals(Helpers[i].Name, name, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>The material's number, or -1.</summary>
     public int FindMaterial(string name)
     {

@@ -31,7 +31,10 @@ public sealed class VehicleEffect : Effect
     public float Speed;
     public Vector3 Point;
 
-    /// <summary>Where it is parked, none for where it was parked last; or the rail it drives along at <see cref="Speed"/>, none to end that.</summary>
+    /// <summary>
+    /// Where it is parked, none for where it was parked last; the rail it drives along at <see cref="Speed"/>,
+    /// none to end that; or the trailer it takes, none for the nearest.
+    /// </summary>
     public EntityId At;
 
     internal VehicleEffect(VehicleTable vehicles, EntityNames names, VehicleSubject subject, VehicleEffectType type)
@@ -80,6 +83,12 @@ public sealed class VehicleEffect : Effect
             case VehicleEffectType.Drive:
                 Drive(vehicle);
                 break;
+            case VehicleEffectType.Hitch:
+                Hitch(vehicle);
+                break;
+            case VehicleEffectType.Unhitch:
+                _vehicles.Towing.Unhitch(vehicle);
+                break;
             default:
                 Park(vehicle);
                 break;
@@ -119,6 +128,20 @@ public sealed class VehicleEffect : Effect
         else
         {
             _vehicles.SetRoute(vehicle, Entity.None, 0);
+        }
+    }
+
+    private void Hitch(Entity vehicle)
+    {
+        Entity trailer = _names.Find(At);
+        if (At == EntityId.None)
+        {
+            trailer = _vehicles.Towing.FindTrailer(vehicle);
+        }
+
+        if (!trailer.IsNone && _vehicles.Has(trailer))
+        {
+            _vehicles.Towing.Hitch(trailer, vehicle);
         }
     }
 

@@ -13,4 +13,6 @@ public enum VehicleEffectType : byte
     Right,
     Park,
     Drive,
+    Hitch,
+    Unhitch,
 }

@@ -25,4 +25,8 @@ public enum VehicleEventType : byte
     /// <summary>It came to lie on its side or its roof, or stands on its wheels again.</summary>
     TurnedOver,
     Righted,
+
+    /// <summary>It took a trailer on its hitch, told as who, or let it go.</summary>
+    Hitched,
+    Unhitched,
 }

@@ -10,7 +10,7 @@ namespace Straylight.Extensions.Vehicles;
 /// <summary>
 /// Vehicles in scene files: <c>"vehicle": { "file": "Extensions/Vehicles/SmallCar.slvehicle", "locked": true, "lamps": true }</c>,
 /// parked where its entity is placed, its lamps on when it says so; <c>"route": "&lt;id&gt;", "routeSpeed": 6</c>
-/// has it drive along that entity's rail; <c>"condition": [1, 1, 0.5, 1]</c> is how sound its front, rear, left and right are. It is its own look and body, so its entity takes no <c>solid</c>, <c>rigidBody</c> or <c>meshLook</c>. Read
+/// has it drive along that entity's rail; <c>"trailer": "&lt;id&gt;"</c> hangs the trailer that stands behind it on its hitch; <c>"condition": [1, 1, 0.5, 1]</c> is how sound its front, rear, left and right are. It is its own look and body, so its entity takes no <c>solid</c>, <c>rigidBody</c> or <c>meshLook</c>. Read
 /// before joints, so one finds its body.
 /// </summary>
 public sealed class VehicleKind : ComponentKind
@@ -37,6 +37,7 @@ public sealed class VehicleKind : ComponentKind
         SetRange("condition", 0, 1);
         SetEntity("route");
         SetRange("routeSpeed", 0.5, 60);
+        SetEntity("trailer");
         SetDefaults("{ \"file\": \"\", \"locked\": false, \"lamps\": false }");
         SetStart("{ \"file\": \"" + VehiclesExtension.SmallCar + "\" }");
         _vehicles = vehicles;
@@ -95,6 +96,32 @@ public sealed class VehicleKind : ComponentKind
                 context.Problem(i, exception.Message);
             }
         }
+
+        HangTrailers(entities, data, context);
+    }
+
+    // Once all of them stand, as a trailer may come after what tows it.
+    private void HangTrailers(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            bool missing;
+            Entity trailer = fields.Reference("trailer"u8, out missing);
+            if (trailer.IsNone || !_vehicles.Has(entities[i]))
+            {
+                continue;
+            }
+
+            if (!_vehicles.Has(trailer) || !_vehicles.Towing.Hitch(trailer, entities[i]))
+            {
+                fields.Tell("trailer"u8, "is no trailer whose drawbar is within 1.5 m of its hitch, so it tows nothing.");
+                continue;
+            }
+
+            _vehicles.Get(entities[i]).IsUsed = false;
+            _vehicles.Get(trailer).IsUsed = false;
+        }
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
@@ -123,6 +150,11 @@ public sealed class VehicleKind : ComponentKind
         {
             writer.WriteString("route", _names.GetId(row.Route).ToString());
             writer.WriteNumber("routeSpeed", row.RouteSpeed);
+        }
+
+        if (!row.Trailer.IsNone)
+        {
+            writer.WriteString("trailer", _names.GetId(row.Trailer).ToString());
         }
 
         writer.WriteEndObject();

@@ -12,6 +12,7 @@ using Straylight.Extensions.Vehicles.Making;
 using Straylight.Extensions.Vehicles.Marks;
 using Straylight.Extensions.Vehicles.Seats;
 using Straylight.Extensions.Vehicles.Sounds;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
@@ -42,6 +43,9 @@ public sealed class VehicleTable
     public readonly VehicleWear Wear;
 
     public readonly VehicleLamps Lamps;
+
+    /// <summary>Which tows which.</summary>
+    public readonly VehicleTowing Towing;
 
     internal readonly VehicleVoices Voices;
     internal readonly WheelMarks Marks;
@@ -79,6 +83,7 @@ public sealed class VehicleTable
         Seats = new VehicleSeats(game, this);
         Wear = new VehicleWear(game, this);
         Lamps = new VehicleLamps(game, this);
+        Towing = new VehicleTowing(game, this);
         Voices = new VehicleVoices(game, this, _events);
         Marks = new WheelMarks(game);
         Boats = new BoatDriver(game, this, library);
@@ -167,6 +172,8 @@ public sealed class VehicleTable
         VehicleControls controls = vehicle.Controls;
         bool[] open = vehicle.Open;
         Entity[] parts = vehicle.Parts;
+        Entity trailer = vehicle.Trailer;
+        Entity tractor = vehicle.Tractor;
         _running.Remove(vehicle);
         PhysicsManager physics = _game.Physics;
         Vector3 velocity = physics.GetVelocity(entity);
@@ -203,6 +210,15 @@ public sealed class VehicleTable
         {
             physics.SetVelocity(entity, velocity);
             physics.SetAngularVelocity(entity, turning);
+        }
+
+        if (!trailer.IsNone)
+        {
+            Towing.HitchStraight(trailer, entity);
+        }
+        else if (!tractor.IsNone)
+        {
+            Towing.HitchStraight(entity, tractor);
         }
     }
 
@@ -283,10 +299,15 @@ public sealed class VehicleTable
         return Get(vehicle).IsOverturned;
     }
 
-    /// <summary>Puts it somewhere at rest, on its brakes, whoever sits in it still seated.</summary>
+    /// <summary>
+    /// Puts it somewhere at rest, on its brakes, whoever sits in it still seated and its trailer straight behind it; a trailer is let
+    /// go by what tows it.
+    /// </summary>
     public void Park(Entity vehicle, Vector3 position, Quaternion rotation)
     {
         Vehicle row = Get(vehicle);
+        Entity trailer = row.Trailer;
+        Towing.Part(row);
         PhysicsManager physics = _game.Physics;
         physics.SetPlace(vehicle, position, rotation);
         physics.SetVelocity(vehicle, Vector3.Zero);
@@ -300,6 +321,10 @@ public sealed class VehicleTable
         row.ParkedPosition = position;
         row.ParkedRotation = rotation;
         row.IsUsed = true;
+        if (!trailer.IsNone)
+        {
+            Towing.HitchStraight(trailer, vehicle);
+        }
     }
 
     /// <summary>Puts it back where it last stood with nobody driving.</summary>
@@ -808,6 +833,7 @@ public sealed class VehicleTable
 
     private void Unmake(Vehicle vehicle)
     {
+        Towing.Part(vehicle);
         Lamps.Forget(vehicle);
         Voices.Forget(vehicle);
         Wear.DropLoose(vehicle);
