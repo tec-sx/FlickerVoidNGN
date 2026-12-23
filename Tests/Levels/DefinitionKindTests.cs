@@ -6,6 +6,8 @@ namespace Straylight.Levels.Tests;
 /// <summary>What the data files of every kit hold to: a wrong value is told, and the game starts and plays without it.</summary>
 public sealed class DefinitionKindTests
 {
+    private static readonly string[] Words = new string[] { "gesture", "rounding", "op", "again" };
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -19,6 +21,7 @@ public sealed class DefinitionKindTests
     [InlineData(9)]
     [InlineData(10)]
     [InlineData(11)]
+    [InlineData(12)]
     public void AWrongValueInAnyFieldIsToldAndTheGamePlaysOn(int sample)
     {
         SweepCase whole = new SweepCase("none", "none", DefinitionKindTestsBuilder.Samples[sample], false);
@@ -39,7 +42,7 @@ public sealed class DefinitionKindTests
         result.Thrown.Should().BeEmpty();
         result.Hung.Should().BeEmpty();
         errors.Should().BeEmpty();
-        // A fact is compared to a number, a text or a switch, and a gesture may be named by its number.
-        result.SilentWrongKinds.Should().OnlyContain(item => item.Contains(".value = true", StringComparison.Ordinal) || item.Contains("gesture = 0", StringComparison.Ordinal));
+        // A fact is compared to a number, a text or a switch, and a word of a list (a gesture, a rounding) may be named by its number.
+        result.SilentWrongKinds.Should().OnlyContain(item => item.Contains(".value = true", StringComparison.Ordinal) || Words.Any(word => item.Contains(word + " = 0", StringComparison.Ordinal)));
     }
 }

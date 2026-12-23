@@ -233,6 +233,11 @@ public sealed class RuleTypes
     /// <summary><c>{ "conditions": [ ... ], "check": "Check.Lockpick", "needs": { "key": ..., "text": ... } }</c></summary>
     public Requirement ReadRequirement(JsonElement data)
     {
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("A requirement is written as an object.");
+        }
+
         Requirement requirement = new Requirement();
         FieldReader fields = FieldReader.ForRule(data, "A requirement");
         JsonElement conditions;

@@ -78,6 +78,36 @@ public sealed class Sheets
         return sheet;
     }
 
+    /// <summary>A number for who the entity is, the same in every save and scene: a kept person's own, else the entity's id; 0 for none.</summary>
+    public ulong GetKey(Entity entity)
+    {
+        if (entity.IsNone)
+        {
+            return 0;
+        }
+
+        Sheet? sheet = Find(entity);
+        if (sheet is not null && sheet.IsKept)
+        {
+            return GetKey(sheet);
+        }
+
+        EntityId id = _game.Names.GetId(entity);
+        return id.Value;
+    }
+
+    /// <summary>The same number for whose sheet it is, also while a kept person is in no scene.</summary>
+    public ulong GetKey(Sheet sheet)
+    {
+        if (!sheet.IsKept)
+        {
+            return GetKey(sheet.Entity);
+        }
+
+        string name = _game.Tags.GetName(sheet.Definition!.Id);
+        return RandomStreams.Hash(name);
+    }
+
     /// <summary>The attribute of the id; null when the data has none.</summary>
     public AttributeDefinition? FindAttribute(Tag id)
     {

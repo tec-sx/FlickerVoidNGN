@@ -299,27 +299,9 @@ public sealed class Checks : CheckRoller
 
     private CheckKey GetKey(CheckDefinition check, in RuleContext context)
     {
-        ulong roller = GetKey(context.Instigator);
-        ulong subject = GetKey(context.Target);
+        ulong roller = _sheets.GetKey(context.Instigator);
+        ulong subject = _sheets.GetKey(context.Target);
         return new CheckKey(check.Id, roller, subject);
-    }
-
-    private ulong GetKey(Entity entity)
-    {
-        if (entity.IsNone)
-        {
-            return 0;
-        }
-
-        Sheet? sheet = _sheets.Find(entity);
-        if (sheet is not null && sheet.IsKept)
-        {
-            string name = _game.Tags.GetName(sheet.Definition!.Id);
-            return RandomStreams.Hash(name);
-        }
-
-        EntityId id = _game.Names.GetId(entity);
-        return id.Value;
     }
 
     // The roller's number and the bonuses that hold.

@@ -5,7 +5,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Kits.Attributes;
 
 /// <summary>Cuts a definition's number to its range, telling the one outside it.</summary>
-internal static class Ranges
+public static class Ranges
 {
     public static void Cut(DefinitionLibrary library, Definition definition, string field, ref float value, float least, float most)
     {

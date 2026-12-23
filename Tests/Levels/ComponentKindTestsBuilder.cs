@@ -18,6 +18,7 @@ using Straylight.Extensions.Terrain;
 using Straylight.Framework;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
+using Straylight.Kits.Abilities;
 using Straylight.Kits.Attributes;
 using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
@@ -100,7 +101,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.Modules = new GameModule[]
         {
             new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new ArchitectExtension(), new VehiclesExtension(),
-            new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new MapKit(), new DialogueKit(),
+            new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };
         try

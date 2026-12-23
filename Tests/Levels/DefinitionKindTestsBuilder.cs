@@ -6,6 +6,7 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Tests.Sweeps;
+using Straylight.Kits.Abilities;
 using Straylight.Kits.Attributes;
 using Straylight.Kits.Attributes.Rolls;
 using Straylight.Kits.Dialogue;
@@ -46,7 +47,7 @@ public sealed class DefinitionKindTestsBuilder
     private static readonly string[] Paths = new string[]
     {
         "Data/Ale.sldata", "Data/Bell.sldata", "Data/Ada.sldata", "Data/Town.sldata", "Data/BellMarker.sldata", "Data/Ring.slquest", "Data/Bell.slspeaker",
-        "Data/Ears.sldata", "Data/Hands.sldata", "Data/Keen.sldata", "Data/Tune.sldata", "Data/AdaSheet.sldata",
+        "Data/Ears.sldata", "Data/Hands.sldata", "Data/Keen.sldata", "Data/Tune.sldata", "Data/AdaSheet.sldata", "Data/Listen.sldata",
     };
 
     /// <summary>A file of every data kind the kits declare, with every field it has.</summary>
@@ -105,6 +106,13 @@ public sealed class DefinitionKindTestsBuilder
         """
         { "type": "sheet", "id": "Person.Ada", "name": { "key": "Ada", "text": "Ada" }, "kept": true, "values": [ { "attribute": "Skill.Ears", "value": 7 } ], "modifiers": [ "Perk.Keen" ] }
         """,
+        """
+        { "type": "ability", "id": "Ability.Listen", "name": { "key": "Listen", "text": "Listen" }, "tags": [ "Skill.Kind" ], "input": "Input.Use", "hold": false, "trigger": "Bell.Rung",
+          "requires": { "conditions": [ { "type": "fact", "fact": "Bell.Rung", "compare": "less", "value": 100 } ], "check": "Check.Tune", "needs": { "key": "Quiet", "text": "Quiet" } },
+          "blocks": [ "Skill.Kind" ], "cancels": [ "Drink" ], "ownedTags": [ "Status.Keen" ], "costs": [ { "attribute": "Bell.Loudness", "value": -1, "perLevel": -1 } ], "uses": 9,
+          "usesBack": "Bell.Rung", "hours": 1, "needsTarget": true, "range": 5, "timeline": "Ada.Listen", "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ],
+          "failedEffects": [ { "type": "addFact", "fact": "Bell.Rung" } ], "endEffects": [ { "type": "addFact", "fact": "Bell.Rung" } ], "cancelEffects": [ { "type": "addFact", "fact": "Bell.Rung" } ] }
+        """,
     };
 
     /// <summary>Plays a new game whose sample at the index is the case's: Ada rings the bell and drinks. Answers what was told, a line each.</summary>
@@ -135,13 +143,13 @@ public sealed class DefinitionKindTestsBuilder
         options.Engine.Resources.Sources = new IFileSource[] { files };
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";
-        options.Interface = false;
         options.InputMap = "Controls.slinput";
         options.StartScene = "Yard.slscene";
         options.Seed = 5;
         InventoryKit inventory = new InventoryKit();
         AttributesKit attributes = new AttributesKit();
-        options.Modules = new GameModule[] { new InteractionKit(), inventory, attributes, new MapKit(), new DialogueKit(), new StoryKit() };
+        AbilitiesKit abilities = new AbilitiesKit();
+        options.Modules = new GameModule[] { new InteractionKit(), inventory, attributes, abilities, new MapKit(), new DialogueKit(), new StoryKit() };
         using Game game = Game.Create(options);
         Run(game, 3);
         game.Engine.Input!.Events.Add(InputEvent.KeyDown(Key.E));
@@ -163,6 +171,11 @@ public sealed class DefinitionKindTestsBuilder
             RuleContext context = new RuleContext(ada, bell, game.Facts, game.EntityTags, game.Entities);
             attributes.Checks.GetOdds(tune!, in context);
             attributes.Checks.Roll(tune!, in context);
+            AbilityDefinition? listen;
+            if (game.Definitions.TryGet<AbilityDefinition>(game.Tags.Get("Ability.Listen"), out listen))
+            {
+                abilities.Abilities.Use(ada, listen!, bell);
+            }
         }
 
         Run(game, 10);
