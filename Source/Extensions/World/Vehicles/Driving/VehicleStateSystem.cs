@@ -63,6 +63,15 @@ internal sealed class VehicleStateSystem : GameSystem
             }
         }
 
+        List<Vehicle> afloat = _vehicles.Afloat;
+        for (int i = 0; i < afloat.Count; i++)
+        {
+            if (_game.Physics.IsAwake(afloat[i].Entity))
+            {
+                Look(afloat[i]);
+            }
+        }
+
         _vehicles.Wear.TakeKnocks();
 
         bool wipes = rain > WipesFrom;

@@ -39,6 +39,11 @@ internal static class VehicleFileWriter
         writer.WriteEndArray();
         WriteWheels(writer, file.Wheels);
         WriteDrive(writer, file.Drive);
+        if (file.Boat is not null)
+        {
+            WriteBoat(writer, file.Boat);
+        }
+
         writer.WriteStartArray("seats"u8);
         for (int i = 0; i < file.Seats.Length; i++)
         {
@@ -199,6 +204,21 @@ internal static class VehicleFileWriter
         }
 
         writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteBoat(Utf8JsonWriter writer, VehicleBoat boat)
+    {
+        writer.WriteStartObject("boat"u8);
+        writer.WriteNumber("thrust"u8, boat.Thrust);
+        writer.WriteNumber("reverseThrust"u8, boat.ReverseThrust);
+        writer.WriteNumber("rudder"u8, boat.Rudder);
+        FieldWriter.Vector(writer, "propeller"u8, boat.Propeller);
+        writer.WriteNumber("strokeSeconds"u8, boat.StrokeSeconds);
+        writer.WriteNumber("buoyancy"u8, boat.Buoyancy);
+        writer.WriteNumber("linearDrag"u8, boat.LinearDrag);
+        writer.WriteNumber("angularDrag"u8, boat.AngularDrag);
+        writer.WriteNumber("wake"u8, boat.Wake);
         writer.WriteEndObject();
     }
 

@@ -207,7 +207,7 @@ public sealed class VehicleSection : SaveSection
         }
 
         _vehicles.SetRoute(vehicle.Entity, rail, speed);
-        if (velocity.LengthSquared() > VehicleTable.ParkedSpeed * VehicleTable.ParkedSpeed)
+        if (vehicle.File.Boat is null && velocity.LengthSquared() > VehicleTable.ParkedSpeed * VehicleTable.ParkedSpeed)
         {
             _game.Physics.Wheels.SetInput(vehicle.Entity, 0, 0, 0, 0);
         }

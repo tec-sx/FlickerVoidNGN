@@ -42,6 +42,13 @@ internal sealed class VehicleDriveSystem : GameSystem
                 _follower.Ask(vehicle);
             }
 
+            if (vehicle.File.Boat is not null)
+            {
+                float speed = _vehicles.GetSpeed(vehicle.Entity);
+                _vehicles.Boats.Drive(vehicle, speed, time.Seconds);
+                continue;
+            }
+
             Drive(vehicle, grip, time.Seconds);
         }
 

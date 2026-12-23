@@ -49,6 +49,11 @@ internal static class VehicleCheck
             }
         }
 
+        if (file.Boat is not null)
+        {
+            return;
+        }
+
         CheckBalance(file, library);
         CheckPull(file, library);
     }

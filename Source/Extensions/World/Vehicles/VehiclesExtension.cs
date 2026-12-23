@@ -20,6 +20,8 @@ public sealed class VehiclesExtension : GameModule
     public const string Van = Folder + "Van" + VehicleFile.Extension;
     public const string Truck = Folder + "Truck" + VehicleFile.Extension;
     public const string Motorcycle = Folder + "Motorcycle" + VehicleFile.Extension;
+    public const string MotorBoat = Folder + "MotorBoat" + VehicleFile.Extension;
+    public const string RowingBoat = Folder + "RowingBoat" + VehicleFile.Extension;
 
     private VehicleLibrary? _library;
     private VehicleTable? _vehicles;

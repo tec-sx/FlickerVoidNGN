@@ -1,0 +1,61 @@
+{
+  "mass": 260,
+  "centerOfMass": [0, 0.12, -0.05],
+  "materials": {
+    "cream": {"file": "Extensions/Vehicles/Materials/Cream Paint.slmat", "dented": "Extensions/Vehicles/Materials/Cream Paint Dented.slmat"},
+    "wood": {"file": "Engine/Rendering/Materials/Wood.slmat"},
+    "trim": {"file": "Extensions/Vehicles/Materials/Trim.slmat"}
+  },
+  "hull": [
+    {"profile": [[-1.8, 0], [1.08, 0], [1.656, 0.12], [1.8, 0.5], [-1.8, 0.5]], "width": [0.972, 1.35]}
+  ],
+  "parts": [
+    { "id": "body", "pieces": [
+      {"profile": [[-1.8, 0.02], [0.576, 0.02], [0.576, 0.14], [-1.8, 0.14]], "width": [0.914, 1.013], "material": "wood"},
+      {"box": [0.05, 0.535, 2.386], "bevel": 0.008, "position": [0.581, 0.25, -0.612], "rotation": [0, 0, -0.17972, 0.98372], "material": "cream", "mirror": true},
+      {"box": [0.09, 0.045, 2.396], "bevel": 0.012, "position": [0.675, 0.51, -0.612], "material": "wood", "mirror": true},
+      {"box": [0.155, 0.47, 0.05], "bevel": 0.008, "position": [0.628, 0.25, 0.576], "material": "cream", "mirror": true},
+      {"box": [0.195, 0.045, 0.09], "bevel": 0.012, "position": [0.628, 0.51, 0.576], "material": "wood", "mirror": true},
+      {"profile": [[0.576, 0.02], [1.008, 0.02], [1.008, 0.14], [0.576, 0.14]], "width": [0.786, 0.871], "material": "wood"},
+      {"box": [0.05, 0.547, 0.442], "bevel": 0.008, "position": [0.499, 0.26, 0.792], "rotation": [0, 0, -0.15651, 0.98768], "material": "cream", "mirror": true},
+      {"box": [0.09, 0.045, 0.452], "bevel": 0.012, "position": [0.581, 0.53, 0.792], "material": "wood", "mirror": true},
+      {"box": [0.208, 0.49, 0.05], "bevel": 0.008, "position": [0.506, 0.26, 1.008], "material": "cream", "mirror": true},
+      {"box": [0.248, 0.045, 0.09], "bevel": 0.012, "position": [0.506, 0.53, 1.008], "material": "wood", "mirror": true},
+      {"profile": [[1.008, 0.088], [1.368, 0.088], [1.368, 0.14], [1.008, 0.14]], "width": [0.585, 0.648], "material": "wood"},
+      {"box": [0.05, 0.491, 0.37], "bevel": 0.008, "position": [0.372, 0.304, 1.188], "rotation": [0, 0, -0.13593, 0.99072], "material": "cream", "mirror": true},
+      {"box": [0.09, 0.045, 0.38], "bevel": 0.012, "position": [0.432, 0.55, 1.188], "material": "wood", "mirror": true},
+      {"box": [0.236, 0.443, 0.05], "bevel": 0.008, "position": [0.344, 0.304, 1.368], "material": "cream", "mirror": true},
+      {"box": [0.276, 0.045, 0.09], "bevel": 0.012, "position": [0.344, 0.55, 1.368], "material": "wood", "mirror": true},
+      {"profile": [[1.368, 0.155], [1.656, 0.155], [1.656, 0.14], [1.368, 0.14]], "width": [0.347, 0.385], "material": "wood"},
+      {"box": [0.05, 0.433, 0.298], "bevel": 0.008, "position": [0.221, 0.348, 1.512], "rotation": [0, 0, -0.09699, 0.99529], "material": "cream", "mirror": true},
+      {"box": [0.09, 0.045, 0.308], "bevel": 0.012, "position": [0.257, 0.57, 1.512], "material": "wood", "mirror": true},
+      {"box": [0.208, 0.395, 0.05], "bevel": 0.008, "position": [0.182, 0.348, 1.656], "material": "cream", "mirror": true},
+      {"box": [0.248, 0.045, 0.09], "bevel": 0.012, "position": [0.182, 0.57, 1.656], "material": "wood", "mirror": true},
+      {"profile": [[1.656, 0.223], [1.8, 0.223], [1.8, 0.14], [1.656, 0.14]], "width": [0.146, 0.162], "material": "wood"},
+      {"box": [0.256, 0.31, 0.144], "bevel": 0.012, "position": [0, 0.36, 1.728], "material": "cream"},
+      {"box": [0.316, 0.05, 0.18], "bevel": 0.012, "position": [0, 0.6, 1.728], "material": "wood"},
+      {"box": [1.256, 0.46, 0.05], "bevel": 0.01, "position": [0, 0.27, -1.8], "material": "cream"},
+      {"box": [1.43, 0.05, 0.1], "bevel": 0.012, "position": [0, 0.51, -1.8], "material": "wood"},
+      {"box": [1.14, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.36, -1.35], "material": "wood"},
+      {"box": [1.18, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.36, -0.35], "material": "wood"},
+      {"box": [1.04, 0.05, 0.28], "bevel": 0.012, "position": [0, 0.36, 0.75], "material": "wood"},
+      {"box": [0.05, 0.09, 0.09], "bevel": 0.01, "position": [0.675, 0.57, 0.06], "material": "trim", "mirror": true}
+    ] },
+    { "id": "oar.L", "pieces": [
+      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [1.015, 0.505, 0.06], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"},
+      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [1.839, 0.3, 0.06], "rotation": [0, 0, -0.12187, 0.99255], "material": "wood"}
+    ] },
+    { "id": "oar.R", "pieces": [
+      {"box": [1.5, 0.045, 0.045], "bevel": 0.006, "position": [-1.015, 0.505, 0.06], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"},
+      {"box": [0.5, 0.02, 0.15], "bevel": 0.006, "position": [-1.839, 0.3, 0.06], "rotation": [0, 0, 0.12187, 0.99255], "material": "wood"}
+    ] }
+  ],
+  "boat": {"thrust": 0.9, "reverseThrust": 0.6, "rudder": 0.5, "propeller": [0, 0.1, -0.3], "strokeSeconds": 2.2, "buoyancy": 4.2, "linearDrag": 0.35, "angularDrag": 0.8, "wake": 0.8},
+  "drive": {"topSpeed": 2.5, "steerSeconds": 1.2},
+  "seats": [
+    {"id": "Rower", "drives": true, "sit": [0, 0.4, -0.35], "facing": 180, "stand": [1.25, 0.45, -0.35], "parameter": "Sitting"},
+    {"id": "Stern", "sit": [0, 0.4, -1.35], "stand": [1.25, 0.45, -1.35], "parameter": "Sitting"}
+  ],
+  "helpers": {"Mooring": [0, 0.55, 1.7]},
+  "damage": {"dentSpeed": 4, "wreckSpeed": 12}
+}

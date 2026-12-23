@@ -5,6 +5,7 @@ using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Vehicles.Boats;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Extensions.Vehicles.Making;
@@ -44,6 +45,7 @@ public sealed class VehicleTable
 
     internal readonly VehicleVoices Voices;
     internal readonly WheelMarks Marks;
+    internal readonly BoatDriver Boats;
 
     /// <summary>In metres: one that falls so far under where it was parked is put back there.</summary>
     internal const float FallDepth = 200;
@@ -59,6 +61,7 @@ public sealed class VehicleTable
     private readonly Dictionary<VehicleFile, VehicleModel> _models = new Dictionary<VehicleFile, VehicleModel>();
     private readonly List<Entity> _changed = new List<Entity>();
     private readonly List<Vehicle> _running = new List<Vehicle>();
+    private readonly List<Vehicle> _afloat = new List<Vehicle>();
     private readonly List<Vehicle> _opening = new List<Vehicle>();
     private readonly List<VehicleEvent> _told = new List<VehicleEvent>();
     private readonly EventList<VehicleEvent> _events;
@@ -78,6 +81,7 @@ public sealed class VehicleTable
         Lamps = new VehicleLamps(game, this);
         Voices = new VehicleVoices(game, this, _events);
         Marks = new WheelMarks(game);
+        Boats = new BoatDriver(game, this, library);
     }
 
     public int Count
@@ -102,6 +106,15 @@ public sealed class VehicleTable
         get
         {
             return _running;
+        }
+    }
+
+    /// <summary>The boats.</summary>
+    internal List<Vehicle> Afloat
+    {
+        get
+        {
+            return _afloat;
         }
     }
 
@@ -241,7 +254,15 @@ public sealed class VehicleTable
     /// <summary>Metres a second along its nose, less than 0 backwards.</summary>
     public float GetSpeed(Entity vehicle)
     {
-        return _game.Physics.Wheels.GetSpeed(vehicle);
+        if (Get(vehicle).File.Boat is null)
+        {
+            return _game.Physics.Wheels.GetSpeed(vehicle);
+        }
+
+        Quaternion rotation = _game.Transforms.GetWorldRotation(vehicle);
+        Vector3 nose = Vector3.Transform(Vector3.UnitZ, rotation);
+        Vector3 velocity = _game.Physics.GetVelocity(vehicle);
+        return Vector3.Dot(velocity, nose);
     }
 
     /// <summary>Whether someone sits in the seat that drives.</summary>
@@ -270,7 +291,11 @@ public sealed class VehicleTable
         physics.SetPlace(vehicle, position, rotation);
         physics.SetVelocity(vehicle, Vector3.Zero);
         physics.SetAngularVelocity(vehicle, Vector3.Zero);
-        physics.Wheels.SetInput(vehicle, 0, row.Steer, 1, 1);
+        if (row.File.Boat is null)
+        {
+            physics.Wheels.SetInput(vehicle, 0, row.Steer, 1, 1);
+        }
+
         physics.Wake(vehicle);
         row.ParkedPosition = position;
         row.ParkedRotation = rotation;
@@ -582,6 +607,12 @@ public sealed class VehicleTable
             throw new ArgumentException("A route is an entity with a rail.", nameof(rail));
         }
 
+        if (row.File.Boat is not null && !rail.IsNone)
+        {
+            _library.Warn("The boat '" + _game.Names.GetName(vehicle) + "' follows no rail: routes are for wheels.");
+            return;
+        }
+
         row.Route = rail;
         row.RouteSpeed = MathF.Max(speed, 0);
         row.IsUsed = true;
@@ -757,9 +788,18 @@ public sealed class VehicleTable
         body.IsObstacle = true;
         body.IsOwned = true;
         _game.Physics.AddBody(entity, in body);
-        WheeledTable wheels = _game.Physics.Wheels;
-        wheels.Add(entity, in model.Driving, model.Wheels);
-        wheels.SetInput(entity, 0, vehicle.Steer, 1, 1);
+        if (model.File.Boat is null)
+        {
+            WheeledTable wheels = _game.Physics.Wheels;
+            wheels.Add(entity, in model.Driving, model.Wheels);
+            wheels.SetInput(entity, 0, vehicle.Steer, 1, 1);
+        }
+        else
+        {
+            _afloat.Add(vehicle);
+            Boats.Launch(vehicle);
+        }
+
         if (!_game.Animation.Reaches.Has(entity))
         {
             _game.Animation.Reaches.AddOwned(entity, in model.Reach, model.Places);
@@ -771,6 +811,11 @@ public sealed class VehicleTable
         Lamps.Forget(vehicle);
         Voices.Forget(vehicle);
         Wear.DropLoose(vehicle);
+        if (_afloat.Remove(vehicle))
+        {
+            Boats.Forget(vehicle);
+        }
+
         _game.Physics.RemoveBody(vehicle.Entity);
         if (_game.Animation.Reaches.IsOwned(vehicle.Entity))
         {

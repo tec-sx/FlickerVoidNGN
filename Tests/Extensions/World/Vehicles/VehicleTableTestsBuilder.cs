@@ -10,6 +10,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Sound;
 using Straylight.Extensions.Vehicles.Tests.Files;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Animation.Animators;
@@ -42,6 +43,7 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     private bool _playing = true;
     private bool _drawn;
     private bool _heard;
+    private bool _wet;
 
     public VehicleTableTestsBuilder()
     {
@@ -120,6 +122,19 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>With the Water extension and a still lake of 200 m, its surface at 0 and 3 m deep.</summary>
+    public VehicleTableTestsBuilder WithLake()
+    {
+        return WithWater("{ \"shape\": \"lake\", \"look\": \"Extensions/Water/Looks/CalmLake.slwater\", \"outline\": [[-100, -100], [100, -100], [100, 100], [-100, 100]], \"depth\": 3, \"carve\": false, \"sound\": false }");
+    }
+
+    /// <summary>With the Water extension and a body of water as the scene writes it.</summary>
+    public VehicleTableTestsBuilder WithWater(string row)
+    {
+        _wet = true;
+        return WithEntity("{ \"id\": \"00000000000000d1\", \"name\": \"Water\", \"transform\": {}, \"water\": " + row + " }");
+    }
+
     /// <summary>With sound, mixed and played nowhere.</summary>
     public VehicleTableTestsBuilder Heard()
     {
@@ -195,7 +210,7 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         options.Saves = new MemoryFileSource("saves");
         options.Navigation.CellSize = 2;
         options.Navigation.WalkerRadius = 2;
-        options.Modules = new GameModule[] { Extension };
+        options.Modules = _wet ? new GameModule[] { new WaterExtension(), Extension } : new GameModule[] { Extension };
         options.StartScene = "Start.slscene";
         options.StartPlaying = _playing;
         try

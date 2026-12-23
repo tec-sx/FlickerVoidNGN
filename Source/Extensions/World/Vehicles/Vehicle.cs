@@ -25,6 +25,9 @@ internal sealed class Vehicle
     /// <summary>From the front axle to the rear, left before right.</summary>
     public Entity[] Wheels = Array.Empty<Entity>();
 
+    /// <summary>How far through a stroke its oars are, 0 to 1.</summary>
+    public float Stroke;
+
     /// <summary>Who sits in each seat of the file, or none.</summary>
     public Entity[] Occupants = Array.Empty<Entity>();
 

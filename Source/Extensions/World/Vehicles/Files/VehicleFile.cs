@@ -37,6 +37,9 @@ public sealed class VehicleFile
     public VehiclePart[] Parts = Array.Empty<VehiclePart>();
     public VehicleWheels Wheels = new VehicleWheels();
     public VehicleDrive Drive = new VehicleDrive();
+
+    /// <summary>How it floats and is pushed; null for one that stands on wheels.</summary>
+    public VehicleBoat? Boat;
     public VehicleSeat[] Seats = Array.Empty<VehicleSeat>();
     public VehicleHelper[] Helpers = Array.Empty<VehicleHelper>();
     public VehicleDamage Damage;
