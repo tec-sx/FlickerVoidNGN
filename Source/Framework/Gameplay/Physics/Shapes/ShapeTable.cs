@@ -655,9 +655,14 @@ public sealed class ShapeTable : IDisposable
     // The points of the squares under the area, then two triangles for each square with ground at its corners and its box in the area.
     private static void WriteHeights(float[] heights, Vector3 size, in Bounds bounds, in Matrix4x4 world, in Bounds area, TriangleList into)
     {
+        // Held to the shape's own box first, as an area may reach up and down without an end.
+        Bounds box = bounds.Transform(in world);
+        Vector3 min = Vector3.Max(area.Min, box.Min);
+        Vector3 max = Vector3.Min(area.Max, box.Max);
+        Bounds held = new Bounds(min, max);
         Matrix4x4 toLocal;
         Matrix4x4.Invert(world, out toLocal);
-        Bounds local = area.Transform(in toLocal);
+        Bounds local = held.Transform(in toLocal);
         if (!local.Intersects(in bounds))
         {
             return;

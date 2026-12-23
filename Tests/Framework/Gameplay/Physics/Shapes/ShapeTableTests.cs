@@ -287,7 +287,7 @@ public sealed class ShapeTableTests : IDisposable
         Matrix4x4 place = Matrix4x4.CreateTranslation(100, 3, 100);
         TriangleList all = new TriangleList();
         TriangleList few = new TriangleList();
-        Bounds area = new Bounds(new Vector3(104.1f, -50, 108.1f), new Vector3(105.9f, 50, 108.4f));
+        Bounds area = new Bounds(new Vector3(104.1f, float.MinValue, 108.1f), new Vector3(105.9f, float.MaxValue, 108.4f));
 
         shapes.WriteTriangles(field, in place, ShapeTableTestsBuilder.Everywhere, all);
         shapes.WriteTriangles(field, in place, in area, few);
