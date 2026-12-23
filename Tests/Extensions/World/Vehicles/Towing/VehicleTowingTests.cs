@@ -193,17 +193,19 @@ public class VehicleTowingTests
         (turned * side).Should().BeGreaterThan(5, "its tail goes the way the wheel is turned");
     }
 
-    [Fact]
-    public void ItBrakesWithTheVanAndFullLockAtFullSpeedNeverRollsEither()
+    [Theory]
+    [InlineData("Van", 19, 12)]
+    [InlineData("Truck", 16, 15.5f)]
+    public void ItBrakesWithWhatTowsItAndFullLockAtFullSpeedNeverRollsEither(string name, float fast, float metres)
     {
-        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder().Build();
+        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder(name).Build();
         builder.World.SpeedUp(50 / 3.6f);
         Vector3 from = builder.World.Place;
         builder.World.Drive(0, brake: 1);
         builder.World.RunUntilSlower(0.05f);
         float stopped = Vector3.Distance(from, builder.World.Place);
         float angle = builder.Angle;
-        builder.World.SpeedUp(19);
+        builder.World.SpeedUp(fast);
         float leaned = 0;
         float side = 1;
         for (int i = 0; i < 12 * 60; i++)
@@ -218,8 +220,8 @@ public class VehicleTowingTests
             leaned = MathF.Max(leaned, MathF.Max(builder.World.Lean, builder.LeanOf(builder.Trailer)));
         }
 
-        TestContext.Current.TestOutputHelper!.WriteLine("stops from 50 km/h in " + stopped + " m, bent " + angle + "; leans " + leaned);
-        stopped.Should().BeInRange(10, 14.5f);
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " stops from 50 km/h in " + stopped + " m, bent " + angle + "; leans " + leaned);
+        stopped.Should().BeInRange(metres * 0.85f, metres * 1.15f);
         MathF.Abs(angle).Should().BeLessThan(3);
         leaned.Should().BeLessThan(12);
     }

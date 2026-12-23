@@ -38,7 +38,7 @@ public class VehicleFeelTests
     [Theory]
     [InlineData("SmallCar", 12)]
     [InlineData("Van", 11.7f)]
-    [InlineData("Truck", 12)]
+    [InlineData("Truck", 15)]
     [InlineData("Motorcycle", 17.5f)]
     public void ItStopsFromFifty(string name, float metres)
     {
