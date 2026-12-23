@@ -12,7 +12,7 @@ using Straylight.Engine.Graphics.Textures;
 namespace Straylight.Engine.Graphics.Rendering.Post;
 
 /// <summary>
-/// Draws the outlines of meshes with an outline colour over the output, like a custom depth stencil: their silhouettes in their
+/// Draws the outlines of meshes with an outline colour over the picture it is given, like a custom depth stencil: their silhouettes in their
 /// colours into a mask, whatever stands in front of them, then a line <see cref="Renderer.OutlineWidth"/> pixels wide around them.
 /// The mask exists from the first frame with an outline.
 /// </summary>
@@ -45,7 +45,7 @@ internal sealed class OutlinePass : IDisposable
         _line = device.CreateGraphicsPipeline(line);
     }
 
-    public void Execute(RenderContext context, int width)
+    public void Execute(RenderContext context, int width, GpuTexture output)
     {
         if (!HasOutlines(context))
         {
@@ -65,8 +65,8 @@ internal sealed class OutlinePass : IDisposable
         commands.EndRendering();
 
         commands.Barrier(mask, ResourceState.ShaderRead);
-        commands.Barrier(context.ColorTarget, ResourceState.RenderTarget);
-        _target[0] = new ColorTarget(context.ColorTarget, LoadAction.Load);
+        commands.Barrier(output, ResourceState.RenderTarget);
+        _target[0] = new ColorTarget(output, LoadAction.Load);
         commands.BeginRendering(_target);
         commands.SetViewport(viewport);
         commands.SetScissor(0, 0, context.Width, context.Height);

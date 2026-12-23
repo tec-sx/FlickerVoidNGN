@@ -852,6 +852,16 @@ public sealed class Renderer : IDisposable
 
         _post.Execute(context, graded);
         EndStep(commands, RenderSteps.Post);
+
+        // Outlines go into the picture CMAA2 smooths, so their staircases go with the rest; over a debug view they are drawn last, as it is.
+        bool smoothOutlines = smooths && DebugView == DebugView.Lit;
+        if (smoothOutlines)
+        {
+            BeginStep(commands, RenderSteps.Outlines);
+            _outlines.Execute(context, OutlineWidth, graded);
+            EndStep(commands, RenderSteps.Outlines);
+        }
+
         BeginStep(commands, RenderSteps.AntiAliasing);
         if (smooths)
         {
@@ -862,9 +872,13 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.DebugView);
         _debugView.Execute(context, DebugView);
         EndStep(commands, RenderSteps.DebugView);
-        BeginStep(commands, RenderSteps.Outlines);
-        _outlines.Execute(context, OutlineWidth);
-        EndStep(commands, RenderSteps.Outlines);
+        if (!smoothOutlines)
+        {
+            BeginStep(commands, RenderSteps.Outlines);
+            _outlines.Execute(context, OutlineWidth, context.ColorTarget);
+            EndStep(commands, RenderSteps.Outlines);
+        }
+
         BeginStep(commands, RenderSteps.Transition);
         // A transition that is not whole is passed over for the frame, which keeps a picture held for a dissolve.
         if (Transition.IsWhole)

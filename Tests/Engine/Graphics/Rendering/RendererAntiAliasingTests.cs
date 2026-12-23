@@ -176,6 +176,33 @@ public sealed class RendererAntiAliasingTests : IDisposable
         renderer.Statistics.EdgesSmoothed.Should().BeTrue("so no GPU is left without anti-aliasing by the default");
     }
 
+    [Theory]
+    [InlineData(AntiAliasing.Cmaa2)]
+    [InlineData(AntiAliasing.Msaa4x)]
+    public void AnOutlineIsSmoothedWithThePicture(AntiAliasing choice)
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", new Vector4(0, 0, 0, 1));
+        Matrix4x4 world = Matrix4x4.CreateRotationY(0.2f);
+        int row = _builder.Place(floor, 1, in world);
+        _builder.Scene.Meshes.Outline[row] = new Vector4(1, 0, 0, 1);
+
+        uint[] plain = _builder.Render();
+        renderer.AntiAliasing = choice;
+        uint[] smoothed = _builder.Render();
+
+        int changed = 0;
+        for (int index = 0; index < plain.Length; index++)
+        {
+            if (RendererTestsBuilder.Red(plain[index]) != RendererTestsBuilder.Red(smoothed[index]))
+            {
+                changed++;
+            }
+        }
+
+        changed.Should().BeGreaterThan(20, "a black floor on black has no red but the line's, and the red line's slanted sides are staircases in the picture that is smoothed");
+    }
+
     [Fact]
     public void Msaa4xLeavesAPictureWithoutEdgesExactlyAsItWas()
     {
