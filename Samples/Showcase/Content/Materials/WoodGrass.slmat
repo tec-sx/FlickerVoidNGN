@@ -1,0 +1,20 @@
+{
+  "parent": "Extensions/Foliage/Masters/Leaf.slmaster",
+  "parameters": {
+    "cutoff": 0.5,
+    "wrap": 0.5,
+    "shadowTint": [
+      0.08,
+      0.12,
+      0.04
+    ],
+    "scatterWidth": 0.6,
+    "autumn": [
+      0.44,
+      0.35,
+      0.17
+    ],
+    "falls": 0,
+    "rootBlend": 0.5
+  }
+}
