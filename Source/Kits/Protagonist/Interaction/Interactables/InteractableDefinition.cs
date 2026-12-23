@@ -4,13 +4,13 @@ using Straylight.Framework.Rules;
 namespace Straylight.Kits.Interaction.Interactables;
 
 /// <summary>
-/// A kind of thing to interact with (<c>"type": "interactable"</c>): its kind under <c>Interactable</c>, up to four offers, a cooldown
+/// A kind of thing to interact with (<c>"type": "interactable"</c>): its kind under <c>Interactable</c>, up to six offers, a cooldown
 /// after each use, the kinds of interactors it takes (none: any), whether a wall between hides it, the reach it asks (0: the
 /// interactor's) and the height of the point it is looked at by.
 /// </summary>
 public sealed class InteractableDefinition : Definition
 {
-    public const int MaxOffers = 4;
+    public const int MaxOffers = 6;
 
     public Tag Kind;
     public InteractionOffer[] Offers = Array.Empty<InteractionOffer>();
