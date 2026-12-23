@@ -1,6 +1,6 @@
 // The Leaf master: painted clumps and blades in grey values, coloured by the part. The dark values of the paint lean cool and the light
 // ones warm, each plant and each branch a little apart from the next; leaves turn and fall with the season; the inside of a crown lies
-// in its own shade, and a tuft's root takes the ground's colour. The normal is the crown's, not the card's.
+// in its own shade, and a tuft grows out of the ground's colour. The normal is the crown's, not the card's.
 
 #include "Plant.hlsli"
 
@@ -12,6 +12,11 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     FadeBeforeFocus(frame, draw, input);
 
     float chance = PlantChance(input.Center);
+    if (parameters.RootBlend > 0)
+    {
+        chance = lerp(chance, MeadowPatch(input.Center.xz), 0.75);
+    }
+
     float branch = frac(input.Plant.y * 7.13 + chance);
     if (branch < frame.LeafFall * parameters.Falls)
     {
@@ -35,8 +40,9 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     {
         float2 place = (input.WorldPosition.xz - frame.GroundColorRect.xy) * frame.GroundColorRect.zw;
         float4 ground = Textures[frame.GroundColor].SampleLevel(Samplers[frame.ClampSampler], place, 0);
-        float root = saturate((1 - input.Plant.x) / 0.45);
-        surface.Albedo.rgb = lerp(surface.Albedo.rgb, ground.rgb, smoothstep(0, 1, root) * parameters.RootBlend * ground.a);
+        float root = smoothstep(0, 1, (1 - input.Plant.x) / 0.45);
+        float3 grown = ground.rgb * lerp(0.5 + 0.95 * value, 1, root);
+        surface.Albedo.rgb = lerp(surface.Albedo.rgb, grown, lerp(0.45, 1, root) * parameters.RootBlend * ground.a);
     }
 
     return surface;

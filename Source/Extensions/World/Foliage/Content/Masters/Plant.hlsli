@@ -9,6 +9,14 @@ float PlantChance(float3 place)
     return HashToUnit(Hash(uint(cell.x) + Hash(uint(cell.y))));
 }
 
+// The same from 0 to 1 for a stretch of meadow some metres wide, so grass is told apart by the patch and not by the tuft.
+float MeadowPatch(float2 place)
+{
+    float first = sin(place.x * 0.41 + 1.7 * sin(place.y * 0.23)) * sin(place.y * 0.37 + 1.3 * sin(place.x * 0.19));
+    float second = sin(place.x * 1.13 + place.y * 0.71) * sin(place.y * 1.27 - place.x * 0.53);
+    return saturate(0.5 + 0.4 * first + 0.18 * second);
+}
+
 // A plant a little warmer or cooler, lighter or darker than the next.
 float3 VaryPlant(float3 color, float chance, float variation)
 {
