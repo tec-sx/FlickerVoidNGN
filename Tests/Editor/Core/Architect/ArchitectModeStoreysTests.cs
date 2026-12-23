@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 using AwesomeAssertions;
@@ -165,6 +166,146 @@ public sealed class ArchitectModeStoreysTests : IDisposable
     }
 
     [Fact]
+    public void AClickOnARoofsEdgeMakesItAGableAndAnotherPutsTheHipBack()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Roof;
+        mode.PointerPressed(_builder.See(new Vector3(3, 0, 2)), Width, Height);
+        PlanRoof roof = mode.SelectedRoof!;
+        roof.Kind.Should().Be(RoofKindType.Hip);
+        Vector2 edge = _builder.See(new Vector3(6 + 0.15f + roof.Overhang, 3.0f, 2));
+
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+
+        mode.SelectedRoof!.Kind.Should().Be(RoofKindType.Gable);
+        mode.SelectedRoof!.Gables.Count.Should().Be(1);
+        _builder.Render();
+
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+        mode.SelectedRoof!.Kind.Should().Be(RoofKindType.Hip);
+
+        mode.SelectedRoof!.Kind = RoofKindType.Shed;
+        mode.ApplyRoof("Change the roof's form");
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+        mode.SelectedRoof!.Eave.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void TheHandleOnTheRidgeDragsThePitchAsOneStep()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Roof;
+        mode.PointerPressed(_builder.See(new Vector3(3, 0, 2)), Width, Height);
+        float before = mode.SelectedRoof!.Pitch;
+        List<ArchitectLabel> labels = new List<ArchitectLabel>();
+        mode.CollectLabels(labels);
+        ArchitectLabel ridge = labels.Find(IsRidge);
+        Vector2 handle = _builder.See(ridge.Point);
+
+        mode.PointerPressed(handle, Width, Height);
+        mode.PointerMoved(handle - new Vector2(0, 20), Width, Height);
+        mode.PointerMoved(handle - new Vector2(0, 40), Width, Height);
+        mode.PointerReleased();
+
+        mode.SelectedRoof!.Pitch.Should().BeInRange(before + 2, 70);
+        mode.History.Undo();
+        mode.SelectedRoof!.Pitch.Should().Be(before);
+    }
+
+    [Fact]
+    public void AClickStandsAnElevatorThroughEveryStoreyAndADragTurnsItsDoor()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.ChooseStorey(0);
+        mode.Tool = ArchitectToolType.Elevator;
+
+        Drag(mode, new Vector3(2, 0, 2), new Vector3(4, 0, 2));
+
+        PlanElevator elevator = mode.SelectedElevator!;
+        elevator.Should().NotBeNull();
+        elevator.X.Should().BeApproximately(2, 0.01f);
+        elevator.Z.Should().BeApproximately(2, 0.01f);
+        elevator.Heading.Should().BeApproximately(90, 0.01f, "one steps in from where the mouse went");
+        mode.DescribeElevator(elevator).Should().Be("Ground to Storey 1, 2 stops");
+
+        mode.FlipTurn().Should().BeTrue();
+        mode.SelectedElevator!.Heading.Should().BeApproximately(270, 0.01f);
+        mode.TakeNextKind().Should().BeTrue();
+        mode.SelectedElevator!.Platform.Should().BeTrue();
+        _builder.Scene.ShowChanges();
+        _builder.Render();
+
+        mode.History.Undo();
+        mode.History.Undo();
+        mode.History.Undo();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnElevatorIsPickedOnAnyStoreyItPassesMovedAndTakenOut()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.Tool = ArchitectToolType.Elevator;
+        Drag(mode, new Vector3(2, 3.2f, 2), new Vector3(2, 3.2f, 3.5f));
+        mode.ChooseStorey(0);
+        mode.Tool = ArchitectToolType.Select;
+        mode.Select(PlanPartType.None, -1);
+
+        Drag(mode, new Vector3(2, 2.8f, 2), new Vector3(3, 2.8f, 2));
+
+        mode.SelectedElevator.Should().NotBeNull("its shaft is under the mouse");
+        mode.SelectedElevator!.X.Should().BeApproximately(3, 0.11f);
+        mode.SelectedElevator!.Heading.Should().BeApproximately(0, 0.01f);
+        mode.DeleteSelected().Should().BeTrue();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnElevatorPassesAStoreyAndKeepsTwoStopsWhenStoreysGo()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.AddStorey();
+        mode.Tool = ArchitectToolType.Elevator;
+        Drag(mode, new Vector3(2, 6.4f, 2), new Vector3(2, 6.4f, 3.5f));
+        int ground = mode.Plan.Storeys[0].Id;
+        int middle = mode.Plan.Storeys[1].Id;
+
+        mode.SetStop(1, false);
+        mode.SelectedElevator!.Skips.Should().Equal(middle);
+        mode.SetStop(0, false);
+        mode.SelectedElevator!.From.Should().Be(ground, "one stop is no elevator");
+        mode.SetStop(1, true);
+
+        mode.DeleteStorey();
+        mode.Plan.Elevators[0].To.Should().Be(middle);
+        mode.DeleteStorey();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheHouseOpensAsInTheGameWhileTheSwitchIsOn()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.ChooseStorey(0);
+        _builder.Scene.ShowChanges();
+
+        mode.CutsLikeGame = true;
+        Straylight.Engine.Graphics.Scene.Cutaway cut = _builder.Scene.Game.Lighting.Indoors.Cutaway;
+        cut.OpensHouse.Should().BeTrue();
+        cut.Top.Should().BeApproximately(2.99f, 0.02f);
+
+        mode.CutsLikeGame = false;
+        _builder.Scene.Game.Lighting.Indoors.Cutaway.OpensHouse.Should().BeFalse();
+    }
+
+    [Fact]
     public void CopyingAStoreyGivesItsDoorAFittingOfItsOwn()
     {
         FittingChoice door = _builder.WithDoor();
@@ -186,6 +327,11 @@ public sealed class ArchitectModeStoreysTests : IDisposable
         mode.History.Undo();
         mode.Plan.Storeys.Count.Should().Be(1);
         mode.Storey.Openings.Count.Should().Be(1);
+    }
+
+    private static bool IsRidge(ArchitectLabel label)
+    {
+        return label.Detail.StartsWith("ridge", StringComparison.Ordinal);
     }
 
     private void DrawStairs(ArchitectMode mode)

@@ -48,6 +48,20 @@ public sealed partial class ArchitectToolsViewModel
         }
     }
 
+    /// <summary>Whether the house shows as the game opens it, in place of all of it up to the storey.</summary>
+    public bool CutsLikeGame
+    {
+        get { return _viewport.Architect?.CutsLikeGame ?? false; }
+        set
+        {
+            ArchitectMode? mode = _viewport.Architect;
+            if (mode is not null && !_refreshing)
+            {
+                mode.CutsLikeGame = value;
+            }
+        }
+    }
+
     public string AddStoreyTip
     {
         get { return "Add a storey above, with the same outside walls (" + GetGesture(Core.Architect.ArchitectTools.AddStorey) + ")"; }
@@ -453,7 +467,7 @@ public sealed partial class ArchitectToolsViewModel
         return "Stairs " + stairs.Id.ToString(CultureInfo.InvariantCulture);
     }
 
-    // The storey's stairs and holes, and the building's roofs, after its other parts.
+    // The storey's stairs and holes, and the building's elevators and roofs, after its other parts.
     private static void AddBetweenStoreys(ArchitectMode mode, List<ArchitectPart> parts)
     {
         PlanStorey storey = mode.Storey;
@@ -467,6 +481,12 @@ public sealed partial class ArchitectToolsViewModel
         {
             string name = "Hole " + storey.Holes[i].Id.ToString(CultureInfo.InvariantCulture);
             parts.Add(new ArchitectPart(PlanPartType.Hole, storey.Holes[i].Id, name, "Hole", 1));
+        }
+
+        for (int i = 0; i < mode.Plan.Elevators.Count; i++)
+        {
+            string name = ElevatorName(mode.Plan.Elevators[i]);
+            parts.Add(new ArchitectPart(PlanPartType.Elevator, mode.Plan.Elevators[i].Id, name, "Elevator", 1));
         }
 
         for (int i = 0; i < mode.Plan.Roofs.Count; i++)

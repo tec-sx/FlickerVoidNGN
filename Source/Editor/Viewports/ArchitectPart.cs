@@ -5,7 +5,7 @@ using Straylight.Editor.Core.Architect;
 
 namespace Straylight.Editor.Viewports;
 
-/// <summary>One line of the Parts list: the building, a room, a wall, an opening, a pillar, stairs, a hole or a roof, indented under the building.</summary>
+/// <summary>One line of the Parts list: the building, a room, a wall, an opening, a pillar, stairs, an elevator, a hole or a roof, indented under the building.</summary>
 public sealed class ArchitectPart
 {
     private const double Indent = 14;
@@ -61,6 +61,11 @@ public sealed class ArchitectPart
             if (Type == PlanPartType.Stairs)
             {
                 return LucideIcons.Steps;
+            }
+
+            if (Type == PlanPartType.Elevator)
+            {
+                return LucideIcons.Elevator;
             }
 
             if (Type == PlanPartType.Hole)

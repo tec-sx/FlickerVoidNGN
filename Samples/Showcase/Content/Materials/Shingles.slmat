@@ -1,0 +1,16 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Cobbles.png",
+    "textureScale": 0.34,
+    "tint": [
+      1.75,
+      0.86,
+      0.62
+    ],
+    "variation": 0.5,
+    "variationScale": 1.2,
+    "wrap": 0.25,
+    "rampSoftness": 0.8
+  }
+}

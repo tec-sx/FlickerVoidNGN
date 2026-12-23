@@ -113,6 +113,26 @@ internal sealed class BuildingSpace
         return MathF.Max(ceiling, height + headroom);
     }
 
+    /// <summary>The height of the storey's floor, and the box round all of its rooms; false for one without a room.</summary>
+    public bool TryFindRooms(int storey, out float floor, out Vector3 min, out Vector3 max)
+    {
+        floor = _levels[storey];
+        min = new Vector3(float.MaxValue);
+        max = new Vector3(float.MinValue);
+        bool found = false;
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            if (_rooms[i].Storey == storey)
+            {
+                min = Vector3.Min(min, _rooms[i].Min);
+                max = Vector3.Max(max, _rooms[i].Max);
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>The smallest room of the storey round a place.</summary>
     public bool TryFindRoom(int storey, Vector3 place, out RoomPlace room)
     {

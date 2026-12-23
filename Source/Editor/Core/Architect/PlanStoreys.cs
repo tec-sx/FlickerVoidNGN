@@ -60,6 +60,7 @@ public static class PlanStoreys
         plan.Storeys.RemoveAt(index);
         int heir = Math.Max(index - 1, 0);
         MoveRoofs(plan, gone, plan.Storeys[heir].Id);
+        LeaveStop(plan, gone, index);
         if (index == 0 && level >= -0.01f)
         {
             plan.Storeys[0].Level = level;
@@ -140,6 +141,83 @@ public static class PlanStoreys
         }
 
         return highest + 1;
+    }
+
+    public static int NextElevatorId(BuildingPlan plan)
+    {
+        int highest = 0;
+        for (int i = 0; i < plan.Elevators.Count; i++)
+        {
+            highest = Math.Max(highest, plan.Elevators[i].Id);
+        }
+
+        return highest + 1;
+    }
+
+    /// <summary>Gives the elevator the stops at the places, two or more from the lowest; it passes the storeys between them, and rests where it did when it still stops there.</summary>
+    public static void SetStops(BuildingPlan plan, PlanElevator elevator, List<int> places)
+    {
+        int first = places[0];
+        int last = places[places.Count - 1];
+        elevator.From = plan.Storeys[first].Id;
+        elevator.To = plan.Storeys[last].Id;
+        elevator.Skips.Clear();
+        bool rests = false;
+        for (int i = first; i <= last; i++)
+        {
+            int storey = plan.Storeys[i].Id;
+            if (!places.Contains(i))
+            {
+                elevator.Skips.Add(storey);
+            }
+            else if (elevator.Rests == storey)
+            {
+                rests = true;
+            }
+        }
+
+        if (!rests)
+        {
+            elevator.Rests = elevator.From;
+        }
+    }
+
+    // The storey that stood at the place is gone: elevators end at the next one they passed, and one left with a single stop goes.
+    private static void LeaveStop(BuildingPlan plan, int gone, int index)
+    {
+        for (int i = plan.Elevators.Count - 1; i >= 0; i--)
+        {
+            PlanElevator elevator = plan.Elevators[i];
+            elevator.Skips.Remove(gone);
+            int from = plan.IndexOf(elevator.From);
+            int to = plan.IndexOf(elevator.To);
+            if (elevator.From == gone)
+            {
+                from = index;
+            }
+
+            if (elevator.To == gone)
+            {
+                to = index - 1;
+            }
+
+            List<int> places = new List<int>();
+            for (int s = Math.Max(from, 0); s <= to && s < plan.Storeys.Count; s++)
+            {
+                if (!elevator.Skips.Contains(plan.Storeys[s].Id))
+                {
+                    places.Add(s);
+                }
+            }
+
+            if (places.Count < 2)
+            {
+                plan.Elevators.RemoveAt(i);
+                continue;
+            }
+
+            SetStops(plan, elevator, places);
+        }
     }
 
     private static int NextStoreyId(BuildingPlan plan)

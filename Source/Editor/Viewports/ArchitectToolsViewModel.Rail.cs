@@ -82,7 +82,8 @@ public sealed partial class ArchitectToolsViewModel
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            bool next = mode is not null && ((mode.EditedStairs is not null && mode.SelectedStairs is null) || (mode.EditedRoof is not null && mode.SelectedRoof is null));
+            bool next = mode is not null && ((mode.EditedStairs is not null && mode.SelectedStairs is null) || (mode.EditedRoof is not null && mode.SelectedRoof is null)
+                || (mode.EditedElevator is not null && mode.SelectedElevator is null));
             return mode is not null && (next || mode.EditsDraft || mode.EditsNewPillar || ShowsFittings);
         }
     }
@@ -101,7 +102,7 @@ public sealed partial class ArchitectToolsViewModel
     private void FollowMode(ArchitectMode mode)
     {
         object? picked = GetPicked(mode);
-        bool draft = mode.EditsDraft || mode.EditsNewPillar || mode.Tool == ArchitectToolType.Stairs || mode.Tool == ArchitectToolType.Roof;
+        bool draft = mode.EditsDraft || mode.EditsNewPillar || mode.Tool == ArchitectToolType.Stairs || mode.Tool == ArchitectToolType.Elevator || mode.Tool == ArchitectToolType.Roof;
         if (picked is not null && !mode.EditsDraft && picked != _followedPart)
         {
             _tab = ArchitectTabType.Selected;
@@ -136,6 +137,11 @@ public sealed partial class ArchitectToolsViewModel
         if (mode.SelectedStairs is not null)
         {
             return mode.SelectedStairs;
+        }
+
+        if (mode.SelectedElevator is not null)
+        {
+            return mode.SelectedElevator;
         }
 
         if (mode.SelectedHole is not null)

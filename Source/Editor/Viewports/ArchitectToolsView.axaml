@@ -400,6 +400,40 @@
               </StackPanel>
             </controls:PanelCard>
           </StackPanel>
+          <controls:PanelCard Header="Elevator" Icon="{x:Static shell:LucideIcons.Elevator}" Note="{Binding ElevatorKey}" IsVisible="{Binding ShowsElevatorCard}">
+            <StackPanel Spacing="2">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Elevator form" SelectedIndex="{Binding ElevatorKindIndex, Mode=TwoWay}" Margin="0,2,0,4">
+                <ListBoxItem>Cab</ListBoxItem>
+                <ListBoxItem>Platform</ListBoxItem>
+              </timelines:ButtonGroup>
+              <TextBlock Text="{Binding ElevatorSummary}" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,4" />
+              <controls:PanelRow Label="Width" ToolTip.Tip="Inside the shaft, along its door, in metres">
+                <inspector:DragNumberBox Value="{Binding ElevatorWidth}" Unit="m" Minimum="1" Maximum="6" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Depth" ToolTip.Tip="Inside the shaft, away from its door, in metres">
+                <inspector:DragNumberBox Value="{Binding ElevatorDepth}" Unit="m" Minimum="1" Maximum="6" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Speed" ToolTip.Tip="In metres a second">
+                <inspector:DragNumberBox Value="{Binding ElevatorSpeed}" Unit="m/s" Minimum="0.2" Maximum="6" Step="0.1" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Stops" Icon="{x:Static shell:LucideIcons.Layers}" IsVisible="{Binding ShowsElevatorStops}">
+            <StackPanel Spacing="2">
+              <ItemsControl ItemsSource="{Binding ElevatorStops}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="viewports:ElevatorStopRow">
+                    <controls:PanelRow Label="{Binding Name}" ToolTip.Tip="Whether it stops at this storey or passes it">
+                      <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Stops}" />
+                    </controls:PanelRow>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <controls:PanelRow Label="Rests at" ToolTip.Tip="Where it stands when a game starts">
+                <ComboBox ItemsSource="{Binding ElevatorRests}" SelectedItem="{Binding ElevatorRest}" HorizontalAlignment="Stretch" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
           <controls:PanelCard Header="Hole" Icon="{x:Static shell:LucideIcons.GroundHole}" IsVisible="{Binding ShowsHoleCard}">
             <controls:PanelRow Label="Railing" ToolTip.Tip="A railing round the hole">
               <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HoleRailing}" />
@@ -450,6 +484,22 @@
                 </controls:PanelRow>
                 <controls:PanelRow Label="Pillar size" IsVisible="{Binding HasCornerPillars}" ToolTip.Tip="In metres">
                   <inspector:DragNumberBox Value="{Binding CornerPillarSize}" Unit="m" Minimum="0.1" Maximum="3" />
+                </controls:PanelRow>
+              </StackPanel>
+            </controls:PanelCard>
+            <controls:PanelCard Header="Materials" Icon="{x:Static shell:LucideIcons.Materials}" Note="Whole building">
+              <StackPanel>
+                <controls:PanelRow Label="Outside" ToolTip.Tip="The facade, and all that has no other material">
+                  <inspector:AssetPickerView DataContext="{Binding OutsideMaterial}" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Inside" ToolTip.Tip="The walls and the ceilings of the rooms">
+                  <inspector:AssetPickerView DataContext="{Binding InsideMaterial}" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Floors" ToolTip.Tip="The floors and the stairs">
+                  <inspector:AssetPickerView DataContext="{Binding FloorMaterial}" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Trim" ToolTip.Tip="The doors, frames, rails and skirtings">
+                  <inspector:AssetPickerView DataContext="{Binding TrimMaterial}" />
                 </controls:PanelRow>
               </StackPanel>
             </controls:PanelCard>

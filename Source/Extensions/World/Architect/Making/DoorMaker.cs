@@ -9,13 +9,16 @@ namespace Straylight.Extensions.Architect.Making;
 /// <summary>
 /// Makes what stands in an opening, with no Booleans: a door's leaves (each in the space of its
 /// pivot, the window in it left open by building the leaf round it, a pane of glass in that window), the frame round the hole (a band
-/// along each edge but the foot, standing a little out of both faces), and a window's pane. Everything is in the opening's space, as
+/// along each edge but the foot, standing a little out of both faces), and a window's sash, sill and pane. Everything is in the opening's space, as
 /// <see cref="DoorLeaf"/> tells.
 /// </summary>
 public sealed class DoorMaker
 {
     /// <summary>How far a frame stands out of each face of its wall.</summary>
     public const float FrameStandOut = 0.03f;
+
+    /// <summary>How far a frame reaches into the hole, so that it covers the wall's cut and no face of the two is in one place.</summary>
+    public const float FrameLip = 0.01f;
 
     /// <summary>How thick a pane of glass is.</summary>
     public const float GlassThickness = 0.01f;
@@ -26,6 +29,12 @@ public sealed class DoorMaker
     /// <summary>The gap between a sliding leaf and the face it slides over.</summary>
     public const float SlideGap = 0.005f;
 
+    private const float PaneSize = 0.8f;
+    private const float SashWidth = 0.05f;
+    private const float SashDepth = 0.05f;
+    private const float BarWidth = 0.035f;
+    private const float SillThickness = 0.05f;
+    private const float SillEar = 0.03f;
     private const float Degrees = MathF.PI / 180;
     private const float Smallest = 0.02f;
 
@@ -34,6 +43,7 @@ public sealed class DoorMaker
     private readonly List<Vector2> _piece = new List<Vector2>();
     private readonly List<Vector2> _spare = new List<Vector2>();
     private readonly List<Vector2> _grown = new List<Vector2>();
+    private readonly List<Vector2> _inner = new List<Vector2>();
     private readonly Vector3[] _loop = new Vector3[4 * (CornerOutline.Segments + 2)];
 
     /// <summary>The leaves of the door in the opening, one or two; how many were written.</summary>
@@ -169,7 +179,7 @@ public sealed class DoorMaker
     }
 
     /// <summary>The frame round the hole, in the opening's space: a band of the width along each edge but those of a foot on the floor.</summary>
-    public Solid? MakeFrame(in OpeningShape shape, float width, float wallThickness)
+    public Solid? MakeFrame(in OpeningShape shape, float width, float wallThickness, bool window)
     {
         if (width <= 0.001f)
         {
@@ -179,34 +189,17 @@ public sealed class DoorMaker
         _shells.Clear();
         OpeningOutline.Write(in shape, _outline);
         OpeningOutline.Grow(_outline, width, _grown);
+        OpeningOutline.Grow(_outline, -FrameLip, _inner);
         float reach = (wallThickness / 2) + FrameStandOut;
         bool onFloor = shape.Bottom <= 0.001f;
-        for (int i = 0; i < _outline.Count; i++)
+        AddBands(_inner, _grown, -reach, reach, onFloor);
+        if (window)
         {
-            int next = (i + 1) % _outline.Count;
-            Vector2 from = _outline[i];
-            Vector2 to = _outline[next];
-            if (onFloor && from.Y <= 0.001f && to.Y <= 0.001f)
+            AddSash(shape.Width, shape.Top - shape.Bottom);
+            if (!onFloor)
             {
-                continue;
+                AddSill((shape.Width / 2) + width, reach);
             }
-
-            _piece.Clear();
-            _piece.Add(from);
-            _piece.Add(to);
-            _piece.Add(_grown[next]);
-            _piece.Add(_grown[i]);
-            if (onFloor)
-            {
-                ClampToFloor(_piece);
-            }
-
-            if (MathF.Abs(OpeningOutline.GetArea(_piece)) < 1e-6f)
-            {
-                continue;
-            }
-
-            AddPrism(_piece, -reach, reach, Vector3.Zero);
         }
 
         return _shells.Build();
@@ -432,12 +425,75 @@ public sealed class DoorMaker
     }
 
     // A frame's band at a foot on the floor stops at the floor.
+    // A band between two outlines of as many points, edge by edge, without the edges of one that stands on the floor.
+    private void AddBands(List<Vector2> inner, List<Vector2> outer, float near, float far, bool onFloor)
+    {
+        for (int i = 0; i < inner.Count; i++)
+        {
+            int next = (i + 1) % inner.Count;
+            if (onFloor && _outline[i].Y <= 0.001f && _outline[next].Y <= 0.001f)
+            {
+                continue;
+            }
+
+            _piece.Clear();
+            _piece.Add(inner[i]);
+            _piece.Add(inner[next]);
+            _piece.Add(outer[next]);
+            _piece.Add(outer[i]);
+            if (onFloor)
+            {
+                ClampToFloor(_piece);
+            }
+
+            AddPrism(_piece, near, far, Vector3.Zero);
+        }
+    }
+
+    // The rim a window's glass sits in, and the bars that part it so that no pane is wider or taller than one is made.
+    private void AddSash(float width, float height)
+    {
+        OpeningOutline.Grow(_outline, -SashWidth, _grown);
+        AddBands(_outline, _grown, -SashDepth / 2, SashDepth / 2, false);
+        int across = (int)MathF.Ceiling(width / PaneSize);
+        int up = (int)MathF.Ceiling(height / PaneSize);
+        float half = BarWidth / 2;
+        for (int i = 1; i < across; i++)
+        {
+            float at = (width * i / across) - (width / 2);
+            AddBlock(at - half, at + half, 0, height, -half, half);
+        }
+
+        for (int i = 1; i < up; i++)
+        {
+            float at = height * i / up;
+            AddBlock(-width / 2, width / 2, at - half, at + half, -half, half);
+        }
+    }
+
+    // The board under a window, a little out of both faces, the outer side's further.
+    private void AddSill(float half, float reach)
+    {
+        float side = half + SillEar;
+        AddBlock(-side, side, -SillThickness, FrameLip * 2, -reach - SillEar, reach + (SillEar * 2));
+    }
+
+    private void AddBlock(float left, float right, float bottom, float top, float near, float far)
+    {
+        _piece.Clear();
+        _piece.Add(new Vector2(left, bottom));
+        _piece.Add(new Vector2(right, bottom));
+        _piece.Add(new Vector2(right, top));
+        _piece.Add(new Vector2(left, top));
+        AddPrism(_piece, near, far, Vector3.Zero);
+    }
+
     private static void ClampToFloor(List<Vector2> piece)
     {
         for (int i = 0; i < piece.Count; i++)
         {
             Vector2 point = piece[i];
-            if (point.Y < 0)
+            if (point.Y < FrameLip * 1.5f)
             {
                 piece[i] = new Vector2(point.X, 0);
             }

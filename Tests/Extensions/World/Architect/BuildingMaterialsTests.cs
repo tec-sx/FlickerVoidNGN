@@ -40,15 +40,49 @@ public sealed class BuildingMaterialsTests : IDisposable
     }
 
     [Fact]
-    public void FloorsHaveTheirMaterialAndTheirEdgeInTheOutsideWallKeepsTheWalls()
+    public void AFloorIsOfTheOutsidesMaterialSoItsEdgeInTheFacadeShowsNoOther()
     {
         Game game = Build(ArchitectExtensionTestsBuilder.Room(string.Empty));
 
-        game.Solids.GetDescription(_builder.FindPart("floor")).Material.Should().Be("Boards.slmat");
-        Entity edge = _builder.FindPart("edge.floor");
-        game.Solids.GetDescription(edge).Material.Should().Be("Outside.slmat");
-        game.Solids.Get(edge).FaceCount.Should().Be(4);
+        game.Solids.GetDescription(_builder.FindPart("floor")).Material.Should().Be("Outside.slmat");
         game.Solids.GetDescription(_builder.FindPart("wall.5")).Material.Should().Be("Outside.slmat");
+        Entity boards = _builder.FindPart("boards.floor");
+        game.Solids.GetDescription(boards).Material.Should().Be("Boards.slmat");
+        game.Solids.GetDescription(boards).Body.Should().Be(SolidBodyType.None);
+        Solid look = game.Solids.Get(boards);
+        look.FaceCount.Should().Be(1);
+        look.GetNormal(0).Y.Should().BeApproximately(1, 0.001f);
+    }
+
+    [Fact]
+    public void AFloorOverAnotherStoreyIsPaintedUnderneathAndTheLowestIsNot()
+    {
+        string storeys = ArchitectExtensionTestsBuilder.Storey(0, "0", "3", 11, string.Empty) + ", " + ArchitectExtensionTestsBuilder.Storey(1, "3.2", "3", 21, string.Empty);
+        Game game = Build(ArchitectExtensionTestsBuilder.House(storeys, string.Empty));
+
+        Entity paint = _builder.FindPart("paint.1.floor");
+        game.Solids.GetDescription(paint).Material.Should().Be("Inside.slmat");
+        game.Solids.Get(paint).GetNormal(0).Y.Should().BeApproximately(-1, 0.001f);
+        PartNames(game).Should().NotContain("paint.floor");
+    }
+
+    [Fact]
+    public void ASkirtingRunsAlongTheFootOfAWallButNotThroughItsDoor()
+    {
+        string door = "{ \"id\": 9, \"wall\": 5, \"along\": 3, \"width\": 1, \"height\": 2, \"door\": { \"leaves\": 1 } }";
+        Game game = Build(ArchitectExtensionTestsBuilder.Room(door));
+
+        Solid beside = game.Solids.Get(_builder.FindPart("skirting.5"));
+        beside.PointCount.Should().Be(16, "one board on each side of the door");
+        for (int i = 0; i < beside.PointCount; i++)
+        {
+            System.Numerics.Vector3 point = beside.GetPoint(i);
+            point.Y.Should().BeInRange(0, 0.1f);
+            MathF.Abs(point.X - 3).Should().BeGreaterThan(0.499f);
+            point.Z.Should().BeGreaterThan(0.149f, "it stands on the room's side");
+        }
+
+        game.Solids.GetDescription(_builder.FindPart("skirting.5")).Material.Should().Be("Trim.slmat");
     }
 
     [Fact]
@@ -57,10 +91,9 @@ public sealed class BuildingMaterialsTests : IDisposable
         _builder.WithBuilding(ArchitectExtensionTestsBuilder.Room(string.Empty), string.Empty);
         Game game = _builder.Build();
 
-        foreach (Entity part in _builder.Buildings.GetParts(_builder.Building))
+        foreach (string name in PartNames(game))
         {
-            string name = game.Names.GetName(part);
-            name.Should().NotStartWith("lining").And.NotStartWith("edge");
+            name.Should().NotStartWith("lining").And.NotStartWith("boards").And.NotStartWith("paint").And.NotStartWith("skirting");
         }
     }
 
@@ -76,6 +109,17 @@ public sealed class BuildingMaterialsTests : IDisposable
         written.Should().Contain("\"insideMaterial\"").And.Contain("Inside.slmat");
         written.Should().Contain("\"floorMaterial\"").And.Contain("Boards.slmat");
         written.Should().Contain("\"trimMaterial\"").And.Contain("Trim.slmat");
+    }
+
+    private List<string> PartNames(Game game)
+    {
+        List<string> names = new List<string>();
+        foreach (Entity part in _builder.Buildings.GetParts(_builder.Building))
+        {
+            names.Add(game.Names.GetName(part));
+        }
+
+        return names;
     }
 
     private Game Build(string plan)

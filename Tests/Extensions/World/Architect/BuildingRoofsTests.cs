@@ -1,6 +1,9 @@
+using System.Collections.Generic;
 using System.Numerics;
 using AwesomeAssertions;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Architect.Making;
+using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Solids;
 using Xunit;
@@ -44,6 +47,30 @@ public sealed class BuildingRoofsTests
 
         max.Y.Should().BeApproximately(3.01f + height, 0.01f);
         builder.FindPart("gable.60").IsNone.Should().Be(kind == "hip" || kind == "flat");
+    }
+
+    [Fact]
+    public void AGablesLinesAreTwoSidesAndARidgeWithNoHip()
+    {
+        BuildingPlan plan = new BuildingPlan();
+        PlanStorey storey = new PlanStorey();
+        plan.Storeys.Add(storey);
+        PlanRoof roof = new PlanRoof(60, 0);
+        roof.Kind = RoofKindType.Gable;
+        List<Vector2[]> outlines = new List<Vector2[]>();
+        outlines.Add(new Vector2[] { new Vector2(0, 0), new Vector2(8, 0), new Vector2(8, 6), new Vector2(0, 6) });
+        RoofMaker maker = new RoofMaker();
+
+        maker.Make(plan, storey, roof, outlines, new List<Vector2[]>(), "roof", new List<string>());
+
+        maker.Lines.Count.Should().Be(16, "two sides of four edges");
+        maker.Eaves.Count.Should().Be(8);
+        maker.GabledWalls.Count.Should().Be(2);
+        for (int i = 0; i < maker.Lines.Count; i++)
+        {
+            bool atEnd = MathF.Abs(maker.Lines[i].X + 0.3f) < 0.01f || MathF.Abs(maker.Lines[i].X - 8.3f) < 0.01f;
+            atEnd.Should().BeTrue("a hip's ridge would end inside the house");
+        }
     }
 
     [Fact]

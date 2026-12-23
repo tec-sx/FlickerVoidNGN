@@ -186,7 +186,7 @@ public sealed partial class BuildingTable
         return inside > 0.05f;
     }
 
-    private void PlaceSlabs(Entity building, Building record, StoreyWork work, List<Vector2[]> cuts, ulong kind, string name, int storey, float bottom)
+    private void PlaceSlabs(Entity building, Building record, StoreyWork work, List<Vector2[]> cuts, ulong kind, string name, int storey, bool lowest, float bottom)
     {
         _slabMaker.Make(work.Outlines, bottom, record.Plan.Floor, cuts, _slabs);
         for (int i = 0; i < _slabs.Count; i++)
@@ -199,30 +199,44 @@ public sealed partial class BuildingTable
 
             EntityId id = PartId(kind, (ulong)storey, (ulong)i);
             string number = SlabNumber(i);
-            string material = record.Plan.GetMaterial(record.Plan.InsideMaterial);
+            PlaceSolid(building, record, id, name, storey, number, slab, record.Plan.Material);
             if (kind == FloorPart)
             {
-                material = record.Plan.GetMaterial(record.Plan.FloorMaterial);
+                PlaceFinish(building, record, PartId(FinishPart + kind, (ulong)storey, (ulong)i), storey, name + number, slab, true);
             }
 
-            PlaceSolid(building, record, id, name, storey, number, slab, material);
-            if (material != record.Plan.Material)
+            if (kind == CeilingPart || !lowest)
             {
-                PlaceEdge(building, record, PartId(EdgePart + kind, (ulong)storey, (ulong)i), storey, name + number, slab, work);
+                PlaceFinish(building, record, PartId(PaintPart + kind, (ulong)storey, (ulong)i), storey, name + number, slab, false);
             }
         }
     }
 
-    private void PlaceEdge(Entity building, Building record, EntityId id, int storey, string what, Solid slab, StoreyWork work)
+    // The boards on a slab, or the paint under it, where the plan names a material for them.
+    private void PlaceFinish(Entity building, Building record, EntityId id, int storey, string what, Solid slab, bool over)
     {
-        Solid? edge = _linings.MakeEdge(slab, work);
-        if (edge is null)
+        string kind = "boards";
+        string material = record.Plan.FloorMaterial;
+        if (!over)
+        {
+            kind = "paint";
+            material = record.Plan.InsideMaterial;
+        }
+
+        if (material.Length == 0)
         {
             return;
         }
 
-        SolidDescription description = LookOf(edge, record.Plan.Material);
-        PlacePart(building, record, building, id, "edge", storey, what, Transform.Identity, in description);
+        Solid? finish = _linings.MakeFinish(slab, over);
+        if (finish is null)
+        {
+            return;
+        }
+
+        SolidDescription description = LookOf(finish, material);
+        MadePart part = PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
+        part.IsCeiling = what.StartsWith("ceiling", StringComparison.Ordinal);
     }
 
     // The storey's stairs with their rails, and the rails round the holes in its floor.

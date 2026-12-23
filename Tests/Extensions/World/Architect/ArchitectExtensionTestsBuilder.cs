@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
@@ -110,6 +112,8 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
 
     public ArchitectExtension Extension { get; } = new ArchitectExtension();
 
+    public TerrainExtension? Terrain { get; private set; }
+
     public Game Game
     {
         get
@@ -141,6 +145,36 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A ground of thirty-two metres a side from the middle's corner at -10, -10, which <see cref="ShapeGround"/> makes.</summary>
+    public ArchitectExtensionTestsBuilder WithTerrain()
+    {
+        Terrain = new TerrainExtension();
+        return this;
+    }
+
+    /// <summary>Makes the ground, rising 10 cm a metre along x from its corner.</summary>
+    public TerrainTable ShapeGround()
+    {
+        Entity ground = Game.Entities.Create();
+        Transform place = Transform.Identity;
+        place.Position = new Vector3(-10, 0, -10);
+        Game.Transforms.Add(ground, in place, Entity.None);
+        TerrainTable table = Terrain!.Table;
+        TerrainHead head = new TerrainHead();
+        TerrainLayer grass = new TerrainLayer("Grass", Tag.None, new Vector3(0.2f, 0.3f, 0.1f));
+        TerrainLayer yard = new TerrainLayer("Yard", Tag.None, new Vector3(0.3f, 0.3f, 0.3f));
+        head.SetLayers(new TerrainLayer[] { grass, yard });
+        table.Create(ground, head);
+        for (int i = 0; i < table.BaseHeights.Length; i++)
+        {
+            table.BaseHeights[i] = i % table.SamplesX * table.Cell * 0.1f;
+        }
+
+        table.MarkChanged(0, 0, table.SamplesX - 1, table.SamplesZ - 1, TerrainDataType.Heights);
+        table.SettleNow();
+        return table;
+    }
+
     public Game Build()
     {
         GameOptions options = new GameOptions();
@@ -152,6 +186,11 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
         options.Presentation = false;
         options.Seed = 3;
         options.Modules = new GameModule[] { Extension };
+        if (Terrain is not null)
+        {
+            options.Modules = new GameModule[] { Terrain, Extension };
+        }
+
         options.StartScene = _scene;
         options.StartPlaying = true;
         _game = Game.Create(options);
