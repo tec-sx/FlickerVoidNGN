@@ -60,6 +60,29 @@ public class TagTableTests
     }
 
     [Fact]
+    public void AHeldTagIsTakenBackOnlyByWhatHeldIt()
+    {
+        TagTableTestsBuilder builder = new TagTableTestsBuilder();
+        TagTable table = builder.Build();
+        Entity fox = builder.Entities.Create();
+        Tag drunk = builder.Tags.Declare("Status.Drunk");
+
+        table.Hold(fox, drunk);
+        table.Revoke(fox, drunk);
+        bool stillHeld = table.Has(fox, drunk);
+        table.Grant(fox, drunk);
+        int kept = table.CountKept(fox, drunk);
+        table.LetGo(fox, drunk);
+        table.LetGo(fox, drunk);
+
+        stillHeld.Should().BeTrue();
+        kept.Should().Be(1);
+        table.CountGrants(fox, drunk).Should().Be(1);
+        table.Revoke(fox, drunk);
+        table.Has(fox, drunk).Should().BeFalse();
+    }
+
+    [Fact]
     public void LosingOneTagKeepsTheAncestorsOthersShare()
     {
         TagTableTestsBuilder builder = new TagTableTestsBuilder();

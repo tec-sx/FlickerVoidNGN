@@ -202,6 +202,18 @@ public sealed class InteractionKitTests : IDisposable
     }
 
     [Fact]
+    public void AnInteractorsTagsAreItsOwnOnceAfterALoad()
+    {
+        _builder.Build();
+        Tag keeper = _builder.Game.Tags.Get("Role.Keeper");
+
+        _builder.Save();
+        _builder.Load();
+
+        _builder.Game.EntityTags.CountGrants(_builder.Find(InteractionKitTestsBuilder.Ada), keeper).Should().Be(1);
+    }
+
+    [Fact]
     public void ThePlayingInteractorCarriesItsGrantedTags()
     {
         _builder.Build();

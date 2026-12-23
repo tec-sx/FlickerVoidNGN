@@ -27,6 +27,8 @@ public sealed class RuleTypesTestsBuilder
 
     public Entity Target { get; }
 
+    public WorldClock Clock { get; } = new WorldClock();
+
     public RuleContext Context
     {
         get
@@ -37,6 +39,6 @@ public sealed class RuleTypesTestsBuilder
 
     public RuleTypes Build()
     {
-        return new RuleTypes(Tags);
+        return new RuleTypes(Tags, Clock);
     }
 }

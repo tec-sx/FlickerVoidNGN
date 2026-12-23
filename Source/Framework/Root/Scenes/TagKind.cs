@@ -8,7 +8,8 @@ namespace Straylight.Framework.Scenes;
 
 /// <summary>
 /// The entity tags' kind: <c>"tags": ["Interactable.Door", "Status.Locked"]</c>, each tag one given to the entity. A tag nobody
-/// declared is a problem and is skipped. Saves keep each entity's tags by name, with how many times each was given.
+/// declared is a problem and is skipped. Saves keep each entity's tags by name, with how
+/// many times each was given; those only held (<see cref="TagTable.Hold"/>) are their giver's to give again.
 /// </summary>
 public sealed class TagKind : ComponentKind
 {
@@ -88,7 +89,7 @@ public sealed class TagKind : ComponentKind
         writer.WriteStartArray();
         for (int i = 0; i < given.Length; i++)
         {
-            int count = _table.CountGrants(entity, given[i]);
+            int count = _table.CountKept(entity, given[i]);
             string name = _tags.GetName(given[i]);
             for (int n = 0; n < count; n++)
             {
@@ -130,7 +131,7 @@ public sealed class TagKind : ComponentKind
             for (int t = 0; t < given.Length; t++)
             {
                 writer.Write(given[t]);
-                writer.Write(_table.CountGrants(entity, given[t]));
+                writer.Write(_table.CountKept(entity, given[t]));
             }
         }
     }

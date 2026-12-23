@@ -26,6 +26,42 @@ public class RuleTypesTests
     }
 
     [Fact]
+    public void AConditionWrittenWithNotHoldsWhileTheOneWrittenDoesNot()
+    {
+        RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
+        RuleTypes rules = builder.Build();
+        Tag drunk = builder.Tags.Declare("Status.Drunk");
+        using JsonDocument document = JsonDocument.Parse("{\"type\":\"hasTag\",\"tag\":\"Status.Drunk\",\"not\":true,\"failureText\":{\"key\":\"Sober\",\"text\":\"Be sober\"}}");
+        Condition sober = rules.ReadCondition(document.RootElement);
+
+        bool before = sober.Evaluate(builder.Context);
+        builder.Carried.Grant(builder.Target, drunk);
+
+        before.Should().BeTrue();
+        sober.Evaluate(builder.Context).Should().BeFalse();
+        sober.FailureText.Text.Should().Be("Be sober");
+    }
+
+    [Theory]
+    [InlineData(20, 6, 23, true)]
+    [InlineData(20, 6, 5.5f, true)]
+    [InlineData(20, 6, 6, false)]
+    [InlineData(20, 6, 12, false)]
+    [InlineData(8, 17, 8, true)]
+    [InlineData(8, 17, 18, false)]
+    public void TheHourIsAskedOverMidnightToo(float from, float to, float hour, bool holds)
+    {
+        RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
+        RuleTypes rules = builder.Build();
+        builder.Clock.Set(1, hour);
+        using JsonDocument document = JsonDocument.Parse("{\"type\":\"hour\",\"from\":" + from + ",\"to\":" + to + "}");
+
+        Condition condition = rules.ReadCondition(document.RootElement);
+
+        condition.Evaluate(builder.Context).Should().Be(holds);
+    }
+
+    [Fact]
     public void AFactIsComparedWithTrueWhenNoValueIsWritten()
     {
         RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
