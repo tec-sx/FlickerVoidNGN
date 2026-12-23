@@ -26,6 +26,9 @@ public sealed class SittingTests
         Run(game, 0.5f);
         Entity bench = game.Names.Find(new EntityId(0x17));
         Entity player = game.Player;
+
+        // Ada is a keeper too, whose own tree would send her on after its rest.
+        game.Behaviour.Remove(player);
         PropSeats seats = game.Modules.Get<PropsExtension>().Props.Seats;
         bool sent = false;
         for (int i = 0; i < 20 && !sent; i++)
