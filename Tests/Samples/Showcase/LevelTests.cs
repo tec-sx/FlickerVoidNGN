@@ -38,7 +38,7 @@ public sealed class LevelTests : IDisposable
         LevelTestsBuilder.Run(game, 3);
 
         game.Scenes.Main!.Path.Should().Be(LevelsModule.GetPath(level));
-        game.Engine.Log.Problems.Should().Be(0);
+        _builder.Told.Should().BeEmpty();
     }
 
     [Theory]

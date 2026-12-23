@@ -1,20 +1,25 @@
 using System.Diagnostics;
 using System.IO;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Services.Logging;
 using Straylight.Framework;
 using Straylight.Framework.Graphics.Views;
 
 namespace Straylight.Samples.Showcase.Tests;
 
 /// <summary>The showcase with one level loaded, headless or drawn off screen, stepped by hand.</summary>
-public sealed class LevelTestsBuilder : IDisposable
+public sealed class LevelTestsBuilder : IDisposable, ILogOutput
 {
     public const int Width = 320;
     public const int Height = 180;
 
     private readonly ShowcaseSetup _setup = new ShowcaseSetup();
     private Game? _game;
+
+    /// <summary>What was warned of.</summary>
+    public List<string> Told { get; } = new List<string>();
 
     public Game Build(string level, bool draws)
     {
@@ -24,6 +29,7 @@ public sealed class LevelTestsBuilder : IDisposable
         options.StartScene = LevelsModule.GetPath(level);
         options.Engine.ManualTime = true;
         options.Engine.Input = true;
+        options.Engine.Log.Outputs = new ILogOutput[] { this };
         options.MainView = new RenderViewDescription(Width, Height, RenderLayers.World);
         options.MainView.Srgb = true;
         if (draws)
@@ -62,6 +68,18 @@ public sealed class LevelTestsBuilder : IDisposable
         }
 
         game.Scenes.Main.Path.Should().Be(path);
+    }
+
+    public void Write(in LogEntry entry)
+    {
+        if (entry.Level >= LogLevel.Warning)
+        {
+            Told.Add(entry.Category + ": " + entry.Message.ToString());
+        }
+    }
+
+    public void Flush()
+    {
     }
 
     public void Dispose()
