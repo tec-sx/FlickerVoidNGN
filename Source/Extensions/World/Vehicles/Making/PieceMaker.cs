@@ -218,7 +218,7 @@ internal static class PieceMaker
         return new Vector2(-along.Y, along.X) / length;
     }
 
-    private static float GetArea(ReadOnlySpan<Vector2> outline)
+    internal static float GetArea(ReadOnlySpan<Vector2> outline)
     {
         float area = 0;
         for (int i = 0; i < outline.Length; i++)

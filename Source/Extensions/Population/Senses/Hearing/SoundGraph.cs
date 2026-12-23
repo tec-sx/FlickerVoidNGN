@@ -51,14 +51,6 @@ public sealed class SoundGraph
         _settings = settings;
     }
 
-    public int PortalCount
-    {
-        get
-        {
-            return _portals.Count;
-        }
-    }
-
     public ReadOnlySpan<Entity> Portals
     {
         get
@@ -135,15 +127,6 @@ public sealed class SoundGraph
         }
 
         return GetOpen(ref _portalRows[row]);
-    }
-
-    /// <summary>The rooms on the portal's two sides, none for outside; the same one twice when it leads nowhere.</summary>
-    public void GetRooms(Entity portal, out Entity before, out Entity behind)
-    {
-        FindRooms();
-        int row = _portals.GetRow(portal);
-        before = _portalRows[row].RoomA;
-        behind = _portalRows[row].RoomB;
     }
 
     /// <summary>False when there are as many as there may be, <see cref="MostMasks"/>. <paramref name="whilePlaying"/>: only while the entity's emitter plays.</summary>

@@ -155,26 +155,6 @@ public sealed class AwarenessTable
         return true;
     }
 
-    /// <summary>The record with the highest level, the one its tree and its head follow; false with nothing in mind.</summary>
-    public bool TryGetTop(Entity perceiver, out AwarenessRecord record)
-    {
-        record = default;
-        int row = _map.GetRow(perceiver);
-        if (row < 0)
-        {
-            return false;
-        }
-
-        int top = FindTop(row);
-        if (top < 0)
-        {
-            return false;
-        }
-
-        record = _records[(row * MostRecords) + top];
-        return true;
-    }
-
     /// <summary>All the perceiver has in mind.</summary>
     public ReadOnlySpan<AwarenessRecord> GetRecords(Entity perceiver)
     {

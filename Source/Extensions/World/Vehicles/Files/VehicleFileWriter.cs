@@ -8,9 +8,6 @@ namespace Straylight.Extensions.Vehicles.Files;
 /// <summary>Writes a <c>.slvehicle</c> as <see cref="VehicleFileReader"/> reads it: every number, and a switch or a text only where it says something.</summary>
 internal static class VehicleFileWriter
 {
-    private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper", "oar" };
-    private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
-
     public static void Write(Utf8JsonWriter writer, VehicleFile file)
     {
         writer.WriteStartObject();
@@ -96,7 +93,7 @@ internal static class VehicleFileWriter
         if (part.Move.Type != VehicleMoveType.None)
         {
             writer.WriteStartObject("moves"u8);
-            writer.WriteString("by"u8, MoveNames[(int)part.Move.Type]);
+            writer.WriteString("by"u8, VehicleFileReader.MoveNames[(int)part.Move.Type]);
             FieldWriter.Vector(writer, "pivot"u8, part.Move.Pivot);
             FieldWriter.Vector(writer, "axis"u8, part.Move.Axis);
             writer.WriteNumber("angle"u8, part.Move.Angle);
@@ -149,7 +146,7 @@ internal static class VehicleFileWriter
         }
 
         WriteText(writer, "material"u8, piece.Material);
-        WriteText(writer, "lamp"u8, LampNames[(int)piece.Lamp]);
+        WriteText(writer, "lamp"u8, VehicleFileReader.LampNames[(int)piece.Lamp]);
         WriteSwitch(writer, "mirror"u8, piece.Mirror);
         writer.WriteEndObject();
     }

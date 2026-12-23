@@ -24,6 +24,7 @@ using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Wheels;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Vehicles;
 
@@ -917,7 +918,8 @@ public sealed class VehicleTable
     {
         Entity part = _game.Entities.Create();
         _game.Transforms.Add(part, in place, entity);
-        EntityId id = vehicleId.Combine(IdOf(name));
+        ulong hash = RandomStreams.Hash(name);
+        EntityId id = vehicleId.Combine(new EntityId(hash));
         _game.Names.Set(part, id, name);
         _owners[part] = entity;
         RenderManager? graphics = _game.Graphics;
@@ -959,18 +961,5 @@ public sealed class VehicleTable
             _game.Entities.Destroy(part);
             _game.Names.Remove(part);
         }
-    }
-
-    // FNV-1a over the name's characters.
-    private static EntityId IdOf(string name)
-    {
-        ulong hash = 14695981039346656037UL;
-        for (int i = 0; i < name.Length; i++)
-        {
-            hash ^= name[i];
-            hash *= 1099511628211UL;
-        }
-
-        return new EntityId(hash);
     }
 }

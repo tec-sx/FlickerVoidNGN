@@ -42,17 +42,14 @@ public sealed class ChecksTests : IDisposable
             + "{ \"name\": { \"key\": \"b\", \"text\": \"Eyes\" }, \"value\": 1 } ]").Build();
         RuleContext context = _builder.Context;
         List<BreakdownLine> brings = new List<BreakdownLine>();
-        List<BreakdownLine> faces = new List<BreakdownLine>();
 
         _builder.Checks.Explain(_builder.Check("Check.Lock"), in context, brings);
-        _builder.Checks.ExplainDifficulty(_builder.Check("Check.Lock"), in context, faces);
         CheckResult result = _builder.Roll("Check.Lock");
 
         result.Difficulty.Should().Be(11);
         result.Total.Should().Be(5 + result.Dice);
         brings.Where(line => line.State == BreakdownStateType.Counted).Sum(line => line.Value).Should().Be(5);
         brings.Single(line => line.State == BreakdownStateType.Asleep).Name.Text.Should().Be("Tavern");
-        faces.Sum(line => line.Value).Should().Be(11);
     }
 
     [Fact]

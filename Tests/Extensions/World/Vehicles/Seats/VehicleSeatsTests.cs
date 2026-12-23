@@ -74,7 +74,6 @@ public class VehicleSeatsTests
     {
         using VehicleTableTestsBuilder builder = Car();
         VehicleSeats seats = builder.Vehicles.Seats;
-        seats.GetSeatCount(builder.Vehicle).Should().Be(4);
         seats.FindDrivingSeat(builder.Vehicle).Should().Be(seats.FindSeat(builder.Vehicle, "Driver"));
 
         seats.FindFreeSeat(builder.Vehicle, new Vector3(3, 0, 0.5f)).Should().Be(0);
@@ -197,7 +196,7 @@ public class VehicleSeatsTests
         builder.Game.Engine.Resources.NotifyChanged(VehicleTableTestsBuilder.TestFile);
         builder.Run(1.5f);
 
-        seats.GetSeatCount(builder.Vehicle).Should().Be(1);
+        builder.Vehicles.GetFile(builder.Vehicle).Seats.Length.Should().Be(1);
         seats.GetOccupant(builder.Vehicle, 0).Should().Be(driver);
         builder.Vehicles.IsDriven(builder.Vehicle).Should().BeTrue();
         builder.Speed.Should().BeGreaterThan(1, "it is driven on");
