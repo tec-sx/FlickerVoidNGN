@@ -63,7 +63,8 @@ internal sealed class CoveragePass : IDisposable
         DrawList draws = context.Draws;
         if (_kinds.Length < draws.Count)
         {
-            _kinds = new byte[Math.Max(draws.Count, _kinds.Length * 2)];
+            int room = Math.Max(draws.Count, _kinds.Length * 2);
+            _kinds = new byte[room];
         }
 
         int seen = Sort(context);
