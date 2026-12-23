@@ -33,7 +33,7 @@ uint CoverageMain(VertexOutput input) : SV_Coverage
     }
 
     float change = abs(ddx(paint)) + abs(ddy(paint));
-    if (IsCut(frame, draw, input.WorldPosition) || paint < material.Cutoff - change)
+    if (IsCut(frame, draw, input.WorldPosition, input.Position.xy) || paint < material.Cutoff - change)
     {
         discard;
     }

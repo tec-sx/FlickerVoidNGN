@@ -14,8 +14,9 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// <summary>
 /// MSAA 4x for a picture lit once a pixel: <see cref="Draw"/> draws what the geometry pass drew once more, its depth alone at four
 /// samples a pixel (Scene.hlsl's CoverageMain, the same vertices, swaying and posed as there), and <see cref="Resolve"/> mixes the
-/// lit picture's pixels on edges by it into the screen targets' upscaled picture (CoverageResolve.hlsl). The depth exists only from
-/// the first <see cref="Draw"/> to <see cref="Release"/>, and the pipelines from the first draw on.
+/// lit picture's pixels on edges by it into the screen targets' upscaled picture (CoverageResolve.hlsl). Whole surfaces are drawn
+/// first and without a pixel shader, the fastest a GPU draws; only a cutout's pixels, and all while a house is cut open, are asked.
+/// The depth exists only from the first <see cref="Draw"/> to <see cref="Release"/>, and the pipelines from the first draw on.
 /// </summary>
 internal sealed class CoveragePass : IDisposable
 {
@@ -23,13 +24,14 @@ internal sealed class CoveragePass : IDisposable
     private const int GroupSize = 8;
     private const int Sways = 1;
     private const int TwoSided = 2;
+    private const int Holed = 4;
     private const byte Left = 255;
 
     private readonly GraphicsDevice _device;
     private readonly ShaderLibrary _shaders;
     private readonly MaterialTable _materials;
     private readonly ColorTarget[] _noColors = Array.Empty<ColorTarget>();
-    private readonly GpuPipeline?[] _pipelines = new GpuPipeline?[4];
+    private readonly GpuPipeline?[] _pipelines = new GpuPipeline?[8];
     private GpuPipeline? _resolve;
     private GpuTexture? _depth;
     private byte[] _kinds = new byte[256];
@@ -165,7 +167,7 @@ internal sealed class CoveragePass : IDisposable
         return depth;
     }
 
-    /// <summary>A pipeline by whether its vertices sway and whether both sides are drawn, made the first time one is drawn.</summary>
+    /// <summary>A pipeline by whether its vertices sway, both sides are drawn and its pixels are asked, made the first time one is drawn.</summary>
     private GpuPipeline GetPipeline(int kind)
     {
         GpuPipeline? made = _pipelines[kind];
@@ -181,7 +183,12 @@ internal sealed class CoveragePass : IDisposable
         }
 
         ShaderBytecode vertexShader = _shaders.Load("Scene", entry);
-        ShaderBytecode pixelShader = _shaders.Load("Scene", "CoverageMain");
+        ShaderBytecode? pixelShader = null;
+        if ((kind & Holed) != 0)
+        {
+            pixelShader = _shaders.Load("Scene", "CoverageMain");
+        }
+
         GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, Array.Empty<PixelFormat>());
         description.DepthFormat = ScreenTargets.DepthFormat;
         description.Depth = new DepthState(true, true);
@@ -204,6 +211,8 @@ internal sealed class CoveragePass : IDisposable
         DrawList draws = context.Draws;
         MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
         byte[] kinds = _kinds;
+        Cutaway cut = context.Scene.Cutaway;
+        bool cuts = cut.OpensRoom || cut.OpensHouse;
         int seen = 0;
         for (int draw = 0; draw < draws.Count; draw++)
         {
@@ -229,6 +238,11 @@ internal sealed class CoveragePass : IDisposable
             if ((flags & MaterialFlags.TwoSided) != 0)
             {
                 kind |= TwoSided;
+            }
+
+            if (cuts || (flags & MaterialFlags.Cutout) != 0)
+            {
+                kind |= Holed;
             }
 
             kinds[draw] = (byte)kind;
