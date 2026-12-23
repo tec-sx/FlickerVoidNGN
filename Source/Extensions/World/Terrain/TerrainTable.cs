@@ -483,44 +483,72 @@ public sealed class TerrainTable
     /// </summary>
     public void Save(ResourceManager resources, string headPath)
     {
-        TerrainGrid grid = Loaded();
         if (_headChanged || headPath != _path)
         {
-            byte[] head = TerrainFiles.WriteHead(grid.Head, _game.Tags);
-            resources.Write(headPath, head);
-            DeleteOutside(resources, headPath, grid);
+            DeleteOutside(resources, headPath, Loaded());
         }
 
-        if (headPath != _path)
+        string path;
+        byte[] contents;
+        while (TryTakeUnsaved(headPath, out path, out contents))
         {
-            grid.MarkAll(TileFlags.Unsaved);
-        }
-
-        for (int tile = 0; tile < grid.Flags.Length; tile++)
-        {
-            if ((grid.Flags[tile] & TileFlags.Unsaved) == 0)
+            if (contents.Length > 0)
             {
-                continue;
-            }
-
-            int tileX = tile % grid.TilesX;
-            int tileZ = tile / grid.TilesX;
-            string path = TerrainFiles.GetTilePath(headPath, tileX, tileZ);
-            byte[]? file = TerrainFiles.WriteTile(grid, tileX, tileZ);
-            if (file is not null)
-            {
-                resources.Write(path, file);
+                resources.Write(path, contents);
             }
             else if (resources.Exists(path))
             {
                 resources.Delete(path);
             }
+        }
+    }
 
-            grid.Flags[tile] &= ~TileFlags.Unsaved;
+    /// <summary>
+    /// Gives the next of the ground's files that differs since it was loaded, saved or given, and counts it as saved: the head first,
+    /// then the tiles, one that is flat, bare and whole as an empty file. False when none is left. For an editor that keeps files itself.
+    /// </summary>
+    public bool TryTakeUnsaved(string headPath, out string path, out byte[] contents)
+    {
+        TerrainGrid grid = Loaded();
+        if (headPath != _path)
+        {
+            _path = headPath;
+            _headChanged = true;
+            grid.MarkAll(TileFlags.Unsaved);
         }
 
-        _path = headPath;
-        _headChanged = false;
+        if (_headChanged)
+        {
+            _headChanged = false;
+            path = headPath;
+            contents = grid.Head.ToFile(_game.Tags);
+            return true;
+        }
+
+        path = string.Empty;
+        contents = Array.Empty<byte>();
+        int tile = 0;
+        while (tile < grid.Flags.Length && (grid.Flags[tile] & TileFlags.Unsaved) == 0)
+        {
+            tile++;
+        }
+
+        if (tile == grid.Flags.Length)
+        {
+            return false;
+        }
+
+        grid.Flags[tile] &= ~TileFlags.Unsaved;
+        int tileX = tile % grid.TilesX;
+        int tileZ = tile / grid.TilesX;
+        path = TerrainFiles.GetTilePath(headPath, tileX, tileZ);
+        byte[]? file = TerrainFiles.WriteTile(grid, tileX, tileZ);
+        if (file is not null)
+        {
+            contents = file;
+        }
+
+        return true;
     }
 
     /// <summary>Gives the ground other layers: names, surfaces and colours by number; what is painted keeps its numbers.</summary>
@@ -806,7 +834,7 @@ public sealed class TerrainTable
             return;
         }
 
-        byte[] own = TerrainFiles.WriteHead(_grid.Head, _game.Tags);
+        byte[] own = _grid.Head.ToFile(_game.Tags);
         ResourceManager resources = _game.Engine.Resources;
         if (resources.Exists(path) && resources.ReadBytes(path).AsSpan().SequenceEqual(own))
         {
