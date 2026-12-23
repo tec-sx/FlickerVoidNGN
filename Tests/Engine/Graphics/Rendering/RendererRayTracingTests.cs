@@ -23,6 +23,7 @@ public sealed class RendererRayTracingTests : IDisposable
     private const double FirstFrameAllowed = 3;
 
     private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
+    private Renderer? _yard;
 
     public void Dispose()
     {
@@ -371,6 +372,22 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
+    public void AMovingThingsHalfShadowIsAsDarkAsAStillOnes()
+    {
+        MeshHandle floor = PlaceTheFilteredYard();
+        _yard!.Mood.SunAngle = 30;
+        int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
+        _builder.RenderFrames(24);
+
+        uint[] moving = MoveThePlank(plank, -0.75f, 0.25f, 8);
+        uint[] settled = _builder.RenderFrames(32);
+
+        double movingShadow = MeanRed(moving, 40, 46);
+        double settledShadow = MeanRed(settled, 40, 46);
+        movingShadow.Should().BeApproximately(settledShadow, 10, "a half shadow six pixels wide takes this frame's mean where its history is of another place");
+    }
+
+    [Fact]
     public void TheFloorAMovingThingLeavesShowsNoTrail()
     {
         MeshHandle floor = PlaceTheFilteredYard();
@@ -460,6 +477,7 @@ public sealed class RendererRayTracingTests : IDisposable
     private MeshHandle PlaceTheFilteredYard()
     {
         Renderer renderer = _builder.Build();
+        _yard = renderer;
         _builder.TraceRays();
         renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
         renderer.Mood.AmbientOcclusion = 1;

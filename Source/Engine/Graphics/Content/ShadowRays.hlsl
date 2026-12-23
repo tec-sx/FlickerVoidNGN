@@ -69,8 +69,9 @@ static const float WidestHalfShadow = 47;
 // How far the means reach, in pixels: the taps lie two pixels apart to there, and one apart round the pixel.
 static const float Reach = 4;
 
-// How far a history may lie from this frame's mean beyond the mean's own grains, and how far it gave way when it starts again.
-static const float Leeway = 0.15;
+// Over how much, beyond the grains of this frame's mean, a history that lies off it passes over into the mean, and how far a
+// history gave way when the count starts again.
+static const float Leeway = 0.2;
 
 static const float GaveWay = 0.25;
 
@@ -411,6 +412,8 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
     float4 sum = 0;
     float4 sumWeights = 0;
+    float4 wideSum = 0;
+    float4 wideWeights = 0;
     float occlusionSum = 0;
     float occlusionWeights = 0;
     for (uint tap = 0; tap < 33; tap++)
@@ -429,6 +432,9 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         agreeing += (1 - abs(lit - own)) * step(far, 1.5);
         sum += lit * weight;
         sumWeights += weight;
+        float4 wideWeight = saturate(1 - far / (widthReach + 0.5));
+        wideSum += lit * wideWeight;
+        wideWeights += wideWeight;
         float occlusionWeight = saturate(1 - far / (occlusionReach + 0.5));
         occlusionSum += occlusions[tap] * occlusionWeight;
         occlusionWeights += occlusionWeight;
@@ -442,16 +448,21 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         previousOcclusion = occlusionMean;
     }
 
-    // A history is held to this frame's mean where the mean is of enough samples to know better, with the leeway its own
-    // grains ask for.
-    float4 leeway = lerp(1, Leeway + 0.6 / sqrt(max(sumWeights, 1)), step(4, sumWeights));
-    float4 held = clamp(previous, mean - leeway, mean + leeway);
+    // A history is held to this frame's mean over the whole half shadow where that is of enough samples to know better: what
+    // lies farther from it than the mean's own grains passes over into the mean.
+    float4 wideMean = wideSum / max(wideWeights, 1e-4);
+    float4 grains = 0.5 / sqrt(max(wideWeights, 1));
+    float4 beyond = saturate((abs(previous - wideMean) - grains) / Leeway) * step(4, wideWeights);
+    float4 held = lerp(previous, wideMean, beyond);
     held = clamp(held, least, most);
     float4 ownLeeway = saturate((9 - agreeing) * Disagreeing + max(widest - 1, 0) * 0.5);
     held = clamp(held, own - ownLeeway, own + ownLeeway);
-    float occlusionLeeway = lerp(1, Leeway + 0.6 / sqrt(max(occlusionWeights, 1)), step(4, occlusionWeights));
+    float occlusionLeeway = lerp(1, 0.15 + 0.6 / sqrt(max(occlusionWeights, 1)), step(4, occlusionWeights));
     float heldOcclusion = clamp(previousOcclusion, occlusionMean - occlusionLeeway, occlusionMean + occlusionLeeway);
     float4 gave = abs(previous - held);
+
+    // Where a history gave way the frame's own mean is the wide one too, as on a first frame.
+    mean = lerp(mean, wideMean, step(GaveWay, gave));
     float gaveMost = max(max(max(gave.r, gave.g), max(gave.b, gave.a)), abs(previousOcclusion - heldOcclusion));
     if (gaveMost > GaveWay)
     {
