@@ -3,7 +3,7 @@
   "cell": 0.5,
   "tiles": [
     6,
-    6
+    8
   ],
   "material": "Extensions/Terrain/Materials/Ground.slmat",
   "layers": [

@@ -1,12 +1,12 @@
 {
   "entities": [
     {"id": "0000000000009001", "name": "Day", "transform": {"position": [0, 0, 0]}, "sceneEnvironment": {"environment": "Environments/Street.slenv", "speed": 0, "startHour": 16.2, "startDay": 1, "latitude": 48, "north": 215, "declination": 15}},
-    {"id": "0000000000009002", "name": "Front", "transform": {"position": [9.5, 3.6, 12.5], "rotation": [-0.076493, 0.321475, 0.026064, 0.943464]}, "camera": {"projection": "perspective", "fieldOfView": 42, "near": 0.05, "far": 2000}, "startCamera": {}},
-    {"id": "0000000000009003", "name": "Above", "transform": {"position": [-1.0, 0.8, -0.5], "rotation": [-0.275579, 0.231959, 0.06871, 0.930339]}, "camera": {"projection": "orthographic", "height": 13, "near": 0.1, "far": 260}, "boom": {"length": 45, "layers": []}},
+    {"id": "0000000000009002", "name": "Front", "transform": {"position": [7.6, 3.1, 10.6], "rotation": [-0.067113, 0.327663, 0.023341, 0.942119]}, "camera": {"projection": "perspective", "fieldOfView": 42, "near": 0.05, "far": 2000}, "startCamera": {}},
+    {"id": "0000000000009003", "name": "Above", "transform": {"position": [-1.6, 0.8, -0.6], "rotation": [-0.275579, 0.231959, 0.06871, 0.930339]}, "camera": {"projection": "orthographic", "height": 9.5, "near": 0.1, "far": 260}, "boom": {"length": 45, "layers": []}},
     {"id": "0000000000009004", "name": "Low", "transform": {"position": [6.6, 1.1, 6.2], "rotation": [-0.008144, 0.429359, 0.003872, 0.903089]}, "camera": {"projection": "perspective", "fieldOfView": 50, "near": 0.05, "far": 2000}},
     {"id": "0000000000009005", "name": "Road", "transform": {"position": [0.0, -0.5, 0.4]}, "solid": {"box": [120.0, 0.5, 9.6], "material": "Materials/Asphalt.slmat"}},
     {"id": "0000000000009006", "name": "Pavement North", "transform": {"position": [0.0, 0.0, -6.0]}, "solid": {"box": [120.0, 0.14, 3.2], "material": "Materials/Paving.slmat"}},
-    {"id": "0000000000009007", "name": "Pavement South", "transform": {"position": [0.0, 0.0, 8.2]}, "solid": {"box": [120.0, 0.14, 6.0], "material": "Materials/Paving.slmat"}},
+    {"id": "0000000000009007", "name": "Pavement South", "transform": {"position": [0.0, 0.0, 13.2]}, "solid": {"box": [120.0, 0.14, 16.0], "material": "Materials/Paving.slmat"}},
     {"id": "0000000000009008", "name": "Kerb", "transform": {"position": [0.0, 0.0, -4.42]}, "solid": {"box": [120.0, 0.16, 0.22], "material": "Engine/Rendering/Materials/Stone.slmat"}},
     {"id": "0000000000009009", "name": "Line 1", "transform": {"position": [-39.9, 0.0, 2.9]}, "solid": {"box": [1.4, 0.004, 0.12], "material": "Materials/Line.slmat", "body": "none"}},
     {"id": "000000000000900a", "name": "Line 2", "transform": {"position": [-37.0, 0.0, 2.9]}, "solid": {"box": [1.4, 0.004, 0.12], "material": "Materials/Line.slmat", "body": "none"}},

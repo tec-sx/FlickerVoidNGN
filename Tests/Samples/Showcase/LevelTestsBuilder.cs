@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Devices;
@@ -22,6 +23,7 @@ public sealed class LevelTestsBuilder : IDisposable
         _setup.Configure(options, content);
         options.StartScene = LevelsModule.GetPath(level);
         options.Engine.ManualTime = true;
+        options.Engine.Input = true;
         options.MainView = new RenderViewDescription(Width, Height, RenderLayers.World);
         options.MainView.Srgb = true;
         if (draws)
@@ -48,6 +50,18 @@ public sealed class LevelTestsBuilder : IDisposable
             game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
             game.RunFrame();
         }
+    }
+
+    /// <summary>Runs until the level is the one of the path, which is read in the background.</summary>
+    public void RunUntil(Game game, string path)
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (game.Scenes.Main!.Path != path && Stopwatch.GetElapsedTime(start).TotalSeconds < 60)
+        {
+            Run(game, 1);
+        }
+
+        game.Scenes.Main.Path.Should().Be(path);
     }
 
     public void Dispose()

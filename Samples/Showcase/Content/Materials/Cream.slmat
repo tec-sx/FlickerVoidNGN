@@ -4,9 +4,9 @@
     "texture": "Textures/Plaster.png",
     "textureScale": 0.3,
     "tint": [
-      1.52,
-      1.406,
-      1.178
+      1.43,
+      1.35,
+      1.19
     ],
     "variation": 0.25,
     "variationScale": 0.6,
