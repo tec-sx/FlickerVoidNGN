@@ -28,8 +28,11 @@ public sealed class HandoverTests : IDisposable
 
         bool asked = game.Modules.Get<InteractionKit>().Interactions.Request(ada, bram, game.Tags.Get("Input.Ask"));
         int run = RunUntil(game, acts, ada, ActStateType.Enter);
+
+        // Her last step lands as the act begins; from then on the foot is planted.
+        KeeperActTestsBuilder.Run(game, 0.4f);
         Vector3 feet = KeeperActTestsBuilder.Joint(game, ada, "foot_l");
-        KeeperActTestsBuilder.Run(game, 1.45f);
+        KeeperActTestsBuilder.Run(game, 1.05f);
         Vector3 given = KeeperActTestsBuilder.Joint(game, bram, "hand_r");
         Vector3 taken = KeeperActTestsBuilder.Joint(game, ada, "hand_r");
         Vector3 toBram = Vector3.Normalize(KeeperActTestsBuilder.Joint(game, bram, "pelvis") - KeeperActTestsBuilder.Joint(game, ada, "pelvis"));
