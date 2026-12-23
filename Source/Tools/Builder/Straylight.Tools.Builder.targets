@@ -29,6 +29,7 @@
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Foliage/Content" Assembly="Straylight.Extensions.Foliage" OutputFolder="Extensions/Foliage" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Terrain/Content" Assembly="Straylight.Extensions.Terrain" OutputFolder="Extensions/Terrain" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Water/Content" Assembly="Straylight.Extensions.Water" OutputFolder="Extensions/Water" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/Protagonist/Handling/Content" Assembly="Straylight.Kits.Handling" OutputFolder="Kits/Handling" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/World/Creatures/Content" Assembly="Straylight.Kits.Creatures" OutputFolder="Kits/Creatures" />
   </ItemGroup>
 
