@@ -17,15 +17,17 @@ public sealed class ControlSystem : GameSystem
     private readonly Game _game;
     private readonly ActionManager _input;
     private readonly RideSystem? _rides;
+    private readonly HandSystem? _hands;
     private readonly Tag _point;
     private readonly Tag _quit;
 
-    public ControlSystem(Game game, ActionManager input, RideSystem? rides)
+    public ControlSystem(Game game, ActionManager input, RideSystem? rides, HandSystem? hands)
         : base("control")
     {
         _game = game;
         _input = input;
         _rides = rides;
+        _hands = hands;
         _point = game.Tags.Declare("Input.Point");
         _quit = game.Tags.Declare("Input.Quit");
         RunsWhilePaused = true;
@@ -46,7 +48,8 @@ public sealed class ControlSystem : GameSystem
             }
 
             ReportSystem.Print(in time, text);
-            if (_rides is not null)
+            bool isTaken = _hands is not null && !hovered.IsNone && _hands.Take(hovered, _input.Pointer.HoverHit.Point);
+            if (_rides is not null && !isTaken)
             {
                 _rides.Take(hovered);
             }

@@ -5,9 +5,11 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Extensions.Props;
 using Straylight.Extensions.Vehicles;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Driving;
+using Straylight.Kits.Handling;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
@@ -42,6 +44,9 @@ public sealed class CourtyardKit : GameModule
 
     /// <summary>The player's rides; null where the game lists no vehicles or no driving.</summary>
     public RideSystem? Rides;
+
+    /// <summary>The player's hands; null where the game lists no props or no handling.</summary>
+    public HandSystem? Hands;
     public StateTree Tree = null!;
     public Tag GatherKey;
     public Tag GoalKey;
@@ -65,9 +70,10 @@ public sealed class CourtyardKit : GameModule
         Report = new ReportSystem(this);
         game.Frame.Add(FramePhaseType.Presentation, Report);
         AddRides(game);
+        AddHands(game);
         if (game.Input is not null)
         {
-            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input, Rides));
+            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input, Rides, Hands));
         }
 
         GatherKey = game.Tags.Declare("Keeper.Gather");
@@ -97,6 +103,19 @@ public sealed class CourtyardKit : GameModule
 
         Rides = new RideSystem(this, vehicles!.Vehicles, driving!.Boardings);
         game.Frame.Add(FramePhaseType.Logic, Rides);
+    }
+
+    private void AddHands(Game game)
+    {
+        PropsExtension? props;
+        HandlingKit? handling;
+        if (!game.Modules.TryGet(out props) || !game.Modules.TryGet(out handling))
+        {
+            return;
+        }
+
+        Hands = new HandSystem(game, props!.Props, handling!.Hands);
+        game.Frame.Add(FramePhaseType.Logic, Hands);
     }
 
     private void AddHud(Game game)

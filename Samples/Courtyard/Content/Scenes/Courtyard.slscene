@@ -357,6 +357,34 @@
       }
     },
     {
+      "id": "0000000000000013",
+      "name": "Apple Crate",
+      "transform": {
+        "position": [
+          1.4,
+          0,
+          1.1
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Crate.slprop"
+      }
+    },
+    {
+      "id": "0000000000000014",
+      "name": "Pot",
+      "transform": {
+        "position": [
+          -0.9,
+          0,
+          -0.9
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Pot.slprop"
+      }
+    },
+    {
       "id": "000000000000000d",
       "name": "Basket",
       "transform": {
