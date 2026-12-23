@@ -324,4 +324,16 @@ public sealed class FoliageTableTests : IDisposable
         RayHit hit;
         return _builder.Game.Physics.Raycast(in ray, 6, LayerMask.Of(PhysicsLayerType.Static), out hit);
     }
+
+    [Fact]
+    public void APlantWhoseMaterialIsGoneStandsWithTheExtensionsOwn()
+    {
+        _builder.Drawing().Build();
+        _builder.Files.Add("Foliage/Lost.slfoliage", "{ \"habit\": \"Round\", \"materials\": { \"leaf\": \"Materials/Gone.slmat\" } }");
+
+        Plant lost = _builder.Extension.Library.Find("Foliage/Lost.slfoliage");
+        Plant oak = _builder.Extension.Library.Find(Oak);
+
+        lost.Materials[0].Should().Equal(oak.Materials[0]);
+    }
 }
