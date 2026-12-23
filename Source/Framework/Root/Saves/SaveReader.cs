@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Numerics;
 using System.Text;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -85,6 +86,21 @@ public ref struct SaveReader
     {
         ReadOnlySpan<byte> span = Take(8);
         return BinaryPrimitives.ReadDoubleLittleEndian(span);
+    }
+
+    public Vector3 ReadVector()
+    {
+        float x = ReadNumber();
+        float y = ReadNumber();
+        float z = ReadNumber();
+        return new Vector3(x, y, z);
+    }
+
+    public Quaternion ReadRotation()
+    {
+        Vector3 axis = ReadVector();
+        float w = ReadNumber();
+        return new Quaternion(axis, w);
     }
 
     /// <summary>By name; a tag no longer declared reads as <see cref="Tag.None"/>.</summary>

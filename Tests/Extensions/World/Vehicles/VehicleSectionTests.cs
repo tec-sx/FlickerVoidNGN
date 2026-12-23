@@ -53,6 +53,24 @@ public class VehicleSectionTests
     }
 
     [Fact]
+    public void WhatLayOnItsRoofLiesThereStillAndIsNotToldAgain()
+    {
+        using VehicleTableTestsBuilder builder = Start();
+        builder.Run(1);
+        builder.TurnOver();
+        builder.Told.Should().ContainSingle(told => told.Type == VehicleEventType.TurnedOver);
+        builder.Save();
+        builder.Told.Clear();
+
+        builder.LoadSaved();
+        builder.Vehicles.IsOverturned(builder.Vehicle).Should().BeTrue();
+        builder.Run(2);
+
+        builder.Vehicles.IsOverturned(builder.Vehicle).Should().BeTrue();
+        builder.Told.Should().NotContain(told => told.Type == VehicleEventType.TurnedOver, "a story that hears of it would tell it twice");
+    }
+
+    [Fact]
     public void AVehicleNobodyTouchedIsNotInTheSaveAndOneMovedStandsWhereItWas()
     {
         using VehicleTableTestsBuilder builder = Start();

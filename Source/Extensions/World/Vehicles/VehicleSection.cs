@@ -10,7 +10,7 @@ namespace Straylight.Extensions.Vehicles;
 
 /// <summary>
 /// What play did to the vehicles, in a save: of each that is not as its scene made it, where it stands and how it moves, its lamps
-/// and its wear, the parts that came off and the doors that stand open, who sits in it, the route it follows and the trailer on its
+/// and its wear, whether it lies on its roof or is full of water, the parts that came off and the doors that stand open, who sits in it, the route it follows and the trailer on its
 /// hitch. Seats and parts go by their names, so a file changed since loses only what it no longer has.
 /// </summary>
 public sealed class VehicleSection : SaveSection
@@ -40,7 +40,7 @@ public sealed class VehicleSection : SaveSection
     {
         get
         {
-            return 2;
+            return 3;
         }
     }
 
@@ -89,6 +89,12 @@ public sealed class VehicleSection : SaveSection
                 {
                     ReadTrailer(ref block, entity);
                 }
+
+                if (version > 2)
+                {
+                    vehicle.IsOverturned = block.ReadBool();
+                    vehicle.IsFlooded = block.ReadBool();
+                }
             }
         }
 
@@ -104,10 +110,12 @@ public sealed class VehicleSection : SaveSection
         Quaternion rotation = _game.Transforms.GetWorldRotation(vehicle.Entity);
         Vector3 velocity = _game.Physics.GetVelocity(vehicle.Entity);
         Vector3 turning = _game.Physics.GetAngularVelocity(vehicle.Entity);
-        Write(writer, vehicle.ParkedPosition, vehicle.ParkedRotation);
-        Write(writer, position, rotation);
-        Write(writer, velocity);
-        Write(writer, turning);
+        writer.Write(vehicle.ParkedPosition);
+        writer.Write(vehicle.ParkedRotation);
+        writer.Write(position);
+        writer.Write(rotation);
+        writer.Write(velocity);
+        writer.Write(turning);
         writer.Write(vehicle.IsLocked);
         writer.Write(vehicle.HeadOn);
         writer.Write((byte)vehicle.Indicators);
@@ -148,6 +156,8 @@ public sealed class VehicleSection : SaveSection
         }
 
         writer.Write(trailer);
+        writer.Write(vehicle.IsOverturned);
+        writer.Write(vehicle.IsFlooded);
     }
 
     private void ReadTrailer(ref SaveReader reader, Entity tractor)
@@ -183,18 +193,19 @@ public sealed class VehicleSection : SaveSection
         {
             Vector3 position = _game.Transforms.GetWorldPosition(loose);
             Quaternion rotation = _game.Transforms.GetWorldRotation(loose);
-            Write(writer, position, rotation);
+            writer.Write(position);
+            writer.Write(rotation);
         }
     }
 
     private void Read(ref SaveReader reader, Vehicle vehicle)
     {
-        Vector3 parked = ReadVector(ref reader);
-        Quaternion parkedRotation = ReadRotation(ref reader);
-        Vector3 position = ReadVector(ref reader);
-        Quaternion rotation = ReadRotation(ref reader);
-        Vector3 velocity = ReadVector(ref reader);
-        Vector3 turning = ReadVector(ref reader);
+        Vector3 parked = reader.ReadVector();
+        Quaternion parkedRotation = reader.ReadRotation();
+        Vector3 position = reader.ReadVector();
+        Quaternion rotation = reader.ReadRotation();
+        Vector3 velocity = reader.ReadVector();
+        Vector3 turning = reader.ReadVector();
         _vehicles.Park(vehicle.Entity, position, rotation);
         vehicle.ParkedPosition = parked;
         vehicle.ParkedRotation = parkedRotation;
@@ -270,8 +281,8 @@ public sealed class VehicleSection : SaveSection
         Quaternion rotation = Quaternion.Identity;
         if (lies)
         {
-            position = ReadVector(ref reader);
-            rotation = ReadRotation(ref reader);
+            position = reader.ReadVector();
+            rotation = reader.ReadRotation();
         }
 
         if (part < 0 || !vehicle.File.Parts[part].Detaches)
@@ -289,38 +300,5 @@ public sealed class VehicleSection : SaveSection
             _vehicles.TakeOff(vehicle, part);
             _vehicles.DestroyPart(entity);
         }
-    }
-
-    private static void Write(SaveWriter writer, Vector3 value)
-    {
-        writer.Write(value.X);
-        writer.Write(value.Y);
-        writer.Write(value.Z);
-    }
-
-    private static void Write(SaveWriter writer, Vector3 position, Quaternion rotation)
-    {
-        Write(writer, position);
-        writer.Write(rotation.X);
-        writer.Write(rotation.Y);
-        writer.Write(rotation.Z);
-        writer.Write(rotation.W);
-    }
-
-    private static Vector3 ReadVector(ref SaveReader reader)
-    {
-        float x = reader.ReadNumber();
-        float y = reader.ReadNumber();
-        float z = reader.ReadNumber();
-        return new Vector3(x, y, z);
-    }
-
-    private static Quaternion ReadRotation(ref SaveReader reader)
-    {
-        float x = reader.ReadNumber();
-        float y = reader.ReadNumber();
-        float z = reader.ReadNumber();
-        float w = reader.ReadNumber();
-        return new Quaternion(x, y, z, w);
     }
 }

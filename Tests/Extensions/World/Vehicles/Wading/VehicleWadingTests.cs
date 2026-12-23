@@ -49,6 +49,22 @@ public class VehicleWadingTests
     }
 
     [Fact]
+    public void OneFloodedInASaveIsNotToldAgain()
+    {
+        using VehicleTableTestsBuilder builder = Slipway();
+        builder.Drive(1);
+        builder.Run(12);
+        builder.Save();
+        builder.Told.Clear();
+
+        builder.LoadSaved();
+        builder.Run(2);
+
+        builder.Vehicles.IsFlooded(builder.Vehicle).Should().BeTrue();
+        builder.Told.Should().NotContain(told => told.Type == VehicleEventType.Flooded);
+    }
+
+    [Fact]
     public void WhoeverSitsInItGetsOut()
     {
         using VehicleTableTestsBuilder builder = Slipway();

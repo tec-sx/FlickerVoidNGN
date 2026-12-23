@@ -129,12 +129,8 @@ internal sealed class RigidBodyKind : ComponentKind
             }
 
             writer.Write(names.GetId(entity));
-            writer.Write(velocity.X);
-            writer.Write(velocity.Y);
-            writer.Write(velocity.Z);
-            writer.Write(turning.X);
-            writer.Write(turning.Y);
-            writer.Write(turning.Z);
+            writer.Write(velocity);
+            writer.Write(turning);
         }
     }
 
@@ -159,20 +155,16 @@ internal sealed class RigidBodyKind : ComponentKind
         while (!reader.IsAtEnd)
         {
             EntityId id = reader.ReadId();
-            float x = reader.ReadNumber();
-            float y = reader.ReadNumber();
-            float z = reader.ReadNumber();
-            float tx = reader.ReadNumber();
-            float ty = reader.ReadNumber();
-            float tz = reader.ReadNumber();
+            Vector3 velocity = reader.ReadVector();
+            Vector3 turning = reader.ReadVector();
             Entity entity = names.Find(id);
             if (entity.IsNone || !_physics.HasBody(entity) || _physics.GetKind(entity) == BodyKindType.Static)
             {
                 continue;
             }
 
-            _physics.SetVelocity(entity, new Vector3(x, y, z));
-            _physics.SetAngularVelocity(entity, new Vector3(tx, ty, tz));
+            _physics.SetVelocity(entity, velocity);
+            _physics.SetAngularVelocity(entity, turning);
         }
     }
 }

@@ -1260,10 +1260,7 @@ public sealed class BehaviourManager
                 writer.Write(_names.GetId(value.AsEntity));
                 break;
             case BehaviourValueKindType.Point:
-                Vector3 point = value.AsPoint;
-                writer.Write(point.X);
-                writer.Write(point.Y);
-                writer.Write(point.Z);
+                writer.Write(value.AsPoint);
                 break;
         }
     }
@@ -1282,10 +1279,8 @@ public sealed class BehaviourManager
                 Entity entity = _names.Find(id);
                 return BehaviourValue.From(entity);
             case BehaviourValueKindType.Point:
-                float x = reader.ReadNumber();
-                float y = reader.ReadNumber();
-                float z = reader.ReadNumber();
-                return BehaviourValue.From(new Vector3(x, y, z));
+                Vector3 point = reader.ReadVector();
+                return BehaviourValue.From(point);
             default:
                 return BehaviourValue.None;
         }

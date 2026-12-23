@@ -120,13 +120,9 @@ internal sealed class MoverKind : ComponentKind
             writer.Write(names.GetId(entity));
             writer.Write((byte)state);
             writer.Write(running);
-            writer.Write(destination.X);
-            writer.Write(destination.Y);
-            writer.Write(destination.Z);
+            writer.Write(destination);
             writer.Write(near);
-            writer.Write(facePoint.X);
-            writer.Write(facePoint.Y);
-            writer.Write(facePoint.Z);
+            writer.Write(facePoint);
             writer.Write(steer.X);
             writer.Write(steer.Y);
         }
@@ -147,9 +143,9 @@ internal sealed class MoverKind : ComponentKind
             EntityId id = reader.ReadId();
             MoverStateType state = (MoverStateType)reader.ReadByte();
             bool running = reader.ReadBool();
-            Vector3 destination = new Vector3(reader.ReadNumber(), reader.ReadNumber(), reader.ReadNumber());
+            Vector3 destination = reader.ReadVector();
             float near = reader.ReadNumber();
-            Vector3 facePoint = new Vector3(reader.ReadNumber(), reader.ReadNumber(), reader.ReadNumber());
+            Vector3 facePoint = reader.ReadVector();
             Vector2 steer = new Vector2(reader.ReadNumber(), reader.ReadNumber());
             Entity entity = names.Find(id);
             if (entity.IsNone || !_movers.Has(entity))

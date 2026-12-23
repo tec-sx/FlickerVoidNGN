@@ -134,6 +134,44 @@ public class VehicleFeelTests
     }
 
     [Theory]
+    [InlineData("SmallCar", 0)]
+    [InlineData("SmallCar", 35)]
+    [InlineData("Van", 0)]
+    [InlineData("Van", 35)]
+    [InlineData("Truck", 0)]
+    [InlineData("Truck", 35)]
+    [InlineData("Motorcycle", 0)]
+    [InlineData("Motorcycle", 35)]
+    public void OverAKerbAtThirtyItRollsOnUpright(string name, float yaw)
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithRoad().WithPreset(name, 0, yaw)
+            .WithWall(new Vector3(0, 0, 60), new Vector3(200, 0.12f, 80), "00000000000000b1");
+        builder.Build();
+        builder.SitDown();
+        builder.Run(2);
+        builder.SpeedUp(30 / 3.6f);
+        float leaned = 0;
+        float highest = 0;
+        float slowest = float.MaxValue;
+        while (builder.Place.Z < 32)
+        {
+            float ask = builder.Speed < 30 / 3.6f ? 0.3f : 0;
+            builder.Drive(ask);
+            builder.Run();
+            leaned = MathF.Max(leaned, builder.Lean);
+            highest = MathF.Max(highest, builder.Place.Y);
+            slowest = MathF.Min(slowest, builder.Speed);
+        }
+
+        int knocks = builder.Told.Count(told => told.Type == VehicleEventType.Crashed);
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " at " + yaw + ": leans " + leaned + " degrees, " + highest + " m high, not under " + (slowest * 3.6f) + " km/h, " + knocks + " knocks");
+        leaned.Should().BeLessThan(name == "Motorcycle" ? 30 : 12);
+        highest.Should().BeLessThan(0.35f, "it does not take off");
+        (slowest * 3.6f).Should().BeGreaterThan(18);
+        knocks.Should().Be(0);
+    }
+
+    [Theory]
     [InlineData("SmallCar", 43.8f)]
     [InlineData("Van", 36.8f)]
     [InlineData("Truck", 22.3f)]

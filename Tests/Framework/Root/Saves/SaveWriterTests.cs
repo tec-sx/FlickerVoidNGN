@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -19,6 +20,8 @@ public class SaveWriterTests
         writer.Write(2.5f);
         writer.Write(0x1234_5678_9abc_def0UL);
         writer.Write(1234.5);
+        writer.Write(new Vector3(1, -2, 0.5f));
+        writer.Write(new Quaternion(0.1f, 0.2f, 0.3f, 0.9f));
         writer.Write(drunk);
         writer.Write(new EntityId(42));
         writer.Write(FactValue.From(3));
@@ -31,6 +34,8 @@ public class SaveWriterTests
         reader.ReadNumber().Should().Be(2.5f);
         reader.ReadLong().Should().Be(0x1234_5678_9abc_def0UL);
         reader.ReadDouble().Should().Be(1234.5);
+        reader.ReadVector().Should().Be(new Vector3(1, -2, 0.5f));
+        reader.ReadRotation().Should().Be(new Quaternion(0.1f, 0.2f, 0.3f, 0.9f));
         reader.ReadTag().Should().Be(drunk);
         reader.ReadId().Should().Be(new EntityId(42));
         reader.ReadFact().Should().Be(FactValue.From(3));

@@ -152,34 +152,17 @@ public sealed class TransformKind : ComponentKind
 
     internal static void WritePlace(SaveWriter writer, in Transform place)
     {
-        writer.Write(place.Position.X);
-        writer.Write(place.Position.Y);
-        writer.Write(place.Position.Z);
-        writer.Write(place.Rotation.X);
-        writer.Write(place.Rotation.Y);
-        writer.Write(place.Rotation.Z);
-        writer.Write(place.Rotation.W);
-        writer.Write(place.Scale.X);
-        writer.Write(place.Scale.Y);
-        writer.Write(place.Scale.Z);
+        writer.Write(place.Position);
+        writer.Write(place.Rotation);
+        writer.Write(place.Scale);
     }
 
     internal static Transform ReadPlace(ref SaveReader reader)
     {
         Transform place = new Transform();
-        float x = reader.ReadNumber();
-        float y = reader.ReadNumber();
-        float z = reader.ReadNumber();
-        place.Position = new Vector3(x, y, z);
-        float rx = reader.ReadNumber();
-        float ry = reader.ReadNumber();
-        float rz = reader.ReadNumber();
-        float rw = reader.ReadNumber();
-        place.Rotation = new Quaternion(rx, ry, rz, rw);
-        float sx = reader.ReadNumber();
-        float sy = reader.ReadNumber();
-        float sz = reader.ReadNumber();
-        place.Scale = new Vector3(sx, sy, sz);
+        place.Position = reader.ReadVector();
+        place.Rotation = reader.ReadRotation();
+        place.Scale = reader.ReadVector();
         return place;
     }
 

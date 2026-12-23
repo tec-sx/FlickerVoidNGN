@@ -243,13 +243,8 @@ internal sealed class AnimatorKind : ComponentKind
         {
             AnimationTarget target = pair.Value;
             writer.Write(pair.Key);
-            writer.Write(target.Position.X);
-            writer.Write(target.Position.Y);
-            writer.Write(target.Position.Z);
-            writer.Write(target.Rotation.X);
-            writer.Write(target.Rotation.Y);
-            writer.Write(target.Rotation.Z);
-            writer.Write(target.Rotation.W);
+            writer.Write(target.Position);
+            writer.Write(target.Rotation);
             writer.Write(target.HasRotation);
             writer.Write(target.Weight);
         }
@@ -294,8 +289,8 @@ internal sealed class AnimatorKind : ComponentKind
 
     private static AnimationTarget ReadTarget(ref SaveReader reader)
     {
-        Vector3 position = new Vector3(reader.ReadNumber(), reader.ReadNumber(), reader.ReadNumber());
-        Quaternion rotation = new Quaternion(reader.ReadNumber(), reader.ReadNumber(), reader.ReadNumber(), reader.ReadNumber());
+        Vector3 position = reader.ReadVector();
+        Quaternion rotation = reader.ReadRotation();
         bool hasRotation = reader.ReadBool();
         float weight = reader.ReadNumber();
         return new AnimationTarget(position, rotation, hasRotation, weight);

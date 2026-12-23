@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -85,6 +86,21 @@ public sealed class SaveWriter : IBufferWriter<byte>
     {
         Span<byte> span = Take(8);
         BinaryPrimitives.WriteDoubleLittleEndian(span, value);
+    }
+
+    public void Write(Vector3 value)
+    {
+        Write(value.X);
+        Write(value.Y);
+        Write(value.Z);
+    }
+
+    public void Write(Quaternion value)
+    {
+        Write(value.X);
+        Write(value.Y);
+        Write(value.Z);
+        Write(value.W);
     }
 
     /// <summary>By name; <see cref="Tag.None"/> as an empty name.</summary>
