@@ -219,6 +219,18 @@ public class RuleTypesTests
     }
 
     [Fact]
+    public void ARequirementThatIsNoObjectThrows()
+    {
+        RuleTypes rules = new RuleTypesTestsBuilder().Build();
+        using JsonDocument document = JsonDocument.Parse("\"Skill.Lockpick\"");
+        JsonElement data = document.RootElement.Clone();
+
+        Action read = () => rules.ReadRequirement(data);
+
+        read.Should().Throw<JsonException>();
+    }
+
+    [Fact]
     public void ReadsARequirementWithItsCheckAndWhatItNeeds()
     {
         RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();

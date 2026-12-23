@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
@@ -28,12 +27,6 @@ public sealed class DefinitionKindTestsBuilder
         { "tags": [ "Item.Ale", "Item.Drink", "Slot.Hand", "Thing.Bell", "Interactable.Bell", "Interactor.Ada", "Interactor.Person", "Role.Keeper", "Action.Ring", "Action.Kick",
           "Input.Use", "Bell.Rung", "Map.Town", "Marker.Bell", "Quest.Ring", "Quest.Ring.Rung", "Speaker.Bell", "Person.Ada", "Skill.Ears", "Skill.Hands", "Skill.Kind",
           "Perk.Keen", "Drink", "Status.Keen", "Ability.Listen", "Check.Tune", "Bell.Loudness" ] }
-        """;
-
-    private const string Controls = """
-        { "actions": [ { "id": "Input.Use", "bindings": [ { "key": "E" } ] } ],
-          "contexts": [ { "id": "Input.Context.World", "actions": [ "Input.Use" ] }, { "id": "Input.Context.Dialogue", "actions": [ ] } ],
-          "world": "Input.Context.World" }
         """;
 
     private const string Scene = """
@@ -132,29 +125,30 @@ public sealed class DefinitionKindTestsBuilder
 
         files.Add("Data/Loudness.sldata", "{ \"type\": \"attribute\", \"id\": \"Bell.Loudness\", \"start\": 6 }");
         files.Add("Tags.sltags", Tags);
-        files.Add("Controls.slinput", Controls);
         files.Add("Yard.slscene", Scene);
         MemoryLogOutput output = new MemoryLogOutput(256, 64 * 1024);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
-        options.Engine.Input = true;
         options.Engine.Log.Outputs = new ILogOutput[] { output };
         options.Engine.Resources.Sources = new IFileSource[] { files };
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";
-        options.InputMap = "Controls.slinput";
+        options.Interface = false;
         options.StartScene = "Yard.slscene";
         options.Seed = 5;
+        InteractionKit interaction = new InteractionKit();
         InventoryKit inventory = new InventoryKit();
         AttributesKit attributes = new AttributesKit();
         AbilitiesKit abilities = new AbilitiesKit();
-        options.Modules = new GameModule[] { new InteractionKit(), inventory, attributes, abilities, new MapKit(), new DialogueKit(), new StoryKit() };
+        options.Modules = new GameModule[] { interaction, inventory, attributes, abilities, new MapKit(), new DialogueKit(), new StoryKit() };
         using Game game = Game.Create(options);
         Run(game, 3);
-        game.Engine.Input!.Events.Add(InputEvent.KeyDown(Key.E));
+        Entity player = game.Names.Find(EntityId.Parse("00000000000000a1"));
+        Tag use = game.Tags.Get("Input.Use");
+        interaction.Interactions.Press(player, use);
         Run(game, 3);
-        game.Engine.Input.Events.Add(InputEvent.KeyUp(Key.E));
+        interaction.Interactions.Release(player, use);
         ItemDefinition? ale = inventory.Inventories.FindItem(game.Tags.Get("Item.Ale"));
         if (ale is not null)
         {
