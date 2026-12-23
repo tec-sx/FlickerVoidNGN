@@ -25,7 +25,7 @@ public sealed class TouchTableTests : IDisposable
         touches.Write(_points, 0.5f);
         _points.Velocity[0].Should().Be(Vector3.Zero);
 
-        game.Transforms.SetLocalPosition(walker, new Vector3(2, 0, 0));
+        game.Transforms.SetWorld(walker, new Vector3(2, 0, 0), Quaternion.Identity);
         _points.Clear();
         touches.Write(_points, 0.5f);
 

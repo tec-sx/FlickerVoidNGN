@@ -16,6 +16,6 @@ public struct FoliageEvent
     public Vector3 Direction;
     public float Height;
 
-    /// <summary>The fallen trunk, or who came in.</summary>
+    /// <summary>The fallen trunk, if one lies.</summary>
     public Entity Other;
 }

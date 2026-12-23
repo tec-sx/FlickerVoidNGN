@@ -66,8 +66,6 @@ internal sealed class PlantFile
     public bool Blocks;
     public float Stump;
     public bool FallsAsBody;
-    public string FellSound = string.Empty;
-    public string RustleSound = string.Empty;
 
     public bool IsTuft
     {

@@ -65,9 +65,6 @@ internal static class PlantFileReader
         FieldReader fells = fields.Inside("fells"u8);
         file.Stump = fells.Number("stump"u8, file.Stump, 0, 3);
         file.FallsAsBody = fells.Switch("trunk"u8, file.FallsAsBody);
-        FieldReader sounds = fields.Inside("sounds"u8);
-        file.FellSound = sounds.Text("fell"u8, string.Empty);
-        file.RustleSound = sounds.Text("rustle"u8, string.Empty);
         fields.TellUnread();
         return file;
     }
