@@ -14,15 +14,21 @@ using Straylight.Engine.Services.Mathematics;
 namespace Straylight.Engine.Graphics.Rendering.Geometry;
 
 /// <summary>
-/// Turns the scene's instance batches into draws, one for each part of the mesh's finest level, placed at the identity with their
-/// copies on the GPU, culled as a whole against the view (counted in <see cref="RenderStatistics"/>) and drawing their stand-in
-/// beyond its distance from the focus; then culls the copies of the batches in view one by one on the GPU (Instancing.hlsl), which
+/// Turns the scene's instance batches into draws, one for each part of the level of detail their size on screen asks for, placed at the
+/// identity with their copies on the GPU, culled as a whole against the view (counted in <see cref="RenderStatistics"/>) and drawing
+/// their stand-in beyond its distance from the focus; a batch that thins draws fewer, larger copies once the coarsest level is too
+/// fine for it. Then it culls the copies of the batches in view one by one on the GPU (Instancing.hlsl), which
 /// writes the indirect arguments the geometry pass draws them with, and tallies the copies it keeps, read back when the frame's
-/// slot comes round again. Shadows draw every copy of a batch whose box reaches into them, through its shadow mesh when it has one.
+/// slot comes round again. Shadows draw every copy of a batch whose box reaches into them, unless it casts none, through its shadow
+/// mesh when it has one, else at its finest level, so a shadow never changes with the view.
 /// </summary>
 internal sealed class InstancingPass : IDisposable
 {
     private const int GroupSize = 64;
+
+    /// <summary>The least share of its copies a batch that thins draws, and the most its copies grow for it.</summary>
+    private const float LeastShare = 0.125f;
+    private const float MostGrowth = 2;
 
     private readonly GraphicsDevice _device;
     private readonly MeshTable _meshes;
@@ -100,6 +106,13 @@ internal sealed class InstancingPass : IDisposable
                 sphere = _meshes.GetBounds(standIn);
             }
 
+            // What sways and turns to the camera reaches past its mesh at rest.
+            ref readonly SwayProfile sway = ref batches.Sway[row];
+            float radius = sphere.Radius;
+            float swing = (sway.Height * (sway.Bend + sway.Touch) / 2) + sway.Branch + sway.Flutter;
+            sphere = new BoundingSphere(sphere.Center, sphere.Radius + swing);
+            Vector3 reach = new Vector3(swing * batches.MaxScale[row]);
+            box = new Bounds(box.Min - reach, box.Max + reach);
             bool inView = view.Intersects(box);
             if (inView)
             {
@@ -119,7 +132,8 @@ internal sealed class InstancingPass : IDisposable
             batch.Visible = buffers.Visible!;
             batch.Arguments = buffers.Arguments!;
             batch.CopyCount = batches.CopyCount[row];
-            batch.Scales = batches.PackScales(row);
+            float growth = PickLevel(context, buffers, ref batch, batches, radius);
+            batch.Scales = batches.PackScales(row, growth);
             batch.MiddleScale = (batches.MinScale[row] + batches.MaxScale[row]) / 2;
             batch.Sphere = sphere;
             batch.Box = box;
@@ -142,11 +156,16 @@ internal sealed class InstancingPass : IDisposable
         {
             BatchDraw batch = frameBatches[index];
             MeshHandle shadowMesh = batches.ShadowMesh[batch.Row];
+            bool casts = batches.CastsShadows[batch.Row];
             bool ownShadow = shadowMesh.IsNone || _meshes.GetLevelCount(shadowMesh) == 0;
-            AddParts(draws, batches, index, batch, batch.Mesh, true, ownShadow);
-            if (!ownShadow)
+            AddParts(draws, batches, index, batch, batch.Mesh, batch.Level, true, casts && ownShadow && batch.Level == 0);
+            if (casts && !ownShadow)
             {
-                AddParts(draws, batches, index, batch, shadowMesh, false, true);
+                AddParts(draws, batches, index, batch, shadowMesh, 0, false, true);
+            }
+            else if (casts && batch.Level > 0)
+            {
+                AddParts(draws, batches, index, batch, batch.Mesh, 0, false, true);
             }
         }
     }
@@ -176,7 +195,7 @@ internal sealed class InstancingPass : IDisposable
             ref readonly BatchDraw batch = ref batches[index];
             if (batch.InView)
             {
-                int groups = (batch.CopyCount + GroupSize - 1) / GroupSize;
+                int groups = (batch.ViewCount + GroupSize - 1) / GroupSize;
                 Dispatch(context, in batch, counted, groups);
             }
         }
@@ -222,7 +241,7 @@ internal sealed class InstancingPass : IDisposable
         constants.Copies = batch.Copies.BindlessIndex;
         constants.Visible = batch.Visible.BindlessIndex;
         constants.Arguments = batch.Arguments.BindlessIndex;
-        constants.Count = (uint)batch.CopyCount;
+        constants.Count = (uint)batch.ViewCount;
         constants.Parts = (uint)parts.Length;
         constants.Counted = counted.BindlessIndex;
         constants.Scales = batch.Scales;
@@ -273,11 +292,41 @@ internal sealed class InstancingPass : IDisposable
         context.Statistics.CopiesDrawn = BitConverter.ToInt32(bytes);
     }
 
-    /// <summary>Adds the parts of the mesh's finest level, drawn with the batch's copies; the shadow mesh's take no materials.</summary>
-    private void AddParts(DrawList draws, InstanceBatches batches, int batchIndex, in BatchDraw batch, MeshHandle mesh, bool drawn, bool casts)
+    /// <summary>
+    /// The level the batch draws at and how many of its copies the view takes, by how large a copy looks at the point of the batch's box
+    /// nearest the camera; gives how much each copy grows for those left out.
+    /// </summary>
+    private float PickLevel(RenderContext context, BatchBuffers buffers, ref BatchDraw batch, InstanceBatches batches, float radius)
+    {
+        batch.Level = 0;
+        batch.ViewCount = batch.CopyCount;
+        float scale = batches.DetailScale[batch.Row];
+        if (scale <= 0)
+        {
+            return 1;
+        }
+
+        int levels = _meshes.GetLevelCount(batch.Mesh);
+        Vector3 nearest = Vector3.Clamp(context.Camera.Position, batch.Box.Min, batch.Box.Max);
+        float size = LevelOfDetail.SizeOnScreen(nearest, radius * batches.MaxScale[batch.Row], context.View) * scale;
+        batch.Level = LevelOfDetail.Pick(size, buffers.Level, levels);
+        buffers.Level = batch.Level;
+        float share = size * (1 << levels);
+        if (!batches.Thins[batch.Row] || share >= 1)
+        {
+            return 1;
+        }
+
+        share = MathF.Max(share, LeastShare);
+        batch.ViewCount = Math.Max((int)MathF.Ceiling(batch.CopyCount * share), 1);
+        return MathF.Min(1 / MathF.Sqrt(share), MostGrowth);
+    }
+
+    /// <summary>Adds the parts of the mesh's level, drawn with the batch's copies; the shadow mesh's take no materials.</summary>
+    private void AddParts(DrawList draws, InstanceBatches batches, int batchIndex, in BatchDraw batch, MeshHandle mesh, int level, bool drawn, bool casts)
     {
         ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
-        ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, 0);
+        ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
         ref readonly MeshPlace place = ref _meshes.GetPlace(mesh);
         for (int at = 0; at < levelParts.Length; at++)
         {
@@ -289,7 +338,7 @@ internal sealed class InstancingPass : IDisposable
             }
 
             MaterialHandle material = MaterialHandle.None;
-            if (drawn)
+            if (drawn || mesh == batch.Mesh)
             {
                 material = batches.GetMaterial(batch.Row, partNumber);
             }

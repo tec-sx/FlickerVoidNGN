@@ -17,8 +17,8 @@ namespace Straylight.Engine.Graphics.Rendering.Probes;
 /// <summary>
 /// Builds the scene as rays see it while the frame traces rays: the parts' bottom-level structures (<see cref="MeshStructures"/>),
 /// then the top-level one placing every draw that casts a shadow, in the view or not, each with its draw's number as its id and
-/// cutout draws not opaque, so shaders test their paint. Rays pass through glass and see a batch's own model rather than its shadow
-/// mesh. An instanced skin places each of its copies where it stands as the mesh's part unposed, one structure for them all. A
+/// cutout draws not opaque, so shaders test their paint. Rays pass through glass and see a batch's shadow mesh where it has one, and
+/// nothing of a batch that casts no shadow. An instanced skin places each of its copies where it stands as the mesh's part unposed, one structure for them all. A
 /// batch's part places each of its copies, the batches nearest the focus first, until <see cref="MaxTracedCopies"/> are placed. It
 /// runs after skinning, so posed parts are traced in this frame's pose; without ray tracing it holds nothing.
 /// </summary>
@@ -137,15 +137,6 @@ internal sealed class RayTracingPass : IDisposable
         _structures.Dispose();
     }
 
-    /// <summary>Whether the batch draw draws the batch's own model, which rays see, rather than its shadow mesh or glass.</summary>
-    private static bool IsTraced(RenderContext context, int draw)
-    {
-        DrawList draws = context.Draws;
-        ReadOnlySpan<BatchDraw> batches = context.Batches;
-        BatchDraw batch = batches[draws.Batch[draw]];
-        return draws.Mesh[draw] == batch.Mesh && (draws.MaterialFlags[draw] & MaterialFlags.Transparent) == 0;
-    }
-
     /// <summary>How many copies each batch draw places, the batches nearest the focus first; gives the sum.</summary>
     private int PlanCopies(RenderContext context)
     {
@@ -172,7 +163,7 @@ internal sealed class RayTracingPass : IDisposable
         {
             int draw = first + at;
             _tracedCopies[at] = 0;
-            if (!IsTraced(context, draw))
+            if (!draws.Casts[draw])
             {
                 continue;
             }

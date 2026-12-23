@@ -12,4 +12,7 @@ public struct VertexPlace
     public uint Positions;
     public uint PreviousPositions;
     public uint Attributes;
+
+    /// <summary>Where the mesh's <see cref="VertexSway"/> starts; 0 for a mesh without, as a mesh's vertices come first.</summary>
+    public uint Sway;
 }

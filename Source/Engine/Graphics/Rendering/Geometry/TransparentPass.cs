@@ -34,7 +34,7 @@ internal sealed class TransparentPass : IDisposable
         ShaderBytecode vertexShader = shaders.Load("Scene", "VertexMain");
         PixelFormat[] formats = new PixelFormat[] { ScreenTargets.HdrFormat };
         DepthState depth = new DepthState(true, false);
-        _masters = new MasterPipelines(device, resources, materials, vertexShader, formats, ScreenTargets.DepthFormat, depth, "Transparent");
+        _masters = new MasterPipelines(device, resources, materials, vertexShader, vertexShader, formats, ScreenTargets.DepthFormat, depth, "Transparent");
     }
 
     /// <summary>The glass in view, farthest first; makes the copy of the scene behind it the first time there is any, before the frame is written.</summary>

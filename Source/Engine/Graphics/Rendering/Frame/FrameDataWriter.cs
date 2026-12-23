@@ -38,6 +38,8 @@ internal sealed class FrameDataWriter : IDisposable
     private Vector2 _previousJitter;
     private Vector4 _previousDepthAxis;
     private uint _number;
+    private Wind _wind;
+    private double _windTime;
 
     public FrameDataWriter(GraphicsDevice device, int framesInFlight)
     {
@@ -104,6 +106,7 @@ internal sealed class FrameDataWriter : IDisposable
         WriteTargets(ref data, context);
         data.GroundColor = LightGatherPass.GetIndexOrNone(context.Textures, context.Scene.GroundColor);
         data.GroundColorRect = context.Scene.GroundColorRect;
+        WriteWind(ref data, context);
 
         // Ray Reconstruction asks for samples that hold no pattern, so a denoised frame's noise is drawn afresh by its number.
         data.NoiseFrame = GpuLight.None;
@@ -324,6 +327,36 @@ internal sealed class FrameDataWriter : IDisposable
         data.HazeHeightFalloff = mood.HazeHeightFalloff;
     }
 
+    // The wind now and as it stood the frame before, so what sways has true motion.
+    private void WriteWind(ref FrameData data, RenderContext context)
+    {
+        LightingMood mood = context.Mood;
+        double time = context.Scene.Time;
+        Wind before = _wind;
+        _wind.Follow(mood, time, _windTime);
+        _windTime = time;
+        if (context.ResetsHistory)
+        {
+            before = _wind;
+        }
+
+        context.Wind = _wind;
+        data.WindAlong = _wind.Along;
+        data.WindSpeed = _wind.Speed;
+        data.WindGust = _wind.Gusts;
+        data.WindTravel = _wind.Travel;
+        data.PreviousWindTravel = before.Travel;
+        data.WindTime = _wind.Time;
+        data.PreviousWindTime = before.Time;
+        data.LeafTurn = mood.LeafTurn;
+        data.LeafFall = mood.LeafFall;
+        data.TouchMap = GpuLight.None;
+        if (context.HasFocus)
+        {
+            data.Focus = new Vector4(context.Focus, 1);
+        }
+    }
+
     private static void WriteTargets(ref FrameData data, RenderContext context)
     {
         ScreenTargets targets = context.Targets;
@@ -395,6 +428,7 @@ internal sealed class FrameDataWriter : IDisposable
             record.BlendsOffset = 0;
             record.FirstCopy = 0;
             record.Morphs = GpuLight.None;
+            record.SetSway(SwayProfile.Still);
             SkinnedCopyDraw skinned;
             if (context.TryGetSkinnedCopies(index, out skinned))
             {
@@ -427,6 +461,7 @@ internal sealed class FrameDataWriter : IDisposable
                 record.World = Matrix4x4.Identity;
                 record.PreviousWorld = Matrix4x4.Identity;
                 record.Scales = batch.Scales;
+                record.SetSway(context.Scene.InstanceBatches.Sway[batch.Row]);
             }
             else
             {
@@ -448,6 +483,7 @@ internal sealed class FrameDataWriter : IDisposable
             record.Positions = vertices.Positions;
             record.PreviousPositions = vertices.PreviousPositions;
             record.Attributes = vertices.Attributes;
+            record.Sway = vertices.Sway;
             record.FirstVertex = (uint)part.FirstVertex;
             record.Texture = white;
             if (!part.Texture.IsNone)

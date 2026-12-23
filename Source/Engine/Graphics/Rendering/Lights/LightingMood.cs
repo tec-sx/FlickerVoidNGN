@@ -300,6 +300,18 @@ public sealed class LightingMood
     /// <summary>How much of their colour the farthest things lose, from 0 (none) to 1 (all, leaving their luminance).</summary>
     public float DepthFarAmount;
 
+    /// <summary>How fast the wind blows, in metres a second, the way <see cref="FogWind"/> says: what sways and what waves goes by it.</summary>
+    public float Wind = 2;
+
+    /// <summary>How far gusts take the wind from its mean speed: 0 blows evenly, 1 falls still and blows twice as hard by turns.</summary>
+    public float WindGust = 0.4f;
+
+    /// <summary>How far the leaves have turned to their autumn colour, from 0 to 1.</summary>
+    public float LeafTurn;
+
+    /// <summary>How many of the leaves have fallen, from 0 to 1.</summary>
+    public float LeafFall;
+
     /// <summary>
     /// Whether the renderer can light with it: every number finite, and a sun and a moon whose directions have a length. The mood's
     /// fields take any number the level above writes, and one that is not finite would stay in the fog's light and the probes for good.
@@ -388,6 +400,10 @@ public sealed class LightingMood
         whole &= Finite.Is(DepthFarStart);
         whole &= Finite.Is(DepthFarEnd);
         whole &= Finite.Is(DepthFarAmount);
+        whole &= Finite.Is(Wind);
+        whole &= Finite.Is(WindGust);
+        whole &= Finite.Is(LeafTurn);
+        whole &= Finite.Is(LeafFall);
         return whole;
     }
 
@@ -479,6 +495,10 @@ public sealed class LightingMood
         DepthFarStart = other.DepthFarStart;
         DepthFarEnd = other.DepthFarEnd;
         DepthFarAmount = other.DepthFarAmount;
+        Wind = other.Wind;
+        WindGust = other.WindGust;
+        LeafTurn = other.LeafTurn;
+        LeafFall = other.LeafFall;
     }
 
     /// <summary>The depth tone its depth values spell.</summary>

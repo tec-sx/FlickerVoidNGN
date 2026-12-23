@@ -122,9 +122,27 @@ struct FrameData
     float4 GroundColorRect;
     // What the water's shaders share this frame (Water.hlsl), None without water in view.
     uint Water;
+    // The wind (Wind.cs): the way it blows over the ground, its mean speed in metres a second, how far gusts take it from that, how
+    // far the air has gone and the seconds of weather, now and the frame before.
+    float2 WindAlong;
+    float WindSpeed;
+    float WindGust;
+    float WindTravel;
+    float PreviousWindTravel;
+    float WindTime;
+    float PreviousWindTime;
+    // How far leaves have turned to their autumn colour and how many have fallen.
+    float LeafTurn;
+    float LeafFall;
+    // Where the ground was touched (Touch.hlsl), which plants bend from, None for none; the world's x and z of its first corner,
+    // then 1 over its width.
+    uint TouchMap;
+    float4 TouchRect;
+    // The point the view is about, its w 0 without one.
+    float4 Focus;
 };
 
-static const uint FrameDataSize = 672;
+static const uint FrameDataSize = 752;
 static const uint None = 0xFFFFFFFF;
 
 // PCG's output hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
@@ -230,6 +248,18 @@ FrameData LoadFrame(uint index)
     frame.GroundColor = buffer.Load<uint>(640);
     frame.GroundColorRect = buffer.Load<float4>(656);
     frame.Water = buffer.Load<uint>(644);
+    frame.WindAlong = buffer.Load<float2>(672);
+    frame.WindSpeed = buffer.Load<float>(680);
+    frame.WindGust = buffer.Load<float>(684);
+    frame.WindTravel = buffer.Load<float>(688);
+    frame.PreviousWindTravel = buffer.Load<float>(692);
+    frame.WindTime = buffer.Load<float>(696);
+    frame.PreviousWindTime = buffer.Load<float>(700);
+    frame.LeafTurn = buffer.Load<float>(704);
+    frame.LeafFall = buffer.Load<float>(708);
+    frame.TouchMap = buffer.Load<uint>(712);
+    frame.TouchRect = buffer.Load<float4>(720);
+    frame.Focus = buffer.Load<float4>(736);
     frame.Buffer = index;
     return frame;
 }

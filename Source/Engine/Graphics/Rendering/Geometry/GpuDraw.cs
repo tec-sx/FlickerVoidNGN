@@ -1,5 +1,7 @@
+using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Straylight.Engine.Graphics.Scene;
 
 namespace Straylight.Engine.Graphics.Rendering.Geometry;
 
@@ -10,12 +12,13 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// a hit triangle's corners, for a batch's part its copies' smallest and largest size as two halves, the centre of its box with how
 /// wholly it takes that depth for the depth tone, for a gathering of instanced skins where its part's skin starts among its vertices, its
 /// first copy and its morph moves (None for none), then its part's first vertex in the mesh and its first index in the buffer, which
-/// rays add to the triangle they hit. 240 bytes.
+/// rays add to the triangle they hit, and for a batch its <see cref="SwayProfile"/> in eight halves with where its mesh's sway
+/// starts (0 for none). 272 bytes, whole sixteens.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct GpuDraw
 {
-    public const int Size = 240;
+    public const int Size = 272;
 
     public Matrix4x4 World;
     public Matrix4x4 PreviousWorld;
@@ -39,4 +42,28 @@ internal struct GpuDraw
     public uint Morphs;
     public uint FirstVertex;
     public uint FirstIndex;
+    public Half Bend;
+    public Half Branch;
+    public Half Flutter;
+    public Half Touch;
+    public Half Height;
+    public Half Radius;
+    public Half FadeTo;
+    public Half Facing;
+    public uint Sway;
+    public uint SwayPadding1;
+    public uint SwayPadding2;
+    public uint SwayPadding3;
+
+    public void SetSway(in SwayProfile sway)
+    {
+        Bend = (Half)sway.Bend;
+        Branch = (Half)sway.Branch;
+        Flutter = (Half)sway.Flutter;
+        Touch = (Half)sway.Touch;
+        Height = (Half)sway.Height;
+        Radius = (Half)sway.Radius;
+        FadeTo = (Half)sway.FadeTo;
+        Facing = (Half)sway.Facing;
+    }
 }

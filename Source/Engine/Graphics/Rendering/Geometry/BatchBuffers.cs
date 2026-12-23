@@ -43,6 +43,9 @@ internal sealed class BatchBuffers : IDisposable
     /// <summary>The frame the batch was last drawn in, so batches the scene dropped are let go.</summary>
     public int LastFrame;
 
+    /// <summary>The level of detail the batch was last drawn at; -1 before the first.</summary>
+    public int Level = -1;
+
     public GpuBuffer? Visible { get; private set; }
 
     public GpuBuffer? Arguments { get; private set; }

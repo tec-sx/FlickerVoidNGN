@@ -21,6 +21,9 @@ public sealed class MasterFile
     /// <summary>Whether both sides of its surfaces are drawn, the back's normal turned toward the camera, as cards of leaves need.</summary>
     public bool TwoSided { get; set; }
 
+    /// <summary>Whether its surfaces move as their batch's <c>SwayProfile</c> says; the rest pay nothing for it.</summary>
+    public bool Sways { get; set; }
+
     public List<ShaderParameter> Parameters { get; set; } = new List<ShaderParameter>();
 
     /// <summary>The pixel shader the content build compiles for the master: the transparent pass's for glass, else the geometry pass's.</summary>

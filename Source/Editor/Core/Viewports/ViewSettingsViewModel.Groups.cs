@@ -78,6 +78,11 @@ public sealed partial class ViewSettingsViewModel
         haze.Add(Fields[M.HazeHeight], "Height", "m");
         haze.Add(Fields[M.HazeHeightFalloff], "Height falloff", "/m");
         haze.Add(Fields[M.HazeFromSky], "From sky");
+        ViewSettingsGroup wind = fog.Section("Wind", "Fog", "Speed · Gusts · Leaves");
+        wind.Add(Fields[M.Wind], "Speed", "m/s");
+        wind.Add(Fields[M.WindGust], "Gusts");
+        wind.Add(Fields[M.LeafTurn], "Leaves turned");
+        wind.Add(Fields[M.LeafFall], "Leaves fallen");
         ViewSettingsGroup beams = fog.Section("Beams", "Sun", "Color · Intensity · Height");
         beams.Add(Fields[M.BeamColor], "Beam color");
         beams.Add(Fields[M.BeamIntensity], "Intensity");
