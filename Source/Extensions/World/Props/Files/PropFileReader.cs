@@ -39,6 +39,7 @@ internal static class PropFileReader
         file.Handle = (PropHandleType)fields.Word("handle"u8, HandleNames, 0);
         file.IsObstacle = fields.Switch("obstacle"u8, true);
         file.Burns = fields.Switch("burns"u8, true);
+        file.Marks = fields.Switch("marks"u8, true);
         file.Looks = ReadLooks(fields);
         file.Variants = ReadVariants(fields, file);
         file.Parts = ReadParts(fields, file, matter);

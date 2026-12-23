@@ -5,6 +5,7 @@ using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Props.Files;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Looks;
@@ -38,9 +39,9 @@ internal sealed class PropMarks
         _game = game;
     }
 
-    public void Add(string material, Vector3 over, float size)
+    public void Add(PropFile file, string material, Vector3 over, float size)
     {
-        if (material.Length == 0 || _game.Graphics is null)
+        if (!file.Marks || material.Length == 0 || _game.Graphics is null)
         {
             return;
         }

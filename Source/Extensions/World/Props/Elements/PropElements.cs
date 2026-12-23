@@ -34,7 +34,7 @@ public sealed class PropElements
     private const int Sides = 7;
     private const float LeastBuoyancy = 0.2f;
     private const float MostBuoyancy = 10;
-    private const float WaterDensity = 1000;
+    internal const float WaterDensity = 1000;
 
     private static readonly Vector3 FireColor = new Vector3(1, 0.55f, 0.2f);
 
@@ -98,6 +98,13 @@ public sealed class PropElements
 
         _props.Tell(PropEventType.Extinguished, prop, by, -1, 0);
         return true;
+    }
+
+    /// <summary>Pours water over it: it is put out, and catches no fire until it is dried.</summary>
+    public void Douse(Entity prop, Entity by)
+    {
+        Extinguish(prop, by);
+        _props.Get(prop).Set(PropFlags.Wet, true);
     }
 
     public void Dry(Entity prop)
@@ -202,7 +209,7 @@ public sealed class PropElements
         Vector3 at = _game.Transforms.GetWorldPosition(prop);
         Bounds box = row.Model.Bounds;
         float width = 2.6f * MathF.Max(box.Extents.X, box.Extents.Z);
-        _props.Marks.Add(PropsExtension.ScorchMaterial, at, width);
+        _props.Marks.Add(row.Model.File, PropsExtension.ScorchMaterial, at, width);
         _props.Tell(PropEventType.BurntOut, prop, Entity.None, -1, 0);
         _props.Pieces.Break(prop, at, 0.5f, Entity.None);
     }

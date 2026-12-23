@@ -36,6 +36,9 @@ public sealed class PropFile
 
     /// <summary>False keeps it from burning whatever it is made of.</summary>
     public bool Burns = true;
+
+    /// <summary>False keeps it from leaving dust or a scorch where it broke or burnt.</summary>
+    public bool Marks = true;
     public PropLook[] Looks = Array.Empty<PropLook>();
     public PropVariant[] Variants = Array.Empty<PropVariant>();
     public PropPart[] Parts = Array.Empty<PropPart>();
@@ -103,7 +106,7 @@ public sealed class PropFile
     }
 
     /// <summary>The part whose joint the part moves by, itself or one it is on; -1 for one that is part of the prop itself.</summary>
-    internal int FindMoving(int part)
+    public int FindMoving(int part)
     {
         int at = part;
         while (at >= 0 && Parts[at].Joint.Type == PropJointType.None)
@@ -114,7 +117,8 @@ public sealed class PropFile
         return at;
     }
 
-    internal static PropFile? Read(JsonElement root, string path, Matter.PropMatterTable matter, List<string> problems)
+    /// <summary>The prop a file's root describes, what is wrong in it added to the problems; null for one with no part.</summary>
+    public static PropFile? Read(JsonElement root, string path, Matter.PropMatterTable matter, List<string> problems)
     {
         return PropFileReader.Read(root, path, matter, problems);
     }

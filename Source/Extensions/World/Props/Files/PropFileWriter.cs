@@ -49,6 +49,11 @@ public static class PropFileWriter
             AddRaw(text, "burns", "false");
         }
 
+        if (!file.Marks)
+        {
+            AddRaw(text, "marks", "false");
+        }
+
         string[] looks = new string[file.Looks.Length];
         for (int i = 0; i < looks.Length; i++)
         {
