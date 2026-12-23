@@ -58,6 +58,17 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
         }
     }
 
+    /// <summary>Runs a second, and on until the ways over the level's ground are found, which is work in the background.</summary>
+    public static void RunUntilSettled(Game game)
+    {
+        Run(game, 60);
+        long start = Stopwatch.GetTimestamp();
+        while (game.Navigation.Paths.IsBuilding && Stopwatch.GetElapsedTime(start).TotalSeconds < 60)
+        {
+            Run(game, 1);
+        }
+    }
+
     /// <summary>Runs until the level is the one of the path, which is read in the background.</summary>
     public void RunUntil(Game game, string path)
     {

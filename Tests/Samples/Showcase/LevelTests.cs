@@ -62,7 +62,7 @@ public sealed class LevelTests : IDisposable
     public void ALevelRunsWithoutAllocating(string level)
     {
         Game game = _builder.Build(level, false);
-        LevelTestsBuilder.Run(game, 60);
+        LevelTestsBuilder.RunUntilSettled(game);
 
         long made = Straylight.Tests.Allocations.Least(() => LevelTestsBuilder.Run(game, 60));
 
