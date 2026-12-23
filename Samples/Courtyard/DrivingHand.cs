@@ -60,6 +60,13 @@ internal sealed class DrivingHand
             return;
         }
 
+        if (_step == 5)
+        {
+            Add(InputEvent.KeyUp(Key.E));
+            _step = 6;
+            return;
+        }
+
         DriveReading reading = _driving.Reading;
         if (reading.Vehicle.IsNone || _driving.Boardings.GetState(_game.Player) != BoardingStateType.Seated)
         {
@@ -84,11 +91,6 @@ internal sealed class DrivingHand
             Add(InputEvent.KeyUp(Key.D));
             Add(InputEvent.KeyDown(Key.E));
             _step = 5;
-        }
-        else if (_step == 5)
-        {
-            Add(InputEvent.KeyUp(Key.E));
-            _step = 6;
         }
     }
 

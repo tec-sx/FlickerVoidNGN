@@ -9,7 +9,7 @@ New code goes in four levels. Each one may use only the levels below it, which t
 1. **Engine** (`Source/Engine`, `Straylight.Engine.*`): the only way to the machine (files, memory, time, threads, input, GPU, window, sound), with services and managers under one `EngineCore`. Optimized to the limit. Read `Docs/Engine.md` first.
 2. **Framework** (`Source/Framework`, `Straylight.Framework.*`): the kit for making kits. Entities are ids, and their data lives in tables owned by managers (Physics, Navigation, Animation, Graphics, Audio, Direction, Input, UI), with `Game` and `GameModule` at the top. It names nothing the player meets and knows no module. Read `Docs/Framework.md` first.
 3. **Extensions** (`Source/Extensions/<Group>/<Name>`, `Straylight.Extensions.<Name>`): systems a game switches on by listing them as modules, grouped as Population (Character, Boids), World (Architect, Atmosphere, Water), Presentation (Camera, Music) and Interface (Debug). Read `Docs/Extensions.md` first.
-4. **Kits** (`Source/Kits/<Group>/<Name>`, `Straylight.Kits.<Name>`): templates copied into a game and changed there, grouped as Protagonist (Interaction, Inventory), World (Creatures, Map) and Narrative (Dialogue, Story), beside Interface. Read `Docs/Kits.md` first.
+4. **Kits** (`Source/Kits/<Group>/<Name>`, `Straylight.Kits.<Name>`): templates copied into a game and changed there, grouped as Protagonist (Interaction, Inventory, Driving), World (Creatures, Map) and Narrative (Dialogue, Story), beside Interface. Read `Docs/Kits.md` first.
 
 Folders sort the projects (the Framework's are Gameplay, Presentation and Interface) and are in no name: a project is its level and its own name, `Straylight.Framework.Animation` in `Source/Framework/Gameplay/Animation`. Sort by what a reader looks for: World is what is around you, Protagonist what the player can do. Tests and the solutions' folders follow the same tree.
 
@@ -41,7 +41,7 @@ The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the leve
 - Tests follow the performance rules where they measure; the style rules don't bind them.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
 - Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/Straylight.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
-- `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off by default, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) `--profile` (per-pass CPU and GPU ms) and `--check` (all the content read, failing when any of it is wrong).
+- `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off by default, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) `--drive` (a hand that gets into the yard's car, drives and leaves it, for a run with nobody at the keys), `--profile` (per-pass CPU and GPU ms) and `--check` (all the content read, failing when any of it is wrong).
 
 ## Work
 

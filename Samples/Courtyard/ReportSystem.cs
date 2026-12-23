@@ -151,7 +151,13 @@ public sealed class ReportSystem : GameSystem
             CameraEvent passed = events[i];
             if (passed.Type == CameraEventType.Live)
             {
-                Print(time, "the " + _game.Names.GetName(passed.Camera) + " is live");
+                string name = _game.Names.GetName(passed.Camera);
+                if (name.Length == 0)
+                {
+                    name = "driving kit's camera";
+                }
+
+                Print(time, "the " + name + " is live");
             }
         }
     }
