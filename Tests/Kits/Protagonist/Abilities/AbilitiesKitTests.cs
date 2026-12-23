@@ -349,6 +349,7 @@ public sealed class AbilitiesKitTests : IDisposable
         _builder.Use();
 
         _builder.Counts().Should().Be("1 0 1 0");
+        _builder.Told().Should().Contain("no timeline Fox.Fly").And.Contain("Ability.Trick");
     }
 
     [Fact]

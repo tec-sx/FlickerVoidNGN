@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Microsoft.Extensions.Logging;
+using Straylight.Engine.Services.Logging;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
@@ -341,6 +343,11 @@ public sealed class AbilityManager
             return true;
         }
 
+        if (ability.Timeline.Length > 0)
+        {
+            TellMissing(user, ability);
+        }
+
         Apply(at);
         if (!ability.Hold)
         {
@@ -392,6 +399,15 @@ public sealed class AbilityManager
         {
             Finish(at, AbilityEventType.Cancelled);
         }
+    }
+
+    /// <summary>Warns of a timeline the user's setup has not, so the ability is not seen.</summary>
+    private void TellMissing(Entity user, AbilityDefinition ability)
+    {
+        LogCategory log = _game.Engine.Log.Category("Abilities");
+        string name = _game.Names.GetName(user);
+        string id = _game.Tags.GetName(ability.Id);
+        log.Write(LogLevel.Warning, name + " has no timeline " + ability.Timeline + " to play for " + id + ", so its effects are applied at once.");
     }
 
     private bool IsUsed(in AbilityRun run)
