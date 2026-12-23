@@ -132,7 +132,8 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     float3 position = input.World;
     if (body.Type == WaterRibbon)
     {
-        clip(RibbonShown(body, position, input.Rest.x) - Dither(frame, input.Position.xy) - 1e-3);
+        // Whole where it is whole: no share of a pixel reaches past 1.
+        clip(RibbonShown(body, position, input.Rest.x) * 1.002 - Dither(frame, input.Position.xy) - 1e-3);
     }
 
     float2 stepX = ddx(position.xz);

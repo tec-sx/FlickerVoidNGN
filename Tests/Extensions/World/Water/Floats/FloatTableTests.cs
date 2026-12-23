@@ -82,6 +82,24 @@ public sealed class FloatTableTests : IDisposable
     }
 
     [Fact]
+    public void FloatingAllocatesNothing()
+    {
+        Entity crate = DropCrate(1, 2);
+        _builder.Run(120);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 60; i++)
+        {
+            _builder.Extension.Floats.Update(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
+            _builder.Waters.Present(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        allocated.Should().Be(0);
+        _builder.Game.Physics.IsAwake(crate).Should().BeTrue("else nothing was measured");
+    }
+
+    [Fact]
     public void AnOwnedFloatIsNotTheScenes()
     {
         _builder.Build();
