@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Straylight.Framework.Rules;
 
 /// <summary>Reads a <see cref="DefinitionRef{T}"/> as the id's name and keeps it for the library to find; writes the name back.</summary>
-public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>> where T : Definition
+public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>>, INamedValues where T : Definition
 {
     private readonly DefinitionLibrary _library;
 
@@ -36,5 +37,14 @@ public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>> 
         }
 
         writer.WriteStringValue(_library.Tags.GetName(value.Id));
+    }
+
+    public void AddNames(List<string> into)
+    {
+        ReadOnlySpan<T> definitions = _library.All<T>();
+        for (int i = 0; i < definitions.Length; i++)
+        {
+            into.Add(_library.Tags.GetName(definitions[i].Id));
+        }
     }
 }

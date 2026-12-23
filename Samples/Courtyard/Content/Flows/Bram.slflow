@@ -12,6 +12,12 @@
         "effects": [ { "type": "setFact", "fact": "Bram.Told", "value": true } ] },
       { "text": { "key": "Bram.Bye", "text": "Goodbye." } } ] },
     { "id": "good", "type": "line", "text": { "key": "Bram.Good", "text": "Good. Mind the rope, it bites." } },
+    { "id": "pay", "type": "choice", "options": [
+      { "text": { "key": "Bram.Pay", "text": "And what do I get?" }, "check": "Check.AskPay", "needs": { "key": "Bram.PayAsked", "text": "Asked already" },
+        "effects": [ { "type": "giveMoney", "amount": 3 } ] },
+      { "text": { "key": "Bram.Go", "text": "I will." } } ] },
+    { "id": "paid", "type": "line", "text": { "key": "Bram.Paid", "text": "Ha. Here, three coins. Don't tell Cleo." } },
+    { "id": "unpaid", "type": "line", "text": { "key": "Bram.Unpaid", "text": "My thanks, and the walk." } },
     { "id": "thanks", "type": "line", "text": { "key": "Bram.Thanks", "text": "I heard it from here. Thank you." } },
     { "id": "bye", "type": "line", "speaker": "Speaker.Ada", "seconds": 1.5, "text": { "key": "Ada.Bye", "text": "Goodbye, Bram." } },
     { "id": "end", "type": "end" }
@@ -22,7 +28,12 @@
     { "from": "ask", "output": "first", "to": "good" },
     { "from": "ask", "output": "second", "to": "thanks" },
     { "from": "ask", "output": "third", "to": "bye" },
-    { "from": "good", "to": "end" },
+    { "from": "good", "to": "pay" },
+    { "from": "pay", "output": "first", "to": "paid" },
+    { "from": "pay", "output": "firstFailed", "to": "unpaid" },
+    { "from": "pay", "output": "second", "to": "end" },
+    { "from": "paid", "to": "end" },
+    { "from": "unpaid", "to": "end" },
     { "from": "thanks", "to": "end" },
     { "from": "bye", "to": "end" }
   ]

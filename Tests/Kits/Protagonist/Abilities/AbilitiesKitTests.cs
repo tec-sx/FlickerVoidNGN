@@ -326,6 +326,22 @@ public sealed class AbilitiesKitTests : IDisposable
     }
 
     [Fact]
+    public void AnotherPersonPlayedSetsTheSavesFreeOfTheFirstOnesAbility()
+    {
+        _builder.WithAbility("Ability.Trick", Bow).Build();
+        _builder.Use();
+        _builder.Run();
+
+        _builder.Game.Player = _builder.Find(AbilitiesKitTestsBuilder.Door);
+        _builder.Run();
+        _builder.Game.Saves.Write("Quick", SaveKindType.Quick);
+        _builder.Run();
+
+        _builder.IsRunning().Should().BeTrue();
+        _builder.Game.Saves.List().Should().HaveCount(1);
+    }
+
+    [Fact]
     public void ATimelineTheSetupHasNotLeavesTheEffectsAtOnce()
     {
         _builder.WithAbility("Ability.Trick", "\"timeline\": \"Fox.Fly\"").Build();

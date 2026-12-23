@@ -1,0 +1,2 @@
+{ "type": "sheet", "id": "Person.Ada", "name": { "key": "Person.Ada.Name", "text": "Ada" }, "kept": true,
+  "values": [ { "attribute": "Skill.Persuasion", "value": 3 } ], "modifiers": [ "Perk.Manners" ] }

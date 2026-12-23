@@ -113,6 +113,31 @@ public sealed class AttributesKitTests : IDisposable
     }
 
     [Fact]
+    public void WhatALoadBringsBackEndsAtItsOwnHourAndNotBecauseOfTheLoad()
+    {
+        _builder.WithModifier("Modifier.Test", "\"hours\": 8, \"endsOn\": \"Person.LeftScene\", \"lines\": [ { \"attribute\": \"Skill.Stealth\", \"value\": 1 } ]").Build();
+        _builder.Apply("Modifier.Test");
+        _builder.Save();
+        _builder.Game.Clock.Advance(9);
+        _builder.Run();
+        float ended = _builder.Get("Skill.Stealth");
+
+        _builder.Load();
+        _builder.Run(5);
+        float loaded = _builder.Get("Skill.Stealth");
+        _builder.Game.Clock.Advance(7.5f);
+        _builder.Run();
+        float before = _builder.Get("Skill.Stealth");
+        _builder.Game.Clock.Advance(1);
+        _builder.Run();
+
+        ended.Should().Be(2);
+        loaded.Should().Be(3);
+        before.Should().Be(3);
+        _builder.Get("Skill.Stealth").Should().Be(2);
+    }
+
+    [Fact]
     public void ANewGameStartsEverySheetAnew()
     {
         _builder.WithCheck("Check.Lock", "\"attribute\": \"Skill.Perception\", \"difficulty\": 90").Build();

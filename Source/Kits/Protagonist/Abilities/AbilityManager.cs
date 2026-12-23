@@ -182,6 +182,11 @@ public sealed class AbilityManager
                 StepRun(i);
             }
         }
+
+        if (_runCount > 0)
+        {
+            HoldSaves();
+        }
     }
 
     /// <summary>Hears what the sheets' people were told: gives uses back and starts what is used by itself.</summary>

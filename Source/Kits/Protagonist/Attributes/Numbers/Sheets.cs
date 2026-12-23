@@ -678,6 +678,7 @@ public sealed class Sheets
             AppliedModifier item = default;
             item.Definition = modifier;
             item.Source = source;
+            item.EndsAtHour = AppliedModifier.Never;
             at = sheet.Count;
             Add(sheet, in item);
         }
@@ -717,7 +718,7 @@ public sealed class Sheets
         return true;
     }
 
-    private static void Add(Sheet sheet, in AppliedModifier item)
+    private void Add(Sheet sheet, in AppliedModifier item)
     {
         if (sheet.Count == sheet.Items.Length)
         {
@@ -727,6 +728,7 @@ public sealed class Sheets
         sheet.Items[sheet.Count] = item;
         sheet.Count++;
         sheet.Sleeps |= item.Definition.Sleeps;
+        _nextEnd = Math.Min(_nextEnd, item.EndsAtHour);
     }
 
     private void TakeOff(Sheet sheet, int at)

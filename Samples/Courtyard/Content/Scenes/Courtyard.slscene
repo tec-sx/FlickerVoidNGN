@@ -222,6 +222,9 @@
       "dialogue": {
         "speaker": "Speaker.Ada"
       },
+      "attributes": {
+        "sheet": "Person.Ada"
+      },
       "inventory": {
         "money": 7,
         "items": [

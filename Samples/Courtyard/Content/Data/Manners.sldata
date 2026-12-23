@@ -1,0 +1,1 @@
+{ "type": "modifier", "id": "Perk.Manners", "name": { "key": "Perk.Manners.Name", "text": "Manners" }, "description": { "key": "Perk.Manners.Description", "text": "Taught to bow before asking." }, "grants": [ "Ability.Bow" ] }
