@@ -26,7 +26,7 @@ public sealed class PlantPictureConverter : IValueConverter
 
         PixelSize size = new PixelSize(picture.Width, picture.Height);
         Avalonia.Vector dpi = new Avalonia.Vector(96, 96);
-        WriteableBitmap bitmap = new WriteableBitmap(size, dpi, PixelFormats.Rgba8888, AlphaFormat.Opaque);
+        WriteableBitmap bitmap = new WriteableBitmap(size, dpi, PixelFormats.Rgba8888, AlphaFormat.Premul);
         using ILockedFramebuffer frame = bitmap.Lock();
         int rowBytes = picture.Width * 4;
         for (int y = 0; y < picture.Height; y++)

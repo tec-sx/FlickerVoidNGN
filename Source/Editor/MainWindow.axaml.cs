@@ -372,6 +372,7 @@ public sealed partial class MainWindow : Window
             AddHandler(AssetPickerView.OpenRequestedEvent, HandleOpenAsset);
             AttachSettingSearch(main);
             main.Assets.StartIndex();
+            main.StartPlantTiles();
             main.AskUnsaved = AskUnsaved;
             main.Viewport.PropertyChanged += HandleViewportChanged;
             main.MaterialRequested += ShowMaterial;
@@ -397,6 +398,7 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel main)
         {
             main.Assets.StopIndex();
+            main.StopPlantTiles();
             EditorDocument[] open = [.. main.Documents.Documents];
             foreach (EditorDocument document in open)
             {

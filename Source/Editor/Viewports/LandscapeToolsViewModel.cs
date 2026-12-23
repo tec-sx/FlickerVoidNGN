@@ -31,6 +31,8 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
 
     private readonly ViewportViewModel _viewport;
     private bool _hadGround;
+    private bool _isBrushOpen = true;
+    private bool _isPlantBrushOpen;
     private int _shownGeneration;
 
     public LandscapeToolsViewModel(ViewportViewModel viewport)
@@ -138,6 +140,34 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     public bool ShowsBrush
     {
         get { return Mode.Tool is not null && Mode.Tool.UsesBrush; }
+    }
+
+    /// <summary>Whether the brush's rows show under its numbers: folded for the plants' brushes at first, whose palette comes before them.</summary>
+    public bool IsBrushOpen
+    {
+        get
+        {
+            if (Mode.Tool is FoliageBrushTool)
+            {
+                return _isPlantBrushOpen;
+            }
+
+            return _isBrushOpen;
+        }
+
+        set
+        {
+            if (Mode.Tool is FoliageBrushTool)
+            {
+                _isPlantBrushOpen = value;
+            }
+            else
+            {
+                _isBrushOpen = value;
+            }
+
+            OnPropertyChanged(nameof(IsBrushOpen));
+        }
     }
 
     /// <summary>The rows of the tool in hand, whose view a data template gives.</summary>

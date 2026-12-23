@@ -116,6 +116,56 @@ public sealed class ViewportViewModelFoliageTests : IDisposable
     }
 
     [Fact]
+    public void EveryToolOfTheLandscapeAndEveryGroupHasItsIcon()
+    {
+        ViewportViewModel viewport = _builder.Build();
+
+        foreach (LandscapeGroup group in viewport.Tools.Landscape.Groups)
+        {
+            LucideIcons.Find(group.Icon).Should().NotBeNull(group.Name + " is a button of its icon alone");
+            foreach (LandscapeTool tool in group.Tools)
+            {
+                LucideIcons.Find(tool.Icon).Should().NotBeNull(tool.Name + " has one before its name");
+            }
+        }
+    }
+
+    [Fact]
+    public void ThePlantsPaletteComesBeforeTheBrushsRowsWhichFold()
+    {
+        Take(ViewportKey.B);
+        LandscapeToolsViewModel tools = _builder.Viewport.LandscapeTools;
+        bool atFirst = tools.IsBrushOpen;
+        tools.IsBrushOpen = true;
+        _builder.Press(ViewportKey.U);
+        tools.IsBrushOpen = false;
+        _builder.Press(ViewportKey.B);
+
+        atFirst.Should().BeFalse();
+        tools.IsBrushOpen.Should().BeTrue("the plants' brushes keep it apart from the ground's");
+    }
+
+    [Fact]
+    public void ABoxDraggedOverBareGroundPicksThePlantsInIt()
+    {
+        Take(ViewportKey.G);
+        Vector2 middle = ViewportViewModelLandscapeTestsBuilder.Middle;
+        _builder.Click(middle);
+        _builder.Click(middle + new Vector2(60, 0));
+        _builder.Click(middle + new Vector2(200, 0));
+
+        _builder.Press(ViewportKey.Q);
+        FoliageSelectTool select = (FoliageSelectTool)_builder.Mode.Tool!;
+        _builder.Drag(middle + new Vector2(-60, -60), middle + new Vector2(110, 60));
+        int boxed = select.Picked.Count;
+        _builder.Drag(middle + new Vector2(120, -60), middle + new Vector2(130, 60));
+
+        boxed.Should().Be(2);
+        select.Picked.Count.Should().Be(0, "a box round nothing lets go of them");
+        Plants.Field!.Count.Should().Be(3);
+    }
+
+    [Fact]
     public void SingleStandsOnePlantOfTheSizeSetThatSelectPicksMovesAndDeletes()
     {
         Take(ViewportKey.G);

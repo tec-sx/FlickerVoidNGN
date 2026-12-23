@@ -8,11 +8,7 @@
              x:Class="Straylight.Editor.Viewports.FoliageToolView"
              x:DataType="landscape:FoliageToolSettings">
   <UserControl.Styles>
-    <!-- A plant of the palette: its picture over its name, ringed while it is in hand. -->
-    <Style Selector="ToggleButton.plant">
-      <Setter Property="Width" Value="60" />
-      <Setter Property="Height" Value="74" />
-    </Style>
+    <!-- Of the plants in hand, ringed, the one whose rule shows. -->
     <Style Selector="ToggleButton.plant.active TextBlock">
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
@@ -31,11 +27,13 @@
           <DataTemplate x:DataType="landscape:FoliagePlantChoice">
             <ToggleButton Classes="layerSwatch plant" Classes.active="{Binding IsActive}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ToggleCommand}"
                           ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
-              <StackPanel>
-                <Panel Width="52" Height="52">
-                  <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
-                  <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
-                </Panel>
+              <StackPanel Spacing="2">
+                <Border Classes="picture">
+                  <Panel>
+                    <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
+                  </Panel>
+                </Border>
                 <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
               </StackPanel>
             </ToggleButton>
@@ -115,7 +113,7 @@
       <controls:PanelRow Label="Scale" ToolTip.Tip="Ctrl+wheel in the view">
         <inspector:DragNumberBox Value="{Binding SingleScale}" Unit="×" Minimum="0.25" Maximum="4" />
       </controls:PanelRow>
-      <controls:PanelRow Label="Random turn" ToolTip.Tip="A drag before letting go turns it by hand">
+      <controls:PanelRow Label="Any turn" ToolTip.Tip="A drag before letting go turns it by hand">
         <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding TurnsAtRandom}" />
       </controls:PanelRow>
       <controls:PanelRow Label="Turn" IsVisible="{Binding !TurnsAtRandom}">

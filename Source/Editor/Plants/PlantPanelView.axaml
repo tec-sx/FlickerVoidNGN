@@ -9,12 +9,6 @@
              x:Class="Straylight.Editor.Plants.PlantPanelView"
              Classes="properties"
              x:DataType="plants:PlantEditorViewModel">
-  <UserControl.Styles>
-    <Style Selector="ToggleButton.plant">
-      <Setter Property="Width" Value="60" />
-      <Setter Property="Height" Value="74" />
-    </Style>
-  </UserControl.Styles>
   <DockPanel>
     <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{x:Static shell:LucideIcons.Sprout}" Kind="Plant" ToolTip.Tip="{Binding Path}" />
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -31,11 +25,13 @@
               <DataTemplate x:DataType="plants:PlantHabitChoice">
                 <ToggleButton Classes="layerSwatch plant" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
                               ToolTip.Tip="Start again from this habit" AutomationProperties.Name="{Binding Name}">
-                  <StackPanel>
-                    <Panel Width="52" Height="52">
-                      <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
-                      <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
-                    </Panel>
+                  <StackPanel Spacing="2">
+                    <Border Classes="picture">
+                      <Panel>
+                        <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
+                      </Panel>
+                    </Border>
                     <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
                   </StackPanel>
                 </ToggleButton>

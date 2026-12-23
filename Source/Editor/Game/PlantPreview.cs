@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 using Straylight.Editor.Core.Scenes;
 using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Rendering.Lights;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Foliage.Plants;
 using Straylight.Framework.Graphics.Views;
@@ -17,8 +19,12 @@ namespace Straylight.Editor.Game;
 public sealed class PlantPreview : IDisposable
 {
     private const int Layer = RenderLayers.Count - 2;
-    private const int TileSize = 96;
+    private const int TileWidth = 128;
+    private const int TileHeight = 96;
     private const float DaySun = 3;
+
+    // How much more than the plant the picture holds, for the leaves the wind moves out.
+    private const float Margin = 1.14f;
 
     private readonly PreviewStage _stage;
     private readonly LightingMood _mood = new LightingMood();
@@ -55,14 +61,20 @@ public sealed class PlantPreview : IDisposable
         _mood.Wind = 0;
         _mood.LeafTurn = 0;
         _mood.LeafFall = 0;
-        return Draw(plant, 0.5f, TileSize, TileSize, 1f / 60);
+        return Draw(plant, 0.5f, TileWidth, TileHeight, 1f / 60);
     }
 
     /// <summary>A tile's picture of what a file's text grows.</summary>
     public PlantPicture? DrawTile(string text)
     {
+        return DrawTile(text, TileWidth, TileHeight);
+    }
+
+    /// <summary>As <see cref="DrawTile(string)"/>, so many pixels wide and high.</summary>
+    public PlantPicture? DrawTile(string text, int width, int height)
+    {
         List<string> problems = new List<string>();
-        return DrawText(text, problems, 0.5f, 0, 0, 0, TileSize, TileSize);
+        return DrawText(text, problems, 0.5f, 0, 0, 0, width, height);
     }
 
     /// <summary>
@@ -126,9 +138,11 @@ public sealed class PlantPreview : IDisposable
     {
         _stand!.Show(plant, 0, turn, _mood.LeafFall);
         float aspect = (float)width / height;
-        float half = MathF.Max(plant.Height / 2, plant.Radius / aspect) * 1.12f;
+        Bounds box = plant.Meshes[0].Box;
+        float reach = MathF.Max(box.Extents.X, box.Extents.Z);
+        float half = MathF.Max(box.Extents.Y, reach / aspect) * Margin;
         float distance = half / MathF.Tan(float.DegreesToRadians(_camera.FieldOfView) / 2);
-        _camera.LookAt(new Vector3(0, plant.Height / 2, 0), 0, -0.18f, distance + plant.Radius);
+        _camera.LookAt(new Vector3(0, box.Center.Y, 0), 0, -0.18f, distance + (reach / 2));
         CameraSetup camera = _camera.ToSetup();
         byte[]? pixels = _stage.Render(_mood, camera, width, height, TimeSpan.FromSeconds(seconds));
         _stand.Dispose();
@@ -137,6 +151,26 @@ public sealed class PlantPreview : IDisposable
             return null;
         }
 
+        ClearBehind(pixels);
         return new PlantPicture(pixels, width, height);
+    }
+
+    // Nothing is drawn behind the plant, so what is wholly black there lets the panel's own backdrop through.
+    private static void ClearBehind(byte[] pixels)
+    {
+        Span<byte> bytes = pixels;
+        Span<uint> packed = MemoryMarshal.Cast<byte, uint>(bytes);
+        for (int i = 0; i < packed.Length; i++)
+        {
+            uint color = packed[i] & 0x00ffffffu;
+            if (color == 0)
+            {
+                packed[i] = 0;
+            }
+            else
+            {
+                packed[i] = color | 0xff000000u;
+            }
+        }
     }
 }
