@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:creations="using:Straylight.Editor.Creations"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Creations.CreationPartsView"
+             x:DataType="creations:CreationViewModel">
+  <ListBox AutomationProperties.Name="Parts" ItemsSource="{Binding Parts}" SelectedItem="{Binding Part}"
+           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="creations:CreationPart">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="{Binding Margin}" ToolTip.Tip="{Binding Name}">
+          <PathIcon Classes="small" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+          <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+        </Grid>
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+</UserControl>

@@ -40,7 +40,7 @@ public sealed partial class ViewportViewModel
     /// <summary>The music area tools show over the level with a music area picked, or while the music listens from the fox.</summary>
     public bool ShowsMusicTools
     {
-        get { return Creator is null && !IsGameView && (IsMusicAreaSelected || IsListening); }
+        get { return !IsCreating && !IsGameView && (IsMusicAreaSelected || IsListening); }
     }
 
     /// <summary>Adds a music area at the camera's pivot and selects it.</summary>

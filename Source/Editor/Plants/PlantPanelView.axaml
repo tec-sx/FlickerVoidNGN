@@ -10,7 +10,7 @@
              Classes="properties"
              x:DataType="plants:PlantEditorViewModel">
   <DockPanel>
-    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{x:Static shell:LucideIcons.Sprout}" Kind="Plant" ToolTip.Tip="{Binding Path}" />
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{Binding Icon}" Kind="{Binding Kind}" ToolTip.Tip="{Binding Path}" />
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <TextBlock Classes="warning small" Text="{Binding Problems}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding HasProblems}" />

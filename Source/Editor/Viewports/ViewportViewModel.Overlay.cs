@@ -32,6 +32,12 @@ public sealed partial class ViewportViewModel
             return;
         }
 
+        if (Creation is not null)
+        {
+            Creation.Draw(overlay);
+            return;
+        }
+
         if (DrawMesh(overlay, viewportHeight) || DrawArchitect(overlay, viewportHeight))
         {
             DrawTransform(overlay, viewportHeight);
@@ -99,7 +105,7 @@ public sealed partial class ViewportViewModel
     /// <summary>The selected camera, shown live in the viewport's corner while editing, as the old editor did; empty for none.</summary>
     public string GetPreviewId()
     {
-        if (IsGameView || IsPlaying || Creator is not null || Selection.Selected is not { } selected)
+        if (IsGameView || IsPlaying || IsCreating || Selection.Selected is not { } selected)
         {
             return string.Empty;
         }

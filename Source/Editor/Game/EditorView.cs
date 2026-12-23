@@ -72,6 +72,7 @@ public sealed class EditorView : IDisposable
     private string _problem = string.Empty;
     private bool _cut = true;
     private bool _playing;
+    private bool _running;
     private long _lastFrame;
     private string _previewId = string.Empty;
     private RenderView? _preview;
@@ -165,6 +166,33 @@ public sealed class EditorView : IDisposable
     public bool IsPlaying
     {
         get { return _playing; }
+    }
+
+    /// <summary>
+    /// Whether the world runs by the real clock while the editor's own camera draws it, as on a creator's stage where the creation is
+    /// tried; the scene is shown again to have it back as it was.
+    /// </summary>
+    public bool IsRunning
+    {
+        get { return _running; }
+        set
+        {
+            if (_running == value || _playing)
+            {
+                return;
+            }
+
+            _running = value;
+            if (value)
+            {
+                Game.Play();
+                _lastFrame = Stopwatch.GetTimestamp();
+            }
+            else
+            {
+                Game.Stop();
+            }
+        }
     }
 
     /// <summary>
@@ -638,14 +666,7 @@ public sealed class EditorView : IDisposable
         LayMood();
         if (_playing)
         {
-            long now = Stopwatch.GetTimestamp();
-            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
-            _lastFrame = now;
-            if (elapsed > LongestFrame)
-            {
-                elapsed = LongestFrame;
-            }
-
+            TimeSpan elapsed = TakeElapsed();
             Game.Engine.Time.Advance(elapsed);
             if (!Game.RunFrame())
             {
@@ -671,12 +692,32 @@ public sealed class EditorView : IDisposable
             }
 
             PreparePreview();
-            Game.Engine.Time.Advance(_step);
+            TimeSpan step = _step;
+            if (_running)
+            {
+                step = TakeElapsed();
+            }
+
+            Game.Engine.Time.Advance(step);
             Game.RunFrame();
             target = _view.Target!;
         }
 
         return true;
+    }
+
+    /// <summary>The time since the frame before by the real clock, a long one cut short.</summary>
+    private TimeSpan TakeElapsed()
+    {
+        long now = Stopwatch.GetTimestamp();
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
+        _lastFrame = now;
+        if (elapsed > LongestFrame)
+        {
+            elapsed = LongestFrame;
+        }
+
+        return elapsed;
     }
 
     // The View tab's mood lies over all while editing; while playing, the mood Play was given.

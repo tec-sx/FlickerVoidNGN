@@ -238,6 +238,8 @@
           <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
         </StackPanel>
       </Border>
+      <!-- What a creation on its stage is tried with. -->
+      <ContentControl Content="{Binding CreationBar}" IsVisible="{Binding CreationBar, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <!-- Ctrl+Tab switches editing modes independently of shading. -->
       <Border Classes="viewportBar" IsVisible="{Binding !IsCreating}">
         <StackPanel Orientation="Horizontal" Spacing="2">

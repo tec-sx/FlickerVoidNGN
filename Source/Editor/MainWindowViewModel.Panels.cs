@@ -40,6 +40,9 @@ public sealed partial class MainWindowViewModel
     /// <summary>The context panel's Tool tab, shown while a solid is entered in place: the numbers of the tool in hand.</summary>
     public const int ToolTab = 7;
 
+    /// <summary>The context panel's tab of the creation being made on its stage.</summary>
+    public const int CreationTab = 8;
+
     /// <summary>The outliner's Scene tab.</summary>
     public const int SceneTab = 0;
 
@@ -49,7 +52,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>The outliner's View tab: what the viewport draws.</summary>
     public const int ViewTab = 2;
 
-    /// <summary>The outliner's creator tab: the character's explorer in the Character Tool.</summary>
+    /// <summary>The outliner's creator tab: the creation's parts, or the character's explorer in the Character Tool.</summary>
     public const int PartsTab = 3;
 
     /// <summary>The outliner's tab of the building entered: its rooms, walls and openings.</summary>
@@ -445,6 +448,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsBlendSpace));
         OnPropertyChanged(nameof(ShowsSetup));
         OnPropertyChanged(nameof(ShowsTool));
+        OnPropertyChanged(nameof(ShowsCreation));
         OnPropertyChanged(nameof(HasContext));
     }
 
