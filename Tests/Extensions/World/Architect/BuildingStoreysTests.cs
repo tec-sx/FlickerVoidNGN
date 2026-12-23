@@ -142,7 +142,8 @@ public sealed class BuildingStoreysTests
     [Theory]
     [InlineData("straight", 1.7f, 1, 90, "")]
     [InlineData("l", 6, 1.6f, 0, "\"turn\": \"left\"")]
-    [InlineData("l", 2, 1.6f, 0, "\"turn\": \"right\", \"corner\": \"winders\"")]
+    [InlineData("l", 2, 1.6f, 0, "\"turn\": \"right\", \"corner\": \"winders\", \"width\": 1.6")]
+    [InlineData("u", 5, 2, 0, "\"width\": 1.3")]
     [InlineData("u", 5, 2, 0, "\"below\": \"open\"")]
     [InlineData("spiral", 4, 3, 0, "\"width\": 1.6")]
     public void APersonWalksUpEveryKindOfStair(string kind, float x, float z, float heading, string more)

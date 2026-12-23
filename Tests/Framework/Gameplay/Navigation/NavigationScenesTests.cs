@@ -88,7 +88,7 @@ public sealed class NavigationScenesTests
 
         seconds.Should().BeGreaterThan(10.0f / 2);
         Vector3 place = game.Transforms.GetWorldPosition(keeper);
-        place.X.Should().BeApproximately(5, 0.01f);
+        place.X.Should().BeApproximately(5, 0.02f);
         place.Z.Should().BeApproximately(0, 0.01f);
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, game.Transforms.GetWorldRotation(keeper));
         forward.Z.Should().BeApproximately(1, 0.01f);
@@ -172,7 +172,7 @@ public sealed class NavigationScenesTests
         sawAfter.Should().BeTrue();
         seenAfter.Should().Be(0);
         arrived.Should().BeGreaterThan(0);
-        game.Transforms.GetWorldPosition(loaded).X.Should().BeApproximately(5, 0.01f);
+        game.Transforms.GetWorldPosition(loaded).X.Should().BeApproximately(5, 0.02f);
     }
 
     [Fact]

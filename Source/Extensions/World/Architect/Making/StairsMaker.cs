@@ -22,6 +22,15 @@ public sealed class StairsMaker
     private readonly ShellBuilder _shells = new ShellBuilder();
     private readonly Vector3[] _loop = new Vector3[PoleSides];
 
+    /// <summary>Why the solid made last is none; empty when it is one.</summary>
+    public string Problem
+    {
+        get
+        {
+            return _shells.Problem;
+        }
+    }
+
     /// <summary>The stair standing on a floor at the height.</summary>
     public Solid? Make(StairsLayout layout, float floor)
     {
@@ -69,7 +78,7 @@ public sealed class StairsMaker
     {
         _shells.Clear();
         bool open = layout.Stairs.Open || layout.Stairs.Kind == StairsKindType.Spiral;
-        float thickness = StairsLayout.Plate + 0.1f;
+        float thickness = 0.3f;
         if (!open)
         {
             thickness += layout.Rise * 2;

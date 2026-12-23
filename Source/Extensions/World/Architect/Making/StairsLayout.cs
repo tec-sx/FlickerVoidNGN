@@ -26,10 +26,9 @@ public sealed class StairsLayout
     public const float GuardHeight = 1;
 
     private const float RailOut = 0.025f;
-    private const float WalkFromPole = 0.3f;
 
-    // What a spiral's turns are apart over the headroom: a plate, and the slope of a cell of the paths' ground.
-    private const float TurnRoom = 0.35f;
+    // A spiral turns less than once, so no tread is over another and a landing is left between its last tread and its first.
+    private const float MostTurned = 5.2f;
 
     private readonly List<Vector2> _points = new List<Vector2>();
     private readonly List<float> _climbs = new List<float>();
@@ -603,15 +602,14 @@ public sealed class StairsLayout
         return true;
     }
 
-    // Round the pole, no steeper than leaves the headroom between one turn and the next.
+    // Round the pole, its treads as deep as told along their middles, or as deep as one turn leaves.
     private void LaySpiral(PlanStairs stairs)
     {
         float outer = Pole + stairs.Width;
-        float walk = Pole + MathF.Min(WalkFromPole, stairs.Width / 2);
-        float most = MathF.Tau * Rise / (stairs.Headroom + TurnRoom);
-        float step = MathF.Min(Tread / walk, most);
-        Tread = step * walk;
+        float walk = Pole + (stairs.Width / 2);
         int treads = Steps - 1;
+        float step = MathF.Min(Tread / walk, MostTurned / treads);
+        Tread = step * walk;
         ReadOnlySpan<float> climbs = new float[] { 0, 0, 0.5f, 1, 1 };
         Span<Vector2> points = stackalloc Vector2[5];
         for (int i = 0; i < treads; i++)

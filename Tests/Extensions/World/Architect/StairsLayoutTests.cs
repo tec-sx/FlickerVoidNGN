@@ -95,13 +95,13 @@ public sealed class StairsLayoutTests
     }
 
     [Fact]
-    public void ASpiralKeepsItsHeadroomBetweenItsTurns()
+    public void ASpiralTurnsLessThanOnceSoNoTreadIsOverAnother()
     {
         StairsLayoutTestsBuilder builder = new StairsLayoutTestsBuilder().Of(StairsKindType.Spiral);
         StairsLayout layout = builder.Build();
 
-        float turn = layout.Tread / 0.4f;
-        (MathF.Tau / turn * layout.Rise).Should().BeGreaterThanOrEqualTo(builder.Stairs.Headroom + 0.04f);
+        float walked = StairsLayout.Pole + (builder.Stairs.Width / 2);
+        (layout.Tread / walked * layout.TreadCount).Should().BeInRange(3, 5.3f);
     }
 
     [Fact]

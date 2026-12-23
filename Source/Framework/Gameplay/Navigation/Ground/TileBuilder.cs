@@ -20,7 +20,6 @@ internal sealed class TileBuilder
     private const float SurfaceTolerance = 0.01f;
 
     private readonly RcConfig _config;
-    private readonly RcConfig _coveredConfig;
     private readonly float _tileSize;
     private readonly float _border;
 
@@ -29,9 +28,9 @@ internal sealed class TileBuilder
         float cell = options.CellSize;
         float area = cell * cell;
         int border = RcConfig.CalcBorder(options.WalkerRadius, cell);
-        _config = Configure(options, border, 8 * 8 * area);
-        // Ground is cut where its kind changes, and a narrow strip of a kind left out for its size would be a wall between the others.
-        _coveredConfig = Configure(options, border, 4 * area);
+        // Ground is cut where its kind changes and where a stair or a bridge runs over it, and a narrow strip left out for its size would
+        // be a wall between the others.
+        _config = Configure(options, border, 4 * area);
         _tileSize = options.TileSize;
         _border = border * cell;
         Margin = _border + cell;
@@ -95,20 +94,15 @@ internal sealed class TileBuilder
         int[] areas = RcRecast.MarkWalkableTriangles(context, _config.WalkableSlopeAngle, points, indices, count, _config.WalkableAreaMod);
         RcRasterizations.RasterizeTriangles(context, points, indices, areas, count, solid, _config.WalkableClimb);
         FillSolids(triangles, solid, _config.WalkableClimb);
-        RcConfig config = _config;
-        if (covers.Count > 0)
+        for (int i = 0; i < covers.Count; i++)
         {
-            config = _coveredConfig;
-            for (int i = 0; i < covers.Count; i++)
-            {
-                covers[i].Mark(solid);
-            }
+            covers[i].Mark(solid);
         }
 
-        RcFilters.FilterLowHangingWalkableObstacles(context, config.WalkableClimb, solid);
-        FilterLedges(solid, config.WalkableHeight, config.WalkableClimb);
+        RcFilters.FilterLowHangingWalkableObstacles(context, _config.WalkableClimb, solid);
+        FilterLedges(solid, _config.WalkableHeight, _config.WalkableClimb);
         RcBuilder builder = new RcBuilder();
-        RcBuilderResult result = builder.Build(context, 0, 0, null, config, solid, false);
+        RcBuilderResult result = builder.Build(context, 0, 0, null, _config, solid, false);
         Take(result.Mesh, triangles, areas, into);
     }
 
@@ -242,8 +236,8 @@ internal sealed class TileBuilder
         }
     }
 
-    // Recast stands each corner on the top of the layer its ground is in, a layer above the ground or less; each is laid on the
-    // highest walkable triangle under it within that layer. The triangles are sorted first into a grid over the corners, so a
+    // Recast stands each corner on the top of the layer its cell's highest ground is in, on a slope up to two layers above the ground at
+    // the corner; each is laid on the highest walkable triangle under it within three. The triangles are sorted first into a grid over the corners, so a
     // corner tries only those over its cell.
     private static void LayOnSurfaces(TriangleList triangles, int[] areas, float layer, Span<Vector3> corners)
     {
@@ -267,7 +261,7 @@ internal sealed class TileBuilder
             Vector3 corner = corners[i];
             int cell = cells.Find(corner.X, corner.Z);
             float best = float.MinValue;
-            float lowest = corner.Y - layer - SurfaceTolerance;
+            float lowest = corner.Y - (layer * 3) - SurfaceTolerance;
             float highest = corner.Y + SurfaceTolerance;
             for (int e = starts[cell]; e < starts[cell + 1]; e++)
             {
