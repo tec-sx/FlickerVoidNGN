@@ -34,6 +34,8 @@ public sealed partial class BuildingTable
     private const ulong PanePart = 8;
     private const ulong PillarPart = 9;
     private const ulong CornerPillarPart = 10;
+    private const ulong LiningPart = 18;
+    private const ulong EdgePart = 19;
 
     /// <summary>The glass a window's pane and a leaf's window are drawn with.</summary>
     public const string GlassMaterial = "Engine/Rendering/Materials/Window.slmat";
@@ -48,6 +50,7 @@ public sealed partial class BuildingTable
     private readonly Dictionary<Entity, Entity> _owners = new Dictionary<Entity, Entity>();
     private readonly List<Building> _released = new List<Building>();
     private readonly WallMaker _walls = new WallMaker();
+    private readonly LiningMaker _linings = new LiningMaker();
     private readonly SlabMaker _slabMaker = new SlabMaker();
     private readonly List<Solid?> _slabs = new List<Solid?>();
     private readonly List<StoreyWork> _work = new List<StoreyWork>();
@@ -431,10 +434,10 @@ public sealed partial class BuildingTable
             }
 
             record.Space.AddStorey(storey, work.Outlines);
-            PlaceSlabs(building, record, work.Outlines, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
+            PlaceSlabs(building, record, work, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
             if (storey.Ceiling)
             {
-                PlaceSlabs(building, record, work.Outlines, work.CeilingCuts, CeilingPart, "ceiling", number, storey.Level + storey.Height);
+                PlaceSlabs(building, record, work, work.CeilingCuts, CeilingPart, "ceiling", number, storey.Level + storey.Height);
             }
 
             int first = fitting;
@@ -452,7 +455,17 @@ public sealed partial class BuildingTable
                 {
                     string what = wall.Id.ToString(CultureInfo.InvariantCulture);
                     EntityId id = PartId(WallPart, (ulong)number, (ulong)wall.Id);
-                    PlaceSolid(building, record, id, "wall", number, what, made);
+                    string material = plan.Material;
+                    if (!wall.Outside)
+                    {
+                        material = plan.GetMaterial(plan.InsideMaterial);
+                    }
+
+                    PlaceSolid(building, record, id, "wall", number, what, made, material);
+                    if (wall.Outside && plan.InsideMaterial.Length > 0)
+                    {
+                        PlaceLining(building, record, storey, wall, made, work);
+                    }
                 }
             }
 
@@ -585,7 +598,7 @@ public sealed partial class BuildingTable
         ulong storey = (ulong)storeyId;
         ulong number = (ulong)openingId;
         string what = openingId.ToString(CultureInfo.InvariantCulture);
-        string material = record.Plan.Material;
+        string material = record.Plan.GetMaterial(record.Plan.TrimMaterial);
         Entity parent = building;
         Transform framePlace = place;
         if (!fitting.IsNone)
@@ -779,11 +792,25 @@ public sealed partial class BuildingTable
         return part;
     }
 
-    private void PlaceSolid(Entity building, Building record, EntityId id, string kind, int storey, string what, Solid solid)
+    private void PlaceSolid(Entity building, Building record, EntityId id, string kind, int storey, string what, Solid solid, string material)
     {
         SolidDescription description = SolidDescription.Of(solid);
-        description.Material = record.Plan.Material;
+        description.Material = material;
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
+    }
+
+    private void PlaceLining(Entity building, Building record, PlanStorey storey, PlanWall wall, Solid made, StoreyWork work)
+    {
+        Solid? lining = _linings.MakePaper(storey, wall, made, work);
+        if (lining is null)
+        {
+            return;
+        }
+
+        string what = wall.Id.ToString(CultureInfo.InvariantCulture);
+        EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
+        SolidDescription description = LookOf(lining, record.Plan.InsideMaterial);
+        PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
     }
 
     private static bool IsSame(Solid? shape, Solid? other)
@@ -823,7 +850,7 @@ public sealed partial class BuildingTable
             if (made is not null)
             {
                 string number = pillar.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), "pillar", storeyId, number, made);
+                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), "pillar", storeyId, number, made, record.Plan.GetMaterial(record.Plan.InsideMaterial));
             }
         }
 
@@ -845,7 +872,7 @@ public sealed partial class BuildingTable
             if (made is not null)
             {
                 string number = corner.Id.ToString(CultureInfo.InvariantCulture);
-                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), "corner", storeyId, number, made);
+                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), "corner", storeyId, number, made, record.Plan.Material);
             }
         }
     }

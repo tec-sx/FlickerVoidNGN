@@ -4,6 +4,7 @@ using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Volumes;
+using Straylight.Framework.Navigation.Movers;
 
 namespace Straylight.Extensions.Architect.Seeing;
 
@@ -68,7 +69,7 @@ public sealed class BuildingView
         int storey = -1;
         if (_game.Entities.IsAlive(Viewer))
         {
-            place = _game.Transforms.GetWorldPosition(Viewer);
+            place = GetFeet(Viewer);
             inside = _buildings.FindInside(place, Building, Storey, out storey);
         }
 
@@ -107,6 +108,17 @@ public sealed class BuildingView
         Vector3 local = Vector3.Transform(place - position, back);
         Move(_buildings.GetSpace(Building), local, seconds);
         Write(position, rotation);
+    }
+
+    private Vector3 GetFeet(Entity entity)
+    {
+        MoverTable movers = _game.Navigation.Movers;
+        if (movers.Has(entity))
+        {
+            return movers.GetGround(entity);
+        }
+
+        return _game.Transforms.GetWorldPosition(entity);
     }
 
     private void Move(BuildingSpace space, Vector3 place, float seconds)

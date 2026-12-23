@@ -13,12 +13,32 @@ public sealed class BuildingPlan
     public float Wall = 0.3f;
     public float Floor = 0.2f;
 
-    /// <summary>The material every part is drawn with; empty for the default.</summary>
+    /// <summary>The material of the outside, and of every part no other is named for; empty for the default.</summary>
     public string Material = string.Empty;
+
+    /// <summary>The material of the walls' room sides, of the walls between rooms and of the ceilings; empty for <see cref="Material"/>.</summary>
+    public string InsideMaterial = string.Empty;
+
+    /// <summary>The material of the floors and the stairs; empty for <see cref="Material"/>.</summary>
+    public string FloorMaterial = string.Empty;
+
+    /// <summary>The material of the doors, the frames and the rails; empty for <see cref="Material"/>.</summary>
+    public string TrimMaterial = string.Empty;
     public readonly List<PlanStorey> Storeys = new List<PlanStorey>();
     public readonly List<PlanElevator> Elevators = new List<PlanElevator>();
     public readonly List<PlanRoof> Roofs = new List<PlanRoof>();
     public readonly PlanSite Site = new PlanSite();
+
+    /// <summary>The material named, or the building's own for none.</summary>
+    public string GetMaterial(string named)
+    {
+        if (named.Length > 0)
+        {
+            return named;
+        }
+
+        return Material;
+    }
 
     /// <summary>The storey's place among them, or -1 when none has the id.</summary>
     public int IndexOf(int storey)

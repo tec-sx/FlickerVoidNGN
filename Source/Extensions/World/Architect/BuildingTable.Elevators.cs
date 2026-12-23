@@ -154,7 +154,7 @@ public sealed partial class BuildingTable
                 }
 
                 Solid? shaft = _shafts.MakeShaft(elevator, height, isStop, s == highest);
-                PlaceShaft(building, record, building, PartId(ShaftPart, (ulong)storey.Id, number), "shaft", storey.Id, what, in at, shaft, plan.Material, SolidBodyType.Static);
+                PlaceShaft(building, record, building, PartId(ShaftPart, (ulong)storey.Id, number), "shaft", storey.Id, what, in at, shaft, plan.GetMaterial(plan.InsideMaterial), SolidBodyType.Static);
             }
 
             if (!isStop)

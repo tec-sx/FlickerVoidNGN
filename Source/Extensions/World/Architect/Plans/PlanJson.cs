@@ -77,6 +77,9 @@ public static class PlanJson
         plan.Wall = row.Number("wall"u8, plan.Wall, Thinnest, MostLength);
         plan.Floor = row.Number("floor"u8, plan.Floor, Thinnest, MostLength);
         plan.Material = row.Text("material"u8, string.Empty);
+        plan.InsideMaterial = row.Text("insideMaterial"u8, string.Empty);
+        plan.FloorMaterial = row.Text("floorMaterial"u8, string.Empty);
+        plan.TrimMaterial = row.Text("trimMaterial"u8, string.Empty);
         PlanPieceJson.ReadSite(row, plan.Site);
         JsonElement storeys;
         if (!row.TryGetList("storeys"u8, out storeys))
@@ -147,15 +150,23 @@ public static class PlanJson
         }
     }
 
+    private static void WriteMaterial(Utf8JsonWriter writer, string key, string path)
+    {
+        if (path.Length > 0)
+        {
+            writer.WriteString(key, path);
+        }
+    }
+
     public static void Write(Utf8JsonWriter writer, BuildingPlan plan)
     {
         writer.WriteStartObject();
         writer.WriteNumber("wall", plan.Wall);
         writer.WriteNumber("floor", plan.Floor);
-        if (plan.Material.Length > 0)
-        {
-            writer.WriteString("material", plan.Material);
-        }
+        WriteMaterial(writer, "material", plan.Material);
+        WriteMaterial(writer, "insideMaterial", plan.InsideMaterial);
+        WriteMaterial(writer, "floorMaterial", plan.FloorMaterial);
+        WriteMaterial(writer, "trimMaterial", plan.TrimMaterial);
 
         PlanPieceJson.WriteSite(writer, plan.Site);
         writer.WriteStartArray("storeys");
