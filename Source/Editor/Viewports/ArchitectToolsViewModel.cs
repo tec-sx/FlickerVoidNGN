@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Architect;
+using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Menus;
 using Straylight.Extensions.Architect.Making;
@@ -32,6 +33,10 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     public ArchitectToolsViewModel(ViewportViewModel viewport)
     {
         _viewport = viewport;
+        OutsideMaterial = new AssetPickerViewModel(FindMaterials, true, ChooseOutside);
+        InsideMaterial = new AssetPickerViewModel(FindMaterials, true, ChooseInside);
+        FloorMaterial = new AssetPickerViewModel(FindMaterials, true, ChooseFloor);
+        TrimMaterial = new AssetPickerViewModel(FindMaterials, true, ChooseTrim);
     }
 
     /// <summary>The names of the fittings the packs offer, for the Fitting tool's list.</summary>
@@ -256,6 +261,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (stairs is not null)
             {
                 return mode.SelectedStairs is null ? "New stairs" : StairsName(stairs);
+            }
+
+            if (mode.EditedElevator is not null)
+            {
+                return mode.SelectedElevator is null ? "New elevator" : ElevatorName(mode.EditedElevator);
             }
 
             if (mode.SelectedHole is not null)
@@ -949,6 +959,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Opening", ArchitectToolType.Opening, Core.Architect.ArchitectTools.Opening, Tools);
         AddToolChoice(choices, "Door or window", ArchitectToolType.Fitting, Core.Architect.ArchitectTools.Fitting, Tools);
         AddToolChoice(choices, "Stairs", ArchitectToolType.Stairs, Core.Architect.ArchitectTools.Stairs, Tools);
+        AddToolChoice(choices, "Elevator", ArchitectToolType.Elevator, Core.Architect.ArchitectTools.Elevator, Tools);
         AddToolChoice(choices, "Hole in the floor", ArchitectToolType.Hole, Core.Architect.ArchitectTools.Hole, Tools);
         AddToolChoice(choices, "Roof", ArchitectToolType.Roof, Core.Architect.ArchitectTools.Roof, Tools);
         choices.Add(new MenuChoice("Add a storey", AddStorey, Building, null, GetGesture(Core.Architect.ArchitectTools.AddStorey)));
@@ -972,6 +983,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 }
 
                 RefreshStoreys(mode);
+                RefreshMaterials(mode);
                 RefreshParts(mode);
                 FollowMode(mode);
             }

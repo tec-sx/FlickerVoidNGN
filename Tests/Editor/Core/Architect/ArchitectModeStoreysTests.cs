@@ -165,6 +165,95 @@ public sealed class ArchitectModeStoreysTests : IDisposable
     }
 
     [Fact]
+    public void AClickStandsAnElevatorThroughEveryStoreyAndADragTurnsItsDoor()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.ChooseStorey(0);
+        mode.Tool = ArchitectToolType.Elevator;
+
+        Drag(mode, new Vector3(2, 0, 2), new Vector3(4, 0, 2));
+
+        PlanElevator elevator = mode.SelectedElevator!;
+        elevator.Should().NotBeNull();
+        elevator.X.Should().BeApproximately(2, 0.01f);
+        elevator.Z.Should().BeApproximately(2, 0.01f);
+        elevator.Heading.Should().BeApproximately(90, 0.01f, "one steps in from where the mouse went");
+        mode.DescribeElevator(elevator).Should().Be("Ground to Storey 1, 2 stops");
+
+        mode.FlipTurn().Should().BeTrue();
+        mode.SelectedElevator!.Heading.Should().BeApproximately(270, 0.01f);
+        mode.TakeNextKind().Should().BeTrue();
+        mode.SelectedElevator!.Platform.Should().BeTrue();
+        _builder.Scene.ShowChanges();
+        _builder.Render();
+
+        mode.History.Undo();
+        mode.History.Undo();
+        mode.History.Undo();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnElevatorIsPickedOnAnyStoreyItPassesMovedAndTakenOut()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.Tool = ArchitectToolType.Elevator;
+        Drag(mode, new Vector3(2, 3.2f, 2), new Vector3(2, 3.2f, 3.5f));
+        mode.ChooseStorey(0);
+        mode.Tool = ArchitectToolType.Select;
+        mode.Select(PlanPartType.None, -1);
+
+        Drag(mode, new Vector3(2, 0, 2), new Vector3(3, 0, 2));
+
+        mode.SelectedElevator!.X.Should().BeApproximately(3, 0.11f);
+        mode.SelectedElevator!.Heading.Should().BeApproximately(0, 0.01f);
+        mode.DeleteSelected().Should().BeTrue();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnElevatorPassesAStoreyAndKeepsTwoStopsWhenStoreysGo()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.AddStorey();
+        mode.Tool = ArchitectToolType.Elevator;
+        Drag(mode, new Vector3(2, 6.4f, 2), new Vector3(2, 6.4f, 3.5f));
+        int ground = mode.Plan.Storeys[0].Id;
+        int middle = mode.Plan.Storeys[1].Id;
+
+        mode.SetStop(1, false);
+        mode.SelectedElevator!.Skips.Should().Equal(middle);
+        mode.SetStop(0, false);
+        mode.SelectedElevator!.From.Should().Be(ground, "one stop is no elevator");
+        mode.SetStop(1, true);
+
+        mode.DeleteStorey();
+        mode.Plan.Elevators[0].To.Should().Be(middle);
+        mode.DeleteStorey();
+        mode.Plan.Elevators.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheHouseOpensAsInTheGameWhileTheSwitchIsOn()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.ChooseStorey(0);
+        _builder.Scene.ShowChanges();
+
+        mode.CutsLikeGame = true;
+        Straylight.Engine.Graphics.Scene.Cutaway cut = _builder.Scene.Game.Lighting.Indoors.Cutaway;
+        cut.OpensHouse.Should().BeTrue();
+        cut.Top.Should().BeApproximately(2.99f, 0.02f);
+
+        mode.CutsLikeGame = false;
+        _builder.Scene.Game.Lighting.Indoors.Cutaway.OpensHouse.Should().BeFalse();
+    }
+
+    [Fact]
     public void CopyingAStoreyGivesItsDoorAFittingOfItsOwn()
     {
         FittingChoice door = _builder.WithDoor();

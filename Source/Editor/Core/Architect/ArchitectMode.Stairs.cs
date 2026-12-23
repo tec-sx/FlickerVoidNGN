@@ -144,6 +144,14 @@ public sealed partial class ArchitectMode
             return true;
         }
 
+        PlanElevator? elevator = EditedElevator;
+        if (elevator is not null && !IsDragging)
+        {
+            elevator.Platform = !elevator.Platform;
+            ApplyElevator("Change the elevator's form");
+            return true;
+        }
+
         PlanRoof? roof = EditedRoof;
         if (roof is not null)
         {
@@ -155,9 +163,17 @@ public sealed partial class ArchitectMode
         return false;
     }
 
-    /// <summary>Turns the stairs in hand the other way round; false when none are.</summary>
+    /// <summary>Turns the stairs in hand the other way round, or the picked elevator's door; false with neither.</summary>
     public bool FlipTurn()
     {
+        PlanElevator? elevator = SelectedElevator;
+        if (elevator is not null && !IsDragging)
+        {
+            elevator.Heading = (elevator.Heading + 180) % 360;
+            ApplyElevator("Turn the elevator's door round");
+            return true;
+        }
+
         PlanStairs? stairs = EditedStairs;
         if (stairs is null || IsDragging)
         {
@@ -250,6 +266,15 @@ public sealed partial class ArchitectMode
         }
 
         Vector2 on = new Vector2(floor.X, floor.Z);
+        PlanElevator? elevator = FindElevatorAt(in ray);
+        if (elevator is not null)
+        {
+            pick.Type = PlanPartType.Elevator;
+            pick.Id = elevator.Id;
+            pick.Point = floor;
+            return;
+        }
+
         for (int i = 0; i < storey.Holes.Count; i++)
         {
             if (PlanGeometry.Contains(storey.Holes[i].Points, on))
@@ -482,6 +507,10 @@ public sealed partial class ArchitectMode
             History.BeginGroup(name);
             Storey.Holes.Remove(hole);
         }
+        else if (RemoveElevator(out name))
+        {
+            return true;
+        }
         else if (roof is not null)
         {
             name = "Take the roof off";
@@ -507,7 +536,7 @@ public sealed partial class ArchitectMode
 
     private void DrawBetweenStoreys(OverlayBuilder overlay, PlanStorey storey)
     {
-        bool joins = _tool == ArchitectToolType.Stairs || _tool == ArchitectToolType.Hole;
+        bool joins = _tool == ArchitectToolType.Stairs || _tool == ArchitectToolType.Elevator || _tool == ArchitectToolType.Hole;
         if (joins && StoreyIndex + 1 < _plan.Storeys.Count)
         {
             PlanStorey above = _plan.Storeys[StoreyIndex + 1];
@@ -536,6 +565,7 @@ public sealed partial class ArchitectMode
             DrawStairs(overlay, storey, storey.Stairs[i]);
         }
 
+        DrawElevators(overlay);
         DrawRoofs(overlay);
         if (_drag == ArchitectDragType.Hole)
         {
@@ -544,7 +574,7 @@ public sealed partial class ArchitectMode
             Vector2[] loop = new Vector2[] { low, new Vector2(high.X, low.Y), high, new Vector2(low.X, high.Y) };
             DrawLoop(overlay, loop, storey.Level + 0.01f, CutColor, 2, true);
         }
-        else if (_tool == ArchitectToolType.Stairs && _drag == ArchitectDragType.None && _hasHoverFloor && _hover.Type != PlanPartType.Stairs)
+        else if ((_tool == ArchitectToolType.Stairs || _tool == ArchitectToolType.Elevator) && _drag == ArchitectDragType.None && _hasHoverFloor && _hover.Type != PlanPartType.Stairs && _hover.Type != PlanPartType.Elevator)
         {
             Vector3 hover = ToWorld(new Vector3(_hoverFloor.X, storey.Level, _hoverFloor.Y));
             overlay.AddDot(hover, 4, PreviewColor);
@@ -683,6 +713,7 @@ public sealed partial class ArchitectMode
 
     private void LabelBetweenStoreys(List<ArchitectLabel> labels, PlanStorey storey)
     {
+        LabelElevator(labels);
         PlanStairs? stairs = SelectedStairs;
         if (stairs is null)
         {

@@ -31,6 +31,7 @@ public sealed class BuildingView
     private float _soft;
     private float _muted;
     private bool _opensRoom;
+    private bool _isHeld;
     private Vector3 _roomMin;
     private Vector3 _roomMax;
 
@@ -62,8 +63,37 @@ public sealed class BuildingView
         return Vector3.Max(within, cut.HouseMin) == within && Vector3.Min(within, cut.HouseMax) == within;
     }
 
+    /// <summary>Opens the building at once for somebody on the storey and holds it so, whoever the viewer is; <see cref="Entity.None"/> lets it go.</summary>
+    public void Show(Entity building, int storey)
+    {
+        _isHeld = !building.IsNone;
+        if (!_isHeld)
+        {
+            Building = Entity.None;
+            _game.Lighting.Indoors.Cutaway = new Cutaway();
+            return;
+        }
+
+        Building = building;
+        Storey = storey;
+        BuildingSpace space = _buildings.GetSpace(building);
+        float floor;
+        _opensRoom = space.TryFindRooms(storey, out floor, out _roomMin, out _roomMax);
+        _top = MathF.Min(space.Max.Y, space.GetTop(storey, floor, Headroom));
+        _soft = 0;
+        _muted = 0;
+        Vector3 position = _game.Transforms.GetWorldPosition(building);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(building);
+        Write(position, rotation);
+    }
+
     internal void Update(float seconds)
     {
+        if (_isHeld)
+        {
+            return;
+        }
+
         Vector3 place = Vector3.Zero;
         Entity inside = Entity.None;
         int storey = -1;

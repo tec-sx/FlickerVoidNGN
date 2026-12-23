@@ -170,6 +170,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
         adding.Add(CreateArchitectItem(architect, "Opening", Core.Architect.ArchitectTools.Opening, nameof(LucideIcons.CutOpening), Core.Architect.ArchitectToolType.Opening));
         adding.Add(CreateArchitectItem(architect, "Door or window", Core.Architect.ArchitectTools.Fitting, nameof(LucideIcons.PlaceFitting), Core.Architect.ArchitectToolType.Fitting));
         adding.Add(CreateArchitectItem(architect, "Stairs", Core.Architect.ArchitectTools.Stairs, nameof(LucideIcons.Steps), Core.Architect.ArchitectToolType.Stairs));
+        adding.Add(CreateArchitectItem(architect, "Elevator", Core.Architect.ArchitectTools.Elevator, nameof(LucideIcons.Elevator), Core.Architect.ArchitectToolType.Elevator));
         adding.Add(CreateArchitectItem(architect, "Hole in the floor", Core.Architect.ArchitectTools.Hole, nameof(LucideIcons.GroundHole), Core.Architect.ArchitectToolType.Hole));
         adding.Add(CreateArchitectItem(architect, "Roof", Core.Architect.ArchitectTools.Roof, nameof(LucideIcons.Roof), Core.Architect.ArchitectToolType.Roof));
         groups.Add(new ToolGroup(adding, true));

@@ -13,6 +13,8 @@ namespace Straylight.Editor.Core.Architect;
 /// <content>The storey the tools work on: going from one to another, and adding, copying and taking out storeys, each one undo step.</content>
 public sealed partial class ArchitectMode
 {
+    private bool _cutsLikeGame;
+
     private int _storeyId;
 
     /// <summary>The place of the storey the tools work on, 0 the lowest.</summary>
@@ -199,6 +201,19 @@ public sealed partial class ArchitectMode
         ShowUpTo(_storeyId);
     }
 
+    /// <summary>Whether the house shows as the game opens it for somebody on the storey, in place of all of it up to the storey.</summary>
+    public bool CutsLikeGame
+    {
+        get { return _cutsLikeGame; }
+        set
+        {
+            _cutsLikeGame = value;
+            ShowStorey();
+            Changed?.Invoke();
+        }
+    }
+
+    // The storey is an id, -1 for the whole building; what the game cuts follows the storey's place.
     private void ShowUpTo(int storey)
     {
         ArchitectExtension? extension;
@@ -208,11 +223,25 @@ public sealed partial class ArchitectMode
             return;
         }
 
+        bool cuts = _cutsLikeGame && storey >= 0;
+        if (cuts)
+        {
+            storey = -1;
+        }
+
         EntityId id = EntityId.Parse(_building.Id);
         Straylight.Framework.Entities.Entity building = _scene.Game.Names.Find(id);
         if (!building.IsNone && extension.Buildings.Has(building))
         {
             extension.Buildings.ShowUpTo(building, storey);
+            if (cuts)
+            {
+                extension.View.Show(building, StoreyIndex);
+            }
+            else
+            {
+                extension.View.Show(Straylight.Framework.Entities.Entity.None, -1);
+            }
         }
     }
 

@@ -542,6 +542,12 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
+        if (_tool == ArchitectToolType.Elevator)
+        {
+            PressElevator(pixel, ray);
+            return;
+        }
+
         if (_tool == ArchitectToolType.Hole)
         {
             PressHole(pixel, ray);
@@ -554,7 +560,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
-        if (_tool == ArchitectToolType.Select && TakeStairsHandle(pixel, ray))
+        if (_tool == ArchitectToolType.Select && (TakeStairsHandle(pixel, ray) || TakeElevatorHandle(pixel, ray)))
         {
             return;
         }
@@ -637,6 +643,10 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         {
             BeginStairsDrag(Storey.FindStairs(pick.Id)!, pixel, ray);
         }
+        else if (pick.Type == PlanPartType.Elevator)
+        {
+            BeginElevatorDrag(_plan.FindElevator(pick.Id)!, pixel, ray);
+        }
     }
 
     public void PointerMoved(Vector2 pixel, int width, int height)
@@ -655,7 +665,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         }
 
         _hover = PlanPicker.Pick(_plan, Storey, in ray);
-        if (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.Stairs)
+        if (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.Stairs || _tool == ArchitectToolType.Elevator)
         {
             PickBetweenStoreys(in ray, ref _hover);
         }
@@ -1843,6 +1853,10 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         {
             return;
         }
+        else if (IsElevatorDrag && !DragElevator(_plan, onFloor, floor))
+        {
+            return;
+        }
 
         _dragMoved = true;
         Write();
@@ -1934,6 +1948,8 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
                 return SelectedRoom is not null;
             case PlanPartType.Stairs:
                 return SelectedStairs is not null;
+            case PlanPartType.Elevator:
+                return SelectedElevator is not null;
             case PlanPartType.Hole:
                 return SelectedHole is not null;
             case PlanPartType.Roof:

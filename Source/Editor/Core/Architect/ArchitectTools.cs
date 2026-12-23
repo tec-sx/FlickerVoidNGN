@@ -10,7 +10,7 @@ namespace Straylight.Editor.Core.Architect;
 /// <summary>
 /// The Architect's tools in the editor's one list: Greybox's Building entry (drawn, then raised), buildings as shapes edited live,
 /// and the keys of the tools inside a building, in their own section (Select Q, Push wall P, Move corner C, Split wall K, Arc V, Wall L,
-/// Room R, Pillar I, Opening N, Door or window D, Stairs S, Hole H, Roof O), and of its storeys (Page Up and Down, with Ctrl to add one).
+/// Room R, Pillar I, Opening N, Door or window D, Stairs S, Elevator T, Hole H, Roof O), and of its storeys (Page Up and Down, with Ctrl to add one).
 /// </summary>
 public static class ArchitectTools
 {
@@ -27,6 +27,7 @@ public static class ArchitectTools
     public const string Opening = "Architect.Opening";
     public const string Fitting = "Architect.Fitting";
     public const string Stairs = "Architect.Stairs";
+    public const string Elevator = "Architect.Elevator";
     public const string Hole = "Architect.Hole";
     public const string Roof = "Architect.Roof";
     public const string StoreyUp = "Architect.StoreyUp";
@@ -51,6 +52,7 @@ public static class ArchitectTools
         bindings.Add(Section, "Opening", "Opening", new KeyChord(ViewportKey.N));
         bindings.Add(Section, "Fitting", "Door or window", new KeyChord(ViewportKey.D));
         bindings.Add(Section, "Stairs", "Stairs", new KeyChord(ViewportKey.S));
+        bindings.Add(Section, "Elevator", "Elevator", new KeyChord(ViewportKey.T));
         bindings.Add(Section, "Hole", "Hole in the floor", new KeyChord(ViewportKey.H));
         bindings.Add(Section, "Roof", "Roof", new KeyChord(ViewportKey.O));
         bindings.Add(Section, "StoreyUp", "Storey up", new KeyChord(ViewportKey.PageUp));
@@ -104,6 +106,9 @@ public static class ArchitectTools
                 return true;
             case Stairs:
                 tool = ArchitectToolType.Stairs;
+                return true;
+            case Elevator:
+                tool = ArchitectToolType.Elevator;
                 return true;
             case Hole:
                 tool = ArchitectToolType.Hole;
