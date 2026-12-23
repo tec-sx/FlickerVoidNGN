@@ -116,9 +116,11 @@ struct FrameData
     // The buffer every material's parameters lie in (Material.hlsl), and the sampler their paintings are read with.
     uint Materials;
     uint MaterialSampler;
+    // What the water's shaders share this frame (Water.hlsl), None without water in view.
+    uint Water;
 };
 
-static const uint FrameDataSize = 640;
+static const uint FrameDataSize = 656;
 static const uint None = 0xFFFFFFFF;
 
 // PCG's output hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
@@ -221,6 +223,7 @@ FrameData LoadFrame(uint index)
     frame.PreviousJoints = buffer.Load<uint>(628);
     frame.Materials = buffer.Load<uint>(632);
     frame.MaterialSampler = buffer.Load<uint>(636);
+    frame.Water = buffer.Load<uint>(640);
     frame.Buffer = index;
     return frame;
 }

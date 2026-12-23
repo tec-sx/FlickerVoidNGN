@@ -20,6 +20,7 @@ using Straylight.Engine.Graphics.Rendering.Probes;
 using Straylight.Engine.Graphics.Rendering.Shadows;
 using Straylight.Engine.Graphics.Rendering.Skinning;
 using Straylight.Engine.Graphics.Rendering.Sky;
+using Straylight.Engine.Graphics.Rendering.Water;
 using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Graphics.Textures;
@@ -81,6 +82,7 @@ public sealed class Renderer : IDisposable
     private readonly InstancingPass _instancing;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
+    private readonly WaterPass _water;
     private readonly DepthFadePass _depthFade;
     private readonly UpscalePass _upscale;
     private readonly PostProcessPass _post;
@@ -165,6 +167,7 @@ public sealed class Renderer : IDisposable
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
+        _water = new WaterPass(device, shaders, framesInFlight);
         _depthFade = new DepthFadePass(device, shaders);
         _upscale = new UpscalePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat, framesInFlight);
@@ -250,6 +253,11 @@ public sealed class Renderer : IDisposable
         get { return _probes; }
     }
 
+    internal WaterPass WaterPass
+    {
+        get { return _water; }
+    }
+
     /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU.</summary>
     public bool GpuLightClusters { get; set; } = true;
 
@@ -276,6 +284,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>The world point the depth fade is measured from in place of the scene's; null keeps the scene's.</summary>
     public Vector3? Focus { get; set; }
+
+    /// <summary>Whether the scene's water is drawn; on by default.</summary>
+    public bool Water { get; set; } = true;
 
     /// <summary>What the last frame drew and culled.</summary>
     public RenderStatistics Statistics
@@ -470,6 +481,7 @@ public sealed class Renderer : IDisposable
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
+        _water.Dispose();
         _sky.Dispose();
         _lighting.Dispose();
         _screenShadows.Dispose();
@@ -568,6 +580,7 @@ public sealed class Renderer : IDisposable
         context.LiveProbes = LiveProbes;
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
+        context.DrawsWater = Water && !FlatLook;
         context.Sky = Sky;
         context.Canvas = TextureHandle.None;
         if (Canvas)
@@ -659,6 +672,8 @@ public sealed class Renderer : IDisposable
         Lap(RenderSteps.RayTracing);
         _shadowRays.Prepare(context);
         Lap(RenderSteps.ShadowRays);
+        _water.Prepare(context);
+        Lap(RenderSteps.Water);
         _transparent.Prepare(context);
         Lap(RenderSteps.Glass);
         _lightCull.Prepare(context);
@@ -735,6 +750,9 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.Sky);
         _sky.Execute(context);
         EndStep(commands, RenderSteps.Sky);
+        BeginStep(commands, RenderSteps.Water);
+        _water.Execute(context);
+        EndStep(commands, RenderSteps.Water);
         BeginStep(commands, RenderSteps.Glass);
         _transparent.Execute(context);
         EndStep(commands, RenderSteps.Glass);

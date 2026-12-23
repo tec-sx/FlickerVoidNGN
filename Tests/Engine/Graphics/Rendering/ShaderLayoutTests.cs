@@ -9,6 +9,8 @@ using Straylight.Engine.Graphics.Rendering.Probes;
 using Straylight.Engine.Graphics.Rendering.Shadows;
 using Straylight.Engine.Graphics.Rendering.Skinning;
 using Straylight.Engine.Graphics.Rendering.Sky;
+using Straylight.Engine.Graphics.Rendering.Water;
+using Straylight.Engine.Graphics.Scene;
 
 
 namespace Straylight.Engine.Graphics.Tests.Rendering;
@@ -19,12 +21,13 @@ public sealed class ShaderLayoutTests
     [Fact]
     public void FrameDataIsTheSizeFrameHlslReads()
     {
-        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(640);
+        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(656);
         Marshal.OffsetOf<FrameData>("AccelerationStructure").ToInt32().Should().Be(508);
         Marshal.OffsetOf<FrameData>("Behind").ToInt32().Should().Be(592);
         Marshal.OffsetOf<FrameData>("SunShadow").ToInt32().Should().Be(132);
         Marshal.OffsetOf<FrameData>("Probes").ToInt32().Should().Be(156);
         Marshal.OffsetOf<FrameData>("Joints").ToInt32().Should().Be(624);
+        Marshal.OffsetOf<FrameData>("Water").ToInt32().Should().Be(640);
     }
 
     [Fact]
@@ -44,6 +47,21 @@ public sealed class ShaderLayoutTests
     {
         Marshal.SizeOf<GpuLight>().Should().Be(GpuLight.Size).And.Be(80);
         Marshal.SizeOf<ClusterRange>().Should().Be(8);
+    }
+
+    [Fact]
+    public void WaterIsTheSizeWaterHlslReads()
+    {
+        Marshal.SizeOf<WaterWaves>().Should().Be(256);
+        Marshal.SizeOf<WaterLookValues>().Should().Be(112);
+        Marshal.SizeOf<GpuWater>().Should().Be(GpuWater.Size).And.Be(448);
+        Marshal.OffsetOf<GpuWater>("Level").ToInt32().Should().Be(368);
+        Marshal.OffsetOf<GpuWater>("Map").ToInt32().Should().Be(400);
+        Marshal.OffsetOf<GpuWater>("Origin").ToInt32().Should().Be(432);
+        Marshal.SizeOf<GpuWaterFrame>().Should().Be(GpuWaterFrame.Size).And.Be(256);
+        Marshal.OffsetOf<GpuWaterFrame>("Canvas").ToInt32().Should().Be(196);
+        Marshal.OffsetOf<GpuWaterFrame>("Time").ToInt32().Should().Be(220);
+        Marshal.SizeOf<WaterConstants>().Should().Be(12);
     }
 
     [Fact]
