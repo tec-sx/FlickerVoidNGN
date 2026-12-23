@@ -42,12 +42,6 @@ public sealed class SensesSettings
     /// <summary>The least strength of what stands within a perceiver's near range, however dark.</summary>
     public float NearStrength = 0.5f;
 
-    /// <summary>Seconds between two samples of how a subject shows.</summary>
-    public float SampleInterval = 0.25f;
-
-    /// <summary>As many samples as a frame takes; the rest wait their turn, showing as they did before.</summary>
-    public int SamplesPerFrame = 100;
-
     /// <summary>How much longer a sound's way counts round something solid in one room, and through a wall between two.</summary>
     public float Occluded = 2;
     public float ThroughWalls = 3;
@@ -62,7 +56,6 @@ public sealed class SensesSettings
 
     public float SmellSeconds = 4;
 
-    public float TellInterval = 0.5f;
     public float TellSeconds = 1.5f;
     public int MostHops = 2;
 

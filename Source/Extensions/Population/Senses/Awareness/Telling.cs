@@ -16,6 +16,9 @@ internal sealed class Telling
     // How long after it was last sensed a subject somebody was sure of is still news.
     private const float FreshSeconds = 60;
 
+    // In seconds, between two looks for somebody to tell.
+    private const float Interval = 0.5f;
+
     private readonly Game _game;
     private readonly SensesSettings _settings;
     private readonly AwarenessTable _awareness;
@@ -48,7 +51,7 @@ internal sealed class Telling
             }
             else if (teller.NextTell <= _time)
             {
-                teller.NextTell = _time + _settings.TellInterval;
+                teller.NextTell = _time + Interval;
                 Start(row, perceivers[row], ref teller);
             }
         }

@@ -17,6 +17,12 @@ public sealed class SubjectTable
 {
     private const int MostCrowd = 8;
 
+    /// <summary>As many samples as a frame takes; the rest wait their turn, showing as they did before.</summary>
+    public const int SamplesPerFrame = 100;
+
+    // In seconds, between two samples of one subject.
+    private const float SampleInterval = 0.25f;
+
     private readonly EntityMap _map = new EntityMap(64);
     private readonly Game _game;
     private readonly SensesSettings _settings;
@@ -151,7 +157,7 @@ public sealed class SubjectTable
 
         if (_nextSamples[row] <= _time && !_waits[row])
         {
-            if (Samples < _settings.SamplesPerFrame)
+            if (Samples < SamplesPerFrame)
             {
                 SampleDue(row, subject);
             }
@@ -168,7 +174,7 @@ public sealed class SubjectTable
     private void SampleWaiting()
     {
         int taken = 0;
-        while (taken < _waiting.Count && Samples < _settings.SamplesPerFrame)
+        while (taken < _waiting.Count && Samples < SamplesPerFrame)
         {
             Entity subject = _waiting[taken];
             taken++;
@@ -187,12 +193,12 @@ public sealed class SubjectTable
     {
         bool isFirst = _sampledAt[row] < 0;
         Sample(row, subject);
-        _nextSamples[row] += _settings.SampleInterval;
+        _nextSamples[row] += SampleInterval;
         if (isFirst || _nextSamples[row] <= _time)
         {
             // Looked at for the first time or again after a while: from here on at its own turn within the interval.
             float turn = 1 - ((row * 0.618034f) % 1);
-            _nextSamples[row] = _time + (_settings.SampleInterval * turn);
+            _nextSamples[row] = _time + (SampleInterval * turn);
         }
     }
 
@@ -304,7 +310,7 @@ public sealed class SubjectTable
     private float GetSpeed(int row, Entity subject, Vector3 place)
     {
         double since = _time - _sampledAt[row];
-        if (_sampledAt[row] >= 0 && since > 0 && since < 2 * _settings.SampleInterval)
+        if (_sampledAt[row] >= 0 && since > 0 && since < 2 * SampleInterval)
         {
             return Vector3.Distance(place, _places[row]) / (float)since;
         }

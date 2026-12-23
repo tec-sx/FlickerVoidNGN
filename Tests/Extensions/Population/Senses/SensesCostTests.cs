@@ -69,7 +69,7 @@ public sealed class SensesCostTests : IDisposable
         });
 
         allocated.Should().Be(0);
-        mostSamples.Should().BeLessThanOrEqualTo(_builder.Senses.Settings.SamplesPerFrame);
+        mostSamples.Should().BeLessThanOrEqualTo(SubjectTable.SamplesPerFrame);
         most.Should().BeLessThan(perception.RaysPerFrame + 100);
         mostSamples.Should().BeLessThanOrEqualTo(5 + (people / 5), "a crowd is not sampled all at once");
         string? file = Environment.GetEnvironmentVariable("SENSES_COST");
