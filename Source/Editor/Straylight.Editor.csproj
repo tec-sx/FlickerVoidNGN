@@ -40,6 +40,7 @@
     <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
     <AvaloniaResource Include="Vehicles/Presets/*.png" />
     <EmbeddedResource Include="../Extensions/World/Vehicles/Content/*.slvehicle" LogicalName="Vehicles/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Props/Presets/*.slprop" LogicalName="Props/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Tools/Blender/flickervoid_round_trip.py" LogicalName="flickervoid_round_trip.py" />
   </ItemGroup>
   <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->

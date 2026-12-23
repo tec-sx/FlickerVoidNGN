@@ -151,6 +151,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (asset.Type == AssetTypes.Prop)
+        {
+            OpenProp(asset.Path);
+            return;
+        }
+
         if (asset.Type == AssetTypes.Flow)
         {
             OpenFlow(asset.Path);

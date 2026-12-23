@@ -1682,6 +1682,29 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
   </Style>
+  <!-- A paint for a part: a chip of its colour, ringed when the part wears it. -->
+  <Style Selector="ToggleButton.paintChip">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Margin" Value="0,0,2,2" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="ToggleButton.paintChip Border">
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#30FFFFFF" />
+  </Style>
+  <Style Selector="ToggleButton.paintChip:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
   <Style Selector="ToggleButton.layerSwatch:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
