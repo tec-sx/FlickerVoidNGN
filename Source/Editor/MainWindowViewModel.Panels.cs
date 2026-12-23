@@ -274,6 +274,7 @@ public sealed partial class MainWindowViewModel
             }
 
             AddHistoryChoices(choices);
+            Viewport.AddLandscapeChoices(choices);
             IReadOnlyList<MenuChoice> setup = FindSetupChoices();
             choices.InsertRange(0, setup);
             AddSettingChoices(choices);
@@ -461,7 +462,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>The Tool tab is in front while a solid or a building is entered or a building is drawn, and goes when they end.</summary>
     private void UpdateToolTab()
     {
-        bool wanted = Viewport.MeshTools.HasToolOptions || Viewport.ArchitectTools.HasToolOptions;
+        bool wanted = Viewport.MeshTools.HasToolOptions || Viewport.ArchitectTools.HasToolOptions || (Viewport.IsLandscape && !Viewport.IsCreating);
         if (wanted == ShowsTool)
         {
             return;
@@ -488,6 +489,17 @@ public sealed partial class MainWindowViewModel
         else
         {
             HideContext(InspectorTab);
+        }
+
+        ShowLandscapeTool();
+    }
+
+    /// <summary>A Landscape tool in hand keeps its panel in front of the inspector of what it draws.</summary>
+    private void ShowLandscapeTool()
+    {
+        if (ShowsTool && Viewport.IsLandscape && Viewport.Landscape.Tool is not null)
+        {
+            ShowContext(ToolTab);
         }
     }
 }

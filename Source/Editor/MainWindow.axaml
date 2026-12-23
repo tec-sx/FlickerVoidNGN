@@ -268,6 +268,12 @@
             <TextBlock Text="Music" />
           </StackPanel>
         </ToggleButton>
+        <Border DockPanel.Dock="Left" Classes="stripCell" IsVisible="{Binding Viewport.IsLandscape}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Mountain}" />
+            <TextBlock Text="Landscape" />
+          </StackPanel>
+        </Border>
         <Border DockPanel.Dock="Left" Classes="stripCell" IsVisible="{Binding Viewport.IsGreybox}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Cube}" />
@@ -550,7 +556,10 @@
                 </StackPanel>
               </TabItem.Header>
               <Panel>
-                <Panel IsVisible="{Binding !Viewport.ArchitectTools.HasToolOptions}">
+                <Panel IsVisible="{Binding Viewport.IsLandscape}">
+                  <viewports:LandscapeToolsView DataContext="{Binding Viewport.LandscapeTools}" />
+                </Panel>
+                <Panel IsVisible="{Binding Viewport.MeshTools.HasToolOptions}">
                   <viewports:ToolOptionsView DataContext="{Binding Viewport.MeshTools}" />
                 </Panel>
                 <Panel IsVisible="{Binding Viewport.ArchitectTools.HasToolOptions}">

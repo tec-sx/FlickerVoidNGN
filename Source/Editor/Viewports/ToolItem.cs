@@ -17,6 +17,9 @@ public sealed partial class ToolItem : ObservableObject
 
     public string Name { get; }
 
+    /// <summary>What it does, a line under the name in the tooltip; empty for none.</summary>
+    public string Detail { get; set; } = string.Empty;
+
     /// <summary>The key that chooses the tool, as the tooltip shows it; null for none.</summary>
     public string? Key { get; }
 
@@ -32,5 +35,22 @@ public sealed partial class ToolItem : ObservableObject
     [ObservableProperty]
     public partial bool IsEnabled { get; set; } = true;
 
-    public string Tip => Key is null ? Name : $"{Name} ({Key})";
+    public string Tip
+    {
+        get
+        {
+            string tip = Name;
+            if (Key is not null)
+            {
+                tip = tip + " (" + Key + ")";
+            }
+
+            if (Detail.Length > 0)
+            {
+                tip = tip + "\n" + Detail;
+            }
+
+            return tip;
+        }
+    }
 }

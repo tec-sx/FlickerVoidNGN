@@ -20,6 +20,12 @@ public abstract class UndoStep
         get { return false; }
     }
 
+    /// <summary>Whether undoing and doing it again show in the game at once too, as a stroke over the ground does, so neither needs a reload.</summary>
+    public virtual bool ShowsItself
+    {
+        get { return false; }
+    }
+
     public abstract void Undo();
 
     public abstract void Redo();

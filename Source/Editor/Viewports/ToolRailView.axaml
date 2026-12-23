@@ -16,7 +16,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="viewports:ToolItem">
                   <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" IsChecked="{Binding IsActive, Mode=OneWay}" IsEnabled="{Binding IsEnabled}" Command="{Binding Command}"
-                                ToolTip.Tip="{Binding Tip}">
+                                ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
                     <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Width="15" Height="15" />
                   </ToggleButton>
                 </DataTemplate>

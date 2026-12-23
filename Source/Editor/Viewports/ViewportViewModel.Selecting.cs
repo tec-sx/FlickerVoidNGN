@@ -144,7 +144,7 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        return !_greybox || Tools.IsShape(entity);
+        return !IsGreybox || Tools.IsShape(entity);
     }
 
     private bool HoldsSelected(Entity entity)

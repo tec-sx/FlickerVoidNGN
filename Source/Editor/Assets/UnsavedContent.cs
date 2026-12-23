@@ -142,6 +142,25 @@ public sealed class UnsavedContent : IContentManager
         Hold(fullPath, contents);
     }
 
+    /// <summary>
+    /// Holds new contents whose undo another history keeps, as a ground's tiles, whose strokes are the scene's steps; contents the disk
+    /// has already leave nothing unsaved.
+    /// </summary>
+    public void Keep(string path, byte[] contents)
+    {
+        string fullPath = GetFullPath(path);
+        if (!HoldsOnDisk(fullPath, contents))
+        {
+            Hold(fullPath, contents);
+        }
+        else if (_unsaved.Remove(fullPath))
+        {
+            _loaded.Remove(fullPath);
+            Changed?.Invoke(fullPath);
+            UnsavedChanged?.Invoke();
+        }
+    }
+
     /// <summary>Puts contents an undo or redo brings back in the file: unsaved edits, or none when they are what the disk holds.</summary>
     internal void Restore(string path, byte[]? contents)
     {

@@ -131,7 +131,7 @@ public sealed class UndoHistory
         _bytes -= step.Size;
         Apply(step.Undo);
         _redo.Push(step);
-        RecordedShown = false;
+        RecordedShown = step.ShowsItself;
         Changed?.Invoke();
         Applied?.Invoke();
         return true;
@@ -147,7 +147,7 @@ public sealed class UndoHistory
         Apply(step.Redo);
         _undo.AddLast(step);
         _bytes += step.Size;
-        RecordedShown = false;
+        RecordedShown = step.ShowsItself;
         Changed?.Invoke();
         Applied?.Invoke();
         return true;

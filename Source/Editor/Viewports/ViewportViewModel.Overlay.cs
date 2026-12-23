@@ -43,7 +43,7 @@ public sealed partial class ViewportViewModel
         foreach (IconInstance icon in Icons.Icons)
         {
             Vector4 color = icon.Color;
-            if (_greybox)
+            if (IsGreybox)
             {
                 color.W = color.W * GreyboxIconAlpha;
             }
@@ -52,6 +52,10 @@ public sealed partial class ViewportViewModel
         }
 
         DrawVolumes(overlay, world);
+        if (Mode == _landscape && _landscape is not null)
+        {
+            _landscape.Draw(overlay);
+        }
 
         foreach (Entity entity in Selection.Entities)
         {
@@ -64,7 +68,8 @@ public sealed partial class ViewportViewModel
         }
 
         DrawTransform(overlay, viewportHeight);
-        if (IsTransforming || Selection.Selected is not { } selected || !world.IsAlive(selected))
+        bool tooled = Mode == _landscape && _landscape?.Tool is not null;
+        if (tooled || IsTransforming || Selection.Selected is not { } selected || !world.IsAlive(selected))
         {
             return;
         }
@@ -185,7 +190,7 @@ public sealed partial class ViewportViewModel
                 color = MusicAreaColor;
             }
 
-            if (_greybox)
+            if (IsGreybox)
             {
                 color.W = color.W * GreyboxIconAlpha;
             }

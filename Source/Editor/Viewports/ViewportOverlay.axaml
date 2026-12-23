@@ -252,6 +252,13 @@
               <TextBlock Text="Greybox" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
+          <ToggleButton x:Name="LandscapeButton" Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}" IsVisible="{Binding OffersLandscape}"
+                        IsChecked="{Binding IsLandscape, Mode=OneWay}" Command="{Binding ChooseLandscapeCommand}" ToolTip.Tip="Landscape: shape and paint the ground, its water and plants (Ctrl+Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Mountain}" />
+              <TextBlock Text="Landscape" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
           <!-- In an entered solid: what clicks select (1, 2, 3). -->
           <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMeshMode}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
             <Border Classes="vsep" />
@@ -264,8 +271,29 @@
           </StackPanel>
         </StackPanel>
       </Border>
+      <!-- Landscape's tools of the group chosen on the rail. -->
+      <Border x:Name="LandscapeStrip" Classes="viewportBar" IsVisible="{Binding ShowsLandscapeStrip}">
+        <ItemsControl ItemsSource="{Binding LandscapeChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="viewports:ToolItem">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding Command}"
+                            ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
       <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
-      <Border Classes="viewportBar" IsVisible="{Binding !IsCharacter}">
+      <Border Classes="viewportBar" IsVisible="{Binding ShowsGizmoBar}">
         <StackPanel Orientation="Horizontal">
           <!-- A creator's object or mesh, and in the mesh the kind of element a click selects. -->
           <ToggleButton Classes="viewportIcon text flat" IsChecked="{Binding IsLocalSpace}" ToolTip.Tip="The axes the handles follow: the world's, or the selected entity's own.">

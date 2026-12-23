@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Straylight.Editor.App"
              xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:landscape="using:Straylight.Editor.Core.Landscape"
              xmlns:data="using:Straylight.Editor.Core.Data"
              xmlns:shellInspector="using:Straylight.Editor.Inspector"
              xmlns:shell="using:Straylight.Editor"
@@ -27,6 +29,13 @@
     </DataTemplate>
   </Application.Resources>
   <Application.DataTemplates>
+    <!-- The panels of Landscape's tools, by what a tool gives for its own. -->
+    <DataTemplate DataType="landscape:TerrainToolSettings">
+      <viewports:TerrainToolView />
+    </DataTemplate>
+    <DataTemplate DataType="landscape:TerrainShapeSettings">
+      <viewports:TerrainShapeView />
+    </DataTemplate>
     <!-- A data object is a panel card, and so is a list of them: its items are cards in it, added by kind and removed one by one. -->
     <DataTemplate DataType="data:DataObjectViewModel">
       <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}">

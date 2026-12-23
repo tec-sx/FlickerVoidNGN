@@ -1637,6 +1637,21 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#30FFFFFF" />
   </Style>
+  <!-- A layer of the ground: its colour over its name, ringed while Paint lays it. -->
+  <Style Selector="ToggleButton.layerSwatch">
+    <Setter Property="Width" Value="52" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Margin" Value="0,0,4,4" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="ToggleButton.layerSwatch:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
   <Style Selector=".properties controls|PanelCard">
     <Setter Property="Padding" Value="12,8,12,10" />
     <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />

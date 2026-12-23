@@ -24,6 +24,7 @@
     <!-- The content build's manifest and status files, which the asset browser reads. -->
     <ProjectReference Include="../Tools/Builder/Straylight.Tools.Builder.csproj" />
     <ProjectReference Include="../Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
+    <ProjectReference Include="../Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
   </ItemGroup>

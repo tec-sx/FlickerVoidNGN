@@ -117,6 +117,10 @@ public static class ViewportKeys
             case Key.OemMinus:
             case Key.Subtract:
                 return ViewportKey.Minus;
+            case Key.OemOpenBrackets:
+                return ViewportKey.BracketLeft;
+            case Key.OemCloseBrackets:
+                return ViewportKey.BracketRight;
             case Key.Back:
                 return ViewportKey.Backspace;
             default:

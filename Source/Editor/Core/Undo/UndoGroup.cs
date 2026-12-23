@@ -47,6 +47,22 @@ public sealed class UndoGroup : UndoStep
         }
     }
 
+    public override bool ShowsItself
+    {
+        get
+        {
+            for (int index = 0; index < _steps.Count; index++)
+            {
+                if (!_steps[index].ShowsItself)
+                {
+                    return false;
+                }
+            }
+
+            return _steps.Count > 0;
+        }
+    }
+
     public void Add(UndoStep step)
     {
         foreach (UndoStep recorded in _steps)

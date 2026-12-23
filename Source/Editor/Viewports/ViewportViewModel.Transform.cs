@@ -51,6 +51,7 @@ public sealed partial class ViewportViewModel
         }
 
         _held = held;
+        Landscape.HoldModifiers(held);
         if (_transform is not null)
         {
             UpdateTransform(_transform.Mouse);

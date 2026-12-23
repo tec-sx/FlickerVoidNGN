@@ -47,7 +47,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     }
 
     [Fact]
-    public void CtrlTabSwitchesToGreyboxWithItsLookSnapAndShapesAndBack()
+    public void CtrlTabSwitchesToGreyboxWithItsLookSnapAndShapesAndWithShiftBack()
     {
         ViewportViewModel viewport = _builder.Build();
 
@@ -57,7 +57,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         bool flat = viewport.Scene.View.IsFlat;
         bool workshop = viewport.GetDrawnMood() is not null;
         IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl | ChordModifiers.Shift);
 
         greybox.Should().BeTrue();
         snapped.Should().BeTrue();
@@ -467,6 +467,8 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         bindings.Set(change, new KeyChord(ViewportKey.V, ChordModifiers.Ctrl));
         viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
         viewport.IsArchitect.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.IsLandscape.Should().BeTrue();
         viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
         viewport.IsComposition.Should().BeTrue();
         viewport.Mode.Should().BeSameAs(viewport.SceneMode);

@@ -285,6 +285,23 @@ public static class LucideIcons
 
     public static Geometry Locate { get; } = Parse("M2 12h3 M19 12h3 M12 2v3 M12 19v3 M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0");
 
+    public static Geometry Mountain { get; } = Parse("M8 3l4 8 5-5 5 15H2L8 3z");
+    public static Geometry Brush { get; } = Parse("M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08 M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z");
+    public static Geometry Droplet { get; } = Parse("M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z");
+    public static Geometry Stamp { get; } = Parse("M5 22h14 M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77z M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13");
+    public static Geometry GroundRaise { get; } = Parse("M2 20h4c3 0 3-7 6-7s3 7 6 7h4 M12 9V2 M9 5l3-3 3 3");
+    public static Geometry GroundSmooth { get; } = Parse("M2 18c4 0 5-5 10-5s6 5 10 5 M3 10l3-4 3 3 3-5 3 5 3-3 3 4");
+    public static Geometry GroundLevel { get; } = Parse("M2 14h20 M2 20h20 M12 2v8 M9 7l3 3 3-3");
+    public static Geometry GroundRamp { get; } = Parse("M2 20h5l10-12h5 M17 13v7 M7 20h15");
+    public static Geometry GroundNoise { get; } = Parse("M2 17l2-4 2 5 2-9 3 8 2-5 2 6 2-10 2 8 3-3");
+    public static Geometry GroundTerrace { get; } = Parse("M2 20h5v-5h5v-5h5V5h5");
+    public static Geometry GroundErode { get; } = Parse("M2 14c4 0 4 6 8 6s4-3 6-3 3 3 6 3 M7 3v3 M12 5v3 M17 3v3 M9 10v2 M15 10v2");
+    public static Geometry GroundHole { get; } = Parse("M2 9h5v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9h5 M2 21h20");
+    public static Geometry Road { get; } = Parse("M4 21L9 3 M20 21L15 3 M12 5v2 M12 11v2 M12 17v3");
+    public static Geometry Area { get; } = Parse("M6 5l12-1 3 10-9 6-9-5z M5 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M17 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M20 14a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 20a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M2 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0");
+    public static Geometry Dice { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M16 8h.01 M8 8h.01 M8 16h.01 M16 16h.01 M12 12h.01");
+    public static Geometry MapSheet { get; } = Parse("M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z M15 5.764v15 M9 3.236v15");
+
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>
     {
         [nameof(Select)] = Select,
@@ -523,6 +540,22 @@ public static class LucideIcons
         [nameof(Link)] = Link,
         [nameof(Unlink)] = Unlink,
         [nameof(Locate)] = Locate,
+        [nameof(Mountain)] = Mountain,
+        [nameof(Brush)] = Brush,
+        [nameof(Droplet)] = Droplet,
+        [nameof(Stamp)] = Stamp,
+        [nameof(GroundRaise)] = GroundRaise,
+        [nameof(GroundSmooth)] = GroundSmooth,
+        [nameof(GroundLevel)] = GroundLevel,
+        [nameof(GroundRamp)] = GroundRamp,
+        [nameof(GroundNoise)] = GroundNoise,
+        [nameof(GroundTerrace)] = GroundTerrace,
+        [nameof(GroundErode)] = GroundErode,
+        [nameof(GroundHole)] = GroundHole,
+        [nameof(Road)] = Road,
+        [nameof(Area)] = Area,
+        [nameof(Dice)] = Dice,
+        [nameof(MapSheet)] = MapSheet,
     }.ToFrozenDictionary();
 
     /// <summary>Icons by name, for view models that name theirs without seeing Avalonia (menu choices, scene items).</summary>

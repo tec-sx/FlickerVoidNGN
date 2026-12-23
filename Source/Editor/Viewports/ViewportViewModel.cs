@@ -301,6 +301,11 @@ public sealed partial class ViewportViewModel : ObservableObject
     public void Update(in ViewportInput input, float seconds, int viewportHeight)
     {
         _controller.Apply(input, seconds, viewportHeight);
+        if (Mode == _landscape)
+        {
+            _landscape!.Advance(seconds);
+        }
+
         Mode.Update();
     }
 
@@ -397,6 +402,11 @@ public sealed partial class ViewportViewModel : ObservableObject
             OnPropertyChanged(nameof(HourText));
         }
 
+        if (IsLandscape)
+        {
+            LandscapeTools.Follow();
+        }
+
         Drawn?.Invoke();
     }
 
@@ -411,7 +421,7 @@ public sealed partial class ViewportViewModel : ObservableObject
     /// <summary>
     /// The keys as bound (<see cref="ViewportBindings"/>, by default Blender's), unless the right button is held, when they fly the
     /// camera: A, Alt+A and Ctrl+I select, H, Shift+H and Alt+H hide and show, X or Delete deletes, Shift+D duplicates, Numpad . and
-    /// Home frame, Numpad 0 toggles the game view, Tab steps through Greybox and editing, Ctrl+Tab switches modes directly.
+    /// Home frame, Numpad 0 toggles the game view, Tab steps through Greybox and editing, Ctrl+Tab and Ctrl+Shift+Tab go to the next mode and the one before.
     /// Escape cancels or deselects at the current level, or leaves a creator.
     /// True when the key was used.
     /// </summary>
@@ -428,7 +438,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             return PressTransformKey(transform, key, modifiers);
         }
 
-        if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers))
+        if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers) || PressLandscapeKey(key, modifiers))
         {
             return true;
         }
@@ -450,15 +460,13 @@ public sealed partial class ViewportViewModel : ObservableObject
         KeyBindings bindings = Tools.Bindings;
         if (bindings.Is(ViewportBindings.SwitchMode, key, modifiers))
         {
-            if (IsGreybox)
-            {
-                ChooseComposition();
-            }
-            else
-            {
-                ChooseGreybox();
-            }
+            SwitchModeType(false);
+            return true;
+        }
 
+        if (bindings.Is(ViewportBindings.SwitchModeBack, key, modifiers))
+        {
+            SwitchModeType(true);
             return true;
         }
 
@@ -882,6 +890,11 @@ public sealed partial class ViewportViewModel : ObservableObject
             {
                 Warn("Nothing to save. Open a file in the content browser.");
                 return false;
+            }
+
+            if (mode == SceneMode || mode == _landscape)
+            {
+                Landscape.Ground.Save();
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
