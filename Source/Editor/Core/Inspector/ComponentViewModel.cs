@@ -64,7 +64,7 @@ public sealed partial class ComponentViewModel : ObservableObject
                     named.Add(child.Key, field);
                 }
 
-                WaterViewModel water = WaterViewModel.Create(entity, written, named);
+                WaterViewModel water = WaterViewModel.Create(entity, named);
                 fields.AddRange(water.Rows);
                 Body = water;
             }

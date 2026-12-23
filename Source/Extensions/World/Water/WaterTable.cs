@@ -109,6 +109,15 @@ public sealed class WaterTable
             Remove(entity);
         }
 
+        // A scene loaded over another in the same frame finds its water still here, though its entities were destroyed.
+        for (int i = _bodies.Count - 1; i >= 0; i--)
+        {
+            if (!_game.Entities.IsAlive(_bodies[i].Entity))
+            {
+                Remove(_bodies[i].Entity);
+            }
+        }
+
         bool full = _bodies.Count == Capacity;
         for (int i = 0; i < _bodies.Count; i++)
         {

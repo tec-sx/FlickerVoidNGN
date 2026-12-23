@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Ground;
+using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Water.Tests;
 
@@ -198,6 +199,23 @@ public sealed class WaterTableTests : IDisposable
         areas.TryFind(_builder.Game.Tags.Get("Water.Deep"), out byte deep).Should().BeTrue();
         areas.GetCost(deep).Should().BeGreaterThan(areas.GetCost(shallow));
         areas.Count.Should().BePositive("the lake covers the ground it stands over");
+    }
+
+    [Fact]
+    public void ASeaComesAgainWithItsSceneLoadedAnewInTheSameFrame()
+    {
+        WaterTable waters = _builder.WithScene("{ \"id\": \"0000000000000001\", \"name\": \"Sea\", \"transform\": {}, \"water\": { \"shape\": \"sea\" } }").Build();
+        SceneManager scenes = _builder.Game.Scenes;
+        Scene first = scenes.Loaded[0];
+
+        scenes.Unload(first);
+        scenes.Load(first.Path);
+        _builder.Run(2);
+
+        waters.Count.Should().Be(1);
+        _builder.Game.Entities.IsAlive(waters.GetEntity(0)).Should().BeTrue();
+        waters.TryGetLevel(3, 4, out _, out _).Should().BeTrue();
+        _builder.Warnings().Should().BeEmpty();
     }
 
     [Fact]
