@@ -4,6 +4,7 @@
     <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
     <ProjectReference Include="../../Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <ProjectReference Include="../../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
     <ProjectReference Include="../../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
