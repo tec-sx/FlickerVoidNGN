@@ -63,6 +63,11 @@ public sealed unsafe class GpuTexture : IDisposable
         info.MipLevels = (uint)description.MipLevels;
         info.ArrayLayers = 1;
         info.Samples = SampleCountFlags.Count1Bit;
+        if (description.Samples == 4)
+        {
+            info.Samples = SampleCountFlags.Count4Bit;
+        }
+
         info.Tiling = ImageTiling.Optimal;
         info.Usage = GetUsage(description.Usage) | extraUsage;
         info.SharingMode = SharingMode.Exclusive;

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
 
@@ -10,6 +11,9 @@ public sealed class RendererAntiAliasingTests : IDisposable
 
     /// <summary>The sRGB steps two neighbours differ by across an edge worth smoothing.</summary>
     private const int EdgeSteps = 24;
+
+    /// <summary>The mean sRGB steps off the reference on the rails' edges that CMAA2 stays above and MSAA 4x below.</summary>
+    private const double RailBound = 14;
 
     private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
 
@@ -173,6 +177,91 @@ public sealed class RendererAntiAliasingTests : IDisposable
     }
 
     [Fact]
+    public void Msaa4xLeavesAPictureWithoutEdgesExactlyAsItWas()
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        Matrix4x4 tilted = Matrix4x4.CreateScale(4) * Matrix4x4.CreateRotationX(0.5f);
+        _builder.Place(floor, 1, in tilted);
+
+        uint[] plain = _builder.Render();
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        uint[] smoothed = _builder.Render();
+
+        renderer.Statistics.Covered.Should().BeTrue();
+        smoothed.Should().Equal(plain, "a pixel whose four samples lie on its own surface is copied, however the surface slants");
+    }
+
+    [Fact]
+    public void Msaa4xComesNearerToSixtyFourSamplesOnThinRailsThanCmaa2Can()
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        PlaceRails();
+        uint[] plain = _builder.Render();
+        uint[] reference = RenderReference(renderer);
+        renderer.AntiAliasing = AntiAliasing.Cmaa2;
+        uint[] cmaa2 = _builder.Render();
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        uint[] msaa = _builder.Render();
+
+        double off = EdgeError(reference, plain, plain);
+        double byShape = EdgeError(reference, plain, cmaa2);
+        double byCoverage = EdgeError(reference, plain, msaa);
+
+        off.Should().BeGreaterThan(RailBound, "rails about a pixel wide are dashes with one sample");
+        byShape.Should().BeGreaterThan(RailBound, "CMAA2 has only the dashes to work from");
+        byCoverage.Should().BeLessThan(RailBound, "four samples a pixel see the rail between the pixels' centres");
+    }
+
+    [Fact]
+    public void Msaa4xHoldsMemoryOnlyWhileItIsChosen()
+    {
+        Renderer renderer = _builder.Build();
+        PlaceSlantedFloor();
+
+        _builder.Render();
+        long off = renderer.CoverageMemory;
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        _builder.Render();
+        long on = renderer.CoverageMemory;
+        renderer.AntiAliasing = AntiAliasing.Cmaa2;
+        _builder.Render();
+
+        off.Should().Be(0);
+        on.Should().Be(Size * Size * 24, "four samples of depth and the picture resolved into");
+        renderer.CoverageMemory.Should().Be(0, "leaving the choice gives the samples back");
+    }
+
+    [Fact]
+    public void AFrameWithMsaa4xAllocatesNothing()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        PlaceRails();
+        _builder.Render();
+
+        long allocated = _builder.MeasureRender();
+
+        allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void Msaa4xOnAGpuWithoutFourSamplesSmoothsWithCmaa2AndSaysSoOnce()
+    {
+        Renderer renderer = _builder.WithoutFourSamples().Build();
+        renderer.AntiAliasing = AntiAliasing.Msaa4x;
+        PlaceSlantedFloor();
+
+        _builder.Render();
+        _builder.Render();
+
+        renderer.Statistics.Covered.Should().BeFalse();
+        renderer.Statistics.EdgesSmoothed.Should().BeTrue();
+        renderer.CoverageMemory.Should().Be(0);
+        _builder.CountLogged(LogLevel.Warning, "MSAA 4x is drawn as CMAA 2").Should().Be(1);
+    }
+
+    [Fact]
     public void ASampleShiftMovesThePictureByThatManyPixelsRightAndDown()
     {
         Renderer renderer = _builder.BuildSrgb();
@@ -207,6 +296,63 @@ public sealed class RendererAntiAliasingTests : IDisposable
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         Matrix4x4 world = Matrix4x4.CreateRotationY(0.2f);
         _builder.Place(floor, 1, in world);
+    }
+
+    /// <summary>White rails a pixel and a third wide at five slants, a unit over dark paving.</summary>
+    private void PlaceRails()
+    {
+        MeshHandle paving = _builder.AddFloorMesh("Paving", new Vector4(0.05f, 0.05f, 0.05f, 1));
+        MeshHandle rail = _builder.AddFloorMesh("Rail", false);
+        _builder.Place(paving, 1, new Vector3(0, -1, 0), 4);
+        for (int index = 0; index < 5; index++)
+        {
+            Matrix4x4 world = Matrix4x4.CreateScale(1.6f, 1, 0.042f) * Matrix4x4.CreateRotationY(0.11f + (0.37f * index)) * Matrix4x4.CreateTranslation(0.03f * index, 0.1f * index, (0.6f * index) - 1.2f);
+            _builder.Place(rail, 2 + index, in world);
+        }
+    }
+
+    /// <summary>The mean, in linear light, of 64 pictures shifted over an 8 by 8 grid within the pixel, with no anti-aliasing.</summary>
+    private uint[] RenderReference(Renderer renderer)
+    {
+        float[] sum = new float[Size * Size];
+        for (int shot = 0; shot < 64; shot++)
+        {
+            renderer.SampleShift = new Vector2((((shot % 8) + 0.5f) / 8) - 0.5f, (((shot / 8) + 0.5f) / 8) - 0.5f);
+            uint[] pixels = _builder.Render();
+            for (int index = 0; index < sum.Length; index++)
+            {
+                sum[index] += ToLinear(RendererTestsBuilder.Red(pixels[index]));
+            }
+        }
+
+        renderer.SampleShift = Vector2.Zero;
+        uint[] reference = new uint[sum.Length];
+        for (int index = 0; index < sum.Length; index++)
+        {
+            float linear = sum[index] / 64;
+            float steps = linear <= 0.0031308f ? linear * 12.92f : (1.055f * MathF.Pow(linear, 1 / 2.4f)) - 0.055f;
+            reference[index] = (uint)MathF.Round(steps * 255);
+        }
+
+        return reference;
+    }
+
+    /// <summary>The mean distance to the reference, in sRGB steps of red, over the pixels where one sample is more than 4 steps off it.</summary>
+    private static double EdgeError(uint[] reference, uint[] plain, uint[] pixels)
+    {
+        long sum = 0;
+        int edges = 0;
+        for (int index = 0; index < reference.Length; index++)
+        {
+            int wanted = RendererTestsBuilder.Red(reference[index]);
+            if (Math.Abs(RendererTestsBuilder.Red(plain[index]) - wanted) > 4)
+            {
+                sum += Math.Abs(RendererTestsBuilder.Red(pixels[index]) - wanted);
+                edges++;
+            }
+        }
+
+        return (double)sum / Math.Max(edges, 1);
     }
 
     private uint[] RenderRoofOnPaving(MeshHandle paving, MeshHandle roof)

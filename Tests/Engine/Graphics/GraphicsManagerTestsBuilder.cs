@@ -20,6 +20,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
     private readonly Log _log;
     private WindowOptions? _window;
     private bool _standInUpscaler;
+    private GraphicsFeatures _without;
     private readonly List<string> _expected = new List<string>();
     private GraphicsManager? _graphics;
 
@@ -63,6 +64,13 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Makes the device as a GPU without the features.</summary>
+    public GraphicsManagerTestsBuilder Without(GraphicsFeatures features)
+    {
+        _without |= features;
+        return this;
+    }
+
     /// <summary>How many lines of that level or above hold the text, so a test can tell a problem was told, and told once.</summary>
     public int CountLogged(LogLevel level, string text)
     {
@@ -92,6 +100,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         options.Window = _window;
         options.Device.Validation = true;
         options.Device.StandInUpscaler = _standInUpscaler;
+        options.Device.Features &= ~_without;
         options.Device.PipelineCacheFolder = null;
         options.VSync = false;
         try

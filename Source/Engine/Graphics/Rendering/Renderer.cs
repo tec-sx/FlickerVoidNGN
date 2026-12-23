@@ -88,6 +88,8 @@ public sealed class Renderer : IDisposable
     private readonly UpscalePass _upscale;
     private readonly PostProcessPass _post;
     private readonly Cmaa2Pass _cmaa2;
+    private readonly CoveragePass _coverage;
+    private bool _coverageTold;
     private readonly JitterSequence _jitter = new JitterSequence();
     private Upscaler? _upscaler;
     private UpscalerDescription _refusedUpscaling;
@@ -175,6 +177,7 @@ public sealed class Renderer : IDisposable
         _upscale = new UpscalePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat, framesInFlight);
         _cmaa2 = new Cmaa2Pass(device, shaders, colorFormat);
+        _coverage = new CoveragePass(device, shaders, materials);
     }
 
     /// <summary>How the scene is lit and graded.</summary>
@@ -227,8 +230,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>
     /// How the view's staircases are smoothed: not at all, by CMAA2 on the graded picture, or by DLSS, which draws at the output's
-    /// size (DLAA) or at about two thirds of it and upscales (Quality). A DLSS choice the device has no DLSS for, or DLSS failed
-    /// for, draws with CMAA2.
+    /// size (DLAA) or at about two thirds of it and upscales (Quality), or by MSAA 4x (<see cref="CoveragePass"/>) with CMAA2
+    /// after it. A DLSS choice the device has no DLSS for, or DLSS failed for, draws with CMAA2, and so does MSAA 4x on a device
+    /// without depth targets of four samples, told once.
     /// </summary>
     public AntiAliasing AntiAliasing { get; set; }
 
@@ -242,10 +246,20 @@ public sealed class Renderer : IDisposable
     /// <summary>Whether DLSS Ray Reconstruction denoises the traced shadows and occlusion while it upscales a frame that traces rays, in place of the renderer's own filter; on by default, where the device has it.</summary>
     public bool RayReconstruction { get; set; } = true;
 
-    /// <summary>The bytes of GPU memory CMAA2 holds now; none while it is not the choice.</summary>
+    /// <summary>The bytes of GPU memory CMAA2 holds now; none while it does not draw.</summary>
     internal long SmoothingMemory
     {
         get { return _cmaa2.Memory; }
+    }
+
+    /// <summary>The bytes of GPU memory MSAA 4x holds now beside CMAA2's, its samples' depth and the picture it resolves into; none while it is not the choice.</summary>
+    internal long CoverageMemory
+    {
+        get
+        {
+            long depth = _coverage.Memory;
+            return depth + (depth / 2);
+        }
     }
 
     /// <summary>The upscaler the last frame was drawn for, or null while frames are drawn at the output's size.</summary>
@@ -473,6 +487,7 @@ public sealed class Renderer : IDisposable
 
         _added.Clear();
         _cmaa2.Dispose();
+        _coverage.Dispose();
         _post.Dispose();
         _upscale.Dispose();
         if (_upscaler != null)
@@ -557,7 +572,8 @@ public sealed class Renderer : IDisposable
         GpuSampler materialSampler = EnsureMaterialSampler(materialBias);
 
         bool upscaled = upscaler != null;
-        bool newTargets = _targets.Ensure(renderWidth, renderHeight, width, height, upscaled);
+        bool covered = AntiAliasing == AntiAliasing.Msaa4x && HasFourSamples();
+        bool newTargets = _targets.Ensure(renderWidth, renderHeight, width, height, upscaled || covered);
         bool cut = scene.Cuts != _cuts;
         _cuts = scene.Cuts;
 
@@ -583,6 +599,7 @@ public sealed class Renderer : IDisposable
         statistics.OutputHeight = height;
         statistics.Upscaled = upscaled;
         statistics.EdgesSmoothed = !upscaled && AntiAliasing != AntiAliasing.Off;
+        statistics.Covered = covered;
         statistics.Denoised = denoises;
         context.Camera = camera;
         context.View = CameraView.Create(camera, width, height);
@@ -764,6 +781,18 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.Geometry);
         _geometry.Execute(context);
         EndStep(commands, RenderSteps.Geometry);
+        bool covered = context.Statistics.Covered;
+        BeginStep(commands, RenderSteps.Coverage);
+        if (covered)
+        {
+            _coverage.Draw(context);
+        }
+        else
+        {
+            _coverage.Release();
+        }
+
+        EndStep(commands, RenderSteps.Coverage);
         if (context.RayShadows == null)
         {
             BeginStep(commands, RenderSteps.ScreenShadows);
@@ -803,6 +832,11 @@ public sealed class Renderer : IDisposable
         EndStep(commands, RenderSteps.Underwater);
         BeginStep(commands, RenderSteps.Upscale);
         _upscale.Execute(context);
+        if (covered)
+        {
+            _coverage.Resolve(context);
+        }
+
         EndStep(commands, RenderSteps.Upscale);
         BeginStep(commands, RenderSteps.Post);
         GpuTexture graded = context.ColorTarget;
@@ -1059,6 +1093,23 @@ public sealed class Renderer : IDisposable
     {
         _upscaler!.Dispose();
         _upscaler = null;
+    }
+
+    /// <summary>Whether the device draws depth at four samples a pixel; says once, while MSAA 4x is the choice, that it does not.</summary>
+    private bool HasFourSamples()
+    {
+        if ((Device.Features & GraphicsFeatures.FourSamples) != 0)
+        {
+            return true;
+        }
+
+        if (!_coverageTold)
+        {
+            _coverageTold = true;
+            _log.Write(LogLevel.Warning, "This GPU draws no depth of four samples a pixel: MSAA 4x is drawn as CMAA 2.");
+        }
+
+        return false;
     }
 
     /// <summary>

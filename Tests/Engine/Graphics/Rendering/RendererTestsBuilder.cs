@@ -60,6 +60,13 @@ internal sealed class RendererTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Makes the device as a GPU that draws no targets of four samples a pixel.</summary>
+    public RendererTestsBuilder WithoutFourSamples()
+    {
+        _graphics.Without(GraphicsFeatures.FourSamples);
+        return this;
+    }
+
     /// <summary>How many lines of that level or above hold the text.</summary>
     public int CountLogged(LogLevel level, string text)
     {
