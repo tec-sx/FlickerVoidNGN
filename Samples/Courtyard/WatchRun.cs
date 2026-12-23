@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Numerics;
+using Straylight.Extensions.Debug;
 using Straylight.Extensions.Senses;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Framework;
@@ -28,6 +29,7 @@ public static class WatchRun
         SensesExtension senses = game.Modules.Get<SensesExtension>();
         AwarenessTable awareness = senses.Awareness;
         TimeSpan nextLine = TimeSpan.FromSeconds(1);
+        OpenLines(game);
         game.Navigation.Movers.MoveTo(player, Goal, false);
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
         AwarenessType dark = AwarenessType.None;
@@ -72,6 +74,17 @@ public static class WatchRun
 
         Console.Error.WriteLine("The keeper should notice nothing in the dark and be sure in the light.");
         return 1;
+    }
+
+    // With --debug the page shows what the keeper sees, hears and has in mind.
+    private static void OpenLines(Game game)
+    {
+        DebugInterface page = game.Modules.Get<DebugExtension>().Page!;
+        for (int i = 0; i < page.Windows.Count; i++)
+        {
+            DebugWindow window = page.Windows[i];
+            window.IsOpen |= window is LinesWindow;
+        }
     }
 
     private static AwarenessType Higher(AwarenessType one, AwarenessType other)
