@@ -25,6 +25,7 @@
   <Folder Name="/Source/Extensions/World/">
     <Project Path="Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
     <Project Path="Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <Project Path="Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <Project Path="Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <Project Path="Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <Project Path="Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
@@ -97,6 +98,7 @@
   <Folder Name="/Tests/Extensions/World/">
     <Project Path="Tests/Extensions/World/Architect/Straylight.Extensions.Architect.Tests.csproj" />
     <Project Path="Tests/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Props/Straylight.Extensions.Props.Tests.csproj" />
     <Project Path="Tests/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.Tests.csproj" />
     <Project Path="Tests/Extensions/World/Foliage/Straylight.Extensions.Foliage.Tests.csproj" />
     <Project Path="Tests/Extensions/World/Terrain/Straylight.Extensions.Terrain.Tests.csproj" />

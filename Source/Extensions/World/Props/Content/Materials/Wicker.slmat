@@ -1,0 +1,12 @@
+// Woven willow.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Wicker.png",
+    "tint": [0.82, 0.6, 0.36],
+    "rampSoftness": 0.8,
+    "wrap": 0.25,
+    "specular": 0.1,
+    "glossiness": 0.3
+  }
+}

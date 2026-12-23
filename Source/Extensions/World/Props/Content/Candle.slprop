@@ -1,0 +1,20 @@
+// A candle in a brass stick; it burns while it is lit.
+{
+  "matter": "Metal",
+  "body": "loose",
+  "mass": 0.5,
+  "burns": false,
+  "looks": [
+    { "name": "Brass", "file": "Engine/Rendering/Materials/Brass.slmat" },
+    { "name": "Wax", "file": "Engine/Rendering/Materials/Wax.slmat" },
+    { "name": "Wick", "file": "Extensions/Props/Materials/Wick.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "lathe": [[0.05, 0], [0.055, 0.006], [0.048, 0.014], [0.014, 0.024], [0.01, 0.06], [0.016, 0.075], [0.022, 0.08]], "sides": 16, "position": [0, 0, 0], "look": "Brass" },
+    { "id": 2, "lathe": [[0.0115, 0], [0.0115, 0.13], [0.009, 0.136]], "sides": 10, "position": [0, 0.078, 0], "look": "Wax", "matter": "Wax" },
+    { "id": 3, "lathe": [[0.0023, 0], [0.0069, 0.0092], [0.0063, 0.0207], [0.0011, 0.0414]], "sides": 7, "position": [0, 0.215, 0], "look": "Wick", "solid": false }
+  ],
+  "helpers": [
+    { "name": "Flame", "type": "light", "position": [0, 0.25, 0], "color": [1, 0.58, 0.24], "intensity": 2.2, "range": 3.6, "flicker": 0.35, "glow": { "look": "Wick", "file": "Extensions/Props/Materials/Flame.slmat" } }
+  ]
+}

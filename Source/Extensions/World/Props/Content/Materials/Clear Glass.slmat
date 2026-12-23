@@ -1,0 +1,10 @@
+// Thin clear glass.
+{
+  "parent": "Engine/Rendering/Masters/Glass.slmaster",
+  "parameters": {
+    "tint": [0.9, 0.95, 0.94],
+    "specular": 0.8,
+    "glossiness": 0.85,
+    "bend": 0.12
+  }
+}

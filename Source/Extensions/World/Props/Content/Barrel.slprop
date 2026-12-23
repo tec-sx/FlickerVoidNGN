@@ -1,0 +1,20 @@
+// An oak barrel in iron hoops, staves bulging.
+{
+  "matter": "Hardwood",
+  "body": "loose",
+  "mass": 32,
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" },
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" },
+    { "name": "Iron", "file": "Extensions/Props/Materials/Iron.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Staves", "lathe": [[0.215, 0], [0.25, 0.14], [0.268, 0.35], [0.27, 0.42], [0.268, 0.5], [0.25, 0.7], [0.215, 0.84]], "sides": 18, "wall": 0.022, "position": [0, 0, 0], "look": "Oak" },
+    { "id": 2, "name": "Head", "lathe": [[0.2, 0], [0.2, 0.02]], "sides": 18, "position": [0, 0.79, 0], "look": "Pine" },
+    { "id": 3, "lathe": [[0.231, -0.018], [0.234, 0.018]], "sides": 18, "position": [0, 0.05, 0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 4, "lathe": [[0.265, -0.018], [0.268, 0.018]], "sides": 18, "position": [0, 0.24, 0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 5, "lathe": [[0.268, -0.018], [0.265, 0.018]], "sides": 18, "position": [0, 0.6, 0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 6, "lathe": [[0.234, -0.018], [0.231, 0.018]], "sides": 18, "position": [0, 0.79, 0], "look": "Iron", "solid": false, "matter": "Metal" }
+  ],
+  "break": { "type": "cells", "pieces": 9, "layers": 1, "speed": 7, "seed": 2 }
+}

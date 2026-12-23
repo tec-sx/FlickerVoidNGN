@@ -1,0 +1,9 @@
+// Fire: its foot orange, its light its own.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.42, 0.09],
+    "glow": 5,
+    "lit": 0
+  }
+}

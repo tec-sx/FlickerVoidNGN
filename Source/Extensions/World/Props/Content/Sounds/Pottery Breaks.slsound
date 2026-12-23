@@ -1,0 +1,11 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Pottery Breaks 1.ogg",
+    "Extensions/Props/Sounds/Pottery Breaks 2.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.85,
+  "near": 2,
+  "range": 42,
+  "pitchSpread": 0.06
+}

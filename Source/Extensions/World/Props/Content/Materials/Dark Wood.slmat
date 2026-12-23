@@ -1,0 +1,12 @@
+// Stained walnut: dark and polished.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.34, 0.19, 0.115],
+    "texture": "Extensions/Props/Materials/Grain.png",
+    "rampSoftness": 0.7,
+    "wrap": 0.15,
+    "specular": 0.45,
+    "glossiness": 0.55
+  }
+}

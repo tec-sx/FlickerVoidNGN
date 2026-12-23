@@ -1,0 +1,12 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Wood Knock 1.ogg",
+    "Extensions/Props/Sounds/Wood Knock 2.ogg",
+    "Extensions/Props/Sounds/Wood Knock 3.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.75,
+  "near": 1.5,
+  "range": 25,
+  "pitchSpread": 0.06
+}

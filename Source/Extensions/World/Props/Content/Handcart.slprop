@@ -1,0 +1,44 @@
+// A handcart: its wheels turn as it is dragged by the shafts.
+{
+  "matter": "Wood",
+  "body": "loose",
+  "mass": 48,
+  "handle": "drag",
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" },
+    { "name": "Red", "file": "Extensions/Props/Materials/Red Paint.slmat" },
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" },
+    { "name": "Iron", "file": "Extensions/Props/Materials/Iron.slmat" },
+    { "name": "Dark", "file": "Extensions/Props/Materials/Dark Wood.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Bed", "box": [0.72, 0.03, 1.1], "bevel": 0.008, "position": [0.0, 0.485, 0.0], "look": "Oak" },
+    { "id": 2, "box": [0.025, 0.22, 1.1], "bevel": 0.008, "position": [-0.35, 0.51, 0.0], "look": "Red" },
+    { "id": 3, "box": [0.045, 0.045, 1.95], "bevel": 0.008, "position": [-0.3, 0.4375, 0.4], "look": "Pine" },
+    { "id": 4, "box": [0.025, 0.22, 1.1], "bevel": 0.008, "position": [0.35, 0.51, 0.0], "look": "Red" },
+    { "id": 5, "box": [0.045, 0.045, 1.95], "bevel": 0.008, "position": [0.3, 0.4375, 0.4], "look": "Pine" },
+    { "id": 6, "box": [0.68, 0.22, 0.025], "bevel": 0.008, "position": [0.0, 0.51, -0.54], "look": "Red" },
+    { "id": 7, "box": [0.68, 0.22, 0.025], "bevel": 0.008, "position": [0.0, 0.51, 0.54], "look": "Red" },
+    { "id": 8, "box": [0.645, 0.035, 0.035], "bevel": 0.008, "position": [0.0, 0.4425, 1.35], "look": "Pine" },
+    { "id": 9, "box": [0.9, 0.04, 0.04], "bevel": 0.008, "position": [0.0, 0.41, -0.12], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 10, "box": [0.04, 0.44, 0.04], "bevel": 0.008, "position": [-0.3, 0.01, 0.62], "look": "Pine" },
+    { "id": 11, "box": [0.04, 0.44, 0.04], "bevel": 0.008, "position": [0.3, 0.01, 0.62], "look": "Pine" },
+    { "id": 12, "name": "Wheel.Left", "lathe": [[0.41, -0.018], [0.425, -0.015], [0.425, 0.015], [0.41, 0.018]], "sides": 20, "position": [-0.45, 0.43, -0.12], "rotation": [0.0, 0.0, 0.7071, 0.7071], "look": "Dark", "joint": { "type": "hinge", "drive": "free", "axis": [1, 0, 0], "point": [-0.45, 0.43, -0.12], "friction": 0.4 } },
+    { "id": 13, "lathe": [[0.35, 0], [0.35, 0.004]], "sides": 20, "position": [-0.472, 0.43, -0.12], "rotation": [0.0, 0.0, 0.7071, 0.7071], "look": "Oak", "parent": 12, "solid": false },
+    { "id": 14, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [-0.482, 0.08, -0.12], "rotation": [0.0, 0.0, 0.0, 1.0], "look": "Dark", "parent": 12, "solid": false },
+    { "id": 15, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [-0.482, 0.1825, -0.3675], "rotation": [0.3827, 0.0, 0.0, 0.9239], "look": "Dark", "parent": 12, "solid": false },
+    { "id": 16, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [-0.482, 0.43, -0.47], "rotation": [0.7071, 0.0, 0.0, 0.7071], "look": "Dark", "parent": 12, "solid": false },
+    { "id": 17, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [-0.482, 0.6775, -0.3675], "rotation": [0.9239, 0.0, 0.0, 0.3827], "look": "Dark", "parent": 12, "solid": false },
+    { "id": 18, "lathe": [[0.055, 0], [0.05, 0.03], [0.03, 0.04]], "sides": 12, "position": [-0.475, 0.43, -0.12], "rotation": [0.0, 0.0, 0.7071, 0.7071], "look": "Iron", "parent": 12, "solid": false, "matter": "Metal" },
+    { "id": 19, "name": "Wheel.Right", "lathe": [[0.41, -0.018], [0.425, -0.015], [0.425, 0.015], [0.41, 0.018]], "sides": 20, "position": [0.45, 0.43, -0.12], "rotation": [0.0, 0.0, 0.7071, 0.7071], "look": "Dark", "joint": { "type": "hinge", "drive": "free", "axis": [1, 0, 0], "point": [0.45, 0.43, -0.12], "friction": 0.4 } },
+    { "id": 20, "lathe": [[0.35, 0], [0.35, 0.004]], "sides": 20, "position": [0.472, 0.43, -0.12], "rotation": [0.0, 0.0, -0.7071, 0.7071], "look": "Oak", "parent": 19, "solid": false },
+    { "id": 21, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [0.482, 0.08, -0.12], "rotation": [0.0, 0.0, 0.0, 1.0], "look": "Dark", "parent": 19, "solid": false },
+    { "id": 22, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [0.482, 0.1825, -0.3675], "rotation": [0.3827, 0.0, 0.0, 0.9239], "look": "Dark", "parent": 19, "solid": false },
+    { "id": 23, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [0.482, 0.43, -0.47], "rotation": [0.7071, 0.0, 0.0, 0.7071], "look": "Dark", "parent": 19, "solid": false },
+    { "id": 24, "box": [0.012, 0.7, 0.035], "bevel": 0.003, "position": [0.482, 0.6775, -0.3675], "rotation": [0.9239, 0.0, 0.0, 0.3827], "look": "Dark", "parent": 19, "solid": false },
+    { "id": 25, "lathe": [[0.055, 0], [0.05, 0.03], [0.03, 0.04]], "sides": 12, "position": [0.475, 0.43, -0.12], "rotation": [0.0, 0.0, -0.7071, 0.7071], "look": "Iron", "parent": 19, "solid": false, "matter": "Metal" }
+  ],
+  "helpers": [
+    { "name": "Grip", "type": "grip", "position": [0, 0.46, 1.35] }
+  ]
+}

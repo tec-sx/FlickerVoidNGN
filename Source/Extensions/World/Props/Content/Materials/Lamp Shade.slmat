@@ -1,0 +1,12 @@
+// Pleated linen, unlit.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Sackcloth.png",
+    "tint": [0.92, 0.84, 0.7],
+    "rampSoftness": 1,
+    "wrap": 0.6,
+    "specular": 0,
+    "glossiness": 0.1
+  }
+}

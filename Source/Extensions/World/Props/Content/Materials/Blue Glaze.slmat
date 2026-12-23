@@ -1,0 +1,12 @@
+// A deep blue glaze over clay.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Clay.png",
+    "tint": [0.13, 0.25, 0.46],
+    "rampSoftness": 0.7,
+    "wrap": 0.15,
+    "specular": 0.8,
+    "glossiness": 0.75
+  }
+}

@@ -1,0 +1,9 @@
+// A burnt wick.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "tint": [0.05, 0.04, 0.035],
+    "specular": 0,
+    "glossiness": 0.1
+  }
+}

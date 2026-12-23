@@ -1,0 +1,11 @@
+// Forged iron: nearly black, dull.
+{
+  "parent": "Engine/Rendering/Masters/Metal.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Iron.png",
+    "tint": [0.2, 0.2, 0.22],
+    "specular": 0.8,
+    "glossiness": 0.45,
+    "metalness": 0.6
+  }
+}

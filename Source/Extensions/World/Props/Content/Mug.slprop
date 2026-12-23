@@ -1,0 +1,18 @@
+// A stoneware mug.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "looks": [
+    { "name": "Cream", "file": "Extensions/Props/Materials/Cream Glaze.slmat" }
+  ],
+  "variants": [
+    { "name": "Blue", "looks": { "Cream": "Extensions/Props/Materials/Blue Glaze.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.034, 0], [0.04, 0.008], [0.041, 0.06], [0.043, 0.1]], "sides": 16, "wall": 0.006, "position": [0, 0, 0], "look": "Cream" },
+    { "id": 2, "box": [0.028, 0.011, 0.013], "bevel": 0.003, "position": [0.053, 0.0695, 0.0], "look": "Cream", "solid": false },
+    { "id": 3, "box": [0.028, 0.011, 0.013], "bevel": 0.003, "position": [0.053, 0.0245, 0.0], "look": "Cream", "solid": false },
+    { "id": 4, "box": [0.011, 0.05, 0.013], "bevel": 0.003, "position": [0.067, 0.0275, 0.0], "look": "Cream", "solid": false }
+  ],
+  "break": { "type": "cells", "pieces": 5, "layers": 2 }
+}
