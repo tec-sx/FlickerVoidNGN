@@ -90,6 +90,33 @@ public class HandsTests
     }
 
     [Fact]
+    public void WhatIsTakenRightAfterTheLastThingWasLostSlowsAsMuch()
+    {
+        using HandsTestsBuilder builder = new HandsTestsBuilder().WithPreset("Crate", new Vector3(0, 0, 0.9f))
+            .WithPreset("Crate", new Vector3(0, 0, -0.9f), "00000000000000c2").WithWalker().Build();
+        float free = builder.WalkFor(1);
+        builder.Return();
+        builder.Hands.PickUp(builder.Person, builder.Prop).Should().BeTrue();
+        builder.Run(0.5f);
+
+        builder.Props.Holds.Release(builder.Person, Vector3.Zero);
+        builder.Hands.PickUp(builder.Person, builder.Find("00000000000000c2")).Should().BeTrue();
+        float laden = builder.WalkFor(1);
+
+        laden.Should().BeLessThan(free * 0.9f);
+    }
+
+    [Fact]
+    public void WhatStandsAtTheHeightOfTheEyesIsAsNearAsWhatStandsAtTheHips()
+    {
+        using HandsTestsBuilder builder = new HandsTestsBuilder().WithPreset("Mug", new Vector3(0, 1.9f, 1.4f))
+            .WithPreset("Mug", new Vector3(0, 0.8f, -1.8f), "00000000000000c2").Build();
+
+        builder.Hands.PickUp(builder.Person, builder.Find("00000000000000c2")).Should().BeFalse("it is too far");
+        builder.Hands.PickUp(builder.Person, builder.Prop).Should().BeTrue();
+    }
+
+    [Fact]
     public void AnAimShowsTheWayOfTheThrowAndTheThrowFollowsIt()
     {
         using HandsTestsBuilder builder = new HandsTestsBuilder().WithPreset("Book", new Vector3(0, 0, 0.7f)).Build();

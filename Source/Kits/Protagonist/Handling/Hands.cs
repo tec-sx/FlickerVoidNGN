@@ -24,6 +24,7 @@ public sealed class Hands
     private const float Clear = 0.32f;
     private const float CarryHeight = 1;
     private const float HangHeight = 0.72f;
+    private const float Shoulders = 1.6f;
 
     // In metres and seconds: a thing is put once it is this near its place, or after so long.
     private const float PutWithin = 0.05f;
@@ -230,14 +231,14 @@ public sealed class Hands
     /// <summary>Lets go of what is held where it is; false for empty hands.</summary>
     public bool PutDown(Entity who)
     {
-        if (GetHeld(who).IsNone)
+        bool isHeld = !GetHeld(who).IsNone;
+        if (isHeld)
         {
-            return false;
+            _props.Holds.Release(who, Vector3.Zero);
         }
 
-        _props.Holds.Release(who, Vector3.Zero);
         Forget(who);
-        return true;
+        return isHeld;
     }
 
     /// <summary>Whether the point is near enough to set something down on it.</summary>
@@ -476,11 +477,13 @@ public sealed class Hands
         return (flags & PropFlags.Loose) == 0 || (flags & (PropFlags.Broken | PropFlags.Seated)) != 0;
     }
 
+    // From the height of the thing itself, as far up as the shoulders are.
     private bool IsInReach(Entity who, Entity prop)
     {
-        Vector3 middle = GetFeet(who) + new Vector3(0, 0.8f, 0);
-        Vector3 near = _game.Physics.GetNearestPoint(prop, middle);
-        return Vector3.Distance(near, middle) <= _setup.Reach;
+        Vector3 from = GetFeet(who);
+        Vector3 near = _game.Physics.GetNearestPoint(prop, from + new Vector3(0, 0.8f, 0));
+        from.Y += Math.Clamp(near.Y - from.Y, 0, Shoulders);
+        return Vector3.Distance(near, from) <= _setup.Reach;
     }
 
     private bool TryGetGrip(Entity prop, out Vector3 grip)
