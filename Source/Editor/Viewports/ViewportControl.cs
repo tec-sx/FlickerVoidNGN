@@ -826,6 +826,19 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         top.RequestAnimationFrame(UpdateFrame);
     }
 
+    /// <summary>Queues the next frame after a while. Until then it counts as queued, or a resize would start a second loop beside this one.</summary>
+    private void Pause(TimeSpan time)
+    {
+        _updateQueued = true;
+        DispatcherTimer.RunOnce(EndPause, time, DispatcherPriority.Background);
+    }
+
+    private void EndPause()
+    {
+        _updateQueued = false;
+        QueueNextFrame();
+    }
+
     private void UpdateFrame(TimeSpan time)
     {
         _updateQueued = false;
@@ -852,7 +865,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (!IsEffectivelyVisible || ViewModel is not { } viewModel)
         {
             _clock.Restart();
-            DispatcherTimer.RunOnce(QueueNextFrame, HiddenInterval, DispatcherPriority.Background);
+            Pause(HiddenInterval);
             return;
         }
 
@@ -876,7 +889,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         TimeSpan took = _clock.Elapsed;
         if (took > SlowFrame)
         {
-            DispatcherTimer.RunOnce(QueueNextFrame, took / 2, DispatcherPriority.Background);
+            Pause(took / 2);
             return;
         }
 
