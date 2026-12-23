@@ -1,0 +1,2 @@
+{ "type": "modifier", "id": "Modifier.Polite", "name": { "key": "Modifier.Polite.Name", "text": "Bowed" }, "hours": 1, "endsOn": "Person.LeftScene",
+  "lines": [ { "attribute": "Skill.Persuasion", "value": 2 } ] }

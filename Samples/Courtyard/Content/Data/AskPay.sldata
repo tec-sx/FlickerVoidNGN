@@ -1,0 +1,1 @@
+{ "type": "check", "id": "Check.AskPay", "name": { "key": "Check.AskPay.Name", "text": "Ask for pay" }, "attribute": "Skill.Persuasion", "difficulty": 11 }

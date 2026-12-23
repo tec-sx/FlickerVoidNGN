@@ -115,19 +115,14 @@ internal sealed class InventoryRuleReader
         return fields.Int("count"u8, 1, 0, Inventory.MostCount);
     }
 
-    private ItemReference? ReadItem(FieldReader fields, bool needed)
+    private DefinitionRef<ItemDefinition> ReadItem(FieldReader fields, bool needed)
     {
-        Tag id = fields.Tag("item"u8, _tags);
-        if (id.IsNone)
+        DefinitionRef<ItemDefinition> item = fields.Reference<ItemDefinition>("item"u8, _definitions, _tags);
+        if (needed && item.IsNone)
         {
-            if (needed)
-            {
-                fields.Tell("item"u8, "is left out.");
-            }
-
-            return null;
+            fields.Tell("item"u8, "is left out.");
         }
 
-        return new ItemReference(id, _definitions);
+        return item;
     }
 }

@@ -32,6 +32,7 @@ public sealed partial class CollectionFieldViewModel(IEditableValue property, Fi
         object item = CreateItem();
         items.Add(item);
         EditableJson.WriteItems(Property, items);
+        Refresh();
     }
 
     [RelayCommand]
@@ -46,6 +47,7 @@ public sealed partial class CollectionFieldViewModel(IEditableValue property, Fi
         List<object?> items = EditableJson.ReadItems(Property);
         items.RemoveAt(index);
         EditableJson.WriteItems(Property, items);
+        Refresh();
     }
 
     /// <summary>Makes a field per item when the count changes, else shows each item's value.</summary>

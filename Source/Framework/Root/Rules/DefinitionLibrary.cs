@@ -29,6 +29,7 @@ public sealed class DefinitionLibrary
     private readonly Dictionary<string, Kind> _byExtension = new Dictionary<string, Kind>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Type, Kind> _byType = new Dictionary<Type, Kind>();
     private readonly Dictionary<Type, Kind> _byReference = new Dictionary<Type, Kind>();
+    private readonly Dictionary<Type, JsonConverter> _references = new Dictionary<Type, JsonConverter>();
     private readonly Dictionary<Tag, Definition> _byId = new Dictionary<Tag, Definition>();
     private readonly List<DefinitionReference> _pending = new List<DefinitionReference>();
     private readonly List<Definition> _loaded = new List<Definition>();
@@ -96,6 +97,19 @@ public sealed class DefinitionLibrary
 
         _byType.Add(typeof(T), kind);
         _byReference.Add(typeof(DefinitionRef<T>), kind);
+        Declare<T>();
+    }
+
+    /// <summary>
+    /// Says that definitions of the type will come. A kind declares itself as it is registered; one that refers to its own kind or to
+    /// one registered after it needs this first, before its JSON code is asked for.
+    /// </summary>
+    public void Declare<T>() where T : Definition
+    {
+        if (!_references.ContainsKey(typeof(DefinitionRef<T>)))
+        {
+            _references.Add(typeof(DefinitionRef<T>), new DefinitionRefConverter<T>(this));
+        }
     }
 
     /// <summary>The names of the declared kinds, as files give them in <c>"type"</c>.</summary>
@@ -340,14 +354,21 @@ public sealed class DefinitionLibrary
 
     internal JsonConverter? FindReferenceConverter(Type type, TagRegistry tags)
     {
-        Kind? kind;
-        if (_byReference.TryGetValue(type, out kind))
+        JsonConverter? converter;
+        if (_references.TryGetValue(type, out converter))
         {
             _tags = tags;
-            return kind.GetReferenceConverter(this, tags);
         }
 
-        return null;
+        return converter;
+    }
+
+    internal TagRegistry Tags
+    {
+        get
+        {
+            return _tags!;
+        }
     }
 
     /// <summary>A reference just read: found with the rest at the next <see cref="Resolve"/>, or at once in a file read after the data (a flow graph, a scene).</summary>
@@ -482,8 +503,6 @@ public sealed class DefinitionLibrary
         public abstract Definition Read(FieldReader fields);
 
         public abstract void Add(Definition definition);
-
-        public abstract JsonConverter GetReferenceConverter(DefinitionLibrary library, TagRegistry tags);
     }
 
     private sealed class Kind<T> : Kind where T : Definition
@@ -491,7 +510,6 @@ public sealed class DefinitionLibrary
         private readonly JsonTypeInfo<T> _json;
         private T[] _items = new T[16];
         private int _count;
-        private DefinitionRefConverter<T>? _reference;
 
         public Kind(string name, JsonTypeInfo<T> json, string? extension)
             : base(name, extension)
@@ -529,16 +547,6 @@ public sealed class DefinitionLibrary
 
             _items[_count] = (T)definition;
             _count++;
-        }
-
-        public override JsonConverter GetReferenceConverter(DefinitionLibrary library, TagRegistry tags)
-        {
-            if (_reference is null)
-            {
-                _reference = new DefinitionRefConverter<T>(library, tags);
-            }
-
-            return _reference;
         }
     }
 }

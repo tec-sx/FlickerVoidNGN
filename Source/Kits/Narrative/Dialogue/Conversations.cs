@@ -271,8 +271,8 @@ public sealed class Conversations
         for (int i = 0; i < count; i++)
         {
             ChoiceOption option = node.Options[i];
-            Condition? failed = option.Conditions.FindFailed(in context);
-            bool available = failed is null;
+            LocalizedText needs;
+            bool available = option.CanTry(in context, _game.Rules.Checks, out needs);
             if (!available && option.HideLocked)
             {
                 continue;
@@ -282,12 +282,8 @@ public sealed class Conversations
             ref ChoiceView view = ref _choices[_choiceCount];
             view.Text = option.Text;
             view.IsAvailable = available;
-            view.Reason = LocalizedText.Empty;
-            if (failed is not null)
-            {
-                view.Reason = failed.FailureText;
-            }
-
+            view.Reason = needs;
+            view.Check = option.Check;
             view.Option = i;
             _choiceCount++;
         }
@@ -300,6 +296,20 @@ public sealed class Conversations
         }
 
         Tell(DialogueEventType.Choices);
+    }
+
+    /// <summary>Tries the option taken and applies what follows; false when its check was failed.</summary>
+    internal bool Take(FlowRun run, ChoiceOption option)
+    {
+        RuleContext context = run.Context;
+        if (option.Check.IsNone || option.Try(in context, _game.Rules.Checks) == RequirementOutcomeType.Passed)
+        {
+            option.Effects.Apply(in context);
+            return true;
+        }
+
+        option.FailedEffects.Apply(in context);
+        return false;
     }
 
     /// <summary>The option the player took at this node, or -1; the choices are taken down as it says so.</summary>

@@ -99,6 +99,7 @@ public static class KindExamples
         new KindExample("interactable", "{ \"definition\": \"Interactable.Bell\", \"enabled\": false }"),
         new KindExample("lock", "{ \"locked\": false, \"needs\": { \"key\": \"Lock.Needs\", \"text\": \"Locked\", \"note\": \"a gate\" } }"),
         new KindExample("toggle", "{ \"on\": true, \"onEffects\": [ { \"type\": \"setFact\", \"fact\": \"Lamp.Lit\" } ], \"offEffects\": [ { \"type\": \"setFact\", \"fact\": \"Lamp.Lit\", \"value\": false } ] }"),
+        new KindExample("attributes", "{ \"sheet\": \"Person.Keeper\", \"values\": [ { \"attribute\": \"Skill.Eyes\", \"value\": 4 } ], \"modifiers\": [ \"Perk.Keen\" ] }"),
         new KindExample("inventory", "{ \"capacity\": 20, \"maxWeight\": 30, \"money\": 5, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 2 }, { \"item\": \"Item.Coat\", \"count\": 1 } ], \"worn\": [ \"Item.Coat\" ] }"),
         new KindExample("pickup", "{ \"item\": \"Item.Ale\", \"count\": 3 }"),
         new KindExample("mapMarker", "{ \"definition\": \"Marker.Inn\", \"label\": { \"key\": \"Marker.Inn.Label\", \"text\": \"The Lantern\" }, \"discoveredFact\": \"Found.Inn\", \"enabled\": false }"),

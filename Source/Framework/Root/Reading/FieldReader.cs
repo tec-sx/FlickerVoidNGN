@@ -21,6 +21,7 @@ public readonly ref struct FieldReader
     /// <summary>The largest number a field holds, either way, so what is made from a few of them is a number still.</summary>
     public const float MostNumber = 1e9f;
 
+    private static readonly string[] CompareNames = new string[] { "equal", "notEqual", "less", "lessOrEqual", "greater", "greaterOrEqual" };
     private static readonly string[] SubjectNames = new string[] { "target", "instigator" };
 
     private const int ThrowsRow = -2;
@@ -464,6 +465,12 @@ public readonly ref struct FieldReader
         return (RuleSubjectType)Word("on"u8, SubjectNames, (int)fallback);
     }
 
+    /// <summary>How a rule compares, by its field <c>compare</c>.</summary>
+    public CompareType Compare(CompareType fallback)
+    {
+        return (CompareType)Word("compare"u8, CompareNames, (int)fallback);
+    }
+
     /// <summary>A tag by its name, which some module or file declared; none when left out, and told when nobody declared it.</summary>
     public Tag KnownTag(ReadOnlySpan<byte> name, TagRegistry tags)
     {
@@ -558,6 +565,18 @@ public readonly ref struct FieldReader
         }
 
         return definition;
+    }
+
+    /// <summary>
+    /// The definition a rule names by its tag, found with the others once all the data is read, as rules are read before that. One that
+    /// is no definition's of the kind is told then; an empty reference is told by whoever needs it.
+    /// </summary>
+    public DefinitionRef<T> Reference<T>(ReadOnlySpan<byte> name, DefinitionLibrary definitions, TagRegistry tags) where T : Definition
+    {
+        Tag id = Tag(name, tags);
+        DefinitionRef<T> reference = new DefinitionRef<T>(id);
+        definitions.AddPending(reference);
+        return reference;
     }
 
     /// <summary>Three numbers in a list.</summary>

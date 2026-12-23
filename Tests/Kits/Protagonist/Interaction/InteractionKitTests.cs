@@ -202,6 +202,18 @@ public sealed class InteractionKitTests : IDisposable
     }
 
     [Fact]
+    public void AnInteractorsTagsAreItsOwnOnceAfterALoad()
+    {
+        _builder.Build();
+        Tag keeper = _builder.Game.Tags.Get("Role.Keeper");
+
+        _builder.Save();
+        _builder.Load();
+
+        _builder.Game.EntityTags.CountGrants(_builder.Find(InteractionKitTestsBuilder.Ada), keeper).Should().Be(1);
+    }
+
+    [Fact]
     public void ThePlayingInteractorCarriesItsGrantedTags()
     {
         _builder.Build();
@@ -465,4 +477,55 @@ public sealed class InteractionKitTests : IDisposable
         on.Should().BeTrue();
         _builder.Kit.Interactions.Locks.IsLocked(bell).Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData(true, 1, 0, InteractionEndType.Succeeded)]
+    [InlineData(false, 0, 1, InteractionEndType.RequirementFailed)]
+    public void AnOffersCheckIsRolledOnceItIsDoneAndSaysWhichEffectsFollow(bool passes, int rung, int kicked, InteractionEndType end)
+    {
+        using InteractionKitTestsBuilder builder = new InteractionKitTestsBuilder();
+        FixedRoller roller = new FixedRoller();
+        roller.Passes = passes;
+        builder.WithBellData(WithCheck).Build();
+        builder.Game.Rules.Checks = roller;
+        builder.Run();
+        Tag check = builder.Interactions.GetOffers(builder.Find(InteractionKitTestsBuilder.Ada))[0].Check;
+        int before = roller.Rolls;
+
+        builder.Tap();
+        builder.Run();
+
+        check.Should().Be(builder.Tag("Quest.Started"));
+        before.Should().Be(0, "showing an offer rolls nothing");
+        roller.Rolls.Should().Be(1);
+        builder.Fact("Bell.Rung").Should().Be(rung);
+        builder.Fact("Bell.Kicked").Should().Be(kicked);
+        builder.LastEnd().Should().Be(end);
+    }
+
+    [Fact]
+    public void AnOfferWhoseCheckIsShutCantBeDoneAndSaysWhatItNeeds()
+    {
+        using InteractionKitTestsBuilder builder = new InteractionKitTestsBuilder();
+        FixedRoller roller = new FixedRoller();
+        roller.IsShut = true;
+        builder.WithBellData(WithCheck).Build();
+        builder.Game.Rules.Checks = roller;
+        builder.Run();
+
+        builder.Tap();
+        builder.Run();
+
+        OfferView view = builder.Interactions.GetOffers(builder.Find(InteractionKitTestsBuilder.Ada))[0];
+        view.CanDo.Should().BeFalse();
+        view.Needs.Text.Should().Be("Better hands");
+        roller.Rolls.Should().Be(0);
+        builder.Fact("Bell.Rung").Should().Be(0);
+    }
+
+    private const string WithCheck = """
+        { "type": "interactable", "id": "Interactable.Bell", "offers": [
+          { "action": "Interaction.Action.Ring", "display": { "key": "Bell.Ring", "text": "Ring" }, "check": "Quest.Started", "needs": { "key": "Bell.Hands", "text": "Better hands" },
+            "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ], "failedEffects": [ { "type": "addFact", "fact": "Bell.Kicked" } ] } ] }
+        """;
 }

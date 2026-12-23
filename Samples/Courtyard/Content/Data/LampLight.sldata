@@ -1,0 +1,2 @@
+{ "type": "modifier", "id": "Modifier.LampLight", "name": { "key": "Item.Lamp.Name", "text": "Hand lamp" }, "standing": true, "source": "Item.Lamp",
+  "while": [ { "type": "wearing", "item": "Item.Lamp" } ], "lines": [ { "attribute": "Skill.Persuasion", "value": 1 } ] }

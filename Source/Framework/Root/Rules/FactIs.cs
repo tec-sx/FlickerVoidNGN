@@ -8,8 +8,6 @@ namespace Straylight.Framework.Rules;
 /// </summary>
 public sealed class FactIs : Condition
 {
-    private static readonly string[] CompareNames = new string[] { "equal", "notEqual", "less", "lessOrEqual", "greater", "greaterOrEqual" };
-
     public Tag Fact;
     public CompareType Compare;
     public FactValue Value;
@@ -37,7 +35,7 @@ public sealed class FactIs : Condition
     {
         FactIs condition = new FactIs();
         condition.Fact = fields.KnownTag("fact"u8, tags);
-        condition.Compare = (CompareType)fields.Word("compare"u8, CompareNames, (int)CompareType.Equal);
+        condition.Compare = fields.Compare(CompareType.Equal);
         condition.Value = FactValue.Read(fields, "value"u8, tags, FactValue.From(true));
         condition.FailureText = fields.Localized("failureText"u8);
         return condition;

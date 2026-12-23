@@ -148,11 +148,11 @@ public sealed class Game : IDisposable
             RuleChanges = new RuleChanges();
             EntityTags = new TagTable(Tags, RuleChanges);
             Facts = new FactDatabase(Tags, RuleChanges);
-            Rules = new RuleTypes(Tags);
+            Clock = new WorldClock(RuleChanges);
+            Rules = new RuleTypes(Tags, Clock);
             Rules.Log = Engine.Log.Category("Rules");
             Definitions = new DefinitionLibrary(resources);
             Rules.Definitions = Definitions;
-            Clock = new WorldClock();
             Random = new RandomStreams(Tags, ChooseSeed(options.Seed));
             Events = new EventLists();
             Texts = new TextManager(resources, Engine.Configuration);

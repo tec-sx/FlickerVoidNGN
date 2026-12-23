@@ -106,6 +106,24 @@ public class DefinitionLibraryTests
     }
 
     [Fact]
+    public void AKindDeclaredFirstMayReferToItself()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        builder.Tags.Declare("Ring.Gold");
+        builder.Tags.Declare("Ring.Silver");
+        DefinitionLibrary library = builder.Build();
+        library.Declare<RingDefinition>();
+        library.RegisterKind("ring", builder.Json.RingDefinition);
+
+        library.Read("""{ "type": "ring", "id": "Ring.Gold", "after": "Ring.Silver" }""");
+        library.Read("""{ "type": "ring", "id": "Ring.Silver", "after": "Ring.Gold" }""");
+        library.Resolve();
+
+        RingDefinition gold = library.Get<RingDefinition>(builder.Tags.Get("Ring.Gold"));
+        gold.After.Value!.After.Value.Should().BeSameAs(gold);
+    }
+
+    [Fact]
     public void EveryDefinitionHasAnIdOfItsOwn()
     {
         using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
@@ -268,6 +286,11 @@ public class DefinitionLibraryTests
         }
     }
 
+    public sealed class RingDefinition : Definition
+    {
+        public DefinitionRef<RingDefinition> After = new DefinitionRef<RingDefinition>();
+    }
+
     public sealed class OtherDefinition : Definition
     {
     }
@@ -322,6 +345,7 @@ public class DefinitionLibraryTests
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]
 [JsonSerializable(typeof(DefinitionLibraryTests.ItemDefinition))]
 [JsonSerializable(typeof(DefinitionLibraryTests.RecipeDefinition))]
+[JsonSerializable(typeof(DefinitionLibraryTests.RingDefinition))]
 public sealed partial class DefinitionLibraryTestsJson : JsonSerializerContext
 {
 }

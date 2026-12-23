@@ -5,6 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Editor.Core.Scenes;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 
 
 namespace Straylight.Editor.Core.Inspector;
@@ -89,9 +90,21 @@ public static class FieldFactory
             return new EnumFieldViewModel(property);
         }
 
+        if (type == typeof(LocalizedText))
+        {
+            return new TextFieldViewModel(new LocalizedValue(property));
+        }
+
         if (property.Options is { } options)
         {
             JsonTypeInfo typeInfo = options.GetTypeInfo(type);
+            INamedValues? names = typeInfo.Converter as INamedValues;
+            if (names is not null)
+            {
+                NamedValue named = new NamedValue(property, typeInfo, names);
+                return new AssetFieldViewModel(named, named.Find);
+            }
+
             if (typeInfo.Kind == JsonTypeInfoKind.Enumerable && typeInfo.ElementType is not null)
             {
                 return new CollectionFieldViewModel(property, files);

@@ -98,4 +98,16 @@ public class RootSectionsTests
         streams.Get(loot).NextUInt64().Should().Be(nextLoot);
         streams.Get(weather).NextUInt64().Should().Be(nextWeather);
     }
+
+    [Fact]
+    public void ANewGameRollsOtherwiseThanTheOneBeforeIt()
+    {
+        TagRegistry tags = new TagRegistry();
+        RandomStreams streams = new RandomStreams(tags, 1234);
+        RandomSection section = new RandomSection(streams);
+
+        section.Reset();
+
+        streams.Seed.Should().NotBe(1234);
+    }
 }

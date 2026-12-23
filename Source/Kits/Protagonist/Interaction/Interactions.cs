@@ -8,6 +8,7 @@ using Straylight.Framework.Input;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Texts;
 using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interaction.Interactors;
 using Straylight.Kits.Interaction.Locks;
@@ -512,8 +513,9 @@ public sealed class Interactions
         for (int i = 0; i < count; i++)
         {
             InteractionOffer offer = offers[i];
-            Condition? failed = offer.Conditions.FindFailed(in context);
-            if (failed is not null && offer.HideWhenFailed)
+            LocalizedText needs;
+            bool canTry = offer.CanTry(in context, _game.Rules.Checks, out needs);
+            if (!canTry && offer.HideWhenFailed)
             {
                 continue;
             }
@@ -525,13 +527,9 @@ public sealed class Interactions
             view.Display = offer.Display;
             view.Gesture = offer.Gesture;
             view.InReach = inReach;
-            view.Needs = default;
-            if (failed is not null)
-            {
-                view.Needs = failed.FailureText;
-            }
-
-            view.CanDo = failed is null && IsFree(interactor, ref row, target, in thing, i);
+            view.Needs = needs;
+            view.Check = offer.Check;
+            view.CanDo = canTry && IsFree(interactor, ref row, target, in thing, i);
             view.Progress = 0;
             if (row.IsInteracting && row.Target == target && row.Offer == i)
             {
@@ -626,7 +624,8 @@ public sealed class Interactions
         }
 
         RuleContext context = CreateContext(interactor, target);
-        return thing.Definition.Offers[offer].Conditions.Evaluate(in context);
+        LocalizedText needs;
+        return thing.Definition.Offers[offer].CanTry(in context, _game.Rules.Checks, out needs);
     }
 
     /// <summary>Whether the thing is near enough and not a floor above or below, by the point of its body nearest to the interactor.</summary>
@@ -842,7 +841,7 @@ public sealed class Interactions
         }
     }
 
-    /// <summary>Ends what the interactor does; a success uses the offer, starts the cooldown and then applies its effects.</summary>
+    /// <summary>Ends what the interactor does; one done to its end uses the offer, starts the cooldown, and then its check, if any, says which of its effects follow.</summary>
     private void Finish(Entity interactor, ref Interactor row, InteractionEndType end)
     {
         Entity target = row.Target;
@@ -853,7 +852,7 @@ public sealed class Interactions
         row.Held = false;
         row.Presses = 0;
         row.Time = 0;
-        EffectList effects = EffectList.Empty;
+        InteractionOffer? done = null;
         int at;
         if (Interactables.Table.TryGetRow(target, out at))
         {
@@ -874,18 +873,30 @@ public sealed class Interactions
                 }
 
                 thing.CooldownLeft = thing.Definition.Cooldown;
-                effects = thing.Definition.Offers[offer].Effects;
+                done = thing.Definition.Offers[offer];
             }
         }
 
-        if (end == InteractionEndType.Succeeded)
+        if (done is not null)
         {
-            Tell(InteractionEventType.Succeeded, interactor, target, action, end);
-            RuleContext context = CreateContext(interactor, target);
-            effects.Apply(in context);
+            end = Apply(done, interactor, target, action);
         }
 
         Tell(InteractionEventType.Ended, interactor, target, action, end);
+    }
+
+    private InteractionEndType Apply(InteractionOffer offer, Entity interactor, Entity target, Tag action)
+    {
+        RuleContext context = CreateContext(interactor, target);
+        if (!offer.Check.IsNone && offer.Try(in context, _game.Rules.Checks) != RequirementOutcomeType.Passed)
+        {
+            offer.FailedEffects.Apply(in context);
+            return InteractionEndType.RequirementFailed;
+        }
+
+        Tell(InteractionEventType.Succeeded, interactor, target, action, InteractionEndType.Succeeded);
+        offer.Effects.Apply(in context);
+        return InteractionEndType.Succeeded;
     }
 
     private RuleContext CreateContext(Entity interactor, Entity target)

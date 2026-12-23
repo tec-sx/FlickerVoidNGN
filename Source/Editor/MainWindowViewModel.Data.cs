@@ -135,6 +135,9 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    /// <summary>What names a definition in other files is its form's title, not a field to change by a click.</summary>
+    private static readonly string[] ShownAsTitle = new string[] { "id" };
+
     /// <summary>Edits the definition in the Data tab, its edits held unsaved like a material's; a file that can't be read is reported.</summary>
     private void OpenData(string path, bool restoring = false)
     {
@@ -163,8 +166,9 @@ public sealed partial class MainWindowViewModel
 
         JsonTypeInfo typeInfo = document.TypeInfo;
         ContentFileFinder files = new ContentFileFinder(_content);
-        string title = Path.GetFileNameWithoutExtension(path);
-        DataObjectViewModel form = new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find);
+        Definition definition = (Definition)document.Asset;
+        string title = scene.Game.Tags.GetName(definition.Id);
+        DataObjectViewModel form = new DataObjectViewModel(title, definition, typeInfo, document.Hold, files.Find, ShownAsTitle);
         ShowData(path, form, restoring);
     }
 

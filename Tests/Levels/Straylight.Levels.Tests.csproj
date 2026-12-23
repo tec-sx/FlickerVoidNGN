@@ -15,6 +15,8 @@
     <ProjectReference Include="../../Source/Kits/Narrative/Dialogue/Straylight.Kits.Dialogue.csproj" />
     <ProjectReference Include="../../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
     <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
     <ProjectReference Include="../../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
     <ProjectReference Include="../../Source/Kits/World/Map/Straylight.Kits.Map.csproj" />
     <ProjectReference Include="../../Source/Kits/Narrative/Story/Straylight.Kits.Story.csproj" />

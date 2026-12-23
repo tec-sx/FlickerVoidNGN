@@ -10,7 +10,7 @@ using Straylight.Framework.Texts;
 namespace Straylight.Framework.Rules;
 
 /// <summary>
-/// The kinds of condition and effect there are, by the name files use in <c>"type"</c>. The root declares its own (hasTag, fact;
+/// The kinds of condition and effect there are, by the name files use in <c>"type"</c>. The root declares its own (hasTag, fact, hour;
 /// setFact, addFact, grantTag, revokeTag); kits declare theirs, read through their generated JSON code. Looked up while loading,
 /// never in a frame. Pattern: Registry.
 /// </summary>
@@ -19,16 +19,24 @@ public sealed class RuleTypes
     private static readonly string[] ModeNames = new string[] { "all", "any" };
 
     private readonly TagRegistry _tags;
+    private readonly WorldClock _clock;
     private readonly EffectDepth _depth = new EffectDepth();
     private readonly Dictionary<string, Func<FieldReader, Condition>> _conditions = new Dictionary<string, Func<FieldReader, Condition>>(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<FieldReader, Effect>> _effects = new Dictionary<string, Func<FieldReader, Effect>>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
 
     public RuleTypes(TagRegistry tags)
+        : this(tags, new WorldClock())
+    {
+    }
+
+    public RuleTypes(TagRegistry tags, WorldClock clock)
     {
         _tags = tags;
+        _clock = clock;
         RegisterCondition("hasTag", ReadHasTag);
         RegisterCondition("fact", ReadFactIs);
+        RegisterCondition("hour", ReadHourIs);
         RegisterEffect("setFact", ReadSetFact);
         RegisterEffect("addFact", ReadAddFact);
         RegisterEffect("grantTag", ReadGrantTag);
@@ -45,6 +53,9 @@ public sealed class RuleTypes
 
     /// <summary>The library whose kinds a <see cref="DefinitionRef{T}"/> names, set once as the game is made.</summary>
     public DefinitionLibrary? Definitions { get; set; }
+
+    /// <summary>What rolls the checks requirements name, given by the kit that has them; null for none, and a check then passes.</summary>
+    public CheckRoller? Checks { get; set; }
 
     /// <summary>Where effects that apply each other in a ring are told of, set once as the game is made.</summary>
     public LogCategory? Log
@@ -127,7 +138,10 @@ public sealed class RuleTypes
             || exception is ArgumentException || exception is FormatException || exception is InvalidDataException;
     }
 
-    /// <summary>A condition as files write it, its kind named by <c>"type"</c>; an unknown kind throws, naming it.</summary>
+    /// <summary>
+    /// A condition as files write it, its kind named by <c>"type"</c>; an unknown kind throws, naming it. With <c>"not": true</c> it
+    /// holds while the one written does not.
+    /// </summary>
     public Condition ReadCondition(JsonElement data)
     {
         string type = ReadType(data);
@@ -140,6 +154,11 @@ public sealed class RuleTypes
         FieldReader fields = FieldReader.ForRule(data, type);
         fields.Skip("type"u8);
         Condition condition = read(fields);
+        if (fields.Switch("not"u8, false))
+        {
+            condition = new NotCondition(condition);
+        }
+
         fields.TellUnread();
         return condition;
     }
@@ -214,6 +233,11 @@ public sealed class RuleTypes
     /// <summary><c>{ "conditions": [ ... ], "check": "Check.Lockpick", "needs": { "key": ..., "text": ... } }</c></summary>
     public Requirement ReadRequirement(JsonElement data)
     {
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("A requirement is written as an object.");
+        }
+
         Requirement requirement = new Requirement();
         FieldReader fields = FieldReader.ForRule(data, "A requirement");
         JsonElement conditions;
@@ -251,6 +275,11 @@ public sealed class RuleTypes
     private Condition ReadFactIs(FieldReader fields)
     {
         return FactIs.Read(fields, _tags);
+    }
+
+    private Condition ReadHourIs(FieldReader fields)
+    {
+        return HourIs.Read(fields, _clock);
     }
 
     private Effect ReadSetFact(FieldReader fields)

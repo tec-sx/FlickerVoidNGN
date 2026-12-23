@@ -90,7 +90,7 @@ public sealed class InteractorKind : ComponentKind
             Tag[] granted = row.Definition.GrantedTags;
             for (int tag = 0; tag < granted.Length; tag++)
             {
-                _carried.Grant(entities[i], granted[tag]);
+                _carried.Hold(entities[i], granted[tag]);
             }
 
             row.Granted = true;
@@ -116,7 +116,7 @@ public sealed class InteractorKind : ComponentKind
             Tag[] granted = row.Definition.GrantedTags;
             for (int tag = 0; tag < granted.Length; tag++)
             {
-                _carried.Revoke(entities[i], granted[tag]);
+                _carried.LetGo(entities[i], granted[tag]);
             }
 
             row.Granted = false;

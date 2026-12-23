@@ -28,6 +28,7 @@ public sealed class TagTable
     private int _grantStride = GrantsPerBlock;
     private Tag[] _grantTags;
     private int[] _grantCounts;
+    private int[] _grantHeld;
     private int[] _grantTotal;
     private int[] _columnOf = new int[64];
     private int _columnCount;
@@ -47,6 +48,7 @@ public sealed class TagTable
         _bits = CacheLineWords.Allocate(capacity * _stride, out _bitsStart);
         _grantTags = new Tag[capacity * _grantStride];
         _grantCounts = new int[capacity * _grantStride];
+        _grantHeld = new int[capacity * _grantStride];
         _grantTotal = new int[capacity];
         Array.Fill(_columnOf, -1);
     }
@@ -91,6 +93,32 @@ public sealed class TagTable
     /// <summary>Gives the entity the tag, which sets the tag's bit and its ancestors'; a tag given twice must be taken back twice.</summary>
     public void Grant(Entity entity, Tag tag)
     {
+        Give(entity, tag, 0);
+    }
+
+    /// <summary>
+    /// Gives the tag for as long as something in play gives it, such as a thing worn or an act under way, until <see cref="LetGo"/>: it
+    /// counts as any other, but no save and no scene file keeps it, as whatever gave it gives it again.
+    /// </summary>
+    public void Hold(Entity entity, Tag tag)
+    {
+        Give(entity, tag, 1);
+    }
+
+    /// <summary>Takes back one grant <see cref="Hold"/> gave.</summary>
+    public void LetGo(Entity entity, Tag tag)
+    {
+        TakeBack(entity, tag, 1);
+    }
+
+    /// <summary>Takes back one grant of the tag; the entity loses it with its last grant. A tag it was not granted, or only has held, is skipped.</summary>
+    public void Revoke(Entity entity, Tag tag)
+    {
+        TakeBack(entity, tag, 0);
+    }
+
+    private void Give(Entity entity, Tag tag, int held)
+    {
         if (tag.IsNone)
         {
             throw new ArgumentException("None is not a tag to give.", nameof(tag));
@@ -106,6 +134,7 @@ public sealed class TagTable
         if (found >= 0)
         {
             _grantCounts[found]++;
+            _grantHeld[found] += held;
             return;
         }
 
@@ -118,6 +147,7 @@ public sealed class TagTable
         int slot = row * _grantStride + total;
         _grantTags[slot] = tag;
         _grantCounts[slot] = 1;
+        _grantHeld[slot] = held;
         _grantTotal[row] = total + 1;
         AddColumns(tag);
         SetBits(row, tag);
@@ -132,8 +162,7 @@ public sealed class TagTable
         }
     }
 
-    /// <summary>Takes back one grant of the tag; the entity loses it with its last grant. A tag it does not carry is skipped.</summary>
-    public void Revoke(Entity entity, Tag tag)
+    private void TakeBack(Entity entity, Tag tag, int held)
     {
         int row = _map.GetRow(entity);
         if (row < 0)
@@ -142,11 +171,12 @@ public sealed class TagTable
         }
 
         int found = FindGrant(row, tag);
-        if (found < 0)
+        if (found < 0 || (held > 0 && _grantHeld[found] == 0) || (held == 0 && _grantHeld[found] == _grantCounts[found]))
         {
             return;
         }
 
+        _grantHeld[found] -= held;
         _grantCounts[found]--;
         if (_grantCounts[found] > 0)
         {
@@ -157,6 +187,7 @@ public sealed class TagTable
         int last = start + _grantTotal[row] - 1;
         _grantTags[found] = _grantTags[last];
         _grantCounts[found] = _grantCounts[last];
+        _grantHeld[found] = _grantHeld[last];
         _grantTotal[row]--;
         AddChange(new TagChange(entity, tag, false));
         if (_grantTotal[row] == 0)
@@ -224,6 +255,24 @@ public sealed class TagTable
         }
 
         return _grantCounts[found];
+    }
+
+    /// <summary>How many of the tag's grants a save keeps: those given with <see cref="Grant"/>.</summary>
+    internal int CountKept(Entity entity, Tag tag)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return 0;
+        }
+
+        int found = FindGrant(row, tag);
+        if (found < 0)
+        {
+            return 0;
+        }
+
+        return _grantCounts[found] - _grantHeld[found];
     }
 
     /// <summary>The whole question against the entity's row at once, 512 or 256 bits at a time where the processor can.</summary>
@@ -328,6 +377,7 @@ public sealed class TagTable
             Array.Copy(_bits, _bitsStart + last * _stride, _bits, _bitsStart + row * _stride, _stride);
             Array.Copy(_grantTags, last * _grantStride, _grantTags, row * _grantStride, _grantStride);
             Array.Copy(_grantCounts, last * _grantStride, _grantCounts, row * _grantStride, _grantStride);
+            Array.Copy(_grantHeld, last * _grantStride, _grantHeld, row * _grantStride, _grantStride);
             _grantTotal[row] = _grantTotal[last];
         }
 
@@ -615,14 +665,17 @@ public sealed class TagTable
         int rows = _grantTotal.Length;
         Tag[] tags = new Tag[rows * stride];
         int[] counts = new int[rows * stride];
+        int[] held = new int[rows * stride];
         for (int row = 0; row < _map.Count; row++)
         {
             Array.Copy(_grantTags, row * _grantStride, tags, row * stride, _grantStride);
             Array.Copy(_grantCounts, row * _grantStride, counts, row * stride, _grantStride);
+            Array.Copy(_grantHeld, row * _grantStride, held, row * stride, _grantStride);
         }
 
         _grantTags = tags;
         _grantCounts = counts;
+        _grantHeld = held;
         _grantStride = stride;
     }
 
@@ -640,6 +693,7 @@ public sealed class TagTable
             Array.Resize(ref _grantTotal, capacity);
             Array.Resize(ref _grantTags, capacity * _grantStride);
             Array.Resize(ref _grantCounts, capacity * _grantStride);
+            Array.Resize(ref _grantHeld, capacity * _grantStride);
         }
 
         Array.Clear(_bits, _bitsStart + row * _stride, _stride);

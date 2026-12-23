@@ -109,4 +109,37 @@ public class WorldClockTests
         clock.Day.Should().Be(4);
         clock.Hour.Should().Be(2f);
     }
+
+    [Fact]
+    public void CountsTheHoursOfEveryDay()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(2, 6.5f);
+        double before = clock.TotalHours;
+
+        clock.Advance(20f);
+
+        before.Should().BeApproximately(54.5, 0.0001);
+        clock.TotalHours.Should().BeApproximately(74.5, 0.0001);
+    }
+
+    [Fact]
+    public void AsksConditionsAgainAsItPassesAWholeHourAndNotWithinOne()
+    {
+        RuleChanges changes = new RuleChanges();
+        WorldClock clock = new WorldClock(changes);
+        clock.Set(0, 20.5f);
+        long set = changes.Number;
+
+        clock.Advance(0.25f);
+        long within = changes.Number;
+        clock.Advance(0.5f);
+        long passed = changes.Number;
+        clock.Advance(24f);
+
+        set.Should().BeGreaterThan(1);
+        within.Should().Be(set);
+        passed.Should().BeGreaterThan(within);
+        changes.Number.Should().BeGreaterThan(passed);
+    }
 }

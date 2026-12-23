@@ -25,6 +25,23 @@ public class RandomStreamsTests
     }
 
     [Fact]
+    public void AnOccasionRollsTheSameWhateverWasRolledBefore()
+    {
+        TagRegistry tags = new TagRegistry();
+        Tag check = tags.Declare("Check.Lockpick");
+        RandomStreams streams = new RandomStreams(tags, 42);
+        RandomStreams other = new RandomStreams(tags, 43);
+
+        SeededRandom first = streams.Make(check, 7);
+        streams.Get(check).NextUInt64();
+        SeededRandom again = streams.Make(check, 7);
+
+        again.State.Should().Be(first.State);
+        streams.Make(check, 8).State.Should().NotBe(first.State);
+        other.Make(check, 7).State.Should().NotBe(first.State);
+    }
+
+    [Fact]
     public void EachStreamMovesOnByItself()
     {
         TagRegistry tags = new TagRegistry();
