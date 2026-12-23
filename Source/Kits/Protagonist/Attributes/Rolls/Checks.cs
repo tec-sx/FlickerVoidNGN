@@ -164,8 +164,8 @@ public sealed class Checks : CheckRoller
         return result;
     }
 
-    /// <summary>The exact chance to pass now, from 0 to 1; 0 or 1 for a threshold.</summary>
-    public float GetOdds(CheckDefinition check, in RuleContext context)
+    /// <summary>The exact chance to pass now, from 0 to 1, or with the attribute that much higher; 0 or 1 for a threshold.</summary>
+    public float GetOdds(CheckDefinition check, in RuleContext context, float more = 0)
     {
         Sheet? sheet = _sheets.Find(context.Instigator);
         if (sheet is null)
@@ -175,7 +175,7 @@ public sealed class Checks : CheckRoller
 
         int advantage;
         float needed = GetDifficulty(check, in context) - GetNumber(check, sheet, in context, out advantage);
-        return CheckDice.GetOdds(check, needed, advantage);
+        return CheckDice.GetOdds(check, needed - more, advantage);
     }
 
     public CheckStateType GetState(CheckDefinition check, in RuleContext context)

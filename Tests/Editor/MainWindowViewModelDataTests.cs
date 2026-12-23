@@ -50,6 +50,7 @@ public sealed class MainWindowViewModelDataTests : IDisposable
 
         NumberField(line, "Value").Value = 4;
 
+        form.Fields[0].Label.Should().Be("Name", "what every definition has comes first");
         preview.StandIn.Should().Be("Ada");
         preview.Name.Should().Be("Silver tongue");
         first.Should().Be("5");
@@ -81,7 +82,77 @@ public sealed class MainWindowViewModelDataTests : IDisposable
         byMost.Should().Equal("Persuasion", "Perception");
         ((NumberFieldViewModel)table.Rows[1].Cells[most.Index].Field).Value.Should().Be(20);
         ReadText("Data/Perception.sldata").Should().Contain("\"most\": 20");
-        ReadText("Data/Persuasion.sldata").Should().Contain("\"most\": 20");
+        ReadText("Data/Persuasion.sldata").Should().Contain("\"most\": 20").And.NotContain("isDerived", "it is worked out, not written");
+    }
+
+    [Fact]
+    public void TheTableOfModifiersHasAColumnForEachNumberTheyChangeAndWritesALineWhereThereWasNone()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"value\": 2 }"))
+            .WithFile("Data/Manners.sldata", Modifier("Perk.Manners", "Manners", "")).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("modifier");
+        DefinitionColumn persuasion = table.Columns[1];
+        DefinitionCell manners = table.Rows[0].Cells[persuasion.Index];
+        bool unsaid = manners.IsUnsaid;
+
+        ((NumberFieldViewModel)manners.Field).Value = 3;
+        main.SaveAssets();
+
+        persuasion.Label.Should().Be("Persuasion");
+        ((NumberFieldViewModel)table.Rows[1].Cells[persuasion.Index].Field).Value.Should().Be(2);
+        unsaid.Should().BeTrue();
+        manners.IsUnsaid.Should().BeFalse();
+        string written = ReadText("Data/Manners.sldata");
+        written.Should().Contain("\"attribute\": \"Skill.Persuasion\"").And.Contain("\"value\": 3");
+    }
+
+    [Fact]
+    public void AValueIsCopiedFromTheFirstChosenRowDownToTheOthers()
+    {
+        MainWindowViewModel main = _builder.WithFile("Data/Persuasion.sldata", Skill("Skill.Persuasion", "Persuasion", 10))
+            .WithFile("Data/Perception.sldata", Skill("Skill.Perception", "Perception", 5)).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("attribute");
+        DefinitionColumn most = table.Columns.Single(column => column.Label == "Most");
+        table.Rows[0].IsChosen = true;
+        bool alone = table.HasSeveralChosen;
+        table.Rows[1].IsChosen = true;
+
+        table.CopyDownCommand.Execute(most);
+        main.SaveAssets();
+
+        alone.Should().BeFalse();
+        table.HasSeveralChosen.Should().BeTrue();
+        ReadText("Data/Persuasion.sldata").Should().Contain("\"most\": 5");
+    }
+
+    [Fact]
+    public void ALineIsAddedToAModifierAndTakenAwayAgain()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"value\": 2 }")).ViewModel;
+        _builder.OpenInBrowser(Perk, AssetTypes.Data);
+        DataListViewModel lines = ((DataObjectViewModel)main.DataContent!).Lists[0];
+
+        lines.Add(lines.Choices[0]);
+        NumberField(lines.Items[1].Form, "Value").Value = 7;
+        main.SaveAssets();
+        string two = ReadText(Perk);
+        lines.Remove(lines.Items[0]);
+        main.SaveAssets();
+
+        two.Should().Contain("\"value\": 2").And.Contain("\"value\": 7");
+        ReadText(Perk).Should().NotContain("\"value\": 2").And.Contain("\"value\": 7");
+    }
+
+    [Fact]
+    public void AFileWithATagNobodyDeclaredIsToldOfAndNotOpened()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.Unheard", "Unheard", "")).ViewModel;
+
+        _builder.OpenInBrowser(Perk, AssetTypes.Data);
+
+        main.DataContent.Should().BeNull();
+        main.Viewport.Status.Should().Contain("Perk.Unheard");
+        main.CreateTable("modifier").Problem.Should().Contain("Perk.Unheard");
     }
 
     [Fact]
@@ -180,6 +251,11 @@ public sealed class MainWindowViewModelDataTests : IDisposable
         }
 
         throw new InvalidOperationException("The form has no " + label + ".");
+    }
+
+    private static string Modifier(string id, string name, string lines)
+    {
+        return "{ \"type\": \"modifier\", \"id\": \"" + id + "\", \"name\": { \"key\": \"" + id + ".Name\", \"text\": \"" + name + "\" }, \"lines\": [ " + lines + " ] }";
     }
 
     private static string Skill(string id, string name, int most)

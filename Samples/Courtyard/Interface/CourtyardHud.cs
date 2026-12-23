@@ -106,8 +106,8 @@ public sealed class CourtyardHud : GameSystem
             Items = new ItemsContent(game, inventories);
             if (attributes is not null && abilities is not null)
             {
-                Sheet = new SheetContent(new AttributeLines(game, attributes.Sheets));
-                Perks = new SheetContent(new PerkLines(game, attributes.Sheets, abilities.Abilities));
+                Sheet = new SheetContent(new AttributeLines(game, attributes));
+                Perks = new SheetContent(new PerkLines(game, attributes, abilities.Abilities));
                 ItemsNode = new MenuNode(ItemsPage, Items, Array.Empty<MenuNode>());
                 SheetNode = new MenuNode(SheetPage, Sheet, Array.Empty<MenuNode>());
                 PerksNode = new MenuNode(CourtyardTexts.Perks, Perks, Array.Empty<MenuNode>());

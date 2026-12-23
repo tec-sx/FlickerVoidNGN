@@ -8,7 +8,10 @@ using Straylight.Framework.Texts;
 
 namespace Straylight.Editor.Assets.Data;
 
-/// <summary>A definition in the table of its kind: its file, its name and a cell for each plain value, each edit held unsaved in its own file.</summary>
+/// <summary>
+/// A definition in the table of its kind: its file, its name, a cell for each number its lines give (what a modifier changes) and one
+/// for each plain value, each edit held unsaved in its own file.
+/// </summary>
 public sealed partial class DefinitionRowViewModel : ObservableObject
 {
     private const string IdProperty = "id";
@@ -62,6 +65,32 @@ public sealed partial class DefinitionRowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsChosen { get; set; }
 
+    /// <summary>The list of its kind that gives other definitions numbers; null for none.</summary>
+    internal LineShape? FindLines()
+    {
+        return LineShape.Find(_document.TypeInfo);
+    }
+
+    /// <summary>Adds what its lines name to the ids, for a column each.</summary>
+    internal void AddNamed(LineShape shape, List<Tag> into)
+    {
+        LineValue.AddNamed(_document.Asset, shape, into);
+    }
+
+    /// <summary>Puts the cell of what its lines give the id at the place.</summary>
+    internal void InsertLine(int at, LineShape shape, Tag id, string label)
+    {
+        LineValue value = new LineValue(_document.Asset, shape, id, label, HandleEdited);
+        FieldViewModel field = FieldFactory.Create(value);
+        DefinitionCell cell = new DefinitionCell(value, field);
+        _cells.Insert(at, cell);
+    }
+
+    partial void OnIsChosenChanged(bool value)
+    {
+        _table.FollowChosen();
+    }
+
     private static bool IsPlain(FieldViewModel field)
     {
         return field is NumberFieldViewModel || field is RangedNumberFieldViewModel || field is BoolFieldViewModel || field is EnumFieldViewModel
@@ -73,11 +102,9 @@ public sealed partial class DefinitionRowViewModel : ObservableObject
         _document.Hold();
         for (int i = 0; i < _cells.Count; i++)
         {
-            object? value = _cells[i].Value;
-            if (!Equals(value, _cells[i].Known))
+            if (_cells[i].Follow())
             {
-                _cells[i].Known = value;
-                _table.Spread(this, i, value);
+                _table.Spread(this, i, _cells[i].Value);
             }
         }
     }

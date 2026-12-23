@@ -5,7 +5,7 @@ namespace Straylight.Kits.Interface.Pages;
 
 /// <summary>
 /// A line of a sheet page: an attribute with its number, a perk or an ability with how it stands. Chosen, its card tells the rest:
-/// what it is, what makes it up, why it can't be taken, and what can be done with it.
+/// what it is, blocks of rows that say where it comes from and what it does, and what can be done with it.
 /// </summary>
 public sealed class SheetLine : Model
 {
@@ -45,6 +45,9 @@ public sealed class SheetLine : Model
         }
     }
 
+    /// <summary>What its number goes to at most, as the card says it beside the number; empty for none.</summary>
+    public string Limit { get; set; } = string.Empty;
+
     public SheetStandType Stand { get; set; }
 
     public string Description { get; set; } = string.Empty;
@@ -55,15 +58,8 @@ public sealed class SheetLine : Model
     /// <summary>What its button does, such as Learn; empty for none.</summary>
     public string Action { get; set; } = string.Empty;
 
-    public List<SheetPart> Parts { get; } = new List<SheetPart>();
-
-    public bool HasParts
-    {
-        get
-        {
-            return Parts.Count > 0;
-        }
-    }
+    /// <summary>The card's blocks, two beside each other.</summary>
+    public List<SheetBlock> Blocks { get; } = new List<SheetBlock>();
 
     public bool IsChosen
     {
@@ -79,6 +75,14 @@ public sealed class SheetLine : Model
                 _page.Choose(this);
             }
         }
+    }
+
+    /// <summary>Adds a block to its card, for the source to fill.</summary>
+    public SheetBlock AddBlock(string heading)
+    {
+        SheetBlock block = new SheetBlock(heading);
+        Blocks.Add(block);
+        return block;
     }
 
     internal void SetChosen(bool chosen)

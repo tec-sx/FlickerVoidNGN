@@ -25,7 +25,7 @@ public sealed class TestGameSetup : GameSetup
     {
         _files = new FolderSource(contentFolder);
         MemoryFileSource made = new MemoryFileSource("made", false);
-        made.Add("Tags.sltags", "{ \"tags\": [ \"Skill.Persuasion\", \"Skill.Perception\", \"Person.Ada\", \"Perk.SilverTongue\" ] }");
+        made.Add("Tags.sltags", "{ \"tags\": [ \"Skill.Persuasion\", \"Skill.Perception\", \"Person.Ada\", \"Perk.SilverTongue\", \"Perk.Manners\" ] }");
         made.Add("Data/Persuasion.sldata", "{ \"type\": \"attribute\", \"id\": \"Skill.Persuasion\", \"name\": { \"key\": \"Skill.Persuasion.Name\", \"text\": \"Persuasion\" }, \"most\": 10 }");
         made.Add("Data/Ada.sldata", "{ \"type\": \"sheet\", \"id\": \"Person.Ada\", \"name\": { \"key\": \"Person.Ada.Name\", \"text\": \"Ada\" }, \"values\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 3 } ] }");
         string built = MeshTable.GetBuiltPath(BoxModel);

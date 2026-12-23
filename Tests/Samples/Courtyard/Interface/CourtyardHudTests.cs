@@ -281,7 +281,7 @@ public sealed class CourtyardHudTests
     }
 
     [Fact]
-    public void TheCharacterPageShowsWhatMakesUpEachNumber()
+    public void TheCharacterPageShowsWhereEachNumberComesFromAndWhatAsksForIt()
     {
         using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder().WithSheet();
         builder.Build();
@@ -296,12 +296,14 @@ public sealed class CourtyardHudTests
         line.Heading.Should().Be("SKILL");
         line.Value.Should().Be("5");
         line.Share.Should().BeApproximately(0.5f, 0.001f);
-        line.Parts.Should().Contain(part => part.Name == "Good manners" && part.Value == "+1");
+        line.Limit.Should().Be("OF 10");
+        line.Blocks[0].Parts.Select(part => part.Name + " " + part.Value + " " + part.Note).Should().Equal("Base 4 ", "Good manners +1 STATE");
+        line.Blocks[1].Parts.Select(part => part.Name + " " + part.Value + " " + part.Note).Should().Equal("Ask 72 % CHECK", "Silver tongue 5 / 8 PERK");
         page.Card.Should().BeSameAs(line);
     }
 
     [Fact]
-    public void ThePerksPageTellsWhichAreHadCanBeLearnedAndWhyNotAndLearnsOne()
+    public void ThePerksPageTellsWhatEachWouldChangeAndTheWayToItAndLearnsOne()
     {
         using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder().WithSheet();
         builder.Build();
@@ -311,7 +313,11 @@ public sealed class CourtyardHudTests
         SheetContent page = builder.Shown<SheetContent>();
         SheetLine silver = Find(page, "Silver tongue");
         silver.Stand.Should().Be(SheetStandType.Shut);
-        silver.Reason.Should().Be("Needs: Persuasion 8");
+        silver.Blocks[0].Parts.Select(part => part.Name + " " + part.Before + " " + part.Value).Should().Equal("Persuasion 5 7", "Ask 72 % 92 %");
+        SheetBlock way = silver.Blocks[1];
+        way.Parts.Select(part => part.Name + " " + part.Value).Should().Equal("Persuasion 5 / 8", "Small talk +1");
+        way.Parts[0].Stand.Should().Be(SheetStandType.Short);
+        way.Parts[1].Stand.Should().Be(SheetStandType.Open, "it can be learned now");
         Find(page, "Bow").Stand.Should().Be(SheetStandType.Shut, "nobody gave her the bow");
         SheetLine talk = Find(page, "Small talk");
         talk.Stand.Should().Be(SheetStandType.Open);
@@ -324,6 +330,7 @@ public sealed class CourtyardHudTests
         page.Card!.Name.Should().Be("Small talk", "the line stays chosen as the page is filled again");
         page.Card.Stand.Should().Be(SheetStandType.Own);
         page.Card.Action.Should().BeEmpty();
+        page.Card.Blocks[0].Parts.Select(part => part.Name + " " + part.Value).Should().Equal("Persuasion +1");
     }
 
     [Fact]

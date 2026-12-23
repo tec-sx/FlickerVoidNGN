@@ -144,6 +144,16 @@ public sealed class ChecksTests : IDisposable
         _builder.Checks.GetOdds(_builder.Check("Check.Other"), in context).Should().BeApproximately(35 / 36f, 0.0001f);
     }
 
+    [Fact]
+    public void TheOddsSayWhatAHigherNumberWouldGive()
+    {
+        _builder.WithCheck("Check.Lock", "\"attribute\": \"Skill.Stealth\", \"dice\": 1, \"sides\": 10, \"difficulty\": 8").Build();
+        RuleContext context = _builder.Context;
+
+        _builder.Checks.GetOdds(_builder.Check("Check.Lock"), in context).Should().BeApproximately(0.5f, 0.0001f);
+        _builder.Checks.GetOdds(_builder.Check("Check.Lock"), in context, 2).Should().BeApproximately(0.7f, 0.0001f);
+    }
+
     [Theory]
     [InlineData("1", "1", 1 - 0.5f * 0.5f)]
     [InlineData("1", "-1", 0.5f)]

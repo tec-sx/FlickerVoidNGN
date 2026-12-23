@@ -10,8 +10,9 @@ using Straylight.Framework.Rules;
 namespace Straylight.Editor.Assets.Data;
 
 /// <summary>
-/// Every definition of a kind in the project as a table to compare, sort and change: a row each and a column for each plain value of
-/// the kind. An edit in a chosen row is made in every chosen row that is shown.
+/// Every definition of a kind in the project as a table to compare, sort and change: a row each, a column for each definition their
+/// lines give a number (each attribute the modifiers change), then one for each plain value of the kind. An edit in a chosen row is
+/// made in every chosen row that is shown, and a value is copied from the first of them to the others.
 /// </summary>
 public sealed partial class DefinitionTableViewModel : ObservableObject
 {
@@ -21,7 +22,7 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
     private readonly Action<string> _open;
     private DefinitionColumn _sorted;
 
-    public DefinitionTableViewModel(UnsavedContent content, DefinitionLibrary definitions, string kind, Action<string> open)
+    public DefinitionTableViewModel(UnsavedContent content, DefinitionLibrary definitions, TagRegistry tags, string kind, Action<string> open)
     {
         _open = open;
         Title = DisplayNames.FromIdentifier(kind);
@@ -41,6 +42,7 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
             }
         }
 
+        AddLines(definitions, tags);
         _sorted = new DefinitionColumn("Name", -1);
         List<DefinitionColumn> columns = new List<DefinitionColumn>();
         columns.Add(_sorted);
@@ -69,6 +71,10 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ChoosesAll { get; set; }
 
+    /// <summary>Whether two rows shown are chosen or more, so a value can be copied from one to others.</summary>
+    [ObservableProperty]
+    public partial bool HasSeveralChosen { get; private set; }
+
     /// <summary>The last file that could not be read, and why; null for none.</summary>
     public string? Problem { get; }
 
@@ -90,6 +96,44 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
     private void Open(DefinitionRowViewModel row)
     {
         _open(row.Path);
+    }
+
+    /// <summary>Gives the value of the first chosen row shown to the other chosen ones.</summary>
+    [RelayCommand]
+    private void CopyDown(DefinitionColumn column)
+    {
+        DefinitionCell? first = null;
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            if (!Rows[i].IsChosen)
+            {
+                continue;
+            }
+
+            DefinitionCell cell = Rows[i].Cells[column.Index];
+            if (first is null)
+            {
+                first = cell;
+            }
+            else
+            {
+                cell.Take(first.Value);
+            }
+        }
+    }
+
+    internal void FollowChosen()
+    {
+        int chosen = 0;
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            if (Rows[i].IsChosen)
+            {
+                chosen++;
+            }
+        }
+
+        HasSeveralChosen = chosen > 1;
     }
 
     /// <summary>Makes an edit of a chosen row in the other chosen rows shown.</summary>
@@ -122,6 +166,42 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
         }
     }
 
+    // A column for each definition the lines of any row name, by name.
+    private void AddLines(DefinitionLibrary definitions, TagRegistry tags)
+    {
+        if (_all.Count == 0)
+        {
+            return;
+        }
+
+        LineShape? shape = _all[0].FindLines();
+        if (shape is null)
+        {
+            return;
+        }
+
+        List<Tag> ids = new List<Tag>();
+        for (int i = 0; i < _all.Count; i++)
+        {
+            _all[i].AddNamed(shape, ids);
+        }
+
+        for (int i = 0; i < ids.Count; i++)
+        {
+            string label = tags.GetName(ids[i]);
+            Definition? named;
+            if (definitions.TryGet(ids[i], out named) && named is not null && named.Name.Text.Length > 0)
+            {
+                label = named.Name.Text;
+            }
+
+            for (int r = 0; r < _all.Count; r++)
+            {
+                _all[r].InsertLine(i, shape, ids[i], label);
+            }
+        }
+    }
+
     private void ShowRows()
     {
         Rows.Clear();
@@ -134,6 +214,8 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
                 Rows.Add(row);
             }
         }
+
+        FollowChosen();
     }
 
     // By the column, and by the name where that says nothing.

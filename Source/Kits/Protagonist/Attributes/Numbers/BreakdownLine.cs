@@ -13,6 +13,9 @@ public struct BreakdownLine
     /// <summary>The start, an attribute, a modifier, a bonus or a limit.</summary>
     public LocalizedText Name;
 
+    /// <summary>The modifier it is a line of; null for any other line.</summary>
+    public ModifierDefinition? Modifier;
+
     /// <summary>What gave the modifier; none for any other line.</summary>
     public Tag Source;
 

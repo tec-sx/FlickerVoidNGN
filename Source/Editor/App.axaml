@@ -136,8 +136,11 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Classes="icon" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsEnabled="{Binding !IsReadOnly}" HorizontalAlignment="Left">
-          <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+        <Button Classes="quiet addRow" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsEnabled="{Binding !IsReadOnly}" AutomationProperties.Name="Add">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Add" />
+          </StackPanel>
         </Button>
       </StackPanel>
     </DataTemplate>
@@ -165,8 +168,11 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Classes="icon" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsEnabled="{Binding !IsReadOnly}" HorizontalAlignment="Left">
-          <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+        <Button Classes="quiet addRow" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsEnabled="{Binding !IsReadOnly}" AutomationProperties.Name="Add">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Add" />
+          </StackPanel>
         </Button>
       </StackPanel>
     </DataTemplate>

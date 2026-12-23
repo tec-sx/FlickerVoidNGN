@@ -1,10 +1,10 @@
 using System;
-using System.Globalization;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Abilities;
+using Straylight.Kits.Attributes;
 using Straylight.Kits.Attributes.Modifiers;
 using Straylight.Kits.Attributes.Numbers;
 using Straylight.Kits.Interface.Pages;
@@ -13,21 +13,21 @@ namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>
 /// The perks (the modifiers named under <c>Perk</c>) and the abilities for the PERKS page: which the player has, which can be learned
-/// now with a button that does, and why the others can't.
+/// now with a button that does, what each would change, and what the others lack with everything that could give it.
 /// </summary>
 public sealed class PerkLines : SheetSource
 {
     private readonly Game _game;
     private readonly Sheets _sheets;
     private readonly AbilityManager _abilities;
-    private readonly Tag _perk;
+    private readonly SheetRows _rows;
 
-    public PerkLines(Game game, Sheets sheets, AbilityManager abilities)
+    public PerkLines(Game game, AttributesKit attributes, AbilityManager abilities)
     {
         _game = game;
-        _sheets = sheets;
+        _sheets = attributes.Sheets;
         _abilities = abilities;
-        _perk = game.Tags.Declare("Perk");
+        _rows = new SheetRows(game, attributes);
     }
 
     public override void Fill(SheetContent page)
@@ -41,7 +41,7 @@ public sealed class PerkLines : SheetSource
         ReadOnlySpan<ModifierDefinition> modifiers = _game.Definitions.All<ModifierDefinition>();
         for (int i = 0; i < modifiers.Length; i++)
         {
-            if (_game.Tags.IsA(modifiers[i].Id, _perk))
+            if (_rows.IsPerk(modifiers[i]))
             {
                 AddPerk(page, sheet, modifiers[i]);
             }
@@ -50,7 +50,7 @@ public sealed class PerkLines : SheetSource
         ReadOnlySpan<AbilityDefinition> abilities = _game.Definitions.All<AbilityDefinition>();
         for (int i = 0; i < abilities.Length; i++)
         {
-            AddAbility(page, abilities[i]);
+            AddAbility(page, sheet, abilities[i]);
         }
     }
 
@@ -67,86 +67,169 @@ public sealed class PerkLines : SheetSource
     private void AddPerk(SheetContent page, Sheet sheet, ModifierDefinition perk)
     {
         LocalizedText needs;
+        LocalizedText word;
+        SheetStandType stand = Judge(sheet, perk, out word, out needs);
+        string group = _rows.Text(in CourtyardTexts.Perks);
+        string name = _rows.Text(in perk.Name);
+        string value = _rows.Text(in word);
+        SheetLine line = page.Add(perk, group, name, value);
+        line.Stand = stand;
+        line.Description = _rows.Text(in perk.Description);
+        if (stand == SheetStandType.Own)
+        {
+            SheetBlock gives = AddBlock(line, in CourtyardTexts.Gives);
+            AddGifts(gives, perk);
+            return;
+        }
+
+        SheetBlock changes = AddBlock(line, in CourtyardTexts.Changes);
+        _rows.AddChanges(changes, sheet, perk);
+        bool lacks = false;
+        if (perk.Requires.Conditions.Conditions.Length > 0)
+        {
+            SheetBlock way = AddBlock(line, in CourtyardTexts.WayTo);
+            lacks = _rows.AddConditions(way, sheet, perk);
+        }
+
+        if (stand == SheetStandType.Open)
+        {
+            line.Action = _rows.Text(in CourtyardTexts.Learn);
+        }
+        else if (!lacks)
+        {
+            line.Reason = _rows.Text(in CourtyardTexts.Needs) + " " + _rows.Text(in needs);
+        }
+    }
+
+    private SheetBlock AddBlock(SheetLine line, in LocalizedText heading)
+    {
+        string text = _rows.Text(in heading);
+        return line.AddBlock(text);
+    }
+
+    private SheetStandType Judge(Sheet sheet, ModifierDefinition perk, out LocalizedText word, out LocalizedText needs)
+    {
         bool canTake = _sheets.CanTake(sheet, perk, out needs);
-        SheetStandType stand = SheetStandType.Shut;
-        LocalizedText word = CourtyardTexts.NotYet;
         if (sheet.GetLevel(perk) > 0)
         {
-            stand = SheetStandType.Own;
             word = CourtyardTexts.Known;
-        }
-        else if (canTake)
-        {
-            stand = SheetStandType.Open;
-            word = CourtyardTexts.CanLearn;
+            return SheetStandType.Own;
         }
 
-        SheetLine line = page.Add(perk, _game.Texts.Get(in CourtyardTexts.Perks), _game.Texts.Get(in perk.Name), _game.Texts.Get(in word));
-        line.Stand = stand;
-        line.Description = _game.Texts.Get(in perk.Description);
         if (canTake)
         {
-            line.Action = _game.Texts.Get(in CourtyardTexts.Learn);
-        }
-        else if (stand == SheetStandType.Shut)
-        {
-            line.Reason = _game.Texts.Get(in CourtyardTexts.Needs) + " " + _game.Texts.Get(in needs);
+            word = CourtyardTexts.CanLearn;
+            return SheetStandType.Open;
         }
 
+        word = CourtyardTexts.NotYet;
+        return SheetStandType.Shut;
+    }
+
+    private void AddGifts(SheetBlock block, ModifierDefinition perk)
+    {
         for (int i = 0; i < perk.Lines.Length; i++)
         {
             AttributeDefinition? attribute = perk.Lines[i].Attribute.Value;
             if (attribute is not null)
             {
-                string amount = perk.Lines[i].Value.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture);
-                if (perk.Lines[i].Op == ModifierOpType.Times)
-                {
-                    amount = "x " + perk.Lines[i].Value.ToString("0.##", CultureInfo.InvariantCulture);
-                }
-
-                line.Parts.Add(new SheetPart(_game.Texts.Get(in attribute.Name), amount, string.Empty));
+                string amount = SheetRows.Amount(perk.Lines[i].Op, perk.Lines[i].Value);
+                string group = _rows.Group(attribute);
+                _rows.Add(block, in attribute.Name, amount, group);
             }
         }
 
-        for (int i = 0; i < perk.Grants.Length; i++)
-        {
-            AbilityDefinition? ability;
-            if (_game.Definitions.TryGet<AbilityDefinition>(perk.Grants[i], out ability) && ability is not null)
-            {
-                line.Parts.Add(new SheetPart(_game.Texts.Get(in ability.Name), _game.Texts.Get(in CourtyardTexts.Gives), string.Empty));
-            }
-        }
+        _rows.AddGrants(block, perk);
     }
 
-    private void AddAbility(SheetContent page, AbilityDefinition ability)
+    private void AddAbility(SheetContent page, Sheet sheet, AbilityDefinition ability)
     {
         Entity player = _game.Player;
         LocalizedText needs = LocalizedText.Empty;
         SheetStandType stand = SheetStandType.Shut;
         LocalizedText word = CourtyardTexts.NotKnown;
-        if (_abilities.GetLevel(player, ability) > 0)
+        int level = _abilities.GetLevel(player, ability);
+        if (level > 0)
         {
             bool canUse = _abilities.CanUse(player, ability, _abilities.PlayerTarget, out needs);
-            stand = canUse ? SheetStandType.Own : SheetStandType.Plain;
+            stand = canUse ? SheetStandType.Own : SheetStandType.Shut;
             word = canUse ? CourtyardTexts.Ready : CourtyardTexts.NotNow;
         }
 
-        SheetLine line = page.Add(ability, _game.Texts.Get(in CourtyardTexts.Abilities), _game.Texts.Get(in ability.Name), _game.Texts.Get(in word));
+        string group = _rows.Text(in CourtyardTexts.Abilities);
+        string name = _rows.Text(in ability.Name);
+        string value = _rows.Text(in word);
+        SheetLine line = page.Add(ability, group, name, value);
         line.Stand = stand;
-        line.Description = _game.Texts.Get(in ability.Description);
+        line.Description = _rows.Text(in ability.Description);
         if (!needs.IsEmpty)
         {
-            line.Reason = _game.Texts.Get(in CourtyardTexts.Needs) + " " + _game.Texts.Get(in needs);
+            line.Reason = _rows.Text(in CourtyardTexts.Needs) + " " + _rows.Text(in needs);
         }
 
+        SheetBlock changes = AddBlock(line, in CourtyardTexts.Changes);
+        int used = Math.Max(1, level);
+        AddUse(changes, sheet, ability, used);
+        SheetBlock from = AddBlock(line, in CourtyardTexts.ComesFrom);
+        AddGivers(from, sheet, ability);
+    }
+
+    // What a use costs and what it puts on its user.
+    private void AddUse(SheetBlock block, Sheet sheet, AbilityDefinition ability, int level)
+    {
         for (int i = 0; i < ability.Costs.Length; i++)
         {
             AttributeDefinition? attribute = ability.Costs[i].Attribute.Value;
             if (attribute is not null)
             {
-                string amount = ability.Costs[i].Value.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture);
-                line.Parts.Add(new SheetPart(_game.Texts.Get(in attribute.Name), amount, string.Empty));
+                float was = sheet.Get(attribute);
+                float left = was + ability.Costs[i].GetValue(level);
+                _rows.AddChange(block, attribute, was, left);
             }
+        }
+
+        Effect[] effects = ability.Effects.Effects;
+        for (int i = 0; i < effects.Length; i++)
+        {
+            AttributeEffect? effect = effects[i] as AttributeEffect;
+            if (effect is null || effect.Type != AttributeRuleType.ApplyModifier || effect.On != RuleSubjectType.Instigator || effect.Modifier.Value is null)
+            {
+                continue;
+            }
+
+            ModifierDefinition modifier = effect.Modifier.Value;
+            _rows.AddChanges(block, sheet, modifier);
+            if (modifier.Hours > 0)
+            {
+                string hours = SheetRows.Number(modifier.Hours) + " " + _rows.Text(in CourtyardTexts.Hours);
+                _rows.Add(block, in CourtyardTexts.Lasts, hours, string.Empty);
+            }
+        }
+
+        if (block.Parts.Count == 0)
+        {
+            SheetPart none = _rows.Add(block, in CourtyardTexts.ChangesNothing, string.Empty, string.Empty);
+            none.Stand = SheetStandType.Shut;
+        }
+    }
+
+    private void AddGivers(SheetBlock block, Sheet sheet, AbilityDefinition ability)
+    {
+        ReadOnlySpan<ModifierDefinition> modifiers = _game.Definitions.All<ModifierDefinition>();
+        for (int i = 0; i < modifiers.Length; i++)
+        {
+            if (Array.IndexOf(modifiers[i].Grants, ability.Id) < 0)
+            {
+                continue;
+            }
+
+            LocalizedText word;
+            LocalizedText needs;
+            SheetStandType stand = Judge(sheet, modifiers[i], out word, out needs);
+            string state = _rows.Text(in word);
+            string kind = _rows.Kind(modifiers[i]);
+            SheetPart part = _rows.Add(block, in modifiers[i].Name, state, kind);
+            part.Stand = stand;
         }
     }
 }
