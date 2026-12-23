@@ -35,7 +35,7 @@ internal static class VehicleCheck
         }
 
         Bounds hull = VehicleModel.GetHullBounds(file);
-        if (hull.Min.Y < 0.02f)
+        if (file.Boat is null && hull.Min.Y < 0.02f)
         {
             library.Warn(file.Path + ": its hull reaches the ground, so it scrapes along.");
         }
