@@ -16,6 +16,7 @@ using Straylight.Framework.Physics.Joints;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Physics.Triggers;
+using Straylight.Framework.Physics.Wheels;
 using Straylight.Framework.Rules;
 using Jolt = JoltPhysicsSharp;
 
@@ -56,6 +57,7 @@ public sealed class PhysicsManager : IDisposable
     private const double StepTolerance = 1e-5;
     private const uint BodyIndexMask = 0x7FFFFF;
     private const float WakeMargin = 0.05f;
+    private const float WheelMargin = 0.5f;
 
     /// <summary>Jolt's C API steps every world with one scratch allocator, so only one world in a process steps at a time.</summary>
     private static readonly Lock StepLock = new Lock();
@@ -63,6 +65,7 @@ public sealed class PhysicsManager : IDisposable
     public readonly ShapeTable Shapes;
     public readonly TriggerTable Triggers;
     public readonly JointTable Joints;
+    public readonly WheeledTable Wheels;
 
     internal readonly Jolt.PhysicsSystem System;
     internal readonly Jolt.BodyInterface Bodies;
@@ -180,6 +183,7 @@ public sealed class PhysicsManager : IDisposable
         Shapes = new ShapeTable();
         Triggers = new TriggerTable(this, transforms, tags, entityTags);
         Joints = new JointTable(this, transforms);
+        Wheels = new WheeledTable(this);
         PhysicsScenes scenes = new PhysicsScenes(Shapes);
         kinds.Register(new RigidBodyKind(this, scenes));
         kinds.Register(new TriggerKind(this, scenes, volumes, tags));
@@ -383,6 +387,7 @@ public sealed class PhysicsManager : IDisposable
         }
 
         Joints.RemoveOf(entity);
+        Wheels.Remove(entity);
         if (IsSurface(row))
         {
             AddPendingSurface(BoundsAt(row, _table.Positions[row], _table.Rotations[row]));
@@ -390,9 +395,9 @@ public sealed class PhysicsManager : IDisposable
 
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
         uint index = id.ID & BodyIndexMask;
+        WakeSleepersOn(row);
         if (_dozing[index] > 0)
         {
-            WakeAround(in id, _table.Layers[row]);
             _sweep = true;
         }
 
@@ -877,6 +882,7 @@ public sealed class PhysicsManager : IDisposable
         System.OnBodyDeactivated -= _onSleep;
         System.OnBodyActivated -= _onWake;
         Joints.Dispose();
+        Wheels.Dispose();
         System.Dispose();
         _jobs.Dispose();
         ClearCastSpheres();
@@ -930,6 +936,27 @@ public sealed class PhysicsManager : IDisposable
         return (int)(_table.Ids[row] & BodyIndexMask);
     }
 
+    /// <summary>Whether the body was awake in the last step, or fell asleep in it.</summary>
+    internal bool WasRead(Entity entity)
+    {
+        return _table.ReadSteps[_table.Map.GetRow(entity)] == _step;
+    }
+
+    internal Quaternion GetRotation(Entity entity)
+    {
+        return _table.Rotations[RowOf(entity)];
+    }
+
+    /// <summary>A dynamic body is made kinematic, or back, where it is and as fast as it goes.</summary>
+    internal void SetKind(Entity entity, BodyKindType kind)
+    {
+        int row = RowOf(entity);
+        Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
+        Bodies.SetMotionType(in id, ToMotion(kind), Jolt.Activation.Activate);
+        _table.Kinds[row] = kind;
+        _table.HasTarget[row] = false;
+    }
+
     /// <summary>The body at its transform's place in the world, as after a save was laid over the scene.</summary>
     internal void PlaceAtTransform(Entity entity)
     {
@@ -952,6 +979,7 @@ public sealed class PhysicsManager : IDisposable
         if (_table.Kinds[row] == BodyKindType.Static)
         {
             activation = Jolt.Activation.DontActivate;
+            WakeSleepersOn(row);
         }
 
         Bodies.SetPositionAndRotation(in id, in position, in rotation, activation);
@@ -1055,6 +1083,7 @@ public sealed class PhysicsManager : IDisposable
         }
 
         ReadAwake();
+        Wheels.Update();
         return parallel;
     }
 
@@ -1429,8 +1458,21 @@ public sealed class PhysicsManager : IDisposable
     }
 
     // Jolt leaves bodies asleep on one that goes, so what rested on it is woken to fall. Only a body with dozing pairs held something
-    // asleep: what touches an awake body is awake with it.
-    private void WakeAround(in Jolt.BodyID id, PhysicsLayerType layer)
+    // asleep: what touches an awake body is awake with it. What stands on wheels touches nothing, so with any about all near is woken.
+    private void WakeSleepersOn(int row)
+    {
+        Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
+        if (Wheels.Count > 0 && _table.Layers[row] <= PhysicsLayerType.Moving)
+        {
+            WakeAround(in id, _table.Layers[row], WheelMargin);
+        }
+        else if (_dozing[id.ID & BodyIndexMask] > 0)
+        {
+            WakeAround(in id, _table.Layers[row], WakeMargin);
+        }
+    }
+
+    private void WakeAround(in Jolt.BodyID id, PhysicsLayerType layer, float reach)
     {
         Jolt.BodyLockRead hold;
         Locks.LockRead(in id, out hold);
@@ -1449,7 +1491,7 @@ public sealed class PhysicsManager : IDisposable
             return;
         }
 
-        Vector3 margin = new Vector3(WakeMargin);
+        Vector3 margin = new Vector3(reach);
         bounds.Min -= margin;
         bounds.Max += margin;
         System.ActivateBodiesInAABox(in bounds, PhysicsLayers.Of(layer));
