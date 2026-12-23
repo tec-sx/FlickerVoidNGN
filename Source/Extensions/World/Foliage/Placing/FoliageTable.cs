@@ -88,55 +88,7 @@ public sealed class FoliageTable
     /// <summary>The plants within a radius, the nearest first, as many as there is room for; those cleared away are not among them.</summary>
     public int FindNear(Vector3 point, float radius, Span<PlantHit> found)
     {
-        Span<float> distances = stackalloc float[Math.Min(found.Length, 64)];
-        int most = distances.Length;
-        int count = 0;
-        int lastColumn = ToCell(point.X + radius);
-        int lastRow = ToCell(point.Z + radius);
-        for (int row = ToCell(point.Z - radius); row <= lastRow; row++)
-        {
-            for (int column = ToCell(point.X - radius); column <= lastColumn; column++)
-            {
-                FoliageCell? cell;
-                if (!_cells.TryGetValue(KeyOf(column, row), out cell))
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < cell.Count; i++)
-                {
-                    ref StandingPlant plant = ref cell.Plants[i];
-                    float distance = Vector3.DistanceSquared(plant.Position, point);
-                    if (distance > radius * radius || plant.State == PlantStateType.Cleared)
-                    {
-                        continue;
-                    }
-
-                    int at = count;
-                    while (at > 0 && distances[at - 1] > distance)
-                    {
-                        at--;
-                    }
-
-                    if (at == most)
-                    {
-                        continue;
-                    }
-
-                    count = Math.Min(count + 1, most);
-                    for (int k = count - 1; k > at; k--)
-                    {
-                        distances[k] = distances[k - 1];
-                        found[k] = found[k - 1];
-                    }
-
-                    distances[at] = distance;
-                    found[at] = ToHit(in plant);
-                }
-            }
-        }
-
-        return count;
+        return Find(point, radius, Tag.None, PlantStateType.Cleared, found);
     }
 
     public bool TryGet(PlantId plant, out PlantHit hit)
@@ -153,22 +105,18 @@ public sealed class FoliageTable
         return true;
     }
 
-    /// <summary>The nearest standing plant of a species, or of any for none.</summary>
-    public bool TryGetNearest(Vector3 point, float radius, Tag species, out PlantHit hit)
+    /// <summary>The nearest standing plant of a species, or of any for none; or the nearest felled one.</summary>
+    public bool TryGetNearest(Vector3 point, float radius, Tag species, bool felled, out PlantHit hit)
     {
-        Span<PlantHit> found = stackalloc PlantHit[32];
-        int count = FindNear(point, radius, found);
-        for (int i = 0; i < count; i++)
+        PlantStateType wanted = PlantStateType.Stands;
+        if (felled)
         {
-            if (!found[i].IsFelled && (species.IsNone || _game.Tags.IsA(found[i].Species, species)))
-            {
-                hit = found[i];
-                return true;
-            }
+            wanted = PlantStateType.Felled;
         }
 
         hit = default;
-        return false;
+        Span<PlantHit> found = new Span<PlantHit>(ref hit);
+        return Find(point, radius, species, wanted, found) == 1;
     }
 
     public bool IsFelled(PlantId plant)
@@ -332,6 +280,70 @@ public sealed class FoliageTable
     }
 
     // The trunks of felled plants the cell has again.
+    // The nearest first; a wanted state of Cleared asks for every plant that was not cleared.
+    private int Find(Vector3 point, float radius, Tag species, PlantStateType wanted, Span<PlantHit> found)
+    {
+        Span<float> distances = stackalloc float[Math.Min(found.Length, 64)];
+        int most = distances.Length;
+        int count = 0;
+        int lastColumn = ToCell(point.X + radius);
+        int lastRow = ToCell(point.Z + radius);
+        for (int row = ToCell(point.Z - radius); row <= lastRow; row++)
+        {
+            for (int column = ToCell(point.X - radius); column <= lastColumn; column++)
+            {
+                FoliageCell? cell;
+                if (!_cells.TryGetValue(KeyOf(column, row), out cell))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < cell.Count; i++)
+                {
+                    ref StandingPlant plant = ref cell.Plants[i];
+                    float distance = Vector3.DistanceSquared(plant.Position, point);
+                    if (distance > radius * radius || !Matches(in plant, species, wanted))
+                    {
+                        continue;
+                    }
+
+                    int at = count;
+                    while (at > 0 && distances[at - 1] > distance)
+                    {
+                        at--;
+                    }
+
+                    if (at == most)
+                    {
+                        continue;
+                    }
+
+                    count = Math.Min(count + 1, most);
+                    for (int k = count - 1; k > at; k--)
+                    {
+                        distances[k] = distances[k - 1];
+                        found[k] = found[k - 1];
+                    }
+
+                    distances[at] = distance;
+                    found[at] = ToHit(in plant);
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private bool Matches(in StandingPlant plant, Tag species, PlantStateType wanted)
+    {
+        if (wanted == PlantStateType.Cleared)
+        {
+            return plant.State != PlantStateType.Cleared;
+        }
+
+        return plant.State == wanted && (species.IsNone || _game.Tags.IsA(plant.Plant.Species, species));
+    }
+
     private void LayTrunks(FoliageCell cell)
     {
         if (_lying.Count == 0)

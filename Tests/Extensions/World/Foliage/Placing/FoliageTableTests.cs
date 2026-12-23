@@ -28,7 +28,7 @@ public sealed class FoliageTableTests : IDisposable
         _builder.Run(1);
 
         PlantHit hit;
-        table.TryGetNearest(new Vector3(3, 0, 5), 2, Tag.None, out hit).Should().BeTrue();
+        table.TryGetNearest(new Vector3(3, 0, 5), 2, Tag.None, false, out hit).Should().BeTrue();
         hit.Position.Should().Be(new Vector3(3, 0, 4));
         hit.Species.Should().Be(_builder.Game.Tags.Get("Plant.Tree.Oak"));
         hit.Height.Should().BeApproximately(9, 1e-3f);
@@ -39,7 +39,7 @@ public sealed class FoliageTableTests : IDisposable
         _builder.Game.Transforms.SetLocal(oak, in moved);
         _builder.Run(2);
         table.TryGet(hit.Plant, out _).Should().BeFalse();
-        table.TryGetNearest(new Vector3(100, 0, 4), 1, Tag.None, out hit).Should().BeTrue();
+        table.TryGetNearest(new Vector3(100, 0, 4), 1, Tag.None, false, out hit).Should().BeTrue();
 
         _builder.Game.Entities.Destroy(oak);
         _builder.Run(2);
@@ -177,7 +177,7 @@ public sealed class FoliageTableTests : IDisposable
         top.Y.Should().BeLessThan(1.5f);
         top.X.Should().BeGreaterThan(5);
         PlantHit hit;
-        table.TryGetNearest(new Vector3(3, 0, 4), 1, Tag.None, out hit).Should().BeFalse();
+        table.TryGetNearest(new Vector3(3, 0, 4), 1, Tag.None, false, out hit).Should().BeFalse();
 
         table.Regrow(new Vector3(3, 0, 4), 1).Should().Be(1);
         _builder.Run(2);
@@ -200,7 +200,7 @@ public sealed class FoliageTableTests : IDisposable
         cleared.Should().BeInRange(20, 36);
         _builder.Find(8).Count.Should().Be(before - cleared);
         PlantHit hit;
-        table.TryGetNearest(Vector3.Zero, 1, Tag.None, out hit).Should().BeTrue();
+        table.TryGetNearest(Vector3.Zero, 1, Tag.None, false, out hit).Should().BeTrue();
         table.Regrow(Vector3.Zero, 3).Should().Be(cleared);
         _builder.Find(8).Count.Should().Be(before);
     }
@@ -235,7 +235,7 @@ public sealed class FoliageTableTests : IDisposable
         table.TryGetTrunk(oak.Value, out trunk).Should().BeTrue();
         Vector3.Distance(_builder.Game.Transforms.GetWorldPosition(trunk), lay).Should().BeLessThan(0.05f);
         PlantHit hit;
-        table.TryGetNearest(new Vector3(-3, 0, 4), 1, Tag.None, out hit).Should().BeFalse();
+        table.TryGetNearest(new Vector3(-3, 0, 4), 1, Tag.None, false, out hit).Should().BeFalse();
     }
 
     [Fact]

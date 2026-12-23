@@ -40,6 +40,9 @@ float SwayPhase(Instance copy)
     return Tau * (copy.WindPhase / 256.0 + frac(dot(copy.Position.xz, float2(0.13, 0.17))));
 }
 
+// How far what is fully pressed leans, as a share of its height: it lies at some 25 degrees over the ground.
+static const float Pressed = 2.2;
+
 // How many times a second something so high swings: a tree of 9 metres 0.3, a tuft of half a metre 1.3.
 float SwayRate(float height)
 {
@@ -76,7 +79,7 @@ float3 SwayedAt(FrameData frame, SwayProfile sway, float3 rest, float3 normal, f
 
     float2 lean = SwayLean(sway.Bend, height, speed, phase, time);
     arm.xz += (along * lean.x + across * lean.y) * height * share * share;
-    arm.xz += push * sway.Touch * height * share;
+    arm.xz += push * sway.Touch * Pressed * height * share;
     arm = normalize(arm + float3(0, 1e-5, 0)) * reach;
 
     float branch = Tau * weights.g;

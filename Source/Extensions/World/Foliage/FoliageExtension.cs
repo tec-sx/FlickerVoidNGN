@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Extensions.Foliage.Placing;
 using Straylight.Extensions.Foliage.Plants;
+using Straylight.Extensions.Foliage.Rules;
 using Straylight.Extensions.Terrain;
 using Straylight.Framework;
 using Straylight.Framework.Events;
@@ -73,6 +74,8 @@ public sealed class FoliageExtension : GameModule
         game.Components.Register(new FoliageKind(_plants));
         game.Components.Register(new FoliageScatterKind(_plants));
         game.Saves.Register(new FoliageSection(game, _plants));
+        FoliageRules rules = new FoliageRules(game, _plants);
+        rules.Register(game.Rules);
         _system = new FoliageSystem(_plants, false);
         _loads = new FoliageSystem(_plants, true);
         game.Frame.Add(FramePhaseType.Logic, _system, Order);
