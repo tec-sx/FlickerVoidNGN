@@ -183,13 +183,12 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         viewport.Scene.SetHidden([viewport.Scene.Find("Lamp")!], true);
         viewport.Scene.ShowChanges();
         _builder.Update();
-        WaterExtension? waters;
-        viewport.Scene.Game.Modules.TryGet(out waters);
+        WaterTable waters = _builder.SettleWater();
         Entity sea = viewport.Scene.Find("Sea")!;
         ComponentViewModel shown = new ComponentViewModel(viewport.Scene, sea, "water", (_, _, _) => []);
         float level;
 
-        waters!.Waters.TryGetLevel(8, -8, out level, out _).Should().BeTrue();
+        waters.TryGetLevel(-8, 0, out level, out _).Should().BeTrue();
         level.Should().BeApproximately(2, 0.05f);
         ((WaterViewModel)shown.Body).Shape.Should().Be("Sea");
     }

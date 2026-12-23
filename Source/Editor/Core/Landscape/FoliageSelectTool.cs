@@ -11,7 +11,10 @@ using Straylight.Extensions.Foliage.Placing;
 
 namespace Straylight.Editor.Core.Landscape;
 
-/// <summary>Picks painted plants to move, turn, size, replace or delete: a click picks the nearest under the pointer, Shift adds to them, and a drag slides them over the ground.</summary>
+/// <summary>
+/// Picks painted plants to move, turn, size, replace or delete: a click picks the nearest under the pointer, a drag from
+/// bare ground those in its box, Shift adds to them, and a drag of one slides them over the ground.
+/// </summary>
 public sealed class FoliageSelectTool : LandscapeTool
 {
     // How far from the pointer a plant's stem may be on the screen, and in the world from the ground under it.
@@ -24,6 +27,7 @@ public sealed class FoliageSelectTool : LandscapeTool
     private LandscapeMode? _mode;
     private Vector3 _from;
     private bool _isDragging;
+    private bool _isBoxing;
 
     public FoliageSelectTool(FoliageToolSettings settings)
     {
@@ -63,7 +67,7 @@ public sealed class FoliageSelectTool : LandscapeTool
 
     public override string Hint
     {
-        get { return "Click a painted plant, Shift+click adds one; drag to move them, Delete takes them away."; }
+        get { return "Click a painted plant or drag a box round some, Shift adds; drag to move them, Delete takes them away."; }
     }
 
     public override object? Panel
@@ -88,6 +92,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         _mode!.Plants.End();
         _picked.Clear();
         _isDragging = false;
+        _isBoxing = false;
     }
 
     public override void PointerPressed(in LandscapeBrush brush)
@@ -121,12 +126,18 @@ public sealed class FoliageSelectTool : LandscapeTool
         }
 
         _settings.Tell();
-        if (!isHit || _picked.Count == 0)
+        _from = brush.Point;
+        if (!isHit)
+        {
+            _isBoxing = brush.IsOverGround;
+            return;
+        }
+
+        if (_picked.Count == 0)
         {
             return;
         }
 
-        _from = brush.Point;
         _isDragging = true;
         _before.Clear();
         _before.AddRange(_picked);
@@ -162,6 +173,18 @@ public sealed class FoliageSelectTool : LandscapeTool
 
     public override void PointerReleased(in LandscapeBrush brush)
     {
+        if (_isBoxing)
+        {
+            _isBoxing = false;
+            if (!_mode!.IsNearPress)
+            {
+                PickInside(brush.Point);
+            }
+
+            _settings.Tell();
+            return;
+        }
+
         _isDragging = false;
         _mode!.Plants.End();
         _settings.Tell();
@@ -181,6 +204,12 @@ public sealed class FoliageSelectTool : LandscapeTool
 
     public override bool Cancel()
     {
+        if (_isBoxing)
+        {
+            _isBoxing = false;
+            return true;
+        }
+
         if (_isDragging)
         {
             _isDragging = false;
@@ -202,6 +231,11 @@ public sealed class FoliageSelectTool : LandscapeTool
 
     public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
     {
+        if (_isBoxing && !_mode!.IsNearPress)
+        {
+            DrawBox(overlay, brush.Point);
+        }
+
         FoliageExtension? extension = _mode!.Plants.Extension;
         if (extension is null || _picked.Count == 0)
         {
@@ -436,6 +470,88 @@ public sealed class FoliageSelectTool : LandscapeTool
         return -1;
     }
 
+    // The box lies on the ground with its sides along the view's, from where it was pressed.
+    private void FindBox(Vector3 to, out Vector3 right, out Vector3 away, out float wide, out float deep)
+    {
+        right = _mode!.Camera.Right;
+        right.Y = 0;
+        right = Vector3.Normalize(right);
+        away = Vector3.Cross(Vector3.UnitY, right);
+        Vector3 across = to - _from;
+        wide = Vector3.Dot(across, right);
+        deep = Vector3.Dot(across, away);
+    }
+
+    private void DrawBox(OverlayBuilder overlay, Vector3 to)
+    {
+        Vector3 right;
+        Vector3 away;
+        float wide;
+        float deep;
+        FindBox(to, out right, out away, out wide, out deep);
+        Vector3 beside = _from + (right * wide);
+        Vector3 behind = _from + (away * deep);
+        Vector3 opposite = beside + (away * deep);
+        LandscapeMarks.AddDraped(overlay, _mode!, _from, beside, LandscapeMarks.Hot, OverlayLines.Thin);
+        LandscapeMarks.AddDraped(overlay, _mode!, beside, opposite, LandscapeMarks.Hot, OverlayLines.Thin);
+        LandscapeMarks.AddDraped(overlay, _mode!, opposite, behind, LandscapeMarks.Hot, OverlayLines.Thin);
+        LandscapeMarks.AddDraped(overlay, _mode!, behind, _from, LandscapeMarks.Hot, OverlayLines.Thin);
+    }
+
+    // Adds the plants that stand in the box to those picked, which a press without Shift had let go.
+    private void PickInside(Vector3 to)
+    {
+        FoliageField? field = _mode!.Plants.Field;
+        if (field is null)
+        {
+            return;
+        }
+
+        Vector3 right;
+        Vector3 away;
+        float wide;
+        float deep;
+        FindBox(to, out right, out away, out wide, out deep);
+        float reach = MathF.Sqrt((wide * wide) + (deep * deep));
+        int lastRow = FoliageField.FindCell(_from.Z + reach);
+        int lastColumn = FoliageField.FindCell(_from.X + reach);
+        for (int row = FoliageField.FindCell(_from.Z - reach); row <= lastRow; row++)
+        {
+            for (int column = FoliageField.FindCell(_from.X - reach); column <= lastColumn; column++)
+            {
+                ReadOnlySpan<FieldCopy> copies = field.Get(column, row);
+                for (int i = 0; i < copies.Length; i++)
+                {
+                    Vector3 place = FindFoot(in copies[i], column, row);
+                    Vector3 across = place - _from;
+                    float x = Vector3.Dot(across, right);
+                    float z = Vector3.Dot(across, away);
+                    bool isInside = x >= MathF.Min(wide, 0) && x <= MathF.Max(wide, 0) && z >= MathF.Min(deep, 0) && z <= MathF.Max(deep, 0);
+                    if (isInside && FindPicked(place) < 0)
+                    {
+                        PickedPlant plant = default;
+                        plant.Place = place;
+                        plant.Copy = copies[i];
+                        _picked.Add(plant);
+                    }
+                }
+            }
+        }
+    }
+
+    private Vector3 FindFoot(in FieldCopy copy, int column, int row)
+    {
+        float x = copy.GetX(column);
+        float z = copy.GetZ(row);
+        float height = copy.Height;
+        if (!copy.IsOnBody)
+        {
+            height = _mode!.GetHeight(x, z, height);
+        }
+
+        return new Vector3(x, height, z);
+    }
+
     // The plant whose stem is nearest to the pointer on the screen.
     private bool TryPick(Vector3 point, out PickedPlant picked)
     {
@@ -469,15 +585,7 @@ public sealed class FoliageSelectTool : LandscapeTool
                         continue;
                     }
 
-                    float x = copy.GetX(column);
-                    float z = copy.GetZ(row);
-                    float height = copy.Height;
-                    if (!copy.IsOnBody)
-                    {
-                        height = _mode.GetHeight(x, z, height);
-                    }
-
-                    Vector3 foot = new Vector3(x, height, z);
+                    Vector3 foot = FindFoot(in copy, column, row);
                     Vector3 top = foot + (Vector3.UnitY * heights[copy.Entry] * copy.GetScale());
                     float distance = _mode.MeasurePixels(foot, top, out _);
                     if (distance < least)

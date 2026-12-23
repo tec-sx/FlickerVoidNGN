@@ -8,6 +8,7 @@ using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Extensions.Water;
 
 namespace Straylight.Editor.Tests.Viewports;
 
@@ -79,6 +80,32 @@ internal sealed class ViewportViewModelLandscapeTestsBuilder : IDisposable
         Straylight.Framework.Game game = Viewport.Scene.Game;
         game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
         game.RunFrame();
+    }
+
+    /// <summary>Frames of the game until every water's bed is worked out.</summary>
+    public WaterTable SettleWater()
+    {
+        WaterExtension? waters;
+        Viewport.Scene.Game.Modules.TryGet(out waters);
+        WaterTable table = waters!.Waters;
+        for (int i = 0; i < 500; i++)
+        {
+            RunFrame();
+            bool isDone = true;
+            for (int row = 0; row < table.Count; row++)
+            {
+                isDone &= table.IsBaked(row);
+            }
+
+            if (isDone && i > 2)
+            {
+                break;
+            }
+
+            Thread.Sleep(5);
+        }
+
+        return table;
     }
 
     public void Settle()
