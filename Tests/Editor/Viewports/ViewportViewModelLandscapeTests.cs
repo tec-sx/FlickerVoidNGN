@@ -81,6 +81,21 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
     }
 
     [Fact]
+    public void UndoingTheGroundPutsItsToolDownAndOffersToCreateOneAgain()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+
+        viewport.Scene.History.Undo();
+        viewport.Scene.ShowChanges();
+        viewport.Scene.Game.RunFrame();
+        viewport.FrameDrawn();
+
+        viewport.Landscape.Ground.Table.Should().BeNull();
+        viewport.Landscape.Tool.Should().BeNull();
+        viewport.LandscapeTools.Tab.Should().Be(LandscapeTabType.Ground);
+    }
+
+    [Fact]
     public void AToolThatNeedsAGroundSaysSoWhereThereIsNone()
     {
         ViewportViewModel viewport = _builder.Build();

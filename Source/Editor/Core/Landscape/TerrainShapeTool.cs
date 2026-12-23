@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
@@ -12,6 +13,7 @@ public abstract class TerrainShapeTool : LandscapePointsTool
     private static readonly string[] _noLayers = new string[] { "None" };
 
     private readonly TerrainShapeSettings _settings;
+    private List<string> _layers = new List<string>();
 
     protected TerrainShapeTool(bool isRoad)
     {
@@ -47,21 +49,15 @@ public abstract class TerrainShapeTool : LandscapePointsTool
         {
             if (Points.Count == 0)
             {
-                return "Click the ground to start one, or select one in the view.";
+                return "click to start";
             }
 
             if (Entity is null)
             {
-                int left = LeastPoints - Points.Count;
-                if (left == 1)
-                {
-                    return "Click once more to lay it.";
-                }
-
-                return "Click " + left + " more points to lay it.";
+                return "lays with " + LeastPoints + " points";
             }
 
-            return Points.Count + " points. Click adds one, a drag moves one, Delete takes one away. Esc ends it.";
+            return Points.Count + " points";
         }
     }
 
@@ -89,11 +85,34 @@ public abstract class TerrainShapeTool : LandscapePointsTool
                 return _noLayers;
             }
 
-            List<string> layers = new List<string>();
-            layers.Add(_noLayers[0]);
-            layers.AddRange(table.LayerNames);
-            return layers;
+            if (!IsSame(table.LayerNames))
+            {
+                _layers = new List<string>();
+                _layers.Add(_noLayers[0]);
+                _layers.AddRange(table.LayerNames);
+            }
+
+            return _layers;
         }
+    }
+
+    // The list stays the same object while the names do, or the field that shows it would forget its choice.
+    private bool IsSame(ReadOnlySpan<string> names)
+    {
+        if (_layers.Count != names.Length + 1)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (!string.Equals(names[i], _layers[i + 1], StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public override string? FindProblem(LandscapeMode mode)

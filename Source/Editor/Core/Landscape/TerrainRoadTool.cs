@@ -38,7 +38,7 @@ public sealed class TerrainRoadTool : TerrainShapeTool
 
     public override string Hint
     {
-        get { return "Click along the way to lay a road; drag a point to move it, Esc ends it."; }
+        get { return "Click along the way to lay a road, or on it to put a point in; drag a point to move it, Delete takes it away, Esc ends the road."; }
     }
 
     public override string Kind
@@ -84,18 +84,28 @@ public sealed class TerrainRoadTool : TerrainShapeTool
         float reach = half + (float)Settings.Bank;
         for (int i = 0; i + 1 < Points.Count; i++)
         {
-            Vector3 way = Points[i + 1] - Points[i];
-            Vector3 aside = new Vector3(-way.Z, 0, way.X);
-            if (aside.LengthSquared() < 1e-6f)
+            Vector3 from = FindAside(i);
+            Vector3 to = FindAside(i + 1);
+            for (int side = -1; side <= 1; side += 2)
             {
-                continue;
+                LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (from * half * side), Points[i + 1] + (to * half * side), LandscapeMarks.Guide, OverlayLines.Thin);
+                LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (from * reach * side), Points[i + 1] + (to * reach * side), LandscapeMarks.Guide, OverlayLines.Thin, true);
             }
-
-            aside = Vector3.Normalize(aside);
-            LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (aside * half), Points[i + 1] + (aside * half), LandscapeMarks.Guide, OverlayLines.Thin);
-            LandscapeMarks.AddDraped(overlay, Mode, Points[i] - (aside * half), Points[i + 1] - (aside * half), LandscapeMarks.Guide, OverlayLines.Thin);
-            LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (aside * reach), Points[i + 1] + (aside * reach), LandscapeMarks.Guide, OverlayLines.Thin, true);
-            LandscapeMarks.AddDraped(overlay, Mode, Points[i] - (aside * reach), Points[i + 1] - (aside * reach), LandscapeMarks.Guide, OverlayLines.Thin, true);
         }
+    }
+
+    // Across the road at a point, level, half way between the lines that meet there.
+    private Vector3 FindAside(int index)
+    {
+        int before = Math.Max(index - 1, 0);
+        int after = Math.Min(index + 1, Points.Count - 1);
+        Vector3 way = Points[after] - Points[before];
+        Vector3 aside = new Vector3(-way.Z, 0, way.X);
+        if (aside.LengthSquared() < 1e-6f)
+        {
+            return Vector3.Zero;
+        }
+
+        return Vector3.Normalize(aside);
     }
 }

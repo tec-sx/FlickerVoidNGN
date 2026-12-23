@@ -31,6 +31,7 @@ public sealed partial class TerrainToolSettings : ObservableObject
         ToneColor = Vector3.One;
         LandscapeColor tone = new LandscapeColor("Tone", GetTone, SetTone);
         Tone = new ColorFieldViewModel(tone);
+        Tone.Refresh();
     }
 
     /// <summary>The tool in hand, whose rows show.</summary>

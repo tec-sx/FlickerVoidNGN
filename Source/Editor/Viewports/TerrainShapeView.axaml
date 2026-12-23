@@ -9,7 +9,7 @@
              x:Class="Straylight.Editor.Viewports.TerrainShapeView"
              x:DataType="landscape:TerrainShapeSettings">
   <!-- The road or area in hand, or what the next one starts with. -->
-  <controls:PanelCard Header="{Binding Title}" Icon="{x:Static shell:LucideIcons.Route}">
+  <controls:PanelCard Header="{Binding Title}" Icon="{x:Static shell:LucideIcons.Ruler}" Note="{Binding PointsText}">
     <StackPanel Spacing="2">
       <viewports:SectionDiagram Flat="{Binding Width}" Bank="{Binding Bank}" Mode="{Binding Mode}" IsHole="{Binding IsHole}" Caption="{Binding SectionCaption}"
                                 Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The ground cut across the shape" />
@@ -38,10 +38,6 @@
       <controls:PanelRow Label="Layer" IsVisible="{Binding ShowsBanks}" ToolTip.Tip="The layer laid over the flat part">
         <ComboBox ItemsSource="{Binding Layers}" SelectedIndex="{Binding LayerIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape layer" />
       </controls:PanelRow>
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,6,0,0">
-        <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.Info}" VerticalAlignment="Top" />
-        <TextBlock Grid.Column="1" Classes="faint small" Text="{Binding PointsText}" TextWrapping="Wrap" />
-      </Grid>
     </StackPanel>
   </controls:PanelCard>
 </UserControl>

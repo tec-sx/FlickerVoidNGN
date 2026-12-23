@@ -57,10 +57,10 @@ public sealed partial class ViewportViewModel
         get { return _modeType == ViewportModeType.Landscape; }
     }
 
-    /// <summary>Whether the game has anything the mode works on: its button hides otherwise.</summary>
+    /// <summary>Whether any system added tools to the mode: its button hides otherwise.</summary>
     public bool OffersLandscape
     {
-        get { return Tools.Landscape.Groups.Count > 0 && Landscape.Ground.IsOffered; }
+        get { return Tools.Landscape.Groups.Count > 0; }
     }
 
     /// <summary>The chosen group's tools, for the strip.</summary>

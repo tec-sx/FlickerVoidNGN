@@ -42,7 +42,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
             <inspector:DragNumberBox Value="{Binding NoiseSeed}" Minimum="0" Maximum="9999" Step="1" Format="0" />
             <Button Grid.Column="1" Classes="icon small" Command="{Binding RollSeedCommand}" ToolTip.Tip="Another seed" AutomationProperties.Name="Another seed">
-              <PathIcon Data="{x:Static shell:LucideIcons.Dice}" />
+              <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
             </Button>
           </Grid>
         </controls:PanelRow>

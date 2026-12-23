@@ -1650,6 +1650,7 @@
   </Style>
   <Style Selector="ToggleButton.layerSwatch:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
   </Style>
   <Style Selector=".properties controls|PanelCard">

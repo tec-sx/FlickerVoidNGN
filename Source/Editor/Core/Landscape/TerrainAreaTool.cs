@@ -36,7 +36,7 @@ public sealed class TerrainAreaTool : TerrainShapeTool
 
     public override string Hint
     {
-        get { return "Click round a place to level it; drag a point to move it, Esc ends it."; }
+        get { return "Click round a place to level it, or on its edge to put a corner in; drag a corner to move it, Delete takes it away, Esc ends the area."; }
     }
 
     public override string Kind

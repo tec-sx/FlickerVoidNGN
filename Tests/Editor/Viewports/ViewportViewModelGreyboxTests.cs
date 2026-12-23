@@ -443,6 +443,19 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     }
 
     [Fact]
+    public void CtrlShiftTabGoesFromABuildingBackToComposition()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        viewport.ChooseGreybox();
+        viewport.EnterArchitect(viewport.Scene.Find("Hall")!).Should().BeTrue();
+
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl | ChordModifiers.Shift);
+
+        viewport.IsComposition.Should().BeTrue();
+        viewport.IsArchitect.Should().BeFalse();
+    }
+
+    [Fact]
     public void CompositionWaitsForTheDrawingAndUnfinishedWallThenHonoursTheReboundShortcut()
     {
         ViewportViewModel viewport = _builder.Build(Hall);
