@@ -721,6 +721,18 @@ public sealed class GraphicsDeviceTests : IDisposable
     }
 
     [Fact]
+    public void HasDepthOfFourSamplesWhenAskedAndNotWhenNot()
+    {
+        _builder = new GraphicsDeviceTestsBuilder().WithFeatures(GraphicsFeatures.FourSamples);
+        using GraphicsDevice asked = _builder.Build();
+        using GraphicsDeviceTestsBuilder plain = new GraphicsDeviceTestsBuilder().WithFeatures(GraphicsFeatures.None);
+        using GraphicsDevice without = plain.Build();
+
+        asked.Features.HasFlag(GraphicsFeatures.FourSamples).Should().BeTrue("every GPU of Vulkan 1.3 draws and reads depth at four samples");
+        without.Features.HasFlag(GraphicsFeatures.FourSamples).Should().BeFalse();
+    }
+
+    [Fact]
     public void OpensTheGpuNamedLikeTheAdapterAskedFor()
     {
         using GraphicsDevice any = CreateDevice();
