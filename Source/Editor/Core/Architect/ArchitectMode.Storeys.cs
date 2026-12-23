@@ -82,7 +82,7 @@ public sealed partial class ArchitectMode
         BuildingPlan? other = ReadPlan(text, out problem);
         if (other is null)
         {
-            Reported?.Invoke(problem);
+            Refused?.Invoke(problem);
             return;
         }
 
@@ -112,7 +112,7 @@ public sealed partial class ArchitectMode
     {
         if (_plan.Storeys.Count == 1)
         {
-            Reported?.Invoke("A building keeps one storey.");
+            Refused?.Invoke("A building keeps one storey.");
             return;
         }
 
@@ -155,7 +155,7 @@ public sealed partial class ArchitectMode
             return true;
         }
 
-        Reported?.Invoke("A building has 16 storeys at most.");
+        Refused?.Invoke("A building has 16 storeys at most.");
         return false;
     }
 
@@ -192,8 +192,10 @@ public sealed partial class ArchitectMode
     // The building is drawn up to the storey worked on, and whole while its roof is.
     private void ShowStorey()
     {
+        // A roof is worked on with the whole house shown, so what the game would open is closed for it.
         if (_tool == ArchitectToolType.Roof || SelectedType == PlanPartType.Roof)
         {
+            _cutsLikeGame = false;
             ShowUpTo(-1);
             return;
         }
@@ -207,6 +209,16 @@ public sealed partial class ArchitectMode
         get { return _cutsLikeGame; }
         set
         {
+            if (value && _tool == ArchitectToolType.Roof)
+            {
+                Tool = ArchitectToolType.Select;
+            }
+
+            if (value && SelectedType == PlanPartType.Roof)
+            {
+                Select(PlanPartType.None, -1);
+            }
+
             _cutsLikeGame = value;
             ShowStorey();
             Changed?.Invoke();

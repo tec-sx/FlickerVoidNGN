@@ -101,10 +101,10 @@ public sealed partial class ViewportViewModel
         draw.DrawType = ArchitectTools.NextDrawType;
         draw.Finished += HandleBuildingDrawn;
         draw.Cancelled += HandleBuildingCancelled;
-        draw.Changed += NotifyArchitect;
+        draw.Changed += HandleBuildingDrawChanged;
         Selection.Select(null);
         PushMode(draw, false);
-        Status = "Building: click each corner, click the first to close; Escape takes a corner back.";
+        ShowDrawHint(draw);
         return true;
     }
 
@@ -134,8 +134,10 @@ public sealed partial class ViewportViewModel
         Selection.Select(building);
         architect.Changed += NotifyArchitect;
         architect.Reported += Report;
+        architect.Refused += Warn;
         PushMode(architect, false);
-        Status = "Editing " + building.Name + ". Drag a wall to push it, a corner to move it.";
+        string hint = Core.Architect.ArchitectTools.GetHint(ArchitectToolType.Select);
+        Status = "Editing " + building.Name + ". " + hint;
         return true;
     }
 
@@ -183,6 +185,7 @@ public sealed partial class ViewportViewModel
         architect.CancelDrag();
         architect.Changed -= NotifyArchitect;
         architect.Reported -= Report;
+        architect.Refused -= Warn;
         architect.Dispose();
         ArchitectLabels.Clear();
         PopMode();
@@ -216,11 +219,34 @@ public sealed partial class ViewportViewModel
         Status = "No building drawn.";
     }
 
+    private void HandleBuildingDrawChanged()
+    {
+        BuildingDrawMode? draw = BuildingDraw;
+        if (draw is not null)
+        {
+            ShowDrawHint(draw);
+        }
+
+        NotifyArchitect();
+    }
+
+    private void ShowDrawHint(BuildingDrawMode draw)
+    {
+        if (draw.IsRaising)
+        {
+            Status = "Building: move the mouse up for the walls' height, then click or press Enter; Escape goes back to the corners.";
+        }
+        else
+        {
+            Status = "Building: click each corner, click the first to close; Escape takes a corner back.";
+        }
+    }
+
     private void EndDraw(BuildingDrawMode draw)
     {
         draw.Finished -= HandleBuildingDrawn;
         draw.Cancelled -= HandleBuildingCancelled;
-        draw.Changed -= NotifyArchitect;
+        draw.Changed -= HandleBuildingDrawChanged;
         ArchitectLabels.Clear();
         PopMode();
     }
@@ -322,7 +348,7 @@ public sealed partial class ViewportViewModel
         ArchitectToolType tool;
         if (binding is not null && Core.Architect.ArchitectTools.TryGetTool(binding.Id, out tool))
         {
-            architect.Tool = tool;
+            ArchitectTools.Choose(tool);
             return true;
         }
 

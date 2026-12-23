@@ -151,6 +151,60 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     }
 
     [Fact]
+    public void DrawingABuildingLightsItAloneOnTheRailAndTheStatusSaysWhatComesNext()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+        List<MenuChoice> choices = viewport.GetGreyboxChoices(Vector3.Zero);
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+
+        choices[4].Run();
+        viewport.ToolRail.Refresh();
+        List<string> lit = new List<string>();
+        foreach (ToolGroup group in viewport.ToolRail.Groups)
+        {
+            foreach (ToolItem item in group.Items)
+            {
+                if (item.IsActive)
+                {
+                    lit.Add(item.Name);
+                }
+            }
+        }
+
+        string corners = viewport.Status;
+        ClickGround(viewport, 0, 0);
+        ClickGround(viewport, 4, 0);
+        ClickGround(viewport, 4, 4);
+        viewport.ArchitectTools.ApplyDraw();
+        string raising = viewport.Status;
+        viewport.ArchitectTools.CancelDraw();
+        string back = viewport.Status;
+
+        lit.Should().Equal("Building");
+        corners.Should().Contain("click each corner");
+        raising.Should().Contain("height");
+        back.Should().Be(corners);
+    }
+
+    [Fact]
+    public void AToolOfTheArchitectSaysWhatToDoAndARefusalIsAToast()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        viewport.EnterArchitect(viewport.Scene.Find("Hall")!).Should().BeTrue();
+
+        viewport.KeyPressed(ViewportKey.H, ViewportButtons.None);
+        string hint = viewport.Status;
+        int before = viewport.Toasts.Items.Count;
+        viewport.Architect!.DeleteStorey();
+
+        hint.Should().Be(ArchitectTools.GetHint(ArchitectToolType.Hole));
+        before.Should().Be(0);
+        viewport.Toasts.Items.Count.Should().Be(1);
+        viewport.Status.Should().Be("A building keeps one storey.");
+    }
+
+    [Fact]
     public void TheToolTabSetsTheThicknessOfEveryPickedWallAndShowsNoneWhileTheyDiffer()
     {
         ViewportViewModel viewport = _builder.Build();

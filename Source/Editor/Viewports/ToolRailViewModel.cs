@@ -64,15 +64,17 @@ public sealed partial class ToolRailViewModel : ObservableObject
             return BuildCreation(creation);
         }
 
+        // While a building is drawn its own entry is the one lit.
         GizmoMode mode = _viewport.GizmoMode;
+        bool drawing = _viewport.IsDrawingBuilding;
         List<ToolGroup> groups =
         [
             new ToolGroup(
             [
-                new ToolItem("Select", GetGesture(ViewportBindings.Select), nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, mode == GizmoMode.Select),
-                new ToolItem("Move", GetGesture(ViewportBindings.Move), nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, mode == GizmoMode.Move),
-                new ToolItem("Rotate", GetGesture(ViewportBindings.Rotate), nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, mode == GizmoMode.Rotate),
-                new ToolItem("Scale", GetGesture(ViewportBindings.Scale), nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, mode == GizmoMode.Scale),
+                new ToolItem("Select", GetGesture(ViewportBindings.Select), nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, !drawing && mode == GizmoMode.Select),
+                new ToolItem("Move", GetGesture(ViewportBindings.Move), nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, !drawing && mode == GizmoMode.Move),
+                new ToolItem("Rotate", GetGesture(ViewportBindings.Rotate), nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, !drawing && mode == GizmoMode.Rotate),
+                new ToolItem("Scale", GetGesture(ViewportBindings.Scale), nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, !drawing && mode == GizmoMode.Scale),
             ], false),
         ];
         MeshToolsViewModel tools = _viewport.MeshTools;

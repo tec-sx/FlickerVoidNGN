@@ -92,6 +92,41 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return IsCurved ? LucideIcons.BendWall : LucideIcons.DrawWall;
             }
 
+            if (ShowsPillar || ShowsNewPillar)
+            {
+                return LucideIcons.Pillar;
+            }
+
+            if (ShowsRoom)
+            {
+                return LucideIcons.Room;
+            }
+
+            if (ShowsStairsCards)
+            {
+                return LucideIcons.Steps;
+            }
+
+            if (ShowsElevatorCard)
+            {
+                return LucideIcons.Elevator;
+            }
+
+            if (ShowsHoleCard)
+            {
+                return LucideIcons.GroundHole;
+            }
+
+            if (ShowsRoofCard)
+            {
+                return LucideIcons.Roof;
+            }
+
+            if (IsStoreyTab && Mode is not null)
+            {
+                return LucideIcons.Layers;
+            }
+
             return LucideIcons.Building;
         }
     }
@@ -936,9 +971,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             return;
         }
 
+        // The mode of a building just entered has none in hand: the last one picked, or the first, so the tool places at the first click.
         if (tool == ArchitectToolType.Fitting && mode.Fitting is null && _fittings.Count > 0)
         {
-            FittingIndex = 0;
+            _fittingIndex = Math.Clamp(_fittingIndex, 0, _fittings.Count - 1);
+            mode.Fitting = _fittings[_fittingIndex];
         }
 
         mode.Tool = tool;

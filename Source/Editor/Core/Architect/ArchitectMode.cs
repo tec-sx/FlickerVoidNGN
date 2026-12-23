@@ -163,6 +163,9 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
     /// <summary>Raised with what the mode did or why it couldn't, for the status line.</summary>
     public event Action<string>? Reported;
 
+    /// <summary>Told why something asked for was not done.</summary>
+    public event Action<string>? Refused;
+
     /// <summary>The building entered.</summary>
     public Entity Building
     {
@@ -208,7 +211,14 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
             }
 
             Changed?.Invoke();
+            ReportHint();
         }
+    }
+
+    private void ReportHint()
+    {
+        string hint = ArchitectTools.GetHint(_tool);
+        Reported?.Invoke(hint);
     }
 
     public PlanPartType SelectedType { get; private set; }
@@ -1372,11 +1382,11 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
             Select(PlanPartType.None, -1);
             if (_tool == ArchitectToolType.SplitWall)
             {
-                Reported?.Invoke("Click a wall where it should be split.");
+                Refused?.Invoke("Click a wall where it should be split.");
             }
             else
             {
-                Reported?.Invoke("Click a wall to bend it, then drag its middle sideways.");
+                Refused?.Invoke("Click a wall to bend it, then drag its middle sideways.");
             }
 
             return;
@@ -1390,7 +1400,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
             if (corner < 0)
             {
                 History.CancelGroup();
-                Reported?.Invoke("A wall is split away from its ends.");
+                Refused?.Invoke("A wall is split away from its ends.");
                 return;
             }
 
@@ -1455,7 +1465,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         if (!PlanEdits.AddRoom(Storey, _roomStart, _roomEnd, name))
         {
             History.CancelGroup();
-            Reported?.Invoke("Room: drag from one corner to the other.");
+            ReportHint();
             Changed?.Invoke();
             return;
         }
@@ -1585,7 +1595,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         _hover = pick;
         if (!TryGetHoveredWall(out wallId, out along))
         {
-            Reported?.Invoke("Click a wall to cut the opening through.");
+            Refused?.Invoke("Click a wall to cut the opening through.");
             return;
         }
 
@@ -1609,7 +1619,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         FittingChoice? fitting = Fitting;
         if (fitting is null)
         {
-            Reported?.Invoke("Pick a fitting in the Tool tab first.");
+            Refused?.Invoke("Pick a fitting in the Tool tab first.");
             return;
         }
 

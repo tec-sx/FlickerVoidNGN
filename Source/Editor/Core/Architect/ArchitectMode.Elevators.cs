@@ -98,7 +98,7 @@ public sealed partial class ArchitectMode
 
         if (stopped.Count < 2)
         {
-            Reported?.Invoke("An elevator needs two stops.");
+            Refused?.Invoke("An elevator needs two stops.");
             Changed?.Invoke();
             return;
         }
@@ -227,7 +227,7 @@ public sealed partial class ArchitectMode
 
         if (_plan.Storeys.Count < 2)
         {
-            Reported?.Invoke("Add a storey above first (Ctrl+PgUp): an elevator needs two.");
+            Refused?.Invoke("Add a storey above first (Ctrl+PgUp): an elevator needs two.");
             return;
         }
 
@@ -245,7 +245,7 @@ public sealed partial class ArchitectMode
         _dragMoved = true;
         Write();
         Changed?.Invoke();
-        Reported?.Invoke("Elevator: drag to where one steps in from. Tab changes its form, F turns its door round.");
+        ReportHint();
     }
 
     private bool TakeElevatorHandle(Vector2 pixel, Ray ray)

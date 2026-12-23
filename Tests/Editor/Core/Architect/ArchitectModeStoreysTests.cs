@@ -91,7 +91,7 @@ public sealed class ArchitectModeStoreysTests : IDisposable
     {
         using ArchitectMode mode = _builder.Enter();
         string said = string.Empty;
-        mode.Reported += text => said = text;
+        mode.Refused += text => said = text;
         mode.Tool = ArchitectToolType.Stairs;
 
         DrawStairs(mode);
@@ -303,6 +303,26 @@ public sealed class ArchitectModeStoreysTests : IDisposable
 
         mode.CutsLikeGame = false;
         _builder.Scene.Game.Lighting.Indoors.Cutaway.OpensHouse.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ARoofInHandClosesTheHouseAndOpeningItPutsTheRoofDown()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.AddStorey();
+        mode.ChooseStorey(0);
+        _builder.Scene.ShowChanges();
+        mode.CutsLikeGame = true;
+
+        mode.Tool = ArchitectToolType.Roof;
+        bool withRoof = mode.CutsLikeGame;
+        bool openWithRoof = _builder.Scene.Game.Lighting.Indoors.Cutaway.OpensHouse;
+        mode.CutsLikeGame = true;
+
+        withRoof.Should().BeFalse("the switch tells what is shown");
+        openWithRoof.Should().BeFalse();
+        mode.Tool.Should().Be(ArchitectToolType.Select);
+        _builder.Scene.Game.Lighting.Indoors.Cutaway.OpensHouse.Should().BeTrue();
     }
 
     [Fact]
