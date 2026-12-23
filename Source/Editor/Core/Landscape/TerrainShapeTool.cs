@@ -47,17 +47,7 @@ public abstract class TerrainShapeTool : LandscapePointsTool
     {
         get
         {
-            if (Points.Count == 0)
-            {
-                return "click to start";
-            }
-
-            if (Entity is null)
-            {
-                return "lays with " + LeastPoints + " points";
-            }
-
-            return Points.Count + " points";
+            return DescribePoints();
         }
     }
 
@@ -132,13 +122,13 @@ public abstract class TerrainShapeTool : LandscapePointsTool
 
     public string ReadText(string field, string otherwise)
     {
-        JsonObject? row = Row;
-        if (row is null || row[field] is null)
+        JsonNode? value = ReadField(field);
+        if (value is null)
         {
             return otherwise;
         }
 
-        return row[field]!.GetValue<string>();
+        return value.GetValue<string>();
     }
 
     public void WriteText(string field, string value)
@@ -148,13 +138,13 @@ public abstract class TerrainShapeTool : LandscapePointsTool
 
     public bool ReadSwitch(string field, bool otherwise)
     {
-        JsonObject? row = Row;
-        if (row is null || row[field] is null)
+        JsonNode? value = ReadField(field);
+        if (value is null)
         {
             return otherwise;
         }
 
-        return row[field]!.GetValue<bool>();
+        return value.GetValue<bool>();
     }
 
     public void WriteSwitch(string field, bool value)

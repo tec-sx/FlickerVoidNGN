@@ -49,7 +49,7 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         IReadOnlyList<ToolItem> groups = viewport.ToolRail.Groups[1].Items;
         groups[1].Command.Execute(null);
 
-        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape");
+        groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water");
         viewport.LandscapeChips.Select(item => item.Name).Should().Equal("Paint", "Tone", "Damp");
         viewport.LandscapeChips[0].IsActive.Should().BeTrue();
         viewport.LandscapeChips[0].Tip.Should().StartWith("Paint (P)\n");

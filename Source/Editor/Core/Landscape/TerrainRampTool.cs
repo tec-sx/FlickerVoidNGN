@@ -81,7 +81,7 @@ public sealed class TerrainRampTool : LandscapeTool
     {
         _from = brush.Point;
         _to = brush.Point;
-        _isDrawing = true;
+        _isDrawing = brush.IsOverGround;
     }
 
     public override void Update(in LandscapeBrush brush)

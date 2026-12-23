@@ -297,6 +297,10 @@ public static class LucideIcons
     public static Geometry GroundTerrace { get; } = Parse("M2 20h5v-5h5v-5h5V5h5");
     public static Geometry GroundErode { get; } = Parse("M2 14c4 0 4 6 8 6s4-3 6-3 3 3 6 3 M7 3v3 M12 5v3 M17 3v3 M9 10v2 M15 10v2");
     public static Geometry GroundHole { get; } = Parse("M2 9h5v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9h5 M2 21h20");
+    public static Geometry Waves { get; } = Parse("M2 6c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1 M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1 M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1");
+    public static Geometry River { get; } = Parse("M7 2c0 4 5 5.500 5 10s-6 6-6 10 M14 2c0 4 5 5.500 5 10s-5 6-5 10");
+    public static Geometry Lake { get; } = Parse("M2.500 13c0-4 4-7.500 9.500-7.500s9.500 2 9.500 6-3 7.500-9.500 7.500-9.500-2-9.500-6z M7.500 12.500c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0");
+    public static Geometry Sea { get; } = Parse("M7 10a5 5 0 0 1 10 0 M2 10h20 M2 15c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1 M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1");
     public static Geometry Road { get; } = Parse("M4 21L9 3 M20 21L15 3 M12 5v2 M12 11v2 M12 17v3");
     public static Geometry Area { get; } = Parse("M6 5l12-1 3 10-9 6-9-5z M5 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M17 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M20 14a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 20a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M2 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0");
 
@@ -550,6 +554,10 @@ public static class LucideIcons
         [nameof(GroundTerrace)] = GroundTerrace,
         [nameof(GroundErode)] = GroundErode,
         [nameof(GroundHole)] = GroundHole,
+        [nameof(Waves)] = Waves,
+        [nameof(River)] = River,
+        [nameof(Lake)] = Lake,
+        [nameof(Sea)] = Sea,
         [nameof(Road)] = Road,
         [nameof(Area)] = Area,
     }.ToFrozenDictionary();

@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:water="using:Straylight.Editor.Core.Water"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.WaterToolView"
+             x:DataType="water:WaterToolSettings">
+  <!-- The water in hand, or what the next one starts with: the numbers of its shape, its bed, its waves and its look. -->
+  <StackPanel>
+    <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Note="{Binding PointsText}">
+      <StackPanel Spacing="2">
+        <viewports:WaterSection Shape="{Binding Shape}" Across="{Binding SectionWidth}" Depth="{Binding SectionDepth}" Bank="{Binding Bank}" Speed="{Binding Speed}"
+                                Carves="{Binding Carves}" Look="{Binding Look.Look}" Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The water cut across" />
+        <controls:PanelRow Label="Width" IsVisible="{Binding IsRiver}" ToolTip.Tip="From bank to bank">
+          <inspector:DragNumberBox Value="{Binding Width}" Unit="m" Minimum="0.5" Maximum="200" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Depth" IsVisible="{Binding IsRiver}" ToolTip.Tip="In the river's middle">
+          <inspector:DragNumberBox Value="{Binding Depth}" Unit="m" Minimum="0.05" Maximum="30" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Speed" IsVisible="{Binding IsRiver}">
+          <inspector:DragNumberBox Value="{Binding Speed}" Unit="m/s" Minimum="0" Maximum="12" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Height" IsVisible="{Binding HasPoint}" ToolTip.Tip="The surface at the point, in the world">
+          <inspector:DragNumberBox Value="{Binding Height}" Unit="m" Minimum="-512" Maximum="1535" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Level" IsVisible="{Binding ShowsLevel}" ToolTip.Tip="The surface's height in the world">
+          <inspector:DragNumberBox Value="{Binding Level}" Unit="m" Minimum="-512" Maximum="1535" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Fill" IsVisible="{Binding ShowsRaise}" ToolTip.Tip="Over the ground that is clicked">
+          <inspector:DragNumberBox Value="{Binding Raise}" Unit="m" Minimum="0.1" Maximum="50" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Area" IsVisible="{Binding IsLake}">
+          <TextBlock Classes="muted" Text="{Binding AreaText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </controls:PanelRow>
+      </StackPanel>
+    </controls:PanelCard>
+    <controls:PanelCard Header="Course" Icon="{x:Static shell:LucideIcons.Ruler}" IsVisible="{Binding HasProfile}">
+      <viewports:RiverProfile Course="{Binding Profile}" HorizontalAlignment="Center" AutomationProperties.Name="The river from the side" />
+    </controls:PanelCard>
+    <controls:PanelCard Header="Bed" Icon="{x:Static shell:LucideIcons.GroundHole}" IsVisible="{Binding OffersCarve}">
+      <StackPanel Spacing="2">
+        <controls:PanelRow Label="Carve" ToolTip.Tip="Cut the bed into the ground; without it the water lies over the ground as it is">
+          <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Carves}" HorizontalAlignment="Left" AutomationProperties.Name="Carve the bed" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Depth" IsVisible="{Binding ShowsBasin}">
+          <inspector:DragNumberBox Value="{Binding BasinDepth}" Unit="m" Minimum="0.1" Maximum="60" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Bank" IsVisible="{Binding ShowsBank}" ToolTip.Tip="From the water's edge to where the ground is as it was">
+          <inspector:DragNumberBox Value="{Binding Bank}" Unit="m" Minimum="0" Maximum="20" />
+        </controls:PanelRow>
+      </StackPanel>
+    </controls:PanelCard>
+    <controls:PanelCard Header="Waves" Icon="{x:Static shell:LucideIcons.Waves}" IsVisible="{Binding HasWaves}">
+      <StackPanel Spacing="2">
+        <controls:PanelRow Label="Heading" ToolTip.Tip="The way the waves run: 0° north, 90° east">
+          <inspector:DragNumberBox Value="{Binding Heading}" Unit="°" Minimum="0" Maximum="360" Step="1" Format="0" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Shore" IsVisible="{Binding IsSea}" ToolTip.Tip="The side of the square round the sea's place whose shores it breaks on">
+          <inspector:DragNumberBox Value="{Binding Shore}" Unit="m" Minimum="64" Maximum="4096" Step="16" Format="0" />
+        </controls:PanelRow>
+      </StackPanel>
+    </controls:PanelCard>
+    <controls:PanelCard Header="Look" Icon="{x:Static shell:LucideIcons.Droplet}" Note="{Binding LookName}">
+      <viewports:WaterLooks Looks="{Binding Looks}" />
+    </controls:PanelCard>
+  </StackPanel>
+</UserControl>

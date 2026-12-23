@@ -50,7 +50,13 @@ public sealed partial class ViewportViewModel
         get { return Mode is ArchitectMode || Mode is BuildingDrawMode; }
     }
 
-    /// <summary>The building's labels over the view: rooms, lengths, heights and the amount being dragged.</summary>
+    /// <summary>Whether anything has labels over the view: a building, or a Landscape tool.</summary>
+    public bool ShowsLabels
+    {
+        get { return ShowsArchitectLabels || (IsLandscape && Landscape.Tool is not null); }
+    }
+
+    /// <summary>The labels over the view: a building's rooms, lengths and heights, a Landscape tool's, and the amount being dragged.</summary>
     public PlanLabels ArchitectLabels { get; } = new PlanLabels();
 
     /// <summary>The Architect's Tool tab: the drawing's settings, or the picked part's numbers and the tools' settings.</summary>
@@ -394,6 +400,10 @@ public sealed partial class ViewportViewModel
         {
             draw.CollectLabels(_architectLabels);
         }
+        else if (ShowsLabels)
+        {
+            Landscape.Tool!.CollectLabels(_architectLabels);
+        }
         else
         {
             if (ArchitectLabels.Count > 0)
@@ -435,6 +445,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsArchitect));
         OnPropertyChanged(nameof(IsDrawingBuilding));
         OnPropertyChanged(nameof(ShowsArchitectLabels));
+        OnPropertyChanged(nameof(ShowsLabels));
         ArchitectTools.Refresh();
         ToolRail.Refresh();
     }

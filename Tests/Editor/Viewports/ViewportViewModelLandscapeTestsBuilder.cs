@@ -6,6 +6,7 @@ using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Editor.Tests.Viewports;
 
@@ -55,10 +56,19 @@ internal sealed class ViewportViewModelLandscapeTestsBuilder : IDisposable
     /// <summary>The height of the ground at the world's middle.</summary>
     public float FindHeight()
     {
+        RunFrame();
         Settle();
         float height;
         Table.TryGetHeight(0, 0, out height).Should().BeTrue();
         return height;
+    }
+
+    /// <summary>A frame of the game itself, in which water lays out its course and cuts its bed.</summary>
+    public void RunFrame()
+    {
+        Straylight.Framework.Game game = Viewport.Scene.Game;
+        game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
+        game.RunFrame();
     }
 
     public void Settle()
@@ -101,6 +111,67 @@ internal sealed class ViewportViewModelLandscapeTestsBuilder : IDisposable
         Update();
     }
 
+    /// <summary>A round hollow of a metre each four, 5 m deep in the world's middle, in flat ground.</summary>
+    public static float Bowl(float x, float z)
+    {
+        return MathF.Min((MathF.Sqrt((x * x) + (z * z)) / 4) - 5, 0);
+    }
+
+    /// <summary>Gives the ground the heights, by a place's x and z.</summary>
+    public void Shape(Func<float, float, float> heights)
+    {
+        TerrainTable table = Table;
+        for (int i = 0; i < table.BaseHeights.Length; i++)
+        {
+            float x = table.Origin.X + (i % table.SamplesX * table.Cell);
+            float z = table.Origin.Z + (i / table.SamplesX * table.Cell);
+            table.BaseHeights[i] = heights(x, z);
+        }
+
+        table.MarkChanged(0, 0, table.SamplesX - 1, table.SamplesZ - 1, TerrainDataType.Heights);
+        Mode.Ground.Lay();
+        Settle();
+    }
+
+    /// <summary>Stands the camera over the world's middle, so many metres off, looking down at half a right angle.</summary>
+    public void LookDown(float distance)
+    {
+        Viewport.Camera.LookAt(Vector3.Zero, 0, -MathF.PI / 4, distance);
+    }
+
+    /// <summary>A click where the view shows the place.</summary>
+    public void ClickAt(Vector3 place)
+    {
+        Click(Find(place));
+        Settle();
+    }
+
+    public void DragAt(Vector3 from, Vector3 to)
+    {
+        Update();
+        Drag(Find(from), Find(to));
+        Viewport.Scene.ShowChanges();
+        Update();
+    }
+
+    public int CountSteps()
+    {
+        int count = 0;
+        while (Viewport.Scene.History.Undo())
+        {
+            count++;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            Viewport.Scene.History.Redo();
+        }
+
+        Viewport.Scene.ShowChanges();
+        Update();
+        return count;
+    }
+
     public void Press(ViewportKey key, ChordModifiers modifiers = ChordModifiers.None)
     {
         Viewport.KeyPressed(key, ViewportButtons.None, modifiers);
@@ -119,5 +190,10 @@ internal sealed class ViewportViewModelLandscapeTestsBuilder : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    private Vector2 Find(Vector3 place)
+    {
+        return Viewport.Camera.Project(place, Width, Height);
     }
 }

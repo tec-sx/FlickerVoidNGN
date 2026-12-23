@@ -119,8 +119,8 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <!-- The building's labels over the view: rooms, lengths, heights and what a drag changes. -->
-    <ItemsControl ItemsSource="{Binding ArchitectLabels}" IsHitTestVisible="False" IsVisible="{Binding ShowsArchitectLabels}">
+    <!-- The labels of a building or a Landscape tool over the view: rooms, lengths, heights and what a drag changes. -->
+    <ItemsControl ItemsSource="{Binding ArchitectLabels}" IsHitTestVisible="False" IsVisible="{Binding ShowsLabels}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>

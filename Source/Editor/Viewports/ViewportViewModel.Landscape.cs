@@ -252,20 +252,34 @@ public sealed partial class ViewportViewModel
         return id is ViewportBindings.Grab or ViewportBindings.Turn or ViewportBindings.Resize or ViewportBindings.Delete or ViewportBindings.DeleteSecond;
     }
 
-    /// <summary>Tab on a road, a river or a field of plants takes the tool that edits it.</summary>
-    private void TakeToolOf(Entity entity)
+    /// <summary>
+    /// A road or water chosen in the outliner while Landscape shows brings its tool up; a click in the view only selects it, and Tab
+    /// takes the tool then.
+    /// </summary>
+    private void FollowSelection()
     {
-        IReadOnlyList<LandscapeGroup> groups = Tools.Landscape.Groups;
-        for (int i = 0; i < groups.Count; i++)
+        Entity? selected = Selection.Selected;
+        LandscapeMode? landscape = _landscape;
+        if (selected is null || landscape is null || Mode != landscape || landscape.IsSelecting || landscape.IsBusy)
         {
-            for (int j = 0; j < groups[i].Tools.Count; j++)
-            {
-                if (groups[i].Tools[j].Edits(entity))
-                {
-                    TakeLandscapeTool(groups[i].Tools[j]);
-                    return;
-                }
-            }
+            return;
+        }
+
+        LandscapeTool? tool = Tools.Landscape.FindTool(selected);
+        if (tool is not null && (landscape.Tool is null || !landscape.Tool.Edits(selected)))
+        {
+            TakeLandscapeTool(tool);
+        }
+    }
+
+    /// <summary>Tab on a road, a river or a field of plants takes the tool that edits it, and so does the inspector's button.</summary>
+    public void TakeToolOf(Entity entity)
+    {
+        LandscapeTool? tool = Tools.Landscape.FindTool(entity);
+        if (tool is not null)
+        {
+            TakeLandscapeTool(tool);
+            return;
         }
 
         Warn(entity.Name + " is nothing a Landscape tool edits: select a road, an area, water or plants.");
@@ -294,6 +308,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(LandscapeChips));
         OnPropertyChanged(nameof(ShowsLandscapeStrip));
         OnPropertyChanged(nameof(ShowsGizmoBar));
+        OnPropertyChanged(nameof(ShowsLabels));
     }
 
     private LandscapeTool? _shownTool;

@@ -114,6 +114,9 @@ public sealed class LandscapeMode : IViewportMode
         get { return _isPressed || _dragging != BrushDragType.None; }
     }
 
+    /// <summary>Whether what is selected now is chosen by a click in the view, which takes no tool in hand.</summary>
+    public bool IsSelecting { get; private set; }
+
     /// <summary>Whether the pointer is still where the button went down, so what is under it is clicked and not dragged.</summary>
     public bool IsNearPress { get; private set; }
 
@@ -235,9 +238,73 @@ public sealed class LandscapeMode : IViewportMode
         return otherwise;
     }
 
-    /// <summary>How many pixels the pointer is from a line in the world as the view shows it, or from a point given twice.</summary>
-    public float MeasurePixels(Vector3 from, Vector3 to)
+    /// <summary>Where the pointer is over a level plane at the height; false when it looks along or away from it.</summary>
+    public bool TryPickLevel(float height, out Vector3 point)
     {
+        point = default;
+        if (_width <= 0 || _height <= 0)
+        {
+            return false;
+        }
+
+        Ray ray = Camera.GetRay(_pointer, _width, _height);
+        float distance = (height - ray.Origin.Y) / ray.Direction.Y;
+        if (!float.IsFinite(distance) || distance <= 0 || distance > EditorCamera.FarPlane)
+        {
+            return false;
+        }
+
+        point = ray.Origin + (ray.Direction * distance);
+        return true;
+    }
+
+    /// <summary>The height the pointer is at on the upright line through a place; false when the view looks down it.</summary>
+    public bool TryPickHeight(Vector3 foot, out float height)
+    {
+        height = foot.Y;
+        if (_width <= 0 || _height <= 0)
+        {
+            return false;
+        }
+
+        Ray ray = Camera.GetRay(_pointer, _width, _height);
+        Vector3 way = ray.Direction;
+        float across = 1 - (way.Y * way.Y);
+        if (across < 0.01f)
+        {
+            return false;
+        }
+
+        // The two lines are nearest to each other where what is between them is across both.
+        Vector3 between = foot - ray.Origin;
+        float along = Vector3.Dot(between, way);
+        height = foot.Y + (((along * way.Y) - between.Y) / across);
+        return true;
+    }
+
+    /// <summary>The metres a pixel is at a place, for marks that keep their size on the screen.</summary>
+    public float GetPixel(Vector3 place)
+    {
+        return Camera.WorldUnitsPerPixel(place, Math.Max(_height, 1));
+    }
+
+    /// <summary>Whether the pointer is nearer to a mark than so many pixels, which become as many as it is.</summary>
+    public bool IsNearer(Vector3 mark, ref float pixels)
+    {
+        float away = MeasurePixels(mark, mark, out _);
+        if (away >= pixels)
+        {
+            return false;
+        }
+
+        pixels = away;
+        return true;
+    }
+
+    /// <summary>How many pixels the pointer is from a line in the world as the view shows it, or from a point given twice, and how far along it.</summary>
+    public float MeasurePixels(Vector3 from, Vector3 to, out float share)
+    {
+        share = 0;
         if (_width <= 0 || _height <= 0)
         {
             return float.MaxValue;
@@ -246,14 +313,13 @@ public sealed class LandscapeMode : IViewportMode
         Vector2 start = Camera.Project(from, _width, _height);
         Vector2 end = Camera.Project(to, _width, _height);
         Vector2 way = end - start;
-        float along = 0;
         float squared = way.LengthSquared();
         if (squared > 0)
         {
-            along = Math.Clamp(Vector2.Dot(_pointer - start, way) / squared, 0, 1);
+            share = Math.Clamp(Vector2.Dot(_pointer - start, way) / squared, 0, 1);
         }
 
-        return Vector2.Distance(_pointer, start + (way * along));
+        return Vector2.Distance(_pointer, start + (way * share));
     }
 
     /// <summary>The held Ctrl, Shift and Alt, as each key and mouse event tells them.</summary>
@@ -279,13 +345,15 @@ public sealed class LandscapeMode : IViewportMode
         LandscapeTool? tool = Tool;
         if (tool is null)
         {
+            IsSelecting = true;
             _selecting.PointerPressed(pixel, width, height);
+            IsSelecting = false;
             return;
         }
 
         Point(pixel, width, height);
         FindGround();
-        if (!_brush.IsOverGround)
+        if (tool.UsesBrush && !_brush.IsOverGround)
         {
             return;
         }
@@ -335,7 +403,9 @@ public sealed class LandscapeMode : IViewportMode
 
         if (Tool is null)
         {
+            IsSelecting = true;
             _selecting.PointerReleased();
+            IsSelecting = false;
         }
     }
 
