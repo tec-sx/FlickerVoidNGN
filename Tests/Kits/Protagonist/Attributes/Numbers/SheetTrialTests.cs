@@ -56,6 +56,26 @@ public sealed class SheetTrialTests : IDisposable
         line.After.Should().BeApproximately(0.7f, 0.001f);
     }
 
+    [Fact]
+    public void APersonsOwnSheetIsTriedWithWhatIsOnItNow()
+    {
+        _builder.WithModifier("Modifier.Test", "\"lines\": [ { \"attribute\": \"Skill.Stealth\", \"value\": 3 } ]")
+            .WithModifier("Modifier.Other", "\"lines\": [ { \"attribute\": \"Skill.Stealth\", \"op\": \"times\", \"value\": 2 } ]").Build();
+        _builder.Apply("Modifier.Other");
+        AttributeDefinition stealth = _builder.Attribute("Skill.Stealth");
+        int on = _builder.Sheet.Modifiers.Length;
+
+        SheetTrial trial = new SheetTrial(_builder.Sheet, _builder.Sheets.Attributes);
+        float now = trial.Get(stealth);
+        trial.Put(_builder.Modifier("Modifier.Test"));
+        trial.WorkOut();
+
+        now.Should().Be(4);
+        trial.Get(stealth).Should().Be(10);
+        _builder.Get("Skill.Stealth").Should().Be(4);
+        _builder.Sheet.Modifiers.Length.Should().Be(on);
+    }
+
     private List<PreviewLine> Preview(Definition definition)
     {
         SheetDefinition person = _builder.Sheet.Definition!;

@@ -6,8 +6,8 @@ using Straylight.Kits.Attributes.Modifiers;
 namespace Straylight.Kits.Attributes.Numbers;
 
 /// <summary>
-/// A person's numbers beside the game's own, for trying a definition while it is edited: a sheet as a new game starts it, with every
-/// condition taken as met.
+/// A person's numbers beside the game's own, for trying what would change them: a sheet as a new game starts it, with every condition
+/// taken as met, for the editor, or a person's sheet as it is now, for a page that shows what a perk would do.
 /// </summary>
 public sealed class SheetTrial
 {
@@ -53,6 +53,18 @@ public sealed class SheetTrial
         WorkOut();
     }
 
+    /// <summary>The person's sheet as it is now.</summary>
+    /// <param name="attributes">Every attribute, each after those it is worked out from (<see cref="Sheets.Attributes"/>).</param>
+    public SheetTrial(Sheet sheet, ReadOnlySpan<AttributeDefinition> attributes)
+    {
+        _attributes = attributes.ToArray();
+        _sheet = new Sheet(sheet.Definition, attributes.Length);
+        sheet.Bases.CopyTo(_sheet.Bases, 0);
+        sheet.Values.CopyTo(_sheet.Values, 0);
+        _sheet.Items = (AppliedModifier[])sheet.Items.Clone();
+        _sheet.Count = sheet.Count;
+    }
+
     public float Get(AttributeDefinition attribute)
     {
         return _sheet.Get(attribute);
@@ -82,6 +94,7 @@ public sealed class SheetTrial
         _sheet.Count++;
     }
 
+    /// <summary>Works every number out again from what is on the sheet.</summary>
     public void WorkOut()
     {
         for (int i = 0; i < _attributes.Length; i++)

@@ -67,6 +67,7 @@ internal static class SheetMath
                 }
 
                 BreakdownLine line = new BreakdownLine(item.Definition.Name, all[l].Op, value);
+                line.Modifier = item.Definition;
                 line.Source = item.Source;
                 line.State = state;
                 lines.Add(line);
