@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Samples/Showcase/Straylight.Samples.Showcase.csproj" />
+  </ItemGroup>
+  <!-- Builds the Engine's and the extensions' content, and the sample's own, beside the tests. -->
+  <ItemGroup>
+    <StraylightContent Include="../../../Samples/Showcase/Content" />
+  </ItemGroup>
+  <Import Project="../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

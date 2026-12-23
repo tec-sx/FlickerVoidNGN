@@ -1,0 +1,15 @@
+{
+  "actions": [
+    { "id": "Input.NextLevel", "bindings": [ { "key": "PageDown" }, { "gamepad": "RightShoulder" } ] },
+    { "id": "Input.PreviousLevel", "bindings": [ { "key": "PageUp" }, { "gamepad": "LeftShoulder" } ] },
+    { "id": "Input.NextCamera", "bindings": [ { "key": "C" }, { "gamepad": "South" } ] },
+    { "id": "Input.Move", "bindings": [
+      { "key": "W", "value": [0, 1] }, { "key": "A", "value": [-1, 0] }, { "key": "S", "value": [0, -1] }, { "key": "D", "value": [1, 0] } ] },
+    { "id": "Input.Hour", "bindings": [ { "key": "Period", "value": 1 }, { "key": "Comma", "value": -1 } ] },
+    { "id": "Input.Quit", "bindings": [ { "key": "Escape" }, { "key": "F10" } ] }
+  ],
+  "contexts": [
+    { "id": "Input.Context.Showcase", "actions": [ "Input.NextLevel", "Input.PreviousLevel", "Input.NextCamera", "Input.Move", "Input.Hour", "Input.Quit" ] }
+  ],
+  "world": "Input.Context.Showcase"
+}

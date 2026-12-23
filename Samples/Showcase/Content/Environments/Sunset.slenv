@@ -1,0 +1,21 @@
+{
+  "values": {
+    "ambient": {"keys": [{"time": 12, "value": 0.36}, {"time": 18, "value": 0.3}, {"time": 21, "value": 0.1}]},
+    "sunColor": {"keys": [{"time": 12, "value": [1, 0.92, 0.8]}, {"time": 17, "value": [1, 0.7, 0.42]}, {"time": 18, "value": [1, 0.55, 0.26]}]},
+    "sunIntensity": {"keys": [{"time": 5, "value": 0}, {"time": 8, "value": 1.6}, {"time": 18, "value": 1.7}, {"time": 19.2, "value": 0}]},
+    "skyZenith": {"keys": [{"time": 4, "value": [0.005, 0.008, 0.02]}, {"time": 12, "value": [0.1, 0.24, 0.42]}, {"time": 18, "value": [0.09, 0.13, 0.26]}, {"time": 21, "value": [0.005, 0.008, 0.02]}]},
+    "skyHorizon": {"keys": [{"time": 4, "value": [0.015, 0.02, 0.03]}, {"time": 12, "value": [0.55, 0.62, 0.6]}, {"time": 18, "value": [0.86, 0.42, 0.2]}, {"time": 21, "value": [0.015, 0.02, 0.03]}]},
+    "skyGround": {"keys": [{"time": 4, "value": [0.003, 0.003, 0.003]}, {"time": 12, "value": [0.07, 0.06, 0.05]}, {"time": 21, "value": [0.003, 0.003, 0.003]}]},
+    "skyBandColor": {"keys": [{"time": 12, "value": [0.75, 0.8, 0.82]}, {"time": 18, "value": [0.8, 0.36, 0.26]}, {"time": 21, "value": [0.02, 0.02, 0.03]}]},
+    "sunGlow": {"keys": [{"time": 12, "value": 0.3}, {"time": 18, "value": 0.8}]},
+    "sunGlowSize": {"keys": [{"time": 12, "value": 45}]},
+    "sunDiscSize": {"keys": [{"time": 12, "value": 3}]},
+    "sunShadowDistance": {"keys": [{"time": 12, "value": 60}]},
+    "hazeDensity": {"keys": [{"time": 12, "value": 0.0016}]},
+    "hazeStart": {"keys": [{"time": 12, "value": 60}]},
+    "hazeMax": {"keys": [{"time": 12, "value": 0.85}]},
+    "starIntensity": {"keys": [{"time": 18, "value": 0}, {"time": 21, "value": 1.4}]},
+    "wind": {"keys": [{"time": 12, "value": 5}]},
+    "windGust": {"keys": [{"time": 12, "value": 0.4}]}
+  }
+}

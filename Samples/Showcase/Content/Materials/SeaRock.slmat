@@ -1,0 +1,15 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "layer": "Extensions/Terrain/Paintings/Rock.jpg",
+    "layerAmount": 1,
+    "layerScale": 0.6,
+    "layerTint": [
+      1.05,
+      0.98,
+      0.94
+    ],
+    "variation": 0.35,
+    "variationScale": 0.6
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Tiles.png",
+    "textureScale": 0.25,
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "wrap": 0.25,
+    "rampSoftness": 0.8,
+    "glossiness": 0.5,
+    "specular": 0.2
+  }
+}

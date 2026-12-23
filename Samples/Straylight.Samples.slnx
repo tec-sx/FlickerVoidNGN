@@ -2,6 +2,7 @@
   <Folder Name="/Samples/">
     <Project Path="Courtyard/Straylight.Samples.Courtyard.csproj" />
     <Project Path="InputBoard/Straylight.Samples.InputBoard.csproj" />
+    <Project Path="Showcase/Straylight.Samples.Showcase.csproj" />
   </Folder>
   <Folder Name="/Source/" />
   <Folder Name="/Source/Engine/">
@@ -26,7 +27,10 @@
   </Folder>
   <Folder Name="/Source/Extensions/World/">
     <Project Path="../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <Project Path="../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <Project Path="../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <Project Path="../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <Project Path="../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
   </Folder>
   <Folder Name="/Source/Framework/">
     <Project Path="../Source/Framework/Game/Straylight.Framework.Game.csproj" />
@@ -66,5 +70,6 @@
   <Folder Name="/Tests/" />
   <Folder Name="/Tests/Samples/">
     <Project Path="../Tests/Samples/Courtyard/Straylight.Samples.Courtyard.Tests.csproj" />
+    <Project Path="../Tests/Samples/Showcase/Straylight.Samples.Showcase.Tests.csproj" />
   </Folder>
 </Solution>
