@@ -28,6 +28,7 @@ public sealed class AudioTimingTests
     {
         AudioTiming timing = _builder.Build(960);
         _builder.Call(timing, 1);
+        _builder.Call(timing, 1);
 
         _builder.Wait(35);
         _builder.Call(timing, 1);
@@ -35,6 +36,18 @@ public sealed class AudioTimingTests
         AudioTimingReport report = timing.Take();
         report.Late.Should().Be(1, "the device asked 55 ms after its last call, where 20 ms of sound was queued");
         report.LongestGap.TotalMilliseconds.Should().BeApproximately(55, 0.01);
+    }
+
+    [Fact]
+    public void ADeviceThatTakesItsTimeToStartIsNotLate()
+    {
+        AudioTiming timing = _builder.Build(960);
+        _builder.Call(timing, 1);
+
+        _builder.Wait(35);
+        _builder.Call(timing, 1);
+
+        timing.LateEver.Should().Be(0);
     }
 
     [Fact]

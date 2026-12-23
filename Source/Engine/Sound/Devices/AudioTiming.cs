@@ -13,8 +13,12 @@ internal sealed class AudioTiming
 {
     private const double LateBuffers = 1.5;
 
+    // The first wait is the device's own start, when nothing is queued that could run out.
+    private const int StartCallbacks = 2;
+
     private readonly long _lateTicks;
     private long _lastBegin;
+    private int _begun;
     private long _callbacks;
     private long _late;
     private long _lateEver;
@@ -41,8 +45,9 @@ internal sealed class AudioTiming
     {
         long last = _lastBegin;
         _lastBegin = timestamp;
-        if (last == 0)
+        if (_begun < StartCallbacks)
         {
+            _begun++;
             return;
         }
 
