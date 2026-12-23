@@ -1,0 +1,299 @@
+using System.Numerics;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Foliage.Placing;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Rules;
+using static Straylight.Extensions.Foliage.Tests.Placing.FoliageTableTestsBuilder;
+
+namespace Straylight.Extensions.Foliage.Tests.Placing;
+
+public sealed class FoliageTableTests : IDisposable
+{
+    private readonly FoliageTableTestsBuilder _builder = new FoliageTableTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void APlantStandsWhereItsEntityDoesAndGoesWithIt()
+    {
+        FoliageTable table = _builder.Build();
+        Entity oak = _builder.AddPlant(Oak, new Vector3(3, 0, 4));
+        _builder.Run(1);
+
+        PlantHit hit;
+        table.TryGetNearest(new Vector3(3, 0, 5), 2, Tag.None, out hit).Should().BeTrue();
+        hit.Position.Should().Be(new Vector3(3, 0, 4));
+        hit.Species.Should().Be(_builder.Game.Tags.Get("Plant.Tree.Oak"));
+        hit.Height.Should().BeApproximately(9, 1e-3f);
+        table.Changes.Length.Should().Be(1);
+
+        Transform moved = Transform.Identity;
+        moved.Position = new Vector3(100, 0, 4);
+        _builder.Game.Transforms.SetLocal(oak, in moved);
+        _builder.Run(2);
+        table.TryGet(hit.Plant, out _).Should().BeFalse();
+        table.TryGetNearest(new Vector3(100, 0, 4), 1, Tag.None, out hit).Should().BeTrue();
+
+        _builder.Game.Entities.Destroy(oak);
+        _builder.Run(2);
+        table.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void MoreDensityAddsPlantsAndMovesNone()
+    {
+        FoliageTable table = _builder.Build();
+        Entity scatter = _builder.AddScatter(30, Rule(Grass, 1, 0.3f));
+        _builder.Run(1);
+        Dictionary<PlantId, Vector3> few = _builder.Find(16);
+        _builder.Game.Entities.Destroy(scatter);
+        _builder.AddScatter(30, Rule(Grass, 1, 0.6f));
+        _builder.Run(2);
+
+        Dictionary<PlantId, Vector3> more = _builder.Find(16);
+
+        few.Count.Should().BeInRange(220, 320);
+        more.Count.Should().BeInRange(480, 600);
+        table.Count.Should().Be(more.Count);
+        foreach (KeyValuePair<PlantId, Vector3> plant in few)
+        {
+            more[plant.Key].Should().Be(plant.Value);
+        }
+    }
+
+    [Fact]
+    public void ATreeKeepsWhatIsPlacedAfterItAwayAcrossACellsBorder()
+    {
+        FoliageTable table = _builder.Build();
+        PlantRule trees = Rule(Oak, 8, 1);
+        trees.KeepsClear = 2;
+        _builder.AddScatter(60, trees, Rule(Grass, 1, 1));
+        _builder.Run(1);
+        PlantHit[] found = new PlantHit[64];
+        int oaks = 0;
+        for (int row = -4; row < 4; row++)
+        {
+            for (int column = -4; column < 4; column++)
+            {
+                LatticePlace place = ScatterLattice.At(column, row, 8, ScatterLattice.SaltOf(Oak, 0));
+                if (MathF.Abs(place.X) > 30 || MathF.Abs(place.Z) > 30)
+                {
+                    continue;
+                }
+
+                oaks++;
+                table.FindNear(new Vector3(place.X, 0, place.Z), 1.95f, found).Should().Be(1);
+            }
+        }
+
+        oaks.Should().BeGreaterThan(40);
+    }
+
+    [Fact]
+    public void NothingGrowsUnderARoofNorWithoutGround()
+    {
+        FoliageTable table = _builder.Build();
+        Entity roof = _builder.AddEntity(new Vector3(0, 3, 0));
+        PhysicsManager physics = _builder.Game.Physics;
+        physics.AddBody(roof, Straylight.Framework.Physics.Bodies.BodyDescription.Of(Straylight.Framework.Physics.Bodies.BodyKindType.Static, physics.Shapes.AddBox(new Vector3(4, 0.2f, 4))));
+        _builder.AddScatter(300, Rule(Grass, 2, 1));
+
+        _builder.Run(2);
+
+        PlantHit[] found = new PlantHit[8];
+        table.FindNear(Vector3.Zero, 3.9f, found).Should().Be(0);
+        table.FindNear(new Vector3(8, 0, 0), 3, found).Should().BePositive();
+        // The ground ends 128 metres from the middle.
+        table.FindNear(new Vector3(140, 0, 0), 8, found).Should().Be(0);
+    }
+
+    [Fact]
+    public void PlantsFollowTheGroundAndKeepTheirPlaces()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddScatter(20, Rule(Bush, 3, 1));
+        _builder.Run(1);
+        Dictionary<PlantId, Vector3> before = _builder.Find(12);
+        _builder.Terrain.BaseHeights.Fill(1.5f);
+        _builder.Terrain.MarkChanged(0, 0, _builder.Terrain.SamplesX - 1, _builder.Terrain.SamplesZ - 1, Straylight.Extensions.Terrain.Ground.TerrainDataType.Heights);
+
+        _builder.Run(4);
+
+        PlantHit[] found = new PlantHit[1];
+        foreach (KeyValuePair<PlantId, Vector3> plant in before)
+        {
+            PlantHit hit;
+            table.TryGet(plant.Key, out hit).Should().BeTrue();
+            hit.Position.Y.Should().BeApproximately(1.5f, 0.01f);
+        }
+    }
+
+    [Fact]
+    public void ALayerTheGroundLacksIsToldAndCarriesNothing()
+    {
+        FoliageTable table = _builder.Build();
+        PlantRule onSand = Rule(Grass, 1, 1);
+        onSand.Layer = "Sand";
+        PlantRule onGrass = Rule(Bush, 2, 1);
+        onGrass.Layer = "Grass";
+        _builder.AddScatter(10, onSand, onGrass);
+
+        _builder.Run(2);
+
+        _builder.CountWarnings("Sand").Should().Be(1);
+        table.Count.Should().BeInRange(15, 35);
+    }
+
+    [Fact]
+    public void ATrunkStopsWhoWalksIntoItUntilItIsFelledAndThenItFalls()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddPlant(Oak, new Vector3(3, 0, 4));
+        _builder.Run(2);
+        PlantId oak = PlantId.At(3, 4);
+        Blocks(1.5f).Should().BeTrue();
+
+        table.Fell(oak, Vector3.UnitX).Should().BeTrue();
+        table.Fell(oak, Vector3.UnitX).Should().BeFalse();
+
+        ReadOnlySpan<FoliageEvent> events = _builder.Extension.Events.AsSpan();
+        events.Length.Should().Be(1);
+        events[0].Type.Should().Be(FoliageEventType.Felled);
+        Entity trunk = events[0].Other;
+        _builder.Game.Entities.IsAlive(trunk).Should().BeTrue();
+        table.IsFelled(oak).Should().BeTrue();
+        _builder.Run(300);
+
+        // The stump is left; the trunk lies toward where it was pushed.
+        Blocks(0.3f).Should().BeTrue();
+        Vector3 top = Vector3.Transform(new Vector3(0, 4, 0), _builder.Game.Transforms.GetWorld(trunk));
+        top.Y.Should().BeLessThan(1.5f);
+        top.X.Should().BeGreaterThan(5);
+        PlantHit hit;
+        table.TryGetNearest(new Vector3(3, 0, 4), 1, Tag.None, out hit).Should().BeFalse();
+
+        table.Regrow(new Vector3(3, 0, 4), 1).Should().Be(1);
+        _builder.Run(2);
+        Blocks(1.5f).Should().BeTrue();
+        _builder.Game.Entities.IsAlive(trunk).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ClearingMowsWhatHasNoTrunkAndItRegrows()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddPlant(Oak, Vector3.Zero);
+        _builder.AddScatter(10, Rule(Grass, 1, 1));
+        _builder.Run(1);
+        int before = _builder.Find(8).Count;
+
+        int cleared = table.Clear(Vector3.Zero, 3, Tag.None);
+        _builder.Run(1);
+
+        cleared.Should().BeInRange(20, 36);
+        _builder.Find(8).Count.Should().Be(before - cleared);
+        PlantHit hit;
+        table.TryGetNearest(Vector3.Zero, 1, Tag.None, out hit).Should().BeTrue();
+        table.Regrow(Vector3.Zero, 3).Should().Be(cleared);
+        _builder.Find(8).Count.Should().Be(before);
+    }
+
+    [Fact]
+    public void ASaveKeepsWhatWasFelledAndWhereItLies()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddPlant(Oak, new Vector3(3, 0, 4));
+        _builder.AddPlant(Bush, new Vector3(-3, 0, 4));
+        _builder.Run(2);
+        PlantId oak = PlantId.At(3, 4);
+        table.Fell(oak, Vector3.UnitZ);
+        table.Clear(new Vector3(-3, 0, 4), 1, Tag.None);
+        _builder.Run(200);
+        Entity trunk;
+        table.TryGetTrunk(oak.Value, out trunk).Should().BeTrue();
+        Vector3 lay = _builder.Game.Transforms.GetWorldPosition(trunk);
+        Straylight.Framework.Saves.SaveWriter writer = new Straylight.Framework.Saves.SaveWriter(_builder.Game.Tags);
+        FoliageSection section = new FoliageSection(_builder.Game, table);
+        section.Write(writer);
+
+        section.Reset();
+        _builder.Run(1);
+        table.IsFelled(oak).Should().BeFalse();
+        _builder.Game.Entities.IsAlive(trunk).Should().BeFalse();
+        Straylight.Framework.Saves.SaveReader reader = new Straylight.Framework.Saves.SaveReader(writer.Written, _builder.Game.Tags);
+        section.Read(ref reader, 1);
+        _builder.Run(1);
+
+        table.IsFelled(oak).Should().BeTrue();
+        table.TryGetTrunk(oak.Value, out trunk).Should().BeTrue();
+        Vector3.Distance(_builder.Game.Transforms.GetWorldPosition(trunk), lay).Should().BeLessThan(0.05f);
+        PlantHit hit;
+        table.TryGetNearest(new Vector3(-3, 0, 4), 1, Tag.None, out hit).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AFrameInWhichNothingChangedAllocatesNothing()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddScatter(30, Rule(Grass, 1, 1));
+        _builder.Run(3);
+        table.Update(false);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        table.Update(false);
+
+        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        table.Changes.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void TallPlantsAreABatchACellAndLowOnesOneASquareInTheirOrderOfThinning()
+    {
+        _builder.Drawing().Build();
+        _builder.AddPlant(Oak, new Vector3(3, 0, 4));
+        _builder.AddPlant(Oak, new Vector3(40, 0, 50));
+        _builder.AddScatter(20, Rule(Grass, 1, 1));
+
+        _builder.Run(2);
+
+        InstanceBatches rows = _builder.Game.Graphics!.GetScene(RenderLayers.World).InstanceBatches;
+        int oaks = 0;
+        int grasses = 0;
+        for (int row = 0; row < rows.Count; row++)
+        {
+            if (rows.CastsShadows[row])
+            {
+                oaks++;
+                rows.CopyCount[row].Should().Be(2);
+                rows.ShadowMesh[row].IsNone.Should().BeFalse();
+                rows.Thins[row].Should().BeFalse();
+                continue;
+            }
+
+            grasses++;
+            rows.Thins[row].Should().BeTrue();
+            rows.Sway[row].Touch.Should().Be(1);
+        }
+
+        oaks.Should().Be(1);
+        grasses.Should().Be(4);
+        _builder.Table.Fell(PlantId.At(3, 4), Vector3.UnitX);
+        _builder.Run(2);
+        rows.Count.Should().Be(6);
+    }
+
+    // Whether a ray at a height from the south meets the plant at (3, 4).
+    private bool Blocks(float height)
+    {
+        Ray ray = new Ray(new Vector3(3, height, 8), -Vector3.UnitZ);
+        RayHit hit;
+        return _builder.Game.Physics.Raycast(in ray, 6, LayerMask.Of(PhysicsLayerType.Static), out hit);
+    }
+}

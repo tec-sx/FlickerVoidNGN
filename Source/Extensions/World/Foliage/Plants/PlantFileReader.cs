@@ -100,7 +100,6 @@ internal static class PlantFileReader
         order.Sides = trunk.Int("sides"u8, order.Sides, 3, 16);
         file.Flare = trunk.Number("flare"u8, file.Flare, 0, 2);
         file.Lean = trunk.Number("lean"u8, file.Lean, 0, 0.6f);
-        trunk.TellUnread();
     }
 
     private static void ReadBranches(FieldReader branches, PlantFile file)
@@ -165,8 +164,6 @@ internal static class PlantFileReader
                 orders[i].Gnarl = read[i];
             }
         }
-
-        branches.TellUnread();
     }
 
     private static void ReadLeaves(FieldReader leaves, PlantFile file)
@@ -189,8 +186,6 @@ internal static class PlantFileReader
             leaves.Tell("clumps"u8, "hang on branches, and this plant has none, so it is bare.");
             shape.Clumps = 0;
         }
-
-        leaves.TellUnread();
     }
 
     private static void ReadTuft(FieldReader tuft, PlantFile file)
@@ -204,7 +199,6 @@ internal static class PlantFileReader
         shape.Spread = tuft.Number("spread"u8, shape.Spread, 0, 1);
         shape.Heads = tuft.Int("heads"u8, shape.Heads, 0, 9);
         shape.PaintSeed = tuft.Int("paintSeed"u8, shape.PaintSeed, 0, 255);
-        tuft.TellUnread();
     }
 
     // As many numbers as there are, each outside told and held.

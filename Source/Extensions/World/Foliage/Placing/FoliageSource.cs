@@ -1,0 +1,63 @@
+using System;
+using System.Numerics;
+
+namespace Straylight.Extensions.Foliage.Placing;
+
+/// <summary>What an entity makes grow: one plant where it stands, or an area round it filled by rules.</summary>
+internal struct FoliageSource
+{
+    /// <summary>The rules of an area, the first placed first; one rule of a single plant.</summary>
+    public PlantRule[] Rules;
+    public bool IsSingle;
+
+    /// <summary>The individual a single plant is, or -1 for one picked by its place, and its scale.</summary>
+    public int Variant;
+    public float Scale;
+
+    /// <summary>A disc of the radius, else a box of the size turned with the entity.</summary>
+    public bool IsDisc;
+    public Vector2 Size;
+    public float Radius;
+
+    /// <summary>How far above and below the entity the ground is looked for.</summary>
+    public float Height;
+    public int Seed;
+
+    /// <summary>Where the entity stood when its plants were last placed; all zeros while it is inactive.</summary>
+    public Matrix4x4 Place;
+
+    /// <summary>How far its plants reach from its middle.</summary>
+    public readonly float Reach
+    {
+        get
+        {
+            if (IsSingle)
+            {
+                return 0.01f;
+            }
+
+            if (IsDisc)
+            {
+                return Radius;
+            }
+
+            return Size.Length() / 2;
+        }
+    }
+
+    /// <summary>Whether a place in the world is inside the area.</summary>
+    public readonly bool Holds(float x, float z)
+    {
+        float across = x - Place.M41;
+        float down = z - Place.M43;
+        if (IsDisc)
+        {
+            return across * across + down * down <= Radius * Radius;
+        }
+
+        Vector2 right = Vector2.Normalize(new Vector2(Place.M11, Place.M13) + new Vector2(1e-9f, 0));
+        float along = across * right.X + down * right.Y;
+        float over = down * right.X - across * right.Y;
+        return MathF.Abs(along) <= Size.X / 2 && MathF.Abs(over) <= Size.Y / 2;
+    }
+}

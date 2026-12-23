@@ -94,6 +94,11 @@ internal static class PlantGrower
             tipWeight = weight + (1 - weight) * 0.6f;
         }
 
+        if (file.OnWall)
+        {
+            turn = Flatten(turn);
+        }
+
         int branch = skeleton.AddBranch(order, limb, length, weight, tipWeight, phase);
         float trunkRadius = file.Orders[0].Radius;
         for (int i = 0; i <= own.Sections; i++)
@@ -182,10 +187,16 @@ internal static class PlantGrower
 
         if (file.OnWall)
         {
-            along = Vector3.Transform(Vector3.UnitY, wandered);
-            wandered = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(-along.X, along.Y));
+            wandered = Flatten(wandered);
         }
 
         return Quaternion.Normalize(wandered);
+    }
+
+    // The same way within the wall's plane.
+    private static Quaternion Flatten(Quaternion turn)
+    {
+        Vector3 along = Vector3.Transform(Vector3.UnitY, turn);
+        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(-along.X, along.Y));
     }
 }

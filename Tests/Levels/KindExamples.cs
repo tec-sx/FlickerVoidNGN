@@ -55,6 +55,7 @@ public static class KindExamples
         new KindExample("solid", "{ \"file\": \"Solids/Wedge.slsolid\", \"body\": \"none\" }"),
         new KindExample("meshLook", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"flags\": [ \"uncut\", \"greyed\" ], \"visible\": false, \"layer\": 3 }"),
         new KindExample("instanceBatch", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"minScale\": 0.8, \"maxScale\": 1.2, \"visible\": false, \"layer\": 3, \"copies\": [ [1, 2, 3, 90, 0.6, 2, 40], [4, 5, 6, 45, 1, 1, 200] ] }"),
+        new KindExample("touches", "{ \"radius\": 0.45 }"),
         new KindExample("pointLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"sourceRadius\": 0.07, \"castsShadows\": true, \"on\": false, \"layer\": 3 }"),
         new KindExample("spotLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"innerAngle\": 25, \"outerAngle\": 42, \"sourceRadius\": 0.07, \"castsShadows\": true, \"cookie\": \"Engine/Rendering/Reflections/Quarry.dds\", \"on\": false, \"layer\": 3 }"),
         new KindExample("fog", "{ \"density\": 0.15, \"color\": [1, 0.9, 0.8], \"edgeSoftness\": 0.4, \"heightFalloff\": 0.5, \"noise\": 0.6, \"noiseScale\": 3, \"windSpeed\": 0.7, \"layer\": 3 }", Volume),

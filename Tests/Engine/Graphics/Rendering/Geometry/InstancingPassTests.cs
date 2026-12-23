@@ -121,6 +121,31 @@ public sealed class InstancingPassTests : IDisposable
         draws.InView[first + 1].Should().BeFalse();
     }
 
+    [Fact]
+    public void WhatTouchesAPlantPushesItAsideAndItStandsUpAgain()
+    {
+        _builder.Build();
+        SwayProfile sway = Bending(0);
+        sway.Touch = 1;
+        int row = _builder.AddPosts(1, Vector3.Zero);
+        _builder.Batches.Sway[row] = sway;
+        float before = _builder.DrawAndFind(0.9f);
+        _builder.Scene.Touches.Add(new Vector3(-0.3f, 0, 0), 0.5f, Vector3.Zero);
+        _builder.Scene.Time += 0.05;
+
+        float touched = _builder.DrawAndFind(0.6f);
+        _builder.Scene.Touches.Clear();
+        for (int frame = 0; frame < 45; frame++)
+        {
+            _builder.Scene.Time += 0.1;
+            _builder.Render();
+        }
+
+        float after = _builder.DrawAndFind(0.9f);
+        touched.Should().BeGreaterThan(before + 0.2f);
+        after.Should().BeApproximately(before, 0.02f);
+    }
+
     private static SwayProfile Bending(float bend)
     {
         SwayProfile sway = SwayProfile.Still;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
@@ -13,6 +14,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage.Growing;
 using Straylight.Extensions.Foliage.Painting;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Foliage.Plants;
 
@@ -23,9 +25,15 @@ namespace Straylight.Extensions.Foliage.Plants;
 /// </summary>
 public sealed class PlantLibrary : IDisposable
 {
+    /// <summary>The finest level of a plant that many copies are drawn of has no more triangles.</summary>
+    private const int MostTriangles = 6000;
+
     private static readonly JsonDocumentOptions Options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private readonly GraphicsManager _graphics;
+    private static readonly string[] StrokeNames = Enum.GetNames<StrokeType>();
+
+    private readonly GraphicsManager? _graphics;
+    private readonly TagRegistry _tags;
     private readonly ResourceManager _resources;
     private readonly LogCategory _log;
     private readonly Dictionary<string, Plant> _plants = new Dictionary<string, Plant>(ResourcePath.Comparer);
@@ -36,11 +44,14 @@ public sealed class PlantLibrary : IDisposable
     private readonly PlantSkeleton _skeleton = new PlantSkeleton();
     private readonly PlantMesh _mesh = new PlantMesh();
     private int _version;
+    private int _grown;
 
-    public PlantLibrary(GraphicsManager graphics, ResourceManager resources, LogCategory log)
+    /// <summary>Without graphics its plants have numbers and no meshes.</summary>
+    public PlantLibrary(GraphicsManager? graphics, ResourceManager resources, TagRegistry tags, LogCategory log)
     {
         _graphics = graphics;
         _resources = resources;
+        _tags = tags;
         _log = log;
         _resources.Changed += HandleChanged;
     }
@@ -61,6 +72,8 @@ public sealed class PlantLibrary : IDisposable
         {
             PlantFile file = Read(path);
             plant = Grow(path, file);
+            _grown++;
+            plant.Number = _grown;
             _plants[path] = plant;
         }
 
@@ -71,32 +84,20 @@ public sealed class PlantLibrary : IDisposable
     internal Plant Grow(string name, PlantFile file)
     {
         Plant plant = new Plant(name, file);
-        PlantLook look = new PlantLook();
-        StrokeType stroke = file.Leaves.Stroke;
-        int seed = file.Leaves.PaintSeed;
-        if (file.IsTuft)
+        if (file.Species.Length > 0)
         {
-            stroke = file.Tuft.Stroke;
-            seed = file.Tuft.PaintSeed;
-            look.Blossom = FindPicture(stroke, true, seed).Handle;
-        }
-        else
-        {
-            look.Bark = FindBark().Handle;
-            look.Blossom = FindPicture(StrokeType.Petal, false, seed).Handle;
-            plant.Bark = FindMaterial(file.BarkMaterial);
+            plant.Species = _tags.Declare(file.Species);
         }
 
-        look.Leaf = FindPicture(stroke, false, seed).Handle;
-        if (file.Leaves.Texture.Length > 0)
+        PlantLook look = new PlantLook();
+        if (_graphics is not null)
         {
-            Texture painted = _resources.Load<Texture>(file.Leaves.Texture);
-            look.Leaf = painted.Handle;
+            look = MakeLook(plant);
         }
 
         for (int variant = 0; variant < file.Variants; variant++)
         {
-            string title = name + " " + variant;
+            string title = name + " " + variant.ToString(CultureInfo.InvariantCulture);
             if (file.IsTuft)
             {
                 float reach = TuftBuilder.Build(file, variant, in look, _mesh);
@@ -107,6 +108,11 @@ public sealed class PlantLibrary : IDisposable
                 PlantGrower.Grow(file, variant, _skeleton);
                 PlantMesher.Build(file, _skeleton, in look, _mesh);
                 plant.Radius = MathF.Max(plant.Radius, MeasureReach(_mesh));
+            }
+
+            if (_graphics is null)
+            {
+                continue;
             }
 
             plant.Meshes[variant] = _mesh.Upload(_graphics.Meshes, title);
@@ -126,6 +132,78 @@ public sealed class PlantLibrary : IDisposable
 
         plant.Sway = file.MakeSway(plant.Radius);
         return plant;
+    }
+
+    /// <summary>Tells what is wrong in a plant's file, and what it names that is not there.</summary>
+    internal static void Check(ResourceManager resources, string path, List<string> problems)
+    {
+        PlantFile file;
+        try
+        {
+            file = Parse(resources, path, problems);
+        }
+        catch (Exception exception) when (exception is JsonException || exception is IOException)
+        {
+            problems.Add(path + " can't be read: " + exception.Message);
+            return;
+        }
+
+        CheckNamed(resources, path, file.LeafMaterial, problems);
+        if (!file.IsTuft)
+        {
+            CheckNamed(resources, path, file.BarkMaterial, problems);
+            PlantSkeleton skeleton = new PlantSkeleton();
+            PlantMesh mesh = new PlantMesh();
+            PlantGrower.Grow(file, 0, skeleton);
+            PlantMesher.Build(file, skeleton, default, mesh);
+            int triangles = mesh.CountTriangles(0);
+            if (triangles > MostTriangles)
+            {
+                problems.Add(path + " grows " + triangles.ToString(CultureInfo.InvariantCulture) + " triangles, too fine for many copies: lower its sections, sides or clumps.");
+            }
+        }
+
+        if (file.Leaves.Texture.Length > 0)
+        {
+            CheckNamed(resources, path, file.Leaves.Texture, problems);
+        }
+    }
+
+    private static void CheckNamed(ResourceManager resources, string path, string named, List<string> problems)
+    {
+        if (!resources.Exists(named))
+        {
+            problems.Add(path + " names " + named + ", which can't be found.");
+        }
+    }
+
+    private PlantLook MakeLook(Plant plant)
+    {
+        PlantFile file = plant.File;
+        PlantLook look = new PlantLook();
+        StrokeType stroke = file.Leaves.Stroke;
+        int seed = file.Leaves.PaintSeed;
+        if (file.IsTuft)
+        {
+            stroke = file.Tuft.Stroke;
+            seed = file.Tuft.PaintSeed;
+            look.Blossom = FindPicture(stroke, true, seed).Handle;
+        }
+        else
+        {
+            look.Bark = FindBark().Handle;
+            look.Blossom = FindPicture(StrokeType.Petal, false, seed).Handle;
+            plant.StumpMaterials = new Material[] { FindMaterial(file.BarkMaterial) };
+        }
+
+        look.Leaf = FindPicture(stroke, false, seed).Handle;
+        if (file.Leaves.Texture.Length > 0)
+        {
+            Texture painted = _resources.Load<Texture>(file.Leaves.Texture);
+            look.Leaf = painted.Handle;
+        }
+
+        return look;
     }
 
     public void Dispose()
@@ -195,7 +273,7 @@ public sealed class PlantLibrary : IDisposable
         {
             byte[] texels = new byte[PlantPainter.CountBytes(PlantPainter.AtlasSize)];
             PlantPainter.PaintAtlas(stroke, heads, seed, texels);
-            picture = Upload("Foliage/" + stroke + " " + key, PlantPainter.AtlasSize, texels);
+            picture = Upload("Foliage/" + StrokeNames[(int)stroke] + " " + key.ToString(CultureInfo.InvariantCulture), PlantPainter.AtlasSize, texels);
             _pictures[key] = picture;
         }
 
@@ -220,7 +298,7 @@ public sealed class PlantLibrary : IDisposable
     {
         TextureDescription description = new TextureDescription(size, size, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead, TextureDescription.CountMipLevels(size, size));
         description.Name = name;
-        GpuTexture contents = _graphics.Device.CreateTexture(in description, texels);
+        GpuTexture contents = _graphics!.Device.CreateTexture(in description, texels);
         return _graphics.Textures.Add(name, contents);
     }
 
@@ -234,10 +312,8 @@ public sealed class PlantLibrary : IDisposable
 
         try
         {
-            using Stream stream = _resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, Options);
             _problems.Clear();
-            PlantFile file = PlantFileReader.Read(document.RootElement, path, _problems);
+            PlantFile file = Parse(_resources, path, _problems);
             for (int i = 0; i < _problems.Count; i++)
             {
                 Tell(_problems[i]);
@@ -250,6 +326,13 @@ public sealed class PlantLibrary : IDisposable
             Tell(path + " can't be read, so a round tree stands for it: " + exception.Message);
             return PlantHabits.Make(PlantHabitType.Round);
         }
+    }
+
+    private static PlantFile Parse(ResourceManager resources, string path, List<string> problems)
+    {
+        using Stream stream = resources.Open(path);
+        using JsonDocument document = JsonDocument.Parse(stream, Options);
+        return PlantFileReader.Read(document.RootElement, path, problems);
     }
 
     private void Tell(string text)

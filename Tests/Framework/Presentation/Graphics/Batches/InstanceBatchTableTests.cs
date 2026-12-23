@@ -56,6 +56,38 @@ public sealed class InstanceBatchTableTests : IDisposable
     }
 
     [Fact]
+    public void ABatchsSwayShadowAndDetailStayWithItWhileRowsComeAndGo()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Mesh solid = _builder.MakeBox("Solid", new Vector3(0.1f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle first = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        BatchHandle second = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        SwayProfile sway = SwayProfile.Still;
+        sway.Height = 3;
+        batches.SetSway(second, in sway);
+        batches.SetShadow(second, true, solid);
+        batches.SetDetail(second, 6, true);
+
+        batches.Remove(first);
+        batches.SetVisible(second, false);
+        batches.SetVisible(second, true);
+
+        InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+        int row = batches.GetRow(second);
+        rows.Sway[row].Height.Should().Be(3);
+        rows.CastsShadows[row].Should().BeTrue();
+        rows.ShadowMesh[row].Should().Be(solid.Handle);
+        rows.DetailScale[row].Should().Be(6);
+        rows.Thins[row].Should().BeTrue();
+        BatchHandle third = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        rows.Sway[batches.GetRow(third)].Height.Should().Be(0);
+        rows.ShadowMesh[batches.GetRow(third)].Should().Be(MeshHandle.None);
+    }
+
+    [Fact]
     public void ARemovedBatchsHandleNamesNothing()
     {
         Game game = _builder.Build();

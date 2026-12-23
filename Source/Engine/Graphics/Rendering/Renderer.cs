@@ -80,6 +80,7 @@ public sealed class Renderer : IDisposable
     private readonly ShadowRayPass _shadowRays;
     private readonly ProbePass _probes;
     private readonly InstancingPass _instancing;
+    private readonly TouchPass _touches;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly WaterPass _water;
@@ -165,6 +166,7 @@ public sealed class Renderer : IDisposable
         _shadowRays = new ShadowRayPass(device, shaders);
         _probes = new ProbePass(device, shaders, log);
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
+        _touches = new TouchPass(device, shaders, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _water = new WaterPass(device, shaders, framesInFlight);
@@ -473,6 +475,7 @@ public sealed class Renderer : IDisposable
         _transition.Dispose();
         _debugView.Dispose();
         _instancing.Dispose();
+        _touches.Dispose();
         _probes.Dispose();
         _shadowRays.Dispose();
         _rayTracing.Dispose();
@@ -668,6 +671,7 @@ public sealed class Renderer : IDisposable
         GatherDraws(context);
         _skinning.AddDraws(context);
         _instancing.AddDraws(context);
+        _touches.Prepare(context);
         Lap(RenderSteps.Draws);
         _rayTracing.StructureBudget = (long)Math.Max(RayStructureBudget, 0) << 20;
         _rayTracing.Prepare(context);
@@ -726,6 +730,7 @@ public sealed class Renderer : IDisposable
         EndStep(commands, RenderSteps.LightCulling);
         BeginStep(commands, RenderSteps.Instancing);
         _instancing.Execute(context);
+        _touches.Execute(context);
         EndStep(commands, RenderSteps.Instancing);
         BeginStep(commands, RenderSteps.WaterSimulation);
         _water.Simulate(context);

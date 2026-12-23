@@ -350,7 +350,8 @@ internal sealed class FrameDataWriter : IDisposable
         data.PreviousWindTime = before.Time;
         data.LeafTurn = mood.LeafTurn;
         data.LeafFall = mood.LeafFall;
-        data.TouchMap = GpuLight.None;
+        data.TouchMap = context.TouchMap;
+        data.TouchRect = context.TouchRect;
         if (context.HasFocus)
         {
             data.Focus = new Vector4(context.Focus, 1);

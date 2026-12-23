@@ -2,6 +2,7 @@ using System;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Foliage.Plants;
 
@@ -20,6 +21,12 @@ public sealed class Plant : IDisposable
         Shadows = new Mesh?[file.Variants];
         Stumps = new Mesh?[file.Variants];
     }
+
+    /// <summary>Its number in the library, by which its batches are told apart.</summary>
+    internal int Number;
+
+    /// <summary>What a game asks for it by; none when its file names none.</summary>
+    public Tag Species { get; internal set; }
 
     /// <summary>How the copies move in the wind.</summary>
     public SwayProfile Sway;
@@ -47,7 +54,8 @@ public sealed class Plant : IDisposable
     /// <summary>What a felled individual leaves; null for a plant that leaves nothing.</summary>
     public Mesh?[] Stumps { get; }
 
-    public Material? Bark { get; internal set; }
+    /// <summary>What a stump is drawn with.</summary>
+    public Material[] StumpMaterials { get; internal set; } = Array.Empty<Material>();
 
     public void Dispose()
     {
