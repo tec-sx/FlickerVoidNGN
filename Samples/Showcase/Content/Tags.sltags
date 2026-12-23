@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "Surface",
+    "Surface.Cobble",
+    "Surface.Dirt",
+    "Surface.Grass",
+    "Surface.Sand",
+    "Surface.Snow",
+    "Surface.Stone"
+  ]
+}

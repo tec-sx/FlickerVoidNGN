@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <StraylightContent Include="Content" />
+  </ItemGroup>
+</Project>

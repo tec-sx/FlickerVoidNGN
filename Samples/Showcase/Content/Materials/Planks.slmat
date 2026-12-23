@@ -1,0 +1,14 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Planks.png",
+    "textureScale": 0.5,
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "wrap": 0.25,
+    "rampSoftness": 0.8
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Stone.png",
+    "textureScale": 0.35,
+    "tint": [
+      1.25,
+      1.25,
+      1.25
+    ],
+    "wrap": 0.25,
+    "rampSoftness": 0.8
+  }
+}
