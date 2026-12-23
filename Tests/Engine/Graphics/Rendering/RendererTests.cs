@@ -483,6 +483,41 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void APointLightLeaksNothingWhereItsShadowsFacesMeet()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero, 2);
+        _builder.Place(floor, 2, new Vector3(0, 0.9f, 0), 0.25f);
+        PointLight lamp = PointLight.Default();
+        lamp.Intensity = 40;
+        lamp.Range = 6;
+        lamp.CastsShadows = true;
+        int row = _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
+
+        uint[] shadowed = _builder.Render();
+        _builder.Scene.PointLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.Render();
+
+        int leaks = 0;
+        for (int index = 0; index < shadowed.Length; index++)
+        {
+            int column = index % RendererTestsBuilder.Size - Middle;
+            int line = index / RendererTestsBuilder.Size - Middle;
+            bool onTheShade = Math.Abs(column) <= 5 && Math.Abs(line) <= 5;
+            if (!onTheShade && RendererTestsBuilder.Red(shadowed[index]) > 2)
+            {
+                leaks++;
+            }
+        }
+
+        RedAt(unshadowed, PointShadowed).Should().BeGreaterThan(40, "the lamp reaches the floor");
+
+        leaks.Should().Be(0, "the shade hides the whole floor from the lamp, the lines where two of its six views meet as well");
+    }
+
+    [Fact]
     public void ShadowsTheLampInViewWhenLampsFarAwayComeFirstInTheTable()
     {
         Renderer renderer = _builder.Build();

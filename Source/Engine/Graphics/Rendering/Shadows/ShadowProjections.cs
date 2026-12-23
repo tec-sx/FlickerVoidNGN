@@ -14,6 +14,9 @@ public static class ShadowProjections
     /// <summary>The near plane of a lamp's shadow views; a lamp whose range is not above twice this gets no shadow.</summary>
     public const float LocalNearPlane = 0.05f;
 
+    /// <summary>The filter's two texels and the most a surface's normal moves its lookup (Shading.hlsl), under four texels.</summary>
+    private const int FaceMargin = 6;
+
     // How much the world's box grows on every side before it cuts the view, and the smallest half size of the sun's map.
     private const float WorldMargin = 0.05f;
     private const float MinSunSize = 0.25f;
@@ -129,13 +132,17 @@ public static class ShadowProjections
         return view * projection;
     }
 
-    /// <summary>One of a point light's six 90 degree views, looking down +X, -X, +Y, -Y, +Z and -Z in turn.</summary>
-    public static Matrix4x4 PointFace(Vector3 position, int face, float range)
+    /// <summary>
+    /// One of a point light's six views, looking down +X, -X, +Y, -Y, +Z and -Z in turn: 90 degrees and FaceMargin texels more on
+    /// each side of a tile of the size, so that a point where two views meet is looked up well inside either.
+    /// </summary>
+    public static Matrix4x4 PointFace(Vector3 position, int face, float range, int tileSize)
     {
         Vector3 direction = FaceDirections[face];
         Vector3 up = FaceUps[face];
         Matrix4x4 view = Matrix4x4.CreateLookAt(position, position + direction, up);
-        Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, LocalNearPlane, range);
+        float width = 2 * LocalNearPlane * tileSize / (tileSize - 2 * FaceMargin);
+        Matrix4x4 projection = Matrix4x4.CreatePerspective(width, width, LocalNearPlane, range);
         return view * projection;
     }
 

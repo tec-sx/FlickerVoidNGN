@@ -554,7 +554,7 @@ internal sealed class LightGatherPass
         int first = caster.Row * ShadowProjections.PointFaces;
         for (int face = 0; face < ShadowProjections.PointFaces; face++)
         {
-            Matrix4x4 faceView = ShadowProjections.PointFace(light.Position, face, light.Range);
+            Matrix4x4 faceView = ShadowProjections.PointFace(light.Position, face, light.Range, tiles[first + face].Size);
             AddShadow(context, faceView, tiles[first + face], false, fresh);
         }
     }

@@ -157,7 +157,7 @@ public sealed class ShadowProjectionsTests
     [InlineData(5, 0, 0, -1)]
     public void LooksDownEachAxisFromAPointLight(int face, float x, float y, float z)
     {
-        Matrix4x4 shadow = ShadowProjections.PointFace(Vector3.Zero, face, 4);
+        Matrix4x4 shadow = ShadowProjections.PointFace(Vector3.Zero, face, 4, 512);
         Vector3 offset = new Vector3(x, y, z);
 
         Vector3 projected = ShadowProjectionsTestsBuilder.Project(shadow, offset);
