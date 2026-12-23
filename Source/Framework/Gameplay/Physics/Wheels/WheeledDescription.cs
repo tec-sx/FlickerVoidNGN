@@ -21,7 +21,7 @@ public struct WheeledDescription
     /// <summary>The share of it left once they slide.</summary>
     public float SlideGrip;
 
-    /// <summary>What keeps an axle's two wheels level; 45 suits a car of a ton, in the physics library's own unit.</summary>
+    /// <summary>What keeps an axle's two wheels level, in newtons for each metre one stands higher than the other: 5,000 suits a small car.</summary>
     public float AntiRoll;
 
     /// <summary>In radians; more than 0 makes a body of two wheels in line lean into its turns as far as this.</summary>

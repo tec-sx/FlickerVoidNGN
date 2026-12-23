@@ -442,7 +442,7 @@ public sealed class WheeledTable : IDisposable
                 Jolt.VehicleAntiRollBar bar = new Jolt.VehicleAntiRollBar();
                 bar.LeftWheel = left;
                 bar.RightWheel = right;
-                bar.Stiffness = description.AntiRoll;
+                bar.Stiffness = GetBarStiffness(description.AntiRoll, in wheels[left], shares[left]);
                 bars.Add(bar);
             }
 
@@ -541,9 +541,9 @@ public sealed class WheeledTable : IDisposable
 
     private static Jolt.WheelSettingsWV MakeWheel(in WheelDescription description, float mass, Jolt.LinearCurve along, Jolt.LinearCurve across)
     {
-        float turning = MathF.Tau * description.Frequency;
-        float stiffness = mass * turning * turning;
-        float damping = 2 * description.Damping * MathF.Sqrt(stiffness * mass);
+        float stiffness;
+        float damping;
+        GetSpring(in description, mass, out stiffness, out damping);
         Vector3 down = Down(in description);
         float rest = LeastLength + description.Travel;
         Jolt.WheelSettingsWV wheel = new Jolt.WheelSettingsWV();
@@ -553,7 +553,7 @@ public sealed class WheeledTable : IDisposable
         wheel.WheelUp = Vector3.UnitY;
         wheel.WheelForward = Vector3.UnitZ;
         wheel.SuspensionMinLength = LeastLength;
-        wheel.SuspensionMaxLength = rest + Gravity / (turning * turning);
+        wheel.SuspensionMaxLength = rest + (Gravity * mass / stiffness);
         wheel.SuspensionPreloadLength = 0;
         wheel.SuspensionSpring = new Jolt.SpringSettings(Jolt.SpringMode.StiffnessAndDamping, stiffness, damping);
         wheel.Radius = description.Radius;
@@ -565,6 +565,23 @@ public sealed class WheeledTable : IDisposable
         wheel.LongitudinalFriction = along;
         wheel.LateralFriction = across;
         return wheel;
+    }
+
+    private static void GetSpring(in WheelDescription description, float mass, out float stiffness, out float damping)
+    {
+        float turning = MathF.Tau * description.Frequency;
+        stiffness = mass * turning * turning;
+        damping = 2 * description.Damping * MathF.Sqrt(stiffness * mass);
+    }
+
+    // Jolt lays the bar's push on the wheel's spring as a speed, not as a force, so what it does grows with the spring's own
+    // stiffness and damping over a step; divided by those it is the newtons a metre asked for.
+    private static float GetBarStiffness(float antiRoll, in WheelDescription wheel, float mass)
+    {
+        float stiffness;
+        float damping;
+        GetSpring(in wheel, mass, out stiffness, out damping);
+        return antiRoll / (PhysicsManager.StepSeconds * (damping + (PhysicsManager.StepSeconds * stiffness)));
     }
 
     // Jolt takes the geometric mean of the tyre's friction and the ground's, so the curves peak where ordinary ground gives the grip.

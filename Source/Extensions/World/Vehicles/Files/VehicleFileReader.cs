@@ -406,7 +406,7 @@ internal static class VehicleFileReader
         drive.ReverseSpeed = fields.Number("reverseSpeed"u8, 7, 0.5f, 20);
         drive.Grip = fields.Number("grip"u8, 1, 0.1f, 3);
         drive.SlideGrip = fields.Number("slideGrip"u8, 0.83f, 0.1f, 1);
-        drive.AntiRoll = fields.Number("antiRoll"u8, 0, 0, 10000);
+        drive.AntiRoll = fields.Number("antiRoll"u8, 0, 0, 100000);
         drive.Lean = fields.Number("lean"u8, 0, 0, 60);
         drive.SteerSpeed = fields.Number("steerSpeed"u8, 14, 2, 80);
         drive.SteerSeconds = fields.Number("steerSeconds"u8, 0.8f, 0.1f, 3);

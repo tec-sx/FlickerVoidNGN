@@ -140,6 +140,27 @@ public sealed class JointTableTests : IDisposable
     }
 
     [Fact]
+    public void ABallHoldsAPointOfTwoBodiesTogetherAndLetsThemTurnEveryWay()
+    {
+        JointTable joints = _builder.Build();
+        Entity post = _builder.World.Box(new Vector3(0, 4, 0), BodyKindType.Kinematic, new Vector3(0.05f, 0.05f, 0.05f), PhysicsLayerType.Static, 0);
+        Entity lamp = _builder.World.Box(new Vector3(0.5f, 4, 0.5f), BodyKindType.Dynamic, new Vector3(0.1f, 0.1f, 0.1f), PhysicsLayerType.Moving, 0);
+        Vector3 end = new Vector3(-0.5f, 0, -0.5f);
+
+        JointHandle ball = joints.AddBall(lamp, post, end);
+        joints.SetTarget(ball, 1, 1);
+        _builder.Run(1.2f);
+
+        joints.GetKind(ball).Should().Be(JointKindType.Ball);
+        joints.GetValue(ball).Should().Be(0);
+        Vector3 held = Vector3.Transform(end, _builder.World.Transforms.GetWorld(lamp));
+        Vector3.Distance(held, new Vector3(0, 4, 0)).Should().BeLessThan(0.02f);
+        _builder.World.Transforms.GetWorldPosition(lamp).Y.Should().BeLessThan(3.8f, "it swings down");
+        joints.Remove(ball);
+        joints.Count.Should().Be(0);
+    }
+
+    [Fact]
     public void OnlyADynamicBodyHangsOnAJoint()
     {
         JointTable joints = _builder.Build();

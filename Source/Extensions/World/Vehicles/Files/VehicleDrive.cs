@@ -24,6 +24,7 @@ public sealed class VehicleDrive
     public float Grip;
     public float SlideGrip;
 
+    /// <summary>The bar across each axle, in newtons for each metre one of its wheels stands higher than the other.</summary>
     public float AntiRoll;
 
     /// <summary>Degrees a motorcycle leans into its turns; 0 for what stands on its wheels.</summary>

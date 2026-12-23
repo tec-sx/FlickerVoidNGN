@@ -202,7 +202,7 @@
               <inspector:DragNumberBox Value="{Binding Travel}" Unit="cm" Minimum="2" Maximum="60" Step="1" Format="0" />
             </controls:PanelRow>
             <controls:PanelRow Label="Anti-roll" IsVisible="{Binding !Leans}" ToolTip.Tip="A bar between the two wheels of an axle: more leans less">
-              <inspector:DragNumberBox Value="{Binding AntiRoll}" Unit="kN/m" Minimum="0" Maximum="10" Step="0.05" />
+              <inspector:DragNumberBox Value="{Binding AntiRoll}" Unit="kN/m" Minimum="0" Maximum="100" Step="0.5" />
             </controls:PanelRow>
             <controls:PanelRow Label="Leans in" IsVisible="{Binding Leans}" ToolTip.Tip="How far it leans into its turns">
               <inspector:DragNumberBox Value="{Binding Lean}" Unit="°" Minimum="1" Maximum="60" Step="1" Format="0" />
