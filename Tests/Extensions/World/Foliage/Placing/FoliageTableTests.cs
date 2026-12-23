@@ -2,6 +2,7 @@ using System.Numerics;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Foliage.Placing;
+using Straylight.Extensions.Foliage.Plants;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Physics;
@@ -287,6 +288,33 @@ public sealed class FoliageTableTests : IDisposable
         _builder.Table.Fell(PlantId.At(3, 4), Vector3.UnitX);
         _builder.Run(2);
         rows.Count.Should().Be(6);
+    }
+
+    [Fact]
+    public void AShadowThinsWithTheLeavesAndANeedleTreeKeepsIts()
+    {
+        const string Spruce = "Foliage/Spruce.slfoliage";
+        _builder.Files.Add(Spruce, "{ \"habit\": \"Conifer\", \"variants\": 1 }");
+        _builder.Files.Add("Bare.slmood", "{ \"leafFall\": 1 }");
+        FoliageTable table = _builder.Drawing().Build();
+        _builder.AddPlant(Oak, new Vector3(3, 0, 4));
+        _builder.AddPlant(Spruce, new Vector3(20, 0, 20));
+        _builder.Run(2);
+        InstanceBatches rows = _builder.Game.Graphics!.GetScene(RenderLayers.World).InstanceBatches;
+        Plant oak = _builder.Extension.Library.Find(Oak);
+        Plant spruce = _builder.Extension.Library.Find(Spruce);
+        rows.ShadowMesh[0].Should().Be(oak.GetShadow(0, 0)!.Handle);
+        rows.ShadowMesh[1].Should().Be(spruce.GetShadow(0, 0)!.Handle);
+        uint version = rows.Version[0];
+
+        _builder.Game.Direction!.TopMood = "Bare.slmood";
+        _builder.Run(3);
+
+        oak.GetShadow(0, 1)!.PartCount.Should().Be(1, "no leaves are left to throw any");
+        rows.ShadowMesh[0].Should().Be(oak.GetShadow(0, 1)!.Handle);
+        rows.ShadowMesh[1].Should().Be(spruce.GetShadow(0, 0)!.Handle);
+        rows.Version[0].Should().Be(version, "no copy is sent again");
+        table.Changes.Length.Should().Be(0);
     }
 
     // Whether a ray at a height from the south meets the plant at (3, 4).

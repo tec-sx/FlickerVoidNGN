@@ -13,6 +13,7 @@ using Straylight.Extensions.Camera;
 using Straylight.Extensions.Character;
 using Straylight.Extensions.Debug;
 using Straylight.Extensions.Foliage;
+using Straylight.Extensions.Foliage.Placing;
 using Straylight.Extensions.Music;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Terrain;
@@ -66,6 +67,8 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         Files.Add("Environments/Yard.slenv", "{ \"values\": { } }");
         Files.Add("Foliage/Oak.slfoliage", "{ \"habit\": \"Oak\" }");
         Files.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"Grass\" }");
+        Files.Add("Foliage/Reed.slfoliage", "{ \"habit\": \"Reed\" }");
+        Files.Add("Scenes/Hill.Foliage.slfield", new FoliageField().Write());
         Files.Add("Scenes/Hill.slterrain", "{ \"layers\": [ { \"name\": \"Grass\" }, { \"name\": \"Road\" } ] }");
     }
 

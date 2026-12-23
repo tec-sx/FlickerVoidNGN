@@ -72,6 +72,13 @@ public static class AssetTypes
         New = new AssetNew("Lens", "New Lens", "lens", AssetNew.Json(null)) { Group = LookGroup },
     };
 
+    /// <summary>A plant grown from a habit and a few numbers, made in the New Plant creator.</summary>
+    public static AssetType Plant { get; } = new("Plant", "Sprout", "#8FBF5A", ".slfoliage")
+    {
+        New = new AssetNew("Plant", "New Plant", "foliage", AssetNew.Json("\"habit\": \"round\",\n  \"seed\": 1")) { Group = LookGroup },
+        OpensNew = true,
+    };
+
     public static AssetType Shader { get; } = new("Shader", "Shader", "#B9C5CF", ".slshader", ".hlsl", ".hlsli", ".spv");
 
     public static AssetType Data { get; } = new("Data", "Data", "#8FB8A0", ".sldata");
@@ -111,7 +118,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".slproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -126,7 +133,7 @@ public static class AssetTypes
     [
         new("All", []),
         new("Scenes", [Scene, Character], Scene.Color),
-        new("Art", [Model, Material, Texture, Shader], Model.Color),
+        new("Art", [Model, Material, Texture, Plant, Shader], Model.Color),
         new("Animation", [Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),

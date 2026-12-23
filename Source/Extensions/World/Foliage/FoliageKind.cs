@@ -25,6 +25,7 @@ internal sealed class FoliageKind : ComponentKind
         SetRange("variant", -1, 3);
         SetRange("scale", 0.25, 4);
         Exclude(FoliageScatterKind.Key);
+        Exclude(FoliageFieldKind.Key);
         _table = table;
     }
 
@@ -33,9 +34,8 @@ internal sealed class FoliageKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
-            PlantRule rule = new PlantRule();
-            rule.Plant = fields.Text("plant"u8, string.Empty);
-            rule.Layer = string.Empty;
+            string plant = fields.Text("plant"u8, string.Empty);
+            PlantRule rule = PlantRule.Of(plant);
             if (rule.Plant.Length == 0)
             {
                 context.Problem(i, "its foliage names no plant.");

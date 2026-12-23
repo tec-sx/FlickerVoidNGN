@@ -7,6 +7,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage.Placing;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Views;
@@ -33,6 +34,8 @@ public sealed class FoliageTableTestsBuilder : IDisposable
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
     public MemoryFileSource SavesFolder { get; } = new MemoryFileSource("saves");
+
+    public WaterExtension Water { get; } = new WaterExtension();
 
     public FoliageExtension Extension { get; } = new FoliageExtension();
 
@@ -74,7 +77,7 @@ public sealed class FoliageTableTestsBuilder : IDisposable
 
     public FoliageTable Build()
     {
-        Files.Add("Tags.sltags", "{ \"tags\": [ \"Plant.Tree\", \"Plant.Tree.Oak\", \"Plant.Low\", \"Surface.Grass\" ] }");
+        Files.Add("Tags.sltags", "{ \"tags\": [ \"Plant.Tree\", \"Plant.Tree.Oak\", \"Plant.Low\", \"Plant.Reed\", \"Surface.Grass\" ] }");
         Files.Add(Oak, "{ \"habit\": \"Round\", \"species\": \"Plant.Tree.Oak\", \"variants\": 2 }");
         Files.Add(Bush, "{ \"habit\": \"Bush\", \"species\": \"Plant.Low\", \"variants\": 1 }");
         Files.Add(Grass, "{ \"habit\": \"Grass\", \"species\": \"Plant.Low\", \"variants\": 1 }");
@@ -85,7 +88,7 @@ public sealed class FoliageTableTestsBuilder : IDisposable
         options.Engine.Resources.Sources = new IFileSource[] { new FolderSource(Path.Combine(AppContext.BaseDirectory, "Content")), Files };
         options.TagsFile = "Tags.sltags";
         options.Saves = SavesFolder;
-        options.Modules = new GameModule[] { _terrain, Extension };
+        options.Modules = new GameModule[] { _terrain, Water, Extension };
         options.StartPlaying = true;
         options.Presentation = _draws;
         if (_draws)
@@ -136,6 +139,18 @@ public sealed class FoliageTableTestsBuilder : IDisposable
         return entity;
     }
 
+    /// <summary>An empty field on a new entity, by a palette.</summary>
+    internal FoliageField AddField(string path, params PlantRule[] palette)
+    {
+        Entity entity = AddEntity(Vector3.Zero);
+        ref FoliageSource source = ref Table.Sources.Add(entity);
+        source = default;
+        source.Rules = palette;
+        source.Field = new FoliageField();
+        source.Field.Path = path;
+        return source.Field;
+    }
+
     /// <summary>One plant where a new entity stands.</summary>
     public Entity AddPlant(string plant, Vector3 position)
     {
@@ -163,13 +178,9 @@ public sealed class FoliageTableTestsBuilder : IDisposable
 
     internal static PlantRule Rule(string plant, float spacing, float density)
     {
-        PlantRule rule = new PlantRule();
-        rule.Plant = plant;
+        PlantRule rule = PlantRule.Of(plant);
         rule.Spacing = spacing;
         rule.Density = density;
-        rule.Slope = new Vector2(0, 45);
-        rule.Altitude = new Vector2(-1000, 1000);
-        rule.Layer = string.Empty;
         return rule;
     }
 

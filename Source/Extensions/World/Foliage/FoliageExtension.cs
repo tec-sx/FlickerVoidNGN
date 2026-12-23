@@ -7,6 +7,7 @@ using Straylight.Extensions.Foliage.Placing;
 using Straylight.Extensions.Foliage.Plants;
 using Straylight.Extensions.Foliage.Rules;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Events;
 using Straylight.Framework.Rules;
@@ -16,7 +17,8 @@ namespace Straylight.Extensions.Foliage;
 /// <summary>
 /// The plants of a level, as a Framework extension a game lists among its modules: trees, bushes, grass, reeds and ivy grown from
 /// <c>.slfoliage</c> files, set one by one or by rule, drawn in batches that sway in the mood's wind, walked into, felled and
-/// asked for through its table. It stands on the Terrain extension's ground when that is there. Pattern: Plugin.
+/// asked for through its table. It stands on the Terrain extension's ground and keeps to the Water extension's shores when a game lists
+/// those before it. Pattern: Plugin.
 /// </summary>
 public sealed class FoliageExtension : GameModule
 {
@@ -45,6 +47,9 @@ public sealed class FoliageExtension : GameModule
         }
     }
 
+    /// <summary>What an editor paints plants with.</summary>
+    public FieldBrush Brush { get; private set; } = null!;
+
     /// <summary>What happened to plants this frame.</summary>
     public EventList<FoliageEvent> Events { get; private set; } = null!;
 
@@ -68,11 +73,21 @@ public sealed class FoliageExtension : GameModule
             ground = terrain.Table;
         }
 
+        WaterExtension? water;
+        game.Modules.TryGet(out water);
+        WaterTable? waters = null;
+        if (water is not null)
+        {
+            waters = water.Waters;
+        }
+
         Events = game.Events.Declare<FoliageEvent>(this);
         _library = new PlantLibrary(game.Engine.Graphics, game.Engine.Resources, game.Tags, log);
-        _plants = new FoliageTable(game, _library, ground, Events, log);
+        _plants = new FoliageTable(game, _library, ground, waters, Events, log);
+        Brush = new FieldBrush(_plants);
         game.Components.Register(new FoliageKind(_plants));
         game.Components.Register(new FoliageScatterKind(_plants));
+        game.Components.Register(new FoliageFieldKind(_plants, game.Engine.Resources));
         game.Saves.Register(new FoliageSection(game, _plants));
         FoliageRules rules = new FoliageRules(game, _plants);
         rules.Register(game.Rules);

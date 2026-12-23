@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:plants="using:Straylight.Editor.Plants"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Plants.PlantPanelView"
+             Classes="properties"
+             x:DataType="plants:PlantEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.plant">
+      <Setter Property="Width" Value="60" />
+      <Setter Property="Height" Value="74" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{x:Static shell:LucideIcons.Sprout}" Kind="Plant" ToolTip.Tip="{Binding Path}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <TextBlock Classes="warning small" Text="{Binding Problems}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding HasProblems}" />
+        <controls:PanelCard Header="Habit" Icon="{x:Static shell:LucideIcons.TreePine}">
+          <ItemsControl ItemsSource="{Binding Habits}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="plants:PlantHabitChoice">
+                <ToggleButton Classes="layerSwatch plant" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                              ToolTip.Tip="Start again from this habit" AutomationProperties.Name="{Binding Name}">
+                  <StackPanel>
+                    <Panel Width="52" Height="52">
+                      <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+                      <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
+                    </Panel>
+                    <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </ToggleButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Shape" Icon="{x:Static shell:LucideIcons.Ruler}">
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Height">
+              <inspector:DragNumberBox Value="{Binding Height}" Unit="m" Minimum="0.05" Maximum="40" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Crown" ToolTip.Tip="How far it spreads: a tree's limbs by its height, a tuft across">
+              <inspector:DragNumberBox Value="{Binding Crown}" Unit="{Binding CrownUnit}" Minimum="5" Maximum="{Binding CrownMost}" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Openness" ToolTip.Tip="How much of the sky shows through its leaves">
+              <inspector:DragNumberBox Value="{Binding Openness}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Leaf size" IsVisible="{Binding HasWood}" ToolTip.Tip="A clump of leaves across">
+              <inspector:DragNumberBox Value="{Binding LeafSize}" Unit="m" Minimum="0.05" Maximum="3" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Blossom" IsVisible="{Binding HasWood}" ToolTip.Tip="How many clumps are blossom">
+              <inspector:DragNumberBox Value="{Binding Blossom}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Heads" IsVisible="{Binding IsTuft}" ToolTip.Tip="Its flowers or reed heads">
+              <inspector:DragNumberBox Value="{Binding Heads}" Minimum="0" Maximum="9" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Seed" ToolTip.Tip="Another number, another plant of the same kind">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <inspector:DragNumberBox Value="{Binding Seed}" Minimum="0" Maximum="9999" Step="1" Format="0" />
+                <Button Grid.Column="1" Classes="icon small" Command="{Binding RollSeedCommand}" ToolTip.Tip="Another seed" AutomationProperties.Name="Another seed">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
+                </Button>
+              </Grid>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Individuals" ToolTip.Tip="How many different ones grow of it">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Individuals" SelectedIndex="{Binding VariantIndex, Mode=TwoWay}">
+                <ListBoxItem>1</ListBoxItem>
+                <ListBoxItem>2</ListBoxItem>
+                <ListBoxItem>3</ListBoxItem>
+                <ListBoxItem>4</ListBoxItem>
+              </timelines:ButtonGroup>
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Colours" Icon="{x:Static shell:LucideIcons.Materials}">
+          <StackPanel Spacing="2">
+          <controls:PanelRow Label="Summer" IsVisible="{Binding HasLeaves}">
+            <inspector:ColorFieldView DataContext="{Binding Summer}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Autumn" IsVisible="{Binding Turns}">
+            <inspector:ColorFieldView DataContext="{Binding Autumn}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Blossom" IsVisible="{Binding HasBlossom}">
+            <inspector:ColorFieldView DataContext="{Binding BlossomColor}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Bark" IsVisible="{Binding HasWood}">
+            <inspector:ColorFieldView DataContext="{Binding Bark}" />
+          </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

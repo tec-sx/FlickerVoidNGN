@@ -895,6 +895,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             if (mode == SceneMode || mode == _landscape)
             {
                 Landscape.Ground.Save();
+                Landscape.Plants.Save();
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

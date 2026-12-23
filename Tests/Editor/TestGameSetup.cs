@@ -3,12 +3,14 @@ using System.Numerics;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Architect;
+using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 
 namespace Straylight.Editor.Tests;
 
-/// <summary>A game for the editor's tests: the Architect and the Terrain as its modules, the Engine's built content and a box model made in memory.</summary>
+/// <summary>A game for the editor's tests: the Architect and the level's ground, water and plants as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
 public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
@@ -22,10 +24,12 @@ public sealed class TestGameSetup : GameSetup
         made.Add("Tags.sltags", "{ \"tags\": [] }");
         string built = MeshTable.GetBuiltPath(BoxModel);
         made.Add(built, MakeBox());
+        made.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"grass\", \"seed\": 3 }");
+        made.Add("Foliage/Oak.slfoliage", "{ \"habit\": \"round\", \"seed\": 7 }");
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension() };
+        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension() };
     }
 
     public override void Dispose()

@@ -38,6 +38,18 @@ internal static class ScatterLattice
         return place;
     }
 
+    /// <summary>The density from which there is a plant at a place: its square's, or a chance of its own for a place that is not the square's.</summary>
+    public static float FindThreshold(float x, float z, float spacing, uint salt)
+    {
+        LatticePlace place = At((int)MathF.Floor(x / spacing), (int)MathF.Floor(z / spacing), spacing, salt);
+        if (MathF.Abs(place.X - x) < 0.003f && MathF.Abs(place.Z - z) < 0.003f)
+        {
+            return place.Threshold;
+        }
+
+        return ToUnit(Hash((uint)(int)(x * 100) + Hash((uint)(int)(z * 100) + salt)));
+    }
+
     /// <summary>A rule's own salt, by its plant and the scatter's seed.</summary>
     public static uint SaltOf(string plant, int seed)
     {

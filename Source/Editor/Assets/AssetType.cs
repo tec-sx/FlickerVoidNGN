@@ -24,6 +24,9 @@ public sealed class AssetType(string name, string icon, string color, params str
     /// </summary>
     public bool IsCreation { get; init; }
 
+    /// <summary>Whether a new file of it opens at once, as its editor is where it is made.</summary>
+    public bool OpensNew { get; init; }
+
     /// <summary>Whether the path ends in one of the type's extensions, ignoring case.</summary>
     public bool Marks(string path)
     {

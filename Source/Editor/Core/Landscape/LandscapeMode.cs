@@ -61,6 +61,7 @@ public sealed class LandscapeMode : IViewportMode
         Scene = scene;
         Camera = camera;
         Ground = new TerrainDocument(scene);
+        Plants = new FoliageDocument(scene);
         _selecting = selecting;
         _brush.Radius = 6;
         _brush.Strength = 0.5f;
@@ -85,6 +86,9 @@ public sealed class LandscapeMode : IViewportMode
 
     /// <summary>The scene's ground as a document: made, changed and saved here, and kept through the scene's loads.</summary>
     public TerrainDocument Ground { get; }
+
+    /// <summary>The scene's painted plants as a document.</summary>
+    public FoliageDocument Plants { get; }
 
     public LandscapeTools Tools
     {

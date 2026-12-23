@@ -298,6 +298,10 @@ public static class LucideIcons
     public static Geometry GroundErode { get; } = Parse("M2 14c4 0 4 6 8 6s4-3 6-3 3 3 6 3 M7 3v3 M12 5v3 M17 3v3 M9 10v2 M15 10v2");
     public static Geometry GroundHole { get; } = Parse("M2 9h5v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9h5 M2 21h20");
     public static Geometry Road { get; } = Parse("M4 21L9 3 M20 21L15 3 M12 5v2 M12 11v2 M12 17v3");
+    public static Geometry Sprout { get; } = Parse("M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3 M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4 M5 21h14");
+    public static Geometry TreePine { get; } = Parse("M17 14l3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z M12 22v-3");
+    public static Geometry Eraser { get; } = Parse("M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21 M5.082 11.09l8.828 8.828");
+    public static Geometry Thin { get; } = Parse("M5 21V8 M2 11l3-3 3 3 M19 21V8 M16 11l3-3 3 3 M12 21v-3");
     public static Geometry Area { get; } = Parse("M6 5l12-1 3 10-9 6-9-5z M5 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M17 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M20 14a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 20a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M2 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0");
 
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>

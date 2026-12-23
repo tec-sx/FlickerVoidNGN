@@ -29,6 +29,7 @@ public sealed class AssetTypesTests
     [InlineData("Environments/Yard.slenv", "Environment")]
     [InlineData("Cameras/Main.sllens", "Lens")]
     [InlineData("Flows/Bell.slflow", "Flow")]
+    [InlineData("Foliage/Oak.slfoliage", "Plant")]
     [InlineData("Sounds/Bell.slsound", "Sound")]
     [InlineData("Courtyard.slproject", "Project")]
     public void FindsTheStraylightFileTypes(string path, string name)
