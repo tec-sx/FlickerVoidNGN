@@ -9,7 +9,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The player's hand in the yard, first in the frame: pointing (the left button or the pad's lowest button) tells what is under the
-/// pointer and sends the player to a vehicle there, and quitting (F10) ends the game; paused or not.
+/// pointer and sends the player there, to take a thing or a vehicle or to stand on the ground, and quitting (F10) ends the game; paused or not.
 /// </summary>
 public sealed class ControlSystem : GameSystem
 {
@@ -47,9 +47,10 @@ public sealed class ControlSystem : GameSystem
 
             ReportSystem.Print(in time, text);
             bool isTaken = _hands is not null && !hovered.IsNone && _hands.Take(hovered, _input.Pointer.HoverHit.Point);
-            if (_rides is not null && !isTaken)
+            isTaken = isTaken || (_rides is not null && _rides.Take(hovered));
+            if (!isTaken && !hovered.IsNone && _game.Navigation.Movers.Has(_game.Player))
             {
-                _rides.Take(hovered);
+                _game.Navigation.Movers.MoveTo(_game.Player, _input.Pointer.HoverHit.Point, false);
             }
         }
 

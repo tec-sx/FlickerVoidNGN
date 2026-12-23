@@ -14,8 +14,8 @@
         "Giver": { "at": [0, 0], "facing": 180 }
       },
       "meets": {
-        "Giving": { "at": [-0.035, -0.4], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.32 },
-        "Taking": { "at": [0.035, -0.64], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.3 }
+        "Giving": { "at": [-0.035, -0.4], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.26 },
+        "Taking": { "at": [0.035, -0.64], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.24 }
       },
       "enter": {
         "cutUntil": "Use",
@@ -34,9 +34,8 @@
             "clips": [ { "type": "attach", "item": "Apple", "socket": "hand_r", "offset": [0, -0.13, 0.03], "start": 1.5, "length": 1.7 } ] },
           { "binding": "Giver", "kind": "look",
             "clips": [
-              { "type": "look", "target": { "binding": "Taker", "place": "head" }, "start": 0, "length": 0.7, "blendIn": 0.2, "blendOut": 0.1 },
-              { "type": "look", "target": { "binding": "Apple" }, "start": 0.7, "length": 0.9, "blendIn": 0.1, "blendOut": 0.1 },
-              { "type": "look", "target": { "binding": "Taker", "place": "head" }, "start": 1.6, "length": 1.6, "blendIn": 0.1, "blendOut": 0.4 } ] },
+              { "type": "look", "target": { "binding": "Apple" }, "start": 0, "length": 0.6, "blendIn": 0.2, "blendOut": 0.1 },
+              { "type": "look", "target": { "binding": "Taker", "place": "head" }, "start": 0.6, "length": 2.6, "blendIn": 0.1, "blendOut": 0.4 } ] },
           { "binding": "Taker", "kind": "look",
             "clips": [
               { "type": "look", "target": { "binding": "Giver", "place": "head" }, "start": 0, "length": 0.9, "blendIn": 0.2, "blendOut": 0.1 },
