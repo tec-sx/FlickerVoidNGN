@@ -557,6 +557,12 @@ public sealed class LandscapeMode : IViewportMode
     /// <summary>Draws the brush's ring draped over the ground, its hard part inside it and the ground's normal in its middle, then the tool's own marks.</summary>
     public void Draw(OverlayBuilder overlay)
     {
+        TerrainTable? table = Ground.Table;
+        if (ShowsTiles && table is not null)
+        {
+            LandscapeMarks.AddTiles(overlay, this, table, Camera.Pivot);
+        }
+
         LandscapeTool? tool = Tool;
         if (tool is null)
         {
@@ -579,6 +585,9 @@ public sealed class LandscapeMode : IViewportMode
 
         tool.Draw(overlay, in _brush);
     }
+
+    /// <summary>Whether the borders of the ground's tiles lie over it.</summary>
+    public bool ShowsTiles { get; set; }
 
     /// <summary>Tells the panel, the rail and the strip to read the mode again; a tool calls it when its own values changed by hand.</summary>
     public void Notify()

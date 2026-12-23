@@ -146,7 +146,8 @@ public sealed class SeaTool : WaterTool
     {
         base.Draw(overlay, in brush);
         int point = -1;
-        if (Held == LandscapeHandleType.None && brush.IsOverGround && FindHandle(ref point) == LandscapeHandleType.None)
+        float least = PointPixels;
+        if (Held == LandscapeHandleType.None && brush.IsOverGround && FindHandle(ref point, ref least) == LandscapeHandleType.None)
         {
             // The level a click would bring it to.
             LandscapeMarks.AddRing(overlay, brush.Point, Mode.GetPixel(brush.Point) * ShorePixels, LandscapeMarks.Hot);

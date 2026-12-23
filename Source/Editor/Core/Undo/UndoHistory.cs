@@ -14,7 +14,7 @@ public sealed class UndoHistory
 
     public int MaxSteps { get; init; } = 200;
 
-    public long MaxBytes { get; init; } = 64L * 1024 * 1024;
+    public long MaxBytes { get; set; } = 64L * 1024 * 1024;
 
     /// <summary>Whether a step is being undone or redone, when edits must not record themselves.</summary>
     public bool IsApplying { get; private set; }

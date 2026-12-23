@@ -9,6 +9,7 @@ using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Framework.Rules;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -36,6 +37,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     {
         _viewport = viewport;
         LayerColor = new ColorFieldViewModel(new LandscapeColor("Layer", GetLayerColor, SetLayerColor));
+        LayerSurface = new TagsFieldViewModel(new LandscapeTag("Surface", GetLayerSurface, SetLayerSurface));
         _hadGround = HasGround;
         Tab = LandscapeTabType.Ground;
         if (_hadGround)
@@ -184,31 +186,39 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     public IReadOnlyList<string> CellChoices { get; } = new string[] { "0.25", "0.5", "1", "2" };
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CreateText), nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateCells), nameof(CreateMemory), nameof(CreateProblem), nameof(CanCreate))]
     public partial int SizeIndex { get; set; } = 1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CreateText), nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateCells), nameof(CreateMemory), nameof(CreateProblem), nameof(CanCreate))]
     public partial int CellIndex { get; set; } = 1;
 
-    /// <summary>What the chosen size and cell come to, or why they don't go together.</summary>
-    public string CreateText
+    /// <summary>The cells the chosen size and cell come to.</summary>
+    public string CreateCells
     {
         get
         {
-            if (SizeIndex < 0 || CellIndex < 0)
+            int cells = CreateTiles * TerrainDocument.TileCells;
+            return cells + " x " + cells;
+        }
+    }
+
+    public string CreateMemory
+    {
+        get { return DescribeMemory(CreateTiles, CreateTiles); }
+    }
+
+    /// <summary>Why the chosen size and cell don't go together, or empty when they do.</summary>
+    public string CreateProblem
+    {
+        get
+        {
+            if (CanCreate)
             {
                 return string.Empty;
             }
 
-            int tiles = TerrainDocument.GetTiles(_sizes[SizeIndex], _cells[CellIndex]);
-            if (!CanCreate)
-            {
-                return "Too fine for this size: a ground has at most " + TerrainHead.MostTiles + " tiles a side, and this would be " + tiles + ".";
-            }
-
-            int cells = tiles * TerrainDocument.TileCells;
-            return cells + " x " + cells + " cells, " + DescribeMemory(tiles, tiles) + " in memory.";
+            return "Too fine for this size: " + CreateTiles + " tiles a side, and a ground has " + TerrainHead.MostTiles + " at most.";
         }
     }
 
@@ -216,13 +226,21 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     {
         get
         {
+            int tiles = CreateTiles;
+            return tiles >= 1 && tiles <= TerrainHead.MostTiles;
+        }
+    }
+
+    private int CreateTiles
+    {
+        get
+        {
             if (SizeIndex < 0 || CellIndex < 0)
             {
-                return false;
+                return 0;
             }
 
-            int tiles = TerrainDocument.GetTiles(_sizes[SizeIndex], _cells[CellIndex]);
-            return tiles >= 1 && tiles <= TerrainHead.MostTiles;
+            return TerrainDocument.GetTiles(_sizes[SizeIndex], _cells[CellIndex]);
         }
     }
 
@@ -279,7 +297,31 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
                 return string.Empty;
             }
 
-            return table.Cell.ToString("0.##") + " m, " + DescribeMemory(table.Head.TilesX, table.Head.TilesZ) + " in memory";
+            return table.Cell.ToString("0.##") + " m";
+        }
+    }
+
+    public string GroundMemory
+    {
+        get
+        {
+            TerrainTable? table = Mode.Ground.Table;
+            if (table is null)
+            {
+                return string.Empty;
+            }
+
+            return DescribeMemory(table.Head.TilesX, table.Head.TilesZ);
+        }
+    }
+
+    public bool ShowsTiles
+    {
+        get { return Mode.ShowsTiles; }
+        set
+        {
+            Mode.ShowsTiles = value;
+            OnPropertyChanged();
         }
     }
 
@@ -295,7 +337,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
             }
 
             float tile = table.Cell * TerrainDocument.TileCells;
-            return "Tiles of " + tile.ToString("0.#") + " m to add on each side; a negative number trims.";
+            return "Tiles of " + tile.ToString("0.#") + " m";
         }
     }
 
@@ -375,6 +417,9 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     /// <summary>The chosen layer's mean colour, which the ground's picture, the map and what grows on it read.</summary>
     public ColorFieldViewModel LayerColor { get; }
 
+    /// <summary>What the chosen layer is to steps, wheels and rules.</summary>
+    public TagsFieldViewModel LayerSurface { get; }
+
     private int LayerNumber
     {
         get
@@ -395,7 +440,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     {
         if (!CanCreate)
         {
-            _viewport.Warn(CreateText);
+            _viewport.Warn(CreateProblem);
             return;
         }
 
@@ -532,6 +577,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         }
 
         LayerColor.Refresh();
+        LayerSurface.Refresh();
         OnPropertyChanged(string.Empty);
     }
 
@@ -561,6 +607,44 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         {
             Terrain.RefreshLayers();
         }
+    }
+
+    private string GetLayerSurface()
+    {
+        TerrainTable? table = Mode.Ground.Table;
+        if (table is null || LayerNumber >= table.Layers.Length)
+        {
+            return string.Empty;
+        }
+
+        Tag surface = table.Layers[LayerNumber].Surface;
+        if (surface.IsNone)
+        {
+            return string.Empty;
+        }
+
+        return _viewport.Scene.Game.Tags.GetName(surface);
+    }
+
+    private void SetLayerSurface(string name)
+    {
+        TerrainTable? table = Mode.Ground.Table;
+        if (table is null || LayerNumber >= table.Layers.Length)
+        {
+            return;
+        }
+
+        Tag surface = default;
+        if (name.Length > 0 && !_viewport.Scene.Game.Tags.TryGet(name, out surface))
+        {
+            _viewport.Warn(name + " is new to the game: save the tags and load the project again to use it.");
+            LayerSurface.Refresh();
+            return;
+        }
+
+        TerrainLayer[] changed = table.Layers.ToArray();
+        changed[LayerNumber].Surface = surface;
+        Mode.Ground.SetLayers("Change surface", changed);
     }
 
     private static string DescribeMemory(int tilesX, int tilesZ)

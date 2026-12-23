@@ -29,6 +29,13 @@ internal sealed class ComponentViewModelTestsBuilder : IDisposable
           "camera": { "fieldOfView": 64, "extra": true }, "follow": { "target": "000000000000000f", "look": "target" } }
         """;
 
+    public const string River = """
+        { "id": "00000000000000d1", "name": "Brook", "transform": {}, "water": { "shape": "river",
+          "points": [[0, 0, 0, 4, 0.8, 1], [0, 0, -12, 4, 0.8, 1], [4, -1, -20, 5, 1, 1]], "carve": true } },
+        { "id": "00000000000000d2", "name": "Sea", "transform": {}, "water": { "shape": "sea" } },
+        { "id": "00000000000000d3", "name": "Walker", "transform": {}, "wades": { "floatDepth": 1.3 } }
+        """;
+
     private readonly EditorSceneTestsBuilder _scenes = new EditorSceneTestsBuilder();
 
     public EditorScene Scene

@@ -231,9 +231,9 @@ public abstract class WaterTool : LandscapePointsTool
         Mode.TryPickHeight(middle, out _pressedHeight);
     }
 
-    protected override LandscapeHandleType FindHandle(ref int point)
+    protected override LandscapeHandleType FindHandle(ref int point, ref float least)
     {
-        LandscapeHandleType found = base.FindHandle(ref point);
+        LandscapeHandleType found = base.FindHandle(ref point, ref least);
         Vector3 middle;
         if (found != LandscapeHandleType.None || !TryFindMiddle(out middle))
         {

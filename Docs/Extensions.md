@@ -20,7 +20,7 @@ The levels and the sort of each part between them are in the project's shared fi
 | Debug | `Straylight.Extensions.Debug` | `DebugExtension`, `DebugInterface`, `DebugWindow`, `TextWindow`, `FrameWindow`, `MemoryWindow`, `WorldWindow`, `AnimationWindow`, `PictureWindow`, `SoundWindow`, `InterfaceWindow`, `InputWindow`, `ModulesWindow`, `DebugSystem`, `DebugKeys`; content: the shader `Debug` | yes |
 | Music | `Straylight.Extensions.Music` | `MusicExtension`, `MusicLibrary`; `Playing`: `MusicPlayer`, `MusicStatistics`, `MusicEvent`, `MusicEventType`, `MusicStackEntry`, `MusicSequencer`, `MusicVoiceStart`, `MusicVoiceStop`; `Arrangement`: `MusicArrangement`, `MusicLayer`, `MusicClip`, `MusicFill`, `MusicFillKindType`, `MusicMarker`, `MusicShot`, `MusicSequence`, `MusicLengths`, `MusicScatterPicker`, `MusicScatterOrderType`, `MusicSection`; `Cues`: `MusicCue`, `MusicCueEnterType`, `MusicCueLeaveType`; the scene kind `sceneMusic`; the effects `askMusic`, `releaseMusic`, `playMusic` and `playMusicShot` | yes |
 
-Every extension of the first list is built; Water, which came after it, has no tools in the editor yet.
+Every extension of the first list is built, and Water, which came after it, with its tools in the editor's Landscape ([Editor.md](Editor.md)).
 
 ## Rules
 

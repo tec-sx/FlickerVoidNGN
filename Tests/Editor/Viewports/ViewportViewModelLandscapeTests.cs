@@ -4,12 +4,15 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
+using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
+using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework.Rules;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
@@ -281,6 +284,102 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         kept.Should().BeApproximately(raised, 0.001f, "what was there stays where it is in the world");
         trimmed.Should().Be("128 x 256 m");
         _builder.FindHeight().Should().BeApproximately(raised, 0.001f);
+    }
+
+    [Fact]
+    public void AGroundTakenAwayByUndoHasNothingToSaveUntilItIsBack()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        UnsavedContent content = _builder.GiveContent();
+        viewport.ChooseLandscape();
+        viewport.LandscapeTools.SizeIndex = 0;
+        viewport.LandscapeTools.CellIndex = 2;
+        viewport.LandscapeTools.CreateGround();
+        IReadOnlyList<string> made = content.UnsavedPaths;
+
+        viewport.Scene.History.Undo();
+        viewport.Scene.ShowChanges();
+        IReadOnlyList<string> undone = content.UnsavedPaths;
+        viewport.Scene.History.Redo();
+        viewport.Scene.ShowChanges();
+
+        made.Should().HaveCountGreaterThanOrEqualTo(2, "the ground and its material");
+        undone.Should().BeEmpty();
+        content.UnsavedPaths.Should().BeEquivalentTo(made);
+        viewport.Landscape.Ground.Table.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void ALayersColourDraggedThroughManyIsOneUndoStep()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        LandscapeToolsViewModel panel = viewport.LandscapeTools;
+        Vector3 before = _builder.Table.Layers[0].Color;
+
+        viewport.Scene.History.BeginGroup("Drag value");
+        for (int i = 1; i <= 20; i++)
+        {
+            panel.LayerColor.Color = new Vector3(i / 20f, 0, 0);
+        }
+
+        viewport.Scene.History.EndGroup();
+        Vector3 after = _builder.Table.Layers[0].Color;
+        viewport.Scene.History.Undo();
+
+        after.X.Should().BeApproximately(1, 0.01f);
+        _builder.Table.Layers[0].Color.Should().Be(before);
+    }
+
+    [Fact]
+    public void ALayersSurfaceIsATagThePanelShowsAndTakesAway()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        LandscapeToolsViewModel panel = viewport.LandscapeTools;
+        TerrainLayer[] layers = _builder.Table.Layers.ToArray();
+        layers[0].Surface = viewport.Scene.Game.Tags.Declare("Surface.Moss");
+        viewport.Landscape.Ground.SetLayers("Change surface", layers);
+        panel.Refresh();
+        string shown = string.Join(' ', panel.LayerSurface.Tags);
+
+        panel.LayerSurface.RemoveCommand.Execute("Surface.Moss");
+        bool isNone = _builder.Table.Layers[0].Surface.IsNone;
+        viewport.Scene.History.Undo();
+
+        shown.Should().Be("Surface.Moss");
+        isNone.Should().BeTrue();
+        _builder.Table.Layers[0].Surface.IsNone.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheTilesBordersLieOverTheGroundWhileTheSwitchIsOn()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        viewport.Landscape.Choose(null);
+        OverlayBuilder overlay = new OverlayBuilder();
+
+        overlay.Begin(viewport.Camera, 720);
+        viewport.Landscape.Draw(overlay);
+        int before = overlay.Vertices.Length;
+        viewport.LandscapeTools.ShowsTiles = true;
+        viewport.Landscape.Draw(overlay);
+
+        before.Should().Be(0);
+        overlay.Vertices.Length.Should().BeGreaterThan(100);
+    }
+
+    [Fact]
+    public void ATrimTooLargeToUndoIsRefused()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        viewport.Scene.History.MaxBytes = 1000;
+
+        string problem;
+        bool done = viewport.Landscape.Ground.Resize(-1, 0, 0, 0, out problem);
+
+        done.Should().BeFalse();
+        problem.Should().Contain("undo");
+        _builder.Table.Head.TilesX.Should().Be(4);
+        viewport.Landscape.Ground.Resize(1, 0, 0, 0, out problem).Should().BeTrue("growing cuts nothing");
     }
 
     [Fact]

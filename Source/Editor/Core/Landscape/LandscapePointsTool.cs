@@ -153,7 +153,8 @@ public abstract class LandscapePointsTool : LandscapeTool
     {
         Follow();
         int point = Hot;
-        LandscapeHandleType held = FindHandle(ref point);
+        float least = PointPixels;
+        LandscapeHandleType held = FindHandle(ref point, ref least);
         if (held == LandscapeHandleType.None && !Begin(in brush, out held))
         {
             Vector3 place;
@@ -301,8 +302,9 @@ public abstract class LandscapePointsTool : LandscapeTool
         }
 
         int near = hot;
+        float least = PointPixels;
         Vector3 next;
-        if (_held != LandscapeHandleType.None || FindHandle(ref near) != LandscapeHandleType.None || !TryFindPlace(in brush, out next))
+        if (_held != LandscapeHandleType.None || FindHandle(ref near, ref least) != LandscapeHandleType.None || !TryFindPlace(in brush, out next))
         {
             return;
         }
@@ -341,11 +343,10 @@ public abstract class LandscapePointsTool : LandscapeTool
         return false;
     }
 
-    /// <summary>The handle nearest to the pointer, and the point it is of.</summary>
-    protected virtual LandscapeHandleType FindHandle(ref int point)
+    /// <summary>The handle nearest to the pointer, the point it is of, and how many pixels away it is.</summary>
+    protected virtual LandscapeHandleType FindHandle(ref int point, ref float least)
     {
         LandscapeHandleType found = LandscapeHandleType.None;
-        float least = PointPixels;
         if (!IsOutline && point >= 0 && point < _points.Count)
         {
             for (int side = -1; side <= 1; side += 2)

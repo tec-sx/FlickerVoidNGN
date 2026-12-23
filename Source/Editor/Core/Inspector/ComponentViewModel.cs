@@ -5,6 +5,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Water;
 
 namespace Straylight.Editor.Core.Inspector;
 
@@ -52,6 +53,20 @@ public sealed partial class ComponentViewModel : ObservableObject
                 Header = "Thickness";
                 Building = new BuildingViewModel(scene, entity, whole, files, fields);
                 Body = Building;
+            }
+            else if (component == WaterTool.RowKind)
+            {
+                Dictionary<string, FieldViewModel> named = new Dictionary<string, FieldViewModel>();
+                foreach (JsonFieldValue child in whole.GetChildren())
+                {
+                    FieldViewModel field = FieldFactory.Create(child, files);
+                    field.Unit = ComponentUnits.Find(component, child.Key);
+                    named.Add(child.Key, field);
+                }
+
+                WaterViewModel water = WaterViewModel.Create(entity, written, named);
+                fields.AddRange(water.Rows);
+                Body = water;
             }
             else if (component == "camera" || component == "follow" || component == "startCamera")
             {
@@ -108,6 +123,12 @@ public sealed partial class ComponentViewModel : ObservableObject
                 foreach (JsonFieldValue child in whole.GetChildren())
                 {
                     FieldViewModel field = FieldFactory.Create(child, files);
+                    string? unit = ComponentUnits.Find(component, child.Key);
+                    if (unit is not null)
+                    {
+                        field.Unit = unit;
+                    }
+
                     fields.Add(field);
                 }
             }
@@ -163,6 +184,12 @@ public sealed partial class ComponentViewModel : ObservableObject
             if (start is not null)
             {
                 return start.Summary;
+            }
+
+            WaterViewModel? water = Body as WaterViewModel;
+            if (water is not null)
+            {
+                return water.Summary;
             }
 
             List<string> parts = [];
@@ -237,6 +264,12 @@ public sealed partial class ComponentViewModel : ObservableObject
         if (Building is not null)
         {
             Building.Refresh();
+        }
+
+        WaterViewModel? water = Body as WaterViewModel;
+        if (water is not null)
+        {
+            water.Refresh();
         }
     }
 }

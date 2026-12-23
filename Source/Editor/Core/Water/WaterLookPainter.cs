@@ -56,7 +56,8 @@ public static class WaterLookPainter
         }
 
         float depth = shore * shore * DeepestBed * 1.6f;
-        Vector2 tilt = FindTilt(look, place, depth, out float crest);
+        float crest;
+        Vector2 tilt = FindTilt(look, place, depth, out crest);
         Vector3 normal = Vector3.Normalize(new Vector3(-tilt.X, 1, -tilt.Y));
         float path = depth * 1.9f;
         float net = MathF.Pow(1 - MathF.Abs(Noise((place * 1.7f) + (tilt * 3)) - 0.5f) * 2, 6);

@@ -97,7 +97,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         tool.Points[1].Width.Should().BeApproximately(8, 0.2f);
         float pixel = viewport.Landscape.GetPixel(Vector3.Zero);
         _builder.DragAt(new Vector3(0, -0.8f - (22 * pixel), 0), new Vector3(0, -2 - (22 * pixel), 0));
-        _builder.DragAt(new Vector3(44 * pixel, 0, 0), new Vector3(88 * pixel, 0, 0));
+        _builder.DragAt(new Vector3(64 * pixel, 0, 0), new Vector3(108 * pixel, 0, 0));
 
         tool.Hot.Should().Be(1);
         LandscapePoint point = tool.Points[1];

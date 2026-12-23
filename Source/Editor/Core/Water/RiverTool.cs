@@ -23,8 +23,10 @@ public sealed class RiverTool : WaterTool
     private const float FallSlope = 0.5f;
     private const float LeastFall = 0.4f;
 
-    // Where the marks of depth and speed begin, and how long a metre a second is, in pixels.
+    // Where the marks of depth and speed begin, apart enough to tell them when the river runs toward the eye, and how long a metre a
+    // second is, in pixels.
     private const float GapPixels = 22;
+    private const float SpeedGapPixels = 42;
     private const float SpeedPixels = 22;
     private const float LeastDepth = 0.05f;
     private const float MostDepth = 30;
@@ -160,29 +162,28 @@ public sealed class RiverTool : WaterTool
         return row;
     }
 
-    protected override LandscapeHandleType FindHandle(ref int point)
+    protected override LandscapeHandleType FindHandle(ref int point, ref float least)
     {
-        if (point >= 0 && point < Points.Count)
+        int hot = point;
+        LandscapeHandleType found = base.FindHandle(ref point, ref least);
+        if (hot < 0 || hot >= Points.Count)
         {
-            float least = PointPixels;
-            LandscapeHandleType found = LandscapeHandleType.None;
-            if (Mode.IsNearer(FindDepthMark(point), ref least))
-            {
-                found = LandscapeHandleType.Depth;
-            }
-
-            if (Mode.IsNearer(FindSpeedMark(point), ref least))
-            {
-                found = LandscapeHandleType.Speed;
-            }
-
-            if (found != LandscapeHandleType.None)
-            {
-                return found;
-            }
+            return found;
         }
 
-        return base.FindHandle(ref point);
+        if (Mode.IsNearer(FindDepthMark(hot), ref least))
+        {
+            found = LandscapeHandleType.Depth;
+            point = hot;
+        }
+
+        if (Mode.IsNearer(FindSpeedMark(hot), ref least))
+        {
+            found = LandscapeHandleType.Speed;
+            point = hot;
+        }
+
+        return found;
     }
 
     protected override void Drag(LandscapeHandleType held, in LandscapeBrush brush)
@@ -217,7 +218,7 @@ public sealed class RiverTool : WaterTool
         if (Mode.TryPickLevel(point.Place.Y, out at))
         {
             float along = Vector3.Dot(at - point.Place, FindDown(Hot)) / pixel;
-            float speed = (along - GapPixels) / SpeedPixels;
+            float speed = (along - SpeedGapPixels) / SpeedPixels;
             point.Speed = Math.Clamp(MathF.Round(speed * 10) / 10, 0, MostSpeed);
             SetPoint(Hot, in point);
         }
@@ -356,7 +357,7 @@ public sealed class RiverTool : WaterTool
     private Vector3 FindSpeedMark(int point)
     {
         LandscapePoint at = Points[point];
-        float reach = Mode.GetPixel(at.Place) * (GapPixels + (at.Speed * SpeedPixels));
+        float reach = Mode.GetPixel(at.Place) * (SpeedGapPixels + (at.Speed * SpeedPixels));
         return at.Place + (FindDown(point) * reach);
     }
 }

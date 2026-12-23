@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 
+using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
@@ -40,6 +41,15 @@ internal sealed class ViewportViewModelLandscapeTestsBuilder : IDisposable
         Viewport = _builder.Build();
         Viewport.PointerMoved(Middle, Width, Height);
         return Viewport;
+    }
+
+    /// <summary>The editor's content, given to the ground as its window does.</summary>
+    public UnsavedContent GiveContent()
+    {
+        ContentManager disk = new ContentManager(_builder.ContentFolder);
+        UnsavedContent content = new UnsavedContent(disk);
+        Mode.Ground.Content = content;
+        return content;
     }
 
     public ViewportViewModel BuildWithGround()

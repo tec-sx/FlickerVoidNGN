@@ -153,7 +153,17 @@ public sealed class UnsavedContent : IContentManager
         {
             Hold(fullPath, contents);
         }
-        else if (_unsaved.Remove(fullPath))
+        else
+        {
+            Release(path);
+        }
+    }
+
+    /// <summary>Holds a file's unsaved contents no longer, as nothing uses them; who kept them gives them to <see cref="Keep"/> again when something does.</summary>
+    public void Release(string path)
+    {
+        string fullPath = GetFullPath(path);
+        if (_unsaved.Remove(fullPath))
         {
             _loaded.Remove(fullPath);
             Changed?.Invoke(fullPath);
