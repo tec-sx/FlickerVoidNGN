@@ -456,7 +456,11 @@ public sealed class TerrainModifiersTests : IDisposable
     private static float[] Heights(TerrainTable table)
     {
         float[] heights = new float[table.SamplesX * table.SamplesZ];
-        table.GetHeights(table.Origin.X, table.Origin.Z, table.Cell, table.SamplesX, table.SamplesZ, heights);
+        for (int i = 0; i < heights.Length; i++)
+        {
+            table.TryGetHeight(table.Origin.X + (i % table.SamplesX * table.Cell), table.Origin.Z + (i / table.SamplesX * table.Cell), out heights[i]);
+        }
+
         return heights;
     }
 

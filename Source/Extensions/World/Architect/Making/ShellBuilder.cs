@@ -16,14 +16,6 @@ public sealed class ShellBuilder
     private readonly List<int> _sizes = new List<int>();
     private int _shells;
 
-    public int ShellCount
-    {
-        get
-        {
-            return _shells;
-        }
-    }
-
     public void Clear()
     {
         _points.Clear();

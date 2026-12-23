@@ -20,7 +20,6 @@ public sealed class FloatTableTests : IDisposable
         _builder.Run(1200);
 
         FloatTable floats = _builder.Extension.Floats;
-        floats.IsAfloat(crate).Should().BeTrue();
         floats.GetSubmerged(crate).Should().BeApproximately(0.5f, 0.12f, "at twice what it weighs half of it is under");
         _builder.Game.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(0, 0.15f);
     }
@@ -49,7 +48,7 @@ public sealed class FloatTableTests : IDisposable
 
         _builder.Run(60);
 
-        _builder.Extension.Floats.IsAfloat(crate).Should().BeFalse();
+        _builder.Extension.Floats.GetSubmerged(crate).Should().Be(0);
         _builder.Game.Physics.Fluids.Has(crate).Should().BeFalse();
     }
 
@@ -75,7 +74,7 @@ public sealed class FloatTableTests : IDisposable
         _builder.Run(30);
         _builder.Game.Physics.SetVelocity(crate, Vector3.Zero);
 
-        _builder.Waters.SetLevel(lake, 1);
+        _builder.Lift(lake, 1);
         _builder.Run(600);
 
         _builder.Game.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(1, 0.2f);

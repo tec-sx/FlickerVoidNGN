@@ -66,23 +66,6 @@ public sealed class TerrainTableTests : IDisposable
     }
 
     [Fact]
-    public void HeightsAreReadOnAGridWithNothingWhereThereIsNoGround()
-    {
-        _builder.WithCell(1).Build();
-        _builder.Shape((x, z) => x + (10 * z));
-        _builder.CutCell(2, 0);
-
-        float[] heights = new float[8];
-        _builder.Table.GetHeights(-0.5f, 0.5f, 1, 4, 2, heights);
-
-        float.IsNaN(heights[0]).Should().BeTrue();
-        heights[1].Should().BeApproximately(5.5f, 1e-4f);
-        heights[2].Should().BeApproximately(6.5f, 1e-4f);
-        float.IsNaN(heights[3]).Should().BeTrue();
-        heights[7].Should().BeApproximately(17.5f, 1e-4f);
-    }
-
-    [Fact]
     public void ANormalLeansWithTheSlope()
     {
         TerrainTable table = _builder.Build();
@@ -313,23 +296,6 @@ public sealed class TerrainTableTests : IDisposable
         HeightAt(5, 5).Should().Be(0);
         HeightAt(32 + 5, 5).Should().Be(5 + (100 * (32 + 5)));
         table.LayerNames.Length.Should().Be(3);
-    }
-
-    [Fact]
-    public void AMapPictureShadesTheSlopesAndLeavesHolesClear()
-    {
-        TerrainTable table = _builder.Build();
-        _builder.Shape((x, z) => MathF.Abs(x - 16));
-        _builder.CutCell(63, 63);
-
-        byte[] rgba = new byte[64 * 64 * 4];
-        table.WritePicture(rgba, 64, 64);
-
-        int lit = rgba[(32 * 64 + 50) * 4 + 1];
-        int shaded = rgba[(32 * 64 + 10) * 4 + 1];
-        lit.Should().BeGreaterThan(shaded + 10, "the light comes from the north-west");
-        rgba[^1].Should().Be(0);
-        rgba[3].Should().Be(255);
     }
 
     [Fact]

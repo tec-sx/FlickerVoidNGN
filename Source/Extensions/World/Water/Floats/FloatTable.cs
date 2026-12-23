@@ -85,11 +85,6 @@ public sealed class FloatTable
         }
     }
 
-    public bool IsAfloat(Entity entity)
-    {
-        return _rows.Get(entity).Submerged > 0;
-    }
-
     /// <summary>How much of it was under the water when it was last awake, 0 to 1.</summary>
     public float GetSubmerged(Entity entity)
     {

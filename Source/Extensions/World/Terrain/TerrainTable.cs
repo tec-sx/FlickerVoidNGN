@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -196,27 +195,6 @@ public sealed class TerrainTable
         return grid.TryGetNormal(x, z, out normal);
     }
 
-    /// <summary>Heights on a grid of points, <paramref name="step"/> metres apart, row by row from the first; NaN where there is no ground.</summary>
-    public void GetHeights(float originX, float originZ, float step, int width, int depth, Span<float> heights)
-    {
-        TerrainGrid? grid = _grid;
-        for (int row = 0; row < depth; row++)
-        {
-            float z = originZ + (row * step);
-            for (int column = 0; column < width; column++)
-            {
-                float height = 0;
-                bool found = grid is not null && grid.TryGetHeight(originX + (column * step), z, out height);
-                if (!found)
-                {
-                    height = float.NaN;
-                }
-
-                heights[(row * width) + column] = height;
-            }
-        }
-    }
-
     /// <summary>
     /// The final layers' weights by their numbers, summing to 1, into a span as long as <see cref="LayerNames"/>; how many were written,
     /// 0 outside the ground and in a hole.
@@ -294,39 +272,6 @@ public sealed class TerrainTable
     public bool IsTile(Entity entity)
     {
         return _tiles.IsTile(entity);
-    }
-
-    /// <summary>
-    /// The ground from above for a map, north (least z) at the top: its colour under a light from the north-west, RGBA a texel, holes
-    /// see-through.
-    /// </summary>
-    public void WritePicture(Span<byte> rgba, int width, int height)
-    {
-        TerrainGrid grid = Loaded();
-        Vector3 light = Vector3.Normalize(new Vector3(-1, 2, -1));
-        float stepX = (grid.SamplesX - 1) * grid.Cell / width;
-        float stepZ = (grid.SamplesZ - 1) * grid.Cell / height;
-        for (int row = 0; row < height; row++)
-        {
-            float z = grid.Origin.Z + ((row + 0.5f) * stepZ);
-            for (int column = 0; column < width; column++)
-            {
-                float x = grid.Origin.X + ((column + 0.5f) * stepX);
-                Span<byte> texel = rgba.Slice(((row * width) + column) * 4, 4);
-                Vector3 color;
-                if (!grid.TryGetColor(x, z, out color))
-                {
-                    texel.Clear();
-                    continue;
-                }
-
-                Vector3 normal;
-                grid.TryGetNormal(x, z, out normal);
-                float lit = 0.6f + (0.4f * MathF.Max(Vector3.Dot(normal, light), 0));
-                uint shown = Srgb.Pack(color * lit);
-                BinaryPrimitives.WriteUInt32LittleEndian(texel, shown);
-            }
-        }
     }
 
     /// <summary>What the ground is made of; its layers are changed with <see cref="SetLayers"/>.</summary>
@@ -469,13 +414,6 @@ public sealed class TerrainTable
         int firstX = tileX * TerrainGrid.TileCells;
         int firstZ = tileZ * TerrainGrid.TileCells;
         MarkChanged(firstX, firstZ, firstX + side - 1, firstZ + side - 1, data);
-    }
-
-    /// <summary>Whether the tile differs from its file since the ground was loaded or saved.</summary>
-    public bool IsTileUnsaved(int tileX, int tileZ)
-    {
-        TerrainGrid grid = Loaded();
-        return (grid.Flags[(tileZ * grid.TilesX) + tileX] & TileFlags.Unsaved) != 0;
     }
 
     /// <summary>
