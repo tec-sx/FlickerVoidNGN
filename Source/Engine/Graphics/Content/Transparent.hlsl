@@ -2,7 +2,8 @@
 // surface through its master's SurfaceOf, as Geometry.hlsl is. The surface's albedo is the glass's tint, and its alpha how much
 // paint covers the glass (grime, a painted sign): clear glass shows the lit scene behind it (FrameData.Behind) bent by its
 // normal (the material's bend) and blurred (its frost), times its tint, with a Fresnel reflection of the ambient light and the
-// probes toward its edges, and the sun's and the lamps' highlights; its paint is lit as the lighting pass lights paint. Its own
+// probes toward its edges, and the sun's and the lamps' highlights; its paint is lit as the
+// lighting pass lights paint. A glass with no specular, such as a mark on the ground, reflects and shines nothing. Its own
 // light is seen through the fog before it, and the scene behind keeps its coverage, so the canvas shows through glass as it
 // shows through what is behind it.
 
@@ -105,7 +106,12 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
     }
 
     float facing = saturate(dot(normal, toCamera));
-    float fresnel = GlassReflectance + (1 - GlassReflectance) * pow(1 - facing, 5);
+    float fresnel = 0;
+    if (material.Specular > 0)
+    {
+        fresnel = GlassReflectance + (1 - GlassReflectance) * pow(1 - facing, 5);
+    }
+
     float3 reflected = reflect(-toCamera, normal);
     float3 reflection = frame.Ambient * IndoorAmbient(frame, indoorPoint) + SampleProbes(frame, position, reflected, toCamera);
     if (frame.Reflection != None)
