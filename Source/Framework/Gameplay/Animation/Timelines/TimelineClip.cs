@@ -25,6 +25,15 @@ public abstract class TimelineClip
         }
     }
 
+    /// <summary>The place it warps to, looks at or reaches for; null for a clip of another kind.</summary>
+    public virtual TimelinePlace? Place
+    {
+        get
+        {
+            return null;
+        }
+    }
+
     /// <summary>How much the clip counts at <paramref name="time"/>: rising over its blend in and falling over its blend out, 0 outside it.</summary>
     public float WeightAt(float time)
     {

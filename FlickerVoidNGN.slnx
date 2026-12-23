@@ -15,6 +15,7 @@
     <Project Path="Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/Population/">
+    <Project Path="Source/Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
     <Project Path="Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
     <Project Path="Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <Project Path="Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
@@ -90,6 +91,7 @@
     <Project Path="Tests/Extensions/Interface/Debug/Straylight.Extensions.Debug.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Extensions/Population/">
+    <Project Path="Tests/Extensions/Population/Acts/Straylight.Extensions.Acts.Tests.csproj" />
     <Project Path="Tests/Extensions/Population/Boids/Straylight.Extensions.Boids.Tests.csproj" />
     <Project Path="Tests/Extensions/Population/Character/Straylight.Extensions.Character.Tests.csproj" />
     <Project Path="Tests/Extensions/Population/Senses/Straylight.Extensions.Senses.Tests.csproj" />

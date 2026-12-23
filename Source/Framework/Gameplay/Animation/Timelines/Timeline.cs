@@ -323,23 +323,13 @@ public sealed class Timeline
     private static int Check(TimelineClip clip, TimelineBinding[] bindings, string name, out int placed)
     {
         int item = -1;
-        TimelinePlace? place = null;
-        switch (clip)
+        AttachClip? attach = clip as AttachClip;
+        if (attach is not null)
         {
-            case AttachClip attach:
-                item = Find(bindings, attach.Item, name);
-                break;
-            case WarpClip warp:
-                place = warp.Target;
-                break;
-            case LookClip look:
-                place = look.Target;
-                break;
-            case ReachClip reach:
-                place = reach.Target;
-                break;
+            item = Find(bindings, attach.Item, name);
         }
 
+        TimelinePlace? place = clip.Place;
         placed = -1;
         if (place is not null)
         {

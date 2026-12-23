@@ -13,6 +13,14 @@ public sealed class WarpClip : TimelineClip
 
     public WarpChannels Channels = WarpChannels.Both;
 
+    public override TimelinePlace? Place
+    {
+        get
+        {
+            return Target;
+        }
+    }
+
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {
         Joint = reader.ReadString(data, "joint", Joint);

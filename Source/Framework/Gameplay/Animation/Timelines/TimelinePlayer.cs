@@ -632,7 +632,7 @@ public sealed class TimelinePlayer
             for (int clip = 0; clip < found.Clips.Length; clip++)
             {
                 int binding = found.Places[clip];
-                TimelinePlace? wanted = PlaceOf(found.Clips[clip]);
+                TimelinePlace? wanted = found.Clips[clip].Place;
                 if (wanted is null || binding < 0 || IsRole(wanted.Place))
                 {
                     continue;
@@ -682,29 +682,6 @@ public sealed class TimelinePlayer
         }
 
         return false;
-    }
-
-    private static TimelinePlace? PlaceOf(TimelineClip clip)
-    {
-        WarpClip? warp = clip as WarpClip;
-        if (warp is not null)
-        {
-            return warp.Target;
-        }
-
-        LookClip? look = clip as LookClip;
-        if (look is not null)
-        {
-            return look.Target;
-        }
-
-        ReachClip? reach = clip as ReachClip;
-        if (reach is not null)
-        {
-            return reach.Target;
-        }
-
-        return null;
     }
 
     /// <summary>Whether the place is found without a joint or named place of its own: a role of the thing, or a name a finder knows.</summary>
@@ -1082,7 +1059,7 @@ public sealed class TimelinePlayer
         place = default;
         TimelineTrack found = play.Timeline.Tracks[track];
         int binding = found.Places[clip];
-        TimelinePlace? wanted = PlaceOf(found.Clips[clip]);
+        TimelinePlace? wanted = found.Clips[clip].Place;
         if (wanted is null || binding < 0)
         {
             return false;
