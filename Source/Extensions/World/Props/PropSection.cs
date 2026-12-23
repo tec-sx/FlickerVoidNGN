@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Extensions.Props.Seats;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Saves;
@@ -9,7 +10,7 @@ namespace Straylight.Extensions.Props;
 /// <summary>
 /// What play did to the props, in a save: of each that is not as its scene made it, where it lies and how it moves, how it looks,
 /// whether it is on, broken, burning or wet, how far its parts stand open and where its pieces lie. Parts go by their names, so a
-/// file changed since loses only what it no longer has. Whose hands held one is for the kit that holds to say.
+/// file changed since loses only what it no longer has. Who sits on what, by the seats' names. Whose hands held one is for the kit that holds to say.
 /// </summary>
 public sealed class PropSection : SaveSection
 {
@@ -37,7 +38,7 @@ public sealed class PropSection : SaveSection
     {
         get
         {
-            return 1;
+            return 2;
         }
     }
 
@@ -65,6 +66,8 @@ public sealed class PropSection : SaveSection
                 writer.EndBlock(block);
             }
         }
+
+        WriteSeats(writer);
     }
 
     public override void Read(ref SaveReader reader, int version)
@@ -78,6 +81,66 @@ public sealed class PropSection : SaveSection
             if (!entity.IsNone && _props.Has(entity))
             {
                 Read(ref block, entity);
+            }
+        }
+
+        _props.Seats.Clear();
+        if (version >= 2)
+        {
+            ReadSeats(ref reader);
+        }
+    }
+
+    // Who gets up is up, and who is on the way to a seat goes there again.
+    private void WriteSeats(SaveWriter writer)
+    {
+        ReadOnlySpan<Entity> sitters = _props.Seats.Sitters;
+        writer.Write(sitters.Length);
+        for (int i = 0; i < sitters.Length; i++)
+        {
+            Entity prop;
+            int seat;
+            _props.Seats.TryFindSeatOf(sitters[i], out prop, out seat);
+            EntityId who = _game.Names.GetId(sitters[i]);
+            EntityId thing = _game.Names.GetId(prop);
+            SeatStateType state = _props.Seats.GetState(sitters[i]);
+            string name = string.Empty;
+            if (_props.Has(prop))
+            {
+                name = _props.GetFile(prop).Helpers[seat].Name;
+            }
+
+            writer.Write(who);
+            writer.Write(thing);
+            writer.Write(name);
+            writer.Write((int)state);
+        }
+    }
+
+    private void ReadSeats(ref SaveReader reader)
+    {
+        int count = reader.ReadCount(2 * sizeof(ulong));
+        for (int i = 0; i < count; i++)
+        {
+            EntityId whoId = reader.ReadId();
+            EntityId propId = reader.ReadId();
+            string name = reader.ReadText();
+            SeatStateType state = (SeatStateType)reader.ReadInt();
+            Entity who = _game.Names.Find(whoId);
+            Entity prop = _game.Names.Find(propId);
+            if (who.IsNone || prop.IsNone || !_props.Has(prop))
+            {
+                continue;
+            }
+
+            int seat = _props.GetFile(prop).FindHelper(name);
+            if (state == SeatStateType.Seated)
+            {
+                _props.Seats.Seat(who, prop, seat);
+            }
+            else if (state == SeatStateType.Coming)
+            {
+                _props.Seats.Send(who, prop, seat, false);
             }
         }
     }

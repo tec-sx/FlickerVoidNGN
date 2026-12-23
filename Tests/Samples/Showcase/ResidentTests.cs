@@ -1,7 +1,10 @@
 using System.Numerics;
 using Straylight.Extensions.Architect;
 using Straylight.Extensions.Architect.Elevators;
+using Straylight.Extensions.Props;
+using Straylight.Extensions.Props.Seats;
 using Straylight.Framework;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Samples.Showcase.Tests;
@@ -69,6 +72,49 @@ public sealed class ResidentTests : IDisposable
 
         rides.Should().BeGreaterThan(0);
         _builder.Told.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Tavern", 6)]
+    [InlineData("House", 5)]
+    public void WhoSitsHasTheirHipsOnTheSeatAndTheirFeetOnTheGroundWhateverTheirSize(string level, int count)
+    {
+        Game game = _builder.Build(level, false);
+        LevelTestsBuilder.Run(game, 90);
+        PropSeats seats = game.Modules.Get<PropsExtension>().Props.Seats;
+        AnimatorTable animators = game.Animation.Animators;
+
+        seats.Sitters.Length.Should().Be(count);
+        foreach (Entity who in seats.Sitters)
+        {
+            string name = game.Names.GetName(who);
+            float size = game.Transforms.GetLocal(who).Scale.Y;
+            Entity prop;
+            int seat;
+            seats.TryFindSeatOf(who, out prop, out seat);
+            Vector3 place;
+            Quaternion turn;
+            game.Modules.Get<PropsExtension>().Props.GetPlace(prop, seat, out place, out turn);
+            Vector3 hip;
+            Vector3 foot;
+            Vector3 hand;
+            animators.TryGetJoint(who, "thigh_l", out hip, out _).Should().BeTrue();
+            animators.TryGetJoint(who, "foot_l", out foot, out _);
+            animators.TryGetJoint(who, "hand_l", out hand, out _);
+            float over = hip.Y - place.Y;
+            over.Should().BeInRange(0.05f * size, 0.13f * size, "{0} sits on the seat", name);
+            Vector3 back = Vector3.Transform(hip - place, Quaternion.Conjugate(turn));
+            back.Z.Should().BeApproximately(0.13f * size, 0.03f, "{0} leans on the back of it", name);
+            float floor = game.Transforms.GetWorldPosition(prop).Y;
+            float ankle = foot.Y - floor;
+            ankle.Should().BeGreaterThan(0.05f * size, "{0} has no foot in the floor", name);
+            if (size > 0.9f)
+            {
+                ankle.Should().BeLessThan(0.14f, "{0} has the feet on the floor", name);
+            }
+
+            (hand.Y - hip.Y).Should().BeInRange(0, 0.3f, "{0} has the hands on the knees", name);
+        }
     }
 
     private static Entity Find(Game game, string name)

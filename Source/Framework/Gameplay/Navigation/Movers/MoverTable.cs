@@ -435,8 +435,28 @@ public sealed class MoverTable
         return _orders[RowOf(entity)] == MoverStateType.Walking;
     }
 
+    /// <summary>Whether a mover off the ground was told to go on, by a place or a direction, and waits to be put down.</summary>
+    public bool WantsOn(Entity entity)
+    {
+        int row = RowOf(entity);
+        return _states[row] == MoverStateType.Off && (_orders[row] == MoverStateType.Walking || _orders[row] == MoverStateType.Steered);
+    }
+
     /// <summary>The feet of a mover off the ground are at the height from now on, with the next step of its body, as on a floor that rises under it.</summary>
     public void Carry(Entity entity, float height)
+    {
+        int row = RowOf(entity);
+        if (_states[row] == MoverStateType.Off)
+        {
+            Follow(row);
+            _positions[row].Y = height;
+            _offPoints[row].Y = height;
+            WritePlace(row, entity);
+        }
+    }
+
+    /// <summary>The feet of a mover off the ground are at the place from now on and it looks the way of the angle, in radians about the vertical, as of somebody who sits down.</summary>
+    public void Carry(Entity entity, Vector3 feet, float yaw)
     {
         int row = RowOf(entity);
         if (_states[row] != MoverStateType.Off)
@@ -445,8 +465,20 @@ public sealed class MoverTable
         }
 
         Follow(row);
-        _positions[row].Y = height;
-        _offPoints[row].Y = height;
+        if (_positions[row] == feet && _yaws[row] == yaw)
+        {
+            return;
+        }
+
+        _positions[row] = feet;
+        _offPoints[row] = feet;
+        _yaws[row] = yaw;
+        _facePoints[row] = feet + new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw));
+        WritePlace(row, entity);
+    }
+
+    private void WritePlace(int row, Entity entity)
+    {
         Vector3 place = _positions[row];
         place.Y += _descriptions[row].GroundOffset + _lifts[row];
         Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaws[row]);

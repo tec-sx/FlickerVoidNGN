@@ -26,4 +26,8 @@ public enum PropEventType : byte
 
     /// <summary>It came into the water.</summary>
     FellIn,
+
+    /// <summary>Somebody sat down on a seat of it, or got up; the part is the seat's number among the file's helpers.</summary>
+    Sat,
+    Stood,
 }

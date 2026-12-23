@@ -4,7 +4,10 @@
   "targetKey": "Keeper.Gather",
   "states": [
     { "name": "Keeper.Rest", "tasks": [ { "type": "wait", "seconds": 1.5 } ],
-      "transitions": [ { "on": "succeeded", "to": "Keeper.Choose" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
+      "transitions": [ { "on": "succeeded", "to": "Keeper.Sit", "conditions": [ { "type": "seatFree", "radius": 5 } ] },
+        { "on": "succeeded", "to": "Keeper.Choose" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
+    { "name": "Keeper.Sit", "tasks": [ { "type": "sit", "radius": 5 }, { "type": "wait", "seconds": 8 } ],
+      "transitions": [ { "on": "completed", "to": "Keeper.Choose" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
     { "name": "Keeper.Choose", "tasks": [ { "type": "pickPoint" } ],
       "transitions": [ { "on": "succeeded", "to": "Keeper.Wander" } ] },
     { "name": "Keeper.Wander", "tasks": [ { "type": "moveTo", "to": "Keeper.Goal" } ],

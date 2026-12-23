@@ -143,7 +143,12 @@ public sealed class ActorRig
             RigLimb found = new RigLimb(name, joints, limb.Solver, Vector3.UnitZ);
             if (limb.Solver != IkSolver.Chain)
             {
-                Vector3 bend = FindRestBend(found.Upper, found.Lower, found.End);
+                Vector3 bend = limb.Bend;
+                if (bend == Vector3.Zero)
+                {
+                    bend = FindRestBend(found.Upper, found.Lower, found.End);
+                }
+
                 found = new RigLimb(name, joints, limb.Solver, bend);
             }
 

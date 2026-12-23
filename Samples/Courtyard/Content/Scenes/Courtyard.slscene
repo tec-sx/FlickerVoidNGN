@@ -388,6 +388,29 @@
       }
     },
     {
+      "id": "0000000000000017",
+      "name": "Bench",
+      "transform": {
+        "position": [
+          -6.5,
+          0,
+          -4
+        ],
+        "rotation": [
+          0,
+          0.4886,
+          0,
+          0.8725
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Bench.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Seat"
+      }
+    },
+    {
       "id": "0000000000000014",
       "name": "Pot",
       "transform": {

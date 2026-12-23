@@ -25,4 +25,7 @@ public enum PropFlags : ushort
 
     /// <summary>The fire has blackened it: it is drawn with its burnt looks.</summary>
     Charred = 512,
+
+    /// <summary>Somebody sits on it or comes to, so it stands firm.</summary>
+    Seated = 1024,
 }

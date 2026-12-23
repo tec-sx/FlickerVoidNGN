@@ -30,7 +30,7 @@ public sealed class ProximityGrid
     private int[] _rows = new int[64];
     private Entity[] _found = new Entity[64];
 
-    internal ProximityGrid(TransformManager transforms, TagRegistry tags, float cellSize)
+    public ProximityGrid(TransformManager transforms, TagRegistry tags, float cellSize)
     {
         _transforms = transforms;
         _tags = tags;
@@ -238,8 +238,8 @@ public sealed class ProximityGrid
         return _entries[row].Position;
     }
 
-    /// <summary>Reads every tracked entity's place and moves the ones that crossed into another cell.</summary>
-    internal void Update()
+    /// <summary>Reads every tracked entity's place and moves the ones that crossed into another cell; Navigation does it each frame for its own, whoever keeps another before asking it.</summary>
+    public void Update()
     {
         ReadOnlySpan<Entity> entities = _map.Entities;
         GridEntry[] entries = _entries;

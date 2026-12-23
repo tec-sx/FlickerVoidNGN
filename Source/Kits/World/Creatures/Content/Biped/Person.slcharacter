@@ -8,8 +8,8 @@
   },
   "ik": {
     "limbs": {
-      "Arm.Left": { "root": "upperarm_l", "end": "hand_l" },
-      "Arm.Right": { "root": "upperarm_r", "end": "hand_r" },
+      "Arm.Left": { "root": "upperarm_l", "end": "hand_l", "bend": [0, 0, -1] },
+      "Arm.Right": { "root": "upperarm_r", "end": "hand_r", "bend": [0, 0, -1] },
       "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
       "Leg.Right": { "root": "thigh_r", "end": "foot_r" }
     },

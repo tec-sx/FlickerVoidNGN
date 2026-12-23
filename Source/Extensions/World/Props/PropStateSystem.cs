@@ -27,6 +27,7 @@ internal sealed class PropStateSystem : GameSystem
             _props.Parts.Update(time.Seconds);
             _props.Elements.Update(time.Seconds);
             _props.Lights.Update(time.Seconds);
+            _props.Seats.Update(time.Seconds);
         }
 
         _props.PublishEvents();

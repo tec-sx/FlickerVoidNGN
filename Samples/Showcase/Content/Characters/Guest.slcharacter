@@ -1,0 +1,2 @@
+// Somebody who sits: the Creatures kit's person, whose limbs go where the seat puts them.
+{ "extends": "Kits/Creatures/Biped/Person.slcharacter", "setup": "Animations/Guest.slanim" }

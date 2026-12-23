@@ -26,6 +26,9 @@
     <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Straylight.Samples.Courtyard.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="../Showcase/PictureFile.cs" Link="PictureFile.cs" />
   </ItemGroup>
   <ItemGroup>
