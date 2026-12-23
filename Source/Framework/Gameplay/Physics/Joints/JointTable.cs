@@ -101,12 +101,17 @@ public sealed class JointTable : IDisposable
         {
             frequency = Math.Clamp(description.Frequency, 0, HoldFrequency);
             damping = SpringDamping;
-            settings.MaxFrictionTorque = Math.Clamp(description.Friction, 0, DefaultLimit);
         }
 
         settings.MotorSettings = new Jolt.MotorSettings(frequency, damping, DefaultLimit, torque);
         Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
         Jolt.HingeConstraint hinge = (Jolt.HingeConstraint)constraint;
+        if (description.IsFree)
+        {
+            // Set on the joint itself: the settings' friction reaches no joint on Windows.
+            hinge.MaxFrictionTorque = Math.Clamp(description.Friction, 0, DefaultLimit);
+        }
+
         if (!description.IsFree || frequency > 0)
         {
             hinge.MotorState = Jolt.MotorState.Position;
@@ -139,14 +144,13 @@ public sealed class JointTable : IDisposable
         settings.LimitsMin = min;
         settings.LimitsMax = max;
         settings.MotorSettings = new Jolt.MotorSettings(HoldFrequency, HoldDamping, force, DefaultLimit);
-        if (description.IsFree)
-        {
-            settings.MaxFrictionForce = Math.Clamp(description.Friction, 0, DefaultLimit);
-        }
-
         Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
         Jolt.SliderConstraint slider = (Jolt.SliderConstraint)constraint;
-        if (!description.IsFree)
+        if (description.IsFree)
+        {
+            slider.MaxFrictionForce = Math.Clamp(description.Friction, 0, DefaultLimit);
+        }
+        else
         {
             slider.MotorState = Jolt.MotorState.Position;
             slider.TargetPosition = 0;
