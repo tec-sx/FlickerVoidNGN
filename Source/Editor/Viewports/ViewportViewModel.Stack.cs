@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Architect;
-using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Viewports;
@@ -133,7 +133,7 @@ public sealed partial class ViewportViewModel
             return mesh.Entity.Name;
         }
 
-        CharacterStage? stage = mode as CharacterStage;
+        CreationStage? stage = mode as CreationStage;
         if (stage is not null)
         {
             return System.IO.Path.GetFileNameWithoutExtension(stage.Path);

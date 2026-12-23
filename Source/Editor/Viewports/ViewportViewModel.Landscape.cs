@@ -98,7 +98,7 @@ public sealed partial class ViewportViewModel
     /// <summary>The axes and the snap of the gizmo, which no Landscape tool follows.</summary>
     public bool ShowsGizmoBar
     {
-        get { return !IsCharacter && (!IsLandscape || Landscape.Tool is null); }
+        get { return !IsCreating && (!IsLandscape || Landscape.Tool is null); }
     }
 
     /// <summary>The tool in hand, the brush and what the held keys change, for the line at the window's foot.</summary>

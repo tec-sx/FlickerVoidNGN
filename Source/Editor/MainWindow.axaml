@@ -13,6 +13,7 @@
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:environments="using:Straylight.Editor.Environments"
         xmlns:models="using:Straylight.Editor.Assets.Models"
+        xmlns:creations="using:Straylight.Editor.Creations"
         xmlns:characters="using:Straylight.Editor.Assets.Characters"
         xmlns:clipViews="using:Straylight.Editor.Assets.Clips"
         xmlns:blendSpaceViews="using:Straylight.Editor.Assets.BlendSpaces"
@@ -567,6 +568,15 @@
                 </Panel>
               </Panel>
             </TabItem>
+            <TabItem IsVisible="{Binding ShowsCreation}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{Binding CreatorIcon}" />
+                  <TextBlock Text="{Binding Creation.Kind, FallbackValue=''}" ToolTip.Tip="{Binding CreatorHeading}" />
+                </StackPanel>
+              </TabItem.Header>
+              <ContentControl Content="{Binding Creation}" />
+            </TabItem>
           </TabControl>
         </Panel>
         <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
@@ -610,6 +620,7 @@
                 </StackPanel>
               </TabItem.Header>
               <Panel>
+                <creations:CreationPartsView DataContext="{Binding Creation}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Panel IsVisible="{Binding ShowsCharacterExplorer}">
                   <characters:CharacterExplorerView DataContext="{Binding Character, FallbackValue={x:Null}}" />
                 </Panel>

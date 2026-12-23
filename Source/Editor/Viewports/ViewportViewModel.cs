@@ -308,6 +308,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             _landscape!.Advance(seconds);
         }
 
+        Creation?.Advance(in input, seconds);
         Mode.Update();
         Notice.Advance();
     }
@@ -441,6 +442,11 @@ public sealed partial class ViewportViewModel : ObservableObject
         if (transform is not null)
         {
             return PressTransformKey(transform, key, modifiers);
+        }
+
+        if (Creation is not null && modifiers == ChordModifiers.None && Creation.KeyPressed(key))
+        {
+            return true;
         }
 
         if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers) || PressLandscapeKey(key, modifiers))

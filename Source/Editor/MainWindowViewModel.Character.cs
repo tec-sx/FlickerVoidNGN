@@ -31,7 +31,7 @@ public sealed partial class MainWindowViewModel
     public bool ShowsCharacterExplorer => Character is not null;
 
     /// <summary>The outliner's creator tab's title: the character's name in the Character Tool, else Parts.</summary>
-    public string PartsTitle => Character?.Name ?? "Parts";
+    public string PartsTitle => Character?.Name ?? Creation?.Name ?? "Parts";
 
     partial void OnCharacterChanged(CharacterToolViewModel? oldValue, CharacterToolViewModel? newValue)
     {

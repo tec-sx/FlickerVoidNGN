@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Numerics;
 
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Viewports;
@@ -11,16 +13,25 @@ public sealed partial class ViewportViewModel
 {
     private static readonly PropertyChangedEventArgs CreatorChangedArgs = new PropertyChangedEventArgs(nameof(Creator));
 
-    /// <summary>The character being made, while the viewport shows it alone; null in the scene. The kits' creators come back here.</summary>
+    /// <summary>The creation being made, while the viewport shows it alone; null in the scene.</summary>
+    public CreationStage? Creation
+    {
+        get { return Mode as CreationStage; }
+    }
+
+    /// <summary>The character being made; null in the scene and for any other creation.</summary>
     public CharacterStage? Creator
     {
         get { return Mode as CharacterStage; }
     }
 
+    /// <summary>What a creation's own bar over the viewport shows, by the view its type has; null for none.</summary>
+    public object? CreationBar { get; private set; }
+
     /// <summary>Whether a creation is being made, which hides the scene's icons, selection and gizmo.</summary>
     public bool IsCreating
     {
-        get { return Creator is not null; }
+        get { return Creation is not null; }
     }
 
     /// <summary>The file of the creation being made, as a content path, or null in the scene.</summary>
@@ -33,9 +44,10 @@ public sealed partial class ViewportViewModel
     /// Makes the creation in the viewport over the editor open, which hides until it closes: clicks go to it, the selection is
     /// cleared and the view frames it.
     /// </summary>
-    public void EnterCreator(CharacterStage creator, string file)
+    public void EnterCreator(CreationStage creator, string file, object? bar = null)
     {
         LeaveCreator();
+        CreationBar = bar;
         CreatorFile = file;
         PushMode(creator, true);
         ModeType = ViewportModeType.Composition;
@@ -47,7 +59,7 @@ public sealed partial class ViewportViewModel
     [RelayCommand]
     public void LeaveCreator()
     {
-        CharacterStage? creator = Creator;
+        CreationStage? creator = Creation;
         if (creator is null)
         {
             return;
@@ -55,42 +67,35 @@ public sealed partial class ViewportViewModel
 
         CreatorLeft?.Invoke();
         CreatorFile = null;
+        CreationBar = null;
         creator.Dispose();
         PopMode();
     }
 
-    /// <summary>Frames the character on its stage: its bounds once posed, else a person's height at the origin.</summary>
+    /// <summary>Frames the creation on its stage by its bounds.</summary>
     public void FrameCreation()
     {
-        if (Creator is not { } creator)
+        CreationStage? creation = Creation;
+        if (creation is null)
         {
             return;
         }
 
-        System.Numerics.Vector3 low = new System.Numerics.Vector3(-0.5f, 0, -0.5f);
-        System.Numerics.Vector3 high = new System.Numerics.Vector3(0.5f, 1.8f, 0.5f);
-        Straylight.Framework.Animation.Skeletons.Skeleton? skeleton;
-        System.ReadOnlySpan<Straylight.Framework.Animation.Skeletons.JointTransform> pose;
-        if (creator.TryGetPose(out skeleton, out pose) && pose.Length > 0)
-        {
-            low = new System.Numerics.Vector3(float.MaxValue);
-            high = new System.Numerics.Vector3(float.MinValue);
-            for (int joint = 0; joint < pose.Length; joint++)
-            {
-                low = System.Numerics.Vector3.Min(low, pose[joint].Translation);
-                high = System.Numerics.Vector3.Max(high, pose[joint].Translation);
-            }
-        }
-
-        System.Numerics.Vector3 center = (low + high) / 2;
-        float radius = System.Numerics.Vector3.Distance(low, high) / 2;
+        Vector3 low;
+        Vector3 high;
+        creation.GetBounds(out low, out high);
+        Vector3 center = (low + high) / 2;
+        float radius = Vector3.Distance(low, high) / 2;
         float aspect = GetFramedAspect();
         Camera.Frame(center, System.MathF.Max(radius, 0.5f), aspect);
     }
 
     private void NotifyCreator()
     {
+        ToolRail.Refresh();
         OnPropertyChanged(CreatorChangedArgs);
+        OnPropertyChanged(nameof(Creation));
+        OnPropertyChanged(nameof(CreationBar));
         OnPropertyChanged(nameof(IsCreating));
         OnPropertyChanged(nameof(CreatorFile));
         OnPropertyChanged(nameof(IsCharacter));

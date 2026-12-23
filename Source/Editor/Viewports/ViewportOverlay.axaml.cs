@@ -55,7 +55,7 @@ public sealed partial class ViewportOverlay : UserControl
 
         IReadOnlyList<MusicAreaLabel> labels = [];
         // A creator draws its creation alone, so the level's music areas are not named over it.
-        if (DataContext is ViewportViewModel { IsGameView: false, Creator: null } viewModel && Bounds.Width >= 1 && Bounds.Height >= 1)
+        if (DataContext is ViewportViewModel { IsGameView: false, Creation: null } viewModel && Bounds.Width >= 1 && Bounds.Height >= 1)
         {
             labels = MusicAreaLabels.Collect(viewModel.Scene, viewModel.Camera, (int)Bounds.Width, (int)Bounds.Height, viewModel.MusicTint);
         }

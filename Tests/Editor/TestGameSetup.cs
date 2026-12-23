@@ -7,12 +7,13 @@ using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Props;
 using Straylight.Extensions.Senses;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Water;
 using Straylight.Framework;
 
 namespace Straylight.Editor.Tests;
 
-/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage and the PropsSenses as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
+/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage and the PropsSensesVehicles as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
 public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
@@ -31,7 +32,7 @@ public sealed class TestGameSetup : GameSetup
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension() };
+        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension() };
     }
 
     public override void Dispose()

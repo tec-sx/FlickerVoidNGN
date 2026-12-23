@@ -5,7 +5,7 @@
              x:Class="Straylight.Editor.Viewports.ToolRailView"
              x:DataType="viewports:ToolRailViewModel">
   <!-- The tools of what is being edited, one column on the viewport's left edge: the chosen one, or the one whose key was pressed, is lit. -->
-  <Border Classes="viewportBar" Height="NaN" Padding="3">
+  <Border Classes="viewportBar" Height="NaN" Padding="3" IsVisible="{Binding !!Groups.Count}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <ItemsControl ItemsSource="{Binding Groups}">
       <ItemsControl.ItemTemplate>

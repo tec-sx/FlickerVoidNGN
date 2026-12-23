@@ -57,6 +57,12 @@ public sealed partial class ToolRailViewModel : ObservableObject
             return BuildArchitect(architect);
         }
 
+        // A creation's handles are always there: no tool moves it.
+        if (_viewport.Creation is not null && _viewport.Creator is null)
+        {
+            return Array.Empty<ToolGroup>();
+        }
+
         GizmoMode mode = _viewport.GizmoMode;
         List<ToolGroup> groups =
         [

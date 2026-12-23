@@ -5,25 +5,21 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
-using Straylight.Editor.Core.Viewports;
-using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Animation.Clips;
 using Straylight.Framework.Animation.Skeletons;
-using Straylight.Framework.Graphics;
 
 namespace Straylight.Editor.Core.Characters;
 
 /// <summary>
-/// The character the Character Tool makes, alone in the viewport in place of the level (board 1): a scene of the editor's own
-/// holding the character at the origin and the work light, drawn in the workshop's dark room, playing a take, a clip or a blend
-/// space through a setup of the full body and its jiggle chains, held at a time or moving on. The level stays open as it was and
-/// comes back when the stage closes.
+/// The character the Character Tool makes, alone in the viewport in place of the level (board 1), playing a take, a clip or a blend
+/// space through a setup of the full body and its jiggle chains, held at a time or moving on.
 /// </summary>
-public sealed class CharacterStage : IViewportMode, IDisposable
+public sealed class CharacterStage : CreationStage
 {
     /// <summary>The path the stage's scene is shown under; no file has it.</summary>
     public const string ScenePath = "Editor/Character/Stage.slscene";
@@ -50,14 +46,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
     private static readonly EntityId TwinId = new EntityId(0x5E1EC7ED00000202);
 
-    private static readonly EntityId LightId = new EntityId(0x5E1EC7ED00000204);
-
-    /// <summary>How far the work light reaches past the view's pivot.</summary>
-    private const float WorkLightReach = 5;
-
-    private readonly EditorScene _scene;
-    private readonly EditorCamera _camera;
-    private readonly Func<bool> _save;
     private readonly Dictionary<string, float> _parameters = new Dictionary<string, float>(StringComparer.Ordinal);
     private string _plays = "";
     private string _setup = "";
@@ -67,20 +55,11 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     private MeshPreview _preview = new MeshPreview(-1, Framework.Animation.Actors.SkinMethodType.DualQuaternion);
 
     public CharacterStage(EditorScene scene, EditorCamera camera, string path, UndoHistory history, Func<bool> save)
+        : base(scene, camera, ScenePath, path, history, save)
     {
-        _scene = scene;
-        _camera = camera;
-        _save = save;
-        Path = path;
-        History = history;
         scene.ShowFile(SetupPath, SetupText);
         Show();
     }
-
-    /// <summary>The character file made.</summary>
-    public string Path { get; }
-
-    public UndoHistory History { get; }
 
     /// <summary>Where the character stands: at the origin, unturned.</summary>
     public Transform Place
@@ -94,49 +73,20 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         get { return _plays; }
     }
 
-    public bool Save()
-    {
-        return _save();
-    }
-
-    public void PointerPressed(Vector2 pixel, int width, int height)
-    {
-    }
-
-    public void PointerMoved(Vector2 pixel, int width, int height)
-    {
-    }
-
-    public void PointerLeft()
-    {
-    }
-
-    public void PointerReleased()
-    {
-    }
-
     /// <summary>
-    /// Plays the character by real seconds, as the level is held while editing, at the level of detail the character bar chose, and
-    /// moves the work light to the view, reaching past its pivot.
+    /// Plays the character by real seconds, as the level is held while editing, at the level of detail the character bar chose, with the
+    /// work light at the view.
     /// </summary>
-    public void Update()
+    public override void Update()
     {
-        Entity light = _scene.Game.Names.Find(LightId);
-        if (!light.IsNone)
-        {
-            Transform place = Transform.Identity;
-            place.Position = _camera.Position;
-            _scene.Game.Transforms.SetLocal(light, in place);
-            Reach(light);
-        }
-
+        base.Update();
         Entity root;
         if (!TryGetRoot(out root))
         {
             return;
         }
 
-        AnimatorTable animators = _scene.Game.Animation.Animators;
+        AnimatorTable animators = Scene.Game.Animation.Animators;
         animators.SetRealTime(root, true);
         if (_preview.Level >= 0)
         {
@@ -209,11 +159,11 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         if (left is not null)
         {
             byte[] leftBytes = WriteClip(left);
-            _scene.ShowFile(LeftClip + BuiltSuffix, leftBytes);
+            Scene.ShowFile(LeftClip + BuiltSuffix, leftBytes);
         }
 
         byte[] rightBytes = WriteClip(right);
-        _scene.ShowFile(RightClip + BuiltSuffix, rightBytes);
+        Scene.ShowFile(RightClip + BuiltSuffix, rightBytes);
         bool leftCompressed = left is not null;
         if (_comparing && leftCompressed == _leftCompressed)
         {
@@ -246,8 +196,8 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             return false;
         }
 
-        twin = _scene.Game.Names.Find(TwinId);
-        return !twin.IsNone && _scene.Game.Animation.Animators.Has(twin);
+        twin = Scene.Game.Names.Find(TwinId);
+        return !twin.IsNone && Scene.Game.Animation.Animators.Has(twin);
     }
 
     /// <summary>The twin's pose in the skeleton's space as last posed; false without a compare or before its first pose.</summary>
@@ -260,7 +210,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             return false;
         }
 
-        pose = _scene.Game.Animation.Animators.GetModelPose(twin);
+        pose = Scene.Game.Animation.Animators.GetModelPose(twin);
         return pose.Length > 0;
     }
 
@@ -277,7 +227,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
     private void HoldAt(Entity entity, float seconds)
     {
-        AnimatorTable animators = _scene.Game.Animation.Animators;
+        AnimatorTable animators = Scene.Game.Animation.Animators;
         animators.SetRealTime(entity, true);
         float now = animators.GetTime(entity, AnimatorDescription.FullBody);
         if (MathF.Abs(now - seconds) > SameTime)
@@ -299,7 +249,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         Entity root;
         if (TryGetRoot(out root))
         {
-            _scene.Game.Animation.Animators.SetPhase(root, AnimatorDescription.FullBody, phase);
+            Scene.Game.Animation.Animators.SetPhase(root, AnimatorDescription.FullBody, phase);
         }
     }
 
@@ -310,14 +260,8 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         Entity root;
         if (TryGetRoot(out root))
         {
-            _scene.Game.Animation.Animators.SetParameter(root, name, value);
+            Scene.Game.Animation.Animators.SetParameter(root, name, value);
         }
-    }
-
-    /// <summary>Gives the game the character file as edited, so the stage shows it before it is saved.</summary>
-    public void ShowFile(string text)
-    {
-        _scene.ShowFile(Path, text);
     }
 
     /// <summary>Draws the character at the level of detail the character bar chose.</summary>
@@ -329,8 +273,8 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     /// <summary>The character's entity in the game; false until the stage's scene is loaded.</summary>
     public bool TryGetRoot(out Entity root)
     {
-        root = _scene.Game.Names.Find(RootId);
-        return !root.IsNone && _scene.Game.Animation.Animators.Has(root);
+        root = Scene.Game.Names.Find(RootId);
+        return !root.IsNone && Scene.Game.Animation.Animators.Has(root);
     }
 
     /// <summary>The character's skeleton and its pose in the skeleton's space as last posed; false before the first pose.</summary>
@@ -344,23 +288,34 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             return false;
         }
 
-        AnimatorTable animators = _scene.Game.Animation.Animators;
+        AnimatorTable animators = Scene.Game.Animation.Animators;
         skeleton = animators.GetSkeleton(root);
         pose = animators.GetModelPose(root);
         return skeleton is not null && pose.Length == skeleton.Names.Count;
     }
 
-    public void Dispose()
+    /// <summary>The bones' bounds once posed, else a person's height at the origin.</summary>
+    public override void GetBounds(out Vector3 low, out Vector3 high)
     {
-        _scene.EndAlone();
+        low = new Vector3(-0.5f, 0, -0.5f);
+        high = new Vector3(0.5f, 1.8f, 0.5f);
+        Skeleton? skeleton;
+        ReadOnlySpan<JointTransform> pose;
+        if (!TryGetPose(out skeleton, out pose) || pose.Length == 0)
+        {
+            return;
+        }
+
+        low = new Vector3(float.MaxValue);
+        high = new Vector3(float.MinValue);
+        for (int joint = 0; joint < pose.Length; joint++)
+        {
+            low = Vector3.Min(low, pose[joint].Translation);
+            high = Vector3.Max(high, pose[joint].Translation);
+        }
     }
 
-    private void Show()
-    {
-        _scene.ShowAlone(ScenePath, WriteScene());
-    }
-
-    private string WriteScene()
+    protected override void WriteEntities(JsonArray entities)
     {
         string played = _plays;
         if (_comparing && _leftCompressed)
@@ -368,19 +323,11 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             played = LeftClip;
         }
 
-        JsonObject character = WriteCharacter(RootId, "Character", played, 0);
-        JsonArray entities = new JsonArray();
-        entities.Add(character);
+        entities.Add(WriteCharacter(RootId, "Character", played, 0));
         if (_comparing)
         {
-            JsonObject twin = WriteCharacter(TwinId, "Twin", RightClip, TwinGap);
-            entities.Add(twin);
+            entities.Add(WriteCharacter(TwinId, "Twin", RightClip, TwinGap));
         }
-
-        entities.Add(WriteLight());
-        JsonObject scene = new JsonObject();
-        scene["entities"] = entities;
-        return scene.ToJsonString();
     }
 
     private JsonObject WriteCharacter(EntityId id, string name, string played, float x)
@@ -428,47 +375,5 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         character["animator"] = animator;
         character["meshLook"] = new JsonObject();
         return character;
-    }
-
-    /// <summary>The light at the view that shows the character in the workshop, a plain point light reaching past the view's pivot.</summary>
-    private JsonObject WriteLight()
-    {
-        JsonObject light = new JsonObject();
-        light["range"] = GetReach();
-        JsonObject place = new JsonObject();
-        Vector3 position = _camera.Position;
-        place["position"] = new JsonArray(position.X, position.Y, position.Z);
-        JsonObject entity = new JsonObject();
-        entity["id"] = LightId.ToString();
-        entity["name"] = "Work Light";
-        entity["transform"] = place;
-        entity["pointLight"] = light;
-        return entity;
-    }
-
-    /// <summary>Gives the work light the reach the view's pivot asks, when the pivot moved.</summary>
-    private void Reach(Entity entity)
-    {
-        RenderManager? graphics = _scene.Game.Graphics;
-        if (graphics is null || !graphics.Lights.Has(entity))
-        {
-            return;
-        }
-
-        PointLight light = graphics.Lights.GetPoint(entity);
-        float reach = GetReach();
-        if (light.Range == reach)
-        {
-            return;
-        }
-
-        light.Range = reach;
-        graphics.Lights.AddPoint(entity, in light);
-    }
-
-    /// <summary>How far the work light reaches: past the view's pivot by <see cref="WorkLightReach"/>.</summary>
-    private float GetReach()
-    {
-        return (_camera.PivotDistance * 2) + WorkLightReach;
     }
 }

@@ -1,0 +1,234 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:core="using:Straylight.Editor.Core.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:vehicles="using:Straylight.Editor.Vehicles"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Vehicles.VehiclePanelView"
+             Classes="properties"
+             x:DataType="vehicles:VehicleEditorViewModel">
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{Binding Icon}" Kind="{Binding Kind}" ToolTip.Tip="{Binding Path}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <TextBlock Classes="warning small" Text="{Binding Problems}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding HasProblems}" />
+        <!-- What is chosen in the view or in the outliner comes first, and goes when it is let go. -->
+        <controls:PanelCard Header="{Binding ChosenName}" Icon="{Binding ChosenIcon, Converter={x:Static shell:LucideIcons.ByName}}" IsVisible="{Binding HasChosen}">
+          <controls:PanelCard.Actions>
+            <Button Classes="icon small delete" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" ToolTip.Tip="Take it out"
+                    AutomationProperties.Name="Take it out">
+              <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+            </Button>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <StackPanel Spacing="2" IsVisible="{Binding IsAxleChosen}">
+              <controls:PanelRow Label="Forward" ToolTip.Tip="Where it is along the vehicle; the body stretches with it. Drag a wheel in the view to move it.">
+                <inspector:DragNumberBox Value="{Binding AxlePlace}" Unit="m" Minimum="-15" Maximum="15" Step="0.01" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Steers" ToolTip.Tip="How far its wheels turn at full lock; 0 for an axle that goes straight">
+                <inspector:DragNumberBox Value="{Binding AxleSteer}" Unit="°" Minimum="0" Maximum="60" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Driven" ToolTip.Tip="Whether the engine turns its wheels">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding IsDriven}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding IsMassChosen}">
+              <controls:PanelRow Label="Height" ToolTip.Tip="Lower leans less and does not roll over">
+                <inspector:DragNumberBox Value="{Binding MassHeight}" Unit="m" Minimum="0.05" Maximum="5" Step="0.01" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Forward" ToolTip.Tip="Nearer the driven wheels, they hold more">
+                <inspector:DragNumberBox Value="{Binding MassForward}" Unit="m" Minimum="-10" Maximum="10" Step="0.01" />
+              </controls:PanelRow>
+              <TextBlock Classes="warning small" Text="{Binding BalanceProblems}" TextWrapping="Wrap" IsVisible="{Binding !!BalanceProblems.Length}" />
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding IsSeatChosen}">
+              <controls:PanelRow Label="Place" ToolTip.Tip="Where one sits: to the left, up and forward">
+                <controls:NumberStrip>
+                  <inspector:DragNumberBox Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}" Value="{Binding SeatAcross}" Step="0.01" Minimum="-5" Maximum="5" />
+                  <inspector:DragNumberBox Axis="Y" AxisBrush="{StaticResource EditorAxisYBrush}" Value="{Binding SeatHeight}" Step="0.01" Minimum="-1" Maximum="5" />
+                  <inspector:DragNumberBox Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}" Value="{Binding SeatForward}" Step="0.01" Minimum="-10" Maximum="10" />
+                </controls:NumberStrip>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Door">
+                <ComboBox ItemsSource="{Binding Doors}" SelectedItem="{Binding SeatDoor}" HorizontalAlignment="Stretch" AutomationProperties.Name="Door" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Drives">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding SeatDrives}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Out of sight" ToolTip.Tip="Whoever sits here is not drawn, as in a closed van">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding SeatHides}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+              <TextBlock Classes="warning small" Text="{Binding SeatProblems}" TextWrapping="Wrap" IsVisible="{Binding !!SeatProblems.Length}" />
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding IsPartChosen}">
+              <controls:PanelRow Label="Opens" IsVisible="{Binding IsDoorChosen}" ToolTip.Tip="How far the door goes">
+                <inspector:DragNumberBox Value="{Binding DoorAngle}" Unit="°" Minimum="5" Maximum="175" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Comes off" ToolTip.Tip="A hard knock where it sits takes it off">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding ComesOff}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Start from" Icon="{x:Static shell:LucideIcons.Vehicle}">
+          <ItemsControl ItemsSource="{Binding Presets}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vehicles:VehiclePresetChoice">
+                <Button Classes="layerSwatch vehicle" Command="{Binding ChooseCommand}" ToolTip.Tip="Start again from this vehicle; Undo brings yours back"
+                        AutomationProperties.Name="{Binding Name}">
+                  <StackPanel Spacing="2">
+                    <Border Classes="picture">
+                      <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                    </Border>
+                    <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Colours" Icon="{x:Static shell:LucideIcons.Materials}">
+          <ItemsControl ItemsSource="{Binding Colors}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="2" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:ColorFieldViewModel">
+                <controls:PanelRow Label="{Binding Label}">
+                  <inspector:ColorFieldView />
+                </controls:PanelRow>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Size" Icon="{x:Static shell:LucideIcons.Ruler}" Summary="{Binding SizeSummary}">
+          <controls:PanelCard.Actions>
+            <Button Classes="icon small" Command="{Binding AddAxleCommand}" IsVisible="{Binding CanAddAxle}" ToolTip.Tip="Add an axle behind the last" AutomationProperties.Name="Add an axle">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <vehicles:VehicleSideDrawing Vehicle="{Binding File}" Margin="0,0,0,6" />
+            <controls:PanelRow Label="Wheelbase" IsVisible="{Binding HasWheels}" ToolTip.Tip="From the front axle to the rear one; the body stretches between them">
+              <inspector:DragNumberBox Value="{Binding Wheelbase}" Unit="m" Minimum="0.6" Maximum="16" Step="0.01" Format="0.00" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Width" ToolTip.Tip="Its body, with the wheels under it">
+              <inspector:DragNumberBox Value="{Binding Width}" Unit="m" Minimum="0.3" Maximum="4" Step="0.01" Format="0.00" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Wheels" IsVisible="{Binding HasWheels}" ToolTip.Tip="How large they are across; the body rides higher on larger ones">
+              <inspector:DragNumberBox Value="{Binding WheelSize}" Unit="cm" Minimum="30" Maximum="180" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Weight" ToolTip.Tip="Its brakes follow it">
+              <inspector:DragNumberBox Value="{Binding Mass}" Unit="kg" Minimum="20" Maximum="60000" Step="10" Format="0" />
+            </controls:PanelRow>
+            <TextBlock Classes="warning small" Text="{Binding BalanceProblems}" TextWrapping="Wrap" IsVisible="{Binding !!BalanceProblems.Length}" />
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Engine" Icon="{x:Static shell:LucideIcons.Engine}" Summary="{Binding EngineSummary}" IsVisible="{Binding HasWheels}">
+          <StackPanel Spacing="2">
+            <vehicles:EngineDrawing x:Name="Curve" Vehicle="{Binding File}" Margin="0,0,0,4"
+                                    ToolTip.Tip="Drag a point of the torque, double-click to add one, right-click to take one out. The saw is the gears one hears." />
+            <TextBlock Classes="muted small" Text="{Binding EngineFigures}" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <controls:PanelRow Label="Torque" ToolTip.Tip="More pulls harder">
+              <inspector:DragNumberBox Value="{Binding Torque}" Unit="Nm" Minimum="0" Maximum="100000" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Top speed" ToolTip.Tip="Its torque follows, so it pulls as before">
+              <inspector:DragNumberBox Value="{Binding TopSpeed}" Unit="km/h" Minimum="5" Maximum="300" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="In reverse">
+              <inspector:DragNumberBox Value="{Binding ReverseSpeed}" Unit="km/h" Minimum="2" Maximum="70" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Gears" ToolTip.Tip="How many one hears it change through">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Gears" SelectedIndex="{Binding GearIndex, Mode=TwoWay}">
+                <ListBoxItem>1</ListBoxItem>
+                <ListBoxItem>2</ListBoxItem>
+                <ListBoxItem>3</ListBoxItem>
+                <ListBoxItem>4</ListBoxItem>
+                <ListBoxItem>5</ListBoxItem>
+                <ListBoxItem>6</ListBoxItem>
+                <ListBoxItem>7</ListBoxItem>
+                <ListBoxItem>8</ListBoxItem>
+              </timelines:ButtonGroup>
+            </controls:PanelRow>
+            <TextBlock Classes="warning small" Text="{Binding PullProblems}" TextWrapping="Wrap" IsVisible="{Binding !!PullProblems.Length}" />
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="On the water" Icon="{x:Static shell:LucideIcons.Waves}" IsVisible="{Binding IsBoat}">
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Thrust" ToolTip.Tip="How hard its motor or its oars push">
+              <inspector:DragNumberBox Value="{Binding Thrust}" Unit="m/s²" Minimum="0.1" Maximum="40" Step="0.05" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Rudder" ToolTip.Tip="More turns tighter">
+              <inspector:DragNumberBox Value="{Binding Rudder}" Unit="m/s²" Minimum="0" Maximum="10" Step="0.01" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Draught" ToolTip.Tip="How much of its hull is under water">
+              <inspector:DragNumberBox Value="{Binding Draught}" Unit="%" Minimum="5" Maximum="95" Step="1" Format="0" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="On the road" Icon="{x:Static shell:LucideIcons.Road}" Summary="{Binding RoadSummary}" IsVisible="{Binding HasWheels}">
+          <StackPanel Spacing="2">
+            <vehicles:RoadDrawing Vehicle="{Binding File}" Margin="0,0,0,6" />
+            <controls:PanelRow Label="Grip" ToolTip.Tip="How hard its tyres hold a dry road; it brakes and turns by it">
+              <inspector:DragNumberBox Value="{Binding Grip}" Unit="%" Minimum="20" Maximum="300" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Steers" ToolTip.Tip="How far its wheels turn at full lock">
+              <inspector:DragNumberBox Value="{Binding Steer}" Unit="°" Minimum="0" Maximum="60" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Calmer from" ToolTip.Tip="The speed at which its wheels turn half as far, so it does not swerve when fast">
+              <inspector:DragNumberBox Value="{Binding SteerSpeed}" Unit="km/h" Minimum="8" Maximum="280" Step="1" Format="0" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Ride" Icon="{x:Static shell:LucideIcons.Activity}" Summary="{Binding RideSummary}" IsVisible="{Binding HasWheels}">
+          <StackPanel Spacing="2">
+            <vehicles:RideDrawing Vehicle="{Binding File}" Margin="0,0,0,6" />
+            <controls:PanelRow Label="Springs" ToolTip.Tip="How often a second they would bounce: 1.2 is soft, 2 is firm">
+              <inspector:DragNumberBox Value="{Binding Firmness}" Unit="Hz" Minimum="0.5" Maximum="6" Step="0.01" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Damping" ToolTip.Tip="100 % comes to rest without a bounce">
+              <inspector:DragNumberBox Value="{Binding Damping}" Unit="%" Minimum="5" Maximum="200" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Travel" ToolTip.Tip="How far a wheel goes up">
+              <inspector:DragNumberBox Value="{Binding Travel}" Unit="cm" Minimum="2" Maximum="60" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Anti-roll" IsVisible="{Binding !Leans}" ToolTip.Tip="A bar between the two wheels of an axle: more leans less">
+              <inspector:DragNumberBox Value="{Binding AntiRoll}" Unit="kN/m" Minimum="0" Maximum="10" Step="0.05" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Leans in" IsVisible="{Binding Leans}" ToolTip.Tip="How far it leans into its turns">
+              <inspector:DragNumberBox Value="{Binding Lean}" Unit="°" Minimum="1" Maximum="60" Step="1" Format="0" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Seats and knocks" Icon="{x:Static shell:LucideIcons.Person}" Summary="{Binding DamageSummary}">
+          <controls:PanelCard.Actions>
+            <Button Classes="icon small" Command="{Binding AddSeatCommand}" IsVisible="{Binding CanAddSeat}" ToolTip.Tip="Add a seat behind the last" AutomationProperties.Name="Add a seat">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="warning small" Text="{Binding SeatProblems}" TextWrapping="Wrap" IsVisible="{Binding !!SeatProblems.Length}" />
+            <controls:PanelRow Label="Dents at">
+              <inspector:DragNumberBox Value="{Binding DentSpeed}" Unit="km/h" Minimum="4" Maximum="108" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Wrecked at">
+              <inspector:DragNumberBox Value="{Binding WreckSpeed}" Unit="km/h" Minimum="8" Maximum="360" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Breaks down" ToolTip.Tip="A wrecked front stops the engine until it is repaired; off, it always drives">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding BreaksDown}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

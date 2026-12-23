@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Text;
 using System.Text.Json.Nodes;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,6 +11,7 @@ using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Creations;
 using Straylight.Editor.Game;
 using Straylight.Extensions.Foliage.Plants;
 
@@ -21,7 +21,7 @@ namespace Straylight.Editor.Plants;
 /// The New Plant creator and the editor of a plant's file: a gallery of the habits to start from, the numbers the eye sees, and the plant
 /// turning in a wind and a season that are the preview's alone. Every edit is in the file's unsaved contents at once.
 /// </summary>
-public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
+public sealed partial class PlantEditorViewModel : CreationViewModel
 {
     private const float TurnSpeed = 0.5f;
     private const string LeafEnd = " Leaf.slmat";
@@ -30,11 +30,9 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
     private static readonly Vector3 LeafAutumn = new Vector3(0.62f, 0.26f, 0.05f);
     private static readonly Vector3 GrassAutumn = new Vector3(0.5f, 0.36f, 0.13f);
 
-    private readonly UnsavedContent _content;
     private readonly PlantPreview _preview;
     private readonly List<string> _problems = new List<string>();
     private readonly Random _random = new Random();
-    private PlantDocument _document;
     private PlantTraits _traits;
     private PlantPicture? _picture;
     private string _text = string.Empty;
@@ -42,12 +40,9 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
     private int _undrawn;
 
     public PlantEditorViewModel(UnsavedContent content, EditorScene scene, string path)
+        : base(content, path, LucideIcons.Sprout, "Plant")
     {
-        _content = content;
         _preview = new PlantPreview(scene);
-        _document = new PlantDocument(content, path);
-        Path = path;
-        Name = System.IO.Path.GetFileNameWithoutExtension(path);
         PlantHabitType[] habits = Enum.GetValues<PlantHabitType>();
         PlantHabitChoice[] choices = new PlantHabitChoice[habits.Length];
         for (int i = 0; i < habits.Length; i++)
@@ -60,13 +55,8 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         Autumn = MakeColor("Autumn", GetAutumn, SetAutumn);
         BlossomColor = MakeColor("Blossom", GetBlossom, SetBlossom);
         Bark = MakeColor("Bark", GetBark, SetBark);
-        content.Restored += HandleRestored;
         Read();
     }
-
-    public string Path { get; }
-
-    public string Name { get; }
 
     public IReadOnlyList<PlantHabitChoice> Habits { get; }
 
@@ -303,7 +293,7 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
             return;
         }
 
-        JsonObject plant = _document.Plant;
+        JsonObject plant = Fields;
         List<string> fields = new List<string>();
         foreach (KeyValuePair<string, JsonNode?> field in plant)
         {
@@ -319,8 +309,7 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         }
 
         plant["habit"] = habit.ToString().ToLowerInvariant();
-        _document.Hold();
-        Read();
+        Hold();
     }
 
     /// <summary>Draws the plant so many seconds on and so large, and a habit's tile that is not drawn yet.</summary>
@@ -345,9 +334,9 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         Picture = _preview.DrawText(_text, problems, _turn, (float)Wind, turned, fallen, width, height);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
-        _content.Restored -= HandleRestored;
+        base.Dispose();
         _preview.Dispose();
     }
 
@@ -406,7 +395,7 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         JsonArray? color = null;
         if (IsOwnMaterial())
         {
-            byte[] contents = _content.Read(_traits.LeafMaterial);
+            byte[] contents = Content.Read(_traits.LeafMaterial);
             JsonNode? material = JsonNode.Parse(contents);
             color = material?["parameters"]?["autumn"] as JsonArray;
         }
@@ -430,7 +419,7 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         JsonObject material = new JsonObject();
         if (IsOwnMaterial())
         {
-            byte[] before = _content.Read(path);
+            byte[] before = Content.Read(path);
             material = (JsonObject)JsonNode.Parse(before)!;
         }
         else
@@ -440,13 +429,14 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
         }
 
         material["parameters"]!["autumn"] = ToArray(color);
-        string text = material.ToJsonString();
-        byte[] contents = Encoding.UTF8.GetBytes(text);
-        _content.Edit(path, contents);
+        History.BeginGroup("Autumn");
+        HoldBeside(path, material);
         if (!IsOwnMaterial())
         {
             Write("materials", "leaf", path);
         }
+
+        History.EndGroup();
     }
 
     private bool IsOwnMaterial()
@@ -467,7 +457,7 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
 
     private void Write(string field, string? inner, JsonNode value)
     {
-        JsonObject plant = _document.Plant;
+        JsonObject plant = Fields;
         if (inner is null)
         {
             plant[field] = value;
@@ -484,30 +474,12 @@ public sealed partial class PlantEditorViewModel : ObservableObject, IDisposable
             inside[inner] = value;
         }
 
-        _document.Hold();
-        Read();
+        Hold();
     }
 
-    private void HandleRestored(string fullPath)
+    protected override void Read()
     {
-        string own = _content.GetFullPath(Path);
-        if (!ContentManager.PathComparer.Equals(own, fullPath))
-        {
-            return;
-        }
-
-        if (!File.Exists(own) && !_content.IsUnsaved(Path))
-        {
-            return;
-        }
-
-        _document = new PlantDocument(_content, Path);
-        Read();
-    }
-
-    private void Read()
-    {
-        _text = _document.Plant.ToJsonString();
+        _text = Fields.ToJsonString();
         _problems.Clear();
         _traits = PlantTraits.Read(_text, _problems);
         for (int i = 0; i < Habits.Count; i++)

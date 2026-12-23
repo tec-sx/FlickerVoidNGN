@@ -66,6 +66,11 @@ public sealed partial class MainWindowViewModel
             Viewport.Scene.EnvironmentOverride = null;
         }
 
+        if (Creation is not null && Removed(Creation.Path))
+        {
+            Viewport.LeaveCreator();
+        }
+
         if (Character is not null && (Removed(Character.Document.Path) || Removed(Character.Clip?.Path)
             || Removed(Character.BlendSpace?.Path) || Removed(Character.SetupPath) || Removed(ClipDock?.Compression?.Preset?.Path)
             || UsesRemovedMap(CharacterSetup)))
@@ -137,6 +142,12 @@ public sealed partial class MainWindowViewModel
         if (asset.Type == AssetTypes.Plant)
         {
             OpenPlant(asset.Path);
+            return;
+        }
+
+        if (asset.Type == AssetTypes.Vehicle)
+        {
+            OpenVehicle(asset.Path);
             return;
         }
 

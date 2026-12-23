@@ -7,15 +7,17 @@ internal sealed class ContentStep(UnsavedContent content, string path, byte[]? b
 {
     private byte[] _after = after;
 
+    private string File { get; } = path;
+
     public override long Size => (before?.Length ?? 0) + _after.Length;
 
-    public override void Undo() => content.Restore(path, before);
+    public override void Undo() => content.Restore(File, before);
 
-    public override void Redo() => content.Restore(path, _after);
+    public override void Redo() => content.Restore(File, _after);
 
     public override bool TryMerge(UndoStep next)
     {
-        if (next is not ContentStep step)
+        if (next is not ContentStep step || step.File != File)
         {
             return false;
         }
