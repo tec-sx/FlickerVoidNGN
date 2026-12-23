@@ -17,7 +17,8 @@
 // within the half shadow's reach, to their mean where it is of enough samples, and under a narrow half shadow to the pixel's
 // own sample, the closer the more of the eight samples round it agree; so a hard shadow follows its caster at once, all but
 // the pixel at its edge, an edge that stands still keeps its history, and where a history gave way much the count starts low
-// again. The history keeps the averaged occlusion in red, which the lighting pass reads, how many frames it holds in green and
+// again. A shadow's history is read where the shadow lay, not where the surface did: by its caster's own motion at the ray's hit
+// (SlideOnSurface), which the nearest pixel whose ray was blocked knows. The history keeps the averaged occlusion in red, which the lighting pass reads, how many frames it holds in green and
 // the surface's view depth in blue.
 //
 // Most of a picture is wholly lit or wholly dark, so SortMain goes between the two: TraceMain leaves beside the occlusion what
@@ -81,6 +82,15 @@ static const uint TileSize = 8;
 // What a pixel's rays said, a bit each (the sun, the three lamps, the occlusion), as TraceMain leaves it in the occlusion's
 // green; a pixel of the sky says what a lit one does.
 static const float AllLit = 31;
+
+// A pixel's rays also say which light's shadow its history follows, in the two bits after: the first whose ray was blocked, or
+// the first blocked by something that moves. How far that shadow's point lay the frame before, in pixels along the surface, is
+// kept beside it a byte an axis, finer the slower (the square root, to FarthestSlide); a byte of 0 is a pixel without any.
+static const float SaidRays = 31;
+
+static const float FarthestSlide = 32;
+
+static const uint NoLight = 4;
 
 // Over how much, beyond the grains of this frame's mean, a history that lies off it passes over into the mean, and how far a
 // history gave way when the count starts again.
@@ -159,6 +169,13 @@ float3 FaceAlong(float3 axis, float2 disk)
     return tangent * disk.x + bitangent * disk.y;
 }
 
+// The pixel, with fraction and without jitter, the world position lay on the frame before.
+float2 PixelBefore(FrameData frame, float3 position)
+{
+    float4 clip = mul(float4(position, 1), frame.PreviousViewProjection);
+    return ClipToPixel(frame, clip);
+}
+
 // What a shadow ray leaves in the frame's samples: 1 where it reached its light; where something blocked it that far along,
 // 0, or while the frame is filtered the width of the half shadow there, in world units, as pixels (perPixel is a pixel's size).
 float ShadowSample(float blocker, float width, float perPixel)
@@ -176,8 +193,51 @@ float ShadowSample(float blocker, float width, float perPixel)
     return min(width / perPixel, WidestHalfShadow) * WidthSteps;
 }
 
-float TraceSun(FrameData frame, float3 origin, uint2 pixel, float perPixel)
+// How far back along the pixel's surface a shadow's point lay the frame before: its blocker's own motion at the ray's hit,
+// carried along the ray onto the surface and grown as a lamp's rays spread behind the blocker (1 for the sun). This is the
+// caster's motion SIGMA and its kin follow a shadow by, in place of the surface's, which a shadow doesn't move with.
+float3 SlideOnSurface(float3 moved, float3 direction, float3 normal, float grown)
 {
+    float facing = dot(direction, normal);
+    if (facing < 0.05)
+    {
+        return 0;
+    }
+
+    float3 along = moved - direction * (dot(moved, normal) / facing);
+    return along * grown;
+}
+
+float2 EncodeSlide(float2 pixels)
+{
+    float2 share = sqrt(saturate(abs(pixels) / FarthestSlide));
+    float2 steps = round(share * 127) * sign(pixels);
+    return (steps + 128) / 255;
+}
+
+float2 DecodeSlide(float2 kept)
+{
+    float2 share = (round(kept * 255) - 128) / 127;
+    return share * abs(share) * FarthestSlide;
+}
+
+// Takes the light's shadow as the one the pixel's history follows when its ray was blocked and none before it was, or none by
+// something that moves.
+void Follow(float sample, float3 slide, uint light, inout uint followed, inout float3 best)
+{
+    bool blocked = sample < 0.75;
+    bool moves = dot(slide, slide) > 0;
+    bool still = dot(best, best) <= 0;
+    if (blocked && (followed == NoLight || (moves && still)))
+    {
+        followed = light;
+        best = slide;
+    }
+}
+
+float TraceSun(FrameData frame, float3 origin, float3 normal, uint2 pixel, float perPixel, out float3 slide)
+{
+    slide = 0;
     if (frame.Ambient >= 1)
     {
         return 1;
@@ -188,14 +248,17 @@ float TraceSun(FrameData frame, float3 origin, uint2 pixel, float perPixel)
     float2 disk = ConcentricDisk(square) * Pass.SunRadius;
     float3 offset = FaceAlong(toSun, disk);
     float3 direction = normalize(toSun + offset);
-    float blocker = TraceBlocker(frame, origin, direction, 1e6);
+    float3 moved;
+    float blocker = TraceBlocker(frame, origin, direction, 1e6, moved);
+    slide = SlideOnSurface(moved, direction, normal, 1);
     return ShadowSample(blocker, 2 * Pass.SunRadius * blocker, perPixel);
 }
 
 // Traces toward a point on the lamp whose place among the lights is given, or lets all light through where there is none or it
 // doesn't reach the surface.
-float TraceLamp(FrameData frame, uint index, float3 origin, float3 position, uint2 pixel, float perPixel)
+float TraceLamp(FrameData frame, uint index, float3 origin, float3 position, float3 normal, uint2 pixel, float perPixel, out float3 slide)
 {
+    slide = 0;
     if (index == None)
     {
         return 1;
@@ -215,8 +278,11 @@ float TraceLamp(FrameData frame, uint index, float3 origin, float3 position, uin
     float3 target = light.Position + FaceAlong(direction, disk);
     float3 toTarget = target - origin;
     float span = sqrt(dot(toTarget, toTarget));
-    float blocker = TraceBlocker(frame, origin, toTarget / span, max(span - LampClearance, 0));
-    float width = 2 * light.SourceRadius * blocker / max(span - blocker, 0.01);
+    float3 moved;
+    float blocker = TraceBlocker(frame, origin, toTarget / span, max(span - LampClearance, 0), moved);
+    float behind = max(span - blocker, 0.01);
+    slide = SlideOnSurface(moved, toTarget / span, normal, span / behind);
+    float width = 2 * light.SourceRadius * blocker / behind;
     return ShadowSample(blocker, width, perPixel);
 }
 
@@ -274,15 +340,31 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
     float3 beside = WorldAtPixel(frame, pixel + float2(1, 0), depth);
     float perPixel = max(distance(beside, position), 1e-5);
     float4 visibility;
-    visibility.r = TraceSun(frame, origin, id.xy, perPixel);
-    visibility.g = TraceLamp(frame, Pass.Lamp0, origin, position, id.xy, perPixel);
-    visibility.b = TraceLamp(frame, Pass.Lamp1, origin, position, id.xy, perPixel);
-    visibility.a = TraceLamp(frame, Pass.Lamp2, origin, position, id.xy, perPixel);
+    uint followed = NoLight;
+    float3 best = 0;
+    float3 slide;
+    visibility.r = TraceSun(frame, origin, normal, id.xy, perPixel, slide);
+    Follow(visibility.r, slide, 0, followed, best);
+    visibility.g = TraceLamp(frame, Pass.Lamp0, origin, position, normal, id.xy, perPixel, slide);
+    Follow(visibility.g, slide, 1, followed, best);
+    visibility.b = TraceLamp(frame, Pass.Lamp1, origin, position, normal, id.xy, perPixel, slide);
+    Follow(visibility.b, slide, 2, followed, best);
+    visibility.a = TraceLamp(frame, Pass.Lamp2, origin, position, normal, id.xy, perPixel, slide);
+    Follow(visibility.a, slide, 3, followed, best);
     raw[id.xy] = visibility;
     float occlusion = TraceOcclusion(frame, origin, normal, id.xy);
     float4 lit = step(0.75, visibility);
     float said = dot(lit, float4(1, 2, 4, 8)) + occlusion * 16;
-    rawOcclusion[id.xy] = float4(occlusion, said / 255, 0, 0);
+    float2 slid = 0;
+    if (followed != NoLight)
+    {
+        float2 here = PixelBefore(frame, position);
+        float2 there = PixelBefore(frame, position + best);
+        slid = EncodeSlide(there - here);
+        said += followed * 32;
+    }
+
+    rawOcclusion[id.xy] = float4(occlusion, said / 255, slid);
 }
 
 // Marks in red the tile where every ray of its pixels and of the four pixels round it said the same, and in green the one where
@@ -311,7 +393,7 @@ void SortMain(uint3 id : SV_DispatchThreadID)
         somewhere |= said.x | said.y | said.z | said.w;
     }
 
-    uint differing = everywhere ^ somewhere;
+    uint differing = (everywhere ^ somewhere) & uint(SaidRays);
     float same = differing == 0 ? 1 : 0;
     float shadowsSame = (differing & 15) == 0 ? 1 : 0;
     RWTextures[Pass.Tiles][id.xy] = float4(same, shadowsSame, 0, 0);
@@ -443,7 +525,8 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float occlusions[33];
     float2 sorted = Textures[Pass.Tiles].Load(int3(id.xy / TileSize, 0)).rg;
     float4 own = raw.Load(texel);
-    float ownOcclusion = rawOcclusion.Load(texel).r;
+    float4 follow = rawOcclusion.Load(texel);
+    float ownOcclusion = follow.r;
     float4 least = step(0.75, own);
     float4 most = least;
     float2 occlusionRange = ownOcclusion;
@@ -463,7 +546,14 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     {
         int2 at = clamp(int2(id.xy) + Taps[first], 0, last);
         float4 value = raw.Load(int3(at, 0));
-        float there = rawOcclusion.Load(int3(at, 0)).r;
+        float4 beside = rawOcclusion.Load(int3(at, 0));
+        float there = beside.r;
+        if (follow.b <= 0)
+        {
+            // The nearest pixel whose ray was blocked knows how the shadow moves; one the shadow left has no blocker to ask.
+            follow = beside;
+        }
+
         samples[first] = value;
         occlusions[first] = there;
         float4 lit = step(0.75, value);
@@ -491,6 +581,29 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
 
     float3 normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
     float perPixel = max(distance(WorldAtPixel(frame, pixel + float2(1, 0), depth), position), 1e-5);
+
+    // A shadow doesn't move with the surface it falls on: the followed light's history is read where its shadow's point lay on
+    // the pixel's surface, by its caster's motion, wherever that is another place than the surface's own.
+    if (follow.b > 0 && count > 0)
+    {
+        float2 slide = DecodeSlide(follow.ba);
+        float2 shadowPixel = PixelBefore(frame, position) + slide + frame.PreviousJitter;
+        float3 shown = WorldAtPixel(frame, pixel + slide, depth);
+        float3 toCamera = ToCamera(frame, shown);
+        float facing = dot(toCamera, normal);
+        if (any(abs(shadowPixel - previousPixel) > 0.02) && abs(facing) > 0.05)
+        {
+            float3 there = shown + toCamera * (dot(position - shown, normal) / facing);
+            float depthThere = dot(float4(there, 1), Pass.PreviousDepthAxis);
+            float4 followed;
+            float followedOcclusion;
+            float followedCount;
+            ReadHistory(frame, shadowPixel, depthThere, followed, followedOcclusion, followedCount);
+            uint light = (uint(follow.g * 255 + 0.5) >> 5) & 3;
+            float4 lights = float4(light == 0, light == 1, light == 2, light == 3);
+            previous = lerp(previous, followed, lights * step(0.5, followedCount));
+        }
+    }
 
     // Those on the pixel's own surface, and the widest half shadow any blocked ray among them tells of. A sample farther off
     // than the widest half shadow of them all and the occlusion's mean reach weighs nothing and is not looked at.
