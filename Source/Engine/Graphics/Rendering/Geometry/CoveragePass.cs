@@ -176,10 +176,10 @@ internal sealed class CoveragePass : IDisposable
             return made;
         }
 
-        string entry = "VertexMain";
+        string entry = "CoverageVertexMain";
         if ((kind & Sways) != 0)
         {
-            entry = "SwayVertexMain";
+            entry = "CoverageSwayVertexMain";
         }
 
         ShaderBytecode vertexShader = _shaders.Load("Scene", entry);
