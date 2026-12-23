@@ -19,7 +19,7 @@ public sealed class GraphicsSettings : ISettingsProvider
     public const string Prefix = "r.";
 
     public const string Lighting = "Lighting";
-    public const string Upscaling = "Upscaling";
+    public const string AntiAliasing = "Anti-aliasing";
     public const string Picture = "Picture";
 
     public void AddTo(SettingsPages pages, EditorScene scene)
@@ -30,7 +30,7 @@ public sealed class GraphicsSettings : ISettingsProvider
         Action save = writer.Save;
         category.AddReset(writer.Reset);
         category.GetSection(Lighting);
-        category.GetSection(Upscaling);
+        category.GetSection(AntiAliasing);
         category.GetSection(Picture);
         ReadOnlySpan<ConfigVariable> variables = scene.Game.Engine.Configuration.Variables;
         foreach (ConfigVariable variable in variables)
@@ -50,9 +50,9 @@ public sealed class GraphicsSettings : ISettingsProvider
     /// <summary>The section a rendering variable is shown in: lights and probes, upscaling, or the rest of the picture.</summary>
     public static string GetSection(string name)
     {
-        if (name.Contains("Upscaling", StringComparison.Ordinal) || name.Contains("Reconstruction", StringComparison.Ordinal))
+        if (name.Contains("AntiAliasing", StringComparison.Ordinal) || name.Contains("Reconstruction", StringComparison.Ordinal))
         {
-            return Upscaling;
+            return AntiAliasing;
         }
 
         if (name.Contains("Light", StringComparison.Ordinal) || name.Contains("Probes", StringComparison.Ordinal) || name.Contains("RayTracing", StringComparison.Ordinal))

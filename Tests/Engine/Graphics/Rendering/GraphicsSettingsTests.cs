@@ -26,7 +26,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         }
 
         names.Should().Equal(
-            "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.Upscaling", "r.ViewportUpscaling",
+            "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.AntiAliasing", "r.ViewportAntiAliasing",
             "r.RayReconstruction", "r.DepthFades", "r.Water", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
             "r.MaxFps", "r.DebugView");
         _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(settings.RayTracing);
@@ -41,8 +41,8 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         settings.LocalLights.Boolean.Should().BeTrue();
         settings.RayTracing.Boolean.Should().BeTrue();
-        settings.Upscaling.Text.Should().Be("Quality");
-        settings.ViewportUpscaling.Text.Should().Be("Off");
+        settings.AntiAliasing.Text.Should().Be("DlssQuality");
+        settings.ViewportAntiAliasing.Text.Should().Be("Cmaa2");
         settings.SkinWeights.Integer.Should().Be(8);
         settings.Anisotropy.Integer.Should().Be(8);
         settings.RayStructureBudget.Integer.Should().Be(256);
@@ -58,7 +58,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         settings.Changed += () => changes++;
 
         _builder.Configuration.Execute("r.Probes false");
-        _builder.Configuration.Execute("r.Upscaling Dlaa");
+        _builder.Configuration.Execute("r.AntiAliasing Dlaa");
         _builder.Configuration.Execute("r.SkinWeights 4");
 
         changes.Should().Be(3);
@@ -74,7 +74,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         configuration.Execute("r.GpuLightClusters false");
         configuration.Execute("r.Probes false");
         configuration.Execute("r.LiveProbes false");
-        configuration.Execute("r.Upscaling Dlaa");
+        configuration.Execute("r.AntiAliasing Dlaa");
         configuration.Execute("r.RayReconstruction false");
         configuration.Execute("r.DepthFades false");
         configuration.Execute("r.SkinWeights 2");
@@ -136,16 +136,31 @@ public sealed class GraphicsSettingsTests : IDisposable
     }
 
     [Fact]
-    public void GivesAViewportItsOwnUpscaling()
+    public void GivesAViewportItsOwnAntiAliasing()
     {
         GraphicsSettings settings = _builder.Build();
         Renderer renderer = _builder.BuildRenderer();
-        _builder.Configuration.Execute("r.Upscaling Quality");
-        _builder.Configuration.Execute("r.ViewportUpscaling Dlaa");
+        _builder.Configuration.Execute("r.AntiAliasing DlssQuality");
+        _builder.Configuration.Execute("r.ViewportAntiAliasing Dlaa");
 
         settings.ApplyToViewport(renderer);
 
         renderer.AntiAliasing.Should().Be(AntiAliasing.Dlaa);
+    }
+
+    [Fact]
+    public void ReadsAFileFromBeforeUpscalingBecameAntiAliasing()
+    {
+        GraphicsSettings settings = _builder.Build();
+        ConfigurationManager configuration = _builder.Configuration;
+
+        string[] problems = configuration.Apply("{ \"r.Upscaling\": \"Dlaa\", \"r.ViewportUpscaling\": \"Quality\" }");
+
+        problems.Should().BeEmpty();
+        settings.AntiAliasing.Text.Should().Be("Dlaa");
+        settings.ViewportAntiAliasing.Text.Should().Be("DlssQuality");
+        string written = configuration.Write(null);
+        written.Should().Contain("r.AntiAliasing").And.NotContain("Upscaling", "the old names are read, never written");
     }
 
     [Fact]

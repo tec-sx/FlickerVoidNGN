@@ -1,12 +1,11 @@
 using System;
 using Straylight.Engine.Graphics.Rendering.Skinning;
-using Straylight.Engine.Graphics.Upscaling;
 using Straylight.Engine.Services.Configuration;
 
 namespace Straylight.Engine.Graphics.Rendering;
 
 /// <summary>
-/// The renderer's switches as configuration variables (<c>r.RayTracing</c>, <c>r.Upscaling</c>), which settings files keep:
+/// The renderer's switches as configuration variables (<c>r.RayTracing</c>, <c>r.AntiAliasing</c>), which settings files keep:
 /// <see cref="Apply"/> copies them into a renderer's own fields, the game's view by <see cref="Apply"/> and an editor viewport by
 /// <see cref="ApplyToViewport"/>, and the graphics manager follows <c>r.VSync</c> itself.
 /// </summary>
@@ -18,11 +17,11 @@ public sealed class GraphicsSettings
     public readonly ConfigVariable RayTracing;
     public readonly ConfigVariable LiveProbes;
 
-    /// <summary>A choice of <see cref="UpscaleMode"/> for the game's view.</summary>
-    public readonly ConfigVariable Upscaling;
+    /// <summary>A choice of <see cref="Rendering.AntiAliasing"/> for the game's view.</summary>
+    public readonly ConfigVariable AntiAliasing;
 
-    /// <summary>A choice of <see cref="UpscaleMode"/> for an editor viewport.</summary>
-    public readonly ConfigVariable ViewportUpscaling;
+    /// <summary>A choice of <see cref="Rendering.AntiAliasing"/> for an editor viewport.</summary>
+    public readonly ConfigVariable ViewportAntiAliasing;
 
     public readonly ConfigVariable RayReconstruction;
     public readonly ConfigVariable DepthFades;
@@ -51,8 +50,8 @@ public sealed class GraphicsSettings
         Probes = ConfigVariable.CreateBoolean("r.Probes", "Lights the scene with its irradiance probes.", true);
         RayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces shadows, ambient occlusion and live probes where the GPU has ray queries.", true);
         LiveProbes = ConfigVariable.CreateBoolean("r.LiveProbes", "Updates the irradiance probes with traced rays every frame (with ray tracing).", true);
-        Upscaling = ConfigVariable.CreateChoice("r.Upscaling", "The game's upscaling where the GPU has DLSS: Off, Quality (DLSS Quality) or Dlaa.", UpscaleMode.Quality);
-        ViewportUpscaling = ConfigVariable.CreateChoice("r.ViewportUpscaling", "An editor viewport's upscaling where the GPU has DLSS: Off, Quality or Dlaa.", UpscaleMode.Off);
+        AntiAliasing = ConfigVariable.CreateChoice("r.AntiAliasing", "How the game's edges are smoothed: Off, Cmaa2 (any GPU), Dlaa or DlssQuality (DLSS; drawn with Cmaa2 where the GPU has none).", Rendering.AntiAliasing.DlssQuality);
+        ViewportAntiAliasing = ConfigVariable.CreateChoice("r.ViewportAntiAliasing", "How an editor viewport's edges are smoothed: Off, Cmaa2, Dlaa or DlssQuality.", Rendering.AntiAliasing.Cmaa2);
         RayReconstruction = ConfigVariable.CreateBoolean("r.RayReconstruction", "Denoises traced shadows and occlusion with DLSS Ray Reconstruction while DLSS upscales.", true);
         DepthFades = ConfigVariable.CreateBoolean("r.DepthFades", "Draws the main camera's depth fade.", true);
         Water = ConfigVariable.CreateBoolean("r.Water", "Draws the scene's water.", true);
@@ -65,7 +64,7 @@ public sealed class GraphicsSettings
         DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Debug.DebugView.Lit, false);
         _variables = new ConfigVariable[]
         {
-            LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, Water,
+            LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, AntiAliasing, ViewportAntiAliasing, RayReconstruction, DepthFades, Water,
             SkinWeights, Anisotropy, RayStructureBudget, VSync, MaxFps, DebugView,
         };
         for (int index = 0; index < _variables.Length; index++)
@@ -90,6 +89,8 @@ public sealed class GraphicsSettings
         }
 
         configuration.Add(Adapter);
+        AddOldNames(configuration, "r.Upscaling", AntiAliasing);
+        AddOldNames(configuration, "r.ViewportUpscaling", ViewportAntiAliasing);
     }
 
     /// <summary>Sets the game's renderer as the variables say.</summary>
@@ -100,7 +101,7 @@ public sealed class GraphicsSettings
         renderer.Probes = Probes.Boolean;
         renderer.RayTracing = RayTracing.Boolean;
         renderer.LiveProbes = LiveProbes.Boolean;
-        renderer.AntiAliasing = FromUpscaling(Upscaling.Integer);
+        renderer.AntiAliasing = (Rendering.AntiAliasing)AntiAliasing.Integer;
         renderer.RayReconstruction = RayReconstruction.Boolean;
         renderer.DepthFades = DepthFades.Boolean;
         renderer.Water = Water.Boolean;
@@ -114,23 +115,15 @@ public sealed class GraphicsSettings
     public void ApplyToViewport(Renderer renderer)
     {
         Apply(renderer);
-        renderer.AntiAliasing = FromUpscaling(ViewportUpscaling.Integer);
+        renderer.AntiAliasing = (Rendering.AntiAliasing)ViewportAntiAliasing.Integer;
     }
 
-    private static AntiAliasing FromUpscaling(int choice)
+    /// <summary>The three values the variable had as upscaling, before it became anti-aliasing.</summary>
+    private static void AddOldNames(ConfigurationManager configuration, string oldName, ConfigVariable variable)
     {
-        UpscaleMode mode = (UpscaleMode)choice;
-        if (mode == UpscaleMode.Quality)
-        {
-            return AntiAliasing.DlssQuality;
-        }
-
-        if (mode == UpscaleMode.Dlaa)
-        {
-            return AntiAliasing.Dlaa;
-        }
-
-        return AntiAliasing.Off;
+        configuration.AddOldName(oldName, "Off", variable, "Off");
+        configuration.AddOldName(oldName, "Quality", variable, "DlssQuality");
+        configuration.AddOldName(oldName, "Dlaa", variable, "Dlaa");
     }
 
     private void OnChanged(ConfigVariable variable)

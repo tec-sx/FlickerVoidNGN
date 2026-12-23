@@ -24,6 +24,10 @@ public sealed class ConfigurationManager
     private readonly Dictionary<string, string> _waitingGame;
     private readonly Dictionary<string, string> _waitingPlayer;
     private readonly Dictionary<string, string> _gameTexts;
+    private readonly List<string> _oldNames = new List<string>();
+    private readonly List<string> _oldTexts = new List<string>();
+    private readonly List<ConfigVariable> _renamed = new List<ConfigVariable>();
+    private readonly List<string> _renamedTexts = new List<string>();
     private readonly MainThread _thread = MainThread.Here();
 
     public ConfigurationManager(LogCategory log)
@@ -88,6 +92,19 @@ public sealed class ConfigurationManager
         {
             SetFromFile(variable, player, null);
         }
+    }
+
+    /// <summary>
+    /// Has a settings file that gives an old name that value set the variable to the text given here instead, so a file written
+    /// before a variable was renamed still reads; nothing is ever written under the old name.
+    /// </summary>
+    public void AddOldName(string oldName, string oldText, ConfigVariable variable, string text)
+    {
+        _thread.Assert();
+        _oldNames.Add(oldName);
+        _oldTexts.Add(oldText);
+        _renamed.Add(variable);
+        _renamedTexts.Add(text);
     }
 
     public void Add(ConfigCommand command)
@@ -303,10 +320,21 @@ public sealed class ConfigurationManager
                     continue;
                 }
 
-                ConfigVariable? variable;
-                if (!_variablesByName.TryGetValue(property.Name, out variable))
+                string name = property.Name;
+                for (int index = 0; index < _oldNames.Count; index++)
                 {
-                    waiting[property.Name] = text;
+                    if (_oldNames[index] == name && string.Equals(_oldTexts[index], text, StringComparison.OrdinalIgnoreCase))
+                    {
+                        name = _renamed[index].Name;
+                        text = _renamedTexts[index];
+                        break;
+                    }
+                }
+
+                ConfigVariable? variable;
+                if (!_variablesByName.TryGetValue(name, out variable))
+                {
+                    waiting[name] = text;
                     continue;
                 }
 

@@ -42,10 +42,10 @@ public sealed class SettingsViewModelTests : IDisposable
         settings.Categories.Should().ContainSingle();
         settings.Category!.Name.Should().Be(GraphicsSettings.Category);
         List<string> names = Names(settings.Sections);
-        names.Should().Equal(GraphicsSettings.Lighting, GraphicsSettings.Upscaling, GraphicsSettings.Picture);
+        names.Should().Equal(GraphicsSettings.Lighting, GraphicsSettings.AntiAliasing, GraphicsSettings.Picture);
         settings.Sections[0].Rows.Should().NotBeEmpty();
         GraphicsSettings.GetSection("r.RayTracing").Should().Be(GraphicsSettings.Lighting);
-        GraphicsSettings.GetSection("r.ViewportUpscaling").Should().Be(GraphicsSettings.Upscaling);
+        GraphicsSettings.GetSection("r.ViewportAntiAliasing").Should().Be(GraphicsSettings.AntiAliasing);
         GraphicsSettings.GetSection("r.VSync").Should().Be(GraphicsSettings.Picture);
     }
 
