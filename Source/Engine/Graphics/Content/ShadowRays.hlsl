@@ -438,6 +438,10 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float gathered = saturate((count - 1) / (MaxHistory - 1));
     float4 widthReach = min(widest * 0.5, Reach);
     float4 shadowReach = widthReach * lerp(1, 0.35, gathered);
+
+    // The mean a history is measured against reaches a pixel farther under a half shadow of two pixels or more, to be of enough
+    // samples there too.
+    float4 wideReach = widthReach + saturate(widest - 1);
     least = 1;
     most = 0;
     float4 own = step(0.75, samples[12]);
@@ -464,7 +468,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         agreeing += (1 - abs(lit - own)) * step(far, 1.5);
         sum += lit * weight;
         sumWeights += weight;
-        float4 wideWeight = saturate(1 - far / (widthReach + 0.5));
+        float4 wideWeight = saturate(1 - far / (wideReach + 0.5));
         wideSum += lit * wideWeight;
         wideWeights += wideWeight;
         float occlusionWeight = saturate(1 - far / (occlusionReach + 0.5));

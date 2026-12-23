@@ -371,11 +371,13 @@ public sealed class RendererRayTracingTests : IDisposable
         movingShadow.Should().BeApproximately(settledShadow, 5, "a hard shadow follows its caster at once, all but the pixel at its front");
     }
 
-    [Fact]
-    public void AMovingThingsHalfShadowIsAsDarkAsAStillOnes()
+    [Theory]
+    [InlineData(12)]
+    [InlineData(30)]
+    public void AMovingThingsHalfShadowIsAsDarkAsAStillOnes(float sunAngle)
     {
         MeshHandle floor = PlaceTheFilteredYard();
-        _yard!.Mood.SunAngle = 30;
+        _yard!.Mood.SunAngle = sunAngle;
         int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
         _builder.RenderFrames(24);
 
@@ -384,7 +386,7 @@ public sealed class RendererRayTracingTests : IDisposable
 
         double movingShadow = MeanRed(moving, 40, 46);
         double settledShadow = MeanRed(settled, 40, 46);
-        movingShadow.Should().BeApproximately(settledShadow, 10, "a half shadow six pixels wide takes this frame's mean where its history is of another place");
+        movingShadow.Should().BeApproximately(settledShadow, 10, "a half shadow two or six pixels wide takes this frame's mean where its history is of another place");
     }
 
     [Theory]
