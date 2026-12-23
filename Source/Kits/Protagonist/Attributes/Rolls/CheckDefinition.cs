@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Attributes.Numbers;
 
@@ -45,5 +46,36 @@ public sealed class CheckDefinition : Definition
             Ranges.Cut(library, this, "value", ref Bonuses[i].Value, -1000, 1000);
             Ranges.Cut(library, this, "advantage", ref Bonuses[i].Advantage, -1, 1);
         }
+    }
+
+    public override string GetStandInKind()
+    {
+        return SheetTrial.Kind;
+    }
+
+    /// <summary>The person's chance against the difficulty alone, without its bonuses and with all of them.</summary>
+    public override void Preview(DefinitionLibrary library, Definition standIn, List<PreviewLine> into)
+    {
+        library.Find(Attribute);
+        SheetTrial person = new SheetTrial(library, (SheetDefinition)standIn, Tag.None);
+        float number = 0;
+        if (Attribute.Value is not null)
+        {
+            number = person.Get(Attribute.Value);
+        }
+
+        float bonus = 0;
+        int advantage = 0;
+        for (int i = 0; i < Bonuses.Length; i++)
+        {
+            bonus += Bonuses[i].Value;
+            advantage += Bonuses[i].Advantage;
+        }
+
+        float needed = Difficulty - number;
+        float before = CheckDice.GetOdds(this, needed, 0);
+        float after = CheckDice.GetOdds(this, needed - bonus, Math.Clamp(advantage, -1, 1));
+        PreviewLine line = new PreviewLine("Chance", before, after) { Most = 1, IsShare = true };
+        into.Add(line);
     }
 }

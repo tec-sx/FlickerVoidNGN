@@ -175,17 +175,7 @@ public sealed class Checks : CheckRoller
 
         int advantage;
         float needed = GetDifficulty(check, in context) - GetNumber(check, sheet, in context, out advantage);
-        if (check.Dice > 0)
-        {
-            return CheckDice.GetChance(check.Dice, check.Sides, needed, check.Extremes, advantage);
-        }
-
-        if (needed <= 0)
-        {
-            return 1;
-        }
-
-        return 0;
+        return CheckDice.GetOdds(check, needed, advantage);
     }
 
     public CheckStateType GetState(CheckDefinition check, in RuleContext context)

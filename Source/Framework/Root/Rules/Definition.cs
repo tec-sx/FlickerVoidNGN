@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
@@ -18,6 +19,20 @@ public abstract class Definition
     /// wrong in it (<see cref="DefinitionLibrary.Tell"/>).
     /// </summary>
     public virtual void OnLoaded(DefinitionLibrary library)
+    {
+    }
+
+    /// <summary>The kind of definition the editor tries it on, such as a person's sheet; empty when it does nothing to numbers.</summary>
+    public virtual string GetStandInKind()
+    {
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// Adds what it does to the stand-in's numbers, worked out from its fields as they are now, which may be being edited: its own
+    /// references are not found yet (<see cref="DefinitionLibrary.Find"/>).
+    /// </summary>
+    public virtual void Preview(DefinitionLibrary library, Definition standIn, List<PreviewLine> into)
     {
     }
 }

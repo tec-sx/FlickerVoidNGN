@@ -1,0 +1,160 @@
+using System.Collections.ObjectModel;
+using System.IO;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Editor.Assets.Data;
+
+/// <summary>
+/// Every definition of a kind in the project as a table to compare, sort and change: a row each and a column for each plain value of
+/// the kind. An edit in a chosen row is made in every chosen row that is shown.
+/// </summary>
+public sealed partial class DefinitionTableViewModel : ObservableObject
+{
+    private static readonly string[] Extensions = new string[] { DefinitionLibrary.Extension };
+
+    private readonly List<DefinitionRowViewModel> _all = new List<DefinitionRowViewModel>();
+    private readonly Action<string> _open;
+    private DefinitionColumn _sorted;
+
+    public DefinitionTableViewModel(UnsavedContent content, DefinitionLibrary definitions, string kind, Action<string> open)
+    {
+        _open = open;
+        Title = DisplayNames.FromIdentifier(kind);
+        ContentFileFinder files = new ContentFileFinder(content);
+        IReadOnlyList<string> paths = files.Find(Extensions, kind);
+        for (int i = 0; i < paths.Count; i++)
+        {
+            try
+            {
+                DataDocument document = new DataDocument(content, definitions, paths[i]);
+                DefinitionRowViewModel row = new DefinitionRowViewModel(this, paths[i], document, files.Find);
+                _all.Add(row);
+            }
+            catch (InvalidDataException exception)
+            {
+                Problem = exception.Message;
+            }
+        }
+
+        _sorted = new DefinitionColumn("Name", -1);
+        List<DefinitionColumn> columns = new List<DefinitionColumn>();
+        columns.Add(_sorted);
+        for (int i = 0; _all.Count > 0 && i < _all[0].Cells.Count; i++)
+        {
+            DefinitionColumn column = new DefinitionColumn(_all[0].Cells[i].Field.Label, i);
+            columns.Add(column);
+        }
+
+        Columns = columns;
+        Sort(_sorted);
+    }
+
+    public string Title { get; }
+
+    /// <summary>The names first, then a column for each value.</summary>
+    public IReadOnlyList<DefinitionColumn> Columns { get; }
+
+    /// <summary>The rows the search leaves, in the order of the column they are sorted by.</summary>
+    public ObservableCollection<DefinitionRowViewModel> Rows { get; } = new ObservableCollection<DefinitionRowViewModel>();
+
+    [ObservableProperty]
+    public partial string Search { get; set; } = "";
+
+    /// <summary>Whether every row shown is chosen.</summary>
+    [ObservableProperty]
+    public partial bool ChoosesAll { get; set; }
+
+    /// <summary>The last file that could not be read, and why; null for none.</summary>
+    public string? Problem { get; }
+
+    /// <summary>Sorts by the column, the other way round when it is sorted by it already.</summary>
+    [RelayCommand]
+    private void Sort(DefinitionColumn column)
+    {
+        bool falling = column.IsRising;
+        _sorted.IsRising = false;
+        _sorted.IsFalling = false;
+        _sorted = column;
+        column.IsRising = !falling;
+        column.IsFalling = falling;
+        _all.Sort(Compare);
+        ShowRows();
+    }
+
+    [RelayCommand]
+    private void Open(DefinitionRowViewModel row)
+    {
+        _open(row.Path);
+    }
+
+    /// <summary>Makes an edit of a chosen row in the other chosen rows shown.</summary>
+    internal void Spread(DefinitionRowViewModel from, int column, object? value)
+    {
+        if (!from.IsChosen)
+        {
+            return;
+        }
+
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            if (Rows[i] != from && Rows[i].IsChosen)
+            {
+                Rows[i].Cells[column].Take(value);
+            }
+        }
+    }
+
+    partial void OnSearchChanged(string value)
+    {
+        ShowRows();
+    }
+
+    partial void OnChoosesAllChanged(bool value)
+    {
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            Rows[i].IsChosen = value;
+        }
+    }
+
+    private void ShowRows()
+    {
+        Rows.Clear();
+        string wanted = Search.Trim();
+        for (int i = 0; i < _all.Count; i++)
+        {
+            DefinitionRowViewModel row = _all[i];
+            if (row.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase) || row.Path.Contains(wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                Rows.Add(row);
+            }
+        }
+    }
+
+    // By the column, and by the name where that says nothing.
+    private int Compare(DefinitionRowViewModel first, DefinitionRowViewModel second)
+    {
+        int order = 0;
+        if (_sorted.Index >= 0)
+        {
+            order = first.Cells[_sorted.Index].CompareTo(second.Cells[_sorted.Index]);
+        }
+
+        if (order == 0)
+        {
+            order = string.Compare(first.Name, second.Name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (_sorted.IsFalling)
+        {
+            return -order;
+        }
+
+        return order;
+    }
+}

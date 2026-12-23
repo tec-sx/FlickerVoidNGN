@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Attributes.Numbers;
 
@@ -84,5 +85,26 @@ public sealed class ModifierDefinition : Definition
             Ranges.Cut(library, this, "perLevel", ref line.PerLevel, -AttributeDefinition.MostNumber, AttributeDefinition.MostNumber);
             Sleeps |= line.While.Conditions.Length > 0;
         }
+    }
+
+    public override string GetStandInKind()
+    {
+        return SheetTrial.Kind;
+    }
+
+    /// <summary>The person's numbers without it and with its first level.</summary>
+    public override void Preview(DefinitionLibrary library, Definition standIn, List<PreviewLine> into)
+    {
+        SheetDefinition person = (SheetDefinition)standIn;
+        for (int i = 0; i < Lines.Length; i++)
+        {
+            library.Find(Lines[i].Attribute);
+        }
+
+        SheetTrial before = new SheetTrial(library, person, Id);
+        SheetTrial after = new SheetTrial(library, person, Id);
+        after.Put(this);
+        after.WorkOut();
+        after.Compare(before, into);
     }
 }

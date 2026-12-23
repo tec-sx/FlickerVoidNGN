@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Straylight.Framework.Rules;
 using Straylight.Kits.Attributes;
 using Straylight.Kits.Attributes.Numbers;
@@ -93,6 +94,31 @@ public sealed class AbilityDefinition : Definition
 
             Ranges.Cut(library, this, "value", ref cost.Value, -AttributeDefinition.MostNumber, AttributeDefinition.MostNumber);
             Ranges.Cut(library, this, "perLevel", ref cost.PerLevel, -AttributeDefinition.MostNumber, AttributeDefinition.MostNumber);
+        }
+    }
+
+    public override string GetStandInKind()
+    {
+        return SheetTrial.Kind;
+    }
+
+    /// <summary>What its costs leave the person after one use at its first level.</summary>
+    public override void Preview(DefinitionLibrary library, Definition standIn, List<PreviewLine> into)
+    {
+        SheetTrial person = new SheetTrial(library, (SheetDefinition)standIn, Tag.None);
+        for (int i = 0; i < Costs.Length; i++)
+        {
+            library.Find(Costs[i].Attribute);
+            AttributeDefinition? attribute = Costs[i].Attribute.Value;
+            if (attribute is null)
+            {
+                continue;
+            }
+
+            float before = person.Get(attribute);
+            float after = before + Costs[i].GetValue(1);
+            PreviewLine line = person.MakeLine(attribute, before, after);
+            into.Add(line);
         }
     }
 }

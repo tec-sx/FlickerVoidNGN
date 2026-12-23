@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" />
     <ProjectReference Include="../../Source/Editor/Straylight.Editor.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
   </ItemGroup>
   <!-- The animation tests' clip builders, for the clip, dock and overlay tests. -->
   <ItemGroup>

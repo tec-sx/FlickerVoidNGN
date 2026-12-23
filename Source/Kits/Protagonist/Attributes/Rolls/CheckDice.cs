@@ -40,6 +40,22 @@ internal static class CheckDice
         return sum >= needed;
     }
 
+    /// <summary>The share of tries that pass, from 0 to 1, when the dice must bring what is needed; without dice nothing may be lacking.</summary>
+    public static float GetOdds(CheckDefinition check, float needed, int advantage)
+    {
+        if (check.Dice > 0)
+        {
+            return GetChance(check.Dice, check.Sides, needed, check.Extremes, advantage);
+        }
+
+        if (needed <= 0)
+        {
+            return 1;
+        }
+
+        return 0;
+    }
+
     /// <summary>The share of all rolls that pass, from 0 to 1: the ways to each sum are counted die by die.</summary>
     public static float GetChance(int dice, int sides, float needed, bool extremes, int advantage)
     {

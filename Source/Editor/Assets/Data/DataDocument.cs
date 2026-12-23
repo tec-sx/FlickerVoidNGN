@@ -20,7 +20,11 @@ public sealed class DataDocument : ContentDocument<object>
         : base(content, path, format.Read, format.Write)
     {
         TypeInfo = format.TypeInfo;
+        Kind = format.Kind;
     }
+
+    /// <summary>The kind's name, as the file's <c>type</c> gives it.</summary>
+    public string Kind { get; }
 
     public object Asset
     {

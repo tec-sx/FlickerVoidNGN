@@ -25,6 +25,15 @@ public sealed class DefinitionFormat
         _path = path;
     }
 
+    /// <summary>The name of the kind read last; empty before a file was read.</summary>
+    public string Kind
+    {
+        get
+        {
+            return _type;
+        }
+    }
+
     /// <summary>The kind read last; throws before a file was read.</summary>
     public JsonTypeInfo TypeInfo
     {
