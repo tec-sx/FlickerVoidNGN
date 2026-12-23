@@ -26,6 +26,9 @@ public sealed class JointTable : IDisposable
     private const float SpringDamping = 0.15f;
     private const float DefaultLimit = 100000;
 
+    // Friction is a motor that wants to stand still, as the library's own leaves out the world's Z in its build for Windows.
+    private const Jolt.MotorState Friction = Jolt.MotorState.Velocity;
+
     private readonly PhysicsManager _physics;
     private readonly TransformManager _transforms;
     private readonly HandleMap _map = new HandleMap(32);
@@ -97,27 +100,24 @@ public sealed class JointTable : IDisposable
         settings.LimitsMax = max;
         float frequency = HoldFrequency;
         float damping = HoldDamping;
+        float most = torque;
+        Jolt.MotorState state = Jolt.MotorState.Position;
         if (description.IsFree)
         {
             frequency = Math.Clamp(description.Frequency, 0, HoldFrequency);
             damping = SpringDamping;
         }
 
-        settings.MotorSettings = new Jolt.MotorSettings(frequency, damping, DefaultLimit, torque);
+        if (frequency == 0)
+        {
+            most = Math.Clamp(description.Friction, 0, DefaultLimit);
+            state = Friction;
+        }
+
+        settings.MotorSettings = new Jolt.MotorSettings(frequency, damping, DefaultLimit, most);
         Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
         Jolt.HingeConstraint hinge = (Jolt.HingeConstraint)constraint;
-        if (description.IsFree)
-        {
-            // Set on the joint itself: the settings' friction reaches no joint on Windows.
-            hinge.MaxFrictionTorque = Math.Clamp(description.Friction, 0, DefaultLimit);
-        }
-
-        if (!description.IsFree || frequency > 0)
-        {
-            hinge.MotorState = Jolt.MotorState.Position;
-            hinge.TargetAngle = 0;
-        }
-
+        hinge.MotorState = state;
         return Keep(constraint, JointKindType.Hinge, body, parent, description.Point, description.Axis, min, max, torque);
     }
 
@@ -143,19 +143,18 @@ public sealed class JointTable : IDisposable
         settings.NormalAxis2 = normal;
         settings.LimitsMin = min;
         settings.LimitsMax = max;
-        settings.MotorSettings = new Jolt.MotorSettings(HoldFrequency, HoldDamping, force, DefaultLimit);
-        Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
-        Jolt.SliderConstraint slider = (Jolt.SliderConstraint)constraint;
+        float most = force;
+        Jolt.MotorState state = Jolt.MotorState.Position;
         if (description.IsFree)
         {
-            slider.MaxFrictionForce = Math.Clamp(description.Friction, 0, DefaultLimit);
-        }
-        else
-        {
-            slider.MotorState = Jolt.MotorState.Position;
-            slider.TargetPosition = 0;
+            most = Math.Clamp(description.Friction, 0, DefaultLimit);
+            state = Friction;
         }
 
+        settings.MotorSettings = new Jolt.MotorSettings(HoldFrequency, HoldDamping, most, DefaultLimit);
+        Jolt.TwoBodyConstraint constraint = Make(settings, body, parent);
+        Jolt.SliderConstraint slider = (Jolt.SliderConstraint)constraint;
+        slider.MotorState = state;
         return Keep(constraint, JointKindType.Slider, body, parent, Vector3.Zero, description.Axis, min, max, force);
     }
 

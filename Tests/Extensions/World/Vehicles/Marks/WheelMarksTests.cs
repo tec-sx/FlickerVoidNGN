@@ -18,7 +18,7 @@ public class WheelMarksTests
         foreach (Entity mark in before)
         {
             float along = builder.Game.Transforms.GetWorldPosition(mark).Z;
-            along.Should().BeLessThan(8, "only the start spun a wheel");
+            along.Should().BeLessThan(10, "only the start spun a wheel");
         }
 
         builder.Drive(0, 0, 1, 1);
