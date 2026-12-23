@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics.Rendering.Lights;
 using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Services.Logging;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Extensions.Senses.Hearing;
 using Straylight.Extensions.Senses.Subjects;
@@ -31,7 +33,11 @@ internal sealed class SensesSystem : GameSystem
     /// <summary>Who holds the senses, by tag.</summary>
     public readonly List<Tag> Holds = new List<Tag>();
 
+    /// <summary>The ways through buildings; null in a game without the Architect.</summary>
+    public BuildingWays? Ways;
+
     private readonly Game _game;
+    private readonly LogCategory _log;
     private readonly SmellSense _smell;
     private readonly Telling _telling;
     private readonly EventList<StepEvent> _steps;
@@ -41,6 +47,7 @@ internal sealed class SensesSystem : GameSystem
         : base("Senses")
     {
         _game = game;
+        _log = game.Engine.Log.Category("Senses");
         EventList<AwarenessEvent> events = game.Events.Declare<AwarenessEvent>(this);
         EventList<WitnessEvent> witnessed = game.Events.Declare<WitnessEvent>(this);
         _steps = game.Events.Declare<StepEvent>(this);
@@ -100,6 +107,11 @@ internal sealed class SensesSystem : GameSystem
         RenderScene scene = _game.Lighting.GetScene(RenderLayers.World);
         Light.SetSource(scene, mood);
         Screens.SetSource(scene, mood);
+        if (Ways is not null && Ways.Update() && Ways.LeftOut > 0 && _log.IsOn(LogLevel.Warning))
+        {
+            _log.Write(LogLevel.Warning, Ways.LeftOut + " openings of buildings are more than the " + SoundGraph.MostPortals + " ways sound may have, so sound goes through walls there.");
+        }
+
         Sounds.Begin(mood);
         Subjects.SetMood(mood);
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Straylight.Extensions.Architect.Making;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework;
@@ -60,7 +61,9 @@ public sealed partial class BuildingTable
                     continue;
                 }
 
-                work.FloorCuts.Add(hole.Points);
+                Vector2[] points = hole.Points;
+                work.FloorCuts.Add(points);
+                work.AddHole(new ReadOnlySpan<Vector2[]>(in points));
                 if (hole.Railing)
                 {
                     work.RailedCuts.Add(hole.Points);
@@ -100,6 +103,7 @@ public sealed partial class BuildingTable
         _stairsHole.Clear();
         layout.GetHole(_stairsHole);
         above.FloorCuts.AddRange(_stairsHole);
+        above.AddHole(CollectionsMarshal.AsSpan(_stairsHole));
         above.Gaps.Add(layout.ArrivalFrom);
         above.Gaps.Add(layout.ArrivalTo);
         if (stairs.HoleRailing)

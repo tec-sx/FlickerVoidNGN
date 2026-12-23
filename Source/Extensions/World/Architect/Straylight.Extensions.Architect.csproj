@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../../Framework/Presentation/Audio/Straylight.Framework.Audio.csproj" />
     <ProjectReference Include="../../../Framework/Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
     <ProjectReference Include="../../../Framework/Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />

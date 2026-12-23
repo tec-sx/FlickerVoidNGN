@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
+using Straylight.Extensions.Architect;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Extensions.Senses.Hearing;
 using Straylight.Extensions.Senses.Probing;
@@ -138,6 +139,13 @@ public sealed class SensesExtension : GameModule
         if (terrain is not null)
         {
             _system!.Steps.Terrain = terrain.Table;
+        }
+
+        ArchitectExtension? architect;
+        game.Modules.TryGet(out architect);
+        if (architect is not null)
+        {
+            _system!.Ways = new BuildingWays(architect.Buildings, _system.Sounds, game.Names);
         }
 
         if (_settingsPath is not null)

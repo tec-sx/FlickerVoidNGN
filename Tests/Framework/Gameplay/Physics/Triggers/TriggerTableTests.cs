@@ -93,6 +93,18 @@ public sealed class TriggerTableTests : IDisposable
     }
 
     [Fact]
+    public void FindAtGivesTheSmallestOfTheAreasThatHoldThePoint()
+    {
+        TriggerTable triggers = _builder.Build();
+        Entity hall = _builder.AddArea(new Vector3(0, 1, 0), new Vector3(3, 1, 3), _builder.Camera, Tag.None);
+        Entity closet = _builder.AddArea(new Vector3(2, 1, 2), new Vector3(1, 1, 1), _builder.Camera, Tag.None);
+        _builder.AddArea(new Vector3(0, 1, 0), new Vector3(4, 1, 4), _builder.Camera, Tag.None);
+
+        triggers.FindAt(new Vector3(2, 1, 2), _builder.Area).Should().Be(closet);
+        triggers.FindAt(new Vector3(-2, 1, -2), _builder.Area).Should().Be(hall);
+    }
+
+    [Fact]
     public void FindAtGivesTheAreaOfTheKindOrUnderItThatHoldsThePoint()
     {
         TriggerTable triggers = _builder.Build();

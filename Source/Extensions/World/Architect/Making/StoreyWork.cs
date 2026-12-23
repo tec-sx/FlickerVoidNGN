@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Extensions.Architect.Plans;
@@ -19,6 +20,10 @@ public sealed class StoreyWork
     public readonly List<StairsLayout> Stairs = new List<StairsLayout>();
     public readonly List<Vector2[]> FloorCuts = new List<Vector2[]>();
     public readonly List<Vector2[]> RailedCuts = new List<Vector2[]>();
+
+    /// <summary>Pairs of points: the bounds of what stays open in its floor, free holes and stairs', no shaft's.</summary>
+    public readonly List<Vector2> Holes = new List<Vector2>();
+
     public readonly List<Vector2[]> CeilingCuts = new List<Vector2[]>();
 
     /// <summary>Pairs of points: the lines of its floor's edge one steps over, from a stair or a lift.</summary>
@@ -32,6 +37,7 @@ public sealed class StoreyWork
         Outlines.Clear();
         FloorCuts.Clear();
         RailedCuts.Clear();
+        Holes.Clear();
         CeilingCuts.Clear();
         Gaps.Clear();
         _spare.AddRange(Stairs);
@@ -42,6 +48,24 @@ public sealed class StoreyWork
             Vector2[] grown = SlabMaker.Grow(plan, Areas[i]);
             Outlines.Add(grown);
         }
+    }
+
+    /// <summary>Notes one hole that stays open, in one piece or more.</summary>
+    public void AddHole(ReadOnlySpan<Vector2[]> pieces)
+    {
+        Vector2 min = new Vector2(float.PositiveInfinity);
+        Vector2 max = new Vector2(float.NegativeInfinity);
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            Vector2 low;
+            Vector2 high;
+            PlanGeometry.GetBounds(pieces[i], out low, out high);
+            min = Vector2.Min(min, low);
+            max = Vector2.Max(max, high);
+        }
+
+        Holes.Add(min);
+        Holes.Add(max);
     }
 
     /// <summary>A layout to lay one of its stairs in, kept only once it is added to <see cref="Stairs"/>.</summary>

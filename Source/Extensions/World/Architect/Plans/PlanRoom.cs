@@ -13,7 +13,7 @@ public sealed class PlanRoom
     public float Ambient = DefaultAmbient;
     public float OutsideMuted = DefaultOutsideMuted;
 
-    /// <summary>How much of a sound comes back from its walls, 0 to 1; 0 for a room that is none to the ear.</summary>
+    /// <summary>How much of a sound comes back from its walls, 0 to 1; 0 for one that does not ring.</summary>
     public float Reverb = DefaultReverb;
 
     public PlanRoom(string name, float x, float z)
