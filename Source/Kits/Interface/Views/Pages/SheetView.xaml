@@ -1,0 +1,98 @@
+<!-- A page of lines in groups (attributes, perks, abilities) at the left, each with its number or how it stands and a bar where it has
+     one; at the right the card of the line chosen: what it is, why it can't be taken, what makes up its number, and its button. The
+     line in focus is the one chosen. A template for the SheetContent. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pages="clr-namespace:Straylight.Kits.Interface.Pages;assembly=Straylight.Kits.Interface"
+                    xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
+  <DataTemplate x:Key="SheetLineContent" DataType="{x:Type pages:SheetLine}">
+    <Grid Height="50">
+      <TextBlock x:Name="Named" Style="{StaticResource Strong}" Text="{Binding Name}" VerticalAlignment="Center" Margin="18,0,140,0"
+                 TextTrimming="CharacterEllipsis" />
+      <TextBlock x:Name="Stands" Style="{StaticResource Value}" Text="{Binding Value}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                 Margin="0,0,18,0" />
+      <ProgressBar Style="{StaticResource AccentMeter}" VerticalAlignment="Bottom" Height="3" Maximum="1" Value="{Binding Share, Mode=OneWay}"
+                   Visibility="{Binding HasShare, Converter={StaticResource Visible}}" />
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Stand}" Value="Own">
+        <Setter TargetName="Stands" Property="Foreground" Value="{StaticResource AccentBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Stand}" Value="Open">
+        <Setter TargetName="Stands" Property="Foreground" Value="{StaticResource CoolBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Stand}" Value="Shut">
+        <Setter TargetName="Stands" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+        <Setter TargetName="Named" Property="Foreground" Value="{StaticResource HudMutedBrush}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <!-- A part of the card: its name, its amount, and a word where it does not count now. -->
+  <DataTemplate x:Key="SheetPartContent" DataType="{x:Type pages:SheetPart}">
+    <Grid Margin="0,5">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="90" />
+      </Grid.ColumnDefinitions>
+      <TextBlock x:Name="Named" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Style="{StaticResource Label}" Text="{Binding Note}" VerticalAlignment="Center" Margin="12,0,0,0" />
+      <TextBlock x:Name="Amount" Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" TextAlignment="Right" />
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsCounted}" Value="False">
+        <Setter TargetName="Named" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+        <Setter TargetName="Amount" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type pages:SheetContent}">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="700" />
+        <ColumnDefinition Width="60" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="6"
+                      ui:FocusedItem.IsEnabled="True" ui:FocusedItem.Item="{Binding Focused, Mode=OneWayToSource}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <TextBlock Style="{StaticResource Label}" Text="{Binding Heading}" Margin="0,18,0,8"
+                           Visibility="{Binding Heading, Converter={StaticResource Visible}}" />
+                <RadioButton Style="{StaticResource SlotCard}" Margin="0,0,0,8" IsChecked="{Binding IsChosen, Mode=TwoWay}"
+                             ui:FocusPreference.IsPreferred="{Binding IsChosen}" Content="{Binding}"
+                             ContentTemplate="{StaticResource SheetLineContent}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="0,46,0,0" Visibility="{Binding Card, Converter={StaticResource Visible}}">
+        <controls:HudFrame Padding="24,20" Chamfer="14">
+          <StackPanel>
+            <Grid>
+              <TextBlock Style="{StaticResource Title}" Text="{Binding Card.Name}" Margin="0,0,160,0" TextTrimming="CharacterEllipsis" />
+              <TextBlock Style="{StaticResource Title}" Text="{Binding Card.Value}" HorizontalAlignment="Right" />
+            </Grid>
+            <TextBlock Text="{Binding Card.Description}" Foreground="{StaticResource HudMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Visibility="{Binding Card.Description, Converter={StaticResource Visible}}" />
+            <TextBlock Text="{Binding Card.Reason}" Foreground="{StaticResource HotBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
+                       Visibility="{Binding Card.Reason, Converter={StaticResource Visible}}" />
+            <StackPanel Visibility="{Binding Card.HasParts, Converter={StaticResource Visible}}">
+              <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,14,0,8" />
+              <ItemsControl ItemsSource="{Binding Card.Parts}" ItemTemplate="{StaticResource SheetPartContent}" Focusable="False" />
+            </StackPanel>
+            <Button Style="{StaticResource Primary}" Content="{Binding Card.Action}" Command="{Binding ActCommand}" MinWidth="180" HorizontalAlignment="Left"
+                    Margin="0,20,0,0" Visibility="{Binding Card.Action, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </controls:HudFrame>
+      </StackPanel>
+    </Grid>
+  </DataTemplate>
+</ResourceDictionary>

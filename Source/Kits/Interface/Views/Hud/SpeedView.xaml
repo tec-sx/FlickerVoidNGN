@@ -1,0 +1,62 @@
+<!-- The speedometer: the speed large over its bar, the indicators either side of it, and under it the lamps, reverse, the hand brake and
+     a stalled engine as words that light up, and how sound the vehicle is. A template for the SpeedModel, and one for the odds
+     beside an offer or a choice. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hud="clr-namespace:Straylight.Kits.Interface.Hud;assembly=Straylight.Kits.Interface">
+  <DataTemplate DataType="{x:Type hud:SpeedModel}">
+    <StackPanel Width="244">
+      <Grid>
+        <Path x:Name="LeftArrow" Data="M 12,0 L 0,9 L 12,18 Z" Fill="{StaticResource LineBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+        <Path x:Name="RightArrow" Data="M 0,0 L 12,9 L 0,18 Z" Fill="{StaticResource LineBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <TextBlock Style="{StaticResource Title}" FontSize="46" Text="{Binding Speed}" />
+          <TextBlock Style="{StaticResource Label}" Text="km/h" VerticalAlignment="Bottom" Margin="8,0,0,10" />
+        </StackPanel>
+      </Grid>
+      <ProgressBar Style="{StaticResource AccentMeter}" Height="6" Maximum="1" Value="{Binding Share, Mode=OneWay}" />
+      <Grid Margin="0,10,0,0">
+        <TextBlock x:Name="Lights" Style="{StaticResource Label}" Foreground="{StaticResource HudFaintBrush}"
+                   Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Speed.Lights}" />
+        <TextBlock x:Name="Reverse" Style="{StaticResource Label}" Foreground="{StaticResource HudFaintBrush}" HorizontalAlignment="Center"
+                   Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Speed.Reverse}" />
+        <TextBlock x:Name="Brake" Style="{StaticResource Label}" Foreground="{StaticResource HudFaintBrush}" HorizontalAlignment="Right"
+                   Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Speed.Brake}" />
+      </Grid>
+      <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Speed.Condition}"
+                   VerticalAlignment="Center" Margin="0,0,10,0" />
+        <ProgressBar Grid.Column="1" Height="4" Maximum="1" Value="{Binding Condition, Mode=OneWay}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Style="{StaticResource Label}" Foreground="{StaticResource HotBrush}" Margin="0,8,0,0"
+                 Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Speed.Stalled}"
+                 Visibility="{Binding IsStalled, Converter={StaticResource Visible}}" />
+    </StackPanel>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsLeftOn}" Value="True">
+        <Setter TargetName="LeftArrow" Property="Fill" Value="{StaticResource AccentBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding IsRightOn}" Value="True">
+        <Setter TargetName="RightArrow" Property="Fill" Value="{StaticResource AccentBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding IsLit}" Value="True">
+        <Setter TargetName="Lights" Property="Foreground" Value="{StaticResource CoolBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding IsReversing}" Value="True">
+        <Setter TargetName="Reverse" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding IsHandBrakeOn}" Value="True">
+        <Setter TargetName="Brake" Property="Foreground" Value="{StaticResource HotBrush}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type hud:OddsModel}">
+    <ContentControl Style="{StaticResource Chip}" Content="{Binding Text}" Foreground="{StaticResource CoolBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
+                    Visibility="{Binding Text, Converter={StaticResource Visible}}" />
+  </DataTemplate>
+</ResourceDictionary>

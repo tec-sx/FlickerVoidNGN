@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using Straylight.Kits.Interface;
+using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
@@ -59,6 +60,9 @@ public sealed class ChoiceSlot : Model
             return _shown;
         }
     }
+
+    /// <summary>The odds of the check it rolls.</summary>
+    public OddsModel Odds { get; } = new OddsModel();
 
     internal void Show(string key, string text, bool available, string reason)
     {

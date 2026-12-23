@@ -7,4 +7,5 @@ public enum HudPartType
     TopLeft,
     TopRight,
     Bottom,
+    BottomRight,
 }

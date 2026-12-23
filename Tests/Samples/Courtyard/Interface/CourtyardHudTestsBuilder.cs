@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -8,6 +9,8 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.UI.Menus;
+using Straylight.Kits.Abilities;
+using Straylight.Kits.Attributes;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
@@ -37,7 +40,8 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
 
     public const string Tags = """
         { "tags": [ "Item.Ale", "Item.Coat", "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring",
-          "Bell.Rung", "Map.Town", "Marker.Inn", "Marker.Well", "Thing.Bell", "Speaker.Bell", "Quest.Ring", "Quest.Ring.Do", "Bell.Asked" ] }
+          "Bell.Rung", "Map.Town", "Marker.Inn", "Marker.Well", "Thing.Bell", "Speaker.Bell", "Quest.Ring", "Quest.Ring.Do", "Bell.Asked",
+          "Person.Ada", "Skill.Persuasion", "Modifier.Manners", "Perk.SmallTalk", "Perk.SilverTongue", "Ability.Bow", "Check.Ask" ] }
         """;
 
     public const string Map = """
@@ -61,6 +65,7 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         }
         """;
 
+    private string _sheet = string.Empty;
     private bool _showTitle;
     private Game? _game;
     private InterfaceKit? _kit;
@@ -102,6 +107,11 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
 
     public StoryKit Story { get; } = new StoryKit();
 
+    /// <summary>Null without a sheet, as the kit is not in the game.</summary>
+    public AttributesKit? Attributes { get; private set; }
+
+    public AbilitiesKit? Abilities { get; private set; }
+
     public InterfaceKit Kit
     {
         get
@@ -134,11 +144,34 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>
+    /// The Attributes and Abilities kits are in the game too: Ada has Persuasion 5, of which 1 is her manners; Small talk (+1) can be
+    /// learned, Silver tongue needs Persuasion 8, nobody gave her the bow, and
+    /// ringing the bell asks for a check of her Persuasion.
+    /// </summary>
+    public CourtyardHudTestsBuilder WithSheet()
+    {
+        Attributes = new AttributesKit();
+        Abilities = new AbilitiesKit();
+        _sheet = "\"attributes\": { \"sheet\": \"Person.Ada\" }, ";
+        Files.Add("Data/Persuasion.sldata", "{ \"type\": \"attribute\", \"id\": \"Skill.Persuasion\", \"name\": { \"key\": \"Skill.Persuasion.Name\", \"text\": \"Persuasion\" }, \"most\": 10 }");
+        Files.Add("Data/Manners.sldata", "{ \"type\": \"modifier\", \"id\": \"Modifier.Manners\", \"name\": { \"key\": \"Modifier.Manners.Name\", \"text\": \"Good manners\" }, \"lines\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 1 } ] }");
+        Files.Add("Data/SmallTalk.sldata", "{ \"type\": \"modifier\", \"id\": \"Perk.SmallTalk\", \"name\": { \"key\": \"Perk.SmallTalk.Name\", \"text\": \"Small talk\" }, \"lines\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 1 } ] }");
+        Files.Add("Data/SilverTongue.sldata", "{ \"type\": \"modifier\", \"id\": \"Perk.SilverTongue\", \"name\": { \"key\": \"Perk.SilverTongue.Name\", \"text\": \"Silver tongue\" }, "
+            + "\"lines\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 2 } ], \"requires\": { \"conditions\": [ { \"type\": \"attribute\", \"attribute\": \"Skill.Persuasion\", \"compare\": \"greaterOrEqual\", \"value\": 8, \"failureText\": { \"key\": \"Perk.SilverTongue.Needs\", \"text\": \"Persuasion 8\" } } ] } }");
+        Files.Add("Data/Bow.sldata", "{ \"type\": \"ability\", \"id\": \"Ability.Bow\", \"name\": { \"key\": \"Ability.Bow.Name\", \"text\": \"Bow\" } }");
+        Files.Add("Data/AdaSheet.sldata", "{ \"type\": \"sheet\", \"id\": \"Person.Ada\", \"values\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 4 } ], \"modifiers\": [ \"Modifier.Manners\" ] }");
+        Files.Add("Data/Ask.sldata", "{ \"type\": \"check\", \"id\": \"Check.Ask\", \"name\": { \"key\": \"Check.Ask.Name\", \"text\": \"Ask\" }, \"attribute\": \"Skill.Persuasion\", \"difficulty\": 11 }");
+        Files.Add("Data/Bell.sldata", "{ \"type\": \"interactable\", \"id\": \"Interactable.Bell\", \"name\": { \"key\": \"Bell.Name\", \"text\": \"Bell\" }, \"kind\": \"Thing.Bell\", \"offers\": [ "
+            + "{ \"action\": \"Interaction.Action.Ring\", \"display\": { \"key\": \"Bell.Ring\", \"text\": \"Ring\" }, \"check\": \"Check.Ask\", \"effects\": [ { \"type\": \"addFact\", \"fact\": \"Bell.Rung\" } ] } ] }");
+        return this;
+    }
+
     public Game Build()
     {
         string scene = "{ \"entities\": [ "
             + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, "
-            + "\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }, \"player\": { }, "
+            + "\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"nearest\" }, \"player\": { }, " + _sheet
             + "\"inventory\": { \"money\": 12, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 3 }, { \"item\": \"Item.Coat\" } ] } }, "
             + "{ \"id\": \"" + Bell + "\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 0, 1] }, \"interactable\": { \"definition\": \"Interactable.Bell\" }, "
             + "\"dialogue\": { \"speaker\": \"Speaker.Bell\", \"conversation\": \"Flows/Bell.slflow\" } }, "
@@ -160,7 +193,15 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";
         options.Seed = 5;
-        options.Modules = new GameModule[] { Interaction, Inventory, MapKit, Dialogue, Story, _kit, _hud };
+        List<GameModule> modules = new List<GameModule>();
+        if (Attributes is not null && Abilities is not null)
+        {
+            modules.Add(Attributes);
+            modules.Add(Abilities);
+        }
+
+        modules.AddRange(new GameModule[] { Interaction, Inventory, MapKit, Dialogue, Story, _kit, _hud });
+        options.Modules = modules.ToArray();
         options.StartScene = "Start.slscene";
         _game = Game.Create(options);
         _game.UI!.LayoutSize = new Vector2(1280, 720);
@@ -276,7 +317,7 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         public override void Start(Game game)
         {
             Hud = new CourtyardHud(game, _builder.Kit, _builder.Interaction.Interactions, _builder.Inventory.Inventories, _builder.MapKit.Maps,
-                _builder.Dialogue.Conversations, _builder.Story.Quests);
+                _builder.Dialogue.Conversations, _builder.Story.Quests, _builder.Attributes, _builder.Abilities, null);
             game.Frame.Add(FramePhaseType.Interface, Hud);
         }
     }

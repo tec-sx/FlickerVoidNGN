@@ -6,6 +6,9 @@
       xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface">
   <Grid.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Hud/SpeedView.xaml" />
+      </ResourceDictionary.MergedDictionaries>
 
       <ItemsPanelTemplate x:Key="KeyRow">
         <StackPanel Orientation="Horizontal" Spacing="5" />
@@ -81,6 +84,11 @@
           </ItemsControl>
         </StackPanel>
       </StackPanel>
+    </controls:HudFrame>
+
+    <controls:HudFrame HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="18,8,18,14" Margin="0,0,0,92" Chamfer="12" IsHitTestVisible="False"
+                       Visibility="{Binding BottomRight, Converter={StaticResource Visible}}">
+      <ContentControl Content="{Binding BottomRight}" Focusable="False" />
     </controls:HudFrame>
 
     <controls:HudFrame VerticalAlignment="Bottom" MinHeight="76" Padding="28,14" Chamfer="14" IsHitTestVisible="False">

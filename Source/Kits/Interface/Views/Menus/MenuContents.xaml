@@ -6,5 +6,6 @@
     <ResourceDictionary Source="/Saves/SavesView.xaml" />
     <ResourceDictionary Source="/Settings/SettingsView.xaml" />
     <ResourceDictionary Source="/Settings/KeyBindingsView.xaml" />
+    <ResourceDictionary Source="/Pages/SheetView.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

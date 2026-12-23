@@ -6,8 +6,8 @@ using Straylight.Kits.Interface.Menus;
 namespace Straylight.Kits.Interface.Hud;
 
 /// <summary>
-/// What the HUD's frame (Hud/HudView.xaml) binds to: four places the game fills with its own view models (a strip along the top, a
-/// panel at the top left and one at the top right, the action bar along the bottom), the latest notes under the top right panel and the key to the hub. A
+/// What the HUD's frame (Hud/HudView.xaml) binds to: five places the game fills with its own view models (a strip along the top, a
+/// panel at the top left and one at the top right, the action bar along the bottom and a panel over it at the right), the latest notes under the top right panel and the key to the hub. A
 /// place with nothing in it is not drawn; each view model is shown by the template the game adds for its type.
 /// </summary>
 public sealed class HudShell : Model
@@ -16,6 +16,7 @@ public sealed class HudShell : Model
     private static readonly PropertyChangedEventArgs TopLeftChanged = new PropertyChangedEventArgs(nameof(TopLeft));
     private static readonly PropertyChangedEventArgs TopRightChanged = new PropertyChangedEventArgs(nameof(TopRight));
     private static readonly PropertyChangedEventArgs BottomChanged = new PropertyChangedEventArgs(nameof(Bottom));
+    private static readonly PropertyChangedEventArgs BottomRightChanged = new PropertyChangedEventArgs(nameof(BottomRight));
     private static readonly PropertyChangedEventArgs CornerChanged = new PropertyChangedEventArgs(nameof(ShowsCorner));
     private static readonly PropertyChangedEventArgs NotesChanged = new PropertyChangedEventArgs(nameof(HasNotes));
 
@@ -24,6 +25,7 @@ public sealed class HudShell : Model
     private object? _topLeft;
     private object? _topRight;
     private object? _bottom;
+    private object? _bottomRight;
     private bool _hasNotes;
     private bool _showsCorner;
 
@@ -66,6 +68,15 @@ public sealed class HudShell : Model
         }
     }
 
+    /// <summary>A panel over the action bar at the right, such as a vehicle's speed.</summary>
+    public object? BottomRight
+    {
+        get
+        {
+            return _bottomRight;
+        }
+    }
+
     /// <summary>Whether the top right panel is drawn: it has the game's part in it or notes to tell.</summary>
     public bool ShowsCorner
     {
@@ -93,7 +104,7 @@ public sealed class HudShell : Model
 
     public KeyHint HubHint { get; }
 
-    /// <summary>Puts the game's view model in one of the four places; null empties it.</summary>
+    /// <summary>Puts the game's view model in one of the places; null empties it.</summary>
     public void Set(HudPartType part, object? model)
     {
         if (part == HudPartType.Top)
@@ -111,6 +122,11 @@ public sealed class HudShell : Model
             _topRight = model;
             Notify(TopRightChanged);
             UpdateCorner();
+        }
+        else if (part == HudPartType.BottomRight)
+        {
+            _bottomRight = model;
+            Notify(BottomRightChanged);
         }
         else
         {
@@ -134,6 +150,11 @@ public sealed class HudShell : Model
         if (part == HudPartType.TopRight)
         {
             return _topRight;
+        }
+
+        if (part == HudPartType.BottomRight)
+        {
+            return _bottomRight;
         }
 
         return _bottom;

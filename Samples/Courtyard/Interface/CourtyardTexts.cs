@@ -36,6 +36,21 @@ public static class CourtyardTexts
     public static readonly LocalizedText Continue = new LocalizedText("Interface.Talk.Continue", "Continue", "The key hint that goes on from a line.");
     public static readonly LocalizedText Leave = new LocalizedText("Interface.Talk.Leave", "Leave", "The key hint that leaves a conversation.");
 
+    public static readonly LocalizedText Perks = new LocalizedText("Interface.Sheet.Perks", "PERKS", "Over the perks.");
+    public static readonly LocalizedText Abilities = new LocalizedText("Interface.Sheet.Abilities", "ABILITIES", "Over the abilities.");
+    public static readonly LocalizedText Known = new LocalizedText("Interface.Sheet.Known", "KNOWN", "A perk the player has.");
+    public static readonly LocalizedText CanLearn = new LocalizedText("Interface.Sheet.CanLearn", "CAN LEARN", "A perk that can be learned now.");
+    public static readonly LocalizedText NotYet = new LocalizedText("Interface.Sheet.NotYet", "NOT YET", "A perk that can't be learned yet.");
+    public static readonly LocalizedText NotKnown = new LocalizedText("Interface.Sheet.NotKnown", "NOT KNOWN", "An ability nothing grants.");
+    public static readonly LocalizedText Ready = new LocalizedText("Interface.Sheet.Ready", "READY", "An ability that can be used now.");
+    public static readonly LocalizedText NotNow = new LocalizedText("Interface.Sheet.NotNow", "NOT NOW", "An ability the player has and can't use now.");
+    public static readonly LocalizedText Learn = new LocalizedText("Interface.Sheet.Learn", "Learn", "Takes the perk.");
+    public static readonly LocalizedText Needs = new LocalizedText("Interface.Sheet.Needs", "Needs:", "Before what a perk or an ability lacks.");
+    public static readonly LocalizedText Gives = new LocalizedText("Interface.Sheet.Gives", "GIVES", "Beside an ability a perk gives.");
+    public static readonly LocalizedText Asleep = new LocalizedText("Interface.Sheet.Asleep", "NOT NOW", "A part of a number that does not count now.");
+    public static readonly LocalizedText Outdone = new LocalizedText("Interface.Sheet.Outdone", "OUTDONE", "A part of a number another of its group outdoes.");
+    public static readonly LocalizedText Overridden = new LocalizedText("Interface.Sheet.Overridden", "REPLACED", "A part of a number something else sets outright.");
+
     // The words the views name by their keys.
     private static readonly LocalizedText[] Named = new LocalizedText[]
     {

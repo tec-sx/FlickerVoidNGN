@@ -51,6 +51,7 @@
                   </Style>
                 </TextBlock.Style>
               </TextBlock>
+              <ContentControl Content="{Binding Odds}" Focusable="False" VerticalAlignment="Center" />
               <TextBlock Style="{StaticResource Index}" Text="{Binding Reason}" Foreground="{StaticResource HotBrush}" VerticalAlignment="Center"
                          Margin="12,0,0,0" Visibility="{Binding Reason, Converter={StaticResource Visible}}" />
             </StackPanel>
