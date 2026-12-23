@@ -59,13 +59,14 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
               { "key": "W", "value": [0, 1] }, { "key": "A", "value": [-1, 0] }, { "key": "S", "value": [0, -1] }, { "key": "D", "value": [1, 0] }, { "stick": "Left" } ] },
             { "id": "Input.Drive.Accelerate", "bindings": [ { "axis": "RightTrigger" } ] },
             { "id": "Input.Drive.HandBrake", "bindings": [ { "key": "Space" }, { "gamepad": "South" } ] },
+            { "id": "Input.Drive.Trailer", "bindings": [ { "key": "T" } ] },
             { "id": "Input.Drive.Leave", "bindings": [ { "key": "E" }, { "gamepad": "West" } ] }
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Use", "Input.Hub", "Input.Back" ] },
             { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] },
             { "id": "Input.Context.Dialogue", "actions": [ "Input.Accept", "Input.Back" ] },
-            { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.HandBrake", "Input.Drive.Leave" ] }
+            { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.HandBrake", "Input.Drive.Trailer", "Input.Drive.Leave" ] }
           ],
           "world": "Input.Context.World"
         }

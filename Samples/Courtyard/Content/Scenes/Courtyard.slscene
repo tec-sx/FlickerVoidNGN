@@ -357,6 +357,20 @@
       }
     },
     {
+      "id": "0000000000000017",
+      "name": "Trailer",
+      "transform": {
+        "position": [
+          8.9,
+          0,
+          -11.8
+        ]
+      },
+      "vehicle": {
+        "file": "Extensions/Vehicles/Trailer.slvehicle"
+      }
+    },
+    {
       "id": "0000000000000013",
       "name": "Apple Crate",
       "transform": {

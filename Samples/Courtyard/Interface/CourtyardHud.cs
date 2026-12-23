@@ -388,7 +388,8 @@ public sealed class CourtyardHud : GameSystem
     {
         if (_drivingShown)
         {
-            _drivingPrompt!.Show(Actions.Prompt);
+            ref readonly DriveReading reading = ref _driving!.Reading;
+            _drivingPrompt!.Show(Actions.Prompt, in reading);
             Actions.SetPointing(true);
             return;
         }

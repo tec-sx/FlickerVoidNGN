@@ -1,4 +1,5 @@
 using Straylight.Extensions.Vehicles.Lamps;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Kits.Driving;
@@ -15,6 +16,10 @@ public struct DriveReading
     public IndicatorType Indicators;
     public bool IsHandBrakeOn;
     public bool IsStalled;
+    public bool IsTowing;
+
+    /// <summary>Whether the trailer's key would hang one on or let it go, or why not (<see cref="HitchTexts"/>).</summary>
+    public HitchStateType Trailer;
 
     /// <summary>The worst of its sides, from 1, sound, to 0, wrecked.</summary>
     public float Condition;

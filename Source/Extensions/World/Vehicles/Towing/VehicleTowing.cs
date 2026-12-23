@@ -21,6 +21,12 @@ public sealed class VehicleTowing
     /// <summary>In metres: how near the eye must be to the ball.</summary>
     public const float Reach = 1.5f;
 
+    /// <summary>In metres: how near a trailer is told of, though out of reach.</summary>
+    public const float Near = 5;
+
+    /// <summary>In metres a second: the most at which a driver hangs a trailer on or lets it go.</summary>
+    public const float Slow = 1.5f;
+
     // How sharp an angle the driver holds the trailer at with the wheel over, in radians and in the share of the lock that takes, and
     // how fast it is brought there: by this share of what is left a metre.
     private const float Sharpest = 0.45f;
@@ -59,20 +65,61 @@ public sealed class VehicleTowing
     /// <summary>The nearest trailer whose eye is within reach of the vehicle's ball, or none; none for one that cannot tow or tows already.</summary>
     public Entity FindTrailer(Entity vehicle)
     {
-        Entity nearest = Entity.None;
-        float least = float.MaxValue;
-        ReadOnlySpan<Entity> all = _vehicles.Entities;
-        for (int i = 0; i < all.Length; i++)
+        float distance;
+        Entity trailer = FindNearest(vehicle, out distance);
+        if (trailer.IsNone || !CanHitch(trailer, vehicle, out distance))
         {
-            float distance;
-            if (CanHitch(all[i], vehicle, out distance) && distance < least)
-            {
-                least = distance;
-                nearest = all[i];
-            }
+            return Entity.None;
         }
 
-        return nearest;
+        return trailer;
+    }
+
+    /// <summary>
+    /// What a driver can do about a trailer now, or why not; the trailer is the one it tows, else the nearest one near, or none. One
+    /// out of reach is not told of as the vehicle drives by.
+    /// </summary>
+    public HitchStateType GetHitchState(Entity vehicle, out Entity trailer)
+    {
+        float speed = _vehicles.GetSpeed(vehicle);
+        bool slow = MathF.Abs(speed) <= Slow;
+        Vehicle pulls = _vehicles.Get(vehicle);
+        trailer = pulls.Trailer;
+        if (!trailer.IsNone)
+        {
+            return slow ? HitchStateType.Hitched : HitchStateType.TooFast;
+        }
+
+        float distance;
+        trailer = FindNearest(vehicle, out distance);
+        if (trailer.IsNone || (!slow && distance > Reach))
+        {
+            trailer = Entity.None;
+            return HitchStateType.NoTrailer;
+        }
+
+        if (pulls.File.FindHelper(HitchHelper) < 0)
+        {
+            return HitchStateType.NoBall;
+        }
+
+        Vehicle pulled = _vehicles.Get(trailer);
+        if (!pulled.Tractor.IsNone)
+        {
+            return HitchStateType.Taken;
+        }
+
+        if (pulled.IsOverturned)
+        {
+            return HitchStateType.Overturned;
+        }
+
+        if (distance > Reach)
+        {
+            return HitchStateType.TooFar;
+        }
+
+        return slow ? HitchStateType.Ready : HitchStateType.TooFast;
     }
 
     /// <summary>
@@ -205,6 +252,42 @@ public sealed class VehicleTowing
         Vector3 nose = Vector3.Transform(Vector3.UnitZ, _game.Transforms.GetWorldRotation(vehicle.Trailer));
         Vector3 own = Vector3.Transform(nose, Quaternion.Conjugate(rotation));
         return -MathF.Atan2(own.X, own.Z);
+    }
+
+    // The trailer near whose eye is nearest to the ball, or to the middle of what has none; one that hangs on another only when none is free.
+    private Entity FindNearest(Entity vehicle, out float distance)
+    {
+        Entity nearest = Entity.None;
+        distance = Near;
+        bool free = false;
+        VehicleFile file = _vehicles.GetFile(vehicle);
+        int hitch = file.FindHelper(HitchHelper);
+        Vector3 ball = hitch < 0 ? Vector3.Zero : file.Helpers[hitch].Position;
+        ball = _vehicles.ToWorld(vehicle, ball);
+        ReadOnlySpan<Entity> all = _vehicles.Entities;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Vehicle other = _vehicles.Get(all[i]);
+            int tow = other.File.FindHelper(TowHelper);
+            if (tow < 0 || all[i] == vehicle)
+            {
+                continue;
+            }
+
+            Vector3 eye = _vehicles.ToWorld(all[i], other.File.Helpers[tow].Position);
+            float away = Vector3.Distance(eye, ball);
+            bool hangs = !other.Tractor.IsNone;
+            if (away > Near || (free && hangs) || (away >= distance && (free || hangs)))
+            {
+                continue;
+            }
+
+            nearest = all[i];
+            distance = away;
+            free = !hangs;
+        }
+
+        return nearest;
     }
 
     private bool CanHitch(Entity trailer, Entity vehicle, out float distance)

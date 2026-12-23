@@ -9,11 +9,13 @@ namespace Straylight.Extensions.Vehicles.Tests.Towing;
 public sealed class VehicleTowingTestsBuilder : IDisposable
 {
     public const string TrailerId = "00000000000000c2";
+    public const string OtherId = "00000000000000c3";
 
     private readonly string _name;
     private float _slope;
     private float _back;
     private bool _hung = true;
+    private float? _other;
 
     public VehicleTowingTestsBuilder(string name = "Van")
     {
@@ -70,17 +72,30 @@ public sealed class VehicleTowingTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A second van beside the first, so far to its left.</summary>
+    public VehicleTowingTestsBuilder WithAnotherVanAt(float left)
+    {
+        _other = left;
+        return this;
+    }
+
     public VehicleTowingTestsBuilder Build()
     {
         VehicleFile vehicle = ReadPreset(_name);
         VehicleFile trailer = ReadPreset("Trailer");
-        Vector3 ball = vehicle.Helpers[vehicle.FindHelper(VehicleTowing.HitchHelper)].Position;
+        int hitch = vehicle.FindHelper(VehicleTowing.HitchHelper);
+        Vector3 ball = hitch < 0 ? Vector3.Zero : vehicle.Helpers[hitch].Position;
         Vector3 eye = trailer.Helpers[trailer.FindHelper(VehicleTowing.TowHelper)].Position;
         Vector3 along = Vector3.Normalize(new Vector3(0, _slope, 1));
         Vector3 place = along * (ball.Z - eye.Z - _back);
         string more = _hung ? ", \"trailer\": \"" + TrailerId + "\"" : "";
         World.WithRoad(_slope).WithVehicle(VehiclesExtension.Folder + _name + ".slvehicle", default, _slope, 0, more: more)
             .WithVehicle(VehiclesExtension.Trailer, place, _slope, 0, TrailerId);
+        if (_other is float left)
+        {
+            World.WithVehicle(VehiclesExtension.Van, new Vector3(left, 0, 0), id: OtherId);
+        }
+
         World.Build();
         World.SitDown();
         World.Run(2);

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Input;
 using Straylight.Extensions.Vehicles;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
@@ -75,6 +76,49 @@ public class DrivingKitTests
         builder.Run(3);
         builder.Vehicles.IsParked(builder.Car).Should().BeTrue();
         builder.LogText().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AKeyHangsATrailerNearOnAndLetsItGoOnlyWhileSlow()
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder().WithTrailerBehind(5);
+        builder.Build();
+        builder.GetIn();
+        builder.Kit.Reading.Trailer.Should().Be(HitchStateType.Ready);
+        builder.Kit.Reading.IsTowing.Should().BeFalse();
+
+        builder.Press(Key.T);
+        builder.Kit.Reading.Trailer.Should().Be(HitchStateType.Hitched);
+        builder.Kit.Reading.IsTowing.Should().BeTrue();
+        builder.Vehicles.Towing.GetTrailer(builder.Car).Should().Be(builder.Trailer);
+
+        builder.Hold(Key.W);
+        builder.Run(3);
+        builder.Kit.Reading.Trailer.Should().Be(HitchStateType.TooFast);
+        builder.Press(Key.T);
+        builder.Vehicles.Towing.GetTrailer(builder.Car).Should().Be(builder.Trailer, "nobody lets go of one at speed");
+
+        builder.LetGo(Key.W);
+        builder.Hold(Key.Down);
+        builder.RunUntil(() => builder.Kit.Reading.Trailer == HitchStateType.Hitched, 6);
+        builder.Press(Key.T);
+        builder.Vehicles.Towing.GetTrailer(builder.Car).IsNone.Should().BeTrue();
+        builder.Kit.Reading.IsTowing.Should().BeFalse();
+        builder.LogText().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ATrailerOutOfReachIsNotHungOnAndSaysSo()
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder().WithTrailerBehind(7);
+        builder.Build();
+        builder.GetIn();
+
+        builder.Press(Key.T);
+
+        builder.Vehicles.Towing.GetTrailer(builder.Car).IsNone.Should().BeTrue();
+        HitchTexts.GetReason(in builder.Kit.Reading).Text.Should().Be("Back up closer");
+        HitchTexts.GetName(in builder.Kit.Reading).Text.Should().Be("Hitch trailer");
     }
 
     [Fact]
