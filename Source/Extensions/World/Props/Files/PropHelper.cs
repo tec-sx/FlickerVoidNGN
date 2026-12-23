@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Straylight.Extensions.Props.Files;
 
-/// <summary>A named place of a prop, riding one of its parts, with what is there: a light, a sound or a grip.</summary>
+/// <summary>A named place of a prop, riding one of its parts, with what is there: a light, a sound, a grip or a seat.</summary>
 public struct PropHelper
 {
     public string Name;
@@ -31,4 +31,7 @@ public struct PropHelper
 
     public string Sound;
     public PropWhileType While;
+
+    /// <summary>The animator's parameter that is 1 while somebody sits there, for a character whose setup has a clip for it.</summary>
+    public string Parameter;
 }

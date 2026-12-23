@@ -24,7 +24,8 @@ internal static class PropFileReader
     internal static readonly string[] HandleNames = new string[] { "auto", "none", "carry", "drag" };
     internal static readonly string[] JointNames = new string[] { "", "hinge", "slider" };
     internal static readonly string[] DriveNames = new string[] { "toggle", "free", "follows" };
-    internal static readonly string[] HelperNames = new string[] { "light", "sound", "grip", "place" };
+    internal const string SeatParameter = "Seated";
+    internal static readonly string[] HelperNames = new string[] { "light", "sound", "grip", "place", "seat" };
     internal static readonly string[] WhileNames = new string[] { "always", "on" };
     internal static readonly string[] BreakNames = new string[] { "cells", "parts" };
 
@@ -477,6 +478,7 @@ internal static class PropFileReader
         helper.GlowLook = -1;
         helper.GlowFile = string.Empty;
         helper.Sound = string.Empty;
+        helper.Parameter = string.Empty;
         string part = fields.Text("part"u8, string.Empty);
         if (part.Length > 0)
         {
@@ -491,6 +493,10 @@ internal static class PropFileReader
         {
             helper.Sound = fields.Text("sound"u8, string.Empty);
             helper.While = (PropWhileType)fields.Word("while"u8, WhileNames, 0);
+        }
+        else if (helper.Type == PropHelperType.Seat)
+        {
+            helper.Parameter = fields.Text("parameter"u8, SeatParameter);
         }
         else if (helper.Type == PropHelperType.Light)
         {

@@ -271,6 +271,13 @@ public static class PropFileWriter
             WriteText(writer, "sound", helper.Sound);
             writer.WriteString("while", PropFileReader.WhileNames[(int)helper.While]);
         }
+        else if (helper.Type == PropHelperType.Seat)
+        {
+            if (helper.Parameter != PropFileReader.SeatParameter)
+            {
+                WriteText(writer, "parameter", helper.Parameter);
+            }
+        }
         else if (helper.Type == PropHelperType.Light)
         {
             WriteLight(writer, file, in helper);

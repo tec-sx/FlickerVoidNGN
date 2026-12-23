@@ -79,8 +79,9 @@ public sealed class PropsExtension : GameModule
         PropKind kind = new PropKind(_props, _library, game.Rules);
         game.Components.Register(kind);
         game.Saves.Register(new PropSection(game, _props));
-        PropRules rules = new PropRules(_props, game.Names, game.Transforms);
+        PropRules rules = new PropRules(_props, game.Names, game.Transforms, game.Tags);
         rules.Register(game.Rules);
+        game.Behaviour.Tasks.Register(SitTask.Name, rules.ReadSitTask);
         PropHoldSystem holds = new PropHoldSystem(_props);
         game.Frame.Add(FramePhaseType.Logic, holds, 30);
         PropStateSystem state = new PropStateSystem(_props);

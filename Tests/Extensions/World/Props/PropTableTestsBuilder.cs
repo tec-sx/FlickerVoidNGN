@@ -32,6 +32,7 @@ public sealed class PropTableTestsBuilder : IDisposable
     private Game? _game;
     private bool _drawn;
     private bool _wet;
+    private bool _peopled;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
@@ -61,6 +62,20 @@ public sealed class PropTableTestsBuilder : IDisposable
     public PropTableTestsBuilder WithFloor()
     {
         return WithEntity("{ \"id\": \"0000000000000001\", \"name\": \"Floor\", \"transform\": { \"position\": [0, -1, 0] }, \"rigidBody\": { \"shape\": { \"box\": [70, 1, 70] } } }");
+    }
+
+    /// <summary>A floor of 16 by 16 m measured finely enough for people to walk between chairs.</summary>
+    public PropTableTestsBuilder WithRoom()
+    {
+        _peopled = true;
+        return WithEntity("{ \"id\": \"0000000000000001\", \"name\": \"Floor\", \"transform\": { \"position\": [0, -1, 0] }, \"rigidBody\": { \"shape\": { \"box\": [8, 1, 8] } } }");
+    }
+
+    /// <summary>Somebody 1.8 m tall with a body, their middle 0.9 m over their feet, who walks at 1.5 m a second.</summary>
+    public PropTableTestsBuilder WithPerson(string id, Vector3 feet, string more = "")
+    {
+        Vector3 middle = feet + new Vector3(0, 0.9f, 0);
+        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Person\", \"transform\": { \"position\": " + Text(middle) + " }, \"rigidBody\": { \"kind\": \"kinematic\", \"layer\": \"character\", \"shape\": { \"capsule\": [0.25, 1.8] } }, \"mover\": { \"speed\": 1.5, \"groundOffset\": 0.9 }" + more + " }");
     }
 
     /// <summary>With the Water extension and a still lake, its surface at 0 and 3 m deep.</summary>
@@ -114,6 +129,12 @@ public sealed class PropTableTestsBuilder : IDisposable
         options.Seed = 3;
         options.Navigation.CellSize = 1;
         options.Navigation.WalkerRadius = 1;
+        if (_peopled)
+        {
+            options.Navigation.CellSize = 0.15f;
+            options.Navigation.WalkerRadius = 0.25f;
+        }
+
         options.Saves = new MemoryFileSource("saves");
         options.Modules = _wet ? new GameModule[] { new WaterExtension(), Extension } : new GameModule[] { Extension };
         options.StartScene = "Start.slscene";
@@ -165,14 +186,14 @@ public sealed class PropTableTestsBuilder : IDisposable
     }
 
     /// <summary>Does effects as a rule about the target does.</summary>
-    public void Do(string effects, Entity target)
+    public void Do(string effects, Entity target, Entity by = default)
     {
         List<string> problems = new List<string>();
         using JsonDocument document = JsonDocument.Parse("{ \"effects\": " + effects + " }");
         Framework.Reading.FieldReader fields = Framework.Reading.FieldReader.ForFile(document.RootElement, "Test", problems);
         EffectList list = fields.Effects("effects"u8, _game!.Rules, out _);
         problems.Should().BeEmpty();
-        list.Apply(new RuleContext(Entity.None, target, _game.Facts, _game.EntityTags, _game.Entities));
+        list.Apply(new RuleContext(by, target, _game.Facts, _game.EntityTags, _game.Entities));
     }
 
     public void Save()

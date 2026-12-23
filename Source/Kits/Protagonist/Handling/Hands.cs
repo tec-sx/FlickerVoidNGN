@@ -457,7 +457,7 @@ public sealed class Hands
     private bool IsFixed(Entity prop)
     {
         PropFlags flags = _props.GetFlags(prop);
-        return (flags & PropFlags.Loose) == 0 || (flags & PropFlags.Broken) != 0;
+        return (flags & PropFlags.Loose) == 0 || (flags & (PropFlags.Broken | PropFlags.Seated)) != 0;
     }
 
     private bool IsInReach(Entity who, Entity prop)

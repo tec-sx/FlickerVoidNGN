@@ -22,5 +22,8 @@
     { "id": 9, "box": [0.33, 0.05, 0.018], "bevel": 0.008, "position": [0.0, 0.675, -0.178], "look": "Oak", "solid": false },
     { "id": 10, "box": [0.32, 0.03, 0.02], "bevel": 0.008, "position": [0.0, 0.265, 0.165], "look": "Oak", "solid": false }
   ],
+  "helpers": [
+    { "name": "Seat", "type": "seat", "position": [0, 0.465, -0.16] }
+  ],
   "break": { "type": "parts", "speed": 6.5 }
 }

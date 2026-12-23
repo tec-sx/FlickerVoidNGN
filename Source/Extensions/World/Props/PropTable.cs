@@ -13,6 +13,7 @@ using Straylight.Extensions.Props.Holding;
 using Straylight.Extensions.Props.Making;
 using Straylight.Extensions.Props.Matter;
 using Straylight.Extensions.Props.Parts;
+using Straylight.Extensions.Props.Seats;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
@@ -46,6 +47,9 @@ public sealed class PropTable
 
     /// <summary>Fire and water.</summary>
     public readonly PropElements Elements;
+
+    /// <summary>Who sits on what.</summary>
+    public readonly PropSeats Seats;
     public readonly PropMatterTable Matter;
 
     internal readonly PropContacts Contacts;
@@ -83,6 +87,7 @@ public sealed class PropTable
         Contacts = new PropContacts(game, this);
         Lights = new PropLights(game, this);
         Elements = new PropElements(game, this);
+        Seats = new PropSeats(game, this);
     }
 
     public int Count
@@ -185,14 +190,21 @@ public sealed class PropTable
             return false;
         }
 
-        ref readonly PropHelper at = ref row.Model.File.Helpers[found];
+        GetPlace(prop, found, out position, out rotation);
+        return true;
+    }
+
+    /// <summary>The place of a helper by its number in the file, in the world, riding its part.</summary>
+    public void GetPlace(Entity prop, int helper, out Vector3 position, out Quaternion rotation)
+    {
+        ref PropRow row = ref Get(prop);
+        ref readonly PropHelper at = ref row.Model.File.Helpers[helper];
         Entity carrier;
         Vector3 origin;
         FindCarrier(in row, at.Part, out carrier, out origin);
         Matrix4x4 world = _game.Transforms.GetWorld(carrier);
         position = Vector3.Transform(at.Position - origin, world);
         rotation = Quaternion.Normalize(_game.Transforms.GetWorldRotation(carrier) * at.Rotation);
-        return true;
     }
 
     /// <summary>Makes a prop of the file on an entity with a place, no body and no look.</summary>
@@ -236,6 +248,7 @@ public sealed class PropTable
         PropMatter matter = Matter.Get(file.Matter);
         _game.EntityTags.Grant(entity, matter.Surface);
         Make(ref _rows[row], null);
+        Seats.Follow(entity);
         _version++;
         if (placement.IsBroken && file.Break is not null)
         {
@@ -255,6 +268,7 @@ public sealed class PropTable
         Holds.Forget(entity);
         Elements.Forget(entity);
         Contacts.Forget(entity);
+        Seats.Forget(entity);
         Pieces.Clear(ref _rows[row]);
         Unmake(ref _rows[row]);
         PropModel model = _rows[row].Model;
@@ -273,6 +287,7 @@ public sealed class PropTable
         {
             Remove(destroyed[i]);
             Holds.LetGoOf(destroyed[i]);
+            Seats.Release(destroyed[i]);
             _owners.Remove(destroyed[i]);
         }
     }
@@ -337,7 +352,7 @@ public sealed class PropTable
     public void Push(Entity prop, Vector3 velocity)
     {
         ref PropRow row = ref Get(prop);
-        if (row.Has(PropFlags.Loose) && _game.Physics.HasBody(prop))
+        if (row.Has(PropFlags.Loose) && !row.Has(PropFlags.Seated) && _game.Physics.HasBody(prop))
         {
             _game.Physics.Wake(prop);
             _game.Physics.SetVelocity(prop, velocity);
@@ -422,6 +437,7 @@ public sealed class PropTable
             row.Variant = FindVariant(read, row.Placed.Variant);
             row.Set(PropFlags.Broken, false);
             Make(ref row, null);
+            Seats.Follow(row.Entity);
         }
 
         _version++;
@@ -695,9 +711,27 @@ public sealed class PropTable
         }
     }
 
+    /// <summary>A loose one stands firm while it is sat on, and is loose again after; one with parts on joints keeps its body.</summary>
+    internal void SetFirm(Entity prop, bool isTaken)
+    {
+        ref PropRow row = ref Get(prop);
+        if (row.Has(PropFlags.Seated) == isTaken)
+        {
+            return;
+        }
+
+        row.Set(PropFlags.Seated, isTaken);
+        if (row.Has(PropFlags.Loose) && !row.Has(PropFlags.Broken) && row.Model.Groups.Length == 1)
+        {
+            _game.Physics.RemoveBody(prop);
+            AddRootBody(in row, row.Model.Groups[0]);
+        }
+    }
+
     private void AddRootBody(in PropRow row, ModelGroup group)
     {
-        bool loose = row.Has(PropFlags.Loose);
+        bool isFirm = row.Has(PropFlags.Seated) && row.Model.Groups.Length == 1;
+        bool loose = row.Has(PropFlags.Loose) && !isFirm;
         PhysicsLayerType layer = PhysicsLayerType.Static;
         if (loose)
         {

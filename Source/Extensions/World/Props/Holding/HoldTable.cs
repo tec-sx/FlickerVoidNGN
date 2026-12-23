@@ -86,7 +86,7 @@ public sealed class HoldTable
     /// <summary>Takes hold of the prop, a still one coming loose; false when it is broken or held, or the holder's hands are full.</summary>
     public bool Hold(Entity holder, Entity prop, in HoldDescription description)
     {
-        if (Find(holder) >= 0 || _props.Get(prop).Has(PropFlags.Held | PropFlags.Broken))
+        if (Find(holder) >= 0 || _props.Get(prop).Has(PropFlags.Held | PropFlags.Broken | PropFlags.Seated))
         {
             return false;
         }

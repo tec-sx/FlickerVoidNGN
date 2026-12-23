@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -10,26 +11,29 @@ namespace Straylight.Extensions.Props.Rules;
 /// <summary>
 /// Reads the conditions and effects of props: <c>propState</c>, <c>partOpen</c> and <c>propMatter</c>; <c>openPart</c>,
 /// <c>switchProp</c>, <c>breakProp</c>, <c>mendProp</c>, <c>loosenProp</c>, <c>igniteProp</c>, <c>extinguishProp</c>, <c>dryProp</c>,
-/// <c>setPropLook</c>, <c>clearPieces</c> and <c>pushProp</c>.
+/// <c>setPropLook</c>, <c>clearPieces</c> and <c>pushProp</c>; for sitting the conditions <c>seatFree</c> and <c>sits</c> and the effects
+/// <c>sit</c> and <c>standUp</c>.
 /// </summary>
 internal sealed class PropRules
 {
-    private static readonly string[] StateNames = new string[] { "on", "broken", "burning", "burnt", "wet", "held", "loose", "afloat" };
+    private static readonly string[] StateNames = new string[] { "on", "broken", "burning", "burnt", "wet", "held", "loose", "afloat", "seated" };
 
     private static readonly PropFlags[] States = new PropFlags[]
     {
-        PropFlags.On, PropFlags.Broken, PropFlags.Burning, PropFlags.Burnt, PropFlags.Wet, PropFlags.Held, PropFlags.Loose, PropFlags.Afloat,
+        PropFlags.On, PropFlags.Broken, PropFlags.Burning, PropFlags.Burnt, PropFlags.Wet, PropFlags.Held, PropFlags.Loose, PropFlags.Afloat, PropFlags.Seated,
     };
 
     private readonly PropTable _props;
     private readonly EntityNames _names;
     private readonly TransformManager _transforms;
+    private readonly TagRegistry _tags;
 
-    public PropRules(PropTable props, EntityNames names, TransformManager transforms)
+    public PropRules(PropTable props, EntityNames names, TransformManager transforms, TagRegistry tags)
     {
         _props = props;
         _names = names;
         _transforms = transforms;
+        _tags = tags;
     }
 
     public void Register(RuleTypes rules)
@@ -48,6 +52,19 @@ internal sealed class PropRules
         rules.RegisterEffect("setPropLook", ReadLook);
         rules.RegisterEffect("clearPieces", ReadClear);
         rules.RegisterEffect("pushProp", ReadPush);
+        rules.RegisterCondition(SeatCondition.FreeName, ReadSeatFree);
+        rules.RegisterCondition(SeatCondition.SitsName, ReadSits);
+        rules.RegisterEffect("sit", ReadSit);
+        rules.RegisterEffect("standUp", ReadStandUp);
+    }
+
+    /// <summary>The state trees' task <c>sit</c>.</summary>
+    public BehaviourTask ReadSitTask(FieldReader fields)
+    {
+        SeatAsk ask = SeatAsk.Read(_props, _names, _transforms, _tags, fields);
+        bool run = fields.Switch("run"u8, false);
+        bool atOnce = fields.Switch("atOnce"u8, false);
+        return new SitTask(_props, ask, run, atOnce);
     }
 
     private Condition ReadState(FieldReader fields)
@@ -156,6 +173,34 @@ internal sealed class PropRules
         PropEffect effect = Make(fields, PropEffectType.Push);
         effect.Velocity = fields.Vector("velocity"u8, Vector3.UnitY);
         return effect;
+    }
+
+    private Condition ReadSeatFree(FieldReader fields)
+    {
+        SeatAsk ask = SeatAsk.Read(_props, _names, _transforms, _tags, fields);
+        SeatCondition condition = new SeatCondition(_props, ask, RuleSubjectType.Instigator, true);
+        condition.FailureText = fields.Localized("failureText"u8);
+        return condition;
+    }
+
+    private Condition ReadSits(FieldReader fields)
+    {
+        RuleSubjectType on = fields.Subject(RuleSubjectType.Instigator);
+        SeatCondition condition = new SeatCondition(_props, default(SeatAsk), on, false);
+        condition.FailureText = fields.Localized("failureText"u8);
+        return condition;
+    }
+
+    private Effect ReadSit(FieldReader fields)
+    {
+        SeatAsk ask = SeatAsk.Read(_props, _names, _transforms, _tags, fields);
+        bool run = fields.Switch("run"u8, false);
+        return new SeatEffect(_props, ask, run, true);
+    }
+
+    private Effect ReadStandUp(FieldReader fields)
+    {
+        return new SeatEffect(_props, default(SeatAsk), false, false);
     }
 
     private static bool? ReadChoice(FieldReader fields, ReadOnlySpan<byte> name)
