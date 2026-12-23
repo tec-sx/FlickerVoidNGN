@@ -1,4 +1,5 @@
 using Straylight.Extensions.Architect.Elevators;
+using Straylight.Extensions.Architect.Seeing;
 using Straylight.Framework;
 
 namespace Straylight.Extensions.Architect;
@@ -22,6 +23,8 @@ public sealed class ArchitectExtension : GameModule
     private FittingKind? _fittings;
     private ArchitectSystem? _system;
     private ElevatorSystem? _elevators;
+    private BuildingView? _view;
+    private BuildingViewSystem? _seeing;
 
     public override string Name
     {
@@ -49,6 +52,15 @@ public sealed class ArchitectExtension : GameModule
         }
     }
 
+    /// <summary>What opens the building the player is in to the camera, once loaded; the game names its viewer.</summary>
+    public BuildingView View
+    {
+        get
+        {
+            return _view!;
+        }
+    }
+
     public override void Load(Game game)
     {
         _fittings = new FittingKind();
@@ -61,6 +73,9 @@ public sealed class ArchitectExtension : GameModule
         _elevators = new ElevatorSystem(_buildings.Elevators);
         game.Frame.Add(FramePhaseType.Logic, _elevators);
         game.Saves.Register(new ElevatorSection(game, _buildings.Elevators));
+        _view = new BuildingView(game, _buildings);
+        _seeing = new BuildingViewSystem(_view);
+        game.Frame.Add(FramePhaseType.Settled, _seeing);
         ElevatorRules rules = new ElevatorRules(_buildings, game.Names, game.Transforms);
         rules.Register(game.Rules);
     }
@@ -75,6 +90,11 @@ public sealed class ArchitectExtension : GameModule
         if (_elevators is not null)
         {
             game.Frame.Remove(_elevators);
+        }
+
+        if (_seeing is not null)
+        {
+            game.Frame.Remove(_seeing);
         }
     }
 }

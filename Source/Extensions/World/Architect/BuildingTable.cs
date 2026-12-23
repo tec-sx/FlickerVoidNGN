@@ -5,6 +5,7 @@ using System.Numerics;
 using Straylight.Extensions.Architect.Elevators;
 using Straylight.Extensions.Architect.Making;
 using Straylight.Extensions.Architect.Plans;
+using Straylight.Extensions.Architect.Seeing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
@@ -101,6 +102,49 @@ public sealed partial class BuildingTable
         }
 
         return Entity.None;
+    }
+
+    /// <summary>
+    /// The building a place is in and the number of the storey, or <see cref="Entity.None"/> and -1 out of doors. Who was in one is in it
+    /// still while he may be, on <paramref name="lastStorey"/> a little below its floor too.
+    /// </summary>
+    public Entity FindInside(Vector3 place, Entity last, int lastStorey, out int storey)
+    {
+        Building? record;
+        if (_buildings.TryGetValue(last, out record))
+        {
+            storey = FindStorey(record, place, lastStorey);
+            if (storey >= 0)
+            {
+                return last;
+            }
+        }
+
+        foreach (Building other in _buildings.Values)
+        {
+            storey = FindStorey(other, place, -1);
+            if (storey >= 0)
+            {
+                return other.Entity;
+            }
+        }
+
+        storey = -1;
+        return Entity.None;
+    }
+
+    private int FindStorey(Building record, Vector3 place, int last)
+    {
+        Vector3 position = _game.Transforms.GetWorldPosition(record.Entity);
+        Quaternion rotation = _game.Transforms.GetWorldRotation(record.Entity);
+        Quaternion back = Quaternion.Conjugate(rotation);
+        Vector3 local = Vector3.Transform(place - position, back);
+        return record.Space.FindStorey(local, last);
+    }
+
+    internal BuildingSpace GetSpace(Entity building)
+    {
+        return _buildings[building].Space;
     }
 
     /// <summary>The entity of a fitting an opening of the building owns, or <see cref="Entity.None"/>.</summary>
@@ -374,6 +418,7 @@ public sealed partial class BuildingTable
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
         Prepare(building, plan, problems);
+        record.Space.Begin();
         int fitting = 0;
         for (int s = 0; s < plan.Storeys.Count; s++)
         {
@@ -385,6 +430,7 @@ public sealed partial class BuildingTable
                 problems.Add("its walls close no area, so " + plan.GetName(s) + " has no floor.");
             }
 
+            record.Space.AddStorey(storey, work.Outlines);
             PlaceSlabs(building, record, work.Outlines, work.FloorCuts, FloorPart, "floor", number, storey.Level - plan.Floor);
             if (storey.Ceiling)
             {
@@ -414,7 +460,7 @@ public sealed partial class BuildingTable
             PlacePillars(building, record, storey, number);
             for (int r = 0; r < storey.Rooms.Count; r++)
             {
-                PlaceRoom(building, record, storey, storey.Rooms[r], number, r, work.Areas, problems);
+                PlaceRoom(building, record, s, storey.Rooms[r], r, work.Areas, problems);
             }
 
             PlaceStairs(building, record, s);
@@ -805,8 +851,10 @@ public sealed partial class BuildingTable
     }
 
     // A room is an indoor volume over the smallest loop of walls around its point, as high as the storey.
-    private void PlaceRoom(Entity building, Building record, PlanStorey storey, PlanRoom room, int storeyId, int index, List<RoomArea> areas, List<string> problems)
+    private void PlaceRoom(Entity building, Building record, int storeyIndex, PlanRoom room, int index, List<RoomArea> areas, List<string> problems)
     {
+        PlanStorey storey = record.Plan.Storeys[storeyIndex];
+        int storeyId = storey.Id;
         Vector2 min;
         Vector2 max;
         if (!RoomFinder.TryFind(areas, room, out min, out max))
@@ -835,6 +883,12 @@ public sealed partial class BuildingTable
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
         _game.Lighting.Indoors.Add(part.Entity, in indoor);
+        RoomPlace space = new RoomPlace();
+        space.Storey = storeyIndex;
+        space.Min = place.Position - (size / 2);
+        space.Max = place.Position + (size / 2);
+        space.OutsideMuted = room.OutsideMuted;
+        record.Space.AddRoom(in space);
     }
 
     private MadePart MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)
@@ -915,6 +969,7 @@ public sealed partial class BuildingTable
         public readonly List<Entity> Fittings = new List<Entity>();
         public readonly List<int> OpeningIds = new List<int>();
         public readonly List<DoorPart> Doors = new List<DoorPart>();
+        public readonly BuildingSpace Space = new BuildingSpace();
 
         /// <summary>The number among the parts the next is looked for at first.</summary>
         public int Next;
