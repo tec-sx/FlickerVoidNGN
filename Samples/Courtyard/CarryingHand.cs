@@ -12,7 +12,7 @@ namespace Straylight.Samples.Courtyard;
 /// What a hand would do with the yard's apple crate (<c>--carry</c>), for a run with nobody at the keys: click on it, wait until the
 /// player has it, click the ground beside them to put it there, click on it again and click far off to throw it.
 /// </summary>
-internal sealed class CarryingHand
+public sealed class CarryingHand
 {
     private const float Pause = 1.2f;
     private const int Done = 4;

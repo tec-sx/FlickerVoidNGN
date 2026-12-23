@@ -1,7 +1,7 @@
 using System.IO;
 using System.Numerics;
 using Straylight.Framework;
-using Straylight.Framework.Scenes;
+using Straylight.Framework.Entities;
 
 namespace Straylight.Samples.Courtyard.Tests;
 
