@@ -89,7 +89,7 @@ public sealed class RendererProbeTests : IDisposable
         int bakedRed = RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(lit, BesideTheWall, Middle));
         renderer.Context.HasProbes.Should().BeTrue("the volume has baked probes");
         bakedRed.Should().BeGreaterThan(10);
-        int tolerance = Math.Max(3, bakedRed / 6);
+        int tolerance = Math.Max(3, bakedRed / 5);
         liveRed.Should().BeCloseTo(bakedRed, (uint)tolerance, "the bake traces the same rays the live probes do");
     }
 

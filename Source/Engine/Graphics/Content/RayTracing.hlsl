@@ -56,8 +56,9 @@ bool IsPainted(FrameData frame, uint drawIndex, uint triangleIndex, float2 baryc
     return paint.a >= material.Cutoff;
 }
 
-// 1 when nothing the scene draws blocks the ray from the origin along the unit direction within the distance, else 0.
-float TraceVisibility(FrameData frame, float3 origin, float3 direction, float distance)
+// How far along the ray from the origin, along the unit direction, something the scene draws blocks it within the distance:
+// the first found, not the nearest; under 0 when nothing does.
+float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance)
 {
     RayDesc ray;
     ray.Origin = origin;
@@ -79,10 +80,17 @@ float TraceVisibility(FrameData frame, float3 origin, float3 direction, float di
 
     if (query.CommittedStatus() == COMMITTED_NOTHING)
     {
-        return 1;
+        return -1;
     }
 
-    return 0;
+    return query.CommittedRayT();
+}
+
+// 1 when nothing the scene draws blocks the ray from the origin along the unit direction within the distance, else 0.
+float TraceVisibility(FrameData frame, float3 origin, float3 direction, float distance)
+{
+    float blocker = TraceBlocker(frame, origin, direction, distance);
+    return blocker < 0 ? 1 : 0;
 }
 
 // Where a ray stopped: whether it hit anything, how far along it, the draw and triangle it hit and where on it, and how the hit
