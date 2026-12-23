@@ -332,10 +332,10 @@ public sealed class TerrainDocument
         IReadOnlyList<string> paths = content.UnsavedPaths;
         for (int i = 0; i < paths.Count; i++)
         {
-            string path = paths[i].Replace('\\', '/');
+            string path = paths[i];
             if (IsOwn(path, table) || ResourcePath.Comparer.Equals(path, table.Head.Material))
             {
-                content.Save(paths[i]);
+                content.Save(path);
             }
         }
     }

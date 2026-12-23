@@ -69,7 +69,8 @@ public sealed class UnsavedContent : IContentManager
             foreach (string fullPath in _unsaved.Keys)
             {
                 string path = Path.GetRelativePath(RootDirectory, fullPath);
-                paths.Add(path);
+                string slashed = path.Replace('\\', '/');
+                paths.Add(slashed);
             }
 
             paths.Sort(StringComparer.OrdinalIgnoreCase);
