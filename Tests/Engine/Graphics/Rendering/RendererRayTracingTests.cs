@@ -387,6 +387,41 @@ public sealed class RendererRayTracingTests : IDisposable
         movingShadow.Should().BeApproximately(settledShadow, 10, "a half shadow six pixels wide takes this frame's mean where its history is of another place");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChangingTheAntiAliasingWhileAThingMovesLeavesNoOldShadow(bool upscaler)
+    {
+        if (upscaler)
+        {
+            _builder.WithStandInUpscaler();
+        }
+
+        MeshHandle floor = PlaceTheFilteredYard();
+        int plank = _builder.Place(floor, 2, new Vector3(-0.75f, 0.5f, 0), 0.25f);
+        _yard!.AntiAliasing = AntiAliasing.Msaa4x;
+        _builder.RenderFrames(24);
+
+        // The shadow lay on columns 24 to 31; each choice draws two of the eight frames of the plank's way to columns 32 to 39.
+        AntiAliasing[] choices = new AntiAliasing[] { AntiAliasing.Off, AntiAliasing.Cmaa2, AntiAliasing.Dlaa, AntiAliasing.DlssQuality, AntiAliasing.Msaa4x };
+        uint[] moving = Array.Empty<uint>();
+        float x = -0.75f;
+        foreach (AntiAliasing choice in choices)
+        {
+            _yard.AntiAliasing = choice;
+            moving = MoveThePlank(plank, x, x + 0.2f, 2);
+            x += 0.2f;
+        }
+
+        uint[] settled = _builder.RenderFrames(32);
+
+        double movingShadow = MeanRed(moving, 40, 46);
+        double settledShadow = MeanRed(settled, 40, 46);
+        double left = RootMeanSquare(moving, settled, 16, 30);
+        movingShadow.Should().BeApproximately(settledShadow, 5, "the shadow is where the plank is whatever the choice was a frame ago");
+        left.Should().BeLessThan(TrailAllowed, "and no choice's history keeps it where it was");
+    }
+
     [Fact]
     public void TheFloorAMovingThingLeavesShowsNoTrail()
     {
