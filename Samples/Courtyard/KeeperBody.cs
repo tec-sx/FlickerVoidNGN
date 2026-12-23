@@ -12,7 +12,7 @@ namespace Straylight.Samples.Courtyard;
 /// What the content build would make for the keepers, made as the program starts and kept in memory where the animation library
 /// looks for it, as a sample has no content build: the rig beside the keeper's model, bound where the skeleton rests, and clips
 /// of a few swinging joints. Idle breathes over two seconds, Walk strides at 1.2 m a second with a Step as each foot lands, and
-/// Bow bends forward and back in 1.2 seconds.
+/// Bow bends forward and back in 1.2 seconds; their parts in the acts are <see cref="KeeperActs"/>'.
 /// </summary>
 public static class KeeperBody
 {
@@ -104,6 +104,7 @@ public static class KeeperBody
         bow.RootMotion = RootMotionMode.None;
         RawClip bowClip = Make(skeleton, "Bow", 1.2f, bend, 0);
         Write(files, Bow, bowClip, bow);
+        KeeperActs.Add(skeleton, files);
     }
 
     private static void AddRig(Skeleton skeleton, float[] reach, MemoryFileSource files)
@@ -132,27 +133,13 @@ public static class KeeperBody
     /// <summary>A clip of the seconds given, every joint at rest but for the swings and the root going forward at the speed.</summary>
     private static RawClip Make(Skeleton skeleton, string name, float seconds, Swing[] swings, float speed)
     {
+        RawClip clip = MakeRest(skeleton, name, seconds);
         int joints = skeleton.JointCount;
-        int frames = (int)MathF.Round(seconds * FrameRate) + 1;
-        RawClip clip = new RawClip();
-        clip.Name = name;
-        clip.FrameRate = FrameRate;
-        clip.FrameCount = frames;
-        clip.Joints = new string[joints];
-        clip.Parents = skeleton.Parents.ToArray();
-        clip.Rest = skeleton.RestPose.ToArray();
-        clip.Frames = new JointTransform[joints * frames];
-        for (int joint = 0; joint < joints; joint++)
-        {
-            clip.Joints[joint] = skeleton.Names[joint];
-        }
-
         int root = skeleton.Find("root");
-        for (int frame = 0; frame < frames; frame++)
+        for (int frame = 0; frame < clip.FrameCount; frame++)
         {
             float time = frame / FrameRate;
             Span<JointTransform> pose = clip.Frames.AsSpan(frame * joints, joints);
-            clip.Rest.AsSpan().CopyTo(pose);
             for (int i = 0; i < swings.Length; i++)
             {
                 Swing swing = swings[i];
@@ -181,7 +168,34 @@ public static class KeeperBody
         return clip;
     }
 
-    private static void Write(MemoryFileSource files, string path, RawClip raw, ClipOptions options)
+    /// <summary>A clip of the seconds given with every joint at rest.</summary>
+    internal static RawClip MakeRest(Skeleton skeleton, string name, float seconds)
+    {
+        int joints = skeleton.JointCount;
+        int frames = (int)MathF.Round(seconds * FrameRate) + 1;
+        RawClip clip = new RawClip();
+        clip.Name = name;
+        clip.FrameRate = FrameRate;
+        clip.FrameCount = frames;
+        clip.Joints = new string[joints];
+        clip.Parents = skeleton.Parents.ToArray();
+        clip.Rest = skeleton.RestPose.ToArray();
+        clip.Frames = new JointTransform[joints * frames];
+        for (int joint = 0; joint < joints; joint++)
+        {
+            clip.Joints[joint] = skeleton.Names[joint];
+        }
+
+        for (int frame = 0; frame < frames; frame++)
+        {
+            Span<JointTransform> pose = clip.Frames.AsSpan(frame * joints, joints);
+            clip.Rest.AsSpan().CopyTo(pose);
+        }
+
+        return clip;
+    }
+
+    internal static void Write(MemoryFileSource files, string path, RawClip raw, ClipOptions options)
     {
         Clip clip = ClipCompressor.Compress(raw, options);
         using MemoryStream stream = new MemoryStream();

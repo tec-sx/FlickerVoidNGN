@@ -10,7 +10,8 @@
       "Arm.Right": { "root": "upperarm_r", "end": "hand_r", "bend": [0, 0, -1] },
       "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
       "Leg.Right": { "root": "thigh_r", "end": "foot_r" }
-    }
+    },
+    "look": { "yaw": 80, "pitch": 35, "joints": { "head": 1 } }
   },
   "feet": { "left": "Leg.Left", "right": "Leg.Right", "floor": -0.9 }
 }

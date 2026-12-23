@@ -2,6 +2,10 @@
   "tags": [
     "Ability",
     "Ability.Bow",
+    "Act",
+    "Act.Engaged",
+    "Act.Handover",
+    "Act.Lead",
     "Area",
     "Area.BellYard",
     "Bell",
@@ -28,6 +32,7 @@
     "Interactable.Loose",
     "Interaction",
     "Interaction.Action",
+    "Interaction.Action.AskApple",
     "Interaction.Action.Beg",
     "Interaction.Action.Close",
     "Interaction.Action.Drive",

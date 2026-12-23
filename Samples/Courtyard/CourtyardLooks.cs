@@ -19,6 +19,7 @@ public static class CourtyardLooks
     private static readonly Vector4 Wood = new Vector4(0.46f, 0.3f, 0.17f, 1);
     private static readonly Vector4 Iron = new Vector4(0.2f, 0.19f, 0.18f, 1);
     private static readonly Vector4 Bronze = new Vector4(0.62f, 0.45f, 0.2f, 1);
+    private static readonly Vector4 Red = new Vector4(0.62f, 0.08f, 0.06f, 1);
     private static readonly Vector4 Tunic = new Vector4(0.24f, 0.33f, 0.5f, 1);
     private static readonly Vector4 Skin = new Vector4(0.78f, 0.58f, 0.45f, 1);
     private static readonly Vector4 Legs = new Vector4(0.25f, 0.2f, 0.17f, 1);
@@ -48,6 +49,15 @@ public static class CourtyardLooks
         crate.Begin(Wood);
         crate.Box(Vector3.Zero, new Vector3(0.8f), -1);
         Write(files, "Models/Crate.glb", crate);
+
+        // An apple as it lies in a hand, its place its middle.
+        BlockModel apple = new BlockModel();
+        apple.Begin(Red);
+        apple.Box(Vector3.Zero, new Vector3(0.08f, 0.06f, 0.08f), -1);
+        apple.Box(Vector3.Zero, new Vector3(0.06f, 0.08f, 0.06f), -1);
+        apple.Begin(Wood);
+        apple.Box(new Vector3(0, 0.05f, 0), new Vector3(0.012f, 0.03f, 0.012f), -1);
+        Write(files, "Models/Apple.glb", apple);
 
         // The bell's place is the middle of its yard, 1 m up: a post from the ground, an arm and the bell under it.
         BlockModel bell = new BlockModel();
@@ -93,6 +103,7 @@ public static class CourtyardLooks
         Bone(body, skeleton, rest, reach, "lowerarm_r", new Vector3(0, -0.13f, 0), new Vector3(0.1f, 0.28f, 0.1f));
         body.Begin(Skin);
         Bone(body, skeleton, rest, reach, "head", new Vector3(0, 0.14f, 0.01f), new Vector3(0.22f, 0.26f, 0.24f));
+        Bone(body, skeleton, rest, reach, "head", new Vector3(0, 0.12f, 0.15f), new Vector3(0.04f, 0.07f, 0.05f));
         Bone(body, skeleton, rest, reach, "hand_l", new Vector3(0, -0.06f, 0), new Vector3(0.08f, 0.12f, 0.09f));
         Bone(body, skeleton, rest, reach, "hand_r", new Vector3(0, -0.06f, 0), new Vector3(0.08f, 0.12f, 0.09f));
         body.Begin(Legs);

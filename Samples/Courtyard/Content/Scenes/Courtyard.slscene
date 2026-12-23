@@ -468,6 +468,32 @@
       }
     },
     {
+      "id": "0000000000000018",
+      "name": "Apple",
+      "transform": {
+        "position": [
+          -4,
+          0.5,
+          3
+        ]
+      },
+      "socket": {
+        "joint": "hand_r",
+        "carrier": "0000000000000003",
+        "offset": [
+          0,
+          -0.13,
+          0.03
+        ]
+      },
+      "pickup": {
+        "item": "Item.Apple"
+      },
+      "meshLook": {
+        "mesh": "Models/Apple.glb"
+      }
+    },
+    {
       "id": "000000000000000d",
       "name": "Basket",
       "transform": {
