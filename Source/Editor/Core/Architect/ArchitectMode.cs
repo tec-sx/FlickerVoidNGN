@@ -556,7 +556,16 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
 
         if (_tool == ArchitectToolType.Roof)
         {
-            PressRoof();
+            if (!PressPickedRoof(pixel, ray))
+            {
+                PressRoof();
+            }
+
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Select && PressPickedRoof(pixel, ray))
+        {
             return;
         }
 
@@ -645,7 +654,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         }
         else if (pick.Type == PlanPartType.Elevator)
         {
-            BeginElevatorDrag(_plan.FindElevator(pick.Id)!, pixel, ray);
+            BeginElevatorDrag(_plan.FindElevator(pick.Id)!, pixel, ray, pick.Point.Y);
         }
     }
 
@@ -1852,6 +1861,13 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         else if (IsStairsDrag && !DragStairs(storey, onFloor, floor))
         {
             return;
+        }
+        else if (_drag == ArchitectDragType.Pitch)
+        {
+            if (!DragPitch(pixel))
+            {
+                return;
+            }
         }
         else if (IsElevatorDrag && !DragElevator(_plan, onFloor, floor))
         {

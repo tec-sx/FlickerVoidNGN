@@ -49,6 +49,15 @@ public sealed class RoofMaker
     /// <summary>Its sides' edges at the top, two points each, for the editor to draw.</summary>
     public List<Vector3> Lines { get; } = new List<Vector3>();
 
+    /// <summary>Its rim over the walls, for the editor to pick: two points each edge, whose wall is at half the place in <see cref="EaveWalls"/>.</summary>
+    public List<Vector3> Eaves { get; } = new List<Vector3>();
+
+    /// <summary>The wall under each edge of <see cref="Eaves"/>; 0 for one with none.</summary>
+    public List<int> EaveWalls { get; } = new List<int>();
+
+    /// <summary>The walls that end in a gable as it was made, told or chosen.</summary>
+    public List<int> GabledWalls { get; } = new List<int>();
+
     /// <summary>How high its highest point lies over the walls' tops.</summary>
     public float Ridge { get; private set; }
 
@@ -59,6 +68,9 @@ public sealed class RoofMaker
         Fills = null;
         Ridge = 0;
         Lines.Clear();
+        Eaves.Clear();
+        EaveWalls.Clear();
+        GabledWalls.Clear();
         _shells.Clear();
         _fills.Clear();
         _base = storey.Level + storey.Height + Clear;
@@ -98,6 +110,7 @@ public sealed class RoofMaker
             any = true;
             TakeRim(plan, storey, roof, rim, above);
             MakeRim(plan, roof, what, problems);
+            AddEaves();
         }
 
         if (!any)
@@ -111,6 +124,18 @@ public sealed class RoofMaker
         if (Roof is null)
         {
             problems.Add(what + " cannot be made: " + _shells.Problem + ".");
+        }
+    }
+
+    private void AddEaves()
+    {
+        for (int e = 0; e < _grown.Count; e++)
+        {
+            Vector2 start = _grown[e];
+            Vector2 end = _grown[_next[e]];
+            Eaves.Add(new Vector3(start.X, _base, start.Y));
+            Eaves.Add(new Vector3(end.X, _base, end.Y));
+            EaveWalls.Add(_walls[e]);
         }
     }
 
@@ -544,6 +569,7 @@ public sealed class RoofMaker
             if (_skeleton.GetFace(e).Length == 3 && TryGetGable(e, 0, out ridge))
             {
                 _gabled[e] = true;
+                GabledWalls.Add(_walls[e]);
             }
             else if (told)
             {

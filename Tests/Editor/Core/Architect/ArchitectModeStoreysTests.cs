@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 using AwesomeAssertions;
@@ -165,6 +166,56 @@ public sealed class ArchitectModeStoreysTests : IDisposable
     }
 
     [Fact]
+    public void AClickOnARoofsEdgeMakesItAGableAndAnotherPutsTheHipBack()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Roof;
+        mode.PointerPressed(_builder.See(new Vector3(3, 0, 2)), Width, Height);
+        PlanRoof roof = mode.SelectedRoof!;
+        roof.Kind.Should().Be(RoofKindType.Hip);
+        Vector2 edge = _builder.See(new Vector3(6 + 0.15f + roof.Overhang, 3.0f, 2));
+
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+
+        mode.SelectedRoof!.Kind.Should().Be(RoofKindType.Gable);
+        mode.SelectedRoof!.Gables.Count.Should().Be(1);
+        _builder.Render();
+
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+        mode.SelectedRoof!.Kind.Should().Be(RoofKindType.Hip);
+
+        mode.SelectedRoof!.Kind = RoofKindType.Shed;
+        mode.ApplyRoof("Change the roof's form");
+        mode.PointerPressed(edge, Width, Height);
+        mode.PointerReleased();
+        mode.SelectedRoof!.Eave.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void TheHandleOnTheRidgeDragsThePitchAsOneStep()
+    {
+        using ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Roof;
+        mode.PointerPressed(_builder.See(new Vector3(3, 0, 2)), Width, Height);
+        float before = mode.SelectedRoof!.Pitch;
+        List<ArchitectLabel> labels = new List<ArchitectLabel>();
+        mode.CollectLabels(labels);
+        ArchitectLabel ridge = labels.Find(IsRidge);
+        Vector2 handle = _builder.See(ridge.Point);
+
+        mode.PointerPressed(handle, Width, Height);
+        mode.PointerMoved(handle - new Vector2(0, 20), Width, Height);
+        mode.PointerMoved(handle - new Vector2(0, 40), Width, Height);
+        mode.PointerReleased();
+
+        mode.SelectedRoof!.Pitch.Should().BeInRange(before + 2, 70);
+        mode.History.Undo();
+        mode.SelectedRoof!.Pitch.Should().Be(before);
+    }
+
+    [Fact]
     public void AClickStandsAnElevatorThroughEveryStoreyAndADragTurnsItsDoor()
     {
         using ArchitectMode mode = _builder.Enter();
@@ -205,8 +256,9 @@ public sealed class ArchitectModeStoreysTests : IDisposable
         mode.Tool = ArchitectToolType.Select;
         mode.Select(PlanPartType.None, -1);
 
-        Drag(mode, new Vector3(2, 0, 2), new Vector3(3, 0, 2));
+        Drag(mode, new Vector3(2, 2.8f, 2), new Vector3(3, 2.8f, 2));
 
+        mode.SelectedElevator.Should().NotBeNull("its shaft is under the mouse");
         mode.SelectedElevator!.X.Should().BeApproximately(3, 0.11f);
         mode.SelectedElevator!.Heading.Should().BeApproximately(0, 0.01f);
         mode.DeleteSelected().Should().BeTrue();
@@ -275,6 +327,11 @@ public sealed class ArchitectModeStoreysTests : IDisposable
         mode.History.Undo();
         mode.Plan.Storeys.Count.Should().Be(1);
         mode.Storey.Openings.Count.Should().Be(1);
+    }
+
+    private static bool IsRidge(ArchitectLabel label)
+    {
+        return label.Detail.StartsWith("ridge", StringComparison.Ordinal);
     }
 
     private void DrawStairs(ArchitectMode mode)

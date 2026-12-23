@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Numerics;
 
 using Straylight.Editor.Core.Buildings;
@@ -135,7 +136,8 @@ public sealed partial class ArchitectMode
             return "A stop of it is gone";
         }
 
-        return _plan.GetName(from) + " to " + _plan.GetName(to) + ", " + stops.ToString(System.Globalization.CultureInfo.InvariantCulture) + " stops";
+        string count = stops.ToString(CultureInfo.InvariantCulture);
+        return _plan.GetName(from) + " to " + _plan.GetName(to) + ", " + count + " stops";
     }
 
     private static void CopyForm(PlanElevator from, PlanElevator to)
@@ -146,27 +148,59 @@ public sealed partial class ArchitectMode
         to.Speed = from.Speed;
     }
 
-    // The elevator whose shaft stands where the ray meets the storey's floor, when nothing nearer is picked.
-    private PlanElevator? FindElevatorAt(in Ray ray)
+    // The elevator whose shaft the ray meets first on the storey, nearer than the distance.
+    private PlanElevator? FindElevatorAt(in Ray ray, ref float nearest)
     {
-        Vector3 floor;
-        if (!PlanPicker.TryGetFloorPoint(in ray, Storey.Level, out floor))
-        {
-            return null;
-        }
-
-        Vector2 at = new Vector2(floor.X, floor.Z);
+        PlanElevator? found = null;
         for (int i = 0; i < _plan.Elevators.Count; i++)
         {
             PlanElevator elevator = _plan.Elevators[i];
-            Vector2[] shaft = ShaftMaker.GetHole(elevator);
-            if (Passes(elevator, StoreyIndex) && PlanGeometry.Contains(shaft, at))
+            float distance;
+            if (Passes(elevator, StoreyIndex) && MeetsShaft(in ray, elevator, out distance) && distance < nearest)
             {
-                return elevator;
+                nearest = distance;
+                found = elevator;
             }
         }
 
-        return null;
+        return found;
+    }
+
+    // Where the ray enters the shaft's stretch of the storey, a box in the shaft's own space.
+    private bool MeetsShaft(in Ray ray, PlanElevator elevator, out float distance)
+    {
+        float turn = -elevator.Heading / Degrees;
+        Quaternion back = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
+        Vector3 stands = new Vector3(elevator.X, Storey.Level, elevator.Z);
+        Vector3 origin = Vector3.Transform(ray.Origin - stands, back);
+        Vector3 way = Vector3.Transform(ray.Direction, back);
+        Vector3 min = new Vector3((-elevator.Width / 2) - ShaftMaker.Wall, 0, (-elevator.Depth / 2) - ShaftMaker.Wall);
+        Vector3 max = new Vector3(-min.X, Storey.Height, -min.Z);
+        float enters = 0;
+        float leaves = float.MaxValue;
+        distance = 0;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            if (MathF.Abs(way[axis]) < 1e-6f)
+            {
+                if (origin[axis] < min[axis] || origin[axis] > max[axis])
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            float first = (min[axis] - origin[axis]) / way[axis];
+            float second = (max[axis] - origin[axis]) / way[axis];
+            float near = MathF.Min(first, second);
+            float far = MathF.Max(first, second);
+            enters = MathF.Max(enters, near);
+            leaves = MathF.Min(leaves, far);
+        }
+
+        distance = enters;
+        return enters <= leaves;
     }
 
     private bool Passes(PlanElevator elevator, int index)
@@ -182,10 +216,12 @@ public sealed partial class ArchitectMode
             return;
         }
 
-        PlanElevator? there = FindElevatorAt(in ray);
+        float nearest = float.MaxValue;
+        PlanElevator? there = FindElevatorAt(in ray, ref nearest);
         if (there is not null)
         {
-            BeginElevatorDrag(there, pixel, ray);
+            Vector3 met = ray.Origin + (ray.Direction * nearest);
+            BeginElevatorDrag(there, pixel, ray, met.Y);
             return;
         }
 
@@ -230,13 +266,14 @@ public sealed partial class ArchitectMode
         return true;
     }
 
-    private void BeginElevatorDrag(PlanElevator elevator, Vector2 pixel, Ray ray)
+    // It moves at the height it was taken at, so it stays under the mouse.
+    private void BeginElevatorDrag(PlanElevator elevator, Vector2 pixel, Ray ray, float height)
     {
         Select(PlanPartType.Elevator, elevator.Id);
         Vector3 floor;
-        PlanPicker.TryGetFloorPoint(in ray, Storey.Level, out floor);
+        PlanPicker.TryGetFloorPoint(in ray, height, out floor);
         _grab = new Vector2(elevator.X - floor.X, elevator.Z - floor.Z);
-        BeginDrag(ArchitectDragType.MoveElevator, "Move the elevator", pixel, ray, Storey.Level);
+        BeginDrag(ArchitectDragType.MoveElevator, "Move the elevator", pixel, ray, height);
     }
 
     // Each move starts again from the plan before the drag, so one being drawn is stood in it anew.
