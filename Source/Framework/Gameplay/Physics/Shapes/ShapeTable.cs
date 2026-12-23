@@ -12,7 +12,7 @@ namespace Straylight.Framework.Physics.Shapes;
 /// The collision shapes, shared between bodies: a hundred crates of one size are one shape. A released shape goes with
 /// the last body made with it, at once when there is none. Each shape also keeps its bounds and the triangles
 /// that stand for it when the ground is built for paths: a box its faces, a sphere and a capsule an eight-sided column round them,
-/// a hull the box round its points, triangles and compounds their own.
+/// a hull the box round its points, triangles, height fields and compounds their own.
 /// </summary>
 public sealed class ShapeTable : IDisposable
 {
@@ -24,6 +24,10 @@ public sealed class ShapeTable : IDisposable
 
     private const float ConvexRadius = 0.05f;
     private const int ColumnSides = 8;
+
+    // Two samples share a block: the finest the field's own tree goes, and the least a hole in it takes away.
+    private const int HeightFieldBlock = 2;
+    private static readonly Bounds Everywhere = new Bounds(new Vector3(-4 * MostSize), new Vector3(4 * MostSize));
 
     // An eight-sided column round a circle: its corners lie this far out for its sides to touch the circle.
     private static readonly float ColumnReach = 1 / MathF.Cos(MathF.PI / ColumnSides);
@@ -37,11 +41,13 @@ public sealed class ShapeTable : IDisposable
     private Vector3[]?[] _points;
     private int[]?[] _indices;
     private int[]?[] _solids;
+    private float[]?[] _heights;
     private int[] _holders;
     private bool[] _released;
     private Jolt.IndexedTriangle[] _triangles = new Jolt.IndexedTriangle[64];
     private Vector3[] _sparePoints = Array.Empty<Vector3>();
     private int[] _spareIndices = Array.Empty<int>();
+    private float[] _spareHeights = Array.Empty<float>();
 
     internal ShapeTable()
     {
@@ -54,6 +60,7 @@ public sealed class ShapeTable : IDisposable
         _points = new Vector3[]?[_map.Capacity];
         _indices = new int[]?[_map.Capacity];
         _solids = new int[]?[_map.Capacity];
+        _heights = new float[]?[_map.Capacity];
         _holders = new int[_map.Capacity];
         _released = new bool[_map.Capacity];
     }
@@ -191,6 +198,67 @@ public sealed class ShapeTable : IDisposable
         return shape;
     }
 
+    /// <summary>
+    /// Ground that never moves, from <paramref name="side"/> heights a side (3 to 1,025) in metres, row by row along z from the body's
+    /// place and <paramref name="cell"/> metres apart: only static and kinematic bodies take it. A height of float.MaxValue is no
+    /// ground there, nor in the four squares round it. A square is two triangles, split from its first corner to its last.
+    /// </summary>
+    public ShapeHandle AddHeightField(ReadOnlySpan<float> heights, int side, float cell)
+    {
+        if (side < 3 || side > 1025 || heights.Length != side * side)
+        {
+            throw new ArgumentException("A height field has 3 to 1,025 samples a side and a height for each.", nameof(heights));
+        }
+
+        if (!IsSize(cell) || !IsSize(cell * (side - 1)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(cell), "A height field's samples are 1 mm or more apart and it is no wider than 10 km.");
+        }
+
+        float lowest = float.MaxValue;
+        float highest = float.MinValue;
+        for (int i = 0; i < heights.Length; i++)
+        {
+            float height = heights[i];
+            if (height == float.MaxValue)
+            {
+                continue;
+            }
+
+            if (!(MathF.Abs(height) <= MostSize))
+            {
+                throw new ArgumentOutOfRangeException(nameof(heights), "A height is within 10 km of the body's place.");
+            }
+
+            lowest = MathF.Min(lowest, height);
+            highest = MathF.Max(highest, height);
+        }
+
+        if (lowest > highest)
+        {
+            throw new ArgumentException("A height field has ground somewhere.", nameof(heights));
+        }
+
+        float[] kept = Copy(heights, ref _spareHeights);
+        Vector3 offset = Vector3.Zero;
+        Vector3 scale = new Vector3(cell, 1, cell);
+        Jolt.HeightFieldShapeSettings settings = new Jolt.HeightFieldShapeSettings(kept, in offset, in scale, (uint)side);
+        try
+        {
+            settings.BlockSize = HeightFieldBlock;
+            Jolt.Shape shape = settings.Create();
+            float reach = cell * (side - 1);
+            Bounds bounds = new Bounds(new Vector3(0, lowest, 0), new Vector3(reach, highest, reach));
+            ShapeHandle handle = Keep(shape, ShapeKindType.HeightField, new Vector3(cell, side, 0), bounds, null, null);
+            _heights[SlotOf(handle)] = kept;
+            return handle;
+        }
+        finally
+        {
+            settings.Dispose();
+        }
+    }
+
     /// <summary>Shapes put together, each at its place about the body's (the places' scales are not used).</summary>
     public ShapeHandle AddCompound(ReadOnlySpan<ShapeHandle> shapes, ReadOnlySpan<Transform> places)
     {
@@ -216,7 +284,7 @@ public sealed class ShapeTable : IDisposable
             {
                 Matrix4x4 place = Matrix4x4.CreateFromQuaternion(places[i].Rotation);
                 place.Translation = places[i].Position;
-                WriteTriangles(shapes[i], in place, parts);
+                WriteTriangles(shapes[i], in place, in Everywhere, parts);
             }
 
             Vector3[] points = new Vector3[parts.PointCount];
@@ -247,7 +315,7 @@ public sealed class ShapeTable : IDisposable
         return _kinds[SlotOf(shape)];
     }
 
-    /// <summary>A box's half sizes; a sphere's radius in X; a capsule's radius in X and height in Y; nothing for the rest.</summary>
+    /// <summary>A box's half sizes; a sphere's radius in X; a capsule's radius in X and height in Y; a height field's cell in X and samples a side in Y; nothing for the rest.</summary>
     public Vector3 GetSize(ShapeHandle shape)
     {
         return _sizes[SlotOf(shape)];
@@ -261,9 +329,10 @@ public sealed class ShapeTable : IDisposable
 
     /// <summary>
     /// Adds the triangles that stand for the shape when the ground is built, placed by <paramref name="world"/>: a box's faces, an
-    /// eight-sided column round a sphere or a capsule, the box round a hull's points, a mesh's or a compound's own triangles.
+    /// eight-sided column round a sphere or a capsule, the box round a hull's points, a mesh's or a compound's own triangles, and of a
+    /// height field the squares whose boxes meet the <paramref name="area"/>, in the world's space.
     /// </summary>
-    public void WriteTriangles(ShapeHandle shape, in Matrix4x4 world, TriangleList into)
+    public void WriteTriangles(ShapeHandle shape, in Matrix4x4 world, in Bounds area, TriangleList into)
     {
         int slot = SlotOf(shape);
         Bounds bounds = _bounds[slot];
@@ -279,6 +348,9 @@ public sealed class ShapeTable : IDisposable
             case ShapeKindType.Capsule:
                 WriteColumn(bounds.Max.X, bounds.Min.Y, bounds.Max.Y, in world, into);
                 into.AddSolid(first, into.TriangleCount - first);
+                break;
+            case ShapeKindType.HeightField:
+                WriteHeights(_heights[slot]!, _sizes[slot], bounds, in world, in area, into);
                 break;
             default:
                 WriteMesh(_points[slot]!, _indices[slot]!, in world, into);
@@ -335,6 +407,10 @@ public sealed class ShapeTable : IDisposable
             _sparePoints = _points[slot]!;
             _spareIndices = _indices[slot]!;
         }
+        else if (_kinds[slot] == ShapeKindType.HeightField)
+        {
+            _spareHeights = _heights[slot]!;
+        }
 
         int gap;
         int moved;
@@ -347,6 +423,7 @@ public sealed class ShapeTable : IDisposable
         _points[gap] = _points[moved];
         _indices[gap] = _indices[moved];
         _solids[gap] = _solids[moved];
+        _heights[gap] = _heights[moved];
         _holders[gap] = _holders[moved];
         _released[gap] = _released[moved];
         _shapes[moved] = null;
@@ -354,6 +431,7 @@ public sealed class ShapeTable : IDisposable
         _points[moved] = null;
         _indices[moved] = null;
         _solids[moved] = null;
+        _heights[moved] = null;
         settings?.Dispose();
         kept?.Dispose();
     }
@@ -434,6 +512,7 @@ public sealed class ShapeTable : IDisposable
             Array.Resize(ref _points, _map.Capacity);
             Array.Resize(ref _indices, _map.Capacity);
             Array.Resize(ref _solids, _map.Capacity);
+            Array.Resize(ref _heights, _map.Capacity);
             Array.Resize(ref _holders, _map.Capacity);
             Array.Resize(ref _released, _map.Capacity);
         }
@@ -447,6 +526,7 @@ public sealed class ShapeTable : IDisposable
         _points[slot] = points;
         _indices[slot] = indices;
         _solids[slot] = null;
+        _heights[slot] = null;
         _holders[slot] = 0;
         _released[slot] = false;
         return new ShapeHandle(handle);
@@ -569,6 +649,64 @@ public sealed class ShapeTable : IDisposable
         for (int i = 0; i < indices.Length; i += 3)
         {
             into.AddTriangle(first + indices[i], first + indices[i + 1], first + indices[i + 2]);
+        }
+    }
+
+    // The points of the squares under the area, then two triangles for each square with ground at its corners and its box in the area.
+    private static void WriteHeights(float[] heights, Vector3 size, in Bounds bounds, in Matrix4x4 world, in Bounds area, TriangleList into)
+    {
+        Matrix4x4 toLocal;
+        Matrix4x4.Invert(world, out toLocal);
+        Bounds local = area.Transform(in toLocal);
+        if (!local.Intersects(in bounds))
+        {
+            return;
+        }
+
+        float cell = size.X;
+        int side = (int)size.Y;
+        int squares = side - 1;
+        int firstX = Math.Clamp((int)MathF.Floor(local.Min.X / cell), 0, squares - 1);
+        int lastX = Math.Clamp((int)MathF.Floor(local.Max.X / cell), 0, squares - 1);
+        int firstZ = Math.Clamp((int)MathF.Floor(local.Min.Z / cell), 0, squares - 1);
+        int lastZ = Math.Clamp((int)MathF.Floor(local.Max.Z / cell), 0, squares - 1);
+        int first = into.PointCount;
+        for (int z = firstZ; z <= lastZ + 1; z++)
+        {
+            for (int x = firstX; x <= lastX + 1; x++)
+            {
+                // No triangle takes a point without ground, but whoever measures the points must not meet its height.
+                float height = heights[z * side + x];
+                if (height == float.MaxValue)
+                {
+                    height = bounds.Min.Y;
+                }
+
+                Vector3 point = Vector3.Transform(new Vector3(x * cell, height, z * cell), world);
+                into.AddPoint(point);
+            }
+        }
+
+        int row = lastX - firstX + 2;
+        for (int z = firstZ; z <= lastZ; z++)
+        {
+            for (int x = firstX; x <= lastX; x++)
+            {
+                float a = heights[z * side + x];
+                float b = heights[z * side + x + 1];
+                float c = heights[(z + 1) * side + x];
+                float d = heights[(z + 1) * side + x + 1];
+                float low = MathF.Min(MathF.Min(a, b), MathF.Min(c, d));
+                float high = MathF.Max(MathF.Max(a, b), MathF.Max(c, d));
+                if (high == float.MaxValue || low > local.Max.Y || high < local.Min.Y)
+                {
+                    continue;
+                }
+
+                int at = first + (z - firstZ) * row + x - firstX;
+                into.AddTriangle(at, at + row, at + row + 1);
+                into.AddTriangle(at, at + row + 1, at + 1);
+            }
         }
     }
 }
