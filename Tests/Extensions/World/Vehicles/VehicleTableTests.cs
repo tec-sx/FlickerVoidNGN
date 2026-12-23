@@ -250,6 +250,17 @@ public class VehicleTableTests
         builder.Extension.Check(game, "Start.slscene").Should().BeFalse();
     }
 
+    // A master's variation follows the place in the world, so on what drives its patches would crawl over the paint.
+    [Fact]
+    public void NoMaterialOfAVehicleVariesByPlace()
+    {
+        string folder = Path.Combine(AppContext.BaseDirectory, "Content", "Extensions", "Vehicles", "Materials");
+        string[] files = Directory.GetFiles(folder, "*.slmat");
+
+        files.Should().NotBeEmpty();
+        files.Should().NotContain(file => File.ReadAllText(file).Contains("\"variation\""));
+    }
+
     [Theory]
     [InlineData("\"centerOfMass\": [0, 0.5, 0]", "\"centerOfMass\": [0, 1.4, 0]", "roll over")]
     [InlineData("\"centerOfMass\": [0, 0.5, 0]", "\"centerOfMass\": [0, 0.5, 2]", "tips over")]

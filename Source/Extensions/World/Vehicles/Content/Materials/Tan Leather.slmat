@@ -6,8 +6,6 @@
     "rampSoftness": 0.9,
     "wrap": 0.25,
     "specular": 0.35,
-    "glossiness": 0.35,
-    "variation": 0.3,
-    "variationScale": 0.4
+    "glossiness": 0.35
   }
 }
