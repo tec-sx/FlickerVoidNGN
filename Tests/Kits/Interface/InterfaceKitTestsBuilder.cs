@@ -53,6 +53,7 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
     private bool _showTitle;
     private Game? _game;
     private InterfaceKit? _kit;
+    private string[] _columns = System.Array.Empty<string>();
 
     private readonly PageModule _module = new PageModule();
 
@@ -120,6 +121,13 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>KEY BINDINGS has a column for each of the actions, titled by its id.</summary>
+    public InterfaceKitTestsBuilder WithColumns(params string[] actions)
+    {
+        _columns = actions;
+        return this;
+    }
+
     public InterfaceKitTestsBuilder WithTitle()
     {
         _showTitle = true;
@@ -132,6 +140,11 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         Files.Add("Start.slscene", scene);
         Files.Add("Input/Controls.slinput", Map);
         _kit = new InterfaceKit(_showTitle, "0.1");
+        foreach (string action in _columns)
+        {
+            _kit.BindingLayout.AddGroup(new LocalizedText("Tests." + action, action, null), new string[] { action });
+        }
+
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;

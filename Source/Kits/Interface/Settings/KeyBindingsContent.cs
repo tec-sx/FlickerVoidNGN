@@ -11,15 +11,13 @@ using Straylight.Framework.UI.Menus;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// The settings' KEY BINDINGS: the actions the player may bind in up to three columns, each row with its
-/// keys. Choosing a row listens for a key for each of its ways in turn while the game reads no action: Back's key keeps the old one, a
+/// The settings' KEY BINDINGS: the actions the player may bind in columns, three beside each other, each row with
+/// its keys. Choosing a row listens for a key for each of its ways in turn while the game reads no action: Back's key keeps the old one, a
 /// key another action takes where this one is read too names that action and waits on, and any other is bound at once. The default
 /// action puts the row in focus back to the game's keys, and the player's bindings are saved as it hides.
 /// </summary>
 public sealed class KeyBindingsContent : MenuContent
 {
-    public const int MaxGroups = 3;
-
     private static readonly PropertyChangedEventArgs FocusedChanged = new PropertyChangedEventArgs(nameof(Focused));
 
     private readonly ActionManager _input;
@@ -33,7 +31,7 @@ public sealed class KeyBindingsContent : MenuContent
     private BindingLine? _focused;
     private bool _changed;
 
-    /// <summary>Makes the columns the game laid out, or, with none, one for each of the map's first three contexts.</summary>
+    /// <summary>Makes the columns the game laid out, or, with none, one for each of the map's contexts.</summary>
     public KeyBindingsContent(Game game, ActionManager input, Tag back, Tag reset, BindingLayout layout)
     {
         _input = input;
@@ -46,7 +44,7 @@ public sealed class KeyBindingsContent : MenuContent
         List<BindingLine> all = new List<BindingLine>();
         if (layout.GroupCount > 0)
         {
-            for (int i = 0; i < layout.GroupCount && groups.Count < MaxGroups; i++)
+            for (int i = 0; i < layout.GroupCount; i++)
             {
                 LocalizedText named = layout.GetTitle(i);
                 string[] actions = layout.GetActions(i);
@@ -261,7 +259,7 @@ public sealed class KeyBindingsContent : MenuContent
     {
         List<InputContext> contexts = _input.Bindings.Project.Contexts;
         List<Tag> placed = new List<Tag>();
-        for (int i = 0; i < contexts.Count && groups.Count < MaxGroups; i++)
+        for (int i = 0; i < contexts.Count; i++)
         {
             InputContext context = contexts[i];
             List<Tag> tags = new List<Tag>();

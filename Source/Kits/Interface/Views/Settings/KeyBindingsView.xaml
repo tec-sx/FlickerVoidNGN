@@ -1,4 +1,4 @@
-<!-- The settings' KEY BINDINGS: up to three columns, each its title, a faint line and its rows. A row is a button: its
+<!-- The settings' KEY BINDINGS: columns, three beside each other, each its title, a faint line and its rows. A row is a button: its
      action's name at the left and its keys on caps at the right; chosen, it fills yellow and waits for a key, saying for which way, or
      what took the key just pressed. A style for the rows and a template for the KeyBindingsContent. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -61,30 +61,32 @@
     </Setter>
   </Style>
 
-  <!-- The columns share the width, 44 apart: each takes a third of it and 44 more, less 22 either side. -->
+  <!-- Rows of three columns, which scroll when they are more than the page is high. -->
   <DataTemplate DataType="{x:Type settings:KeyBindingsContent}">
-    <ItemsControl ItemsSource="{Binding Groups}" VerticalAlignment="Top" Margin="-22,0" Focusable="False"
-                  ui:FocusedItem.IsEnabled="True" ui:FocusedItem.Item="{Binding Focused, Mode=OneWayToSource}">
-      <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate>
-          <UniformGrid Rows="1" />
-        </ItemsPanelTemplate>
-      </ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <StackPanel Margin="22,0,22,30" VerticalAlignment="Top">
-            <TextBlock Style="{StaticResource Label}" Text="{Binding Title, Converter={StaticResource Words}}" Margin="0,0,0,6" />
-            <Rectangle Height="1" Fill="{StaticResource HudFaintBrush}" />
-            <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Button Style="{StaticResource BindingRow}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <ItemsControl ItemsSource="{Binding Groups}" VerticalAlignment="Top" Focusable="False"
+                    ui:FocusedItem.IsEnabled="True" ui:FocusedItem.Item="{Binding Focused, Mode=OneWayToSource}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="3" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,0,44,30" VerticalAlignment="Top">
+              <TextBlock Style="{StaticResource Label}" Text="{Binding Title, Converter={StaticResource Words}}" Margin="0,0,0,6" />
+              <Rectangle Height="1" Fill="{StaticResource HudFaintBrush}" />
+              <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Style="{StaticResource BindingRow}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
   </DataTemplate>
 </ResourceDictionary>
