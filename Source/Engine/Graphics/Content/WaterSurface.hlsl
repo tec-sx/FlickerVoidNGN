@@ -192,7 +192,9 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
             broken = min(broken, earlier.Area + past * 0.09);
         }
 
-        crest = look.FoamCrest * saturate((0.62 - broken) / 0.35);
+        // Not all along it at once.
+        float torn = 0.6 * ValueNoise(float3(input.Rest / 9, 0.3 * time)) + 0.4 * ValueNoise(float3(input.Rest / 2.6, 0.4 * time));
+        crest = min(look.FoamCrest * saturate((0.6 + 0.32 * torn - broken) / 0.4), 0.85);
         // A light wind ruffles a lake in patches.
         float2 blown = (place - float2(0, time * RippleRun)) / GustSize;
         float gust = 0.65 * ValueNoise(float3(blown, 0)) + 0.35 * ValueNoise(float3(blown * 2.7, 9));
@@ -226,16 +228,19 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     normal = normalize(normal);
 
     // Foam: on folded crests, round whatever cuts the surface, and where the flow whips it up, shown through its painting.
-    float3 bed = WorldAtPixel(frame, input.Position.xy, Textures[water.DepthBehind].Load(int3(input.Position.xy, 0)).r);
+    float3 bed = BedAt(frame, water, int2(input.Position.xy), position);
     float shallow = max(position.y - bed.y, 0) / max(look.FoamShore, 1e-3);
     float lap = 0.6 + 0.4 * sin(6 * shallow + ShoreTurn * time + 6 * ValueNoise(float3(position.xz, 3)));
-    float shore = saturate(1 - shallow) * lap;
-    float mask = saturate(max(max(crest, shore), look.FoamFlow * map.b));
+    float gathered = smoothstep(0.2, 0.7, ValueNoise(float3(position.xz / 2.3, 0.1 * time)));
+    float shore = saturate(1 - shallow) * lap * lerp(gathered, 1, saturate(share * 2));
+    float mask = min(max(max(crest, shore), look.FoamFlow * map.b), 0.9);
     float foam = 0;
     if (mask > 0)
     {
         float paint = FoamPaint(frame, water, body, place, flow, shift);
-        foam = smoothstep(1 - mask, 1 - mask + 0.22, paint);
+        // Thick in the middle, thin at its torn edge.
+        float over = paint + mask - 1;
+        foam = smoothstep(0, 0.12, over) * lerp(0.62, 1, saturate(over / 0.7));
     }
 
     float row = Pass.Row + 1;

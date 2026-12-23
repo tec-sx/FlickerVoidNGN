@@ -82,6 +82,9 @@ static const uint WaterSheet = 0;
 static const uint WaterRibbon = 1;
 static const uint WaterFollowing = 2;
 
+// How much light still water throws back seen straight on.
+static const float WaterReflectance = 0.02;
+
 // What water no map tells the depth of is: open and deep.
 static const float DeepWater = 60;
 
@@ -143,6 +146,19 @@ float4 MapAt(FrameData frame, WaterBody body, float2 place)
     }
 
     return Textures[body.Map].SampleLevel(Samplers[frame.ClampSampler], uv, 0);
+}
+
+// What stands behind the water at a pixel, seen from the camera through the place on its surface: open water's depth below where
+// nothing does.
+float3 BedAt(FrameData frame, WaterFrame water, int2 texel, float3 surface)
+{
+    float depth = Textures[water.DepthBehind].Load(int3(texel, 0)).r;
+    if (depth >= 1)
+    {
+        return surface - float3(0, DeepWater, 0);
+    }
+
+    return WorldAtPixel(frame, float2(texel) + 0.5, depth);
 }
 
 SkyPicture WaterSky(WaterFrame water)

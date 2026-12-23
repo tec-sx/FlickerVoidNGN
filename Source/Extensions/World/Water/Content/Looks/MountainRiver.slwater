@@ -3,6 +3,6 @@
   "river": { "ripple": 0.06 },
   "color": { "absorption": [0.35, 0.07, 0.05], "scatter": [0.03, 0.10, 0.09], "murk": 0.15, "peak": 0.3 },
   "surface": { "gloss": 0.8, "refraction": 0.1, "detailScale": 0.9, "detailStrength": 0.5 },
-  "foam": { "shore": 0.3, "flow": 1.4, "scale": 1.2, "life": 4 },
+  "foam": { "shore": 0.3, "flow": 1, "scale": 1.6, "life": 4 },
   "caustics": { "strength": 1.4, "depth": 2.5 }
 }

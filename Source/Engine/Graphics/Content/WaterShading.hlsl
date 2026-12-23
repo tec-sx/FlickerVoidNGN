@@ -7,9 +7,6 @@
 
 [[vk::push_constant]] ConstantBuffer<WaterConstants> Pass : register(b0, space0);
 
-// How much light still water throws back seen straight on.
-static const float WaterReflectance = 0.02;
-
 // How far foam stands over the rest of the paint, for the canvas.
 static const float FoamPaint = 0.35;
 
@@ -23,9 +20,11 @@ struct WaterPoint
     float Fresnel;
 };
 
-float Fresnel(WaterLook look, float facing)
+// The mirror's share of what is seen on water whose unseen ripples tilt it by so much (Bruneton, Neyret and Holzschuch 2010,
+// "Real-time Realistic Ocean Lighting", section 4.3): rough water mirrors less toward the horizon.
+float Fresnel(WaterLook look, float facing, float rough)
 {
-    float grazing = pow(1 - saturate(facing), 5);
+    float grazing = pow(1 - saturate(facing), 5 * exp(-2.69 * rough)) / (1 + 22.7 * pow(rough, 1.5));
     return saturate((WaterReflectance + (1 - WaterReflectance) * grazing) * look.Reflection);
 }
 
@@ -41,8 +40,7 @@ float Highlight(WaterPoint surface, float3 toLight)
 // stands there. Gives the point there too.
 float4 SeenThrough(FrameData frame, WaterFrame water, WaterLook look, int2 own, float depth, float3 position, float3 normal, out float3 bed)
 {
-    float2 pixel = float2(own) + 0.5;
-    bed = WorldAtPixel(frame, pixel, Textures[water.DepthBehind].Load(int3(own, 0)).r);
+    bed = BedAt(frame, water, own, position);
     float3 bent = bed + float3(normal.x, 0, normal.z) * look.Refraction * min(distance(bed, position), 3);
     int2 there = clamp(int2(ProjectToPixel(frame, bent).xy), 0, int2(frame.TargetSize) - 1);
     float depthThere = Textures[water.DepthBehind].Load(int3(there, 0)).r;
@@ -52,7 +50,7 @@ float4 SeenThrough(FrameData frame, WaterFrame water, WaterLook look, int2 own, 
     }
     else
     {
-        bed = WorldAtPixel(frame, float2(there) + 0.5, depthThere);
+        bed = BedAt(frame, water, there, position);
     }
 
     return Textures[frame.Behind].Load(int3(there, 0));
@@ -88,7 +86,9 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     // A ripple's far side is not seen: it turns to where it just would be.
     float away = dot(surface.Normal, surface.ToCamera);
     surface.Normal = normalize(surface.Normal + surface.ToCamera * max(0.02 - away, 0));
-    surface.Fresnel = Fresnel(look, dot(surface.Normal, surface.ToCamera));
+    float facing = dot(surface.Normal, surface.ToCamera);
+    float rough = sqrt(drawn.r);
+    surface.Fresnel = Fresnel(look, facing, rough);
     float sharp = exp2(1 + look.Gloss * 10);
     surface.Exponent = max(2 / (2 / (sharp + 2) + 2 * drawn.r) - 2, 1);
 
@@ -128,16 +128,20 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float against = saturate(0.5 - 0.5 * dot(surface.ToCamera, toSun));
     through += look.Scatter * sunLight * (6 * look.Peak * saturate(2 * drawn.g) * against * against * against * against);
 
+    // Of ripples too small to see, those that face the camera show most, and they mirror what stands higher.
     float3 mirrored = reflect(-surface.ToCamera, surface.Normal);
-    mirrored = normalize(float3(mirrored.x, max(mirrored.y, 0.02), mirrored.z));
+    mirrored.y = max(mirrored.y + 2 * drawn.r / (facing + rough + 1e-4), 0.02);
+    mirrored = normalize(mirrored);
     float3 mirror = IsIndoors(frame, surface.Position)
         ? ambient
         : SkyAlong(frame, water.Sky, WaterSky(water), water.Grade, mirrored);
     float3 color = lerp(through, mirror, surface.Fresnel) + highlights;
 
+    // Foam throws all light back, the sky's in the sky's own colour.
     float foam = drawn.b;
-    float3 foamLight = look.FoamColor * (ambient + lamps + sunLight * (0.4 + 0.6 * saturate(dot(surface.Normal, toSun))));
-    color = lerp(color, foamLight, foam);
+    float3 skyHue = mirror / max(dot(mirror, float3(0.2126, 0.7152, 0.0722)), 1e-4);
+    float3 foamLight = ambient * lerp(1, skyHue, 0.5) + lamps + sunLight * (0.45 + 0.55 * saturate(dot(surface.Normal, toSun)));
+    color = lerp(color, look.FoamColor * foamLight, foam);
     if (frame.FogVolume != None)
     {
         float4 fog = SampleFog(frame, pixel, dot(float4(surface.Position, 1), frame.DepthAxis));

@@ -3,5 +3,9 @@
     <ProjectReference Include="../../../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <StraylightContent Include="Content" />
+  </ItemGroup>
+
   <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

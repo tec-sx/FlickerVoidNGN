@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
@@ -61,6 +63,20 @@ internal sealed class WaterPassTestsBuilder : IDisposable
             look.Murk = 0.25f;
             return look;
         }
+    }
+
+    /// <summary>One wave running along -Z, so long and so high, that gathers the water at its crests as far as it can.</summary>
+    public static WaterWaves OneWave(float length, float amplitude, float frequency)
+    {
+        float number = MathF.Tau / length;
+        WaterWaves waves = new WaterWaves();
+        waves.DirectionZ = waves.DirectionZ.WithElement(0, -1);
+        waves.Number = Vector256<float>.One.WithElement(0, number);
+        waves.Frequency = waves.Frequency.WithElement(0, frequency);
+        waves.Amplitude = waves.Amplitude.WithElement(0, amplitude);
+        waves.Steepness = waves.Steepness.WithElement(0, 1 / (number * amplitude));
+        waves.Geometric = Vector256<float>.One;
+        return waves;
     }
 
     public Renderer Build()
@@ -188,6 +204,16 @@ internal sealed class WaterPassTestsBuilder : IDisposable
         return row;
     }
 
+    /// <summary>A map that says the same of the whole surface: its velocity on x and z, its foam and its depth.</summary>
+    public TextureHandle AddMap(Vector4 texel)
+    {
+        Half[] halves = new Half[] { (Half)texel.X, (Half)texel.Y, (Half)texel.Z, (Half)texel.W };
+        TextureDescription description = new TextureDescription(1, 1, PixelFormat.Rgba16Float, TextureUsage.ShaderRead);
+        GpuTexture map = _manager!.Device.CreateTexture(description, MemoryMarshal.AsBytes<Half>(halves));
+        _meshes++;
+        return _manager.Textures.Add("Water test map " + _meshes, map).Handle;
+    }
+
     /// <summary>Draws the scene, waits for the GPU and reads the picture back, a row after another from the top.</summary>
     public uint[] Render()
     {
@@ -241,6 +267,27 @@ internal sealed class WaterPassTestsBuilder : IDisposable
     public static Vector3 ColorOf(uint pixel)
     {
         return new Vector3(pixel & 0xFF, (pixel >> 8) & 0xFF, (pixel >> 16) & 0xFF) / 255;
+    }
+
+    /// <summary>How far the light of a part of the picture spreads round its mean, given as shares of the picture.</summary>
+    public static float SpreadOf(uint[] pixels, float left, float top, float right, float bottom)
+    {
+        double sum = 0;
+        double squares = 0;
+        int count = 0;
+        for (int y = (int)(top * Height); y < (int)(bottom * Height); y++)
+        {
+            for (int x = (int)(left * Width); x < (int)(right * Width); x++)
+            {
+                double light = LightOf(ColorOf(pixels[(y * Width) + x]));
+                sum += light;
+                squares += light * light;
+                count++;
+            }
+        }
+
+        double mean = sum / count;
+        return (float)Math.Sqrt(Math.Max((squares / count) - (mean * mean), 0));
     }
 
     public static float LightOf(Vector3 color)

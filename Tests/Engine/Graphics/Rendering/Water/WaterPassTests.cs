@@ -2,6 +2,7 @@ using System.Numerics;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Debug;
 using Straylight.Engine.Graphics.Scene;
+using Straylight.Engine.Graphics.Textures;
 using static Straylight.Engine.Graphics.Tests.Rendering.Water.WaterPassTestsBuilder;
 
 namespace Straylight.Engine.Graphics.Tests.Rendering.Water;
@@ -159,6 +160,125 @@ public sealed class WaterPassTests : IDisposable
     }
 
     [Fact]
+    public void WavesLiftTheSurfaceAsTheScenesTimeRuns()
+    {
+        AddFloor(-5, White);
+        int row = _builder.AddLake(0, 20, 0.5f, Lake);
+        _builder.Scene.Waters.Waves[row] = OneWave(9, 1, MathF.PI / 2);
+        _renderer.DebugView = DebugView.Depth;
+        Vector3 crest = ColorAt(_builder.Render(), 0.5f, 0.5f);
+        Vector3 again = ColorAt(_builder.Render(), 0.5f, 0.5f);
+
+        _builder.Scene.Time = 2;
+
+        Vector3 trough = ColorAt(_builder.Render(), 0.5f, 0.5f);
+        again.Should().Be(crest);
+        Vector3.Distance(trough, crest).Should().BeGreaterThan(0.01f);
+    }
+
+    [Fact]
+    public void WavesDieTowardTheShore()
+    {
+        AddFloor(-5, White);
+        int row = _builder.AddLake(0, 20, 0.5f, Lake);
+        uint[] still = _builder.Render();
+        _builder.Scene.Waters.Waves[row] = OneWave(9, 1, MathF.PI / 2);
+        _builder.Scene.Waters.Map[row] = _builder.AddMap(Vector4.Zero);
+
+        _builder.Render().Should().Equal(still);
+    }
+
+    [Fact]
+    public void PaintedRipplesTiltTheWaterAndRestWithTheTime()
+    {
+        WaterLookValues look = Clear;
+        AddFloor(-1, Red);
+        int row = _builder.AddLake(0, 20, 2, look);
+        _renderer.DebugView = DebugView.Normal;
+        float smooth = SpreadOf(_builder.Render(), 0.2f, 0.2f, 0.8f, 0.8f);
+        look.DetailStrength = 1;
+        _builder.Scene.Waters.Look[row] = look;
+
+        uint[] ruffled = _builder.Render();
+
+        SpreadOf(ruffled, 0.2f, 0.2f, 0.8f, 0.8f).Should().BeGreaterThan(smooth + 0.005f);
+        _builder.Render().Should().Equal(ruffled);
+        _builder.Scene.Time = 0.7;
+        _builder.Render().Should().NotEqual(ruffled);
+    }
+
+    [Fact]
+    public void FoamLiesWhereTheWaterIsShallow()
+    {
+        WaterLookValues look = Clear;
+        look.FoamShore = 1;
+        AddFloor(-4, Red);
+        _builder.AddBox(new Vector3(-20, -4, -20), new Vector3(0, -0.05f, 20), Red);
+        int row = _builder.AddLake(0, 20, 2, look);
+        _builder.Scene.Waters.Map[row] = _builder.AddMap(new Vector4(0, 0, 0, 4));
+
+        uint[] pixels = _builder.Render();
+
+        // Only foam is anything but red here.
+        LargestGreen(pixels, 0, 0.45f).Should().BeGreaterThan(0.4f);
+        LargestGreen(pixels, 0.55f, 1).Should().BeLessThan(0.3f);
+    }
+
+    [Fact]
+    public void ARiversMapLaysFoamAndAFoldedCrestBreaks()
+    {
+        WaterLookValues look = Clear;
+        look.FoamFlow = 1;
+        look.FoamCrest = 1;
+        AddFloor(-4, Red);
+        int row = _builder.AddLake(0, 20, 0.5f, look);
+        LargestGreen(_builder.Render(), 0, 1).Should().BeLessThan(0.3f);
+        _builder.Scene.Waters.Map[row] = _builder.AddMap(new Vector4(0, 0, 1, 4));
+        LargestGreen(_builder.Render(), 0, 1).Should().BeGreaterThan(0.4f);
+
+        _builder.Scene.Waters.Map[row] = TextureHandle.None;
+        _builder.Scene.Waters.Waves[row] = OneWave(6, 0.8f, 1);
+
+        LargestGreen(_builder.Render(), 0, 1).Should().BeGreaterThan(0.4f);
+    }
+
+    [Fact]
+    public void ALampStandsInTheWaterAsAHighlight()
+    {
+        _builder.Mood.Ambient = 0;
+        _builder.Mood.SunIntensity = 0;
+        _builder.Mood.SkyZenith = Vector3.Zero;
+        _builder.Mood.SkyHorizon = Vector3.Zero;
+        _builder.AddLake(0, 20, 2, Clear);
+        float dark = LightOf(ColorAt(_builder.Render(), 0.5f, 0.5f));
+        PointLight lamp = PointLight.Default();
+        lamp.Intensity = 20;
+        lamp.Range = 12;
+        _builder.Scene.PointLights.Add(new Vector3(0, 3, 0), lamp);
+
+        uint[] lit = _builder.Render();
+
+        LightOf(ColorAt(lit, 0.5f, 0.5f)).Should().BeGreaterThan(dark + 0.1f);
+        LightOf(ColorAt(lit, 0.1f, 0.5f)).Should().BeLessThan(dark + 0.03f);
+    }
+
+    [Fact]
+    public void RainRingsTheWaterUnderTheOpenSkyOnly()
+    {
+        AddFloor(-1, Red);
+        _builder.AddLake(0, 20, 2, Clear);
+        _builder.LookFrom(new Vector3(0, 1, 0), 80);
+        _renderer.DebugView = DebugView.Normal;
+        uint[] dry = _builder.Render();
+        _builder.Mood.Rain = 1;
+        SpreadOf(_builder.Render(), 0.2f, 0.2f, 0.8f, 0.8f).Should().BeGreaterThan(0.002f);
+
+        _builder.Scene.Indoors.Add(new Vector3(-20, -5, -20), new Vector3(20, 5, 20), 1, 0);
+
+        _builder.Render().Should().Equal(dry);
+    }
+
+    [Fact]
     public void AFrameOfWaterAllocatesNothing()
     {
         AddFloor(-1, White);
@@ -167,6 +287,21 @@ public sealed class WaterPassTests : IDisposable
         _builder.Render();
 
         _builder.MeasureRender().Should().Be(0);
+    }
+
+    private static float LargestGreen(uint[] pixels, float left, float right)
+    {
+        float largest = 0;
+        for (int index = 0; index < pixels.Length; index++)
+        {
+            float x = (index % Width) / (float)Width;
+            if (x >= left && x < right)
+            {
+                largest = MathF.Max(largest, ColorOf(pixels[index]).Y);
+            }
+        }
+
+        return largest;
     }
 
     private void AddFloor(float height, Vector3 color)

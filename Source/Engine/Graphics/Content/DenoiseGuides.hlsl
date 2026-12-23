@@ -2,11 +2,13 @@
 // render size, a thread a pixel: the albedo the lighting pass multiplies the diffuse light by, linear and muted and greyed as
 // the lit surface is; the share of specular light it reflects toward the view, the fit NVIDIA's Ray Reconstruction guide gives
 // (Ray Tracing Gems, chapter 32) for the material's highlight strength at the roughness its glossiness matches; and its world
-// normal with that roughness in alpha. Where nothing was drawn: middle grey, black and zeros, as the guide asks.
+// normal with that roughness in alpha. Water gives its own: the colour of what floats in it or its foam, and still water's
+// reflectance. Where nothing was drawn: middle grey, black and zeros, as the guide asks.
 
 #include "Frame.hlsl"
 #include "GBuffer.hlsl"
 #include "Material.hlsl"
+#include "Water.hlsl"
 
 struct DenoiseGuideConstants
 {
@@ -20,9 +22,9 @@ struct DenoiseGuideConstants
 
 // The microfacet alpha of the highlight Lighting.hlsl's Blinn-Phong exponent draws for the glossiness (Walter et al. 2007,
 // "Microfacet Models for Refraction through Rough Surfaces"); the roughness is its square root.
-float HighlightAlpha(Material material)
+float HighlightAlpha(float glossiness)
 {
-    float exponent = exp2(1 + material.Glossiness * 10);
+    float exponent = exp2(1 + glossiness * 10);
     return sqrt(2 / (exponent + 2));
 }
 
@@ -74,7 +76,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float4 materialBytes = Textures[frame.GBufferMaterial].Load(texel);
     SurfaceMaterial surface = DecodeMaterial(materialBytes);
     Material material = LoadMaterial(frame, surface.Material);
-    float alpha = HighlightAlpha(material);
+    float alpha = HighlightAlpha(material.Glossiness);
     float3 toCamera = ToCamera(frame, worldPosition);
     float3 specular = EnvBRDFApprox2(saturate(material.Specular), alpha, dot(normal, toCamera));
     if (material.ShadingModel == ShadingMetal)
@@ -82,6 +84,20 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         float metalness = saturate(material.ModelValues.x);
         specular *= lerp(1, albedo, metalness);
         albedo *= 1 - metalness;
+    }
+
+    if (frame.Water != None)
+    {
+        WaterFrame water = LoadWaterFrame(frame);
+        float4 drawn = Textures[water.Surface].Load(texel);
+        if (drawn.a != 0)
+        {
+            WaterLook look = LoadWaterBody(frame, uint(abs(drawn.a)) - 1).Look;
+            surface.Flags = 0;
+            albedo = lerp(look.Scatter, look.FoamColor, drawn.b);
+            alpha = sqrt(pow(HighlightAlpha(look.Gloss), 2) + 2 * drawn.r);
+            specular = EnvBRDFApprox2(WaterReflectance * look.Reflection, alpha, dot(normal, toCamera)) * (1 - drawn.b);
+        }
     }
 
     float3 indoorPoint = IndoorPoint(worldPosition, normal);
