@@ -123,6 +123,11 @@ public static class Program
                 return 1;
             }
 
+            if (edges is not null && antiAliasing is not null && game.Graphics is not null)
+            {
+                game.Graphics.MainView.Renderer.AntiAliasing = (AntiAliasing)antiAliasing.Integer;
+            }
+
             float hour = ReadNumber(args, "--hour", -1);
             if (hour >= 0)
             {
