@@ -30,11 +30,11 @@ public sealed class SolidTriangles
     /// <summary>The solid's triangles in place of what the arrays held, their texture measured from each face's top left.</summary>
     public void Write(Solid solid)
     {
-        Write(solid, false);
+        Write(solid, false, ReadOnlySpan<TextureBend>.Empty);
     }
 
-    /// <summary>The same, the texture measured from the solid's origin when it is <paramref name="shared"/> with solids beside it.</summary>
-    public void Write(Solid solid, bool shared)
+    /// <summary>The same, the texture measured from the solid's origin when it is <paramref name="shared"/> with solids beside it, and along the round walls its faces belong to.</summary>
+    public void Write(Solid solid, bool shared, ReadOnlySpan<TextureBend> bends)
     {
         VertexCount = 0;
         IndexCount = 0;
@@ -53,7 +53,7 @@ public sealed class SolidTriangles
 
         for (int face = 0; face < solid.FaceCount; face++)
         {
-            WriteFace(solid, face, shared);
+            WriteFace(solid, face, shared, bends);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class SolidTriangles
         return data;
     }
 
-    private void WriteFace(Solid solid, int face, bool shared)
+    private void WriteFace(Solid solid, int face, bool shared, ReadOnlySpan<TextureBend> bends)
     {
         ReadOnlySpan<int> points = solid.GetFace(face);
         Vector3 normal = solid.GetNormal(face);
@@ -115,6 +115,11 @@ public sealed class SolidTriangles
             Attributes[first + i] = new VertexAttributes(normal, uv);
         }
 
+        if (shared && bends.Length > 0)
+        {
+            Unroll(first, points.Length, normal, bends);
+        }
+
         VertexCount += points.Length;
         if (IsConvex(points.Length))
         {
@@ -127,6 +132,37 @@ public sealed class SolidTriangles
         }
 
         CutEars(points, first);
+    }
+
+    // Measures the face's texture along the round wall it belongs to, if any.
+    private void Unroll(int first, int count, Vector3 normal, ReadOnlySpan<TextureBend> bends)
+    {
+        Vector3 low = Positions[first];
+        Vector3 high = low;
+        for (int i = 1; i < count; i++)
+        {
+            low = Vector3.Min(low, Positions[first + i]);
+            high = Vector3.Max(high, Positions[first + i]);
+        }
+
+        Vector3 middle = (low + high) / 2;
+        for (int b = 0; b < bends.Length; b++)
+        {
+            TextureBend bend = bends[b];
+            float away;
+            if (!bend.TryFind(normal, middle, out away))
+            {
+                continue;
+            }
+
+            for (int i = first; i < first + count; i++)
+            {
+                float along = bend.Measure(normal, away, Positions[i]);
+                Attributes[i] = new VertexAttributes(normal, new Vector2(along, Attributes[i].Uv.Y));
+            }
+
+            return;
+        }
     }
 
     // Seen from outside the corners turn left at every one, as the face's outline is counter-clockwise in its own plane.

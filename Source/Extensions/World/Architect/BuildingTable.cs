@@ -64,6 +64,7 @@ public sealed partial class BuildingTable
     private readonly PillarMaker _pillars = new PillarMaker();
     private readonly List<OpeningShape> _cut = new List<OpeningShape>();
     private readonly List<Entity> _dead = new List<Entity>();
+    private TextureBend[]? _bends;
     private OpeningShape[] _cutArray = new OpeningShape[8];
     private EntityId _buildingId;
 
@@ -517,6 +518,7 @@ public sealed partial class BuildingTable
         PlanStorey storey = plan.Storeys[s];
         StoreyWork work = _work[s];
         int number = storey.Id;
+        _bends = FindBends(plan, storey);
         PlaceSlabs(building, record, work, work.FloorCuts, FloorPart, "floor", number, s == 0, storey.Level - plan.Floor);
         if (storey.Ceiling)
         {
@@ -615,6 +617,32 @@ public sealed partial class BuildingTable
 
         _cut.CopyTo(_cutArray);
         return new ReadOnlySpan<OpeningShape>(_cutArray, 0, _cut.Count);
+    }
+
+    // The storey's round walls, along which its walls, their paper and the edges of its floors share their texture; null for none.
+    private static TextureBend[]? FindBends(BuildingPlan plan, PlanStorey storey)
+    {
+        List<TextureBend>? bends = null;
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            Vector2 start;
+            Vector2 end;
+            if (!wall.IsArc || !PlanGeometry.TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-6f)
+            {
+                continue;
+            }
+
+            if (bends is null)
+            {
+                bends = new List<TextureBend>();
+            }
+
+            TextureBend bend = PlanGeometry.GetBend(start, end, wall.Bulge, wall.Segments, plan.GetThickness(wall));
+            bends.Add(bend);
+        }
+
+        return bends?.ToArray();
     }
 
     private FittingDescription? FindFits(Entity fitting)
@@ -834,7 +862,8 @@ public sealed partial class BuildingTable
         if (solids.Has(entity))
         {
             SolidDescription made = solids.GetDescription(entity);
-            alike = made.Material == description.Material && made.Body == description.Body && made.Mass == description.Mass && IsSame(made.BodyShape, description.BodyShape);
+            alike = made.Material == description.Material && made.Body == description.Body && made.Mass == description.Mass && IsSame(made.BodyShape, description.BodyShape)
+                && made.Bends.AsSpan().SequenceEqual(description.Bends);
             if (alike && !moved && IsSame(in part.Place, in place) && made.Shape.IsSame(description.Shape))
             {
                 return part;
@@ -859,6 +888,7 @@ public sealed partial class BuildingTable
         SolidDescription description = SolidDescription.Of(solid);
         description.Material = material;
         description.SharesTexture = true;
+        description.Bends = _bends;
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
     }
 
@@ -877,6 +907,7 @@ public sealed partial class BuildingTable
             EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
             SolidDescription description = LookOf(paper, record.Plan.InsideMaterial);
             description.SharesTexture = true;
+            description.Bends = _bends;
             PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
         }
 
