@@ -239,12 +239,7 @@ public sealed class VehicleWear
         Vector3 local = Vector3.Transform(point, back);
         VehicleSideType side = vehicle.Model.Sides.FindSide(local);
         VehicleDamage damage = vehicle.File.Damage;
-        float loss = 1;
-        if (damage.WreckSpeed > damage.DentSpeed)
-        {
-            loss = (speed - damage.DentSpeed) / (damage.WreckSpeed - damage.DentSpeed);
-        }
-
+        float loss = (speed - damage.DentSpeed) / (damage.WreckSpeed - damage.DentSpeed);
         VehicleEvent crashed = new VehicleEvent(vehicle.Entity, VehicleEventType.Crashed, other, (int)side, speed);
         _vehicles.Tell(in crashed);
         float before = vehicle.Condition[(int)side];
