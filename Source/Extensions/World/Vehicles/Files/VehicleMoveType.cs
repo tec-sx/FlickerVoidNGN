@@ -13,4 +13,7 @@ public enum VehicleMoveType : byte
 
     /// <summary>To and fro while it rains and someone sits inside.</summary>
     Wiper,
+
+    /// <summary>An oar on its lock, its axis along it toward the blade and its angle how far it goes to and fro.</summary>
+    Oar,
 }

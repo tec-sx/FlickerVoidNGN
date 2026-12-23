@@ -26,7 +26,7 @@ public static class VehicleCheck
         VehicleSounds sounds = file.Sounds;
         string[] heard = new string[]
         {
-            sounds.Idle, sounds.Running, sounds.Tyres, sounds.Skid, sounds.Wind, sounds.Start, sounds.Stop, sounds.Horn, sounds.Door, sounds.Knock, sounds.Crash,
+            sounds.Idle, sounds.Running, sounds.Tyres, sounds.Skid, sounds.Wind, sounds.Start, sounds.Stop, sounds.Horn, sounds.Door, sounds.Knock, sounds.Crash, sounds.Stroke,
         };
         for (int i = 0; i < heard.Length; i++)
         {

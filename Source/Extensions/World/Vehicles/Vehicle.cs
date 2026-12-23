@@ -29,6 +29,13 @@ internal sealed class Vehicle
     /// <summary>How far through a stroke its oars are, 0 to 1.</summary>
     public float Stroke;
 
+    /// <summary>How hard it is rowed, from 0 at rest to 1 ahead and -1 back.</summary>
+    public float Rowing;
+
+    /// <summary>Whether it stands in water, and deeper than its engine takes.</summary>
+    public bool IsWet;
+    public bool IsFlooded;
+
     /// <summary>Who sits in each seat of the file, or none.</summary>
     public Entity[] Occupants = Array.Empty<Entity>();
 

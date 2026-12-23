@@ -6,7 +6,7 @@ namespace Straylight.Extensions.Vehicles.Rules;
 
 /// <summary>
 /// The condition "vehicleState": <c>{ "type": "vehicleState", "is": "driven" }</c>, or parked, moving, stalled, overturned,
-/// locked, lit or towing, of the target or the entity named.
+/// locked, lit, towing or flooded, of the target or the entity named.
 /// </summary>
 public sealed class VehicleStateCondition : Condition
 {
@@ -50,6 +50,8 @@ public sealed class VehicleStateCondition : Condition
                 return _vehicles.Lamps.IsOn(vehicle);
             case VehicleStateType.Towing:
                 return !_vehicles.Towing.GetTrailer(vehicle).IsNone;
+            case VehicleStateType.Flooded:
+                return _vehicles.IsFlooded(vehicle);
             default:
                 return _vehicles.IsLocked(vehicle);
         }

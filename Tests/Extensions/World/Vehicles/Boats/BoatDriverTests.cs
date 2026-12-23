@@ -1,4 +1,6 @@
 using System.Numerics;
+using Straylight.Extensions.Vehicles.Seats;
+using Straylight.Framework.Audio;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Vehicles.Tests.Boats;
@@ -66,6 +68,104 @@ public class BoatDriverTests
 
         fastest.Should().BeInRange(1.2f, 3.5f);
         (fastest - slowest).Should().BeGreaterThan(0.2f);
+    }
+
+    [Fact]
+    public void ItsOarsPullUnderTheWaterComeBackOverItAndLieStillWithNobodyRowing()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithLake().WithPreset("RowingBoat");
+        builder.Build();
+        builder.SitDown();
+        builder.Run(2);
+        Vector3 rest = Blade(builder);
+        builder.Drive(1);
+        builder.Run(4.4f);
+        float lowest = float.MaxValue;
+        float highest = float.MinValue;
+        float pulled = 0;
+        float returned = 0;
+        Vector3 before = Blade(builder);
+        for (int i = 0; i < 132; i++)
+        {
+            builder.Run();
+            Vector3 now = Blade(builder);
+            float level = Vector3.Transform(now, builder.Game.Transforms.GetWorld(builder.Vehicle)).Y;
+            lowest = MathF.Min(lowest, level);
+            highest = MathF.Max(highest, level);
+            if (level < -0.02f)
+            {
+                pulled += now.Z - before.Z;
+            }
+            else
+            {
+                returned += now.Z - before.Z;
+            }
+
+            before = now;
+        }
+
+        TestContext.Current.TestOutputHelper!.WriteLine("blade " + lowest + " to " + highest + " m over the water, pulls " + pulled + ", comes back " + returned);
+        lowest.Should().BeLessThan(-0.05f);
+        highest.Should().BeGreaterThan(0.12f);
+        pulled.Should().BeLessThan(-0.8f, "it goes toward the stern in the water");
+        returned.Should().BeGreaterThan(0.8f);
+        builder.StandUp();
+        builder.Run();
+        Vector3.Distance(Blade(builder), rest).Should().BeLessThan(0.001f);
+    }
+
+    [Fact]
+    public void TheRowersHandsStayOnTheHandles()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithLake().WithPreset("RowingBoat");
+        builder.Build();
+        builder.SitDown();
+        builder.Drive(1);
+        float farthest = 0;
+        Vector3 least = new Vector3(float.MaxValue);
+        Vector3 most = new Vector3(float.MinValue);
+        for (int i = 0; i < 300; i++)
+        {
+            builder.Run();
+            Vector3 left;
+            Vector3 right;
+            VehicleSeats.GetHands(builder.Vehicles.Get(builder.Vehicle), out left, out right);
+            Entity oar = builder.Vehicles.FindPart(builder.Vehicle, "oar.L");
+            Transform turned = builder.Game.Transforms.GetLocal(oar);
+            Vector3 handle = turned.Position + Vector3.Transform(new Vector3(-0.366f, 0.09f, 0), turned.Rotation);
+            farthest = MathF.Max(farthest, Vector3.Distance(right, handle));
+            left.X.Should().BeNegative();
+            least = Vector3.Min(least, right);
+            most = Vector3.Max(most, right);
+        }
+
+        farthest.Should().BeLessThan(0.05f);
+        (most.Z - least.Z).Should().BeInRange(0.25f, 0.6f, "they go to and fro with it");
+    }
+
+    [Fact]
+    public void EachStrokeIsHeard()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Heard().WithLake().WithPreset("RowingBoat");
+        builder.Build();
+        builder.SitDown();
+        builder.Run(2);
+        AudioStatistics statistics = new AudioStatistics();
+        builder.Game.Audio!.GetStatistics(ref statistics);
+        int before = statistics.Voices;
+
+        builder.Drive(1);
+        builder.Run(0.1f);
+
+        builder.Game.Audio!.GetStatistics(ref statistics);
+        statistics.Voices.Should().Be(before + 1);
+    }
+
+    private static Vector3 Blade(VehicleTableTestsBuilder builder)
+    {
+        Entity oar = builder.Vehicles.FindPart(builder.Vehicle, "oar.L");
+        Transform turned = builder.Game.Transforms.GetLocal(oar);
+        return turned.Position + Vector3.Transform(new Vector3(1.164f, -0.29f, 0), turned.Rotation);
     }
 
     [Fact]

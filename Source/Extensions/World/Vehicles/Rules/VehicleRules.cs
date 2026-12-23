@@ -14,7 +14,7 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// </summary>
 internal sealed class VehicleRules
 {
-    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit", "towing" };
+    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit", "towing", "flooded" };
     private static readonly string[] SideNames = new string[] { "", "front", "rear", "left", "right" };
 
     private static readonly string[] IndicatorNames = new string[] { "", "none", "left", "right", "both" };

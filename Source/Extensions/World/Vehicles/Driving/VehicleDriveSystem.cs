@@ -81,11 +81,19 @@ internal sealed class VehicleDriveSystem : GameSystem
         }
 
         vehicle.Steer = DriveShaping.Steer(vehicle.Steer, steer, shapedBy, vehicle.File.Drive, seconds);
-        VehicleControls shaped = DriveShaping.Shape(in vehicle.Controls, speed, vehicle.File.Drive);
+        VehicleControls asked = vehicle.Controls;
         if (vehicle.IsOverturned || VehicleWear.IsStalled(vehicle))
         {
-            shaped.Throttle = 0;
+            asked.Throttle = 0;
         }
+
+        // It stays where the water stopped it, and does not roll on into the deep.
+        if (vehicle.IsFlooded)
+        {
+            asked.Brake = 1;
+        }
+
+        VehicleControls shaped = DriveShaping.Shape(in asked, speed, vehicle.File.Drive);
 
         vehicle.Pull = shaped.Throttle;
         _vehicles.Lamps.SetBraking(vehicle, shaped.Brake > vehicle.File.Drive.EngineBrake);

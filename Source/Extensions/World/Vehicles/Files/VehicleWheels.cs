@@ -13,6 +13,9 @@ public sealed class VehicleWheels
     /// <summary>Kilograms times square metres about the axle.</summary>
     public float Inertia;
 
+    /// <summary>How many metres of water over the ground they stand on its engine takes.</summary>
+    public float Wade;
+
     /// <summary>What a left wheel looks like, its middle at 0 and its outer side toward +X; a right one is turned round.</summary>
     public VehiclePiece[] Pieces = Array.Empty<VehiclePiece>();
 

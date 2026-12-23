@@ -26,6 +26,9 @@ public enum VehicleEventType : byte
     TurnedOver,
     Righted,
 
+    /// <summary>It stands deeper in water than it wades, and its engine is out.</summary>
+    Flooded,
+
     /// <summary>It took a trailer on its hitch, told as who, or let it go.</summary>
     Hitched,
     Unhitched,

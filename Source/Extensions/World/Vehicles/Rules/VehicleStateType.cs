@@ -11,4 +11,5 @@ public enum VehicleStateType : byte
     Locked,
     Lit,
     Towing,
+    Flooded,
 }
