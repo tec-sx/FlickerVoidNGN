@@ -21,7 +21,8 @@ namespace Straylight.Framework.Navigation.Ground;
 /// elsewhere at once, ground that moves once it has stayed still a while; what was there is walked until the new tile is taken. A
 /// tile whose last surface went is given up. A path is a search over the polygons, then the shortest
 /// line through their openings, with a point wherever it crosses from one polygon into the next, so each stretch lies on one
-/// polygon and its heights are true. Not safe to call from more than one thread.
+/// polygon and its heights are true; it may cross a link (<see cref="NavigationLinks"/>), whose start and end are then two of its
+/// points. Not safe to call from more than one thread.
 /// </summary>
 public sealed class PathFinder
 {
@@ -71,6 +72,7 @@ public sealed class PathFinder
     private Vector3[] _lefts = new Vector3[256];
     private Vector3[] _rights = new Vector3[256];
     private Vector3[] _found = new Vector3[64];
+    private int[] _crossed = new int[64];
     private int _polygonCount;
     private int _builtLastUpdate;
     private double _buildMilliseconds;
@@ -86,10 +88,23 @@ public sealed class PathFinder
         _builder = new TileBuilder(options);
         _tileSize = options.TileSize;
         Areas = new NavigationAreas();
+        Links = new NavigationLinks();
     }
 
     /// <summary>The kinds of ground and what covers it.</summary>
     public NavigationAreas Areas { get; }
+
+    /// <summary>The ways between two points that somebody carries walkers over.</summary>
+    public NavigationLinks Links { get; }
+
+    /// <summary>For each point of the way last found, the crossing that starts there (<see cref="NavigationLinks"/>), or <see cref="None"/>.</summary>
+    internal ReadOnlySpan<int> WayCrossings
+    {
+        get
+        {
+            return _crossed;
+        }
+    }
 
     /// <summary>Tiles with ground on them or near it, built or waiting to be.</summary>
     public int TileCount
@@ -303,6 +318,8 @@ public sealed class PathFinder
         {
             Link(_tiles[_relinked[i]]);
         }
+
+        Links.Tie(this, _relinkCount > 0);
 
         _buildMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
@@ -932,6 +949,7 @@ public sealed class PathFinder
     // A* over the polygons, each entered at the middle of the opening it was reached through.
     private int Search(Vector3 from, Vector3 to, uint refused)
     {
+        Links.Tie(this, false);
         float range = _options.SearchRange;
         int start;
         Vector3 startPoint;
@@ -952,6 +970,7 @@ public sealed class PathFinder
         float startHeuristic = Vector3.Distance(startPoint, endPoint) * HeuristicScale;
         startTile.Totals[startIndex] = startHeuristic;
         startTile.Parents[startIndex] = None;
+        startTile.Crossings[startIndex] = None;
         startTile.Entries[startIndex] = startPoint;
         startTile.Closed[startIndex] = false;
         Push(startHeuristic, start);
@@ -1001,48 +1020,25 @@ public sealed class PathFinder
                     continue;
                 }
 
-                NavigationTile targetTile = _tiles[target >> PolygonBits];
-                int targetIndex = target & PolygonMask;
                 if (!leaves && IsRefused(target, refused))
-                {
-                    continue;
-                }
-
-                bool fresh = targetTile.SearchStamps[targetIndex] != search;
-                if (!fresh && targetTile.Closed[targetIndex])
                 {
                     continue;
                 }
 
                 Vector3 middle = (link.Left + link.Right) * 0.5f;
                 float newCost = cost + (Vector3.Distance(entryPoint, middle) * metreCost);
-                float heuristic;
-                if (target == end)
-                {
-                    newCost += Vector3.Distance(middle, endPoint) * costs[targetTile.Kinds[targetIndex]];
-                    heuristic = 0;
-                }
-                else
-                {
-                    heuristic = Vector3.Distance(middle, endPoint) * HeuristicScale;
-                }
+                Reach(current, target, None, middle, newCost, end, endPoint, ref nearest, ref nearestHeuristic);
+            }
 
-                if (!fresh && newCost >= targetTile.Costs[targetIndex])
+            int crossing;
+            int across;
+            for (int at = Links.FindFirst(current); Links.TryGetCrossing(at, current, out crossing, out across); at++)
+            {
+                if (Links.IsOpen(NavigationLinks.LinkOf(crossing)) && (leaves || !IsRefused(across, refused)))
                 {
-                    continue;
-                }
-
-                targetTile.SearchStamps[targetIndex] = search;
-                targetTile.Costs[targetIndex] = newCost;
-                targetTile.Totals[targetIndex] = newCost + heuristic;
-                targetTile.Parents[targetIndex] = current;
-                targetTile.Entries[targetIndex] = middle;
-                targetTile.Closed[targetIndex] = false;
-                Push(newCost + heuristic, target);
-                if (heuristic < nearestHeuristic)
-                {
-                    nearestHeuristic = heuristic;
-                    nearest = target;
+                    Vector3 crossed = Links.GetEnd(crossing);
+                    float toLink = Vector3.Distance(entryPoint, Links.GetStart(crossing)) * metreCost;
+                    Reach(current, across, crossing, crossed, cost + toLink + Links.GetCost(crossing), end, endPoint, ref nearest, ref nearestHeuristic);
                 }
             }
         }
@@ -1064,11 +1060,71 @@ public sealed class PathFinder
         }
 
         Array.Reverse(_route, 0, routeCount);
-        return Pull(startPoint, endPoint, routeCount);
+        int count = 0;
+        int first = 0;
+        for (int i = 1; i < routeCount; i++)
+        {
+            int crossing = _tiles[_route[i] >> PolygonBits].Crossings[_route[i] & PolygonMask];
+            if (crossing == None)
+            {
+                continue;
+            }
+
+            Pull(startPoint, Links.GetStart(crossing), first, i - first, ref count);
+            _crossed[count - 1] = crossing;
+            startPoint = Links.GetEnd(crossing);
+            first = i;
+        }
+
+        Pull(startPoint, endPoint, first, routeCount - first, ref count);
+        return count;
     }
 
-    // The shortest line through the route's openings (the funnel), with a point where it crosses each opening between two corners.
-    private int Pull(Vector3 start, Vector3 end, int routeCount)
+    // Enters the polygon from the current one at the point, when no cheaper way into it is known; the crossing is the link's it is
+    // entered by, or none.
+    private void Reach(int current, int target, int crossing, Vector3 entry, float cost, int end, Vector3 endPoint, ref int nearest, ref float nearestHeuristic)
+    {
+        NavigationTile tile = _tiles[target >> PolygonBits];
+        int index = target & PolygonMask;
+        bool fresh = tile.SearchStamps[index] != _search;
+        if (!fresh && tile.Closed[index])
+        {
+            return;
+        }
+
+        float heuristic = 0;
+        if (target == end)
+        {
+            cost += Vector3.Distance(entry, endPoint) * Areas.Costs[tile.Kinds[index]];
+        }
+        else
+        {
+            heuristic = Vector3.Distance(entry, endPoint) * HeuristicScale;
+        }
+
+        if (!fresh && cost >= tile.Costs[index])
+        {
+            return;
+        }
+
+        tile.SearchStamps[index] = _search;
+        tile.Costs[index] = cost;
+        tile.Totals[index] = cost + heuristic;
+        tile.Parents[index] = current;
+        tile.Crossings[index] = crossing;
+        tile.Entries[index] = entry;
+        tile.Closed[index] = false;
+        Push(cost + heuristic, target);
+        if (heuristic < nearestHeuristic)
+        {
+            nearestHeuristic = heuristic;
+            nearest = target;
+        }
+    }
+
+    // The shortest line through the openings of a stretch of the route (the funnel), with a point where it crosses each opening
+    // between two corners, put behind the points found before.
+    private void Pull(Vector3 start, Vector3 end, int first, int routeCount, ref int count)
     {
         int portals = routeCount + 1;
         if (_lefts.Length < portals)
@@ -1082,12 +1138,11 @@ public sealed class PathFinder
         _rights[0] = start;
         for (int i = 0; i < routeCount - 1; i++)
         {
-            GetPortal(_route[i], _route[i + 1], out _lefts[i + 1], out _rights[i + 1]);
+            GetPortal(_route[first + i], _route[first + i + 1], out _lefts[i + 1], out _rights[i + 1]);
         }
 
         _lefts[routeCount] = end;
         _rights[routeCount] = end;
-        int count = 0;
         Add(ref count, start);
         Vector3 apex = start;
         Vector3 left = start;
@@ -1147,7 +1202,6 @@ public sealed class PathFinder
 
         AddCrossings(ref count, apexIndex, portals - 1, apex, end);
         Add(ref count, end);
-        return count;
     }
 
     // Where the line from a to b crosses each opening after the first index and before the last, with the opening's height there.
@@ -1172,10 +1226,12 @@ public sealed class PathFinder
 
         if (count == _found.Length)
         {
-            Array.Resize(ref _found, Math.Max(16, _found.Length * 2));
+            Array.Resize(ref _found, _found.Length * 2);
+            Array.Resize(ref _crossed, _found.Length);
         }
 
         _found[count] = point;
+        _crossed[count] = None;
         count++;
     }
 

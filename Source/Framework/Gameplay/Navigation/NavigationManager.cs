@@ -25,6 +25,7 @@ public sealed class NavigationManager
     public readonly TransformManager Transforms;
     public readonly PathFinder Paths;
     public readonly NavigationAreas Areas;
+    public readonly NavigationLinks Links;
     public readonly MoverTable Movers;
     public readonly ProximityGrid Proximity;
     public readonly PerceptionTable Perception;
@@ -38,6 +39,7 @@ public sealed class NavigationManager
         Transforms = transforms;
         Paths = new PathFinder(physics, threads, options, log);
         Areas = Paths.Areas;
+        Links = Paths.Links;
         Movers = new MoverTable(transforms, physics, Paths, options);
         Proximity = new ProximityGrid(transforms, tags, ProximityGrid.DefaultCellSize);
         Perception = new PerceptionTable(transforms, physics, tags, Proximity, ProximityGrid.DefaultCellSize);
@@ -89,6 +91,7 @@ public sealed class NavigationManager
         Movers.RemoveDestroyed(destroyed);
         Proximity.RemoveDestroyed(destroyed);
         Areas.RemoveDestroyed(destroyed);
+        Links.RemoveDestroyed(destroyed);
     }
 
     private BehaviourTask ReadMoveTo(FieldReader fields)
