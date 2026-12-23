@@ -1,5 +1,5 @@
 {
-  "entryPoints": { "VertexMain": "Vertex", "SwayVertexMain": "Vertex", "SilhouetteVertexMain": "Vertex", "GeometryMain": "Pixel", "CoverageMain": "Pixel", "OutlineMain": "Pixel" },
+  "entryPoints": { "VertexMain": "Vertex", "SwayVertexMain": "Vertex", "SilhouetteVertexMain": "Vertex", "CoverageVertexMain": "Vertex", "CoverageSwayVertexMain": "Vertex", "GeometryMain": "Pixel", "CoverageMain": "Pixel", "OutlineMain": "Pixel" },
   // The shading controls materials set (Name.slmat), packed in this order into the buffer LoadMaterial reads.
   // Every default keeps the plain look: the base color lit by plain diffuse light.
   "parameters": [
