@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Props;
@@ -73,6 +74,20 @@ public sealed class PropEditorViewModelTests : IDisposable
         file.Looks.Length.Should().Be(1);
         file.Looks[0].File.Should().Be("Extensions/Props/Materials/Teal Paint.slmat");
         editor.Colors.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheProjectsOwnMaterialsAreOfferedButNotTheColoursAPropKeepsForItself()
+    {
+        _builder.WithFile("Materials/Planks.slmat", "{ \"parameters\": {} }").WithFile("Props/Mine Oak.slmat", "{ \"parameters\": {} }");
+        PropEditorViewModel editor = _builder.Build();
+        editor.ChoosePart(0);
+
+        editor.OwnPaints.Select(paint => paint.Name).Should().Equal("Planks");
+        editor.OwnPaints[0].ChooseCommand.Execute(null);
+
+        editor.OwnPaints[0].IsChosen.Should().BeTrue();
+        _builder.ReadProp().Looks[0].File.Should().Be("Materials/Planks.slmat");
     }
 
     [Fact]

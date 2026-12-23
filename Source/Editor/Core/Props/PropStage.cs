@@ -282,7 +282,8 @@ public sealed class PropStage : CreationStage
 
         if (TryGetGizmo(out _gizmoAt) && _gizmo.BeginDrag(Camera, in _gizmoAt, pixel, width, height))
         {
-            History.BeginGroup("Move " + GetChosenName());
+            string name = GetChosenName();
+            History.BeginGroup("Move " + name);
             return;
         }
 
@@ -430,6 +431,12 @@ public sealed class PropStage : CreationStage
         entities.Add(entity);
     }
 
+    // To a millimetre.
+    private static Vector3 Round(Vector3 place)
+    {
+        return Vector3.Round(place * 1000) / 1000;
+    }
+
     // One thing at a time: what is being drawn, the tool, what is chosen; then the stage itself.
     private bool StepBack()
     {
@@ -462,7 +469,8 @@ public sealed class PropStage : CreationStage
         float least = LightNear;
         for (int i = 0; i < file.Helpers.Length; i++)
         {
-            float far = Vector2.Distance(Camera.Project(file.Helpers[i].Position, width, height), pixel);
+            Vector2 shown = Camera.Project(file.Helpers[i].Position, width, height);
+            float far = Vector2.Distance(shown, pixel);
             if (file.Helpers[i].Type == PropHelperType.Light && far < least)
             {
                 least = far;
@@ -505,7 +513,7 @@ public sealed class PropStage : CreationStage
         }
 
         Vector3 at = ray.GetPoint(distance) + (normal * LightOver);
-        light.Position = new Vector3(MathF.Round(at.X, 3), MathF.Round(at.Y, 3), MathF.Round(at.Z, 3));
+        light.Position = Round(at);
         light.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
         light.Part = -1;
         if (file.FindMoving(part) >= 0)
@@ -572,10 +580,11 @@ public sealed class PropStage : CreationStage
         }
 
         Matrix4x4 way = Matrix4x4.CreateTranslation(-_gizmoAt.Position);
-        way *= Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(wanted.Rotation * Quaternion.Inverse(_gizmoAt.Rotation)));
+        Quaternion turn = wanted.Rotation * Quaternion.Inverse(_gizmoAt.Rotation);
+        turn = Quaternion.Normalize(turn);
+        way *= Matrix4x4.CreateFromQuaternion(turn);
         way *= Matrix4x4.CreateTranslation(wanted.Position);
-        bool isSame = Vector3.Distance(wanted.Position, _gizmoAt.Position) < 1e-5f && MathF.Abs(Quaternion.Dot(wanted.Rotation, _gizmoAt.Rotation)) > 0.999999f;
-        if (isSame)
+        if (Vector3.Distance(wanted.Position, _gizmoAt.Position) < 1e-5f && MathF.Abs(turn.W) > 0.999999f)
         {
             return;
         }
@@ -601,7 +610,7 @@ public sealed class PropStage : CreationStage
         int part = _editing.ChosenPart;
         if (part < 0)
         {
-            return new Vector3(MathF.Round(wanted.X, 3), MathF.Round(wanted.Y, 3), MathF.Round(wanted.Z, 3));
+            return Round(wanted);
         }
 
         float reach = Camera.WorldUnitsPerPixel(wanted, height) * Snaps;

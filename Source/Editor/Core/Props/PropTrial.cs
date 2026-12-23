@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
@@ -129,8 +130,10 @@ public sealed class PropTrial
         Bounds box = props.GetBounds(prop);
         Vector3 at = box.Center;
         at.Y = box.Min.Y + ((box.Max.Y - box.Min.Y) * KnockHeight);
-        Vector3 point = Vector3.Transform(at, _scene.Game.Transforms.GetWorld(prop));
-        _scene.Game.Physics.AddImpulse(prop, way * (props.GetMass(prop) * KnockSpeed), point);
+        Matrix4x4 world = _scene.Game.Transforms.GetWorld(prop);
+        Vector3 point = Vector3.Transform(at, world);
+        Vector3 push = way * props.GetMass(prop) * KnockSpeed;
+        _scene.Game.Physics.AddImpulse(prop, push, point);
         Tell("Knocked.");
     }
 
@@ -144,10 +147,15 @@ public sealed class PropTrial
         }
 
         float speed = props.Pieces.GetBreakSpeed(prop);
-        Vector3 point = Vector3.Transform(props.GetBounds(prop).Center, _scene.Game.Transforms.GetWorld(prop));
-        if (props.Break(prop, point, MathF.Max(speed, 3), FindHand()))
+        Bounds box = props.GetBounds(prop);
+        Matrix4x4 world = _scene.Game.Transforms.GetWorld(prop);
+        Vector3 point = Vector3.Transform(box.Center, world);
+        Entity hand = FindHand();
+        float knock = MathF.Max(speed, 3);
+        if (props.Break(prop, point, knock, hand))
         {
-            Tell("Broken, as by a knock of " + speed.ToString("0.#") + " m/s.");
+            string written = speed.ToString("0.#", CultureInfo.InvariantCulture);
+            Tell("Broken, as by a knock of " + written + " m/s.");
             return;
         }
 
@@ -164,15 +172,18 @@ public sealed class PropTrial
             return;
         }
 
-        if (props.Elements.Extinguish(prop, FindHand()))
+        Entity hand = FindHand();
+        if (props.Elements.Extinguish(prop, hand))
         {
             Tell("Put out.");
             return;
         }
 
-        if (props.Elements.Ignite(prop, FindHand()))
+        if (props.Elements.Ignite(prop, hand))
         {
-            Tell("It burns for " + props.Elements.GetBurn(prop).ToString("0") + " s.");
+            float lasts = props.Elements.GetBurn(prop);
+            string written = lasts.ToString("0", CultureInfo.InvariantCulture);
+            Tell("It burns for " + written + " s.");
             return;
         }
 
@@ -199,7 +210,8 @@ public sealed class PropTrial
         }
 
         bool burns = (props.GetFlags(prop) & PropFlags.Burning) != 0;
-        props.Elements.Douse(prop, FindHand());
+        Entity hand = FindHand();
+        props.Elements.Douse(prop, hand);
         if (burns)
         {
             Tell("Put out, and wet: it catches no fire now.");
@@ -225,7 +237,8 @@ public sealed class PropTrial
         _met = hit.Entity;
         _distance = Vector3.Dot(hit.Point - ray.Origin, _camera.Forward) / Vector3.Dot(ray.Direction, _camera.Forward);
         Matrix4x4 back;
-        Matrix4x4.Invert(_scene.Game.Transforms.GetWorld(prop), out back);
+        Matrix4x4 world = _scene.Game.Transforms.GetWorld(prop);
+        Matrix4x4.Invert(world, out back);
         _grip = Vector3.Transform(hit.Point, back);
         _turn = _scene.Game.Transforms.GetWorldRotation(prop);
         _target = hit.Point;
@@ -259,10 +272,12 @@ public sealed class PropTrial
             HoldDescription hold = HoldDescription.Default();
             hold.Mode = HoldModeType.Carry;
             hold.Grip = _grip;
-            hold.MaxForce = MathF.Max(hold.MaxForce, props.GetMass(prop) * 30);
+            float mass = props.GetMass(prop);
+            hold.MaxForce = MathF.Max(hold.MaxForce, mass * 30);
             hold.MaxSpeed = MostThrow;
             hold.Slack = 5;
-            _isHolding = props.Holds.Hold(FindHand(), prop, in hold);
+            Entity hand = FindHand();
+            _isHolding = props.Holds.Hold(hand, prop, in hold);
         }
 
         Ray ray = _camera.GetRay(pixel, width, height);
@@ -286,6 +301,7 @@ public sealed class PropTrial
             return;
         }
 
+        Entity hand = FindHand();
         if (_isHolding)
         {
             _isHolding = false;
@@ -300,7 +316,7 @@ public sealed class PropTrial
                 velocity = Vector3.Zero;
             }
 
-            props.Holds.Release(FindHand(), velocity);
+            props.Holds.Release(hand, velocity);
             return;
         }
 
@@ -313,11 +329,13 @@ public sealed class PropTrial
                 part = joint.Leader;
             }
 
-            props.Parts.Open(prop, part, !props.Parts.IsOpen(prop, part), FindHand());
+            bool isOpen = props.Parts.IsOpen(prop, part);
+            props.Parts.Open(prop, part, !isOpen, hand);
             return;
         }
 
-        props.SetOn(prop, (props.GetFlags(prop) & PropFlags.On) == 0);
+        bool isOn = (props.GetFlags(prop) & PropFlags.On) != 0;
+        props.SetOn(prop, !isOn);
     }
 
     public void Advance(float seconds)
@@ -336,9 +354,11 @@ public sealed class PropTrial
         }
 
         Vector3 way = (_target - _toTarget) / seconds;
-        _speed = Vector3.Lerp(_speed, way, MathF.Min(seconds * 12, 1));
+        float share = MathF.Min(seconds * 12, 1);
+        _speed = Vector3.Lerp(_speed, way, share);
         _toTarget = _target;
-        props.Holds.SetTarget(FindHand(), _target, _turn);
+        Entity hand = FindHand();
+        props.Holds.SetTarget(hand, _target, _turn);
     }
 
     /// <summary>The props' table and the prop that is made; null while there is none.</summary>

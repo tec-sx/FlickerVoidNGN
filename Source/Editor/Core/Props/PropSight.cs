@@ -48,16 +48,17 @@ public static class PropSight
         Bounds whole = PropCarpenter.GetBox(file);
         float step = Step;
         Vector3 size = whole.Extents * 2;
-        if (MathF.Max(size.X, MathF.Max(size.Y, size.Z)) < SmallSize)
+        if (size.X < SmallSize && size.Y < SmallSize && size.Z < SmallSize)
         {
             step = SmallStep;
         }
 
-        float nearest = MathF.Round(MathF.Round(value / step) * step, 4);
+        float nearest = MathF.Round(value / step) * step;
+        nearest = MathF.Round(nearest, 4);
         float least = reach;
         if (file.Parts.Length > 0)
         {
-            Take(Vector3.Dot(whole.Center, axis), value, ref least, ref nearest);
+            Take(whole.Center, axis, value, ref least, ref nearest);
         }
 
         for (int i = 0; i < file.Parts.Length; i++)
@@ -68,15 +69,16 @@ public static class PropSight
             }
 
             Bounds box = PropCarpenter.GetBox(file, i);
-            Take(Vector3.Dot(box.Min, axis), value, ref least, ref nearest);
-            Take(Vector3.Dot(box.Max, axis), value, ref least, ref nearest);
+            Take(box.Min, axis, value, ref least, ref nearest);
+            Take(box.Max, axis, value, ref least, ref nearest);
         }
 
         return nearest;
     }
 
-    private static void Take(float side, float value, ref float least, ref float nearest)
+    private static void Take(Vector3 place, Vector3 axis, float value, ref float least, ref float nearest)
     {
+        float side = Vector3.Dot(place, axis);
         float far = MathF.Abs(side - value);
         if (far < least)
         {

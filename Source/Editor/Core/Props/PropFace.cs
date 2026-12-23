@@ -36,23 +36,27 @@ public struct PropFace
     public static Vector3 GetAxis(Vector3 way)
     {
         Vector3 size = Vector3.Abs(way);
+        int axis = 2;
         if (size.X > size.Y && size.X > size.Z)
         {
-            return new Vector3(System.MathF.Sign(way.X), 0, 0);
+            axis = 0;
         }
-
-        if (size.Y >= size.Z)
+        else if (size.Y >= size.Z)
         {
-            return new Vector3(0, System.MathF.CopySign(1, way.Y), 0);
+            axis = 1;
         }
 
-        return new Vector3(0, 0, System.MathF.Sign(way.Z));
+        Vector3 found = Vector3.Zero;
+        found[axis] = System.MathF.CopySign(1, way[axis]);
+        return found;
     }
 
     /// <summary>Where a point is on it, to the right and up.</summary>
     public readonly Vector2 ToFlat(Vector3 point)
     {
-        return new Vector2(Vector3.Dot(point, Across), Vector3.Dot(point, Up));
+        float right = Vector3.Dot(point, Across);
+        float up = Vector3.Dot(point, Up);
+        return new Vector2(right, up);
     }
 
     /// <summary>The point of the prop at a place on it, so far out of it.</summary>

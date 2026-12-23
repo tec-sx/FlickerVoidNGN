@@ -5,6 +5,7 @@
              xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
              xmlns:props="using:Straylight.Editor.Props"
+             xmlns:assets="using:Straylight.Editor.Assets"
              xmlns:shell="using:Straylight.Editor"
              x:Class="Straylight.Editor.Props.PropPanelView"
              Classes="properties"
@@ -44,6 +45,22 @@
                   <DataTemplate x:DataType="props:PropPaintChoice">
                     <ToggleButton Classes="paintChip" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
                       <Border Background="{Binding Brush}" />
+                    </ToggleButton>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding OwnPaints}" Margin="0,0,0,4" IsVisible="{Binding !!OwnPaints.Count}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="props:PropPaintChoice">
+                    <ToggleButton Classes="paintChip own" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                      <Border ClipToBounds="True">
+                        <assets:AssetThumbnailView DataContext="{Binding Picture}" />
+                      </Border>
                     </ToggleButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

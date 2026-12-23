@@ -56,7 +56,8 @@ internal static class PropSettler
             else
             {
                 others.Add(entities[i]);
-                were.Add(scene.GetWorldTransform(entities[i]));
+                Transform was = scene.GetWorldTransform(entities[i]);
+                were.Add(was);
             }
         }
 
@@ -104,7 +105,8 @@ internal static class PropSettler
             scene.Game.Physics.GetDrawnPlace(placed, out position, out rotation);
             Transform world = scene.GetWorldTransform(falling[i]);
             bool isMoved = Vector3.Distance(position, world.Position) > Moved;
-            isMoved |= System.MathF.Abs(Quaternion.Dot(rotation, world.Rotation)) < Turned;
+            float same = Quaternion.Dot(rotation, world.Rotation);
+            isMoved |= System.MathF.Abs(same) < Turned;
             if (isMoved)
             {
                 moved++;

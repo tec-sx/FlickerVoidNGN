@@ -7,9 +7,11 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Assets;
+
 namespace Straylight.Editor.Props;
 
-/// <summary>One of the paints for the part chosen, as a chip of its colour, ringed when the part wears it.</summary>
+/// <summary>One of the paints for the part chosen, as a chip of its colour or as its picture, ringed when the part wears it.</summary>
 public sealed class PropPaintChoice : ObservableObject
 {
     private readonly PropEditorViewModel _editor;
@@ -20,7 +22,10 @@ public sealed class PropPaintChoice : ObservableObject
         _editor = editor;
         File = file;
         Name = Path.GetFileNameWithoutExtension(file);
-        Color color = Color.FromRgb(Encode(tint.X), Encode(tint.Y), Encode(tint.Z));
+        byte red = Encode(tint.X);
+        byte green = Encode(tint.Y);
+        byte blue = Encode(tint.Z);
+        Color color = Color.FromRgb(red, green, blue);
         Brush = new SolidColorBrush(color);
         ChooseCommand = new RelayCommand(Choose);
     }
@@ -30,6 +35,9 @@ public sealed class PropPaintChoice : ObservableObject
     public string Name { get; }
 
     public IBrush Brush { get; }
+
+    /// <summary>One of the project's own, for its picture, as its look may be in a texture; null for the others.</summary>
+    public AssetEntry? Picture { get; init; }
 
     public IRelayCommand ChooseCommand { get; }
 
@@ -46,7 +54,8 @@ public sealed class PropPaintChoice : ObservableObject
     // From linear light to the screen's.
     private static byte Encode(float light)
     {
-        float curved = MathF.Pow(Math.Clamp(light, 0, 1), 1 / 2.2f);
+        light = Math.Clamp(light, 0, 1);
+        float curved = MathF.Pow(light, 1 / 2.2f);
         return (byte)MathF.Round(curved * 255);
     }
 

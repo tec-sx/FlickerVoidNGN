@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Extensions.Props.Files;
@@ -73,6 +74,9 @@ public sealed partial class PropEditorViewModel
     public IReadOnlyList<ColorFieldViewModel> Colors { get; private set; } = Array.Empty<ColorFieldViewModel>();
 
     public IReadOnlyList<PropPaintChoice> Paints { get; private set; } = Array.Empty<PropPaintChoice>();
+
+    /// <summary>The project's own materials.</summary>
+    public IReadOnlyList<PropPaintChoice> OwnPaints { get; private set; } = Array.Empty<PropPaintChoice>();
 
     /// <summary>The name of the paint the part chosen wears.</summary>
     public string Paint
@@ -159,7 +163,7 @@ public sealed partial class PropEditorViewModel
         _stage?.ShowVariant();
     }
 
-    // Those the game has.
+    // Those the game has, then the project's.
     private void ListPaints()
     {
         List<PropPaintChoice> paints = new List<PropPaintChoice>();
@@ -176,6 +180,17 @@ public sealed partial class PropEditorViewModel
         }
 
         Paints = paints;
+        List<string> own = PropPaints.FindOwn(Content);
+        PropPaintChoice[] owned = new PropPaintChoice[own.Count];
+        for (int i = 0; i < owned.Length; i++)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(own[i]);
+            string full = Content.GetFullPath(own[i]);
+            AssetEntry picture = new AssetEntry(own[i], name, AssetTypes.Material) { Thumbnail = full };
+            owned[i] = new PropPaintChoice(this, own[i], Vector3.One) { Picture = picture };
+        }
+
+        OwnPaints = owned;
     }
 
     // A paint in the prop's own colour is ringed as the one it was made from.
@@ -197,6 +212,11 @@ public sealed partial class PropEditorViewModel
         {
             Paints[i].IsChosen = Paints[i].File == file;
         }
+
+        for (int i = 0; i < OwnPaints.Count; i++)
+        {
+            OwnPaints[i].IsChosen = OwnPaints[i].File == file;
+        }
     }
 
     private void ReadColors()
@@ -206,7 +226,8 @@ public sealed partial class PropEditorViewModel
         for (int i = 0; i < _file.Looks.Length; i++)
         {
             Vector3 tint;
-            if (TryReadTint(GetFile(i), out tint))
+            string file = GetFile(i);
+            if (TryReadTint(file, out tint))
             {
                 names.Add(_file.Looks[i].Name);
                 painted += _file.Looks[i].Name + "\n";
@@ -281,7 +302,8 @@ public sealed partial class PropEditorViewModel
         Vector3 tint = Vector3.One;
         if (look >= 0)
         {
-            TryReadTint(GetFile(look), out tint);
+            string file = GetFile(look);
+            TryReadTint(file, out tint);
         }
 
         return tint;
@@ -354,7 +376,10 @@ public sealed partial class PropEditorViewModel
             material["parameters"] = parameters;
         }
 
-        parameters["tint"] = new JsonArray(Math.Round(tint.X, 3), Math.Round(tint.Y, 3), Math.Round(tint.Z, 3));
+        double red = Math.Round(tint.X, 3);
+        double green = Math.Round(tint.Y, 3);
+        double blue = Math.Round(tint.Z, 3);
+        parameters["tint"] = new JsonArray(red, green, blue);
         HoldBeside(own, material);
     }
 
