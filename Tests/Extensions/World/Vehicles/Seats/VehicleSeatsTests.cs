@@ -23,7 +23,8 @@ public class VehicleSeatsTests
 
         builder.Physics.HasBody(person).Should().BeFalse();
         builder.Game.Transforms.GetParent(person).Should().Be(builder.Vehicle);
-        builder.Game.Transforms.GetLocal(person).Position.Should().Be(new Vector3(0.35f, 1.2f, 0.02f), "their feet are at the seat's place");
+        Vector3 middle = builder.Game.Transforms.GetLocal(person).Position;
+        Vector3.Distance(middle, new Vector3(0.35f, 0.47f, -0.1f)).Should().BeLessThan(0.001f, "their hips are on the seat, their back at its rest");
         builder.Game.Animation.Animators.GetParameter(person, "Sitting").Should().Be(1);
         seats.GetOccupant(builder.Vehicle, 0).Should().Be(person);
         Entity vehicle;

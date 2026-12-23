@@ -19,7 +19,6 @@ internal sealed class Boarding
     public Vector3 Stand;
     public Quaternion Facing;
 
-    /// <summary>The way they slide between standing and sitting, in the vehicle's space.</summary>
-    public Transform From;
-    public Transform To;
+    /// <summary>Where they slide into the seat from, or out of it to, in the vehicle's space.</summary>
+    public Transform Beside;
 }

@@ -256,17 +256,29 @@ internal static class VehicleFileWriter
         WriteNumber(writer, "facing"u8, seat.Facing);
         WriteText(writer, "door"u8, seat.Door);
         FieldWriter.Vector(writer, "stand"u8, seat.Stand);
+        WriteNumber(writer, "lean"u8, seat.Lean);
+        WriteNumber(writer, "roof"u8, seat.Roof);
+        if (seat.HasFeet)
+        {
+            WritePair(writer, "feet"u8, seat.LeftFoot, seat.RightFoot);
+        }
+
         if (seat.HasHands)
         {
-            writer.WriteStartArray("hands"u8);
-            WriteNumbers(writer, seat.LeftHand);
-            WriteNumbers(writer, seat.RightHand);
-            writer.WriteEndArray();
+            WritePair(writer, "hands"u8, seat.LeftHand, seat.RightHand);
         }
 
         writer.WriteString("parameter"u8, seat.Parameter);
         WriteSwitch(writer, "hidden"u8, seat.Hidden);
         writer.WriteEndObject();
+    }
+
+    private static void WritePair(Utf8JsonWriter writer, ReadOnlySpan<byte> key, Vector3 left, Vector3 right)
+    {
+        writer.WriteStartArray(key);
+        WriteNumbers(writer, left);
+        WriteNumbers(writer, right);
+        writer.WriteEndArray();
     }
 
     private static void WriteHelper(Utf8JsonWriter writer, in VehicleHelper helper)

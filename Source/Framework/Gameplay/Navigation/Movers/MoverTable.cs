@@ -302,6 +302,18 @@ public sealed class MoverTable
         return _positions[RowOf(entity)];
     }
 
+    /// <summary>How far an entity's origin is over its feet; 0 for one that has no mover, whose origin is at them.</summary>
+    public float GetGroundOffset(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return 0;
+        }
+
+        return _descriptions[row].GroundOffset;
+    }
+
     /// <summary>Walks to the point, or to the nearest point that can be reached; the way is found at the next update.</summary>
     public void MoveTo(Entity entity, Vector3 point, bool run)
     {

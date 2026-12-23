@@ -1,5 +1,4 @@
 using System.Numerics;
-using Straylight.Extensions.Vehicles.Seats;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Vehicles.Tests.Driving;
@@ -45,16 +44,15 @@ public class VehicleStateSystemTests
         Entity driver = builder.SitDown();
         builder.Run(0.1f);
         Entity wheel = builder.Vehicles.FindPart(builder.Vehicle, "steering");
-        Vector3 straight;
-        Vector3 turned;
-        VehicleSeats.GetHands(builder.Vehicles.Get(builder.Vehicle), out straight, out _);
-        Vector3.Distance(straight, new Vector3(0.51f, 0.83f, 0.29f)).Should().BeLessThan(0.01f);
+        Vector3 hand = builder.Vehicles.GetFile(builder.Vehicle).Seats[0].LeftHand;
+        Vector3 straight = builder.Vehicles.Seats.FindHold(builder.Vehicles.Get(builder.Vehicle), hand);
+        Vector3.Distance(straight, hand).Should().BeLessThan(0.01f);
 
         builder.Drive(0, 1);
         builder.Run(1);
 
         Degrees(builder.Game.Transforms.GetLocal(wheel).Rotation).Should().BeApproximately(120, 1);
-        VehicleSeats.GetHands(builder.Vehicles.Get(builder.Vehicle), out turned, out _);
+        Vector3 turned = builder.Vehicles.Seats.FindHold(builder.Vehicles.Get(builder.Vehicle), hand);
         turned.Y.Should().BeGreaterThan(straight.Y + 0.05f, "to the right, the left hand goes up over the wheel");
         builder.Game.Animation.Animators.ClearTarget(driver, "Arm.Left").Should().BeTrue("their arm reaches for it");
         builder.Run();

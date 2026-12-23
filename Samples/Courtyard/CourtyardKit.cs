@@ -103,7 +103,7 @@ public sealed class CourtyardKit : GameModule
             return;
         }
 
-        Rides = new RideSystem(this, vehicles!.Vehicles, driving!.Boardings);
+        Rides = new RideSystem(game, vehicles!.Vehicles, driving!.Boardings);
         game.Frame.Add(FramePhaseType.Logic, Rides);
     }
 

@@ -117,8 +117,8 @@
     ] },
   "drive": {"torque": 38, "idle": 1000, "redline": 9000, "topSpeed": 25, "reverseSpeed": 1.5, "grip": 1, "slideGrip": 0.83, "antiRoll": 0, "lean": 45, "steerSpeed": 8, "steerSeconds": 0.8, "engineBrake": 0.06},
   "seats": [
-    {"id": "Rider", "drives": true, "sit": [0, 0.45, -0.16], "stand": [0.75, 0, -0.15], "hands": [[0.37, 1.05, 0.32], [-0.37, 1.05, 0.32]], "parameter": "Sitting"},
-    {"id": "Pillion", "sit": [0, 0.48, -0.52], "stand": [0.75, 0, -0.55], "parameter": "Sitting"}
+    {"id": "Rider", "drives": true, "sit": [0, 0.86, -0.38], "lean": -19, "stand": [0.75, 0, -0.15], "feet": [[0.24, 0.35, -0.05], [-0.24, 0.35, -0.05]], "hands": [[0.37, 1.05, 0.3], [-0.37, 1.05, 0.3]], "parameter": "Sitting"},
+    {"id": "Pillion", "sit": [0, 0.88, -0.72], "lean": -6, "stand": [0.75, 0, -0.55], "feet": [[0.19, 0.455, -0.49], [-0.19, 0.455, -0.49]], "hands": [[0.16, 1.1, -0.24], [-0.16, 1.1, -0.24]], "parameter": "Sitting"}
   ],
   "helpers": {"Exhaust": [-0.19, 0.345, -0.9], "Engine": [0, 0.45, 0.1]},
   "damage": {"dentSpeed": 4, "wreckSpeed": 14},

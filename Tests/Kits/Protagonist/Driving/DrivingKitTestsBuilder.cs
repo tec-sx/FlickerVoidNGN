@@ -6,11 +6,13 @@ using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Camera;
+using Straylight.Extensions.Character;
 using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
+using Straylight.Kits.Creatures;
 
 namespace Straylight.Kits.Driving.Tests;
 
@@ -49,10 +51,36 @@ public sealed class DrivingKitTestsBuilder : IDisposable
         }
         """;
 
+    private const int FirstPerson = 0xd1;
+
+    // Everybody stands at rest but for the limbs somebody gives a place.
+    private const string LimbsSetup = """
+        {
+          "skeleton": "Kits/Creatures/Biped/Humanoid.slskeleton",
+          "scopes": ["FullBody"],
+          "nodes": [
+            { "type": "scope", "id": "body", "scope": "FullBody" },
+            { "type": "limbIk", "id": "leg_left", "limb": "Leg.Left" },
+            { "type": "limbIk", "id": "leg_right", "limb": "Leg.Right" },
+            { "type": "limbIk", "id": "arm_left", "limb": "Arm.Left" },
+            { "type": "limbIk", "id": "arm_right", "limb": "Arm.Right" },
+            { "type": "output", "id": "output" }
+          ],
+          "links": [
+            { "from": "body", "to": "leg_left", "input": "Pose" },
+            { "from": "leg_left", "to": "leg_right", "input": "Pose" },
+            { "from": "leg_right", "to": "arm_left", "input": "Pose" },
+            { "from": "arm_left", "to": "arm_right", "input": "Pose" },
+            { "from": "arm_right", "to": "output", "input": "Pose" }
+          ]
+        }
+        """;
+
     private readonly List<string> _entities = new List<string>();
     private readonly List<VehicleEvent> _told = new List<VehicleEvent>();
     private readonly VehiclesExtension _vehicles = new VehiclesExtension();
     private readonly CameraExtension _camera = new CameraExtension();
+    private string _file = VehiclesExtension.SmallCar;
     private Vector3 _player = new Vector3(5, 0.9f, 0);
     private Game? _game;
 
@@ -99,6 +127,32 @@ public sealed class DrivingKitTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Another vehicle of the extension's instead of the small car.</summary>
+    public DrivingKitTestsBuilder WithVehicle(string name)
+    {
+        _file = "Extensions/Vehicles/" + name + ".slvehicle";
+        return this;
+    }
+
+    /// <summary>So many of the Creatures kit's people, of the size, in a row off the driver's side; their limbs go where they are told.</summary>
+    public DrivingKitTestsBuilder WithPeople(int count, float size)
+    {
+        Files.Add("Characters/Guest.slcharacter", "{ \"extends\": \"Kits/Creatures/Biped/Person.slcharacter\", \"setup\": \"Animations/Guest.slanim\" }");
+        Files.Add("Animations/Guest.slanim", LimbsSetup);
+        for (int i = 0; i < count; i++)
+        {
+            string id = (FirstPerson + i).ToString("x16", CultureInfo.InvariantCulture);
+            _entities.Add("{ \"id\": \"" + id + "\", \"name\": \"Guest\", \"transform\": { \"position\": " + Text(new Vector3(6, 0, 2 + i)) + ", \"scale\": " + Text(new Vector3(size)) + " }, \"mover\": { \"speed\": 1.6 }, \"animator\": { \"actor\": \"Characters/Guest.slcharacter\" } }");
+        }
+
+        return this;
+    }
+
+    public Entity PersonAt(int index)
+    {
+        return Find((FirstPerson + index).ToString("x16", CultureInfo.InvariantCulture));
+    }
+
     public DrivingKitTestsBuilder WithFriendAt(float x, float z)
     {
         _entities.Add(Person(FriendId, "Friend", new Vector3(x, 0.9f, z), string.Empty));
@@ -114,7 +168,7 @@ public sealed class DrivingKitTestsBuilder : IDisposable
     public Game Build()
     {
         _entities.Add("{ \"id\": \"0000000000000001\", \"name\": \"Ground\", \"transform\": { \"position\": [0, -1, 0] }, \"rigidBody\": { \"shape\": { \"box\": [30, 1, 200] } } }");
-        _entities.Add("{ \"id\": \"" + CarId + "\", \"name\": \"Car\", \"transform\": {}, \"vehicle\": { \"file\": \"" + VehiclesExtension.SmallCar + "\" } }");
+        _entities.Add("{ \"id\": \"" + CarId + "\", \"name\": \"Car\", \"transform\": {}, \"vehicle\": { \"file\": \"" + _file + "\" } }");
         _entities.Add(Person(PlayerId, "Player", _player, ", \"player\": {}"));
         _entities.Add("{ \"id\": \"" + CameraId + "\", \"name\": \"Camera\", \"transform\": { \"position\": [0, 20, 20], \"rotation\": [-0.38268343, 0, 0, 0.9238795] }, \"camera\": { \"projection\": \"orthographic\", \"height\": 12 }, \"startCamera\": {} }");
         Files.Add("Start.slscene", "{ \"entities\": [ " + string.Join(", ", _entities) + " ] }");
@@ -129,7 +183,7 @@ public sealed class DrivingKitTestsBuilder : IDisposable
         options.InputMap = "Input/Controls.slinput";
         options.Seed = 3;
         options.Saves = new MemoryFileSource("saves");
-        options.Modules = new GameModule[] { _vehicles, _camera, Kit };
+        options.Modules = new GameModule[] { _vehicles, _camera, new CharacterExtension(), new CreaturesKit(), Kit };
         options.StartScene = "Start.slscene";
         _game = Game.Create(options);
         Run(0.5f);

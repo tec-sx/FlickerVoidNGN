@@ -386,20 +386,19 @@ public sealed class VehicleStage : CreationStage
 
     private static void DrawSeat(OverlayBuilder overlay, in VehicleSeat seat, Vector4 color)
     {
-        Vector3 half = new Vector3(0.2f, 0, 0.2f);
-        Vector3 low = seat.Sit - half;
-        Vector3 high = seat.Sit + half + new Vector3(0, 0.12f, 0);
+        Vector3 low = seat.Sit - new Vector3(0.2f, 0.12f, 0);
+        Vector3 high = seat.Sit + new Vector3(0.2f, 0, 0.4f);
         overlay.AddBox(low, high, Matrix4x4.Identity, color, 1.5f);
         if (color == Quiet)
         {
             return;
         }
 
-        Vector3 back = new Vector3(0, 0.6f, -0.2f);
+        float lean = float.DegreesToRadians(seat.Lean);
+        Vector3 back = new Vector3(0, 0.6f * MathF.Cos(lean), -0.6f * MathF.Sin(lean));
         Vector3 side = new Vector3(0.2f, 0, 0);
-        Vector3 foot = new Vector3(0, 0, -0.2f);
-        overlay.AddLine(seat.Sit + foot - side, seat.Sit + back - side, color, 1.5f);
-        overlay.AddLine(seat.Sit + foot + side, seat.Sit + back + side, color, 1.5f);
+        overlay.AddLine(seat.Sit - side, seat.Sit + back - side, color, 1.5f);
+        overlay.AddLine(seat.Sit + side, seat.Sit + back + side, color, 1.5f);
         overlay.AddLine(seat.Sit + back - side, seat.Sit + back + side, color, 1.5f);
         if (color == Chosen)
         {

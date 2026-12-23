@@ -1,5 +1,4 @@
 using System.Numerics;
-using Straylight.Extensions.Vehicles.Seats;
 using Straylight.Framework.Audio;
 using Straylight.Framework.Entities;
 
@@ -127,9 +126,9 @@ public class BoatDriverTests
         for (int i = 0; i < 300; i++)
         {
             builder.Run();
-            Vector3 left;
-            Vector3 right;
-            VehicleSeats.GetHands(builder.Vehicles.Get(builder.Vehicle), out left, out right);
+            Vehicle boat = builder.Vehicles.Get(builder.Vehicle);
+            Vector3 left = builder.Vehicles.Seats.FindHold(boat, boat.File.Seats[0].LeftHand);
+            Vector3 right = builder.Vehicles.Seats.FindHold(boat, boat.File.Seats[0].RightHand);
             Entity oar = builder.Vehicles.FindPart(builder.Vehicle, "oar.L");
             Transform turned = builder.Game.Transforms.GetLocal(oar);
             Vector3 handle = turned.Position + Vector3.Transform(new Vector3(-0.366f, 0.09f, 0), turned.Rotation);
@@ -141,6 +140,23 @@ public class BoatDriverTests
 
         farthest.Should().BeLessThan(0.05f);
         (most.Z - least.Z).Should().BeInRange(0.25f, 0.6f, "they go to and fro with it");
+    }
+
+    [Fact]
+    public void TheMotorBoatsHandsGoWithItsWheelAndNotWithItsMotor()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().WithLake().WithPreset("MotorBoat");
+        builder.Build();
+        builder.SitDown();
+        builder.Drive(0, 1);
+        builder.Run(1.5f);
+
+        Vehicle boat = builder.Vehicles.Get(builder.Vehicle);
+        Vector3 hand = boat.File.Seats[0].LeftHand;
+        Vector3 held = builder.Vehicles.Seats.FindHold(boat, hand);
+
+        Vector3.Distance(held, hand).Should().BeInRange(0.1f, 0.33f);
+        Vector3.Distance(held, new Vector3(0.3f, 0.98f, 0.25f)).Should().BeLessThan(0.2f, "it is on the rim");
     }
 
     [Fact]

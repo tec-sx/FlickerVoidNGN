@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Straylight.Extensions.Props.Seats;
+namespace Straylight.Framework.Animation.Procedural;
 
 /// <summary>
 /// A seated leg in the plane it bends in, x ahead of the hip and y up, in metres: the foot flat on the ground when the leg comes
@@ -18,14 +18,21 @@ internal struct SeatedLeg
     /// <summary>The leg whose hip is <paramref name="height"/> over where its ankle stands, its foot put <paramref name="further"/> ahead.</summary>
     public static SeatedLeg Find(float thigh, float calf, float height, float further)
     {
-        SeatedLeg leg = default(SeatedLeg);
         float down = MathF.Min(height, calf * 0.98f);
 
         // The lower the seat for the leg, the further ahead the foot goes, so the knee does not rise to the chin.
         float ahead = (thigh * 0.92f) + ((calf - down) * 0.6f) + further;
+        return To(thigh, calf, new Vector2(ahead, -down));
+    }
+
+    /// <summary>The leg whose ankle comes to the place, or as far ahead at its height as the leg is long.</summary>
+    public static SeatedLeg To(float thigh, float calf, Vector2 foot)
+    {
+        SeatedLeg leg = default(SeatedLeg);
         float most = Reach * (thigh + calf);
-        float room = MathF.Sqrt(MathF.Max((most * most) - (down * down), 0));
-        leg.Foot = new Vector2(MathF.Min(ahead, room), -down);
+        foot.Y = Math.Clamp(foot.Y, -most, most);
+        float room = MathF.Sqrt((most * most) - (foot.Y * foot.Y));
+        leg.Foot = new Vector2(MathF.Min(foot.X, room), foot.Y);
         float distance = leg.Foot.Length();
         float along = ((thigh * thigh) - (calf * calf) + (distance * distance)) / (2 * distance);
         float off = MathF.Sqrt(MathF.Max((thigh * thigh) - (along * along), 0));

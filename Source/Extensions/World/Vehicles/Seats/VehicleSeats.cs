@@ -2,29 +2,35 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
-using Straylight.Extensions.Vehicles.Boats;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Procedural;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
-using Straylight.Framework.Physics.Bodies;
 
 namespace Straylight.Extensions.Vehicles.Seats;
 
 /// <summary>
-/// Who sits where. Someone seated is the vehicle's child at the seat, so they ride at no cost; their mover stands still, their body
-/// is out of the world, and their animator's parameter for the seat is 1 until they leave.
+/// Who sits where. Someone seated is the vehicle's child, their hips on the seat as <see cref="SeatedBody"/> has it, their feet and
+/// hands where the seat says; their mover stands still, their body is out of the world, and their animator's parameter for the seat is
+/// 1 until they leave.
 /// </summary>
 public sealed class VehicleSeats
 {
-    /// <summary>The names a driver's arms are reached by (<see cref="AnimatorTable.SetTarget"/>).</summary>
-    private const string LeftArm = "Arm.Left";
-    private const string RightArm = "Arm.Right";
+    // Degrees the back goes along with hands that move a metre ahead, as a rower's.
+    private const float Follows = 55;
+
+    // A hand farther than this, in metres, from where a part turns does not hold that part.
+    private const float Holds = 0.6f;
+
+    // Hips that move less than this, in metres, in a vehicle that stands leave everything as it is.
+    private const float Settled = 0.001f;
 
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
     private readonly ExitFinder _exits;
+    private readonly ClaimTable _claims = new ClaimTable();
     private readonly Dictionary<Entity, SeatedPerson> _seated = new Dictionary<Entity, SeatedPerson>();
 
     internal VehicleSeats(Game game, VehicleTable vehicles)
@@ -36,7 +42,7 @@ public sealed class VehicleSeats
 
     public int GetSeatCount(Entity vehicle)
     {
-        return _vehicles.Get(vehicle).Occupants.Length;
+        return _vehicles.Get(vehicle).File.Seats.Length;
     }
 
     /// <summary>The seat of the name, or -1.</summary>
@@ -58,14 +64,15 @@ public sealed class VehicleSeats
         Matrix4x4 world = _game.Transforms.GetWorld(vehicle);
         int best = -1;
         float nearest = float.MaxValue;
-        for (int i = 0; i < row.Occupants.Length; i++)
+        VehicleSeat[] seats = row.File.Seats;
+        for (int i = 0; i < seats.Length; i++)
         {
-            if (!row.Occupants[i].IsNone)
+            if (!GetOccupant(vehicle, i).IsNone)
             {
                 continue;
             }
 
-            Vector3 stand = Vector3.Transform(row.File.Seats[i].Stand, world);
+            Vector3 stand = Vector3.Transform(seats[i].Stand, world);
             float distance = Vector3.DistanceSquared(stand, near);
             if (distance < nearest)
             {
@@ -80,13 +87,13 @@ public sealed class VehicleSeats
     /// <summary>Who sits there, or none.</summary>
     public Entity GetOccupant(Entity vehicle, int seat)
     {
-        return _vehicles.Get(vehicle).Occupants[seat];
+        return _claims.GetHolder(vehicle, seat, 0);
     }
 
     /// <summary>Where someone sits; false for one who sits in no vehicle.</summary>
     public bool TryFindSeatOf(Entity who, out Entity vehicle, out int seat)
     {
-        SeatedPerson person;
+        SeatedPerson? person;
         if (_seated.TryGetValue(who, out person))
         {
             vehicle = person.Vehicle.Entity;
@@ -110,7 +117,7 @@ public sealed class VehicleSeats
     public bool Seat(Entity vehicle, int seat, Entity who)
     {
         Vehicle row = _vehicles.Get(vehicle);
-        if (row.IsLocked || !row.Occupants[seat].IsNone || _seated.ContainsKey(who) || !_game.Transforms.Has(who) || _vehicles.Has(who))
+        if (row.IsLocked || !GetOccupant(vehicle, seat).IsNone || _seated.ContainsKey(who) || !_game.Transforms.Has(who) || _vehicles.Has(who))
         {
             return false;
         }
@@ -127,16 +134,15 @@ public sealed class VehicleSeats
 
         if (_game.Physics.HasBody(who))
         {
-            person.HadBody = true;
-            person.Body = _game.Physics.GetDescription(who);
-            _game.Physics.Shapes.Hold(person.Body.Shape);
+            person.HadCollider = true;
+            person.Collider = _game.Physics.GetDescription(who);
+            _game.Physics.Shapes.Hold(person.Collider.Shape);
             _game.Physics.RemoveBody(who);
         }
 
         _seated.Add(who, person);
         _game.Transforms.SetParent(who, vehicle);
-        SitDown(row, seat, who);
-        _vehicles.SetOccupant(row, seat, who);
+        Take(person, seat, who);
         VehicleEvent entered = new VehicleEvent(vehicle, VehicleEventType.Entered, who, seat, 0);
         _vehicles.Tell(in entered);
         return true;
@@ -145,14 +151,14 @@ public sealed class VehicleSeats
     /// <summary>Takes someone out of their seat and stands them there, their feet at the place; false for one who sits in no vehicle.</summary>
     public bool Unseat(Entity who, Vector3 position, Quaternion rotation)
     {
-        SeatedPerson person;
-        if (!_seated.Remove(who, out person))
+        SeatedPerson? person;
+        if (!_seated.TryGetValue(who, out person))
         {
             return false;
         }
 
-        _vehicles.SetOccupant(person.Vehicle, person.Seat, Entity.None);
         StandUp(in person.Vehicle.File.Seats[person.Seat], who);
+        Forget(who);
         Entity parent = person.Parent;
         if (!parent.IsNone && !_game.Transforms.Has(parent))
         {
@@ -160,16 +166,17 @@ public sealed class VehicleSeats
         }
 
         _game.Transforms.SetParent(who, parent);
-        Vector3 place = position + new Vector3(0, FeetBelow(who), 0);
+        Vector3 place = position;
+        place.Y += _game.Navigation.Movers.GetGroundOffset(who);
         _game.Transforms.SetWorld(who, place, rotation);
-        if (person.HadBody)
+        if (person.HadCollider)
         {
             if (!_game.Physics.HasBody(who))
             {
-                _game.Physics.AddBody(who, in person.Body);
+                _game.Physics.AddBody(who, in person.Collider);
             }
 
-            _game.Physics.Shapes.Drop(person.Body.Shape);
+            _game.Physics.Shapes.Drop(person.Collider.Shape);
         }
 
         VehicleEvent left = new VehicleEvent(person.Vehicle.Entity, VehicleEventType.Left, who, person.Seat, 0);
@@ -177,10 +184,21 @@ public sealed class VehicleSeats
         return true;
     }
 
+    /// <summary>
+    /// Has someone who sits be on the way between a place beside the seat, in the vehicle's space, and the seat: 0 is there, 1 seated.
+    /// </summary>
+    public void Slide(Entity who, in Transform beside, float share)
+    {
+        SeatedPerson person = _seated[who];
+        person.Beside = beside;
+        person.Share = share * share * (3 - (2 * share));
+        Place(who, person);
+    }
+
     /// <summary>Has someone leave where there is room; false, told as <see cref="VehicleEventType.Blocked"/>, when there is none and they stay.</summary>
     public bool Leave(Entity who)
     {
-        SeatedPerson person;
+        SeatedPerson? person;
         if (!_seated.TryGetValue(who, out person))
         {
             return false;
@@ -189,7 +207,7 @@ public sealed class VehicleSeats
         Entity vehicle = person.Vehicle.Entity;
         Vector3 position;
         Quaternion rotation;
-        if (!TryFindExit(vehicle, person.Seat, out position, out rotation))
+        if (!TryFindExit(vehicle, person.Seat, who, out position, out rotation))
         {
             TellBlocked(vehicle, person.Seat, who);
             return false;
@@ -200,14 +218,8 @@ public sealed class VehicleSeats
 
     /// <summary>
     /// Where someone leaving the seat stands: beside its own door, else at another seat's, else anywhere round the vehicle; on ground
-    /// within a metre, with nothing in the way, facing away from it. False when there is no such place.
+    /// within a metre, with nothing in the way but <paramref name="who"/>, facing away from it. False when there is no such place.
     /// </summary>
-    public bool TryFindExit(Entity vehicle, int seat, out Vector3 position, out Quaternion rotation)
-    {
-        return TryFindExit(vehicle, seat, Entity.None, out position, out rotation);
-    }
-
-    /// <summary>The same for someone who may stand there already, as one who walks up to get in.</summary>
     public bool TryFindExit(Entity vehicle, int seat, Entity who, out Vector3 position, out Quaternion rotation)
     {
         Vehicle row = _vehicles.Get(vehicle);
@@ -221,68 +233,39 @@ public sealed class VehicleSeats
         _vehicles.Tell(in blocked);
     }
 
-    /// <summary>The driver's hands follow the wheel they hold.</summary>
-    internal void MoveHands(Vehicle vehicle)
+    /// <summary>After the vehicles and their parts moved and before anybody is posed.</summary>
+    internal void Update()
     {
-        if (!vehicle.IsDriven)
+        foreach (KeyValuePair<Entity, SeatedPerson> pair in _seated)
         {
-            return;
+            Place(pair.Key, pair.Value);
         }
-
-        int seat = vehicle.Model.DrivingSeat;
-        Entity who = vehicle.Occupants[seat];
-        if (!vehicle.File.Seats[seat].HasHands || !_game.Animation.Animators.Has(who))
-        {
-            return;
-        }
-
-        Vector3 left;
-        Vector3 right;
-        GetHands(vehicle, out left, out right);
-        Matrix4x4 world = _game.Transforms.GetWorld(vehicle.Entity);
-        SetHand(who, LeftArm, left, in world);
-        SetHand(who, RightArm, right, in world);
     }
 
-    /// <summary>Where the driver's hands are as the steering is turned now, or each on the oar of its side, in the vehicle's space.</summary>
-    internal static void GetHands(Vehicle vehicle, out Vector3 left, out Vector3 right)
-    {
-        ref readonly VehicleSeat place = ref vehicle.File.Seats[vehicle.Model.DrivingSeat];
-        left = place.LeftHand;
-        right = place.RightHand;
-        if (vehicle.File.Boat is not null && vehicle.File.Boat.StrokeSeconds > 0)
-        {
-            left = OnOar(vehicle, left);
-            right = OnOar(vehicle, right);
-            return;
-        }
-
-        int wheel = vehicle.Model.SteeringPart;
-        if (wheel < 0)
-        {
-            return;
-        }
-
-        VehicleMove move = vehicle.File.Parts[wheel].Move;
-        Quaternion turned = VehicleTable.TurnOf(in move, vehicle.Moved[wheel]);
-        left = move.Pivot + Vector3.Transform(left - move.Pivot, turned);
-        right = move.Pivot + Vector3.Transform(right - move.Pivot, turned);
-    }
-
-    private static Vector3 OnOar(Vehicle vehicle, Vector3 hand)
+    /// <summary>Where a hand's hold is now, in the vehicle's space: it goes with the wheel, the handlebars or the oar nearest to it.</summary>
+    internal Vector3 FindHold(Vehicle vehicle, Vector3 hand)
     {
         VehiclePart[] parts = vehicle.File.Parts;
+        int held = -1;
+        float nearest = Holds;
         for (int i = 0; i < parts.Length; i++)
         {
-            VehicleMove move = parts[i].Move;
-            if (move.Type == VehicleMoveType.Oar && move.Pivot.X * hand.X > 0)
+            VehicleMoveType type = parts[i].Move.Type;
+            float distance = Vector3.Distance(parts[i].Move.Pivot, hand);
+            if ((type == VehicleMoveType.Steer || type == VehicleMoveType.Oar) && distance < nearest && !vehicle.Parts[i].IsNone)
             {
-                Quaternion turned = OarStroke.Turn(in move, vehicle);
-                return move.Pivot + Vector3.Transform(hand - move.Pivot, turned);
+                nearest = distance;
+                held = i;
             }
         }
 
-        return hand;
+        if (held < 0)
+        {
+            return hand;
+        }
+
+        Vector3 pivot = parts[held].Move.Pivot;
+        return pivot + Vector3.Transform(hand - pivot, _game.Transforms.GetLocal(vehicle.Parts[held]).Rotation);
     }
 
     /// <summary>
@@ -291,59 +274,68 @@ public sealed class VehicleSeats
     /// </summary>
     internal void Empty(Vehicle vehicle, VehicleFile? next)
     {
-        for (int i = 0; i < vehicle.Occupants.Length; i++)
+        VehicleSeat[] seats = vehicle.File.Seats;
+        for (int i = 0; i < seats.Length; i++)
         {
-            Entity who = vehicle.Occupants[i];
-            if (who.IsNone || (next is not null && next.FindSeat(vehicle.File.Seats[i].Id) >= 0))
+            Entity who = GetOccupant(vehicle.Entity, i);
+            if (!who.IsNone && (next is null || next.FindSeat(seats[i].Id) < 0))
             {
-                continue;
+                GetOut(who, vehicle);
             }
-
-            GetOut(who, vehicle);
         }
     }
 
     /// <summary>After the vehicle was made again from another file: those who sat in it sit in the seats of the same names.</summary>
-    internal void SitAgain(Vehicle vehicle, VehicleFile before, Entity[] occupants)
+    internal void SitAgain(Vehicle vehicle, VehicleFile before)
     {
-        for (int i = 0; i < occupants.Length; i++)
+        Span<Entity> people = stackalloc Entity[VehicleFile.MostSeats];
+        for (int i = 0; i < before.Seats.Length; i++)
         {
-            Entity who = occupants[i];
-            if (who.IsNone)
-            {
-                continue;
-            }
+            people[i] = GetOccupant(vehicle.Entity, i);
+            _claims.Release(people[i]);
+        }
 
-            SeatedPerson person = _seated[who];
-            person.Seat = vehicle.File.FindSeat(before.Seats[i].Id);
-            _seated[who] = person;
-            StandUp(in before.Seats[i], who);
-            SitDown(vehicle, person.Seat, who);
-            _vehicles.SetOccupant(vehicle, person.Seat, who);
+        for (int i = 0; i < before.Seats.Length; i++)
+        {
+            if (!people[i].IsNone)
+            {
+                int seat = vehicle.File.FindSeat(before.Seats[i].Id);
+                StandUp(in before.Seats[i], people[i]);
+                Take(_seated[people[i]], seat, people[i]);
+            }
         }
     }
 
-    /// <summary>Someone who was destroyed leaves their seat empty.</summary>
+    /// <summary>Leaves the seat of someone empty, with nothing given back: they left it, or were destroyed.</summary>
     internal void Forget(Entity who)
     {
-        SeatedPerson person;
+        SeatedPerson? person;
         if (!_seated.Remove(who, out person))
         {
             return;
         }
 
-        _vehicles.SetOccupant(person.Vehicle, person.Seat, Entity.None);
-        if (person.HadBody)
+        _claims.Release(who);
+        FollowDriver(person.Vehicle);
+    }
+
+    /// <summary>The same for someone destroyed, whose body's shape nobody asks for again.</summary>
+    internal void RemoveDestroyed(Entity who)
+    {
+        SeatedPerson? person;
+        if (_seated.TryGetValue(who, out person) && person.HadCollider)
         {
-            _game.Physics.Shapes.Drop(person.Body.Shape);
+            _game.Physics.Shapes.Drop(person.Collider.Shape);
         }
+
+        Forget(who);
     }
 
     private void GetOut(Entity who, Vehicle vehicle)
     {
         if (!_game.Entities.IsAlive(who))
         {
-            Forget(who);
+            RemoveDestroyed(who);
             return;
         }
 
@@ -361,13 +353,16 @@ public sealed class VehicleSeats
         Unseat(who, position, rotation);
     }
 
-    private void SitDown(Vehicle vehicle, int seat, Entity who)
+    private void Take(SeatedPerson person, int seat, Entity who)
     {
-        ref readonly VehicleSeat place = ref vehicle.File.Seats[seat];
-        Transform local = _game.Transforms.GetLocal(who);
-        local.Position = place.Sit + new Vector3(0, FeetBelow(who), 0);
-        local.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(place.Facing));
-        _game.Transforms.SetLocal(who, in local);
+        person.Seat = seat;
+        _claims.Take(person.Vehicle.Entity, seat, who, 0, ClaimTable.Forever);
+        FollowDriver(person.Vehicle);
+        ref readonly VehicleSeat place = ref person.Vehicle.File.Seats[seat];
+        float middle = _game.Navigation.Movers.GetGroundOffset(who);
+        person.Body = SeatedBody.Of(middle);
+        person.World = default(Matrix4x4);
+        Place(who, person);
         AnimatorTable animators = _game.Animation.Animators;
         if (animators.Has(who) && place.Parameter.Length > 0)
         {
@@ -386,11 +381,7 @@ public sealed class VehicleSeats
         if (animators.Has(who))
         {
             animators.ClearParameter(who, place.Parameter);
-            if (place.HasHands)
-            {
-                animators.ClearTarget(who, LeftArm);
-                animators.ClearTarget(who, RightArm);
-            }
+            SeatedBody.Release(animators, who);
         }
 
         if (place.Hidden)
@@ -399,23 +390,80 @@ public sealed class VehicleSeats
         }
     }
 
-    private void SetHand(Entity who, string arm, Vector3 place, in Matrix4x4 vehicle)
+    private void FollowDriver(Vehicle vehicle)
     {
-        Vector3 point = Vector3.Transform(place, vehicle);
-        AnimationTarget target = AnimationTarget.At(point);
-        _game.Animation.Animators.SetTarget(who, arm, in target);
+        int seat = vehicle.Model.DrivingSeat;
+        bool isDriven = seat >= 0 && !GetOccupant(vehicle.Entity, seat).IsNone;
+        _vehicles.SetDriven(vehicle, isDriven);
     }
 
-    // How far a person's origin is over their feet.
-    private float FeetBelow(Entity who)
+    // Hips on the seat, or on the way to it, the feet and the hands where the seat has them; as they were while nothing moved.
+    private void Place(Entity who, SeatedPerson person)
     {
-        MoverTable movers = _game.Navigation.Movers;
-        if (!movers.Has(who))
+        Vehicle vehicle = person.Vehicle;
+        ref readonly VehicleSeat seat = ref vehicle.File.Seats[person.Seat];
+        AnimatorTable animators = _game.Animation.Animators;
+        Transform local = _game.Transforms.GetLocal(who);
+        float origin = _game.Navigation.Movers.GetGroundOffset(who);
+        Vector3 hips = person.Body.FindHips(animators, who, local.Scale.Y, origin);
+        Vector3 left = seat.LeftHand;
+        Vector3 right = seat.RightHand;
+        if (seat.HasHands)
         {
-            return 0;
+            left = FindHold(vehicle, left);
+            right = FindHold(vehicle, right);
         }
 
-        MoverDescription description = movers.GetDescription(who);
-        return description.GroundOffset;
+        Matrix4x4 world = _game.Transforms.GetWorld(vehicle.Entity);
+        bool isSame = world == person.World && left == person.Hand && Vector3.DistanceSquared(hips, person.Hips) < Settled * Settled;
+        if (isSame && person.Share >= 1)
+        {
+            return;
+        }
+
+        person.World = world;
+        person.Hips = hips;
+        person.Hand = left;
+        Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(seat.Facing));
+        Vector3 ahead = Vector3.Transform(Vector3.UnitZ, facing);
+        float reached = Vector3.Dot(left + right - seat.LeftHand - seat.RightHand, ahead) / 2;
+        float lean = float.DegreesToRadians(seat.Lean - (Follows * reached));
+        float room = seat.Roof > 0 ? seat.Roof - seat.Sit.Y : 0;
+        Vector3 feet = person.Body.FindFeet(seat.Sit, facing, lean, room, hips, out local.Rotation);
+        Vector3 up = new Vector3(0, origin, 0);
+        local.Position = feet + Vector3.Transform(up, local.Rotation);
+        if (person.Share < 1)
+        {
+            local.Position = Vector3.Lerp(person.Beside.Position, local.Position, person.Share);
+            local.Rotation = Quaternion.Slerp(person.Beside.Rotation, local.Rotation, person.Share);
+        }
+
+        _game.Transforms.SetLocal(who, in local);
+        if (!animators.Has(who))
+        {
+            return;
+        }
+
+        Vector3 middle = local.Position + Vector3.Transform(hips - up, local.Rotation);
+        middle = Vector3.Transform(middle, world);
+        Quaternion looks = _game.Transforms.GetWorldRotation(vehicle.Entity) * facing;
+        if (seat.HasFeet)
+        {
+            Vector3 leftSole = Vector3.Transform(seat.LeftFoot, world);
+            Vector3 rightSole = Vector3.Transform(seat.RightFoot, world);
+            person.Body.SetLimbs(animators, who, middle, looks, leftSole, rightSole, person.Share);
+        }
+        else
+        {
+            person.Body.SetLimbs(animators, who, middle, looks, float.MinValue, person.Share);
+        }
+
+        if (seat.HasHands)
+        {
+            Vector3 leftHold = Vector3.Transform(left, world);
+            Vector3 rightHold = Vector3.Transform(right, world);
+            person.Body.SetHand(animators, who, middle, looks, true, leftHold, person.Share);
+            person.Body.SetHand(animators, who, middle, looks, false, rightHold, person.Share);
+        }
     }
 }

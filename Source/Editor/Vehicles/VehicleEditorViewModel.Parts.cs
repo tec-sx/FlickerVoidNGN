@@ -339,7 +339,7 @@ public sealed partial class VehicleEditorViewModel
         VehicleSeat seat = new VehicleSeat();
         seat.Parameter = "Sitting";
         seat.Door = string.Empty;
-        seat.Sit = new Vector3(0, 0.3f, 0);
+        seat.Sit = new Vector3(0, 0.45f, 0);
         seat.Stand = new Vector3((VehicleReshape.GetWidth(_file) / 2) + SeatWidth, 0, 0);
         if (seats.Length > 0)
         {
@@ -570,8 +570,7 @@ public sealed partial class VehicleEditorViewModel
             return;
         }
 
-        _file.Seats[seat].Sit += way;
-        _file.Seats[seat].Stand.Z += way.Z;
+        _file.Seats[seat].Move(way);
         Keep();
     }
 }

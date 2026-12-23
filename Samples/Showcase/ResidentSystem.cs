@@ -5,6 +5,7 @@ using Straylight.Extensions.Architect.Plans;
 using Straylight.Extensions.Architect.Seeing;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Props;
+using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
@@ -22,18 +23,20 @@ public sealed class ResidentSystem : GameSystem
     private readonly TransformManager _transforms;
     private readonly AnimatorTable _animators;
     private readonly PropTable _props;
+    private readonly VehicleTable _vehicles;
     private readonly MoverTable _movers;
     private readonly BuildingTable _buildings;
     private readonly BuildingView _view;
     private readonly CameraDirector? _director;
 
-    public ResidentSystem(Game game, ResidentKind kind, PropTable props, ArchitectExtension architect, CameraDirector? director)
+    public ResidentSystem(Game game, ResidentKind kind, PropTable props, VehicleTable vehicles, ArchitectExtension architect, CameraDirector? director)
         : base("residents")
     {
         _kind = kind;
         _transforms = game.Transforms;
         _animators = game.Animation.Animators;
         _props = props;
+        _vehicles = vehicles;
         _movers = game.Navigation.Movers;
         _buildings = architect.Buildings;
         _view = architect.View;
@@ -86,9 +89,14 @@ public sealed class ResidentSystem : GameSystem
 
     private void Sit(Resident resident)
     {
-        if (!resident.HasSat && _props.Has(resident.Sits))
+        Vector3 near = _transforms.GetWorldPosition(resident.Entity);
+        if (!resident.HasSat && _vehicles.Has(resident.Sits))
         {
-            Vector3 near = _transforms.GetWorldPosition(resident.Entity);
+            int seat = _vehicles.Seats.FindFreeSeat(resident.Sits, near);
+            resident.HasSat = seat >= 0 && _vehicles.Seats.Seat(resident.Sits, seat, resident.Entity);
+        }
+        else if (!resident.HasSat && _props.Has(resident.Sits))
+        {
             int seat = _props.Seats.FindFreeSeat(resident.Sits, near, resident.Entity);
             resident.HasSat = seat >= 0 && _props.Seats.Seat(resident.Entity, resident.Sits, seat);
         }

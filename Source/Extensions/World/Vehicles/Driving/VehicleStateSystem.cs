@@ -83,8 +83,9 @@ internal sealed class VehicleStateSystem : GameSystem
             Vehicle vehicle = running[i];
             Wipe(vehicle, wipes, seconds);
             TurnParts(vehicle);
-            _vehicles.Seats.MoveHands(vehicle);
         }
+
+        _vehicles.Seats.Update();
 
         _vehicles.SwingDoors(seconds);
     }

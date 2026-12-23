@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Vehicles.Files;
@@ -32,14 +33,12 @@ public sealed class BoardingTable
 
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
-    private Boarding[] _rows = new Boarding[4];
-    private int _count;
+    private readonly List<Boarding> _rows = new List<Boarding>();
 
     internal BoardingTable(Game game, VehicleTable vehicles)
     {
         _game = game;
         _vehicles = vehicles;
-        Fill(0);
     }
 
     /// <summary>How many are on their way.</summary>
@@ -47,7 +46,7 @@ public sealed class BoardingTable
     {
         get
         {
-            return _count;
+            return _rows.Count;
         }
     }
 
@@ -121,8 +120,8 @@ public sealed class BoardingTable
                 return false;
             }
 
-            SetPlace(_rows[at], 1);
-            Remove(at);
+            _vehicles.Seats.Slide(who, in _rows[at].Beside, 1);
+            _rows.RemoveAt(at);
         }
 
         Add(who, vehicle, seat, BoardingStateType.Stopping);
@@ -154,7 +153,7 @@ public sealed class BoardingTable
             _game.Navigation.Movers.Stop(who);
         }
 
-        Remove(at);
+        _rows.RemoveAt(at);
     }
 
     /// <summary>What they are at; <see cref="BoardingStateType.Seated"/> for one who sits and is not on the way.</summary>
@@ -191,12 +190,12 @@ public sealed class BoardingTable
 
     internal void Update(float seconds)
     {
-        for (int i = _count - 1; i >= 0; i--)
+        for (int i = _rows.Count - 1; i >= 0; i--)
         {
             Boarding row = _rows[i];
             if (!_game.Entities.IsAlive(row.Who) || !_vehicles.Has(row.Vehicle))
             {
-                Remove(i);
+                _rows.RemoveAt(i);
                 continue;
             }
 
@@ -204,7 +203,7 @@ public sealed class BoardingTable
             bool goesOn = Step(row);
             if (!goesOn)
             {
-                Remove(i);
+                _rows.RemoveAt(i);
             }
         }
     }
@@ -301,8 +300,7 @@ public sealed class BoardingTable
             return false;
         }
 
-        row.To = _game.Transforms.GetLocal(row.Who);
-        row.From = ToLocal(row, in world);
+        row.Beside = ToLocal(row, in world);
         Begin(row, BoardingStateType.Entering);
         return true;
     }
@@ -330,18 +328,10 @@ public sealed class BoardingTable
 
         row.Door = FindDoor(row.Vehicle, row.Seat, row.Stand);
         SetDoor(row, true);
-        Transform place = Transform.Identity;
-        place.Position = row.Stand;
-        place.Rotation = row.Facing;
-        if (_game.Navigation.Movers.Has(row.Who))
-        {
-            MoverDescription mover = _game.Navigation.Movers.GetDescription(row.Who);
-            place.Position.Y += mover.GroundOffset;
-        }
-
-        Matrix4x4 world = Matrix4x4.CreateFromQuaternion(place.Rotation) * Matrix4x4.CreateTranslation(place.Position);
-        row.From = _game.Transforms.GetLocal(row.Who);
-        row.To = ToLocal(row, in world);
+        Vector3 place = row.Stand;
+        place.Y += _game.Navigation.Movers.GetGroundOffset(row.Who);
+        Matrix4x4 world = Matrix4x4.CreateFromQuaternion(row.Facing) * Matrix4x4.CreateTranslation(place);
+        row.Beside = ToLocal(row, in world);
         Begin(row, BoardingStateType.Leaving);
         return true;
     }
@@ -355,14 +345,20 @@ public sealed class BoardingTable
             row.Seconds = -DoorSeconds;
         }
 
-        SetPlace(row, 0);
+        Slide(row);
     }
 
     // True while they are between standing and sitting.
     private bool Slide(Boarding row)
     {
         float share = Math.Clamp(row.Seconds / SlideSeconds, 0, 1);
-        SetPlace(row, share);
+        float down = share;
+        if (row.State == BoardingStateType.Leaving)
+        {
+            down = 1 - share;
+        }
+
+        _vehicles.Seats.Slide(row.Who, in row.Beside, down);
         if (share < 1)
         {
             return true;
@@ -374,16 +370,6 @@ public sealed class BoardingTable
         }
 
         return false;
-    }
-
-    private void SetPlace(Boarding row, float share)
-    {
-        float eased = share * share * (3 - (2 * share));
-        Transform place = row.From;
-        place.Position = Vector3.Lerp(row.From.Position, row.To.Position, eased);
-        place.Rotation = Quaternion.Slerp(row.From.Rotation, row.To.Rotation, eased);
-        place.Scale = row.To.Scale;
-        _game.Transforms.SetLocal(row.Who, in place);
     }
 
     private Transform ToLocal(Boarding row, in Matrix4x4 world)
@@ -460,34 +446,18 @@ public sealed class BoardingTable
 
     private Boarding Add(Entity who, Entity vehicle, int seat, BoardingStateType state)
     {
-        if (_count == _rows.Length)
-        {
-            Array.Resize(ref _rows, _count * 2);
-            Fill(_count);
-        }
-
-        Boarding row = _rows[_count];
-        _count++;
+        Boarding row = new Boarding();
         row.Who = who;
         row.Vehicle = vehicle;
         row.Seat = seat;
         row.State = state;
-        row.Seconds = 0;
-        row.Door = string.Empty;
+        _rows.Add(row);
         return row;
-    }
-
-    private void Fill(int from)
-    {
-        for (int i = from; i < _rows.Length; i++)
-        {
-            _rows[i] = new Boarding();
-        }
     }
 
     private int Find(Entity who)
     {
-        for (int i = 0; i < _count; i++)
+        for (int i = 0; i < _rows.Count; i++)
         {
             if (_rows[i].Who == who)
             {
@@ -496,14 +466,5 @@ public sealed class BoardingTable
         }
 
         return -1;
-    }
-
-    // The row is kept for the next to use.
-    private void Remove(int at)
-    {
-        _count--;
-        Boarding row = _rows[at];
-        _rows[at] = _rows[_count];
-        _rows[_count] = row;
     }
 }

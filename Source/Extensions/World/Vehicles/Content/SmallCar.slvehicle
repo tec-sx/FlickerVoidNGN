@@ -38,7 +38,7 @@
       {"profile": [[0.76, 0.9], [0.67, 0.9], [0.21, 1.37], [0.29, 1.385]], "width": 0.05, "lean": -0.135, "bevel": 0.008, "position": [0.735, 0, 0], "material": "paint", "mirror": true},
       {"profile": [[-0.44, 0.9], [-0.5, 0.9], [-0.48, 1.38], [-0.42, 1.38]], "width": 0.045, "lean": -0.135, "bevel": 0.006, "position": [0.74, 0, 0], "material": "paint", "mirror": true},
       {"profile": [[-1.68, 0.9], [-1.17, 0.9], [-1, 1.38], [-1.17, 1.385]], "width": 0.05, "lean": -0.135, "bevel": 0.01, "position": [0.735, 0, 0], "material": "paint", "mirror": true},
-      {"profile": [[0.31, 1.365], [0.24, 1.415], [-0.05, 1.45], [-0.45, 1.462], [-0.85, 1.445], [-1.12, 1.405], [-1.19, 1.365]], "width": [1.27, 1.08], "bevel": 0.03, "material": "paint"},
+      {"profile": [[0.31, 1.365], [0.24, 1.415], [-0.05, 1.45], [-0.45, 1.462], [-0.85, 1.445], [-1.12, 1.405], [-1.19, 1.365], [-1.1, 1.365], [-0.84, 1.41], [-0.45, 1.427], [-0.05, 1.416], [0.17, 1.385], [0.23, 1.365]], "width": [1.27, 1.08], "bevel": 0.012, "material": "paint"},
       {"profile": [[0.3, 1.362], [0.3, 1.374], [-1.17, 1.374], [-1.17, 1.362]], "width": 0.014, "position": [0.642, 0, 0], "material": "chrome", "mirror": true},
       {"profile": [[1.66, 0.735], [1.6, 0.755], [0.66, 0.8], [0.66, 0.785], [1.6, 0.74]], "width": 0.012, "position": [0.735, 0, 0], "material": "chrome", "mirror": true},
       {"box": [0.014, 0.014, 0.72], "position": [0.776, 0.786, -0.8], "material": "chrome", "mirror": true},
@@ -61,14 +61,14 @@
       {"box": [0.3, 0.03, 0.03], "bevel": 0.008, "position": [0, 0.72, -1.835], "material": "chrome"},
       {"box": [0.42, 0.11, 0.012], "position": [0, 0.575, -1.845], "material": "rim"},
       {"cylinder": [0.028, 0.2, 12], "bevel": 0.004, "position": [0.42, 0.235, -1.8], "rotation": [0, -0.70711, 0, 0.70711], "material": "chrome"},
-      {"profile": [[-0.24, 0.3], [0.22, 0.3], [0.26, 0.46], [0.2, 0.5], [-0.2, 0.46]], "width": 0.46, "bevel": 0.04, "position": [0.35, 0, 0.02], "material": "leather"},
-      {"profile": [[-0.17, 0.44], [-0.3, 0.42], [-0.44, 0.92], [-0.36, 0.98], [-0.28, 0.93]], "width": [0.46, 0.38], "bevel": 0.04, "position": [0.35, 0, 0.02], "material": "leather"},
-      {"profile": [[-0.24, 0.3], [0.22, 0.3], [0.26, 0.46], [0.2, 0.5], [-0.2, 0.46]], "width": 0.46, "bevel": 0.04, "position": [-0.35, 0, 0.02], "material": "leather"},
-      {"profile": [[-0.17, 0.44], [-0.3, 0.42], [-0.44, 0.92], [-0.36, 0.98], [-0.28, 0.93]], "width": [0.46, 0.38], "bevel": 0.04, "position": [-0.35, 0, 0.02], "material": "leather"},
+      {"profile": [[-0.24, 0.3], [0.22, 0.3], [0.25, 0.4], [0.2, 0.44], [-0.2, 0.38]], "width": 0.46, "bevel": 0.03, "position": [0.35, 0, -0.06], "material": "leather"},
+      {"profile": [[-0.17, 0.37], [-0.3, 0.35], [-0.44, 0.86], [-0.37, 0.92], [-0.3, 0.87]], "width": [0.46, 0.38], "bevel": 0.04, "position": [0.35, 0, -0.06], "material": "leather"},
+      {"profile": [[-0.24, 0.3], [0.22, 0.3], [0.25, 0.4], [0.2, 0.44], [-0.2, 0.38]], "width": 0.46, "bevel": 0.03, "position": [-0.35, 0, -0.06], "material": "leather"},
+      {"profile": [[-0.17, 0.37], [-0.3, 0.35], [-0.44, 0.86], [-0.37, 0.92], [-0.3, 0.87]], "width": [0.46, 0.38], "bevel": 0.04, "position": [-0.35, 0, -0.06], "material": "leather"},
       {"profile": [[-0.5, 0.3], [-0.47, 0.42], [-0.52, 0.46], [-0.86, 0.44], [-1.02, 0.96], [-1.1, 0.98], [-1.13, 0.68], [-0.8, 0.66], [-0.78, 0.3]], "width": 1.3, "bevel": 0.05, "material": "leather"},
       {"profile": [[0.72, 0.62], [0.54, 0.66], [0.5, 0.8], [0.58, 0.89], [0.72, 0.905]], "width": 1.4, "bevel": 0.02, "material": "trim"},
       {"cylinder": [0.075, 0.03, 16], "bevel": 0.006, "position": [0.35, 0.8, 0.5], "rotation": [0, -0.70711, 0, 0.70711], "material": "rim"},
-      {"cylinder": [0.022, 0.22, 10], "position": [0.35, 0.746, 0.437], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "trim"},
+      {"cylinder": [0.022, 0.22, 10], "position": [0.35, 0.786, 0.417], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "trim"},
       {"box": [0.05, 0.04, 0.27], "bevel": 0.008, "position": [0, 0.295, -1.88], "material": "trim"},
       {"cylinder": [0.014, 0.07, 10], "position": [0, 0.355, -1.99], "rotation": [0, 0, 0.70711, 0.70711], "material": "chrome"},
       {"cylinder": [0.026, 0.045, 14], "bevel": 0.013, "position": [0, 0.4, -1.99], "rotation": [0, 0, 0.70711, 0.70711], "material": "chrome"}
@@ -107,12 +107,12 @@
       {"profile": [[-1.8, 0.3], [-1.87, 0.32], [-1.885, 0.375], [-1.87, 0.43], [-1.8, 0.45]], "width": 1.62, "bevel": 0.03, "material": "chrome"},
       {"box": [0.05, 0.17, 0.03], "bevel": 0.012, "position": [0.36, 0.29, -1.89], "material": "trim", "mirror": true}
     ] },
-    { "id": "steering", "moves": {"by": "steer", "pivot": [0.35, 0.8, 0.33], "axis": [0, -0.454, 0.891], "angle": 120}, "pieces": [
-      {"cylinder": [0.185, 0.024, 24], "hole": 0.158, "bevel": 0.008, "position": [0.35, 0.8, 0.33], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "trim"},
-      {"cylinder": [0.045, 0.03, 14], "bevel": 0.01, "position": [0.35, 0.8, 0.33], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "chrome"},
-      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.8, 0.33], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "chrome"},
-      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.8, 0.33], "rotation": [0.67799, -0.48674, 0.51292, 0.20083], "material": "chrome"},
-      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.8, 0.33], "rotation": [0.51292, 0.20083, 0.67799, -0.48674], "material": "chrome"}
+    { "id": "steering", "moves": {"by": "steer", "pivot": [0.35, 0.84, 0.31], "axis": [0, -0.454, 0.891], "angle": 120}, "pieces": [
+      {"cylinder": [0.185, 0.024, 24], "hole": 0.158, "bevel": 0.008, "position": [0.35, 0.84, 0.31], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "trim"},
+      {"cylinder": [0.045, 0.03, 14], "bevel": 0.01, "position": [0.35, 0.84, 0.31], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "chrome"},
+      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.84, 0.31], "rotation": [0.16507, -0.68757, -0.16507, 0.68757], "material": "chrome"},
+      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.84, 0.31], "rotation": [0.67799, -0.48674, 0.51292, 0.20083], "material": "chrome"},
+      {"box": [0.012, 0.17, 0.022], "position": [0.35, 0.84, 0.31], "rotation": [0.51292, 0.20083, 0.67799, -0.48674], "material": "chrome"}
     ] },
     { "id": "wiper.1", "moves": {"by": "wiper", "pivot": [0.52, 0.945, 0.735], "axis": [0, 0.695, 0.719], "angle": -95}, "pieces": [
       {"box": [0.46, 0.012, 0.014], "position": [0.32, 0.945, 0.728], "rotation": [-0.37461, 0, 0, 0.92718], "material": "trim"}
@@ -142,10 +142,10 @@
     ] },
   "drive": {"torque": 190, "idle": 900, "redline": 6000, "topSpeed": 25, "reverseSpeed": 7.5, "grip": 1, "slideGrip": 0.83, "antiRoll": 5000, "steerSpeed": 14, "steerSeconds": 0.8, "engineBrake": 0.06},
   "seats": [
-    {"id": "Driver", "drives": true, "sit": [0.35, 0.3, 0.02], "door": "door.1L", "stand": [1.45, 0, 0.0], "hands": [[0.51, 0.83, 0.29], [0.19, 0.83, 0.29]], "parameter": "Sitting"},
-    {"id": "Passenger", "sit": [-0.35, 0.3, 0.02], "door": "door.1R", "stand": [-1.45, 0, 0.0], "parameter": "Sitting"},
-    {"id": "Behind.Left", "sit": [0.33, 0.3, -0.62], "door": "door.1L", "stand": [1.45, 0, -0.35], "parameter": "Sitting"},
-    {"id": "Behind.Right", "sit": [-0.33, 0.3, -0.62], "door": "door.1R", "stand": [-1.45, 0, -0.35], "parameter": "Sitting"}
+    {"id": "Driver", "drives": true, "sit": [0.35, 0.38, -0.23], "lean": 15, "roof": 1.41, "door": "door.1L", "stand": [1.45, 0, -0.12], "feet": [[0.49, 0.34, 0.57], [0.21, 0.34, 0.57]], "hands": [[0.52, 0.87, 0.3], [0.18, 0.87, 0.3]], "parameter": "Sitting"},
+    {"id": "Passenger", "sit": [-0.35, 0.38, -0.23], "lean": 15, "roof": 1.41, "door": "door.1R", "stand": [-1.45, 0, -0.12], "feet": [[-0.24, 0.33, 0.56], [-0.46, 0.33, 0.56]], "parameter": "Sitting"},
+    {"id": "Behind.Left", "sit": [0.33, 0.45, -0.86], "lean": 15, "roof": 1.38, "door": "door.1L", "stand": [1.45, 0, -0.35], "feet": [[0.45, 0.33, -0.4], [0.21, 0.33, -0.4]], "parameter": "Sitting"},
+    {"id": "Behind.Right", "sit": [-0.33, 0.45, -0.86], "lean": 15, "roof": 1.38, "door": "door.1R", "stand": [-1.45, 0, -0.35], "feet": [[-0.21, 0.33, -0.4], [-0.45, 0.33, -0.4]], "parameter": "Sitting"}
   ],
   "helpers": {"Exhaust": [0.42, 0.235, -1.92], "Engine": [0, 0.6, 1.3], "Camera.Inside": [0, 1.15, -0.75], "Hitch": [0, 0.4, -1.99]},
   "damage": {"dentSpeed": 4, "wreckSpeed": 14},
