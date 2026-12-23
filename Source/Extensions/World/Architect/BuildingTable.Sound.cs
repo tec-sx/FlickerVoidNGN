@@ -138,7 +138,10 @@ public sealed partial class BuildingTable
         portal.Size = size;
         portal.ClosedLoss = loss;
         portal.Leaf = leaf;
-        _portals.Add(portal);
+        MadePortal made = new MadePortal();
+        made.Piece = _making;
+        made.Portal = portal;
+        record.Portals.Add(made);
     }
 
     private void RemovePortals(Entity building)
@@ -151,5 +154,12 @@ public sealed partial class BuildingTable
                 _portals.RemoveAt(i);
             }
         }
+    }
+
+    /// <summary>A way for sound and the storey it was made with.</summary>
+    private struct MadePortal
+    {
+        public MadePiece? Piece;
+        public BuildingPortal Portal;
     }
 }

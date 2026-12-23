@@ -497,7 +497,7 @@ public static class PlanJson
     }
 
     // A storey's id is written when it is not its place in the list, which is what it takes without one.
-    private static void WriteStorey(Utf8JsonWriter writer, PlanStorey storey, int index)
+    internal static void WriteStorey(Utf8JsonWriter writer, PlanStorey storey, int index)
     {
         writer.WriteStartObject();
         if (storey.Id != index)
