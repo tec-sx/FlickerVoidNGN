@@ -44,6 +44,7 @@ internal sealed class WaterSimulation : IDisposable
     private int _touchCount;
     private bool _steps;
     private float _wake;
+    private bool _isFresh;
     private double _time;
     private Vector2 _windowMin;
     private Vector2 _ripplesMin;
@@ -109,12 +110,14 @@ internal sealed class WaterSimulation : IDisposable
         _time = context.Scene.Time;
         GatherTouches(context);
         _wake = MathF.Max(_wake - seconds, 0);
+        _isFresh = false;
         if (_touchCount > 0 && seconds > 0)
         {
             if (_wake == 0)
             {
-                // What the textures hold is from another day: out of the window, so the step starts from calm water.
-                _ripplesMin = new Vector2(float.MaxValue);
+                // What the textures hold is from another day: the touches are drawn into calm water.
+                _isFresh = true;
+                _ripplesMin = _windowMin;
             }
 
             _wake = RestsAfter;
@@ -163,7 +166,8 @@ internal sealed class WaterSimulation : IDisposable
         constants.Frame = context.FrameBuffer;
         if (_touchCount > 0)
         {
-            Begin(commands, before, LoadAction.Load, Vector4.Zero);
+            LoadAction kept = _isFresh ? LoadAction.Clear : LoadAction.Load;
+            Begin(commands, before, kept, Vector4.Zero);
             commands.SetPipeline(_touchPipeline!);
             commands.PushConstants(constants);
             commands.Draw(TouchVertices, _touchCount);

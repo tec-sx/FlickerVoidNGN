@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.Numerics;
 using DotRecast.Core;
 using DotRecast.Core.Numerics;
@@ -19,6 +20,7 @@ internal sealed class TileBuilder
     private const float SurfaceTolerance = 0.01f;
 
     private readonly RcConfig _config;
+    private readonly RcConfig _coveredConfig;
     private readonly float _tileSize;
     private readonly float _border;
 
@@ -27,11 +29,9 @@ internal sealed class TileBuilder
         float cell = options.CellSize;
         float area = cell * cell;
         int border = RcConfig.CalcBorder(options.WalkerRadius, cell);
-        RcAreaModification walkable = new RcAreaModification(RcRecast.RC_WALKABLE_AREA);
-        _config = new RcConfig(
-            true, options.TileCells, options.TileCells, border, RcPartition.LAYERS, cell, cell * 0.5f, options.MaxSlope,
-            options.WalkerHeight, options.WalkerRadius, options.StepHeight, 8 * 8 * area, 20 * 20 * area, 12, 1.3f,
-            NavigationTile.MaxCorners, 6, 1, true, true, true, walkable, false);
+        _config = Configure(options, border, 8 * 8 * area);
+        // Ground is cut where its kind changes, and a narrow strip of a kind left out for its size would be a wall between the others.
+        _coveredConfig = Configure(options, border, 4 * area);
         _tileSize = options.TileSize;
         _border = border * cell;
         Margin = _border + cell;
@@ -44,8 +44,21 @@ internal sealed class TileBuilder
     /// <summary>The room kept above the highest ground read.</summary>
     public float Height { get; }
 
-    /// <summary>The tile's polygons over the triangles given, which reach <see cref="Margin"/> past its sides; empty when none is walkable.</summary>
-    public void Build(int tileX, int tileZ, TriangleList triangles, NavigationTileData into)
+    private static RcConfig Configure(NavigationOptions options, int border, float leastRegion)
+    {
+        float cell = options.CellSize;
+        RcAreaModification walkable = new RcAreaModification(RcRecast.RC_WALKABLE_AREA);
+        return new RcConfig(
+            true, options.TileCells, options.TileCells, border, RcPartition.LAYERS, cell, cell * 0.5f, options.MaxSlope,
+            options.WalkerHeight, options.WalkerRadius, options.StepHeight, leastRegion, 20 * 20 * cell * cell, 12, 1.3f,
+            NavigationTile.MaxCorners, 6, 1, true, true, true, walkable, false);
+    }
+
+    /// <summary>
+    /// The tile's polygons over the triangles given, which reach <see cref="Margin"/> past its sides, each of one kind of ground by the
+    /// covers over it; empty when none is walkable.
+    /// </summary>
+    public void Build(int tileX, int tileZ, TriangleList triangles, List<GroundCover> covers, NavigationTileData into)
     {
         into.PolygonCount = 0;
         into.PointCount = 0;
@@ -82,8 +95,18 @@ internal sealed class TileBuilder
         int[] areas = RcRecast.MarkWalkableTriangles(context, _config.WalkableSlopeAngle, points, indices, count, _config.WalkableAreaMod);
         RcRasterizations.RasterizeTriangles(context, points, indices, areas, count, solid, _config.WalkableClimb);
         FillSolids(triangles, solid, _config.WalkableClimb);
+        RcConfig config = _config;
+        if (covers.Count > 0)
+        {
+            config = _coveredConfig;
+            for (int i = 0; i < covers.Count; i++)
+            {
+                covers[i].Mark(solid);
+            }
+        }
+
         RcBuilder builder = new RcBuilder();
-        RcBuilderResult result = builder.Build(context, 0, 0, null, _config, solid, false);
+        RcBuilderResult result = builder.Build(context, 0, 0, null, config, solid, false);
         Take(result.Mesh, triangles, areas, into);
     }
 
@@ -300,6 +323,7 @@ internal sealed class TileBuilder
             into.Corners = new int[polygons * NavigationTile.MaxCorners];
             into.Neighbours = new int[polygons * NavigationTile.MaxCorners];
             into.CornerCounts = new byte[polygons];
+            into.Kinds = new byte[polygons];
             into.Lows = new Vector3[polygons];
             into.Highs = new Vector3[polygons];
         }
@@ -378,6 +402,8 @@ internal sealed class TileBuilder
             }
 
             into.CornerCounts[polygon] = (byte)corners;
+            int area = mesh.areas[p];
+            into.Kinds[polygon] = area == RcRecast.RC_WALKABLE_AREA ? (byte)0 : (byte)area;
             into.Lows[polygon] = low;
             into.Highs[polygon] = high;
         }

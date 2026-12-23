@@ -85,7 +85,11 @@ public sealed class PathFinder
         _log = log;
         _builder = new TileBuilder(options);
         _tileSize = options.TileSize;
+        Areas = new NavigationAreas();
     }
+
+    /// <summary>The kinds of ground and what covers it.</summary>
+    public NavigationAreas Areas { get; }
 
     /// <summary>Tiles with ground on them or near it, built or waiting to be.</summary>
     public int TileCount
@@ -178,7 +182,13 @@ public sealed class PathFinder
     /// </summary>
     public int FindPath(Vector3 from, Vector3 to, Span<Vector3> points)
     {
-        ReadOnlySpan<Vector3> way = FindWay(from, to);
+        return FindPath(from, to, 0, points);
+    }
+
+    /// <summary>The same for one that refuses some kinds of ground, bit k for kind k: it goes round them, and only out of one it stands on.</summary>
+    public int FindPath(Vector3 from, Vector3 to, uint refused, Span<Vector3> points)
+    {
+        ReadOnlySpan<Vector3> way = FindWay(from, to, refused);
         int written = Math.Min(way.Length, points.Length);
         way.Slice(0, written).CopyTo(points);
         return written;
@@ -234,6 +244,20 @@ public sealed class PathFinder
         return FindPolygon(point, range, out _, out walkable);
     }
 
+    /// <summary>The kind of the ground nearest the point, within half a walker's height; false where there is none.</summary>
+    public bool TryGetKind(Vector3 point, out byte kind)
+    {
+        int polygon;
+        if (!FindPolygon(point, _options.WalkerHeight * 0.5f, out polygon, out _))
+        {
+            kind = 0;
+            return false;
+        }
+
+        kind = _tiles[polygon >> PolygonBits].Kinds[polygon & PolygonMask];
+        return true;
+    }
+
     /// <summary>Builds the tiles over the area again at the next update, all of them, without waiting for their ground to settle.</summary>
     public void Rebuild(in Bounds area)
     {
@@ -256,6 +280,14 @@ public sealed class PathFinder
             MarkTiles(in changes[i], i >= placed);
         }
 
+        ReadOnlySpan<Bounds> covered = Areas.Changes;
+        for (int i = 0; i < covered.Length; i++)
+        {
+            MarkCovered(in covered[i]);
+        }
+
+        Areas.ClearChanges();
+
         if (!IsBuilding)
         {
             return;
@@ -276,10 +308,10 @@ public sealed class PathFinder
     }
 
     /// <summary>As <see cref="FindPath"/>, the whole way, in points the next search writes over.</summary>
-    internal ReadOnlySpan<Vector3> FindWay(Vector3 from, Vector3 to)
+    internal ReadOnlySpan<Vector3> FindWay(Vector3 from, Vector3 to, uint refused)
     {
         long start = TimeManager.GetTimestamp();
-        int count = Search(from, to);
+        int count = Search(from, to, refused);
         _searches++;
         _searchMilliseconds += TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
         return new ReadOnlySpan<Vector3>(_found, 0, count);
@@ -371,9 +403,10 @@ public sealed class PathFinder
 
     /// <summary>
     /// As far toward the point as the ground allows from where a walker stands, sliding along walls: the polygons near are searched
-    /// out from the one it is on, and the point is kept where it lies on one of them, else the nearest point of a wall.
+    /// out from the one it is on, and the point is kept where it lies on one of them, else the nearest point of a wall; ground of a
+    /// refused kind is a wall to one that is not on it.
     /// </summary>
-    internal Vector3 MoveAlong(int polygon, Vector3 from, Vector3 to, out int reached)
+    internal Vector3 MoveAlong(int polygon, Vector3 from, Vector3 to, uint refused, out int reached)
     {
         Span<int> visited = stackalloc int[MaxMoveVisits];
         int visitedCount = 1;
@@ -384,6 +417,11 @@ public sealed class PathFinder
         Vector3 middle = (from + to) * 0.5f;
         float reach = Vector2.Distance(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z)) * 0.5f + 0.001f;
         float reachSquared = reach * reach;
+        if (IsRefused(polygon, refused))
+        {
+            refused = 0;
+        }
+
         for (int v = 0; v < visitedCount; v++)
         {
             int current = visited[v];
@@ -405,7 +443,7 @@ public sealed class PathFinder
                 for (int l = firstLink; l < firstLink + linkCount; l++)
                 {
                     ref NavigationLink link = ref tile.Links[l];
-                    if (link.Edge != j)
+                    if (link.Edge != j || IsRefused(link.Target, refused))
                     {
                         continue;
                     }
@@ -447,6 +485,17 @@ public sealed class PathFinder
         NavigationTile reachedTile = _tiles[reached >> PolygonBits];
         best.Y = GetHeight(reachedTile, reached & PolygonMask, best);
         return best;
+    }
+
+    private bool IsRefused(int polygon, uint refused)
+    {
+        if (refused == 0)
+        {
+            return false;
+        }
+
+        byte kind = _tiles[polygon >> PolygonBits].Kinds[polygon & PolygonMask];
+        return (refused >> kind & 1) != 0;
     }
 
     internal void GetTile(int slot, out int x, out int z)
@@ -504,25 +553,47 @@ public sealed class PathFinder
                     _slots.Add(key, slot);
                 }
 
-                NavigationTile tile = _tiles[slot];
-                if (tile.IsQueued)
-                {
-                    continue;
-                }
+                MarkTile(_tiles[slot], settle);
+            }
+        }
+    }
 
-                if (!tile.IsBuilt || !settle)
-                {
-                    tile.IsQueued = true;
-                    Append(ref _waiting, ref _waitingCount, slot);
-                    continue;
-                }
+    private void MarkTile(NavigationTile tile, bool settle)
+    {
+        if (tile.IsQueued)
+        {
+            return;
+        }
 
-                tile.ChangedAt = _time;
-                if (!tile.IsDirty)
-                {
-                    tile.IsDirty = true;
-                    Append(ref _dirty, ref _dirtyCount, slot);
-                }
+        if (!tile.IsBuilt || !settle)
+        {
+            tile.IsQueued = true;
+            Append(ref _waiting, ref _waitingCount, tile.Slot);
+            return;
+        }
+
+        tile.ChangedAt = _time;
+        if (!tile.IsDirty)
+        {
+            tile.IsDirty = true;
+            Append(ref _dirty, ref _dirtyCount, tile.Slot);
+        }
+    }
+
+    // A cover makes no ground: it touches the tiles that are there.
+    private void MarkCovered(in Bounds area)
+    {
+        float margin = _builder.Margin;
+        int first = TileOf(area.Min.X - margin);
+        int last = TileOf(area.Max.X + margin);
+        int firstZ = TileOf(area.Min.Z - margin);
+        int lastZ = TileOf(area.Max.Z + margin);
+        for (int slot = 0; slot < _tileCount; slot++)
+        {
+            NavigationTile tile = _tiles[slot];
+            if (tile.X >= first && tile.X <= last && tile.Z >= firstZ && tile.Z <= lastZ && _slots.ContainsKey(PairKey.Of(tile.X, tile.Z)))
+            {
+                MarkTile(tile, false);
             }
         }
     }
@@ -647,6 +718,7 @@ public sealed class PathFinder
         float margin = _builder.Margin;
         Vector3 min = new Vector3((tile.X * _tileSize) - margin, float.MinValue, (tile.Z * _tileSize) - margin);
         Vector3 max = new Vector3(((tile.X + 1) * _tileSize) + margin, float.MaxValue, ((tile.Z + 1) * _tileSize) + margin);
+        Areas.Gather(min.X, min.Z, max.X, max.Z, job.Covers);
         _gathered[_started] = new Bounds(min, max);
         _inputs[_started] = job.Input;
         _started++;
@@ -858,7 +930,7 @@ public sealed class PathFinder
     }
 
     // A* over the polygons, each entered at the middle of the opening it was reached through.
-    private int Search(Vector3 from, Vector3 to)
+    private int Search(Vector3 from, Vector3 to, uint refused)
     {
         float range = _options.SearchRange;
         int start;
@@ -888,6 +960,7 @@ public sealed class PathFinder
         bool reached = false;
         int visits = 0;
         int maxVisits = _options.MaxSearchNodes;
+        ReadOnlySpan<float> costs = Areas.Costs;
         while (_heapCount > 0)
         {
             HeapEntry entry = Pop();
@@ -915,6 +988,8 @@ public sealed class PathFinder
             int parent = tile.Parents[index];
             float cost = tile.Costs[index];
             Vector3 entryPoint = tile.Entries[index];
+            float metreCost = costs[tile.Kinds[index]];
+            bool leaves = IsRefused(current, refused);
             int firstLink = tile.FirstLinks[index];
             int lastLink = firstLink + tile.LinkCounts[index];
             for (int l = firstLink; l < lastLink; l++)
@@ -928,6 +1003,11 @@ public sealed class PathFinder
 
                 NavigationTile targetTile = _tiles[target >> PolygonBits];
                 int targetIndex = target & PolygonMask;
+                if (!leaves && IsRefused(target, refused))
+                {
+                    continue;
+                }
+
                 bool fresh = targetTile.SearchStamps[targetIndex] != search;
                 if (!fresh && targetTile.Closed[targetIndex])
                 {
@@ -935,11 +1015,11 @@ public sealed class PathFinder
                 }
 
                 Vector3 middle = (link.Left + link.Right) * 0.5f;
-                float newCost = cost + Vector3.Distance(entryPoint, middle);
+                float newCost = cost + (Vector3.Distance(entryPoint, middle) * metreCost);
                 float heuristic;
                 if (target == end)
                 {
-                    newCost += Vector3.Distance(middle, endPoint);
+                    newCost += Vector3.Distance(middle, endPoint) * costs[targetTile.Kinds[targetIndex]];
                     heuristic = 0;
                 }
                 else

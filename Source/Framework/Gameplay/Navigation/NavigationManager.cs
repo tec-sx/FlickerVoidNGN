@@ -24,6 +24,7 @@ public sealed class NavigationManager
     public readonly NavigationOptions Options;
     public readonly TransformManager Transforms;
     public readonly PathFinder Paths;
+    public readonly NavigationAreas Areas;
     public readonly MoverTable Movers;
     public readonly ProximityGrid Proximity;
     public readonly PerceptionTable Perception;
@@ -36,6 +37,7 @@ public sealed class NavigationManager
         Options = options;
         Transforms = transforms;
         Paths = new PathFinder(physics, threads, options, log);
+        Areas = Paths.Areas;
         Movers = new MoverTable(transforms, physics, Paths, options);
         Proximity = new ProximityGrid(transforms, tags, ProximityGrid.DefaultCellSize);
         Perception = new PerceptionTable(transforms, physics, tags, Proximity, ProximityGrid.DefaultCellSize);
@@ -80,12 +82,13 @@ public sealed class NavigationManager
         _statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, end);
     }
 
-    /// <summary>Forgets the destroyed entities in every part: senses first (those seeing one lose it), then movers, then the grid.</summary>
+    /// <summary>Forgets the destroyed entities in every part: senses first (those seeing one lose it), then movers, then the grid and the covers.</summary>
     public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         Perception.RemoveDestroyed(destroyed);
         Movers.RemoveDestroyed(destroyed);
         Proximity.RemoveDestroyed(destroyed);
+        Areas.RemoveDestroyed(destroyed);
     }
 
     private BehaviourTask ReadMoveTo(FieldReader fields)

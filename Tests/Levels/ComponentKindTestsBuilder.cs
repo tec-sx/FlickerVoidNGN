@@ -15,6 +15,7 @@ using Straylight.Extensions.Debug;
 using Straylight.Extensions.Music;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Terrain;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
@@ -100,7 +101,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.StartPlaying = false;
         options.Modules = new GameModule[]
         {
-            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new ArchitectExtension(), new VehiclesExtension(),
+            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new WaterExtension(), new ArchitectExtension(), new VehiclesExtension(),
             new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };

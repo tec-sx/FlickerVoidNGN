@@ -21,6 +21,7 @@ public sealed class MoverTable
     private const float FollowDistance = 0.01f;
     private const float ReplanDistance = 0.5f;
     private const float Arrival = 0.001f;
+    private const float LiftSpeed = 1.5f;
 
     private readonly TransformManager _transforms;
     private readonly PhysicsManager _physics;
@@ -48,6 +49,9 @@ public sealed class MoverTable
     private PathArea[] _areas = new PathArea[64];
     private int[] _polygons = new int[64];
     private int[] _polygonStamps = new int[64];
+    private float[] _speedScales = new float[64];
+    private float[] _lifts = new float[64];
+    private float[] _liftsWanted = new float[64];
     private float[] _rootSteps = new float[64];
     private float[] _rootTurns = new float[64];
     private MoverEvent[] _arrived = new MoverEvent[16];
@@ -165,6 +169,7 @@ public sealed class MoverTable
 
         _pathCounts[row] = 0;
         _polygons[row] = PathFinder.None;
+        _speedScales[row] = 1;
         _rootSteps[row] = 0;
         _rootTurns[row] = 0;
         TakePlace(row);
@@ -206,6 +211,58 @@ public sealed class MoverTable
     public MoverDescription GetDescription(Entity entity)
     {
         return _descriptions[RowOf(entity)];
+    }
+
+    /// <summary>The kinds of ground it never enters from now on, bit k for kind k; its way is found again.</summary>
+    public void SetRefusedKinds(Entity entity, uint kinds)
+    {
+        int row = RowOf(entity);
+        if (_descriptions[row].RefusedKinds == kinds)
+        {
+            return;
+        }
+
+        _descriptions[row].RefusedKinds = kinds;
+        _planned[row] = _states[row] == MoverStateType.Walking;
+    }
+
+    /// <summary>
+    /// What the mover moves through: its speeds are scaled (0.05 to 1), and its place is lifted over the ground (0 to 100 m), at 1.5 m
+    /// a second so that it never jumps.
+    /// </summary>
+    public void SetMedium(Entity entity, float speedScale, float lift)
+    {
+        int row = RowOf(entity);
+        if (!Finite.Is(speedScale) || !Finite.Is(lift))
+        {
+            return;
+        }
+
+        _speedScales[row] = Math.Clamp(speedScale, 0.05f, 1);
+        _liftsWanted[row] = Math.Clamp(lift, 0, 100);
+    }
+
+    /// <summary>Lifts it by so much where it is, at once: its place stays and its feet are that much lower, as for one put down afloat.</summary>
+    public void PutLifted(Entity entity, float lift)
+    {
+        int row = RowOf(entity);
+        Follow(row);
+        _positions[row].Y += _lifts[row] - lift;
+        _lifts[row] = lift;
+        _liftsWanted[row] = lift;
+        _polygons[row] = PathFinder.None;
+    }
+
+    /// <summary>How far its place is lifted over where it would stand on the ground.</summary>
+    public float GetLift(Entity entity)
+    {
+        return _lifts[RowOf(entity)];
+    }
+
+    /// <summary>Its feet on the ground, or under what lifts it.</summary>
+    public Vector3 GetGround(Entity entity)
+    {
+        return _positions[RowOf(entity)];
     }
 
     /// <summary>Walks to the point, or to the nearest point that can be reached; the way is found at the next update.</summary>
@@ -378,13 +435,14 @@ public sealed class MoverTable
             }
 
             MoverStateType state = _states[row];
-            if (state == MoverStateType.Idle && _rootTurns[row] == 0)
+            bool rests = _lifts[row] == _liftsWanted[row];
+            if (state == MoverStateType.Idle && _rootTurns[row] == 0 && rests)
             {
                 _rootSteps[row] = 0;
                 continue;
             }
 
-            if (state == MoverStateType.Blocked)
+            if (state == MoverStateType.Blocked && rests)
             {
                 continue;
             }
@@ -392,6 +450,9 @@ public sealed class MoverTable
             Follow(row);
             Vector3 start = _positions[row];
             float startYaw = _yaws[row];
+            float most = LiftSpeed * seconds;
+            float left = _liftsWanted[row] - _lifts[row];
+            _lifts[row] = MathF.Abs(left) <= most ? _liftsWanted[row] : _lifts[row] + MathF.CopySign(most, left);
             if (state == MoverStateType.Walking)
             {
                 Walk(row, entities[row], seconds, changed);
@@ -422,7 +483,7 @@ public sealed class MoverTable
                 _velocities[row] = (end - start) / seconds;
             }
 
-            if (end == start && _yaws[row] == startYaw)
+            if (end == start && _yaws[row] == startYaw && rests)
             {
                 continue;
             }
@@ -430,7 +491,7 @@ public sealed class MoverTable
             _moving++;
             Entity entity = entities[row];
             Vector3 place = end;
-            place.Y += _descriptions[row].GroundOffset;
+            place.Y += _descriptions[row].GroundOffset + _lifts[row];
             Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaws[row]);
             if (_physics.HasBody(entity))
             {
@@ -579,7 +640,7 @@ public sealed class MoverTable
 
     private bool Plan(int row)
     {
-        ReadOnlySpan<Vector3> way = _paths.FindWay(_positions[row], _destinations[row]);
+        ReadOnlySpan<Vector3> way = _paths.FindWay(_positions[row], _destinations[row], _descriptions[row].RefusedKinds);
         int count = way.Length;
         if (count == 0)
         {
@@ -669,7 +730,7 @@ public sealed class MoverTable
         float length = heading.Length();
         Vector3 target = position + heading * (step / length);
         int reached;
-        Vector3 moved = _paths.MoveAlong(polygon, position, target, out reached);
+        Vector3 moved = _paths.MoveAlong(polygon, position, target, _descriptions[row].RefusedKinds, out reached);
         _positions[row] = moved;
         _polygons[row] = reached;
         _polygonStamps[row] = _paths.GetStamp(reached);
@@ -681,7 +742,7 @@ public sealed class MoverTable
         ref MoverDescription description = ref _descriptions[row];
         if (description.UsesRootMotion)
         {
-            return _rootSteps[row];
+            return _rootSteps[row] * _speedScales[row];
         }
 
         float speed = description.Speed;
@@ -690,7 +751,7 @@ public sealed class MoverTable
             speed = description.RunSpeed;
         }
 
-        return speed * seconds;
+        return speed * _speedScales[row] * seconds;
     }
 
     // Turns toward the heading on the ground at the mover's turn speed; true once it faces it, or when there is no heading.
@@ -733,8 +794,14 @@ public sealed class MoverTable
             return;
         }
 
+        if (Vector3.DistanceSquared(place, expected) > ReplanDistance * ReplanDistance)
+        {
+            _lifts[row] = 0;
+            _liftsWanted[row] = 0;
+        }
+
         Vector3 feet = place;
-        feet.Y -= _descriptions[row].GroundOffset;
+        feet.Y -= _descriptions[row].GroundOffset + _lifts[row];
         bool far = DistanceAcross(feet, _positions[row]) > ReplanDistance;
         _positions[row] = feet;
         _written[row] = place;
@@ -753,6 +820,8 @@ public sealed class MoverTable
     {
         Entity entity = _map.GetEntity(row);
         Vector3 place = _transforms.GetWorldPosition(entity);
+        _lifts[row] = 0;
+        _liftsWanted[row] = 0;
         Vector3 feet = place;
         feet.Y -= _descriptions[row].GroundOffset;
         _positions[row] = feet;
@@ -821,6 +890,9 @@ public sealed class MoverTable
         _areas[to] = _areas[from];
         _polygons[to] = _polygons[from];
         _polygonStamps[to] = _polygonStamps[from];
+        _speedScales[to] = _speedScales[from];
+        _lifts[to] = _lifts[from];
+        _liftsWanted[to] = _liftsWanted[from];
         _rootSteps[to] = _rootSteps[from];
         _rootTurns[to] = _rootTurns[from];
     }
@@ -850,6 +922,9 @@ public sealed class MoverTable
         Array.Resize(ref _areas, size);
         Array.Resize(ref _polygons, size);
         Array.Resize(ref _polygonStamps, size);
+        Array.Resize(ref _speedScales, size);
+        Array.Resize(ref _lifts, size);
+        Array.Resize(ref _liftsWanted, size);
         Array.Resize(ref _rootSteps, size);
         Array.Resize(ref _rootTurns, size);
     }

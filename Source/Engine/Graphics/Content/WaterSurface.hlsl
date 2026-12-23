@@ -19,6 +19,12 @@ static const float GustSize = 7;
 
 static const float RippleSteep = 2.2;
 
+// How deep the water left out at a shore is at most.
+static const float RaggedDepth = 0.05;
+
+// A river comes out of its source and is lost in what it runs into over so many metres.
+static const float RibbonEnds = 3.5;
+
 // How often a second foam breathes at the shore: whole turns in the time after which the waves come round.
 static const float ShoreTurn = TwoPi * 1043 / 4096;
 
@@ -102,6 +108,21 @@ float FoamPaint(FrameData frame, WaterFrame water, WaterBody body, float2 place,
     return Carried(frame, water, water.Paint, place, flow, scale, shift).a;
 }
 
+// How much of a ribbon there is at a place: all of it but at its two ends, which are torn, not cut.
+float RibbonShown(WaterBody body, float3 position, float along)
+{
+    float share = (along - body.MapPlace.x) * body.MapPlace.z;
+    float ends = min(share, 1 - share) / max(body.MapPlace.z, 1e-6);
+    return smoothstep(0, 1, ends / RibbonEnds + 0.5 * (ValueNoise(float3(position.xz * 1.4, 5)) - 0.5) * saturate(2 - ends / RibbonEnds));
+}
+
+// Another share for every pixel each frame, which the upscaler blends to a soft edge.
+float Dither(FrameData frame, float2 pixel)
+{
+    float2 moved = pixel + frame.Jitter * 61;
+    return frac(52.9829189 * frac(dot(moved, float2(0.06711056, 0.00583715))));
+}
+
 SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
 {
     FrameData frame = LoadFrame(Pass.Frame);
@@ -109,6 +130,12 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     WaterBody body = LoadWaterBody(frame, Pass.Row);
     WaterLook look = body.Look;
     float3 position = input.World;
+    if (body.Type == WaterRibbon)
+    {
+        // Whole where it is whole: no share of a pixel reaches past 1.
+        clip(RibbonShown(body, position, input.Rest.x) * 1.002 - Dither(frame, input.Position.xy) - 1e-3);
+    }
+
     float2 stepX = ddx(position.xz);
     float2 stepY = ddy(position.xz);
     float footprint = max(length(stepX), length(stepY));
@@ -211,6 +238,10 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     // Seen from under it the surface has the air behind it, not its bed.
     float3 bed = BedAt(frame, water, int2(input.Position.xy), position);
     float deep = front || water.Near == None ? max(position.y - bed.y, 0) : DeepWater;
+    // The line on a shore is a brush's, not a ruler's: here and there the thinnest water is left out.
+    // A fall hangs before its rock, where depth straight down says nothing.
+    float level = body.Type == WaterRibbon ? saturate(1 - 4 * abs(input.Course.y)) : 1;
+    clip(deep - level * RaggedDepth * saturate(1.8 * ValueNoise(float3(position.xz * 2.2, 11)) - 0.5));
     float shallow = deep / max(look.FoamShore, 1e-3);
     float shore = 0;
     if (shallow < 1)

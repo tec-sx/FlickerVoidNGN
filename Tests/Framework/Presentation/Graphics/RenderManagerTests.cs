@@ -57,6 +57,18 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void WhatTouchedTheWorldIsForgottenOnceTheFrameIsDrawn()
+    {
+        Game game = _builder.Build();
+        RenderScene scene = game.Graphics!.GetScene(RenderLayers.World);
+        scene.Touches.Add(Vector3.Zero, 0.2f, Vector3.UnitX);
+
+        _builder.Run(1);
+
+        scene.Touches.Count.Should().Be(0, "whoever still moves tells it anew each frame");
+    }
+
+    [Fact]
     public void ASaveKeepsASmallPictureOfTheMainView()
     {
         Game game = _builder.Build();

@@ -491,4 +491,48 @@ public sealed class MoverTableTests
 
         allocated.Should().Be(0);
     }
+
+    [Fact]
+    public void AMediumSlowsAMoverAndLiftsItWithoutAJump()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(20, 20);
+        Entity walker = builder.Walker(new Vector3(-10, 0, 0), 2);
+        builder.Frame();
+
+        movers.MoveTo(walker, new Vector3(10, 0, 0), false);
+        movers.SetMedium(walker, 0.5f, 0.6f);
+        builder.Frame();
+        float first = builder.Transforms.GetWorldPosition(walker).Y;
+        builder.Run(2);
+        Vector3 place = builder.Transforms.GetWorldPosition(walker);
+        movers.Stop(walker);
+        movers.SetMedium(walker, 1, 0);
+        builder.Run(1);
+
+        first.Should().BeInRange(0.01f, 0.03f);
+        place.Y.Should().BeApproximately(0.6f, 0.001f);
+        place.X.Should().BeApproximately(-8, 0.1f);
+        movers.GetLift(walker).Should().Be(0);
+        builder.Transforms.GetWorldPosition(walker).Y.Should().BeApproximately(0, 0.001f);
+    }
+
+    [Fact]
+    public void AMoverPutDownAfloatWalksTheGroundUnderIt()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(20, 20);
+        Entity swimmer = builder.Walker(new Vector3(0, 4, 0), 2);
+        builder.Frame();
+
+        movers.PutLifted(swimmer, 4);
+        movers.MoveTo(swimmer, new Vector3(5, 0, 0), false);
+        builder.Run(5);
+
+        Vector3 place = builder.Transforms.GetWorldPosition(swimmer);
+        place.X.Should().BeApproximately(5, 0.01f);
+        place.Y.Should().BeApproximately(4, 0.01f);
+    }
 }

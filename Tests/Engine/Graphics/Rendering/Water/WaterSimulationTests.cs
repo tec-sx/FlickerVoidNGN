@@ -45,6 +45,22 @@ public sealed class WaterSimulationTests : IDisposable
     }
 
     [Fact]
+    public void ATouchOfASingleFrameOnRestingWaterRings()
+    {
+        AddFloor(-3, 0, 0);
+        _builder.AddLake(0, 20, 2, Clear);
+        _renderer.DebugView = DebugView.Normal;
+        uint[] still = _builder.Render();
+        _builder.Scene.Touches.Add(Vector3.Zero, 0.4f, new Vector3(0, -18, 0));
+        Run(1 / 30f);
+        _builder.Scene.Touches.Clear();
+
+        uint[] ring = Run(0.4f);
+
+        Tilt(ring, still, 0.5f + (0.6f / 16f)).Should().BeGreaterThan(0.02f);
+    }
+
+    [Fact]
     public void ARingDoesNotCrossABank()
     {
         AddFloor(-3, 0, 0);
