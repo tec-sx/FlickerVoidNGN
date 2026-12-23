@@ -18,7 +18,7 @@ public sealed class DebugExtensionTests : IDisposable
 
         _builder.Extension.Name.Should().Be("Debug");
         Titles("Engine").Should().Equal("Frame", "Memory");
-        Titles("Framework").Should().Equal("World", "Animation", "Interface", "Input");
+        Titles("Framework").Should().Equal("World", "Animation", "Interface", "Lines", "Input");
         Titles("Game").Should().Equal("Modules");
     }
 
@@ -65,7 +65,7 @@ public sealed class DebugExtensionTests : IDisposable
     public void WithGraphicsDrawsTheShownPageOverTheMainView()
     {
         _builder.WithGraphics().Shown().Build();
-        Titles("Framework").Should().Equal("World", "Animation", "Picture", "Sound", "Interface", "Input");
+        Titles("Framework").Should().Equal("World", "Animation", "Picture", "Sound", "Interface", "Lines", "Input");
         OpenAll();
 
         _builder.Run(3);
