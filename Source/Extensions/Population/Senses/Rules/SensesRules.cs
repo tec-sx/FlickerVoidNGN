@@ -42,12 +42,6 @@ internal sealed class SensesRules
         rules.RegisterEffect("holdSenses", ReadHold);
         rules.RegisterEffect("setAcuity", ReadSetAcuity);
         rules.SetEntity("tell", "listener");
-        rules.SetTag("aware", "of");
-        rules.SetTag("witnessed", "of");
-        rules.SetTag("witnessed", "mark");
-        rules.SetTag("unnoticed", "by");
-        rules.SetTag("noise", "kind");
-        rules.SetTag("showMark", "mark");
         _game.Behaviour.Tasks.Register("pickSearchPoint", ReadPickSearchPoint);
     }
 

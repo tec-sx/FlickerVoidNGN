@@ -97,6 +97,12 @@ public static class FieldFactory
 
         if (property.Options is { } options)
         {
+            FieldViewModel? ruled = RuleValueRoot.CreateField(property, options, files);
+            if (ruled is not null)
+            {
+                return ruled;
+            }
+
             JsonTypeInfo typeInfo = options.GetTypeInfo(type);
             INamedValues? names = typeInfo.Converter as INamedValues;
             if (names is not null)
@@ -150,9 +156,10 @@ public static class FieldFactory
             return new EntityFieldViewModel(json, scene);
         }
 
-        if (scene is not null && json.NamesTag())
+        RuleTypes? rules = json.Rules;
+        if (rules is not null && json.NamesTag())
         {
-            TagFinder tags = new TagFinder(scene.View.Game.Tags);
+            TagFinder tags = new TagFinder(rules.Tags);
             return new AssetFieldViewModel(json, tags.Find, true);
         }
 

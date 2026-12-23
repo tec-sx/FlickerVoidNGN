@@ -47,9 +47,14 @@ internal static class ReadOnlyFieldViewModelTestsBuilder
             return false;
         }
 
-        public bool NamesTag(string? rule, string key)
+        public bool NamesTag(string key)
         {
             return false;
+        }
+
+        public Straylight.Framework.Rules.RuleTypes? Rules
+        {
+            get { return null; }
         }
 
         public bool NamesEntity(string? rule, string key)

@@ -25,8 +25,11 @@ public interface IJsonRoot
     /// </summary>
     bool NamesEntity(string? rule, string key);
 
-    /// <summary>Whether a text field with the key names a tag, as <see cref="NamesEntity"/> asks of an entity.</summary>
-    bool NamesTag(string? rule, string key);
+    /// <summary>Whether a text field of the object's own with the key names a tag; those of rules are known by <see cref="Rules"/>.</summary>
+    bool NamesTag(string key);
+
+    /// <summary>The kinds of condition and effect the game has, for the lists of them in the object; null with no game.</summary>
+    Straylight.Framework.Rules.RuleTypes? Rules { get; }
 
     /// <summary>The scene whose entities a field naming one picks from, or null with none open.</summary>
     EditorScene? Scene { get; }

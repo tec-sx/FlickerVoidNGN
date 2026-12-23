@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -69,6 +70,14 @@ public readonly ref struct FieldReader
     {
         AskedFields fields = new AskedFields(data);
         return new FieldReader(data, null, null, ThrowsRow, null, fields, where);
+    }
+
+    /// <summary>A rule with every field left out, to find which it takes: each one asked for is told to the form. Tells nothing.</summary>
+    internal static FieldReader ForForm(JsonElement data, RuleForm form)
+    {
+        AskedFields fields = new AskedFields(data);
+        fields.Form = form;
+        return new FieldReader(data, null, null, -1, new List<string>(), fields, form.Kind);
     }
 
     /// <summary>Reads as the others do but tells nothing, for what is told where it is read again.</summary>
@@ -183,6 +192,12 @@ public readonly ref struct FieldReader
         if (_fields is not null)
         {
             _fields.Add(Math.Max(_row, 0), Data, json);
+        }
+
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            Offer(form, json);
         }
 
         T? value = null;
@@ -306,6 +321,12 @@ public readonly ref struct FieldReader
 
     public int Int(ReadOnlySpan<byte> name, int fallback, int least, int most)
     {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.AddNumber(Encoding.UTF8.GetString(name), fallback, least, most);
+        }
+
         JsonElement value;
         if (!TryGet(name, out value))
         {
@@ -331,6 +352,12 @@ public readonly ref struct FieldReader
 
     public bool Switch(ReadOnlySpan<byte> name, bool fallback)
     {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.Add(Encoding.UTF8.GetString(name), fallback);
+        }
+
         JsonElement value;
         if (!TryGet(name, out value))
         {
@@ -371,6 +398,12 @@ public readonly ref struct FieldReader
     /// <summary>A text; null when left out or of another kind.</summary>
     public string? Text(ReadOnlySpan<byte> name)
     {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.Add(Encoding.UTF8.GetString(name), string.Empty);
+        }
+
         JsonElement value;
         if (!TryGet(name, out value))
         {
@@ -390,6 +423,12 @@ public readonly ref struct FieldReader
     public int Word(ReadOnlySpan<byte> name, string[] words, int fallback)
     {
         string? text = Text(name);
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.AddWords(Encoding.UTF8.GetString(name), words, fallback);
+        }
+
         if (text is null || text.Length == 0)
         {
             return fallback;
@@ -475,6 +514,7 @@ public readonly ref struct FieldReader
     public Tag KnownTag(ReadOnlySpan<byte> name, TagRegistry tags)
     {
         string? text = Text(name);
+        OfferTag(name);
         if (text is null || text.Length == 0)
         {
             return Rules.Tag.None;
@@ -493,6 +533,7 @@ public readonly ref struct FieldReader
     public Tag Tag(ReadOnlySpan<byte> name, TagRegistry tags)
     {
         string? text = Text(name);
+        OfferTag(name);
         if (text is null || text.Length == 0)
         {
             return Rules.Tag.None;
@@ -550,6 +591,7 @@ public readonly ref struct FieldReader
     public T? Definition<T>(ReadOnlySpan<byte> name, DefinitionLibrary definitions, TagRegistry tags) where T : Definition
     {
         string? text = Text(name);
+        OfferTag(name);
         if (text is null || text.Length == 0)
         {
             Tell(name, "is left out.");
@@ -720,8 +762,72 @@ public readonly ref struct FieldReader
         }
     }
 
+    // The form of a rule read to find its fields, for the rule's own object and no part of it.
+    private RuleForm? FindForm()
+    {
+        if (_fields is null || _fields.Form is null || !ReferenceEquals(_where, _fields.Form.Kind))
+        {
+            return null;
+        }
+
+        return _fields.Form;
+    }
+
+    /// <summary>Tells the form of a value read by hand, such as a fact's, what it is when left out.</summary>
+    internal void Offer(ReadOnlySpan<byte> name, JsonNode value)
+    {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.Add(Encoding.UTF8.GetString(name), value);
+        }
+    }
+
+    private void OfferTag(ReadOnlySpan<byte> name)
+    {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            form.AddTag(Encoding.UTF8.GetString(name));
+        }
+    }
+
+    // The fields generated JSON code reads, by the types of a rule's own: numbers, switches, texts and tags.
+    private static void Offer(RuleForm form, JsonTypeInfo json)
+    {
+        for (int i = 0; i < json.Properties.Count; i++)
+        {
+            JsonPropertyInfo property = json.Properties[i];
+            Type type = property.PropertyType;
+            if (type == typeof(float) || type == typeof(int) || type == typeof(double))
+            {
+                form.AddNumber(property.Name, 0, double.NegativeInfinity, double.PositiveInfinity);
+            }
+            else if (type == typeof(bool))
+            {
+                form.Add(property.Name, false);
+            }
+            else if (type == typeof(string))
+            {
+                form.Add(property.Name, string.Empty);
+            }
+            else if (type == typeof(Tag))
+            {
+                form.AddTag(property.Name);
+            }
+        }
+    }
+
     private double ReadDouble(ReadOnlySpan<byte> name, double fallback, double least, double most, bool wide)
     {
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            // As it is written: 0.3 and not 0.30000001192092896.
+            double shown = Math.Round(fallback, 6);
+            form.AddNumber(Encoding.UTF8.GetString(name), shown, least, most);
+        }
+
         JsonElement value;
         if (!TryGet(name, out value))
         {

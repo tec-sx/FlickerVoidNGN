@@ -78,7 +78,10 @@ public static class ComponentChoices
         ["Props"] = "Prop",
         ["Foliage"] = "Tree",
         ["Creations"] = "Cube",
-        ["Senses"] = "Eye",
+        ["Perception"] = "Eye",
+        ["Awareness"] = "Eye",
+        ["Subjects"] = "Eye",
+        ["Hearing"] = "Ear",
     };
 
     /// <summary>The icon of everything: the inspector rail's All.</summary>

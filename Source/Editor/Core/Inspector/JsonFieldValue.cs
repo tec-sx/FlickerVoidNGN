@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Rules;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -67,6 +68,12 @@ public sealed class JsonFieldValue : IEditableValue
             return false;
         }
 
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            return form.TryGetWords(Key, out words);
+        }
+
         return _root.TryGetChoices(Key, out words);
     }
 
@@ -102,8 +109,37 @@ public sealed class JsonFieldValue : IEditableValue
             return false;
         }
 
-        string? rule = FindRule();
-        return _root.NamesTag(rule, Key);
+        RuleForm? form = FindForm();
+        if (form is not null)
+        {
+            return form.NamesTag(Key);
+        }
+
+        return _root.NamesTag(Key);
+    }
+
+    /// <summary>The kinds of condition and effect its game has, or null.</summary>
+    public RuleTypes? Rules
+    {
+        get { return _root.Rules; }
+    }
+
+    // What the kind of the rule it sits in says of its fields.
+    private RuleForm? FindForm()
+    {
+        RuleTypes? rules = _root.Rules;
+        string? rule = null;
+        if (rules is not null && _path.Length > 0)
+        {
+            rule = FindRule();
+        }
+
+        if (rule is null)
+        {
+            return null;
+        }
+
+        return rules!.FindForm(rule);
     }
 
     /// <summary>The scene whose entities a value naming one picks from, or null.</summary>
@@ -112,7 +148,7 @@ public sealed class JsonFieldValue : IEditableValue
         get { return _root.Scene; }
     }
 
-    public string Label { get; }
+    public string Label { get; private set; }
 
     /// <summary>The kind of the nearest condition or effect this value sits in, below the root: an object with a <c>type</c>.</summary>
     private string? FindRule()
@@ -156,11 +192,11 @@ public sealed class JsonFieldValue : IEditableValue
         get { return null; }
     }
 
-    /// <summary>The range its root names for a number value, as an <see cref="Straylight.Framework.Rules.EditRangeAttribute"/>; null for anything else.</summary>
+    /// <summary>The range its root names for a number value, as an <see cref="EditRangeAttribute"/>; null for anything else.</summary>
     public TAttribute? GetAttribute<TAttribute>()
         where TAttribute : Attribute
     {
-        if (typeof(TAttribute) != typeof(Straylight.Framework.Rules.EditRangeAttribute))
+        if (typeof(TAttribute) != typeof(EditRangeAttribute))
         {
             return null;
         }
@@ -172,12 +208,23 @@ public sealed class JsonFieldValue : IEditableValue
 
         double minimum;
         double maximum;
-        if (!_root.TryGetRange(Key, out minimum, out maximum))
+        RuleForm? form = FindForm();
+        bool isRanged;
+        if (form is not null)
+        {
+            isRanged = form.TryGetRange(Key, out minimum, out maximum);
+        }
+        else
+        {
+            isRanged = _root.TryGetRange(Key, out minimum, out maximum);
+        }
+
+        if (!isRanged)
         {
             return null;
         }
 
-        Straylight.Framework.Rules.EditRangeAttribute range = new Straylight.Framework.Rules.EditRangeAttribute(minimum, maximum);
+        EditRangeAttribute range = new EditRangeAttribute(minimum, maximum);
         return range as TAttribute;
     }
 
@@ -222,6 +269,22 @@ public sealed class JsonFieldValue : IEditableValue
         }
 
         return children;
+    }
+
+    /// <summary>The value under a key of this object, <paramref name="fallback"/> where it holds none.</summary>
+    /// <param name="label">What it is called; null names it by its key.</param>
+    public JsonFieldValue GetChild(string key, JsonNode? fallback, string? label = null)
+    {
+        string[] path = new string[_path.Length + 1];
+        Array.Copy(_path, path, _path.Length);
+        path[_path.Length] = key;
+        JsonFieldValue child = new JsonFieldValue(_root, _name, path, fallback);
+        if (label is not null)
+        {
+            child.Label = label;
+        }
+
+        return child;
     }
 
     /// <summary>The items this list holds, each a field of its own.</summary>
@@ -605,6 +668,12 @@ public sealed class JsonFieldValue : IEditableValue
             if (IsNumbers(array, 4) && key.Contains("otation", StringComparison.Ordinal))
             {
                 return typeof(Quaternion);
+            }
+
+            // An empty list tells nothing of its items but by what it is called.
+            if (array.Count == 0 && (key.EndsWith("onditions", StringComparison.Ordinal) || key.EndsWith("ffects", StringComparison.Ordinal)))
+            {
+                return typeof(JsonArray);
             }
 
             if (IsTexts(array))

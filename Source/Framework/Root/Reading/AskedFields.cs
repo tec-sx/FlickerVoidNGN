@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Reading;
 
@@ -18,6 +19,9 @@ public sealed class AskedFields
 
     /// <summary>How many problems the file's list held before it was read; one more, and its reading may have been cut short.</summary>
     public int ProblemsBefore;
+
+    /// <summary>What is told each field asked for by its kind of value, for tools; null while files are read.</summary>
+    internal RuleForm? Form;
 
     private readonly HashSet<long> _asked = new HashSet<long>();
     private JsonElement[] _rows;

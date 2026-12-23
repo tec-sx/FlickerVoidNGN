@@ -51,10 +51,15 @@ public sealed class FlowNodeRoot : IJsonRoot
         return game.Flow.Nodes.NamesEntity(text, key);
     }
 
-    /// <summary>A node's tags are its rules'.</summary>
-    public bool NamesTag(string? rule, string key)
+    /// <summary>Flow nodes name no tags yet.</summary>
+    public bool NamesTag(string key)
     {
-        return _scene is not null && rule is not null && _scene.View.Game.Rules.NamesTag(rule, key);
+        return false;
+    }
+
+    public Straylight.Framework.Rules.RuleTypes? Rules
+    {
+        get { return _scene?.View.Game.Rules; }
     }
 
     public JsonNode? Read()

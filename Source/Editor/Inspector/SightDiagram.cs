@@ -166,8 +166,7 @@ public sealed class SightDiagram : HandleDiagram
         context.DrawEllipse(TimelineDrawing.Brush(text), null, Middle, 3, 3);
         DrawHandles(context, accent, paper);
         Point top = GetHandle(0);
-        double under = top.Y < 24 ? 13 : -12;
-        LandscapeDrawing.Caption(context, Metres(SightRange), top.X, top.Y + under, accent, 11);
+        LandscapeDrawing.Caption(context, Metres(SightRange), top.X, top.Y + 13, text, 11);
         if (hearing > 1)
         {
             FormattedText hears = TimelineDrawing.Text("hears " + Metres(HearingRange), 10, text);
