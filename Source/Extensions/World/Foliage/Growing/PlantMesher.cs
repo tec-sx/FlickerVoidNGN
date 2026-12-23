@@ -19,12 +19,16 @@ internal static class PlantMesher
     /// <summary>A clump card's uv stands this far inside its tile, so neighbours never bleed in and its corner is told by its uv.</summary>
     private const float TileMargin = 0.01f;
 
+    /// <summary>How near the middle of a branch its flat sides come, as a share of its radius; the wood of a shadow lies within.</summary>
+    private const float FlatSides = 0.92f;
+    private const float ShadowInset = 0.9f;
+
     public static void Build(PlantFile file, PlantSkeleton skeleton, in PlantLook look, PlantMesh mesh)
     {
         mesh.Clear();
         for (int level = 0; level < Levels; level++)
         {
-            AddWood(file, skeleton, level, mesh);
+            AddWood(file, skeleton, level, 1, mesh);
             mesh.EndPart(PlantMesh.Bark, file.BarkColor, look.Bark);
             int clumps = CountClumps(skeleton.ClumpCount, level);
             float growth = GetGrowth(level);
@@ -47,7 +51,7 @@ internal static class PlantMesher
             wood = 1;
         }
 
-        AddWood(file, skeleton, wood, mesh);
+        AddWood(file, skeleton, wood, ShadowInset, mesh);
         mesh.EndPart(PlantMesh.Bark, file.BarkColor, default);
         float left = 1 - step / (ShadowSteps - 1f);
         int solids = (int)MathF.Ceiling(skeleton.ClumpCount * file.ShadowDensity * left);
@@ -136,7 +140,7 @@ internal static class PlantMesher
         }
     }
 
-    private static void AddWood(PlantFile file, PlantSkeleton skeleton, int level, PlantMesh mesh)
+    private static void AddWood(PlantFile file, PlantSkeleton skeleton, int level, float inset, PlantMesh mesh)
     {
         for (int branch = 0; branch < skeleton.BranchCount; branch++)
         {
@@ -176,11 +180,11 @@ internal static class PlantMesher
                     break;
             }
 
-            AddBranch(skeleton, branch, order, sides, stride, mesh);
+            AddBranch(skeleton, branch, sides, stride, inset, mesh);
         }
     }
 
-    private static void AddBranch(PlantSkeleton skeleton, int branch, int order, int sides, int stride, PlantMesh mesh)
+    private static void AddBranch(PlantSkeleton skeleton, int branch, int sides, int stride, float inset, PlantMesh mesh)
     {
         int first = skeleton.BranchFirstRing[branch];
         int last = skeleton.BranchRings[branch] - 1;
@@ -194,7 +198,7 @@ internal static class PlantMesher
             VertexSway sway = new VertexSway(weight, skeleton.BranchPhase[branch], 0, 1);
             int row = first + ring;
             float along = share * skeleton.BranchLength[branch];
-            int added = AddRing(skeleton.RingPosition[row], skeleton.RingTurn[row], skeleton.RingRadius[row], sides, along, turns, sway, mesh);
+            int added = AddRing(skeleton.RingPosition[row], skeleton.RingTurn[row], inset * skeleton.RingRadius[row], sides, along, turns, sway, mesh);
             if (before >= 0)
             {
                 Bridge(before, added, sides, mesh);
@@ -206,8 +210,31 @@ internal static class PlantMesher
             }
 
             before = added;
-            ring = Math.Min(ring + stride, last);
+            int next = Math.Min(ring + stride, last);
+            while (inset < 1 && next > ring + 1 && LeavesTheWood(skeleton, row, first + next, inset))
+            {
+                next--;
+            }
+
+            ring = next;
         }
+    }
+
+    // Whether the straight piece between two rings comes out of the wood at a ring between them, as where a foot flares or a branch bends.
+    private static bool LeavesTheWood(PlantSkeleton skeleton, int from, int to, float inset)
+    {
+        for (int ring = from + 1; ring < to; ring++)
+        {
+            float share = (float)(ring - from) / (to - from);
+            Vector3 middle = Vector3.Lerp(skeleton.RingPosition[from], skeleton.RingPosition[to], share);
+            float radius = inset * float.Lerp(skeleton.RingRadius[from], skeleton.RingRadius[to], share);
+            if (Vector3.Distance(middle, skeleton.RingPosition[ring]) + radius > FlatSides * skeleton.RingRadius[ring])
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int Turns(float radius)

@@ -67,6 +67,44 @@ public sealed class PlantMesherTests
         _mesh.CountTriangles(0).Should().BeGreaterThan(whole - solids);
     }
 
+    [Theory]
+    [InlineData(PlantHabitType.Round, 0)]
+    [InlineData(PlantHabitType.Round, 2)]
+    [InlineData(PlantHabitType.Slender, 0)]
+    [InlineData(PlantHabitType.Weeping, 0)]
+    public void TheWoodOfAShadowLiesInsideAFlaredTrunk(PlantHabitType habit, int step)
+    {
+        PlantFile file = PlantHabits.Make(habit);
+        file.Flare = 0.8f;
+        PlantGrower.Grow(file, 0, _skeleton);
+
+        PlantMesher.BuildShadow(file, _skeleton, step, _mesh);
+
+        // The first rings of the first part are the trunk's; its foot stands where the drawn one does.
+        float below = 0.3f * _skeleton.BranchLength[0];
+        int looked = 0;
+        for (int triangle = 0; triangle < _mesh.CountTriangles(0); triangle++)
+        {
+            Vector3 a = _mesh.Positions[(int)_mesh.Indices[triangle * 3]];
+            Vector3 b = _mesh.Positions[(int)_mesh.Indices[(triangle * 3) + 1]];
+            Vector3 c = _mesh.Positions[(int)_mesh.Indices[(triangle * 3) + 2]];
+            if (MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) > below || _mesh.Indices[triangle * 3] > 40)
+            {
+                continue;
+            }
+
+            for (int i = 0; i <= 8; i++)
+            {
+                MeasureOut(Vector3.Lerp(a, c, i / 8f)).Should().BeLessThan(0.001f);
+                MeasureOut(Vector3.Lerp(a, b, i / 8f)).Should().BeLessThan(0.001f);
+                looked++;
+            }
+        }
+
+        looked.Should().BePositive();
+        _mesh.CountTriangles(0).Should().BeLessThan(1800);
+    }
+
     [Fact]
     public void ABlossomIsAPartOfItsOwnAtEveryLevel()
     {
@@ -98,6 +136,21 @@ public sealed class PlantMesherTests
             _mesh.Attributes[i].Normal.Y.Should().BeGreaterThan(0.9f);
             _mesh.Positions[i].Y.Should().BeInRange(-0.05f * file.Height, 1.25f * file.Height);
         }
+    }
+
+    // How far a place is outside the trunk as it is drawn, whose sides are flat.
+    private float MeasureOut(Vector3 place)
+    {
+        float least = float.MaxValue;
+        for (int i = 0; i <= 1000; i++)
+        {
+            Vector3 middle;
+            float radius;
+            _skeleton.Follow(0, i / 1000f, out middle, out _, out radius);
+            least = MathF.Min(least, Vector3.Distance(place, middle) - (radius * MathF.Cos(MathF.PI / 8)));
+        }
+
+        return least;
     }
 
     private float Top()
