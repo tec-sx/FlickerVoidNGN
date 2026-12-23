@@ -75,6 +75,9 @@ static const float Leeway = 0.2;
 
 static const float GaveWay = 0.25;
 
+// How near a history lies to what all of a frame's samples round a pixel say for the pixel to need no filter.
+static const float Settled = 0.01;
+
 // Under a half shadow a pixel wide the pixel's own sample is exact but for the edge's pixels, so the history is held to it,
 // with that much leeway for each of the eight samples round the pixel that says otherwise.
 static const float Disagreeing = 0.2;
@@ -353,8 +356,30 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float2 pixel = float2(id.xy) + 0.5;
     float3 position = WorldAtPixel(frame, pixel, depth);
     float viewDepth = dot(float4(position, 1), frame.DepthAxis);
-    float3 normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
-    float perPixel = max(distance(WorldAtPixel(frame, pixel + float2(1, 0), depth), position), 1e-5);
+    // This frame's samples round the pixel. Where they all say the same, and the history says it too, nothing is left to filter:
+    // most of a picture.
+    Texture2D raw = Textures[Pass.Raw];
+    Texture2D rawOcclusion = Textures[Pass.RawOcclusion];
+    int2 last = int2(frame.TargetSize) - 1;
+    float4 samples[33];
+    float occlusions[33];
+    float4 least = 1;
+    float4 most = 0;
+    float2 occlusionRange = float2(1, 0);
+    float4 widestNear = 0;
+    for (uint first = 0; first < 33; first++)
+    {
+        int2 at = clamp(int2(id.xy) + TapOffset(first), 0, last);
+        float4 value = raw.Load(int3(at, 0));
+        float there = rawOcclusion.Load(int3(at, 0)).r;
+        samples[first] = value;
+        occlusions[first] = there;
+        float4 lit = step(0.75, value);
+        least = min(least, lit);
+        most = max(most, lit);
+        widestNear = max(widestNear, (1 - lit) * value / WidthSteps);
+        occlusionRange = float2(min(occlusionRange.x, there), max(occlusionRange.y, there));
+    }
 
     // The motion is without the jitter, and each frame's samples were moved by its own.
     float2 motion = Textures[frame.GBufferMotion].Load(texel).xy;
@@ -364,21 +389,32 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float previousOcclusion;
     float count;
     ReadHistory(frame, previousPixel, depthThen, previous, previousOcclusion, count);
+    bool agreed = all(least == most) && occlusionRange.x == occlusionRange.y;
+    bool settled = count <= 0 || (all(abs(previous - most) < Settled) && abs(previousOcclusion - occlusionRange.x) < Settled);
+    if (agreed && settled)
+    {
+        visibility[id.xy] = most;
+        history[id.xy] = float4(occlusionRange.x, MaxHistory, viewDepth, 0);
+        return;
+    }
 
-    // This frame's samples on the pixel's own surface: the widest half shadow any blocked ray among them tells of, then the means.
-    Texture2D raw = Textures[Pass.Raw];
-    Texture2D rawOcclusion = Textures[Pass.RawOcclusion];
-    int2 last = int2(frame.TargetSize) - 1;
-    float4 samples[33];
-    float occlusions[33];
+    float3 normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
+    float perPixel = max(distance(WorldAtPixel(frame, pixel + float2(1, 0), depth), position), 1e-5);
+
+    // Those on the pixel's own surface, and the widest half shadow any blocked ray among them tells of. A sample farther off
+    // than the widest half shadow of them all and the occlusion's mean reach weighs nothing and is not looked at.
+    float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
+    float4 reachNear = min(widestNear * 0.5, Reach) + 1.5;
+    float needed = max(max(max(reachNear.r, reachNear.g), max(reachNear.b, reachNear.a)), occlusionReach + 0.5);
     float reaches[33];
     float4 widest = 0;
     for (uint tap = 0; tap < 33; tap++)
     {
         int2 offset = TapOffset(tap);
         int2 at = int2(id.xy) + offset;
+        float far = length(float2(offset));
         reaches[tap] = -1;
-        if (any(at < 0) || any(at > last))
+        if (any(at < 0) || any(at > last) || far > needed)
         {
             continue;
         }
@@ -386,17 +422,14 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         float depthThere = Textures[frame.Depth].Load(int3(at, 0)).r;
         float3 there = WorldAtPixel(frame, float2(at) + 0.5, depthThere);
         float3 normalThere = DecodeNormal(Textures[frame.GBufferNormal].Load(int3(at, 0)).xy);
-        float far = length(float2(offset));
         float off = abs(dot(there - position, normal));
         if (depthThere >= 1 || off > perPixel * (1 + far) * 0.5 + 0.002 * viewDepth || dot(normalThere, normal) < 0.9)
         {
             continue;
         }
 
-        float4 value = raw.Load(int3(at, 0));
-        samples[tap] = value;
-        occlusions[tap] = rawOcclusion.Load(int3(at, 0)).r;
         reaches[tap] = far;
+        float4 value = samples[tap];
         float4 blocked = step(value, 0.75);
         widest = max(widest, blocked * value / WidthSteps);
     }
@@ -405,11 +438,10 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float gathered = saturate((count - 1) / (MaxHistory - 1));
     float4 widthReach = min(widest * 0.5, Reach);
     float4 shadowReach = widthReach * lerp(1, 0.35, gathered);
-    float4 least = 1;
-    float4 most = 0;
+    least = 1;
+    most = 0;
     float4 own = step(0.75, samples[12]);
     float4 agreeing = 0;
-    float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
     float4 sum = 0;
     float4 sumWeights = 0;
     float4 wideSum = 0;
