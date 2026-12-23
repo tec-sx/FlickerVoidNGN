@@ -291,8 +291,8 @@ public sealed class PhysicsManager : IDisposable
         Jolt.Shape? weighted = null;
         if (description.Kind == BodyKindType.Dynamic && description.CenterOfMass != Vector3.Zero)
         {
-            Jolt.Shape shape = Shapes.Get(description.Shape);
-            weighted = new Jolt.OffsetCenterOfMassShape(in description.CenterOfMass, shape);
+            Jolt.Shape inner = Shapes.Get(description.Shape);
+            weighted = new Jolt.OffsetCenterOfMassShape(in description.CenterOfMass, inner);
             settings = new Jolt.BodyCreationSettings(weighted, in position, in rotation, Jolt.MotionType.Dynamic, PhysicsLayers.Of(description.Layer));
         }
 

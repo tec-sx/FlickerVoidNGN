@@ -8,6 +8,7 @@
 // light it met.
 
 #include "Frame.hlsl"
+#include "HitShading.hlsl"
 #include "Light.hlsl"
 #include "Material.hlsl"
 #include "Probes.hlsl"
@@ -37,9 +38,6 @@ static const uint GroupSize = 64;
 
 // How far a probe's rays look for a surface.
 static const float RayLength = 1000;
-
-// How far rays leaving a hit surface toward the lights start off it, along its normal.
-static const float HitOffset = 0.01;
 
 // How sharply a texel of a probe's map of distances favours the rays nearest its direction.
 static const float DistanceSharpness = 50;
@@ -79,19 +77,6 @@ float3 Rotate(float4 rotation, float3 vector)
 {
     float3 twice = 2 * cross(rotation.xyz, vector);
     return vector + rotation.w * twice + cross(rotation.xyz, twice);
-}
-
-// The sun's light on the surface, where a ray toward it meets nothing.
-float3 SunOn(FrameData frame, Material material, float3 origin, float3 normal)
-{
-    float3 toSun = -normalize(frame.SunDirection);
-    float3 sun = (1 - frame.Ambient) * Diffuse(material, dot(normal, toSun));
-    if (all(sun <= 0) || all(frame.SunLight <= 0))
-    {
-        return 0;
-    }
-
-    return sun * frame.SunLight * TraceVisibility(frame, origin, toSun, 1e6);
 }
 
 // The lamps' light on the surface; a lamp that casts shadows lights it where a ray toward it meets nothing.
@@ -140,13 +125,9 @@ float3 ShadeHit(FrameData frame, RayHit hit, float3 origin, float3 direction)
 
     Material material = LoadMaterial(frame, surface.Material);
     float3 lightOrigin = surface.Position + surface.Normal * HitOffset;
-    float3 indoorPoint = IndoorPoint(surface.Position, surface.Normal);
-    float3 light = frame.Ambient * IndoorAmbient(frame, indoorPoint);
-    light += SampleProbes(frame, surface.Position, surface.Normal, -direction);
-    light += SunOn(frame, material, lightOrigin, surface.Normal);
+    float3 light = SkyAndSunOn(frame, material, surface, direction);
     light += LampsOn(frame, material, surface.Position, lightOrigin, surface.Normal);
-    float3 shaded = ShadeSurface(material, surface.Albedo, light, 0, light, 0);
-    return shaded + material.Emissive * material.EmissiveIntensity;
+    return Leaving(material, surface, light);
 }
 
 [numthreads(GroupSize, 1, 1)]

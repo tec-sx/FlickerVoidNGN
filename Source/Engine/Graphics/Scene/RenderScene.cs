@@ -19,6 +19,8 @@ public sealed class RenderScene
     public readonly ProbeVolumes ProbeVolumes = new ProbeVolumes();
     public readonly InstanceBatches InstanceBatches = new InstanceBatches();
     public readonly IndoorVolumes Indoors = new IndoorVolumes();
+    public readonly WaterSurfaces Waters = new WaterSurfaces();
+    public readonly TouchPoints Touches = new TouchPoints();
 
     /// <summary>
     /// The row of <see cref="Indoors"/> the camera looks into, or -1: whatever stands between the camera and its box is cut away from
@@ -83,6 +85,8 @@ public sealed class RenderScene
         ProbeVolumes.Clear();
         InstanceBatches.Clear();
         Indoors.Clear();
+        Waters.Clear();
+        Touches.Clear();
         Cutaway = -1;
         CameraCount = 0;
         HasFocus = false;
@@ -105,6 +109,8 @@ public sealed class RenderScene
         ProbeVolumes.CopyFrom(other.ProbeVolumes);
         InstanceBatches.CopyFrom(other.InstanceBatches);
         Indoors.CopyFrom(other.Indoors);
+        Waters.CopyFrom(other.Waters);
+        Touches.CopyFrom(other.Touches);
         Cutaway = other.Cutaway;
         Skins.CopyFrom(other.Skins);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);

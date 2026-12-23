@@ -26,6 +26,7 @@ public sealed class GraphicsSettings
 
     public readonly ConfigVariable RayReconstruction;
     public readonly ConfigVariable DepthFades;
+    public readonly ConfigVariable Water;
     public readonly ConfigVariable SkinWeights;
     public readonly ConfigVariable Anisotropy;
 
@@ -54,6 +55,7 @@ public sealed class GraphicsSettings
         ViewportUpscaling = ConfigVariable.CreateChoice("r.ViewportUpscaling", "An editor viewport's upscaling where the GPU has DLSS: Off, Quality or Dlaa.", UpscaleMode.Off);
         RayReconstruction = ConfigVariable.CreateBoolean("r.RayReconstruction", "Denoises traced shadows and occlusion with DLSS Ray Reconstruction while DLSS upscales.", true);
         DepthFades = ConfigVariable.CreateBoolean("r.DepthFades", "Draws the main camera's depth fade.", true);
+        Water = ConfigVariable.CreateBoolean("r.Water", "Draws the scene's water.", true);
         SkinWeights = ConfigVariable.CreateInteger("r.SkinWeights", "The most joints that move a skinned vertex, 1 to 8, the strongest kept; fewer cost less.", SkinningPass.MostWeights, 1, SkinningPass.MostWeights);
         Anisotropy = ConfigVariable.CreateInteger("r.Anisotropy", "The most texels a material's textures are blended from along the view's slant, 1 to 16; 1 filters plainly.", 8, 1, Renderer.MostAnisotropy);
         RayStructureBudget = ConfigVariable.CreateInteger("r.RayStructureBudget", "The megabytes of ray tracing structures kept for meshes no frame traces now; past it the longest unused are released.", 256, 0, 4096);
@@ -63,7 +65,7 @@ public sealed class GraphicsSettings
         DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Debug.DebugView.Lit, false);
         _variables = new ConfigVariable[]
         {
-            LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades,
+            LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, Water,
             SkinWeights, Anisotropy, RayStructureBudget, VSync, MaxFps, DebugView,
         };
         for (int index = 0; index < _variables.Length; index++)
@@ -101,6 +103,7 @@ public sealed class GraphicsSettings
         renderer.Upscaling = (UpscaleMode)Upscaling.Integer;
         renderer.RayReconstruction = RayReconstruction.Boolean;
         renderer.DepthFades = DepthFades.Boolean;
+        renderer.Water = Water.Boolean;
         renderer.MaxSkinWeights = SkinWeights.Integer;
         renderer.Anisotropy = Anisotropy.Integer;
         renderer.RayStructureBudget = RayStructureBudget.Integer;

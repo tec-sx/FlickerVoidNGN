@@ -62,7 +62,7 @@ public sealed class ScreenTargets : IDisposable
         }
     }
 
-    /// <summary>A copy of the lit scene for glass to see through, made the first frame glass is in view; null until then.</summary>
+    /// <summary>A copy of the lit scene for water and glass to see through, made the first frame either is in view; null until then.</summary>
     public GpuTexture? Behind { get; private set; }
 
     /// <summary>Half the output's size, then halving again; the first ends up holding the whole glow.</summary>
@@ -97,7 +97,7 @@ public sealed class ScreenTargets : IDisposable
         TextureUsage readWrite = TextureUsage.ShaderRead | TextureUsage.ShaderWrite;
         TextureUsage hdrUsage = readWrite | TextureUsage.RenderTarget | TextureUsage.CopySource;
         Hdr = Create(width, height, HdrFormat, hdrUsage, "Scene HDR");
-        Depth = Create(width, height, DepthFormat, TextureUsage.DepthStencil | TextureUsage.ShaderRead, "Scene depth");
+        Depth = Create(width, height, DepthFormat, TextureUsage.DepthStencil | TextureUsage.ShaderRead | TextureUsage.CopySource, "Scene depth");
         GBuffer = new GBuffer(_device, width, height);
         ScreenShadows = Create(width, height, PixelFormat.Rgba8UNorm, readWrite, "Screen shadows");
         if (upscaled)

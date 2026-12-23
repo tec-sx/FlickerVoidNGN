@@ -120,6 +120,8 @@ struct FrameData
     // where it lies: the world's x and z of its first corner, then 1 over its width and its depth.
     uint GroundColor;
     float4 GroundColorRect;
+    // What the water's shaders share this frame (Water.hlsl), None without water in view.
+    uint Water;
 };
 
 static const uint FrameDataSize = 672;
@@ -227,6 +229,7 @@ FrameData LoadFrame(uint index)
     frame.MaterialSampler = buffer.Load<uint>(636);
     frame.GroundColor = buffer.Load<uint>(640);
     frame.GroundColorRect = buffer.Load<float4>(656);
+    frame.Water = buffer.Load<uint>(644);
     frame.Buffer = index;
     return frame;
 }

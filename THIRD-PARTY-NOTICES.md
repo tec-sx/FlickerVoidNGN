@@ -82,6 +82,12 @@ https://github.com/ValveSoftware/steam-audio (v4.6.1), Copyright (c) Valve Corpo
 Used in: `Source/Engine/Sound` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
 
 
+## Waterways and WebGL Water
+
+https://github.com/Arnklit/Waterways, Copyright (c) 2021 Kasper Arnklit Frandsen, and https://github.com/evanw/webgl-water, Copyright (c) 2011 Evan Wallace
+
+Used in: `Source/Engine/Graphics/Content/WaterSurface.hlsl` (a painting carried by the flow in two fading turns, after Waterways) and `Source/Engine/Graphics/Content/Caustics.hlsl` (light gathered by how small the patch it falls on gets, after WebGL Water). Both are licensed under the [MIT License](https://opensource.org/licenses/MIT); nothing of them was copied as it stands.
+
 ## NoesisGUI
 
 https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyright (c) Noesis Technologies S.L.

@@ -178,6 +178,13 @@ public sealed class RenderContext
     /// <summary>Whether opaque surfaces are drawn flat instead of lit.</summary>
     public bool FlatLook { get; internal set; }
 
+    /// <summary>Whether the scene's water is drawn, and the bindless index of what its shaders read this frame, or none without water in view.</summary>
+    public bool DrawsWater { get; internal set; }
+    public uint Water { get; internal set; } = GpuLight.None;
+
+    /// <summary>Whether the lens may reach into the scene's water.</summary>
+    public bool EyeInWater { get; internal set; }
+
     public DepthFade DepthFade { get; internal set; }
 
     /// <summary>Whether the depth fade is measured from <see cref="Focus"/>, else from the camera.</summary>
@@ -448,6 +455,7 @@ public sealed class RenderContext
         RayOcclusion = null;
         SkinDrawStart = 0;
         BatchDrawStart = 0;
+        Water = GpuLight.None;
         LightCount = 0;
         VisibleCount = 0;
         ShadowViewCount = 0;

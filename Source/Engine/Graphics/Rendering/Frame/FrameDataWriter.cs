@@ -336,6 +336,7 @@ internal sealed class FrameDataWriter : IDisposable
         data.GBufferMaterial = gBuffer.Material.BindlessIndex;
         data.GBufferObjectDepth = gBuffer.ObjectDepth.BindlessIndex;
         data.GBufferMotion = gBuffer.Motion.BindlessIndex;
+        data.Water = context.Water;
         data.Behind = GpuLight.None;
         GpuTexture? behind = targets.Behind;
         if (behind != null)

@@ -26,6 +26,8 @@ public sealed class OddNumbers
     public int IndoorVolumes;
     public int ProbeVolumes;
     public int Batches;
+    public int Waters;
+    public int Touches;
 
     /// <summary>Poses, whose rows are drawn as their mesh stands unposed.</summary>
     public int Poses;
@@ -34,7 +36,7 @@ public sealed class OddNumbers
     {
         get
         {
-            return Cameras + Moods + Settings + Meshes + Lights + FogVolumes + IndoorVolumes + ProbeVolumes + Batches + Poses;
+            return Cameras + Moods + Settings + Meshes + Lights + FogVolumes + IndoorVolumes + ProbeVolumes + Batches + Waters + Touches + Poses;
         }
     }
 
@@ -49,6 +51,8 @@ public sealed class OddNumbers
         IndoorVolumes = 0;
         ProbeVolumes = 0;
         Batches = 0;
+        Waters = 0;
+        Touches = 0;
         Poses = 0;
     }
 
@@ -67,6 +71,8 @@ public sealed class OddNumbers
         listed = Add(text, listed, IndoorVolumes, "indoor volume", "indoor volumes");
         listed = Add(text, listed, ProbeVolumes, "probe volume", "probe volumes");
         listed = Add(text, listed, Batches, "instance batch", "instance batches");
+        listed = Add(text, listed, Waters, "water surface", "water surfaces");
+        listed = Add(text, listed, Touches, "touch", "touches");
         listed = Add(text, listed, Poses, "pose, drawn unposed", "poses, drawn unposed");
         text.Append(". Rows are left out of the frame. This is told once until a frame comes without any.");
         return text.ToString();
