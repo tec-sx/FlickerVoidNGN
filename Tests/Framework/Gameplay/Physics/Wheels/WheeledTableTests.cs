@@ -143,6 +143,24 @@ public sealed class WheeledTableTests : IDisposable
     }
 
     [Fact]
+    public void ADrivenBodyBrakedToAStandSleepsWithinTwoSecondsThoughItsEngineStillTurned()
+    {
+        WheeledTable wheels = _builder.Build();
+        Entity car = _builder.Car(Vector3.Zero);
+        _builder.RunUpTo(car, 10);
+
+        wheels.SetInput(car, 0, 0, 1, 1);
+        while (MathF.Abs(wheels.GetSpeed(car)) > 0.2f)
+        {
+            _builder.Run(0.1f);
+        }
+
+        _builder.Run(2);
+
+        wheels.IsResting(car).Should().BeTrue();
+    }
+
+    [Fact]
     public void HalfTheGripStopsItInMoreThanAThirdMoreRoad()
     {
         WheeledTable wheels = _builder.Build();

@@ -30,6 +30,7 @@ public sealed class WheeledTable : IDisposable
     private const float LeanDamping = 31;
     private const float MostLeanOver = MathF.PI / 3;
     private const float SteersFrom = 0.1f;
+    private const float StandingSpeed = 0.5f;
 
     private static readonly Vector2[] FlatPull = { new Vector2(0, 1), new Vector2(0.45f, 1), new Vector2(1, 0.45f) };
 
@@ -127,6 +128,8 @@ public sealed class WheeledTable : IDisposable
         kept.Constraint = constraint;
         kept.Tester = tester;
         kept.Controller = constraint.GetController<Jolt.WheeledVehicleController>();
+        kept.Engine = kept.Controller.Engine;
+        kept.IdleRpm = description.IdleRpm;
         kept.WheelCount = wheels.Length;
         kept.Grip = description.Grip;
         kept.SlideGrip = description.SlideGrip;
@@ -324,6 +327,10 @@ public sealed class WheeledTable : IDisposable
             {
                 Roll(bodies[i], i);
             }
+            else if (row.Input.X == 0)
+            {
+                Idle(bodies[i], ref row);
+            }
         }
     }
 
@@ -346,6 +353,16 @@ public sealed class WheeledTable : IDisposable
         _listening--;
         row.Constraint.Enabled = false;
         _physics.System.RemoveStepListener(row.Constraint);
+    }
+
+    // An engine nobody asks for a pull turns on for seconds after its wheels stand, and Jolt lets no body sleep over one that does.
+    private void Idle(Entity body, ref Row row)
+    {
+        Vector3 velocity = _physics.GetVelocity(body);
+        if (velocity.LengthSquared() < StandingSpeed * StandingSpeed)
+        {
+            row.Engine.CurrentRPM = row.IdleRpm;
+        }
     }
 
     // Whether no wheel stands on what may move: such ground wakes the body through its wheels, so they stay in the steps.
@@ -725,9 +742,11 @@ public sealed class WheeledTable : IDisposable
     {
         public Jolt.VehicleConstraint Constraint;
         public Jolt.WheeledVehicleController Controller;
+        public Jolt.VehicleEngine Engine;
         public Jolt.VehicleCollisionTester Tester;
         public Vector4 Input;
         public int WheelCount;
+        public float IdleRpm;
         public float SteerAngle;
         public float Base;
         public float Grip;
