@@ -20,6 +20,7 @@ public sealed class TerrainExtension : GameModule
 
     private TerrainTable? _table;
     private TerrainSystem? _system;
+    private TerrainSystem? _loads;
 
     public override string Name
     {
@@ -42,8 +43,10 @@ public sealed class TerrainExtension : GameModule
     {
         _table = new TerrainTable(game);
         game.Components.Register(new TerrainKind(_table));
-        _system = new TerrainSystem(_table);
+        _system = new TerrainSystem(_table, false);
+        _loads = new TerrainSystem(_table, true);
         game.Frame.Add(FramePhaseType.Logic, _system, Order);
+        game.Frame.Add(FramePhaseType.Settled, _loads, Order);
     }
 
     public override bool Check(Game game, string path)
@@ -66,9 +69,10 @@ public sealed class TerrainExtension : GameModule
 
     public override void Unload(Game game)
     {
-        if (_system is not null)
+        if (_system is not null && _loads is not null)
         {
             game.Frame.Remove(_system);
+            game.Frame.Remove(_loads);
         }
 
         if (_table is not null)

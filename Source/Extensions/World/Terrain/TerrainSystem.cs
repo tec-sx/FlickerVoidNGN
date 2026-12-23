@@ -2,21 +2,32 @@ using Straylight.Framework;
 
 namespace Straylight.Extensions.Terrain;
 
-/// <summary>Keeps the ground in step with what sculpts it, before the other extensions' Logic asks about it, in play and while editing.</summary>
+/// <summary>
+/// Keeps the ground in step with what sculpts it, before the other extensions' Logic asks about it, in play and while editing. A second
+/// one in <see cref="FramePhaseType.Settled"/> makes the whole of a ground a scene brought in this frame, before it is drawn.
+/// </summary>
 internal sealed class TerrainSystem : GameSystem
 {
     private readonly TerrainTable _table;
+    private readonly bool _afterLoads;
 
-    public TerrainSystem(TerrainTable table)
+    public TerrainSystem(TerrainTable table, bool afterLoads)
         : base("Terrain")
     {
         _table = table;
+        _afterLoads = afterLoads;
         RunsWhileEditing = true;
         RunsWhilePaused = true;
     }
 
     public override void Update(in FrameTime time)
     {
+        if (_afterLoads)
+        {
+            _table.SettleLoaded();
+            return;
+        }
+
         _table.Update();
     }
 }

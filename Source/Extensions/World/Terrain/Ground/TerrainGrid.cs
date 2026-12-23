@@ -163,6 +163,16 @@ internal sealed class TerrainGrid
         return Vector3.Normalize(way);
     }
 
+    /// <summary>Whether a sample has no ground round it: every cell it is a corner of is a hole.</summary>
+    public bool IsInHole(int sampleX, int sampleZ)
+    {
+        int west = Math.Max(sampleX - 1, 0);
+        int east = Math.Min(sampleX, SamplesX - 2);
+        int north = Math.Max(sampleZ - 1, 0) * (SamplesX - 1);
+        int south = Math.Min(sampleZ, SamplesZ - 2) * (SamplesX - 1);
+        return (Cells[north + west] & Cells[north + east] & Cells[south + west] & Cells[south + east] & Hole) != 0;
+    }
+
     /// <summary>The final layers' weights by their numbers, summing to 1; how many layers there are, or 0 where there is no ground.</summary>
     public int GetLayerWeights(float x, float z, Span<float> weights)
     {

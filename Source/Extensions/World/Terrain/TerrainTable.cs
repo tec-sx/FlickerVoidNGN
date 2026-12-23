@@ -7,6 +7,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Extensions.Terrain.Tiles;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -27,17 +28,20 @@ public sealed class TerrainTable
     private readonly float[] _heights = new float[TerrainGrid.TileSamples * TerrainGrid.TileSamples];
     private readonly uint[] _control = new uint[TerrainGrid.TileSamples * TerrainGrid.TileSamples];
     private readonly byte[] _cells = new byte[TerrainGrid.TileCells * TerrainGrid.TileCells];
+    private readonly TerrainTiles _tiles;
     private TerrainGrid? _grid;
     private Entity _ground = Entity.None;
     private string _path = string.Empty;
     private int _generation;
     private bool _headChanged;
     private bool _turnTold;
+    private bool _isFresh;
 
     internal TerrainTable(Game game)
     {
         _game = game;
         _log = game.Engine.Log.Category("Terrain");
+        _tiles = new TerrainTiles(game);
         game.Engine.Resources.Changed += FollowFile;
     }
 
@@ -85,6 +89,14 @@ public sealed class TerrainTable
             return _grid is null || !_grid.IsWaiting(TileFlags.Waiting);
         }
     }
+
+    /// <summary>
+    /// While true the bodies of changed tiles wait, as during a stroke of a brush, so paths are found anew once, when it is over.
+    /// </summary>
+    public bool HoldsBodies { get; set; }
+
+    /// <summary>The place whose tiles are made anew first, such as where a brush is.</summary>
+    public Vector3 Focus { get; set; }
 
     /// <summary>The final ground's box in the world; empty without a ground.</summary>
     public Bounds Box
@@ -272,6 +284,12 @@ public sealed class TerrainTable
         return true;
     }
 
+    /// <summary>Whether the entity is one of the ground's tiles, such as a body a ray met.</summary>
+    public bool IsTile(Entity entity)
+    {
+        return _tiles.IsTile(entity);
+    }
+
     /// <summary>
     /// The ground from above for a map, north (least z) at the top: its colour under a light from the north-west, RGBA a texel, holes
     /// see-through.
@@ -397,6 +415,7 @@ public sealed class TerrainTable
         }
 
         _nextChanges.Add(_grid.Box);
+        _tiles.End();
         _grid = null;
         _ground = Entity.None;
         _path = string.Empty;
@@ -546,6 +565,26 @@ public sealed class TerrainTable
 
         FollowEntity(_grid);
         MakeFinal(_grid, _nextChanges);
+        _tiles.Make(_grid, Focus, int.MaxValue, false);
+        _isFresh = false;
+    }
+
+    /// <summary>Makes all of a ground loaded since the last call, once whatever shapes it was read too, so it is never seen half made.</summary>
+    internal void SettleLoaded()
+    {
+        if (_isFresh)
+        {
+            SettleNow();
+        }
+    }
+
+    /// <summary>What waits of each tile, for tests and tools.</summary>
+    internal ReadOnlySpan<TileFlags> Waiting
+    {
+        get
+        {
+            return Loaded().Flags;
+        }
     }
 
     /// <summary>Whether a living entity other than this one has the ground; a destroyed one may still, as a travel loads one scene over another.</summary>
@@ -568,7 +607,7 @@ public sealed class TerrainTable
         return true;
     }
 
-    /// <summary>A frame: last frame's changes go, and the final ground is made where the base or a modifier changed.</summary>
+    /// <summary>A frame: last frame's changes go, the final ground is made where the base or a modifier changed, and some tiles after it.</summary>
     internal void Update()
     {
         if (_grid is not null)
@@ -579,10 +618,20 @@ public sealed class TerrainTable
         _changes.Clear();
         _changes.AddRange(_nextChanges);
         _nextChanges.Clear();
-        if (_grid is not null)
+        if (_grid is null)
         {
-            MakeFinal(_grid, _changes);
+            return;
         }
+
+        MakeFinal(_grid, _changes);
+        int most = TerrainTiles.PerFrame;
+        if (_isFresh)
+        {
+            most = int.MaxValue;
+            _isFresh = false;
+        }
+
+        _tiles.Make(_grid, Focus, most, HoldsBodies);
     }
 
     internal void Dispose()
@@ -651,7 +700,9 @@ public sealed class TerrainTable
         grid.Origin = _game.Transforms.GetWorldPosition(ground);
         grid.MarkAll(TileFlags.Waiting);
         MakeFinal(grid, null);
+        _tiles.Begin(grid, ground);
         _grid = grid;
+        _isFresh = true;
         _generation++;
         _nextChanges.Add(grid.Box);
     }
@@ -729,7 +780,7 @@ public sealed class TerrainTable
         _nextChanges.Add(grid.Box);
         grid.Origin = place;
         _nextChanges.Add(grid.Box);
-        grid.MarkAll(TileFlags.Ground);
+        grid.MarkAll(TileFlags.Ground | TileFlags.Body);
     }
 
     // A head changed by another hand makes the ground anew; one that says what this one does was written by Save.
