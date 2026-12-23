@@ -132,7 +132,11 @@ public sealed class Checks : CheckRoller
 
         record.Attempts++;
         result.Attempt = record.Attempts;
-        EntityId occasion = new EntityId(key.Roller).Combine(new EntityId(key.Subject)).Combine(new EntityId((ulong)record.Attempts));
+        EntityId roller = new EntityId(key.Roller);
+        EntityId subject = new EntityId(key.Subject);
+        EntityId attempt = new EntityId((ulong)record.Attempts);
+        EntityId both = roller.Combine(subject);
+        EntityId occasion = both.Combine(attempt);
         SeededRandom random = _game.Random.Make(check.Id, occasion.Value);
         result.Dice = CheckDice.Roll(ref random, check.Dice, check.Sides, advantage);
         result.Total = number + result.Dice;
@@ -284,7 +288,8 @@ public sealed class Checks : CheckRoller
             record.MarginAtFailure = reader.ReadNumber();
             if (!check.IsNone)
             {
-                _records[new CheckKey(check, roller, subject)] = record;
+                CheckKey key = new CheckKey(check, roller, subject);
+                _records[key] = record;
             }
         }
     }

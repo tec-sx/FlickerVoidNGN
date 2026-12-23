@@ -162,13 +162,15 @@ public sealed class AbilityManager
     /// <summary>Lets go of a running ability: it ends, and its end's effects follow. False when it doesn't run.</summary>
     public bool Release(Entity user, AbilityDefinition ability)
     {
-        return Finish(FindRun(user, ability), AbilityEventType.Ended);
+        int at = FindRun(user, ability);
+        return Finish(at, AbilityEventType.Ended);
     }
 
     /// <summary>Cuts a running ability short. False when it doesn't run.</summary>
     public bool Cancel(Entity user, AbilityDefinition ability)
     {
-        return Finish(FindRun(user, ability), AbilityEventType.Cancelled);
+        int at = FindRun(user, ability);
+        return Finish(at, AbilityEventType.Cancelled);
     }
 
     /// <summary>Goes on with what runs: applies what a timeline's <c>Use</c> reached, and ends what ended, was let go or was lost.</summary>
@@ -279,7 +281,8 @@ public sealed class AbilityManager
             spent.ReadyAtHour = reader.ReadDouble();
             if (!ability.IsNone)
             {
-                _spent[new AbilityKey(ability, owner)] = spent;
+                AbilityKey key = new AbilityKey(ability, owner);
+                _spent[key] = spent;
             }
         }
     }
@@ -341,7 +344,8 @@ public sealed class AbilityManager
         Apply(at);
         if (!ability.Hold)
         {
-            Finish(FindRun(user, ability), AbilityEventType.Ended);
+            at = FindRun(user, ability);
+            Finish(at, AbilityEventType.Ended);
         }
 
         return true;
@@ -567,7 +571,8 @@ public sealed class AbilityManager
             AttributeDefinition? attribute = ability.Costs[i].Attribute.Value;
             if (attribute is not null)
             {
-                _sheets.Change(sheet, attribute, ability.Costs[i].GetValue(level));
+                float value = ability.Costs[i].GetValue(level);
+                _sheets.Change(sheet, attribute, value);
             }
         }
 
@@ -576,7 +581,8 @@ public sealed class AbilityManager
             return;
         }
 
-        AbilityKey key = new AbilityKey(ability.Id, _sheets.GetKey(user));
+        ulong owner = _sheets.GetKey(user);
+        AbilityKey key = new AbilityKey(ability.Id, owner);
         AbilitySpent spent;
         _spent.TryGetValue(key, out spent);
         spent.Uses++;
@@ -586,7 +592,8 @@ public sealed class AbilityManager
 
     private void GiveUsesBack(Sheet sheet, AbilityDefinition ability)
     {
-        AbilityKey key = new AbilityKey(ability.Id, _sheets.GetKey(sheet));
+        ulong owner = _sheets.GetKey(sheet);
+        AbilityKey key = new AbilityKey(ability.Id, owner);
         AbilitySpent spent;
         if (_spent.TryGetValue(key, out spent) && spent.Uses > 0)
         {
@@ -601,7 +608,8 @@ public sealed class AbilityManager
         AbilitySpent spent = default;
         if (_spent.Count > 0)
         {
-            AbilityKey key = new AbilityKey(ability.Id, _sheets.GetKey(user));
+            ulong owner = _sheets.GetKey(user);
+            AbilityKey key = new AbilityKey(ability.Id, owner);
             _spent.TryGetValue(key, out spent);
         }
 
