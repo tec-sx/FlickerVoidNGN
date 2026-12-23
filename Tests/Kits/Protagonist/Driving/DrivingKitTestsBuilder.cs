@@ -23,6 +23,7 @@ public sealed class DrivingKitTestsBuilder : IDisposable
 {
     public const float FrameSeconds = 1f / 60;
     public const string CarId = "00000000000000c1";
+    public const string TrailerId = "00000000000000c2";
     public const string PlayerId = "00000000000000a1";
     public const string FriendId = "00000000000000a2";
     public const string CameraId = "00000000000000e1";
@@ -37,11 +38,12 @@ public sealed class DrivingKitTestsBuilder : IDisposable
             { "id": "Input.Drive.HandBrake", "bindings": [ { "key": "Space" } ] },
             { "id": "Input.Drive.Lamps", "bindings": [ { "key": "L" } ] },
             { "id": "Input.Drive.Horn", "bindings": [ { "key": "H" } ] },
+            { "id": "Input.Drive.Trailer", "bindings": [ { "key": "T" } ] },
             { "id": "Input.Drive.Leave", "bindings": [ { "key": "E" } ] }
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Point" ] },
-            { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.Brake", "Input.Drive.HandBrake", "Input.Drive.Lamps", "Input.Drive.Horn", "Input.Drive.Leave" ] }
+            { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.Brake", "Input.Drive.HandBrake", "Input.Drive.Lamps", "Input.Drive.Horn", "Input.Drive.Trailer", "Input.Drive.Leave" ] }
           ],
           "world": "Input.Context.World"
         }
@@ -70,6 +72,8 @@ public sealed class DrivingKitTestsBuilder : IDisposable
 
     public Entity Car => Find(CarId);
 
+    public Entity Trailer => Find(TrailerId);
+
     public Entity Player => Find(PlayerId);
 
     public List<VehicleEvent> Told => _told;
@@ -85,6 +89,13 @@ public sealed class DrivingKitTestsBuilder : IDisposable
     public DrivingKitTestsBuilder WithPlayerAt(float x, float z)
     {
         _player = new Vector3(x, 0.9f, z);
+        return this;
+    }
+
+    /// <summary>A trailer straight behind the car, its middle so far from the car's.</summary>
+    public DrivingKitTestsBuilder WithTrailerBehind(float metres)
+    {
+        _entities.Add("{ \"id\": \"" + TrailerId + "\", \"name\": \"Trailer\", \"transform\": { \"position\": " + Text(new Vector3(0, 0, -metres)) + " }, \"vehicle\": { \"file\": \"" + VehiclesExtension.Trailer + "\" } }");
         return this;
     }
 

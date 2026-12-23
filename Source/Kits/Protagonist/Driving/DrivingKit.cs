@@ -70,6 +70,7 @@ public sealed class DrivingKit : GameModule
             new DrivingKey(_setup.HandBrake, "Driving.Key.HandBrake", "Handbrake"),
             new DrivingKey(_setup.Lamps, "Driving.Key.Lamps", "Lights"),
             new DrivingKey(_setup.Horn, "Driving.Key.Horn", "Horn"),
+            new DrivingKey(_setup.Trailer, "Driving.Key.Trailer", "Hitch or unhitch"),
             new DrivingKey(_setup.Leave, "Driving.Key.Leave", "Get out"),
         };
     }

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Vehicles.Tests.Towing;
@@ -67,6 +68,59 @@ public class VehicleTowingTests
         builder.Towing.Hitch(van, builder.Trailer).Should().BeFalse();
         builder.Towing.Hitch(van, van).Should().BeFalse();
         builder.Towing.FindTrailer(van).Should().Be(Entity.None);
+    }
+
+    [Theory]
+    [InlineData("Van", 0.9f, HitchStateType.Ready)]
+    [InlineData("Van", 2.5f, HitchStateType.TooFar)]
+    [InlineData("Van", 7, HitchStateType.NoTrailer)]
+    [InlineData("Motorcycle", 0.9f, HitchStateType.NoBall)]
+    public void ADriverIsToldOfATrailerNearAndWhyItCannotBeHungOn(string name, float back, HitchStateType expected)
+    {
+        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder(name).Unhitched(back).Build();
+
+        HitchStateType state = builder.Towing.GetHitchState(builder.World.Vehicle, out Entity trailer);
+
+        state.Should().Be(expected);
+        trailer.Should().Be(expected == HitchStateType.NoTrailer ? Entity.None : builder.Trailer);
+    }
+
+    [Fact]
+    public void ATrailerIsHungOnAndLetGoOnlySlowly()
+    {
+        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder().Unhitched(0.9f).Build();
+        Entity van = builder.World.Vehicle;
+
+        builder.World.Physics.SetVelocity(van, new Vector3(0, 0, 4));
+        builder.World.Run(2f / 60);
+        builder.Towing.GetHitchState(van, out _).Should().Be(HitchStateType.TooFast);
+
+        builder.Towing.Hitch(builder.Trailer, van).Should().BeTrue("a scene and a script may, at any speed");
+        builder.World.Drive(0, 0, 1);
+        builder.World.Run(2);
+        builder.Towing.GetHitchState(van, out _).Should().Be(HitchStateType.Hitched);
+        builder.World.Drive(1);
+        builder.World.Run(3);
+        builder.Towing.GetHitchState(van, out _).Should().Be(HitchStateType.TooFast);
+    }
+
+    [Fact]
+    public void ATrailerThatHangsOnAnotherOrLiesOnItsSideIsNotForTheTaking()
+    {
+        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder().Unhitched(0.9f).WithAnotherVanAt(2.2f).Build();
+        Entity van = builder.World.Vehicle;
+        Entity other = builder.World.Find(VehicleTowingTestsBuilder.OtherId);
+
+        builder.World.Vehicles.Park(builder.Trailer, builder.PlaceOf(builder.Trailer) + new Vector3(1.1f, 0, 0), Quaternion.Identity);
+        builder.Towing.Hitch(builder.Trailer, other).Should().BeTrue();
+        builder.Towing.GetHitchState(van, out Entity taken).Should().Be(HitchStateType.Taken);
+        taken.Should().Be(builder.Trailer);
+        builder.Towing.Unhitch(other);
+
+        Vector3 place = builder.PlaceOf(builder.Trailer) + new Vector3(0, 1.2f, -1);
+        builder.World.Vehicles.Park(builder.Trailer, place, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1.9f));
+        builder.World.Run(5);
+        builder.Towing.GetHitchState(van, out _).Should().Be(HitchStateType.Overturned);
     }
 
     [Fact]

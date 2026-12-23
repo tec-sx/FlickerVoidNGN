@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Input;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Input;
@@ -45,8 +46,9 @@ public sealed class CourtyardHudTests
         DrivingKey[] keys = driving.GetKeys();
         DrivingPrompt driven = new DrivingPrompt(game, keys);
         PromptModel prompt = new PromptModel();
+        DriveReading reading = new DriveReading();
 
-        driven.Show(prompt);
+        driven.Show(prompt, in reading);
 
         prompt.Offers[0].Keys.Should().Equal("W", "A", "S", "D");
         prompt.Offers[0].Name.Should().Be("Drive and steer");
@@ -58,9 +60,40 @@ public sealed class CourtyardHudTests
         InputBinding other = InputBinding.OfKey(Key.Q);
         Tag brake = game.Tags.Declare("Input.Drive.HandBrake");
         game.Input!.Bindings.Bind(brake, Vector2.UnitX, in other);
-        driven.Show(prompt);
+        driven.Show(prompt, in reading);
 
         prompt.Offers[1].Keys.Should().Equal("Q");
+    }
+
+    [Fact]
+    public void WithATrailerNearItsKeySaysWhatItDoesOrWhyItDoesNothing()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        Game game = builder.Build();
+        DrivingPrompt driven = new DrivingPrompt(game, new DrivingKit().GetKeys());
+        PromptModel prompt = new PromptModel();
+        DriveReading reading = new DriveReading { Trailer = HitchStateType.TooFar };
+
+        driven.Show(prompt, in reading);
+        prompt.Offers[2].Keys.Should().Equal("T");
+        prompt.Offers[2].Name.Should().Be("Hitch trailer");
+        prompt.Offers[2].IsAvailable.Should().BeFalse();
+        prompt.Offers[2].LockedReason.Should().Be("Back up closer");
+
+        reading.Trailer = HitchStateType.Ready;
+        driven.Show(prompt, in reading);
+        prompt.Offers[2].IsAvailable.Should().BeTrue();
+        prompt.Offers[2].IsLocked.Should().BeFalse();
+
+        reading.Trailer = HitchStateType.Hitched;
+        reading.IsTowing = true;
+        driven.Show(prompt, in reading);
+        prompt.Offers[2].Name.Should().Be("Unhitch trailer");
+
+        reading = new DriveReading();
+        driven.Show(prompt, in reading);
+        prompt.Offers[2].Name.Should().Be("Get out");
+        prompt.Offers[3].IsShown.Should().BeFalse();
     }
 
     [Fact]

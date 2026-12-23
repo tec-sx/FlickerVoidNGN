@@ -9,8 +9,8 @@ using Straylight.Kits.Driving;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// What a hand would do to drive the yard's car (<c>--drive</c>), for a run with nobody at the keys: click on it, wait to be seated, pull
-/// away, steer, brake and get out.
+/// What a hand would do to drive the yard's car (<c>--drive</c>), for a run with nobody at the keys: click on it, wait to be seated, hitch
+/// the trailer behind it, pull away, steer, brake and get out.
 /// </summary>
 internal sealed class DrivingHand
 {
@@ -24,6 +24,7 @@ internal sealed class DrivingHand
     private float _seated;
     private float _fastest;
     private int _step;
+    private bool _towed;
 
     public DrivingHand(Game game, EntityId car)
     {
@@ -39,7 +40,7 @@ internal sealed class DrivingHand
     {
         get
         {
-            return _step == 6 && _driving.Boardings.GetState(_game.Player) == BoardingStateType.None;
+            return _step == 7 && _driving.Boardings.GetState(_game.Player) == BoardingStateType.None;
         }
     }
 
@@ -60,10 +61,10 @@ internal sealed class DrivingHand
             return;
         }
 
-        if (_step == 5)
+        if (_step == 6)
         {
             Add(InputEvent.KeyUp(Key.E));
-            _step = 6;
+            _step = 7;
             return;
         }
 
@@ -75,22 +76,29 @@ internal sealed class DrivingHand
 
         _seated += seconds;
         _fastest = MathF.Max(_fastest, reading.Speed);
+        _towed |= reading.IsTowing;
         if (_step == 2)
         {
-            Add(InputEvent.KeyDown(Key.W));
+            Add(InputEvent.KeyDown(Key.T));
             _step = 3;
         }
-        else if (_step == 3 && _seated > Pulls)
+        else if (_step == 3)
+        {
+            Add(InputEvent.KeyUp(Key.T));
+            Add(InputEvent.KeyDown(Key.W));
+            _step = 4;
+        }
+        else if (_step == 4 && _seated > Pulls)
         {
             Add(InputEvent.KeyUp(Key.W));
             Add(InputEvent.KeyDown(Key.D));
-            _step = 4;
+            _step = 5;
         }
-        else if (_step == 4 && _seated > Steers)
+        else if (_step == 5 && _seated > Steers)
         {
             Add(InputEvent.KeyUp(Key.D));
             Add(InputEvent.KeyDown(Key.E));
-            _step = 5;
+            _step = 6;
         }
     }
 
@@ -103,7 +111,8 @@ internal sealed class DrivingHand
         string end = "The player did not get the car driven.";
         if (IsDone)
         {
-            end = "The player drove the car at " + speed + " km/h and left it at " + x + ", " + z + ".";
+            string with = _towed ? " with the trailer" : string.Empty;
+            end = "The player drove the car" + with + " at " + speed + " km/h and left it at " + x + ", " + z + ".";
         }
 
         Console.WriteLine(end);

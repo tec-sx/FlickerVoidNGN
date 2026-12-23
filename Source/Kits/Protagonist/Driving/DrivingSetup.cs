@@ -17,6 +17,9 @@ public sealed class DrivingSetup
     public string HandBrake = "Input.Drive.HandBrake";
     public string Lamps = "Input.Drive.Lamps";
     public string Horn = "Input.Drive.Horn";
+
+    /// <summary>Hangs the trailer near on, or lets go the one it tows.</summary>
+    public string Trailer = "Input.Drive.Trailer";
     public string Leave = "Input.Drive.Leave";
 
     /// <summary>Whether the picture follows the vehicle; without it the scene's cameras stay in charge.</summary>

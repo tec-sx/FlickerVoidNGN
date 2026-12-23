@@ -102,16 +102,16 @@ public sealed class PromptOffer : Model
         Set(ref _shown, true, ShownChanged);
     }
 
-    /// <summary>Several keys that do one thing, such as those that steer.</summary>
-    internal void Show(string[] keys, string name)
+    /// <summary>Several keys that do one thing, such as those that steer, and why they do nothing now, or nothing.</summary>
+    internal void Show(string[] keys, string name, string reason)
     {
         _key = string.Empty;
         _keys = keys;
         Notify(KeysChanged);
         Set(ref _name, name, NameChanged);
-        Set(ref _available, true, AvailableChanged);
-        Set(ref _locked, false, LockedChanged);
-        Set(ref _reason, string.Empty, ReasonChanged);
+        Set(ref _available, reason.Length == 0, AvailableChanged);
+        Set(ref _locked, reason.Length > 0, LockedChanged);
+        Set(ref _reason, reason, ReasonChanged);
         Set(ref _progress, 0, ProgressChanged);
         Odds.Hide();
         Set(ref _shown, true, ShownChanged);

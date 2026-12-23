@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Extensions.Vehicles;
+using Straylight.Extensions.Vehicles.Towing;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Input;
@@ -28,6 +29,7 @@ internal sealed class DrivingSystem : GameSystem
     private readonly Tag _handBrake;
     private readonly Tag _lamps;
     private readonly Tag _horn;
+    private readonly Tag _trailer;
     private readonly Tag _leave;
     private Entity _vehicle;
     private VehicleControls _asked;
@@ -48,6 +50,7 @@ internal sealed class DrivingSystem : GameSystem
         _handBrake = game.Tags.Declare(setup.HandBrake);
         _lamps = game.Tags.Declare(setup.Lamps);
         _horn = game.Tags.Declare(setup.Horn);
+        _trailer = game.Tags.Declare(setup.Trailer);
         _leave = game.Tags.Declare(setup.Leave);
     }
 
@@ -183,9 +186,28 @@ internal sealed class DrivingSystem : GameSystem
             _vehicles.Honk(_vehicle);
         }
 
+        if (input.WasPressed(_trailer))
+        {
+            ToggleTrailer();
+        }
+
         if (input.WasPressed(_leave))
         {
             _boardings.Leave(_game.Player);
+        }
+    }
+
+    private void ToggleTrailer()
+    {
+        Entity trailer;
+        HitchStateType state = _vehicles.Towing.GetHitchState(_vehicle, out trailer);
+        if (state == HitchStateType.Ready)
+        {
+            _vehicles.Towing.Hitch(trailer, _vehicle);
+        }
+        else if (state == HitchStateType.Hitched)
+        {
+            _vehicles.Towing.Unhitch(trailer);
         }
     }
 
@@ -199,6 +221,9 @@ internal sealed class DrivingSystem : GameSystem
         Reading.Indicators = _vehicles.Lamps.GetIndicators(_vehicle);
         Reading.IsHandBrakeOn = _asked.HandBrake > 0;
         Reading.IsStalled = _vehicles.Wear.IsStalled(_vehicle);
+        Entity trailer;
+        Reading.Trailer = _vehicles.Towing.GetHitchState(_vehicle, out trailer);
+        Reading.IsTowing = _vehicles.Towing.GetTrailer(_vehicle) == trailer && !trailer.IsNone;
         float condition = 1;
         for (int i = (int)VehicleSideType.Front; i <= (int)VehicleSideType.Right; i++)
         {

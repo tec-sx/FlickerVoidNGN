@@ -11,7 +11,7 @@ public sealed class PromptModel : Model
     private static readonly PropertyChangedEventArgs KindChanged = new PropertyChangedEventArgs(nameof(Kind));
 
     // One for each action of driving; a thing has fewer offers.
-    private const int Slots = 7;
+    private const int Slots = 8;
 
     private readonly List<PromptOffer> _offers = new List<PromptOffer>();
     private string _title = string.Empty;
