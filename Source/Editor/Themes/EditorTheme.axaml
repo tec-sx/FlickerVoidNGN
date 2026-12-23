@@ -1411,6 +1411,17 @@
     <Setter Property="BorderBrush" Value="{StaticResource EditorHintBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <Style Selector="Border.tagPicker ScrollViewer.tagTree">
+    <Setter Property="MaxHeight" Value="300" />
+  </Style>
+  <Style Selector="Border.tagPicker.manager">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Border.tagPicker.manager ScrollViewer.tagTree">
+    <Setter Property="MaxHeight" Value="Infinity" />
+  </Style>
   <Style Selector="Border.tagPickerBar">
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="9,0" />

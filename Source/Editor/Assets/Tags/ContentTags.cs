@@ -6,7 +6,8 @@ using System.Text.Json.Nodes;
 namespace Straylight.Editor.Assets.Tags;
 
 /// <summary>
-/// The tags a content file holds: the text values under a key that names tags (tags, tag, requiredTags...), alone or in a list.
+/// The tags a content file holds: the text values under a key that names tags (tags, tag, requiredTags...), alone or in a list, and
+/// anywhere else those that are one of the known tags and have a dot, such as a definition's id and what names it.
 /// Renames and removals give the file's new contents, or null when the file holds none of the tags.
 /// </summary>
 public sealed class ContentTags
@@ -15,9 +16,21 @@ public sealed class ContentTags
 
     private static readonly JsonSerializerOptions WriteOptions = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    private readonly IReadOnlySet<string> _known;
     private readonly List<string> _found = new List<string>();
     private string _from = "";
     private string? _to;
+
+    public ContentTags(IReadOnlySet<string> known)
+    {
+        _known = known;
+    }
+
+    /// <summary>Whether the property holds tags by its name: <c>tag</c>, <c>requiredTags</c>, and not <c>stage</c>.</summary>
+    public static bool IsTagKey(string key)
+    {
+        return key.StartsWith("tag", StringComparison.OrdinalIgnoreCase) || key.Contains("Tag", StringComparison.Ordinal);
+    }
 
     /// <summary>Every tag the file holds, in the order they appear, as often as they appear.</summary>
     public IReadOnlyList<string> Find(byte[] json)
@@ -85,16 +98,21 @@ public sealed class ContentTags
 
             foreach (string key in keys)
             {
-                bool tagKey = key.Contains("tag", StringComparison.OrdinalIgnoreCase);
+                bool tagKey = IsTagKey(key);
                 JsonNode? child = container[key];
                 if (child is null)
                 {
                     continue;
                 }
 
-                if (tagKey && child.GetValueKind() == JsonValueKind.String)
+                if (child.GetValueKind() == JsonValueKind.String)
                 {
                     string tag = child.GetValue<string>();
+                    if (!tagKey && !IsKnown(tag))
+                    {
+                        continue;
+                    }
+
                     string? kept = Visit(tag);
                     if (kept != tag)
                     {
@@ -136,9 +154,14 @@ public sealed class ContentTags
                 continue;
             }
 
-            if (holdsTags && item.GetValueKind() == JsonValueKind.String)
+            if (item.GetValueKind() == JsonValueKind.String)
             {
                 string tag = item.GetValue<string>();
+                if (!holdsTags && !IsKnown(tag))
+                {
+                    continue;
+                }
+
                 string? kept = Visit(tag);
                 if (kept is null)
                 {
@@ -161,6 +184,12 @@ public sealed class ContentTags
         }
 
         return changed;
+    }
+
+    /// <summary>Whether a text outside a tag key is a tag: one word alone may be anything, such as a kind.</summary>
+    public bool IsKnown(string text)
+    {
+        return text.Contains('.') && _known.Contains(text);
     }
 
     /// <summary>The tag's new name: the same to keep it, null to remove it; while finding, it is only counted.</summary>
