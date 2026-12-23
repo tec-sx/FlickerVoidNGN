@@ -14,6 +14,7 @@ public class VehicleDriveSystemTests
         using VehicleTableTestsBuilder builder = Driven();
         builder.SpeedUp(10);
         builder.Drive(-1);
+        builder.Run(0.1f);
         float slowest = 10;
         for (int i = 0; i < 60 * 12; i++)
         {
