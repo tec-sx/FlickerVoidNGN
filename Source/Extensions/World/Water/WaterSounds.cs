@@ -55,7 +55,8 @@ internal sealed class WaterSounds
         int row;
         if (_waters.TryGetRow(body, out row))
         {
-            Play(_waters.GetLook(row).SplashSound, point);
+            WaterLook look = _waters.GetLook(row);
+            Play(look.SplashSound, point);
         }
     }
 
@@ -64,7 +65,8 @@ internal sealed class WaterSounds
         int row;
         if (_waters.TryGetRow(body, out row))
         {
-            Play(_waters.GetLook(row).WadeSound, point);
+            WaterLook look = _waters.GetLook(row);
+            Play(look.WadeSound, point);
         }
     }
 

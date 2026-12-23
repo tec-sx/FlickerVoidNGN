@@ -5,6 +5,7 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Shapes;
 
 namespace Straylight.Extensions.Water.Floats;
 
@@ -149,7 +150,8 @@ public sealed class FloatTable
 
     private void ShapeBox(Entity entity, in FloatDescription description, out Vector3 middle, out Vector3 half)
     {
-        Bounds box = _game.Physics.Shapes.GetBounds(_game.Physics.GetShape(entity));
+        ShapeHandle shape = _game.Physics.GetShape(entity);
+        Bounds box = _game.Physics.Shapes.GetBounds(shape);
         middle = (box.Min + box.Max) / 2;
         half = description.Extent;
         if (half == Vector3.Zero)

@@ -238,7 +238,9 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     float3 bed = BedAt(frame, water, int2(input.Position.xy), position);
     float deep = front || water.Near == None ? max(position.y - bed.y, 0) : DeepWater;
     // The line on a shore is a brush's, not a ruler's: here and there the thinnest water is left out.
-    clip(deep - RaggedDepth * saturate(1.8 * ValueNoise(float3(position.xz * 2.2, 11)) - 0.5));
+    // A fall hangs before its rock, where depth straight down says nothing.
+    float level = body.Type == WaterRibbon ? saturate(1 - 4 * abs(input.Course.y)) : 1;
+    clip(deep - level * RaggedDepth * saturate(1.8 * ValueNoise(float3(position.xz * 2.2, 11)) - 0.5));
     float shallow = deep / max(look.FoamShore, 1e-3);
     float shore = 0;
     if (shallow < 1)

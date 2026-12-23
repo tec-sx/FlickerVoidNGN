@@ -186,13 +186,16 @@ public sealed class WadeTable
 
         WadeStateType before = row.State;
         row.Depth = depth;
-        ChangeState(entity, ref row, FindState(in row, depth));
+        WadeStateType state = FindState(in row, depth);
+        ChangeState(entity, ref row, state);
         float slowed = float.Lerp(1, LeastSpeedScale, Math.Clamp(depth / row.FloatDepth, 0, 1));
         float lift = row.Swims ? MathF.Max(depth - row.FloatDepth, 0) : 0;
         movers.SetMedium(entity, slowed, lift);
         if (row.State != WadeStateType.Dry)
         {
-            Stir(ref row, before, new Vector3(ground.X, sample.Height, ground.Z), movers.GetVelocity(entity), sample.Body, seconds);
+            Vector3 surface = new Vector3(ground.X, sample.Height, ground.Z);
+            Vector3 velocity = movers.GetVelocity(entity);
+            Stir(ref row, before, surface, velocity, sample.Body, seconds);
         }
     }
 

@@ -207,6 +207,32 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void ARiverOfAKilometreIsBakedInOneGo()
+    {
+        WaterTable waters = _builder.Build();
+        RiverPoint[] points = new RiverPoint[64];
+        for (int i = 0; i < points.Length; i++)
+        {
+            points[i] = WaterTableTestsBuilder.Point(12 * MathF.Sin(i * 0.7f), 64 - i, i * 16, 8);
+        }
+
+        _builder.AddRiver(points);
+        long start = Stopwatch.GetTimestamp();
+        _builder.Run(1);
+        double first = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        for (int i = 0; i < 1000 && !waters.IsBaked(0); i++)
+        {
+            _builder.Run(1);
+        }
+
+        double all = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Console.WriteLine("Total: a kilometre of river costs its first frame " + first.ToString("0.0") + " ms and is baked after " + all.ToString("0.0") + " ms");
+
+        waters.IsBaked(0).Should().BeTrue();
+        waters.TrySample(new Vector3(0, 60, 1), out _).Should().BeTrue();
+    }
+
+    [Fact]
     public void AskingAllocatesNothing()
     {
         WaterTable waters = _builder.WithGround(Bowl).Build();
