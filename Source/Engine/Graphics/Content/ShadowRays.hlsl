@@ -18,7 +18,7 @@
 // own sample, the closer the more of the eight samples round it agree; so a hard shadow follows its caster at once, all but
 // the pixel at its edge, an edge that stands still keeps its history, and where a history gave way much the count starts low
 // again. A shadow's history is read where the shadow lay, not where the surface did: by its caster's own motion at the ray's hit
-// (SlideOnSurface), which the nearest pixel whose ray was blocked knows. The history keeps the averaged occlusion in red, which the lighting pass reads, how many frames it holds in green and
+// (SlideOnSurface), which the nearest pixel whose ray something moving blocked knows. The history keeps the averaged occlusion in red, which the lighting pass reads, how many frames it holds in green and
 // the surface's view depth in blue.
 //
 // Most of a picture is wholly lit or wholly dark, so SortMain goes between the two: TraceMain leaves beside the occlusion what
@@ -83,12 +83,15 @@ static const uint TileSize = 8;
 // green; a pixel of the sky says what a lit one does.
 static const float AllLit = 31;
 
-// A pixel's rays also say which light's shadow its history follows, in the two bits after: the first whose ray was blocked, or
-// the first blocked by something that moves. How far that shadow's point lay the frame before, in pixels along the surface, is
-// kept beside it a byte an axis, finer the slower (the square root, to FarthestSlide); a byte of 0 is a pixel without any.
+// A pixel's rays also say which light's shadow its history follows, in the two bits after: the first blocked by something that
+// moves. How far that shadow's point lay the frame before, in pixels along the surface, is kept beside it a byte an axis, finer
+// the slower (the square root, to FarthestSlide); a byte of 0 is a pixel without any, as is one whose blocker moved less than
+// StandingSlide.
 static const float SaidRays = 31;
 
 static const float FarthestSlide = 32;
+
+static const float StandingSlide = 0.02;
 
 static const uint NoLight = 4;
 
@@ -221,14 +224,11 @@ float2 DecodeSlide(float2 kept)
     return share * abs(share) * FarthestSlide;
 }
 
-// Takes the light's shadow as the one the pixel's history follows when its ray was blocked and none before it was, or none by
-// something that moves.
+// Takes the light's shadow as the one the pixel's history follows when its ray was blocked by something that moves and none
+// before it was.
 void Follow(float sample, float3 slide, uint light, inout uint followed, inout float3 best)
 {
-    bool blocked = sample < 0.75;
-    bool moves = dot(slide, slide) > 0;
-    bool still = dot(best, best) <= 0;
-    if (blocked && (followed == NoLight || (moves && still)))
+    if (followed == NoLight && sample < 0.75 && dot(slide, slide) > 0)
     {
         followed = light;
         best = slide;
@@ -362,6 +362,11 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
         float2 there = PixelBefore(frame, position + best);
         slid = EncodeSlide(there - here);
         said += followed * 32;
+        if (all(abs(there - here) < StandingSlide))
+        {
+            // What stands keeps the surface's own history, as a pixel whose rays all reached their lights does.
+            slid = 0;
+        }
     }
 
     rawOcclusion[id.xy] = float4(occlusion, said / 255, slid);
@@ -550,7 +555,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         float there = beside.r;
         if (follow.b <= 0)
         {
-            // The nearest pixel whose ray was blocked knows how the shadow moves; one the shadow left has no blocker to ask.
+            // The nearest pixel whose ray something moving blocked knows how the shadow moves; one it left has no blocker to ask.
             follow = beside;
         }
 
@@ -583,7 +588,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     float perPixel = max(distance(WorldAtPixel(frame, pixel + float2(1, 0), depth), position), 1e-5);
 
     // A shadow doesn't move with the surface it falls on: the followed light's history is read where its shadow's point lay on
-    // the pixel's surface, by its caster's motion, wherever that is another place than the surface's own.
+    // the pixel's surface, by its caster's motion.
     if (follow.b > 0 && count > 0)
     {
         float2 slide = DecodeSlide(follow.ba);
@@ -591,7 +596,7 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         float3 shown = WorldAtPixel(frame, pixel + slide, depth);
         float3 toCamera = ToCamera(frame, shown);
         float facing = dot(toCamera, normal);
-        if (any(abs(shadowPixel - previousPixel) > 0.02) && abs(facing) > 0.05)
+        if (abs(facing) > 0.05)
         {
             float3 there = shown + toCamera * (dot(position - shown, normal) / facing);
             float depthThere = dot(float4(there, 1), Pass.PreviousDepthAxis);
