@@ -52,11 +52,20 @@ public sealed class TerrainShapeSettings : ObservableObject
     /// <summary>Metres across, at the point in hand or all along.</summary>
     public double Width
     {
-        get { return _shape.Read("width", _width); }
+        get
+        {
+            LandscapePoint point;
+            if (_shape.Entity is null || !_shape.TryGetPoint(out point))
+            {
+                return _width;
+            }
+
+            return Math.Round(point.Width, 2);
+        }
         set
         {
             _width = value;
-            _shape.Write("width", value);
+            _shape.SetSize(LandscapeHandleType.Width, (float)value);
             Tell();
         }
     }

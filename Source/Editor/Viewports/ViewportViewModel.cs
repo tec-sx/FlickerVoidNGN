@@ -920,6 +920,7 @@ public sealed partial class ViewportViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SelectionText));
         NotifyMusic();
+        FollowSelection();
     }
 
     /// <summary>Frames the scene a newly opened file holds.</summary>

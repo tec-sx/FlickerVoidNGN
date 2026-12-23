@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Core.Landscape;
 
@@ -99,6 +100,23 @@ public sealed class LandscapeTools
                 if (_bindings.Is(Section + "." + tools[j].Id, key, modifiers))
                 {
                     return tools[j];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The tool that edits the entity, or null.</summary>
+    public LandscapeTool? FindTool(SceneEntity entity)
+    {
+        for (int i = 0; i < _groups.Count; i++)
+        {
+            for (int j = 0; j < _groups[i].Tools.Count; j++)
+            {
+                if (_groups[i].Tools[j].Edits(entity))
+                {
+                    return _groups[i].Tools[j];
                 }
             }
         }

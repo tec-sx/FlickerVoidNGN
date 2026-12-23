@@ -100,7 +100,7 @@ public sealed class TerrainStampTool : LandscapeTool
     {
         TerrainTable? ground = _mode!.Ground.Table;
         TerrainStampPicture? picture = FindPicture();
-        if (ground is null || picture is null)
+        if (!brush.IsOverGround || ground is null || picture is null)
         {
             return;
         }

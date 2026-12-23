@@ -31,6 +31,12 @@ public abstract class ComponentKind
     /// </summary>
     public bool BelongsToWorld;
 
+    /// <summary>
+    /// Whether a row read while its entity has one takes that one's place, or takes it away when it can't be used, so an edit keeps what
+    /// was made of it; of any other kind the old row is removed first.
+    /// </summary>
+    public bool ReadsOver;
+
     /// <summary>Whether its rows may be any value, such as a list; a row of any other kind that is no object is told and never reaches it.</summary>
     public bool ReadsAnyValue;
 

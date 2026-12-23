@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Inspector;
@@ -56,6 +57,46 @@ public sealed class ComponentViewModelTests : IDisposable
         follow.ShowsTurnSettle.Should().BeTrue();
         follow.Look.Value = "none";
         follow.ShowsTurnSettle.Should().BeFalse();
+    }
+
+    [Fact]
+    public void WaterShowsItsShapesRowsWithUnitsAndCountsItsPoints()
+    {
+        SceneEntity brook = _builder.Open(ComponentViewModelTestsBuilder.River, "Brook");
+        SceneEntity sea = _builder.Scene.Find("Sea")!;
+        ComponentViewModel river = _builder.Show(brook, "water");
+        ComponentViewModel wide = _builder.Show(sea, "water");
+        WaterViewModel water = (WaterViewModel)river.Body;
+        string river3 = river.Summary;
+        RangedNumberFieldViewModel bank = (RangedNumberFieldViewModel)water.Rows[2];
+
+        bank.Value = 3;
+
+        water.Shape.Should().Be("River");
+        water.PointsText.Should().Be("3");
+        river3.Should().Be("River, 3 points");
+        water.Rows.Select(row => row.Label).Should().Equal("Look", "Carve", "Bank", "Sound");
+        water.Rows[0].Should().BeOfType<AssetFieldViewModel>();
+        bank.Unit.Should().Be("m");
+        bank.Highest.Should().Be(20);
+        brook.Entry["water"]!["bank"]!.GetValue<double>().Should().Be(3);
+        ((WaterViewModel)wide.Body).Rows.Select(row => row.Label).Should().Equal("Look", "Heading", "Shore", "Sound");
+        ((WaterViewModel)wide.Body).HasPoints.Should().BeFalse();
+        wide.Summary.Should().Be("Sea");
+    }
+
+    [Fact]
+    public void WadingHasItsDepthInMetresWithinItsRange()
+    {
+        SceneEntity walker = _builder.Open(ComponentViewModelTestsBuilder.River, "Walker");
+
+        ComponentViewModel wades = _builder.Show(walker, "wades");
+
+        RangedNumberFieldViewModel depth = wades.Fields.OfType<RangedNumberFieldViewModel>().Single();
+        depth.Unit.Should().Be("m");
+        depth.Lowest.Should().BeApproximately(0.2, 0.001);
+        depth.Highest.Should().Be(5);
+        wades.Fields.Should().HaveCount(2, "how deep it floats and whether it swims");
     }
 
     [Fact]

@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:water="using:Straylight.Editor.Core.Water"
+             x:Class="Straylight.Editor.Viewports.WaterLooks"
+             x:Name="Root">
+  <!-- The looks of water by their pictures, the one in use ringed. -->
+  <ItemsControl ItemsSource="{Binding #Root.Looks}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="water:WaterLookSwatch">
+        <ToggleButton Classes="layerSwatch look" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                      ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+          <StackPanel Spacing="2">
+            <viewports:WaterLookPicture Look="{Binding Look}" />
+            <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

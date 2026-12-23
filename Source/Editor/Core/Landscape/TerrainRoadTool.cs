@@ -1,10 +1,10 @@
 using System;
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
-using Straylight.Editor.Core.Overlays;
 
 namespace Straylight.Editor.Core.Landscape;
 
@@ -38,7 +38,7 @@ public sealed class TerrainRoadTool : TerrainShapeTool
 
     public override string Hint
     {
-        get { return "Click along the way to lay a road, or on it to put a point in; drag a point to move it, Delete takes it away, Esc ends the road."; }
+        get { return "Click along the way, or on the road for a point between; drag a point, with Shift up and down, or an end of its bar for the width. Delete takes it away, Esc ends the road."; }
     }
 
     public override string Kind
@@ -71,6 +71,11 @@ public sealed class TerrainRoadTool : TerrainShapeTool
         get { return 256; }
     }
 
+    protected override float BankWidth
+    {
+        get { return (float)Settings.Bank; }
+    }
+
     protected override JsonObject CreateRow()
     {
         JsonObject row = CreateCommon();
@@ -78,34 +83,44 @@ public sealed class TerrainRoadTool : TerrainShapeTool
         return row;
     }
 
-    protected override void DrawEdges(OverlayBuilder overlay)
+    protected override LandscapePoint MakePoint(Vector3 place)
     {
-        float half = (float)Settings.Width / 2;
-        float reach = half + (float)Settings.Bank;
-        for (int i = 0; i + 1 < Points.Count; i++)
+        LandscapePoint point = default;
+        point.Place = place;
+        point.Width = (float)Settings.Width;
+        return point;
+    }
+
+    protected override void ReadSizes(JsonObject row, Span<LandscapePoint> points)
+    {
+        float width = (float)ReadNumber("width", 4);
+        JsonArray? widths = row["widths"] as JsonArray;
+        for (int i = 0; i < points.Length; i++)
         {
-            Vector3 from = FindAside(i);
-            Vector3 to = FindAside(i + 1);
-            for (int side = -1; side <= 1; side += 2)
+            points[i].Width = width;
+            if (widths is not null && widths.Count == points.Length)
             {
-                LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (from * half * side), Points[i + 1] + (to * half * side), LandscapeMarks.Guide, OverlayLines.Thin);
-                LandscapeMarks.AddDraped(overlay, Mode, Points[i] + (from * reach * side), Points[i + 1] + (to * reach * side), LandscapeMarks.Guide, OverlayLines.Thin, true);
+                points[i].Width = (float)double.Parse(widths[i]!.ToJsonString(), CultureInfo.InvariantCulture);
             }
         }
     }
 
-    // Across the road at a point, level, half way between the lines that meet there.
-    private Vector3 FindAside(int index)
+    // One width for a road that is as wide all along, else one a point.
+    protected override void WriteSizes(JsonObject row, ReadOnlySpan<LandscapePoint> points)
     {
-        int before = Math.Max(index - 1, 0);
-        int after = Math.Min(index + 1, Points.Count - 1);
-        Vector3 way = Points[after] - Points[before];
-        Vector3 aside = new Vector3(-way.Z, 0, way.X);
-        if (aside.LengthSquared() < 1e-6f)
+        bool isSame = true;
+        JsonArray widths = new JsonArray();
+        for (int i = 0; i < points.Length; i++)
         {
-            return Vector3.Zero;
+            isSame = isSame && points[i].Width == points[0].Width;
+            widths.Add(Round(points[i].Width));
         }
 
-        return Vector3.Normalize(aside);
+        row["width"] = Round(points[0].Width);
+        row.Remove("widths");
+        if (!isSame)
+        {
+            row["widths"] = widths;
+        }
     }
 }

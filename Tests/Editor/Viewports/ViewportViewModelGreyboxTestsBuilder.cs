@@ -32,6 +32,11 @@ internal sealed class ViewportViewModelGreyboxTestsBuilder : IDisposable
         return viewport;
     }
 
+    public string ContentFolder
+    {
+        get { return _scene.ContentFolder; }
+    }
+
     public string ReadSavedScene()
     {
         return _scene.ReadScene(Yard);

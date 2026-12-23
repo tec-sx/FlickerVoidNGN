@@ -59,6 +59,19 @@ public sealed partial class InspectorView : UserControl
         return DisplayNames.FromIdentifier(word ?? "");
     }
 
+    private void OnEditInLandscape(object? sender, RoutedEventArgs e)
+    {
+        Window? window = TopLevel.GetTopLevel(this) as Window;
+        MainWindowViewModel? main = window?.DataContext as MainWindowViewModel;
+        if (main is null || main.Viewport.Selection.Selected is null)
+        {
+            return;
+        }
+
+        main.Viewport.ChooseLandscape();
+        main.Viewport.TakeToolOf(main.Viewport.Selection.Selected);
+    }
+
     private void OnEditBuilding(object? sender, RoutedEventArgs e)
     {
         Window? window = TopLevel.GetTopLevel(this) as Window;

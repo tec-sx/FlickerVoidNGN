@@ -38,13 +38,9 @@
             </StackPanel>
           </controls:PanelCard>
           <ContentControl Content="{Binding Panel}" HorizontalContentAlignment="Stretch" />
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="12,10">
-            <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.Info}" VerticalAlignment="Top" />
-            <TextBlock Grid.Column="1" Classes="faint small" Text="{Binding Hint}" TextWrapping="Wrap" />
-          </Grid>
         </StackPanel>
         <StackPanel IsVisible="{Binding IsLayersTab}">
-          <TextBlock Classes="hint small" Text="The scene has no ground yet: create one on the Ground tab." TextWrapping="Wrap" Margin="12,10" IsVisible="{Binding !HasGround}" />
+          <TextBlock Classes="hint small" Text="No ground" Margin="12,10" IsVisible="{Binding !HasGround}" />
           <controls:PanelCard Header="Layers" Icon="{x:Static shell:LucideIcons.Layers}" IsVisible="{Binding HasGround}">
             <controls:PanelCard.Actions>
               <Button Classes="icon small" Command="{Binding AddLayerCommand}" ToolTip.Tip="Add a layer" AutomationProperties.Name="Add a layer">
@@ -61,6 +57,7 @@
               <controls:PanelRow Label="Colour" ToolTip.Tip="Its mean colour, which the map and what grows on the ground read">
                 <inspector:ColorFieldView DataContext="{Binding LayerColor}" />
               </controls:PanelRow>
+              <controls:PanelRow Label="Surface" ToolTip.Tip="What it is to steps, wheels and rules" Content="{Binding LayerSurface}" />
               <controls:PanelRow Label="Painting" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open the material" Command="{Binding OpenMaterialCommand}" />
               </controls:PanelRow>
@@ -76,7 +73,13 @@
               <controls:PanelRow Label="Cell" ToolTip.Tip="Metres from one height to the next: finer shows smaller shapes and takes more memory">
                 <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Ground cell in metres" ItemsSource="{Binding CellChoices}" SelectedIndex="{Binding CellIndex, Mode=TwoWay}" />
               </controls:PanelRow>
-              <TextBlock Classes="faint small" Text="{Binding CreateText}" TextWrapping="Wrap" Margin="0,4" />
+              <controls:PanelRow Label="Cells" IsVisible="{Binding CanCreate}">
+                <TextBlock Classes="muted" Text="{Binding CreateCells}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Memory" IsVisible="{Binding CanCreate}">
+                <TextBlock Classes="muted" Text="{Binding CreateMemory}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <TextBlock Classes="faint small" Text="{Binding CreateProblem}" TextWrapping="Wrap" Margin="0,4" IsVisible="{Binding !CanCreate}" />
               <Button x:Name="CreateButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Create ground"
                       IsEnabled="{Binding CanCreate}" Command="{Binding CreateGroundCommand}" ToolTip.Tip="Make a flat ground about the scene's middle" />
             </StackPanel>
@@ -90,23 +93,28 @@
                 <TextBlock Text="{Binding GroundSize}" VerticalAlignment="Center" />
               </controls:PanelRow>
               <controls:PanelRow Label="Cell">
-                <TextBlock Text="{Binding GroundCell}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding GroundCell}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Memory">
+                <TextBlock Text="{Binding GroundMemory}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Tiles" ToolTip.Tip="Show their borders on the ground">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding ShowsTiles}" HorizontalAlignment="Left" AutomationProperties.Name="Show the tiles" />
               </controls:PanelRow>
               <controls:PanelRow Label="Material" ToolTip.Tip="{Binding GroundMaterial}">
                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open" Command="{Binding OpenMaterialCommand}" AutomationProperties.Name="Open the ground's material" />
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Resize" Icon="{x:Static shell:LucideIcons.Scale}" IsVisible="{Binding HasGround}">
+          <controls:PanelCard Header="Resize" Icon="{x:Static shell:LucideIcons.Scale}" Note="{Binding TileText}" IsVisible="{Binding HasGround}">
             <StackPanel Spacing="2">
-              <TextBlock Classes="faint small" Text="{Binding TileText}" TextWrapping="Wrap" Margin="0,0,0,4" />
-              <controls:PanelRow Label="West, east">
+              <controls:PanelRow Label="West, east" ToolTip.Tip="Tiles to add on each side; a negative number trims">
                 <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="W" Value="{Binding West}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the west" />
                   <inspector:DragNumberBox Axis="E" Value="{Binding East}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the east" />
                 </controls:NumberStrip>
               </controls:PanelRow>
-              <controls:PanelRow Label="North, south">
+              <controls:PanelRow Label="North, south" ToolTip.Tip="Tiles to add on each side; a negative number trims">
                 <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="N" Value="{Binding North}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the north" />
                   <inspector:DragNumberBox Axis="S" Value="{Binding South}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the south" />

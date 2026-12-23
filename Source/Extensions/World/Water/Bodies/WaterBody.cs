@@ -12,7 +12,7 @@ namespace Straylight.Extensions.Water.Bodies;
 internal sealed class WaterBody
 {
     public readonly Entity Entity;
-    public readonly WaterShape Shape;
+    public WaterShape Shape;
     public readonly WaterBakeJob Job = new WaterBakeJob();
 
     public WaterLook Look;
@@ -27,9 +27,17 @@ internal sealed class WaterBody
     /// <summary>What <see cref="WaterTable.SetLevel"/> added to the height its entity gives it.</summary>
     public float Raised;
 
-    /// <summary>A river's course, or a lake's and the sea's grid.</summary>
+    /// <summary>Whether what its scene says of it changed since it was laid out, and whether its bed is cut into the Terrain.</summary>
+    public bool IsChanged;
+    public bool IsCut;
+
+    /// <summary>A river's course, or a lake's and the sea's grid, as <see cref="Bed"/> was baked of it.</summary>
     public RiverCourse? Course;
     public WaterGrid? Grid;
+
+    /// <summary>Those it is laid out in, which its next bake takes.</summary>
+    public RiverCourse? NextCourse;
+    public WaterGrid? NextGrid;
 
     /// <summary>What is known of its water; none until it was baked once.</summary>
     public WaterBed? Bed;

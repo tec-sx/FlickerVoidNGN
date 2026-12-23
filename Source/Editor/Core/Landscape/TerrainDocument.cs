@@ -33,12 +33,17 @@ public sealed class TerrainDocument
     private const string TileFolderEnd = ".tiles";
 
     private readonly EditorScene _scene;
+
+    // The files laid for this scene's grounds, and those unsaved that wait while an undo has their ground out of the scene.
+    private readonly HashSet<string> _laid = new HashSet<string>(ResourcePath.Comparer);
+    private readonly Dictionary<string, byte[]> _aside = new Dictionary<string, byte[]>(ResourcePath.Comparer);
+    private string? _laidScene;
     private UnsavedContent? _content;
 
     public TerrainDocument(EditorScene scene)
     {
         _scene = scene;
-        scene.History.Applied += Lay;
+        scene.History.Applied += FollowHistory;
     }
 
     /// <summary>The editor's content, where the ground's unsaved files wait; none while a viewport is shown without a window, and nothing is saved then.</summary>
@@ -251,8 +256,14 @@ public sealed class TerrainDocument
             return true;
         }
 
-        _scene.History.BeginGroup("Resize ground");
         TerrainResizeStep step = new TerrainResizeStep(this, table, tilesX, tilesZ, west, north);
+        if (step.Size > _scene.History.MaxBytes)
+        {
+            problem = "That trims more of the ground than an undo can bring back: trim it in smaller steps.";
+            return false;
+        }
+
+        _scene.History.BeginGroup("Resize ground");
         step.Redo();
         _scene.History.Record(step);
         float tile = table.Cell * TileCells;
@@ -381,10 +392,56 @@ public sealed class TerrainDocument
 
     private void LayFile(string path, byte[] contents)
     {
+        FollowScene();
+        _laid.Add(path);
         _scene.ShowFile(path, contents);
         if (_content is not null)
         {
             _content.Keep(path, contents);
+        }
+    }
+
+    private void FollowHistory()
+    {
+        FollowScene();
+        if (_content is not null && FindEntity() is null)
+        {
+            SetAside(_content);
+        }
+        else if (_content is not null && _aside.Count > 0)
+        {
+            foreach (KeyValuePair<string, byte[]> file in _aside)
+            {
+                _content.Keep(file.Key, file.Value);
+            }
+
+            _aside.Clear();
+        }
+
+        Lay();
+    }
+
+    // A ground that is not in the scene has nothing to save; the game keeps its files, so a redo finds them.
+    private void SetAside(UnsavedContent content)
+    {
+        foreach (string path in _laid)
+        {
+            if (content.IsUnsaved(path))
+            {
+                _aside[path] = content.Read(path);
+                content.Release(path);
+            }
+        }
+    }
+
+    // What was laid for another scene stays as it is.
+    private void FollowScene()
+    {
+        if (_laidScene != _scene.ScenePath)
+        {
+            _laidScene = _scene.ScenePath;
+            _laid.Clear();
+            _aside.Clear();
         }
     }
 

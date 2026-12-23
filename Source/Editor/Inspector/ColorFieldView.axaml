@@ -31,7 +31,7 @@
                              AutomationProperties.Name="{Binding Label, StringFormat='{}{0} linear blue'}" />
       </controls:NumberStrip>
       <DockPanel>
-        <ColorPicker DockPanel.Dock="Right" Color="{Binding Color, Converter={x:Static local:SrgbColorConverter.Instance}}"
+        <ColorPicker x:Name="Picker" DockPanel.Dock="Right" Color="{Binding Color, Converter={x:Static local:SrgbColorConverter.Instance}}"
                      AutomationProperties.Name="{Binding Label, StringFormat='{}{0} sRGB picker'}" IsAlphaEnabled="False" />
         <TextBlock Classes="muted small" Text="Linear RGB · sRGB picker" TextWrapping="Wrap" VerticalAlignment="Center" />
       </DockPanel>

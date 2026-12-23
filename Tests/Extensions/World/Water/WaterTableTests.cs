@@ -46,6 +46,27 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void ARiverGivenAnotherShapeIsTheWaterItWasUntilTheNewOneIsBaked()
+    {
+        WaterTable waters = _builder.WithGround(Flat).Build();
+        Entity river = _builder.AddRiver(true, WaterTableTestsBuilder.Point(0, 0, 10), WaterTableTestsBuilder.Point(0, 0, -10));
+        _builder.Run(2);
+        WaterShape bent = new WaterShape();
+        bent.Points = new RiverPoint[] { WaterTableTestsBuilder.Point(0, 0, 10), WaterTableTestsBuilder.Point(12, 0, 0, 6), WaterTableTestsBuilder.Point(0, 0, -10) };
+
+        waters.Add(river, bent).Should().BeTrue();
+        int count = waters.Count;
+        bool still = waters.TryGetLevel(0, 0, out _, out _);
+        _builder.Run(40);
+
+        count.Should().Be(1);
+        still.Should().BeTrue();
+        waters.TryGetLevel(0, 0, out _, out _).Should().BeFalse("it runs round by x = 12 now");
+        _builder.Terrain.Table.TryGetHeight(0, 0, out float ground).Should().BeTrue();
+        ground.Should().BeApproximately(0, 0.001f, "it cuts no bed any more, so the ground is as it was");
+    }
+
+    [Fact]
     public void AMovedStillBodyIsInTheBedOnceItWasQuietForAQuarterOfASecond()
     {
         WaterTable waters = _builder.Build();

@@ -39,6 +39,7 @@ public sealed class EditorTools
         Architect.ArchitectTools.Register(tools);
         TerrainTools.Register(tools);
         FoliageTools.Register(tools);
+        Water.WaterTools.Register(tools);
         return tools;
     }
 

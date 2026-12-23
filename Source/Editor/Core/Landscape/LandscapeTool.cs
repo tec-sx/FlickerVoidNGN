@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+
+using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
@@ -90,6 +93,11 @@ public abstract class LandscapeTool
     public virtual bool Cancel()
     {
         return false;
+    }
+
+    /// <summary>Adds what the view says at the tool's marks, such as a height or what a drag comes to.</summary>
+    public virtual void CollectLabels(List<ArchitectLabel> labels)
+    {
     }
 
     /// <summary>Draws the tool's own marks over the ground, after the brush's ring.</summary>

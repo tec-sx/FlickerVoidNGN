@@ -30,6 +30,7 @@ internal sealed class WaterKind : ComponentKind
         : base(Key, 4)
     {
         BelongsToWorld = true;
+        ReadsOver = true;
         SetChoices("shape", Shapes);
         SetFiles("look", new string[] { WaterLook.Extension });
         SetRange("bank", 0, 20);
@@ -47,7 +48,11 @@ internal sealed class WaterKind : ComponentKind
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             WaterShape? shape = ReadShape(fields);
-            if (shape is not null && !_waters.Add(entities[i], shape))
+            if (shape is null)
+            {
+                _waters.Remove(entities[i]);
+            }
+            else if (!_waters.Add(entities[i], shape))
             {
                 fields.TellWhole("is left out: a scene has " + WaterTable.Capacity.ToString(CultureInfo.InvariantCulture) + " bodies of water at most, and one sea.");
             }

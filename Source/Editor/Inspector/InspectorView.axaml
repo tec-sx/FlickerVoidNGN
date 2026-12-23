@@ -44,6 +44,24 @@
         </controls:PanelCard>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate DataType="inspector:WaterViewModel">
+      <StackPanel Spacing="2">
+        <controls:PanelRow Label="Shape">
+          <TextBlock Text="{Binding Shape}" VerticalAlignment="Center" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Points" IsVisible="{Binding HasPoints}">
+          <TextBlock Text="{Binding PointsText}" VerticalAlignment="Center" />
+        </controls:PanelRow>
+        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FieldRow}" />
+        <Button Classes="quiet addRow" Click="OnEditInLandscape" AutomationProperties.Name="Edit in Landscape"
+                ToolTip.Tip="Shape it in the view">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Waves}" />
+            <TextBlock Text="Edit in Landscape" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="inspector:LensViewModel">
       <StackPanel Spacing="2">
         <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Projection"

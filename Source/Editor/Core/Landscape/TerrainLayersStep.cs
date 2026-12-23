@@ -11,7 +11,7 @@ public sealed class TerrainLayersStep : UndoStep
 {
     private readonly TerrainDocument _document;
     private readonly TerrainLayer[] _before;
-    private readonly TerrainLayer[] _after;
+    private TerrainLayer[] _after;
 
     public TerrainLayersStep(string name, TerrainDocument document, ReadOnlySpan<TerrainLayer> before, ReadOnlySpan<TerrainLayer> after)
         : base(name)
@@ -29,6 +29,19 @@ public sealed class TerrainLayersStep : UndoStep
     public override bool ShowsItself
     {
         get { return true; }
+    }
+
+    /// <summary>A colour dragged through many is one change.</summary>
+    public override bool TryMerge(UndoStep next)
+    {
+        TerrainLayersStep? other = next as TerrainLayersStep;
+        if (other is null || other._document != _document || other.Name != Name || other._after.Length != _after.Length)
+        {
+            return false;
+        }
+
+        _after = other._after;
+        return true;
     }
 
     public override void Undo()
