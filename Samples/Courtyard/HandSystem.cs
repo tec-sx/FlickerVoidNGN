@@ -10,7 +10,7 @@ using Straylight.Kits.Handling;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The player's hands in the yard: a click sends the player to the thing pointed at, who takes it; the next puts it where it is pointed or
+/// The player's hands in the yard: a click sends the player to the thing pointed at, who takes it, or sits down on a seat; the next puts it where it is pointed or
 /// throws it there, and until then the pointer shows where that would be. What befalls the props is told in the console.
 /// </summary>
 public sealed class HandSystem : GameSystem
@@ -51,6 +51,11 @@ public sealed class HandSystem : GameSystem
         }
 
         Entity prop = _props.FindProp(pointed);
+        if (!prop.IsNone && _hands.SitOn(player, prop))
+        {
+            return true;
+        }
+
         if (prop.IsNone || (!_hands.CanCarry(prop) && !_hands.CanDrag(prop)))
         {
             return false;

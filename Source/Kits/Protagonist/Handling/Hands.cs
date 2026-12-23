@@ -149,6 +149,22 @@ public sealed class Hands
         return true;
     }
 
+    /// <summary>
+    /// Sends the person to the nearest free seat of the prop, to sit down there, what they hold put down first; false when it has none.
+    /// They get up once they are told to go anywhere.
+    /// </summary>
+    public bool SitOn(Entity who, Entity prop)
+    {
+        int seat = _props.Seats.FindFreeSeat(prop, GetFeet(who), who);
+        if (seat < 0)
+        {
+            return false;
+        }
+
+        PutDown(who);
+        return _props.Seats.Send(who, prop, seat, false);
+    }
+
     /// <summary>Turns what is carried about the vertical, in radians; it stays so in the hands and where it is put.</summary>
     public void Turn(Entity who, float angle)
     {

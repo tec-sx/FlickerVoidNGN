@@ -11,7 +11,8 @@ namespace Straylight.Samples.Showcase;
 /// <summary>
 /// The kind <c>"resident": { "places": [[-7, 0, 6], [-7, 6.3, 6]], "rest": 2, "camera": "&lt;id&gt;", "house": "&lt;id&gt;" }</c>
 /// beside a <c>mover</c>: places in the world he walks between, how long he rests at each, the camera for which houses open over him,
-/// and the house whose doors stand open for him.
+/// and the house whose doors stand open for him; or <c>"resident": { "sits": "&lt;id&gt;", "looks": "&lt;id&gt;" }</c>: the prop he sits on
+/// from the start and whom he looks at.
 /// </summary>
 public sealed class ResidentKind : ComponentKind
 {
@@ -25,6 +26,8 @@ public sealed class ResidentKind : ComponentKind
         _names = names;
         SetEntity("camera");
         SetEntity("house");
+        SetEntity("sits");
+        SetEntity("looks");
     }
 
     public List<Resident> Residents
@@ -62,9 +65,11 @@ public sealed class ResidentKind : ComponentKind
             bool missing;
             Entity camera = fields.Reference("camera"u8, out missing);
             Entity house = fields.Reference("house"u8, out missing);
+            Entity sits = fields.Reference("sits"u8, out missing);
+            Entity looks = fields.Reference("looks"u8, out missing);
             fields.TellUnread();
             Vector3[] array = places.ToArray();
-            Resident resident = new Resident(entities[i], array, rest, camera, house);
+            Resident resident = new Resident(entities[i], array, rest, camera, house, sits, looks);
             Remove(entities[i]);
             _residents.Add(resident);
         }
@@ -74,6 +79,8 @@ public sealed class ResidentKind : ComponentKind
     {
         Resident resident = _residents[Find(entity)];
         writer.WriteStartObject();
+        WriteReference(writer, "sits", resident.Sits);
+        WriteReference(writer, "looks", resident.Looks);
         writer.WriteStartArray("places");
         for (int i = 0; i < resident.Places.Length; i++)
         {

@@ -4,29 +4,37 @@ using Straylight.Extensions.Architect;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Extensions.Architect.Seeing;
 using Straylight.Extensions.Camera;
+using Straylight.Extensions.Props;
 using Straylight.Framework;
+using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
 
 namespace Straylight.Samples.Showcase;
 
 /// <summary>
-/// Sends each resident to his next place once he has rested; the paths take him over stairs and lifts by themselves. The houses open
+/// Seats those who sit and has them look at one another, and sends every other to his next place once he has rested; the paths take him over stairs and lifts by themselves. The houses open
 /// over the one whose camera is live.
 /// </summary>
 public sealed class ResidentSystem : GameSystem
 {
     private readonly ResidentKind _kind;
+    private readonly TransformManager _transforms;
+    private readonly AnimatorTable _animators;
+    private readonly PropTable _props;
     private readonly MoverTable _movers;
     private readonly BuildingTable _buildings;
     private readonly BuildingView _view;
     private readonly CameraDirector? _director;
 
-    public ResidentSystem(ResidentKind kind, MoverTable movers, ArchitectExtension architect, CameraDirector? director)
+    public ResidentSystem(Game game, ResidentKind kind, PropTable props, ArchitectExtension architect, CameraDirector? director)
         : base("residents")
     {
         _kind = kind;
-        _movers = movers;
+        _transforms = game.Transforms;
+        _animators = game.Animation.Animators;
+        _props = props;
+        _movers = game.Navigation.Movers;
         _buildings = architect.Buildings;
         _view = architect.View;
         _director = director;
@@ -50,6 +58,12 @@ public sealed class ResidentSystem : GameSystem
                 OpenDoors(resident.House);
             }
 
+            if (!resident.Sits.IsNone)
+            {
+                Sit(resident);
+                continue;
+            }
+
             if (resident.Places.Length == 0 || !_movers.Has(resident.Entity) || _movers.IsUnderway(resident.Entity))
             {
                 continue;
@@ -68,6 +82,23 @@ public sealed class ResidentSystem : GameSystem
         }
 
         _view.Viewer = viewer;
+    }
+
+    private void Sit(Resident resident)
+    {
+        if (!resident.HasSat && _props.Has(resident.Sits))
+        {
+            Vector3 near = _transforms.GetWorldPosition(resident.Entity);
+            int seat = _props.Seats.FindFreeSeat(resident.Sits, near, resident.Entity);
+            resident.HasSat = seat >= 0 && _props.Seats.Seat(resident.Entity, resident.Sits, seat);
+        }
+
+        Vector3 head;
+        if (_animators.Has(resident.Entity) && _animators.Has(resident.Looks) && _animators.TryGetJoint(resident.Looks, "head", out head, out _))
+        {
+            AnimationTarget target = AnimationTarget.At(head);
+            _animators.SetTarget(resident.Entity, AnimationTargets.Look, in target);
+        }
     }
 
     private void OpenDoors(Entity house)

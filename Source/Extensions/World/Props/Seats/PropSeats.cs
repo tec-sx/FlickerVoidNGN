@@ -666,9 +666,17 @@ public sealed class PropSeats
         }
     }
 
+    // Who gets up looks for ground to stand on then: what stood about the seat may have moved.
     private void SetState(Entity who, SeatStateType state)
     {
-        _sitters[_map.GetRow(who)].State = state;
+        ref Sitter sitter = ref _sitters[_map.GetRow(who)];
+        Vector3 stand;
+        if (state == SeatStateType.Rising && sitter.State != state && _props.Has(sitter.Prop) && IsSeat(in sitter) && TryFindStand(sitter.Prop, sitter.Seat, out stand))
+        {
+            sitter.Stand = stand;
+        }
+
+        sitter.State = state;
     }
 
     private bool TryGet(Entity who, out Sitter sitter)
