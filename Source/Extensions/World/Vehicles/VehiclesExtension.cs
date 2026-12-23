@@ -54,6 +54,8 @@ public sealed class VehiclesExtension : GameModule
         _vehicles = new VehicleTable(game, _library);
         VehicleKind kind = new VehicleKind(_vehicles, _library);
         game.Components.Register(kind);
+        VehicleStateSystem state = new VehicleStateSystem(_vehicles);
+        game.Frame.Add(FramePhaseType.Simulated, state, 0);
     }
 
     /// <summary>Reads a vehicle's file and tells what would drive badly.</summary>

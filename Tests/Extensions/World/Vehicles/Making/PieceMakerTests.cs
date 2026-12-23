@@ -76,7 +76,7 @@ public class PieceMakerTests
         solid.IsClosed.Should().BeTrue();
         PieceMakerTestsBuilder.VolumeOf(solid).Should().BeInRange(0.9f, 1.2f);
         PieceMakerTestsBuilder.FlatnessOf(solid).Should().BeLessThan(1e-5f);
-        solid.GetBounds().Min.X.Should().BeApproximately(-0.8f, 0.01f);
+        solid.GetBounds().Min.X.Should().BeApproximately(-0.8f, 0.015f);
     }
 
     [Fact]

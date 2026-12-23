@@ -10,6 +10,7 @@
     <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
     <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
     <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
     <ProjectReference Include="../../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
     <ProjectReference Include="../../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />

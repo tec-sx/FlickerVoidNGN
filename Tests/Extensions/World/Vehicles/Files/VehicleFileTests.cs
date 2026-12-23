@@ -37,15 +37,24 @@ public class VehicleFileTests
     [Fact]
     public void AWrongValueIsToldAndTheRestStands()
     {
-        string json = VehicleFileTestsBuilder.Box.Replace("\"mass\": 1000", "\"mass\": \"heavy\"").Replace("\"torque\": 190", "\"torque\": -5, \"colour\": 3");
+        string json = VehicleFileTestsBuilder.Box.Replace("\"mass\": 1000", "\"mass\": \"heavy\"").Replace("\"torque\": 190", "\"torque\": -5");
 
         VehicleFile? file = _builder.Read(json);
 
         file.Should().NotBeNull();
         file!.Mass.Should().Be(1000);
         file.Drive.Torque.Should().Be(0);
-        _builder.Problems.Should().HaveCount(3);
-        _builder.Problems.Should().Contain(p => p.Contains("mass")).And.Contain(p => p.Contains("torque")).And.Contain(p => p.Contains("colour"));
+        _builder.Problems.Should().HaveCount(2);
+        _builder.Problems.Should().Contain(p => p.Contains("mass")).And.Contain(p => p.Contains("torque"));
+    }
+
+    [Fact]
+    public void AFieldNothingReadsIsTold()
+    {
+        VehicleFile? file = _builder.Read(VehicleFileTestsBuilder.Box.Replace("\"torque\": 190", "\"torque\": 190, \"colour\": 3"));
+
+        file.Should().NotBeNull();
+        _builder.Problems.Should().ContainSingle().Which.Should().Contain("colour");
     }
 
     [Theory]

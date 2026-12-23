@@ -114,6 +114,8 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
         options.Presentation = false;
         options.Seed = 3;
+        options.Navigation.CellSize = 2;
+        options.Navigation.WalkerRadius = 2;
         options.Modules = new GameModule[] { Extension };
         options.StartScene = "Start.slscene";
         options.StartPlaying = _playing;

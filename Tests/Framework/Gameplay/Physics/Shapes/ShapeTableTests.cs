@@ -163,6 +163,21 @@ public sealed class ShapeTableTests : IDisposable
     }
 
     [Fact]
+    public void TheMiddleOfAShapesMassIsWhereItWeighsMost()
+    {
+        ShapeTable shapes = _builder.Build();
+        ShapeHandle small = shapes.AddBox(new Vector3(0.5f));
+        ShapeHandle large = shapes.AddBox(new Vector3(0.5f, 0.5f, 1.5f));
+        Transform before = Transform.Identity;
+        before.Position = new Vector3(0, 0, 2);
+        ShapeHandle both = shapes.AddCompound(new ShapeHandle[] { large, small }, new Transform[] { Transform.Identity, before });
+
+        shapes.GetCenterOfMass(small).Length().Should().BeLessThan(1e-5f);
+        Vector3 middle = shapes.GetCenterOfMass(both);
+        middle.Z.Should().BeApproximately(0.5f, 1e-4f, "three quarters of it are the large one's");
+    }
+
+    [Fact]
     public void AReleasedShapeNobodyIsMadeWithGoesAtOnce()
     {
         ShapeTable shapes = _builder.Build();

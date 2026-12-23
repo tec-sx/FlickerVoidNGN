@@ -115,12 +115,23 @@ internal static class VehicleFileWriter
 
         if (piece.Rotation != Quaternion.Identity)
         {
-            FieldWriter.Rotation(writer, "rotation"u8, piece.Rotation);
+            WriteRotation(writer, piece.Rotation);
         }
 
         WriteText(writer, "material"u8, piece.Material);
         WriteSwitch(writer, "mirror"u8, piece.Mirror);
         writer.WriteEndObject();
+    }
+
+    // With as many digits as reading it again, which makes its length one, leaves as they are.
+    private static void WriteRotation(Utf8JsonWriter writer, Quaternion rotation)
+    {
+        Quaternion rounded = Quaternion.Identity;
+        rounded.X = MathF.Round(rotation.X, 6);
+        rounded.Y = MathF.Round(rotation.Y, 6);
+        rounded.Z = MathF.Round(rotation.Z, 6);
+        rounded.W = MathF.Round(rotation.W, 6);
+        FieldWriter.Rotation(writer, "rotation"u8, rounded);
     }
 
     private static void WriteWidth(Utf8JsonWriter writer, Vector2 width)
