@@ -24,11 +24,9 @@ public sealed class SittingTests
         options.InputMap = "Input/Courtyard.slinput";
         using Game game = Game.Create(options);
         Run(game, 0.5f);
-        Entity bench = game.Names.Find(new EntityId(0x17));
+        Entity bench = game.Names.Find(new EntityId(0x18));
         Entity player = game.Player;
 
-        // Ada is a keeper too, whose own tree would send her on after its rest.
-        game.Behaviour.Remove(player);
         PropSeats seats = game.Modules.Get<PropsExtension>().Props.Seats;
         bool sent = false;
         for (int i = 0; i < 20 && !sent; i++)
@@ -45,7 +43,8 @@ public sealed class SittingTests
             Run(game, 0.5f);
         }
 
-        Run(game, 1.5f);
+        // Longer than a keeper sits and rests, as the player is a keeper too.
+        Run(game, 12);
         SeatStateType sits = seats.GetState(player);
         Vector3 hip = Joint(game, player, "thigh_l");
         Vector3 left = Joint(game, player, "foot_l");

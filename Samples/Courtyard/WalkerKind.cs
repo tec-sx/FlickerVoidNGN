@@ -9,7 +9,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The kind <c>"walker": { "radius": 2, "gather": "&lt;id&gt;" }</c>. Its rows live in the kit's table; as play begins each
-/// walker runs the keeper's tree, its target the one it gathers at.
+/// walker but the player runs the keeper's tree, its target the one it gathers at.
 /// </summary>
 public sealed class WalkerKind : ComponentKind
 {
@@ -82,6 +82,13 @@ public sealed class WalkerKind : ComponentKind
         {
             ref Walker walker = ref _kit.Walkers.Get(entities[i]);
             walker.Home = transforms.GetWorldPosition(entities[i]);
+
+            // Who is the player goes where the player's hand sends them, and nowhere of their own.
+            if (entities[i] == _kit.Game.Player)
+            {
+                continue;
+            }
+
             behaviour.Add(entities[i], _kit.Tree);
             behaviour.SetValue(entities[i], _kit.GatherKey, BehaviourValue.From(walker.Gather));
         }
