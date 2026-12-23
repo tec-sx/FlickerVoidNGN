@@ -3,6 +3,7 @@ using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
+using Jolt = JoltPhysicsSharp;
 
 namespace Straylight.Framework.Physics.Bodies;
 
@@ -15,6 +16,9 @@ internal sealed class BodyTable
 {
     public readonly EntityMap Map;
     public uint[] Ids;
+
+    /// <summary>The binding's object of each body, held here as the binding only remembers it weakly and would make it again after every collection.</summary>
+    public Jolt.Body?[] Bodies;
     public BodyKindType[] Kinds;
     public PhysicsLayerType[] Layers;
     public ShapeHandle[] Shapes;
@@ -42,6 +46,7 @@ internal sealed class BodyTable
         Map = new EntityMap(capacity);
         int size = Map.Capacity;
         Ids = new uint[size];
+        Bodies = new Jolt.Body?[size];
         Kinds = new BodyKindType[size];
         Layers = new PhysicsLayerType[size];
         Shapes = new ShapeHandle[size];
@@ -95,6 +100,7 @@ internal sealed class BodyTable
         if (row != movedRow)
         {
             Ids[row] = Ids[movedRow];
+            Bodies[row] = Bodies[movedRow];
             Kinds[row] = Kinds[movedRow];
             Layers[row] = Layers[movedRow];
             Shapes[row] = Shapes[movedRow];
@@ -118,12 +124,14 @@ internal sealed class BodyTable
             TargetRotations[row] = TargetRotations[movedRow];
         }
 
+        Bodies[movedRow] = null;
         return true;
     }
 
     private void Grow(int size)
     {
         Array.Resize(ref Ids, size);
+        Array.Resize(ref Bodies, size);
         Array.Resize(ref Kinds, size);
         Array.Resize(ref Layers, size);
         Array.Resize(ref Shapes, size);

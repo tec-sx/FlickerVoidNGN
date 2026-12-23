@@ -1,2 +1,4 @@
 { "type": "interactable", "id": "Interactable.Bram", "name": { "key": "Interactable.Bram.Name", "text": "Bram" }, "kind": "Thing.Keeper",
-  "offers": [ { "action": "Interaction.Action.Talk", "display": { "key": "Interactable.Bram.Talk", "text": "Talk" }, "effects": [ { "type": "talk" } ] } ] }
+  "offers": [ { "action": "Interaction.Action.Talk", "display": { "key": "Interactable.Bram.Talk", "text": "Talk" }, "effects": [ { "type": "talk" } ] },
+    { "input": "Input.Turn", "action": "Interaction.Action.Beg", "display": { "key": "Interactable.Bram.Beg", "text": "Ask for a coin" }, "check": "Check.AskPay",
+      "needs": { "key": "Interactable.Bram.Begged", "text": "Asked already" }, "effects": [ { "type": "giveMoney", "amount": 1 } ] } ] }

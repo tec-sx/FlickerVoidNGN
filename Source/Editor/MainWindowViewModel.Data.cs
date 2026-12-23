@@ -23,8 +23,15 @@ public sealed partial class MainWindowViewModel
 
     private string? _dataPath;
 
+    /// <summary>The preview of the definition opened last, whose stand-in the next one is tried on too.</summary>
+    private DefinitionPreviewViewModel? _preview;
+    private string _previewKind = "";
+
     /// <summary>Raised to show an image's settings in a document tab.</summary>
     public event Action<TextureEditorViewModel>? TextureRequested;
+
+    /// <summary>Raised to show the definitions of a kind as a table in a document tab.</summary>
+    public event Action<string>? TableRequested;
 
     public bool ShowsData
     {
@@ -168,8 +175,29 @@ public sealed partial class MainWindowViewModel
         ContentFileFinder files = new ContentFileFinder(_content);
         Definition definition = (Definition)document.Asset;
         string title = scene.Game.Tags.GetName(definition.Id);
-        DataObjectViewModel form = new DataObjectViewModel(title, definition, typeInfo, document.Hold, files.Find, ShownAsTitle);
+        string standIn = "";
+        if (_preview is not null)
+        {
+            standIn = _preview.StandIn;
+        }
+
+        _previewKind = document.Kind;
+        _preview = new DefinitionPreviewViewModel(definitions, definition, document.Kind, standIn) { Compare = ShowTable };
+        Action edited = document.Hold;
+        edited += _preview.Refresh;
+        DataObjectViewModel form = new DataObjectViewModel(title, definition, typeInfo, edited, files.Find, ShownAsTitle) { Preview = _preview };
         ShowData(path, form, restoring);
+    }
+
+    /// <summary>Asks for the table of every definition of the open one's kind.</summary>
+    private void ShowTable()
+    {
+        TableRequested?.Invoke(_previewKind);
+    }
+
+    public DefinitionTableViewModel CreateTable(string kind)
+    {
+        return new DefinitionTableViewModel(_content, Viewport.Scene.Game.Definitions, kind, OpenContentFile);
     }
 
     private void ShowData(string path, DataObjectViewModel form, bool restoring)

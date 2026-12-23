@@ -10,10 +10,11 @@ using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Water;
 using Straylight.Framework;
+using Straylight.Kits.Attributes;
 
 namespace Straylight.Editor.Tests;
 
-/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage, the Props, the Senses and the Vehicles as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
+/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage, the Props, the Senses, the Vehicles and the Attributes as its modules, the Engine's built content, one person with one skill, and a box model and two plants made in memory.</summary>
 public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
@@ -24,7 +25,9 @@ public sealed class TestGameSetup : GameSetup
     {
         _files = new FolderSource(contentFolder);
         MemoryFileSource made = new MemoryFileSource("made", false);
-        made.Add("Tags.sltags", "{ \"tags\": [] }");
+        made.Add("Tags.sltags", "{ \"tags\": [ \"Skill.Persuasion\", \"Skill.Perception\", \"Person.Ada\", \"Perk.SilverTongue\" ] }");
+        made.Add("Data/Persuasion.sldata", "{ \"type\": \"attribute\", \"id\": \"Skill.Persuasion\", \"name\": { \"key\": \"Skill.Persuasion.Name\", \"text\": \"Persuasion\" }, \"most\": 10 }");
+        made.Add("Data/Ada.sldata", "{ \"type\": \"sheet\", \"id\": \"Person.Ada\", \"name\": { \"key\": \"Person.Ada.Name\", \"text\": \"Ada\" }, \"values\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 3 } ] }");
         string built = MeshTable.GetBuiltPath(BoxModel);
         made.Add(built, MakeBox());
         made.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"grass\", \"seed\": 3 }");
@@ -32,7 +35,8 @@ public sealed class TestGameSetup : GameSetup
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension() };
+        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension(), new AttributesKit() };
+        options.DataFolder = "Data";
     }
 
     public override void Dispose()

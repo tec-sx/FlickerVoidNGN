@@ -393,7 +393,7 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        if (_interactions is null)
+        if (_interactions is null || _drivingShown)
         {
             Actions.SetPointing(false);
             return;
@@ -417,7 +417,14 @@ public sealed class CourtyardHud : GameSystem
         }
 
         PromptModel prompt = Actions.Prompt;
-        prompt.Show(_game.Texts.Get(in definition.Name), _pointedKind);
+        string pointed = _game.Texts.Get(in definition.Name);
+        string kind = _pointedKind;
+        if (pointed.Contains(kind, StringComparison.OrdinalIgnoreCase))
+        {
+            kind = string.Empty;
+        }
+
+        prompt.Show(pointed, kind);
         ReadOnlySpan<OfferView> offers = _interactions.GetOffers(player);
         for (int i = 0; i < prompt.Offers.Count; i++)
         {

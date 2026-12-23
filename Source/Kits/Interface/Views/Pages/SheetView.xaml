@@ -10,12 +10,18 @@
     <Grid Height="50">
       <TextBlock x:Name="Named" Style="{StaticResource Strong}" Text="{Binding Name}" VerticalAlignment="Center" Margin="18,0,140,0"
                  TextTrimming="CharacterEllipsis" />
-      <TextBlock x:Name="Stands" Style="{StaticResource Value}" Text="{Binding Value}" HorizontalAlignment="Right" VerticalAlignment="Center"
+      <TextBlock x:Name="Number" Style="{StaticResource Value}" Text="{Binding Value}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                 Margin="0,0,18,0" Visibility="Collapsed" />
+      <TextBlock x:Name="Stands" Style="{StaticResource Label}" Text="{Binding Value}" HorizontalAlignment="Right" VerticalAlignment="Center"
                  Margin="0,0,18,0" />
       <ProgressBar Style="{StaticResource AccentMeter}" VerticalAlignment="Bottom" Height="3" Maximum="1" Value="{Binding Share, Mode=OneWay}"
                    Visibility="{Binding HasShare, Converter={StaticResource Visible}}" />
     </Grid>
     <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Stand}" Value="Plain">
+        <Setter TargetName="Number" Property="Visibility" Value="Visible" />
+        <Setter TargetName="Stands" Property="Visibility" Value="Collapsed" />
+      </DataTrigger>
       <DataTrigger Binding="{Binding Stand}" Value="Own">
         <Setter TargetName="Stands" Property="Foreground" Value="{StaticResource AccentBrush}" />
       </DataTrigger>
@@ -57,7 +63,7 @@
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="6"
+        <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="0,6,6,6"
                       ui:FocusedItem.IsEnabled="True" ui:FocusedItem.Item="{Binding Focused, Mode=OneWayToSource}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -78,7 +84,8 @@
           <StackPanel>
             <Grid>
               <TextBlock Style="{StaticResource Title}" Text="{Binding Card.Name}" Margin="0,0,160,0" TextTrimming="CharacterEllipsis" />
-              <TextBlock Style="{StaticResource Title}" Text="{Binding Card.Value}" HorizontalAlignment="Right" />
+              <TextBlock x:Name="CardNumber" Style="{StaticResource Title}" Text="{Binding Card.Value}" HorizontalAlignment="Right" Visibility="Collapsed" />
+              <ContentControl x:Name="CardStands" Style="{StaticResource Chip}" Content="{Binding Card.Value}" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <TextBlock Text="{Binding Card.Description}" Foreground="{StaticResource HudMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                        Visibility="{Binding Card.Description, Converter={StaticResource Visible}}" />
@@ -94,5 +101,17 @@
         </controls:HudFrame>
       </StackPanel>
     </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Card.Stand}" Value="Plain">
+        <Setter TargetName="CardNumber" Property="Visibility" Value="Visible" />
+        <Setter TargetName="CardStands" Property="Visibility" Value="Collapsed" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Card.Stand}" Value="Own">
+        <Setter TargetName="CardStands" Property="Foreground" Value="{StaticResource AccentBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Card.Stand}" Value="Open">
+        <Setter TargetName="CardStands" Property="Foreground" Value="{StaticResource CoolBrush}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
   </DataTemplate>
 </ResourceDictionary>

@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Assets.BlendSpaces;
 using Straylight.Editor.Assets.Clips;
+using Straylight.Editor.Assets.Data;
 using Straylight.Editor.Assets.References;
 using Straylight.Editor.Assets.Textures;
 using Straylight.Editor.Core.Setups;
@@ -21,7 +22,9 @@ using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Settings;
+using Straylight.Editor.Core.Tags;
 using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Data;
 using Straylight.Editor.Documents;
 using Straylight.Editor.Environments;
 using Straylight.Editor.Flows;
@@ -33,6 +36,7 @@ using Straylight.Editor.Projects;
 using Straylight.Editor.References;
 using Straylight.Editor.Scenes;
 using Straylight.Editor.Settings;
+using Straylight.Editor.Tags;
 using Straylight.Editor.Textures;
 using Straylight.Editor.Viewports;
 
@@ -158,6 +162,7 @@ public sealed partial class MainWindow : Window
         List<MenuChoice> choices = [.. viewModel.PaletteChoices];
         int first = choices.FindIndex(choice => choice.Group == "View");
         choices.Insert(first, new MenuChoice("Materials", () => HandleMaterialsClick(null, new RoutedEventArgs()), "Commands", "Materials"));
+        choices.Insert(first, new MenuChoice("Tags", ShowTags, "Commands", "Tag"));
         choices.Insert(first, new MenuChoice("Project settings", () => HandleProjectSettingsClick(null, new RoutedEventArgs()), "Commands", "Settings"));
         choices.Insert(first, new MenuChoice("Editor settings", () => HandleEditorSettingsClick(null, new RoutedEventArgs()), "Commands", "Keyboard"));
         SearchMenu.ShowPalette(this, choices, viewModel);
@@ -382,6 +387,7 @@ public sealed partial class MainWindow : Window
             main.MusicRequested += ShowMusic;
             main.ReferencesRequested += ShowReferences;
             main.TextureRequested += ShowTexture;
+            main.TableRequested += ShowTable;
             main.PropertyChanged += HandleMainChanged;
             Grid workspace = this.GetControl<Grid>("Workspace");
             main.Docks.AvailableHeight = workspace.Bounds.Height;
@@ -493,6 +499,68 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The material editor's tab: one editor lists every material.</summary>
     private const string MaterialsKey = "Materials";
+
+    private const string TagsKey = "Tags";
+
+    private void HandleTagsClick(object? sender, RoutedEventArgs e)
+    {
+        ShowTags();
+    }
+
+    /// <summary>Shows the project's tags in their document tab, opening it once.</summary>
+    private void ShowTags()
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        EditorDocument? open = main.Documents.Find(TagsKey);
+        if (open is null)
+        {
+            TagPickerViewModel tags = new TagPickerViewModel(TagCatalog.Current, PickNothing, KeepNothing) { IsManager = true, OpenFile = main.OpenContentFile };
+            TagPickerView view = new TagPickerView();
+            view.DataContext = tags;
+            open = new EditorDocument(TagsKey, "Tags", view, KeepOpen, null, "Tag");
+        }
+
+        main.Documents.Show(open);
+    }
+
+    /// <summary>Shows every definition of the kind in a document tab, read again each time it is asked for.</summary>
+    private void ShowTable(string kind)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        string key = "Table: " + kind;
+        EditorDocument? open = main.Documents.Find(key);
+        if (open is not null)
+        {
+            main.Documents.Close(open);
+        }
+
+        DefinitionTableViewModel table = main.CreateTable(kind);
+        DefinitionTableView view = new DefinitionTableView();
+        view.DataContext = table;
+        EditorDocument created = new EditorDocument(key, table.Title + " table", view, KeepOpen, null, "Table");
+        main.Documents.Show(created);
+    }
+
+    private static IReadOnlyList<string> PickNothing()
+    {
+        return Array.Empty<string>();
+    }
+
+    private static void KeepNothing(IReadOnlyList<string> picked)
+    {
+    }
+
+    private static void KeepOpen()
+    {
+    }
 
     private void HandleMaterialsClick(object? sender, RoutedEventArgs e)
     {

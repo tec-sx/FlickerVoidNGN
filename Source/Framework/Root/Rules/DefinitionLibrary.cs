@@ -339,6 +339,22 @@ public sealed class DefinitionLibrary
         return schema.ToJsonString();
     }
 
+    /// <summary>Finds what a reference names, for a definition read or changed beside the library, as an editor does; false when there is none.</summary>
+    public bool Find(DefinitionReference reference)
+    {
+        return reference.Resolve(this);
+    }
+
+    /// <summary>Adds every definition of the kind named as in its files (<c>"type"</c>), in the order they were read.</summary>
+    public void FindAll(string type, List<Definition> into)
+    {
+        Kind? kind;
+        if (_byName.TryGetValue(type, out kind))
+        {
+            kind.AddTo(into);
+        }
+    }
+
     /// <summary>Every definition of the kind, in the order they were read.</summary>
     public ReadOnlySpan<T> All<T>() where T : Definition
     {
@@ -503,6 +519,8 @@ public sealed class DefinitionLibrary
         public abstract Definition Read(FieldReader fields);
 
         public abstract void Add(Definition definition);
+
+        public abstract void AddTo(List<Definition> into);
     }
 
     private sealed class Kind<T> : Kind where T : Definition
@@ -547,6 +565,14 @@ public sealed class DefinitionLibrary
 
             _items[_count] = (T)definition;
             _count++;
+        }
+
+        public override void AddTo(List<Definition> into)
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                into.Add(_items[i]);
+            }
         }
     }
 }

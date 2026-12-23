@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:data="using:Straylight.Editor.Assets.Data"
+             xmlns:views="using:Straylight.Editor.Data"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Data.DefinitionTableView"
+             x:DataType="data:DefinitionTableViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.tableRow">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.tableRow:pointerover">
+      <Setter Property="Background" Value="{StaticResource EditorRowHoverBrush}" />
+    </Style>
+    <Style Selector="Border.tableRow.chosen">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel Background="{StaticResource EditorPanelBrush}">
+    <controls:SearchBox DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Search by name or file" />
+    <TextBlock DockPanel.Dock="Bottom" Classes="hint" Margin="12,6" TextWrapping="Wrap"
+               Text="A change in a chosen row is made in every chosen row. Edits are held until the assets are saved (Ctrl Shift S)." />
+    <TextBlock DockPanel.Dock="Bottom" Classes="hint" Margin="12,4" TextWrapping="Wrap" Foreground="{StaticResource EditorDeleteBrush}" Text="{Binding Problem}"
+               IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ScrollViewer HorizontalScrollBarVisibility="Auto">
+      <StackPanel HorizontalAlignment="Left">
+        <Border Classes="tableRow" Background="{StaticResource EditorDeepBrush}">
+          <StackPanel Orientation="Horizontal">
+            <CheckBox Width="32" Margin="8,0,0,0" IsChecked="{Binding ChoosesAll}" ToolTip.Tip="Choose every row shown" />
+            <ItemsControl ItemsSource="{Binding Columns}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="data:DefinitionColumn">
+                  <Button Classes="quiet" Width="148" Padding="6,0" HorizontalContentAlignment="Left" ToolTip.Tip="Sort by it"
+                          Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).SortCommand}" CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                      <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsFalling}" />
+                      <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsRising}">
+                        <PathIcon.RenderTransform><ScaleTransform ScaleY="-1" /></PathIcon.RenderTransform>
+                      </PathIcon>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="data:DefinitionRowViewModel">
+              <Border Classes="tableRow" Classes.chosen="{Binding IsChosen}">
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox Width="32" Margin="8,0,0,0" IsChecked="{Binding IsChosen}" />
+                  <Button Classes="quiet" Width="148" Padding="6,0" HorizontalContentAlignment="Left" ToolTip.Tip="{Binding Path}"
+                          Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                  <ItemsControl ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="data:DefinitionCell">
+                        <ContentControl Width="136" Margin="6,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{Binding Field}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

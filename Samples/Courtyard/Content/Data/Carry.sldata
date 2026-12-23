@@ -1,0 +1,2 @@
+{ "type": "attribute", "id": "Body.Carry", "name": { "key": "Body.Carry.Name", "text": "Carry" }, "description": { "key": "Body.Carry.Description", "text": "The kilograms you walk with before it slows you." }, "most": 100, "offset": 10,
+  "from": [ { "attribute": "Body.Strength", "times": 5 } ] }

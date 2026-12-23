@@ -1,6 +1,7 @@
 using System;
 
 using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.Data;
 using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Inspector;
@@ -13,6 +14,7 @@ namespace Straylight.Editor.Tests;
 public sealed class MainWindowViewModelDataTests : IDisposable
 {
     private const string Bell = "Audio/Bell.slsound";
+    private const string Perk = "Data/SilverTongue.sldata";
     private const string Mix = "Audio/Mix.slmix";
 
     private readonly MainWindowViewModelTestsBuilder _builder = new MainWindowViewModelTestsBuilder();
@@ -34,6 +36,52 @@ public sealed class MainWindowViewModelDataTests : IDisposable
         form.Title.Should().Be("Bell");
         ((SoundFile)form.Target).Volume.Should().Be(0.8f);
         main.DataHeading.Should().Be(Bell);
+    }
+
+    [Fact]
+    public void AnEditedModifierShowsAtOnceWhatItDoesToThePersonItIsTriedOn()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, "{ \"type\": \"modifier\", \"id\": \"Perk.SilverTongue\", \"name\": { \"key\": \"Perk.SilverTongue.Name\", \"text\": \"Silver tongue\" }, \"lines\": [ { \"attribute\": \"Skill.Persuasion\", \"value\": 2 } ] }").ViewModel;
+        _builder.OpenInBrowser(Perk, AssetTypes.Data);
+        DataObjectViewModel form = (DataObjectViewModel)main.DataContent!;
+        DefinitionPreviewViewModel preview = form.Preview!;
+        string first = preview.Rows[0].After;
+        DataObjectViewModel line = form.Lists[0].Items[0].Form;
+
+        NumberField(line, "Value").Value = 4;
+
+        preview.StandIn.Should().Be("Ada");
+        preview.Name.Should().Be("Silver tongue");
+        first.Should().Be("5");
+        preview.Rows.Should().ContainSingle();
+        preview.Rows[0].Name.Should().Be("Persuasion");
+        preview.Rows[0].Before.Should().Be("3");
+        preview.Rows[0].After.Should().Be("7");
+        preview.Rows[0].IsBetter.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TheTableOfAKindSortsByAColumnAndMakesAnEditInEveryChosenRow()
+    {
+        MainWindowViewModel main = _builder.WithFile("Data/Persuasion.sldata", Skill("Skill.Persuasion", "Persuasion", 10))
+            .WithFile("Data/Perception.sldata", Skill("Skill.Perception", "Perception", 5)).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("attribute");
+        DefinitionColumn most = table.Columns.Single(column => column.Label == "Most");
+        string[] byName = table.Rows.Select(row => row.Name).ToArray();
+        table.SortCommand.Execute(most);
+        table.SortCommand.Execute(most);
+        string[] byMost = table.Rows.Select(row => row.Name).ToArray();
+
+        table.ChoosesAll = true;
+        NumberFieldViewModel edited = (NumberFieldViewModel)table.Rows[0].Cells[most.Index].Field;
+        edited.Value = 20;
+        main.SaveAssets();
+
+        byName.Should().Equal("Perception", "Persuasion");
+        byMost.Should().Equal("Persuasion", "Perception");
+        ((NumberFieldViewModel)table.Rows[1].Cells[most.Index].Field).Value.Should().Be(20);
+        ReadText("Data/Perception.sldata").Should().Contain("\"most\": 20");
+        ReadText("Data/Persuasion.sldata").Should().Contain("\"most\": 20");
     }
 
     [Fact]
@@ -132,5 +180,16 @@ public sealed class MainWindowViewModelDataTests : IDisposable
         }
 
         throw new InvalidOperationException("The form has no " + label + ".");
+    }
+
+    private static string Skill(string id, string name, int most)
+    {
+        return "{ \"type\": \"attribute\", \"id\": \"" + id + "\", \"name\": { \"key\": \"" + id + ".Name\", \"text\": \"" + name + "\" }, \"most\": " + most + " }";
+    }
+
+    private string ReadText(string path)
+    {
+        byte[] bytes = _builder.Content.Read(path);
+        return System.Text.Encoding.UTF8.GetString(bytes);
     }
 }

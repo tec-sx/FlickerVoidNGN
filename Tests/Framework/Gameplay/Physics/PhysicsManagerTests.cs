@@ -447,6 +447,25 @@ public sealed class PhysicsManagerTests : IDisposable
     }
 
     [Fact]
+    public void ARayMakesNothingEvenAfterACollectionOfWhatNobodyHolds()
+    {
+        PhysicsManager physics = _builder.Build();
+        _builder.Floor();
+        Ray ray = new Ray(new Vector3(0, 5, 0), -Vector3.UnitY);
+        physics.Raycast(ray, 10, LayerMask.All, out RayHit _);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        bool found = physics.Raycast(ray, 10, LayerMask.All, out RayHit hit);
+
+        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+        found.Should().BeTrue();
+        hit.Normal.Y.Should().BeApproximately(1, 0.001f);
+        made.Should().Be(0);
+    }
+
+    [Fact]
     public void RaycastAllGivesEveryHitNearestFirst()
     {
         PhysicsManager physics = _builder.Build();

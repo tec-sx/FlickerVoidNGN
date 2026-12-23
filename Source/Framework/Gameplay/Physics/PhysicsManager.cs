@@ -373,6 +373,10 @@ public sealed class PhysicsManager : IDisposable
             _log.Write(LogLevel.Warning, "The physics world is nine tenths full: it holds 65,536 bodies.");
         }
 
+        Jolt.BodyLockRead hold;
+        Locks.LockRead(in id, out hold);
+        _table.Bodies[row] = hold.Body;
+        Locks.UnlockRead(in hold);
         _table.Ids[row] = id.ID;
         _table.Kinds[row] = description.Kind;
         _table.Layers[row] = description.Layer;
@@ -1523,37 +1527,21 @@ public sealed class PhysicsManager : IDisposable
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
         if (Wheels.Count > 0 && _table.Layers[row] <= PhysicsLayerType.Moving)
         {
-            WakeAround(in id, _table.Layers[row], WheelMargin);
+            WakeAround(row, WheelMargin);
         }
         else if (_dozing[id.ID & BodyIndexMask] > 0 || _laidAsleep)
         {
-            WakeAround(in id, _table.Layers[row], WakeMargin);
+            WakeAround(row, WakeMargin);
         }
     }
 
-    private void WakeAround(in Jolt.BodyID id, PhysicsLayerType layer, float reach)
+    private void WakeAround(int row, float reach)
     {
-        Jolt.BodyLockRead hold;
-        Locks.LockRead(in id, out hold);
-        Jolt.BoundingBox bounds = new Jolt.BoundingBox();
-        bool found = false;
-        Jolt.Body? body = hold.Body;
-        if (hold.Succeeded && body != null)
-        {
-            bounds = body.WorldSpaceBounds;
-            found = true;
-        }
-
-        Locks.UnlockRead(in hold);
-        if (!found)
-        {
-            return;
-        }
-
+        Jolt.BoundingBox bounds = _table.Bodies[row]!.WorldSpaceBounds;
         Vector3 margin = new Vector3(reach);
         bounds.Min -= margin;
         bounds.Max += margin;
-        System.ActivateBodiesInAABox(in bounds, PhysicsLayers.Of(layer));
+        System.ActivateBodiesInAABox(in bounds, PhysicsLayers.Of(_table.Layers[row]));
     }
 
     private void Begin(ref TouchPair pair, in RawContact raw)
@@ -1683,29 +1671,18 @@ public sealed class PhysicsManager : IDisposable
     private bool MakeHit(in Ray ray, float distance, in Jolt.RayCastResult result, out RayHit hit)
     {
         hit = default;
-        Entity entity = EntityOf(result.BodyID.ID);
-        if (entity.IsNone)
+        int row = RowOfBody(result.BodyID.ID);
+        if (row < 0)
         {
             return false;
         }
 
         float along = result.Fraction * distance;
         Vector3 point = ray.GetPoint(along);
-        Jolt.BodyID id = result.BodyID;
-        Vector3 normal = Vector3.Zero;
-        Jolt.BodyLockRead bodyLock;
-        Locks.LockRead(in id, out bodyLock);
-        Jolt.Body? body = bodyLock.Body;
-        if (body is not null)
-        {
-            Jolt.SubShapeID subShape = new Jolt.SubShapeID(result.subShapeID2);
-            normal = body.GetWorldSpaceSurfaceNormal(in subShape, in point);
-        }
-
-        Locks.UnlockRead(in bodyLock);
-        hit.Entity = entity;
+        Jolt.SubShapeID subShape = new Jolt.SubShapeID(result.subShapeID2);
+        hit.Entity = _table.Map.GetEntity(row);
         hit.Point = point;
-        hit.Normal = normal;
+        hit.Normal = _table.Bodies[row]!.GetWorldSpaceSurfaceNormal(in subShape, in point);
         hit.Distance = along;
         return true;
     }

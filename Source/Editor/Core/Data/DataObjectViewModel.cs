@@ -59,6 +59,9 @@ public sealed class DataObjectViewModel
     /// <summary>The name of the icon its card shows before the title; none for a plain card.</summary>
     public string? Icon { get; init; }
 
+    /// <summary>The object as the player will see it, above its card; none for one that is no definition.</summary>
+    public DefinitionPreviewViewModel? Preview { get; init; }
+
     public object Target { get; }
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
