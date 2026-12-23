@@ -59,6 +59,9 @@ public sealed class RenderStatistics
     public bool Upscaled;
     public bool Denoised;
 
+    /// <summary>Whether CMAA2 smoothed the graded picture's edges.</summary>
+    public bool EdgesSmoothed;
+
     public void Reset()
     {
         Meshes = 0;

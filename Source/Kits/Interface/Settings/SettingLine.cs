@@ -20,15 +20,15 @@ public sealed class SettingLine : Model
 
     private readonly ConfigVariable? _needsOn;
     private readonly ConfigVariable? _needsNot;
-    private readonly string _needsNotValue;
+    private readonly string[] _needsNotValues;
     private bool _enabled = true;
 
     public SettingLine(SettingRow row, int cost, LocalizedText costLine, LocalizedText needs, LocalizedText without)
-        : this(row, cost, costLine, needs, without, null, null, string.Empty)
+        : this(row, cost, costLine, needs, without, null, null, Array.Empty<string>())
     {
     }
 
-    /// <summary>A row that is off unless <paramref name="needsOn"/> is on and <paramref name="needsNot"/> is not <paramref name="needsNotValue"/>.</summary>
+    /// <summary>A row that is off unless <paramref name="needsOn"/> is on and <paramref name="needsNot"/> is none of <paramref name="needsNotValues"/>.</summary>
     public SettingLine(
         SettingRow row,
         int cost,
@@ -37,12 +37,12 @@ public sealed class SettingLine : Model
         LocalizedText without,
         ConfigVariable? needsOn,
         ConfigVariable? needsNot,
-        string needsNotValue)
+        string[] needsNotValues)
     {
         Row = row;
         _needsOn = needsOn;
         _needsNot = needsNot;
-        _needsNotValue = needsNotValue;
+        _needsNotValues = needsNotValues;
         CostPips = new bool[CostMarks];
         for (int i = 0; i < CostPips.Length; i++)
         {
@@ -241,7 +241,7 @@ public sealed class SettingLine : Model
             return false;
         }
 
-        if (_needsNot is not null && string.Equals(_needsNot.Text, _needsNotValue, StringComparison.OrdinalIgnoreCase))
+        if (_needsNot is not null && Array.IndexOf(_needsNotValues, _needsNot.Text) >= 0)
         {
             return false;
         }

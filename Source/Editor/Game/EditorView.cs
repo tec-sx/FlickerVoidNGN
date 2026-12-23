@@ -1498,7 +1498,7 @@ public sealed class EditorView : IDisposable
         }
     }
 
-    // The project's graphics settings as an editor viewport takes them (r.ViewportUpscaling for its upscaling), then the view's own
+    // The project's graphics settings as an editor viewport takes them (r.ViewportAntiAliasing for its anti-aliasing), then the view's own
     // switches: the sky, the canvas, and the depth fade only where the settings draw it too.
     private void ApplySettings(Renderer renderer)
     {

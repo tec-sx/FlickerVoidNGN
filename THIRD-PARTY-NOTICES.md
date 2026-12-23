@@ -94,6 +94,14 @@ https://github.com/Arnklit/Waterways, Copyright (c) 2021 Kasper Arnklit Frandsen
 
 Used in: `Source/Engine/Graphics/Content/WaterSurface.hlsl` (a painting carried by the flow in two fading turns, after Waterways) and `Source/Engine/Graphics/Content/Caustics.hlsl` (light gathered by how small the patch it falls on gets, after WebGL Water). Both are licensed under the [MIT License](https://opensource.org/licenses/MIT); nothing of them was copied as it stands.
 
+## CMAA2 (Conservative Morphological Anti-Aliasing 2)
+
+https://github.com/GameTechDev/CMAA2
+
+Used in: `Source/Engine/Graphics/Content/Cmaa2.hlsl`, a port of `CMAA2.hlsl` for one sample a pixel at its default quality (edges with local contrast adaptation, the simple shapes, the Z shapes with their line lengths, the linked lists of blended colours and their weights). Changed: the working memory is one buffer, the group count of the indirect dispatch is counted with the candidates, the last step is a draw into the output, and the paths for MSAA, HDR colours and the other quality presets are not ported.
+
+Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright (c) 2018 Intel Corporation.
+
 ## NoesisGUI
 
 https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyright (c) Noesis Technologies S.L.

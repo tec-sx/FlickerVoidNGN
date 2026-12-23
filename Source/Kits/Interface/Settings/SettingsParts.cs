@@ -17,6 +17,11 @@ namespace Straylight.Kits.Interface.Settings;
 /// </summary>
 public sealed class SettingsParts
 {
+    /// <summary>The choices of <c>r.AntiAliasing</c> that DLSS does not draw, where Ray Reconstruction has nothing to do.</summary>
+    private static readonly string[] WithoutDlss = new string[] { "Off", "Cmaa2" };
+
+    private static readonly string[] Borderless = new string[] { nameof(WindowMode.Borderless) };
+
     /// <summary>Makes the parts; the key bindings laid out as the game asks.</summary>
     public SettingsParts(Game game, BindingLayout bindings)
     {
@@ -94,7 +99,7 @@ public sealed class SettingsParts
             SettingRow row = new SettingRow(size, SettingTexts.Resolution, SettingTexts.ResolutionLine, texts);
             OfferSizes(game, size, row, texts);
             SettingLine line = new SettingLine(row, 2, SettingTexts.ResolutionCost, LocalizedText.Empty, LocalizedText.Empty, null, mode,
-                nameof(WindowMode.Borderless));
+                Borderless);
             line.AsksToKeep = true;
             display.Add(line);
         }
@@ -129,18 +134,18 @@ public sealed class SettingsParts
         {
             SettingRow row = new SettingRow(bounce, SettingTexts.BounceLight, SettingTexts.BounceLightLine, texts);
             light.Add(new SettingLine(row, 2, SettingTexts.BounceLightCost, SettingTexts.BounceLightNeeds, SettingTexts.BounceLightWithout,
-                rayTracing, null, string.Empty));
+                rayTracing, null, Array.Empty<string>()));
         }
 
         Add(groups, SettingTexts.Light, light);
         List<SettingLine> image = new List<SettingLine>();
-        ConfigVariable? upscaling = configuration.FindVariable("r.Upscaling");
-        if (upscaling is not null)
+        ConfigVariable? antiAliasing = configuration.FindVariable("r.AntiAliasing");
+        if (antiAliasing is not null)
         {
-            SettingRow row = new SettingRow(upscaling, SettingTexts.Upscaling, SettingTexts.UpscalingLine, texts);
-            LocalizedText[] names = new LocalizedText[] { SettingTexts.UpscalingOff, SettingTexts.DlssQuality, SettingTexts.Dlaa };
+            SettingRow row = new SettingRow(antiAliasing, SettingTexts.AntiAliasing, SettingTexts.AntiAliasingLine, texts);
+            LocalizedText[] names = new LocalizedText[] { SettingTexts.AntiAliasingOff, SettingTexts.Cmaa2, SettingTexts.Dlaa, SettingTexts.DlssQuality };
             row.NameChoices(names);
-            image.Add(Line(row, 0, SettingTexts.UpscalingCost, SettingTexts.UpscalingNeeds, SettingTexts.UpscalingWithout));
+            image.Add(Line(row, 0, SettingTexts.AntiAliasingCost, SettingTexts.AntiAliasingNeeds, SettingTexts.AntiAliasingWithout));
         }
 
         ConfigVariable? reconstruction = configuration.FindVariable("r.RayReconstruction");
@@ -148,7 +153,7 @@ public sealed class SettingsParts
         {
             SettingRow row = new SettingRow(reconstruction, SettingTexts.RayReconstruction, SettingTexts.RayReconstructionLine, texts);
             image.Add(new SettingLine(row, 1, SettingTexts.RayReconstructionCost, SettingTexts.RayReconstructionNeeds,
-                SettingTexts.RayReconstructionWithout, rayTracing, upscaling, "Off"));
+                SettingTexts.RayReconstructionWithout, rayTracing, antiAliasing, WithoutDlss));
         }
 
         Add(groups, SettingTexts.Image, image);
