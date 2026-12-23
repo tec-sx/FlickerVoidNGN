@@ -125,7 +125,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".slproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Vehicle, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =

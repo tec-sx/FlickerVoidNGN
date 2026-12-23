@@ -13,7 +13,7 @@ using Straylight.Framework;
 
 namespace Straylight.Editor.Tests;
 
-/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage and the PropsSensesVehicles as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
+/// <summary>A game for the editor's tests: the Architect, the Terrain, the Water, the Foliage, the Props, the Senses and the Vehicles as its modules, the Engine's built content, and a box model and two plants made in memory.</summary>
 public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
