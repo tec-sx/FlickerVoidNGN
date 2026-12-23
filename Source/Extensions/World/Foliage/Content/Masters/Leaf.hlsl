@@ -4,6 +4,19 @@
 
 #include "Plant.hlsli"
 
+// Seen against the sun, the rim of a crown and the tips of the grass are thin enough to let its light through: they turn their faces to
+// it, and take the colour it has inside a leaf. Its shadow falls on them as on anything.
+void GlowAgainstSun(FrameData frame, float3 scatter, VertexOutput input, inout Surface surface)
+{
+    float3 toSun = -frame.SunDirection;
+    float3 toCamera = ToCamera(frame, input.WorldPosition);
+    float against = saturate(dot(-toCamera, toSun) * 1.3 - 0.1);
+    float rim = 1 - abs(dot(surface.Normal, toCamera));
+    float through = against * against * rim * smoothstep(0.55, 1, input.Plant.x);
+    surface.Normal = normalize(lerp(surface.Normal, toSun, 0.85 * through));
+    surface.Albedo.rgb *= 1 + 2.2 * through * scatter;
+}
+
 Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParameters parameters)
 {
     FrameData frame = LoadFrame(Scene.Frame);
@@ -45,5 +58,6 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
         surface.Albedo.rgb = lerp(surface.Albedo.rgb, grown, lerp(0.45, 1, root) * parameters.RootBlend * ground.a);
     }
 
+    GlowAgainstSun(frame, parameters.Scatter, input, surface);
     return surface;
 }
