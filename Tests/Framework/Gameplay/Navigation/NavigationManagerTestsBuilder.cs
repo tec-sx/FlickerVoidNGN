@@ -120,7 +120,12 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
 
     public Entity Box(Vector3 middle, Vector3 halfSize)
     {
-        Entity box = Place(middle);
+        return Box(middle, halfSize, Quaternion.Identity);
+    }
+
+    public Entity Box(Vector3 middle, Vector3 halfSize, Quaternion rotation)
+    {
+        Entity box = Place(middle, rotation);
         ShapeHandle shape = Physics.Shapes.AddBox(halfSize);
         Physics.AddBody(box, BodyDescription.Of(BodyKindType.Static, shape));
         return box;

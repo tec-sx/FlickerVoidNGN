@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Straylight.Engine.Threads;
 using Straylight.Framework.Physics.Shapes;
 
@@ -11,6 +12,7 @@ internal sealed class TileJob : BackgroundJob
 {
     public readonly TriangleList Input = new TriangleList();
     public readonly NavigationTileData Output = new NavigationTileData();
+    public readonly List<GroundCover> Covers = new List<GroundCover>();
     public NavigationTile? Tile;
 
     private readonly TileBuilder _builder;
@@ -22,6 +24,6 @@ internal sealed class TileJob : BackgroundJob
 
     protected override void Execute()
     {
-        _builder.Build(Tile!.X, Tile.Z, Input, Output);
+        _builder.Build(Tile!.X, Tile.Z, Input, Covers, Output);
     }
 }

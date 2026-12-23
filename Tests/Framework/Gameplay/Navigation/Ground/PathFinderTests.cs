@@ -345,7 +345,7 @@ public sealed class PathFinderTests
         Vector3 from = new Vector3(-1.5f, 0, -0.5f);
         paths.FindPolygon(from, 1, out int polygon, out Vector3 start).Should().BeTrue();
 
-        Vector3 reached = paths.MoveAlong(polygon, start, new Vector3(-0.5f, 0, 0), out int after);
+        Vector3 reached = paths.MoveAlong(polygon, start, new Vector3(-0.5f, 0, 0), 0, out int after);
 
         reached.X.Should().BeLessThan(-1.2f);
         reached.Z.Should().BeGreaterThan(-0.5f);

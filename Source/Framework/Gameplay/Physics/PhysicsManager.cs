@@ -12,6 +12,7 @@ using Straylight.Engine.Services.Time;
 using Straylight.Engine.Threads;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Fluids;
 using Straylight.Framework.Physics.Joints;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
@@ -66,6 +67,7 @@ public sealed class PhysicsManager : IDisposable
     public readonly TriggerTable Triggers;
     public readonly JointTable Joints;
     public readonly WheeledTable Wheels;
+    public readonly FluidTable Fluids;
 
     internal readonly Jolt.PhysicsSystem System;
     internal readonly Jolt.BodyInterface Bodies;
@@ -184,6 +186,7 @@ public sealed class PhysicsManager : IDisposable
         Triggers = new TriggerTable(this, transforms, tags, entityTags);
         Joints = new JointTable(this, transforms);
         Wheels = new WheeledTable(this);
+        Fluids = new FluidTable(this);
         PhysicsScenes scenes = new PhysicsScenes(Shapes);
         kinds.Register(new RigidBodyKind(this, scenes));
         kinds.Register(new TriggerKind(this, scenes, volumes, tags));
@@ -389,6 +392,7 @@ public sealed class PhysicsManager : IDisposable
 
         Joints.RemoveOf(entity);
         Wheels.Remove(entity);
+        Fluids.Remove(entity);
         if (IsSurface(row))
         {
             AddPendingSurface(BoundsAt(row, _table.Positions[row], _table.Rotations[row]));
@@ -1071,6 +1075,7 @@ public sealed class PhysicsManager : IDisposable
         _step++;
         DriveKinematic();
         Joints.Drive();
+        Fluids.Push();
         uint awake = System.GetNumActiveBodies(Jolt.BodyType.Rigid);
         bool parallel = _jobs.CanShare && awake > ParallelBodies;
         long start = TimeManager.GetTimestamp();

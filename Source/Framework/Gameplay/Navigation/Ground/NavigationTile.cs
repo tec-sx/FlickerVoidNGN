@@ -47,6 +47,9 @@ internal sealed class NavigationTile
     public int[] Corners = Array.Empty<int>();
     public byte[] CornerCounts = Array.Empty<byte>();
 
+    /// <summary>Per polygon, its kind of ground (<see cref="NavigationAreas"/>).</summary>
+    public byte[] Kinds = Array.Empty<byte>();
+
     /// <summary>Per polygon and edge (from corner i to corner i + 1): a polygon of this tile, <see cref="Wall"/>, or an opening.</summary>
     public int[] Neighbours = Array.Empty<int>();
 
@@ -94,6 +97,9 @@ internal sealed class NavigationTile
         byte[] cornerCounts = CornerCounts;
         CornerCounts = data.CornerCounts;
         data.CornerCounts = cornerCounts;
+        byte[] kinds = Kinds;
+        Kinds = data.Kinds;
+        data.Kinds = kinds;
         int[] neighbours = Neighbours;
         Neighbours = data.Neighbours;
         data.Neighbours = neighbours;

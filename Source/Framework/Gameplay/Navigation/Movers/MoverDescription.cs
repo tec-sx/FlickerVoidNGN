@@ -17,6 +17,9 @@ public struct MoverDescription
     /// <summary>How far above the ground the mover's place is: half its height for a body round its middle, 0 for a place at its feet.</summary>
     public float GroundOffset;
 
+    /// <summary>The kinds of ground it never enters, bit k for kind k of <see cref="Ground.NavigationAreas"/>; 0 refuses none.</summary>
+    public uint RefusedKinds;
+
     /// <summary>True when Animation tells how far it moved, through <see cref="MoverTable.ApplyRootMotion"/>, in place of its speeds.</summary>
     public bool UsesRootMotion;
 
