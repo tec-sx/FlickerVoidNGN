@@ -121,6 +121,56 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void ADarkSkyShowsNoBands()
+    {
+        Renderer renderer = _builder.BuildSrgb();
+        _builder.LookAhead();
+        renderer.Sky = true;
+        renderer.Mood.Tonemapper = Tonemapper.None;
+        renderer.Mood.StarIntensity = 0;
+        renderer.Mood.SunDiscIntensity = 0;
+        renderer.Mood.SunGlow = 0;
+        renderer.Mood.MoonDiscIntensity = 0;
+        renderer.Mood.MoonCorona = 0;
+        renderer.Mood.SunIntensity = 0;
+        renderer.Mood.MoonIntensity = 0;
+        renderer.Mood.SkyZenith = new Vector3(0.004f);
+        renderer.Mood.SkyHorizon = new Vector3(0.006f);
+
+        uint[] pixels = _builder.Render();
+
+        const int Width = 16;
+        int first = (RendererTestsBuilder.Size - Width) / 2;
+        int mixed = 0;
+        float before = 0;
+        for (int row = 0; row < (RendererTestsBuilder.Size / 2) - 4; row++)
+        {
+            int least = 255;
+            int most = 0;
+            float sum = 0;
+            for (int column = first; column < first + Width; column++)
+            {
+                uint pixel = RendererTestsBuilder.Pixel(pixels, column, row);
+                int red = RendererTestsBuilder.Red(pixel);
+                least = Math.Min(least, red);
+                most = Math.Max(most, red);
+                sum += red;
+            }
+
+            float mean = sum / Width;
+            (most - least).Should().BeLessThanOrEqualTo(1, "the noise is under half a step either way");
+            mean.Should().BeGreaterThan(before - 0.15f, "row {0} is no darker than the one above it", row);
+            before = mean;
+            if (most > least)
+            {
+                mixed++;
+            }
+        }
+
+        mixed.Should().BeGreaterThan(20, "most rows lie between two steps and show both");
+    }
+
+    [Fact]
     public void PowerDeepensTheMiddleTonesOfTheGradedImage()
     {
         Renderer renderer = _builder.Build();

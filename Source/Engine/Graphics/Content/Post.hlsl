@@ -7,6 +7,7 @@
 
 #include "Frame.hlsl"
 #include "Grade.hlsl"
+#include "Srgb.hlsl"
 
 struct PostConstants
 {
@@ -60,7 +61,7 @@ float4 VertexMain(uint vertexId : SV_VertexID) : SV_Position
     return float4(corner * 2 - 1, 0, 1);
 }
 
-float4 PixelMain(float4 position : SV_Position) : SV_Target
+float4 Compose(float4 position)
 {
     Texture2D scene = Textures[Post.Scene];
     float4 sceneColor = scene.Load(int3(position.xy, 0));
@@ -137,4 +138,21 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
     }
 
     return float4(color, coverage);
+}
+
+float4 PixelMain(float4 position : SV_Position) : SV_Target
+{
+    return Compose(position);
+}
+
+// The image for a target of 256 sRGB steps, too few for a dark sky: each colour is moved by less than half a step either way, by
+// interleaved gradient noise (Jimenez 2014) of its own for each channel, so neighbouring pixels show between them the shade that
+// lies between two steps and no band is seen. A colour that is a step stays itself.
+float4 PixelSrgb(float4 position : SV_Position) : SV_Target
+{
+    float4 image = Compose(position);
+    float3 across = position.x + float3(0, 47, 94);
+    float3 noise = frac(52.9829189 * frac(0.06711056 * across + 0.00583715 * position.y));
+    float3 steps = LinearToSrgb(saturate(image.rgb)) + (noise - 0.5) * (0.98 / 255);
+    return float4(SrgbToLinear(max(steps, 0)), image.a);
 }

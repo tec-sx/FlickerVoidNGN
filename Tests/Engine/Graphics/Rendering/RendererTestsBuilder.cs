@@ -74,10 +74,21 @@ internal sealed class RendererTestsBuilder : IDisposable
 
     public Renderer Build()
     {
+        return Build(PixelFormat.Rgba8UNorm);
+    }
+
+    /// <summary>The renderer of a display's target, whose bytes are sRGB steps.</summary>
+    public Renderer BuildSrgb()
+    {
+        return Build(PixelFormat.Rgba8UNormSrgb);
+    }
+
+    private Renderer Build(PixelFormat format)
+    {
         _manager = _graphics.Build();
-        _renderer = _manager.CreateRenderer(PixelFormat.Rgba8UNorm);
+        _renderer = _manager.CreateRenderer(format);
         _renderer.RayTracing = false;
-        TextureDescription description = new TextureDescription(Size, Size, PixelFormat.Rgba8UNorm, TextureUsage.RenderTarget | TextureUsage.CopySource);
+        TextureDescription description = new TextureDescription(Size, Size, format, TextureUsage.RenderTarget | TextureUsage.CopySource);
         description.Name = "Renderer test target";
         _target = _manager.Device.CreateTexture(description);
         _commands = _manager.Device.CreateCommandList();

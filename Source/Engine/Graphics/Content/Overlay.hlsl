@@ -3,6 +3,8 @@
 // stretched, alpha premultiplied in display colours. A texture stored as sRGB is read back to display colours first; on a target that stores linear values the colours are
 // made linear, the alpha kept.
 
+#include "Srgb.hlsl"
+
 Texture2D Textures[] : register(t0, space1);
 
 struct OverlayConstants
@@ -15,20 +17,6 @@ struct OverlayConstants
 };
 
 [[vk::push_constant]] ConstantBuffer<OverlayConstants> Pass : register(b0, space0);
-
-float3 SrgbToLinear(float3 color)
-{
-    float3 low = color / 12.92;
-    float3 high = pow((color + 0.055) / 1.055, 2.4);
-    return lerp(low, high, step(0.04045, color));
-}
-
-float3 LinearToSrgb(float3 color)
-{
-    float3 low = color * 12.92;
-    float3 high = (1.055 * pow(color, 1 / 2.4)) - 0.055;
-    return lerp(low, high, step(0.0031308, color));
-}
 
 float4 VertexMain(uint vertexId : SV_VertexID) : SV_Position
 {

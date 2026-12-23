@@ -38,7 +38,13 @@ internal sealed class PostProcessPass : IDisposable
         up.Name = "Bloom up";
         _up = device.CreateComputePipeline(up);
         ShaderBytecode vertexShader = shaders.Load("Post", "VertexMain");
-        ShaderBytecode pixelShader = shaders.Load("Post", "PixelMain");
+        string pixel = "PixelMain";
+        if (outputFormat.IsSrgb())
+        {
+            pixel = "PixelSrgb";
+        }
+
+        ShaderBytecode pixelShader = shaders.Load("Post", pixel);
         PixelFormat[] formats = new PixelFormat[] { outputFormat };
         GraphicsPipelineDescription composite = new GraphicsPipelineDescription(vertexShader, pixelShader, formats);
         composite.CullMode = CullMode.None;
