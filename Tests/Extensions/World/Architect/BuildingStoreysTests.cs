@@ -146,6 +146,8 @@ public sealed class BuildingStoreysTests
     [InlineData("u", 5, 2, 0, "\"width\": 1.3")]
     [InlineData("u", 5, 2, 0, "\"below\": \"open\"")]
     [InlineData("spiral", 4, 3, 0, "\"width\": 1.6")]
+    [InlineData("spiral", 4, 3, 0, "\"width\": 1.8")]
+    [InlineData("spiral", 4, 3, 0, "\"width\": 2")]
     public void APersonWalksUpEveryKindOfStair(string kind, float x, float z, float heading, string more)
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();

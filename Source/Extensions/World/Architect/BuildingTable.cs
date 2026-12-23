@@ -416,6 +416,8 @@ public sealed partial class BuildingTable
             PlaceStairs(building, record, s);
         }
 
+        PlaceRoofs(building, record, problems);
+
         // Parts the plan no longer makes go.
         for (int i = record.Parts.Count - 1; i >= 0; i--)
         {
@@ -428,6 +430,11 @@ public sealed partial class BuildingTable
                 record.Parts.RemoveAt(i);
                 record.Made.RemoveAt(i);
             }
+        }
+
+        if (record.ShownStorey >= 0)
+        {
+            ShowParts(record);
         }
     }
 
@@ -683,6 +690,8 @@ public sealed partial class BuildingTable
         {
             string name = PartName(kind, storey, what);
             part = MakePart(parent, record, building, id, name, in place);
+            part.Storey = storey;
+            part.IsOver = kind == "ceiling";
             solids.Add(part.Entity, in description);
             return part;
         }
@@ -910,6 +919,9 @@ public sealed partial class BuildingTable
 
         /// <summary>The number among the parts the next is looked for at first.</summary>
         public int Next;
+
+        /// <summary>The storey it is shown up to; -1 for all of it.</summary>
+        public int ShownStorey = -1;
     }
 
     /// <summary>A part as it was made: the place it was given, which a door's leaf leaves as it opens, and a leaf's joint and its opening's place; kept while the plan still makes it.</summary>
@@ -917,6 +929,10 @@ public sealed partial class BuildingTable
     {
         public Entity Entity;
         public EntityId Id;
+        public int Storey;
+
+        /// <summary>Whether it lies over its storey, a ceiling or a roof, so it hides the storey from above.</summary>
+        public bool IsOver;
         public Transform Place;
         public bool Kept;
         public JointHandle Joint;
