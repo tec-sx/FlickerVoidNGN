@@ -29,6 +29,7 @@
     <ProjectReference Include="../Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <ProjectReference Include="../Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
+    <ProjectReference Include="../Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
   </ItemGroup>
   <ItemGroup>

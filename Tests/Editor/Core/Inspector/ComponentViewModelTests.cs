@@ -123,4 +123,41 @@ public sealed class ComponentViewModelTests : IDisposable
         _builder.Scene.History.Undo();
         hall.Entry.ToJsonString().Should().Be(before);
     }
+
+    [Fact]
+    public void APerceiverShowsEveryFieldWithItsUnitAndWritesNoneUntilChanged()
+    {
+        SceneEntity keeper = _builder.Open(ComponentViewModelTestsBuilder.Keeper, "Keeper");
+        string before = keeper.Entry.ToJsonString();
+
+        ComponentViewModel component = _builder.Show(keeper, "perceiver");
+        PerceiverViewModel perceiver = (PerceiverViewModel)component.Body;
+        component.Refresh();
+        string untouched = keeper.Entry.ToJsonString();
+        perceiver.SightAngle.Value = 90;
+
+        untouched.Should().Be(before);
+        component.Summary.Should().Be("12 m · 90° · hears 15 m");
+        perceiver.FocusAngle.Should().Be(60);
+        perceiver.SightRange.Unit.Should().Be("m");
+        perceiver.NearRange.Maximum.Should().Be(5);
+        perceiver.Rows.OfType<AssetFieldViewModel>().Should().ContainSingle(field => field.Label == "Notices");
+        keeper.Entry["perceiver"]!["sightAngle"]!.GetValue<double>().Should().Be(90);
+        keeper.Entry["perceiver"]!["nearRange"].Should().BeNull();
+    }
+
+    [Fact]
+    public void SensesSayInOneLineHowFastTheyGrowSureAndCalm()
+    {
+        SceneEntity keeper = _builder.Open(ComponentViewModelTestsBuilder.Keeper, "Keeper");
+
+        ComponentViewModel component = _builder.Show(keeper, "senses");
+        string never = component.Summary;
+        SensesViewModel senses = (SensesViewModel)component.Body;
+        senses.CalmSeconds.Value = 30;
+
+        never.Should().Be("sure in 1.5 s · never calms · remembers 24 h");
+        component.Summary.Should().Be("sure in 1.5 s · calms in 30 s · remembers 24 h");
+        component.Icon.Should().Be("Eye");
+    }
 }

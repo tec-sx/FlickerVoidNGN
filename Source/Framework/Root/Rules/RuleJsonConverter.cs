@@ -19,6 +19,14 @@ internal sealed class RuleJsonConverter<T> : JsonConverter<T> where T : class
         _rules = rules;
     }
 
+    public RuleTypes Rules
+    {
+        get
+        {
+            return _rules;
+        }
+    }
+
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         JsonElement data = JsonElement.ParseValue(ref reader);

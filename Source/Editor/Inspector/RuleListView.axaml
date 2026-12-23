@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Inspector.RuleListView"
+             x:DataType="inspector:JsonListFieldViewModel">
+  <!-- A list of conditions or effects, each with its own buttons, added by kind from a menu; or of other objects, added as a copy. -->
+  <StackPanel Spacing="2">
+    <ContentControl Content="{Binding Mode}" IsVisible="{Binding ShowsMode}" ToolTip.Tip="Whether all must hold or any is enough" />
+    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding HasKinds}" />
+    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding !HasKinds}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="inspector:FieldViewModel">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldRow}" />
+            <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove" VerticalAlignment="Top" IsEnabled="{Binding !IsReadOnly}"
+                    Command="{Binding $parent[ItemsControl].((inspector:JsonListFieldViewModel)DataContext).RemoveCommand}"
+                    CommandParameter="{Binding}">
+              <PathIcon Data="{x:Static shell:LucideIcons.Remove}" />
+            </Button>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="{Binding Problem}" Classes="faint small" TextWrapping="Wrap" IsVisible="{Binding !!Problem.Length}" />
+    <Button x:Name="AddRule" Classes="quiet addRow" IsVisible="{Binding HasKinds}" IsEnabled="{Binding !IsReadOnly}" Click="OnAddClick"
+            AutomationProperties.Name="Add" ToolTip.Tip="Add one by its kind">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+        <TextBlock Text="Add" />
+      </StackPanel>
+    </Button>
+    <Button Classes="icon" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsVisible="{Binding !HasKinds}" IsEnabled="{Binding !IsReadOnly}"
+            HorizontalAlignment="Left">
+      <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+    </Button>
+  </StackPanel>
+</UserControl>

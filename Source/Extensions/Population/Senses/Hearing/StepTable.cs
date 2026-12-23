@@ -153,8 +153,8 @@ public sealed class StepTable
             feet = _game.Navigation.Movers.GetGround(walker);
         }
 
-        Tag ground = FindGround(feet);
-        float loudness = pace * SensesSettings.Find(_settings.Grounds, _game.Tags, ground, 1) * _subjects.GetNoiseWear(walker);
+        Tag ground;
+        float loudness = pace * GetGround(feet, out ground) * _subjects.GetNoiseWear(walker);
         _game.Navigation.Perception.MakeNoise(feet, loudness, walker, _step);
         _subjects.SetLoudness(walker, loudness);
         StepEvent made = new StepEvent();
@@ -165,7 +165,14 @@ public sealed class StepTable
         _steps.Add(in made);
     }
 
-    private float GetPace(in StepDescription step, float speed)
+    /// <summary>How loud the ground at the feet makes a step, 1 for a plain one, and what it is.</summary>
+    internal float GetGround(Vector3 feet, out Tag ground)
+    {
+        ground = FindGround(feet);
+        return SensesSettings.Find(_settings.Grounds, _game.Tags, ground, 1);
+    }
+
+    internal float GetPace(in StepDescription step, float speed)
     {
         float sneak = _settings.WalkSpeed * SneakShare;
         if (speed <= _settings.WalkSpeed)

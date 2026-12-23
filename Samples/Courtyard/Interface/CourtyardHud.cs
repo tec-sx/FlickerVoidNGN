@@ -6,12 +6,19 @@ using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 using Straylight.Framework.UI;
 using Straylight.Framework.UI.Menus;
+using Straylight.Extensions.Vehicles.Lamps;
+using Straylight.Kits.Abilities;
+using Straylight.Kits.Attributes;
+using Straylight.Kits.Attributes.Numbers;
+using Straylight.Kits.Attributes.Rolls;
 using Straylight.Kits.Dialogue;
+using Straylight.Kits.Driving;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Menus;
+using Straylight.Kits.Interface.Pages;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
@@ -32,7 +39,12 @@ public sealed class CourtyardHud : GameSystem
 {
     public const int MaxMarks = 32;
 
+    // Where the speedometer's bar is full, in kilometres an hour.
+    private const float TopSpeed = 120;
+
     public static readonly LocalizedText ItemsPage = new LocalizedText("Interface.Page.Items", "ITEMS", "The page of what is carried.");
+    public static readonly LocalizedText CharacterPage = new LocalizedText("Interface.Page.Character", "CHARACTER", "The page of what is carried, the attributes and the perks.");
+    public static readonly LocalizedText SheetPage = new LocalizedText("Interface.Page.Sheet", "SHEET", "The section of the attributes.");
     public static readonly LocalizedText MapPage = new LocalizedText("Interface.Page.Map", "MAP", "The page of the map.");
 
     private readonly Game _game;
@@ -43,13 +55,16 @@ public sealed class CourtyardHud : GameSystem
     private readonly Kits.Story.Quests? _quests;
     private readonly Tag[] _choose = new Tag[ChoiceNode.MaxOptions];
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
+    private readonly AttributesKit? _attributes;
+    private readonly DrivingKit? _driving;
     private bool _compassShown;
+    private bool _drivingShown;
     private bool _talking;
     private InteractableDefinition? _pointed;
     private string _pointedKind = string.Empty;
 
     public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps, Conversations? conversations,
-        Kits.Story.Quests? quests)
+        Kits.Story.Quests? quests, AttributesKit? attributes = null, AbilitiesKit? abilities = null, DrivingKit? driving = null)
         : base("courtyard hud")
     {
         _game = game;
@@ -58,6 +73,8 @@ public sealed class CourtyardHud : GameSystem
         _maps = maps;
         _conversations = conversations;
         _quests = quests;
+        _attributes = attributes;
+        _driving = driving;
         RunsWhilePaused = true;
         if (game.UI is not null)
         {
@@ -80,7 +97,20 @@ public sealed class CourtyardHud : GameSystem
         if (inventories is not null)
         {
             Items = new ItemsContent(game, inventories);
-            ItemsNode = kit.AddHubPage(ItemsPage, Items);
+            if (attributes is not null && abilities is not null)
+            {
+                Sheet = new SheetContent(new AttributeLines(game, attributes.Sheets));
+                Perks = new SheetContent(new PerkLines(game, attributes.Sheets, abilities.Abilities));
+                ItemsNode = new MenuNode(ItemsPage, Items, Array.Empty<MenuNode>());
+                SheetNode = new MenuNode(SheetPage, Sheet, Array.Empty<MenuNode>());
+                PerksNode = new MenuNode(CourtyardTexts.Perks, Perks, Array.Empty<MenuNode>());
+                kit.AddHubPage(CharacterPage, new MenuNode[] { ItemsNode, SheetNode, PerksNode });
+            }
+            else
+            {
+                ItemsNode = kit.AddHubPage(ItemsPage, Items);
+            }
+
             kit.HubKeyPage = ItemsNode;
         }
 
@@ -109,6 +139,18 @@ public sealed class CourtyardHud : GameSystem
 
     public MenuNode? ItemsNode { get; }
 
+    /// <summary>The player's attributes and what makes up each, beside ITEMS; null where the game has no attributes or no abilities.</summary>
+    public SheetContent? Sheet { get; }
+
+    public MenuNode? SheetNode { get; }
+
+    public SheetContent? Perks { get; }
+
+    public MenuNode? PerksNode { get; }
+
+    /// <summary>The speedometer, on the HUD while the player drives.</summary>
+    public SpeedModel Speed { get; } = new SpeedModel(TopSpeed);
+
     /// <summary>The MAP page; null where the game has no maps.</summary>
     public MapContent? Map { get; }
 
@@ -136,6 +178,59 @@ public sealed class CourtyardHud : GameSystem
 
         UpdateWays();
         UpdateQuest();
+        UpdateSpeed();
+    }
+
+    private void UpdateSpeed()
+    {
+        if (_driving is null)
+        {
+            return;
+        }
+
+        ref readonly DriveReading reading = ref _driving.Reading;
+        bool isShown = !reading.Vehicle.IsNone;
+        if (isShown)
+        {
+            IndicatorType indicators = reading.Indicators;
+            Speed.ShowSpeed(reading.Speed, reading.IsReversing);
+            Speed.ShowLamps(reading.IsLit, indicators == IndicatorType.Left || indicators == IndicatorType.Both,
+                indicators == IndicatorType.Right || indicators == IndicatorType.Both);
+            Speed.ShowState(reading.IsHandBrakeOn, reading.IsStalled, reading.Condition);
+        }
+
+        if (isShown != _drivingShown)
+        {
+            _drivingShown = isShown;
+            _kit.SetHudPart(HudPartType.BottomRight, isShown ? Speed : null);
+        }
+    }
+
+    /// <summary>The odds of the check the player would roll on the other, or none where nothing is rolled.</summary>
+    private void ShowOdds(OddsModel odds, Tag check, Entity other)
+    {
+        CheckDefinition? definition = null;
+        if (_attributes is not null && !check.IsNone)
+        {
+            definition = _attributes.Checks.Find(check);
+        }
+
+        if (definition is null)
+        {
+            odds.Hide();
+            return;
+        }
+
+        RuleContext context = _game.Flow.CreateContext(_game.Player, other);
+        float chance = _attributes!.Checks.GetOdds(definition, in context);
+        AttributeDefinition? attribute = definition.Attribute.Value;
+        LocalizedText name = definition.Name;
+        if (attribute is not null)
+        {
+            name = attribute.Name;
+        }
+
+        odds.Show(_game.Texts.Get(in name), chance);
     }
 
     private static ConversationPanel MakeConversation(Game game, InterfaceKit kit)
@@ -214,6 +309,7 @@ public sealed class CourtyardHud : GameSystem
             }
 
             slot.Show(key, _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
+            ShowOdds(slot.Odds, choice.Check, _conversations.Owner);
         }
 
         Conversation.SetHasChoices(choices.Length > 0);
@@ -326,6 +422,7 @@ public sealed class CourtyardHud : GameSystem
             }
 
             slot.Show(key, _game.Texts.Get(in offer.Display), offer.CanDo && offer.InReach, reason, offer.Progress);
+            ShowOdds(slot.Odds, offer.Check, thing);
         }
 
         Actions.SetPointing(true);

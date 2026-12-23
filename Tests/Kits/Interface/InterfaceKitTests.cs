@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Input;
 using Straylight.Framework.Input;
@@ -5,6 +6,7 @@ using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Interface.Hud;
+using Straylight.Kits.Interface.Pages;
 using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Settings;
 using Straylight.Kits.Interface.Title;
@@ -430,5 +432,54 @@ public sealed class InterfaceKitTests
         next.IsListening.Should().BeTrue("a key another action takes waits on");
         next.Clash.Should().Be("TAKEN BY PREVIOUS PAGE");
         next.Keys[0].Should().Be("R");
+    }
+
+    [Fact]
+    public void ASpeedometerTellsWholeKilometresAndItsShareOfTheDialAndOnlyWhatChanged()
+    {
+        SpeedModel speed = new SpeedModel(200);
+        List<string> told = new List<string>();
+        speed.PropertyChanged += (sender, args) => told.Add(args.PropertyName!);
+
+        speed.ShowSpeed(49.6f, false);
+        speed.ShowSpeed(50.2f, false);
+        speed.ShowLamps(true, false, false);
+
+        speed.Speed.Should().Be("50");
+        speed.Share.Should().BeApproximately(0.25f, 0.001f);
+        told.Should().Equal("Speed", "Share", "IsLit");
+    }
+
+    [Fact]
+    public void TheOddsNameWhatIsRolledInWholeHundredthsAndGoWhereNothingIs()
+    {
+        OddsModel odds = new OddsModel();
+
+        odds.Show("Persuasion", 0.583f);
+
+        odds.Text.Should().Be("PERSUASION 58 %");
+        odds.Hide();
+        odds.Text.Should().BeEmpty();
+        odds.Show("Persuasion", 0.583f);
+        odds.Text.Should().Be("PERSUASION 58 %");
+    }
+
+    [Fact]
+    public void ASheetFillsAsItShowsAndKeepsTheLineChosenAsItIsFilledAgain()
+    {
+        FakeSheet source = new FakeSheet();
+        SheetContent page = new SheetContent(source);
+        page.Show();
+        page.Lines[0].Heading.Should().Be("Body");
+        page.Lines[1].Heading.Should().BeEmpty("the group's name shows once");
+        page.Card.Should().BeSameAs(page.Lines[0]);
+        page.Focused = page.Lines[1];
+
+        page.ActCommand.Execute(null);
+
+        source.Acted.Should().Equal("Breath");
+        page.Card.Should().BeSameAs(page.Lines[1]);
+        page.Card!.Value.Should().Be("2", "it was filled anew after the act");
+        page.Card.IsChosen.Should().BeTrue();
     }
 }

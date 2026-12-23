@@ -81,6 +81,28 @@
         </controls:PanelRow>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate DataType="inspector:PerceiverViewModel">
+      <StackPanel Spacing="2">
+        <local:SightDiagram SightRange="{Binding SightRange.Value}" SightAngle="{Binding SightAngle.Value}" HearingRange="{Binding HearingRange.Value}"
+                            NearRange="{Binding NearRange.Value}" FocusAngle="{Binding FocusAngle}" Margin="0,0,0,6"
+                            AutomationProperties.Name="Sight and hearing from above" />
+        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FieldRow}" />
+        <Button Classes="quiet addRow" Click="OnAskNotice" AutomationProperties.Name="What do they notice?"
+                ToolTip.Tip="Move the mouse over the ground to see with how much light and cover they would see and hear somebody there (N)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Eye}" />
+            <TextBlock Text="What do they notice?" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:SensesViewModel">
+      <StackPanel Spacing="2">
+        <local:NoticeDiagram NoticeSeconds="{Binding NoticeSeconds.Value}" HoldSeconds="{Binding HoldSeconds.Value}" CalmSeconds="{Binding CalmSeconds.Value}"
+                             Margin="0,0,0,6" AutomationProperties.Name="Growing sure and calming down over time" />
+        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FieldRow}" />
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="inspector:LensViewModel">
       <StackPanel Spacing="2">
         <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Projection"

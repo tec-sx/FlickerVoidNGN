@@ -230,6 +230,11 @@ public sealed class InterfaceKit : GameModule
         texts.Declare(in InterfaceTexts.Time);
         texts.Declare(in InterfaceTexts.Tracked);
         texts.Declare(in InterfaceTexts.Played);
+        texts.Declare(in InterfaceTexts.SpeedLights);
+        texts.Declare(in InterfaceTexts.SpeedReverse);
+        texts.Declare(in InterfaceTexts.SpeedBrake);
+        texts.Declare(in InterfaceTexts.SpeedCondition);
+        texts.Declare(in InterfaceTexts.SpeedStalled);
         texts.Declare(in SaveTexts.Played);
         texts.Declare(in SaveTexts.Delete);
         texts.Declare(in SettingTexts.Setting);

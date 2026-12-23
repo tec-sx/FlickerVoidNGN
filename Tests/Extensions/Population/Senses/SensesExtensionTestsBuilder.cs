@@ -2,6 +2,7 @@ using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Extensions.Senses.Hearing;
 using Straylight.Framework;
@@ -26,6 +27,7 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
     private readonly MemoryFileSource _files = new MemoryFileSource("content");
     private readonly MemoryLogOutput _output = new MemoryLogOutput(256, 65536);
     private float? _light;
+    private bool _sound;
     private int _workers;
     private string? _settings;
     private string? _scene;
@@ -63,6 +65,19 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A game that plays sound, on no device.</summary>
+    public SensesExtensionTestsBuilder WithSound()
+    {
+        _sound = true;
+        return this;
+    }
+
+    public SensesExtensionTestsBuilder WithFile(string path, string json)
+    {
+        _files.Add(path, json);
+        return this;
+    }
+
     public SensesExtensionTestsBuilder WithWorkers(int workers)
     {
         _workers = workers;
@@ -85,7 +100,7 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
     {
         _files.Add("Tags.sltags", """
             { "tags": [ "Perceivable.Player", "Perceivable.Oddity", "Mark.Armed", "Mark.Stealing", "Worn.Hood", "Worn.Dark", "Worn.Boots",
-              "Surface.Gravel", "Surface.Carpet", "Circle.Inn", "Circle.Watch", "Scent.Meat", "Hold.Dialogue", "Room.Hall" ] }
+              "Surface.Gravel", "Surface.Carpet", "Circle.Inn", "Circle.Watch", "Scent.Meat", "Guard.Goal", "Guard.Rest", "Guard.Search", "Guard.Chase", "Guard.Give", "Hold.Dialogue", "Room.Hall" ] }
             """);
         if (_settings is not null)
         {
@@ -98,7 +113,12 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
         options.Engine.Workers = _workers;
         options.Engine.Log.Outputs = new ILogOutput[] { _output };
         options.Engine.Resources.Sources = new IFileSource[] { _files };
-        options.Presentation = _light is not null;
+        options.Presentation = _light is not null || _sound;
+        if (_sound)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         if (_light is not null)
         {
             SensesSettings settings = new SensesSettings();
@@ -184,6 +204,18 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
         body.Layer = layer;
         Game.Physics.AddBody(wall, body);
         return wall;
+    }
+
+    /// <summary>A still floor whose top is at 0, for paths and feet.</summary>
+    public Entity Floor(float halfSize)
+    {
+        return Wall(new Vector3(0, -0.5f, 0), new Vector3(halfSize, 0.5f, halfSize));
+    }
+
+    /// <summary>Gives the entity the state tree of a file added with <see cref="WithFile"/>.</summary>
+    public void Think(Entity agent, string tree)
+    {
+        Game.Behaviour.Add(agent, Game.Behaviour.LoadTree(tree));
     }
 
     public Entity Room(Vector3 middle, Vector3 halfSize)

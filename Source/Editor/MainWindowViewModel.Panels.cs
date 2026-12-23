@@ -275,6 +275,7 @@ public sealed partial class MainWindowViewModel
 
             AddHistoryChoices(choices);
             Viewport.AddLandscapeChoices(choices);
+            Viewport.AddSensesChoices(choices);
             IReadOnlyList<MenuChoice> setup = FindSetupChoices();
             choices.InsertRange(0, setup);
             AddSettingChoices(choices);

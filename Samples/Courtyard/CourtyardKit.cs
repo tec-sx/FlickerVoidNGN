@@ -7,6 +7,8 @@ using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Extensions.Props;
 using Straylight.Extensions.Vehicles;
+using Straylight.Kits.Abilities;
+using Straylight.Kits.Attributes;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Driving;
 using Straylight.Kits.Handling;
@@ -166,7 +168,13 @@ public sealed class CourtyardKit : GameModule
             quests = story.Quests;
         }
 
-        Hud = new CourtyardHud(game, kit, interactions, inventories, maps, conversations, quests);
+        AttributesKit? attributes;
+        AbilitiesKit? abilities;
+        DrivingKit? driving;
+        game.Modules.TryGet<AttributesKit>(out attributes);
+        game.Modules.TryGet<AbilitiesKit>(out abilities);
+        game.Modules.TryGet<DrivingKit>(out driving);
+        Hud = new CourtyardHud(game, kit, interactions, inventories, maps, conversations, quests, attributes, abilities, driving);
         game.Frame.Add(FramePhaseType.Interface, Hud);
     }
 

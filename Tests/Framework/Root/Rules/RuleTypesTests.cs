@@ -8,6 +8,28 @@ namespace Straylight.Framework.Tests.Rules;
 public class RuleTypesTests
 {
     [Fact]
+    public void AKindTellsToolsTheFieldsItTakesAsItReadsThem()
+    {
+        RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
+        RuleTypes rules = builder.Build();
+
+        RuleForm fact = rules.FindForm("fact")!;
+        RuleForm add = rules.FindForm("addFact")!;
+        string[] compares;
+        bool hasWords = fact.TryGetWords("compare", out compares);
+
+        fact.Defaults.ToJsonString().Should().Be("{\"fact\":\"\",\"compare\":\"equal\",\"value\":true,\"not\":false}");
+        fact.NamesTag("fact").Should().BeTrue();
+        hasWords.Should().BeTrue();
+        compares.Should().Contain("greater");
+        add.NamesTag("fact").Should().BeTrue();
+        add.Defaults.Should().NotContainKey("not", "only a condition is turned round");
+        rules.FindForm("nothing").Should().BeNull();
+        rules.ConditionNames.Should().Contain("hasTag");
+        rules.EffectNames.Should().Contain("grantTag");
+    }
+
+    [Fact]
     public void AskWhetherTheTargetOrTheInstigatorCarriesATag()
     {
         RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();

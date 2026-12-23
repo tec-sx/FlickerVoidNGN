@@ -1,0 +1,2 @@
+{ "type": "modifier", "id": "Perk.SmallTalk", "name": { "key": "Perk.SmallTalk.Name", "text": "Small talk" }, "description": { "key": "Perk.SmallTalk.Description", "text": "You know what to say about the weather." },
+  "lines": [ { "attribute": "Skill.Persuasion", "value": 1 } ] }

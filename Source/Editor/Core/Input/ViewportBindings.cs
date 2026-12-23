@@ -34,6 +34,7 @@ public static class ViewportBindings
     public const string Frame = "Viewport.Frame";
     public const string FrameAll = "Viewport.FrameAll";
     public const string GameView = "Viewport.GameView";
+    public const string Notice = "Viewport.Notice";
 
     public const string Points = "Mesh.Points";
     public const string Edges = "Mesh.Edges";
@@ -75,6 +76,7 @@ public static class ViewportBindings
         bindings.Add(Viewport, "Frame", "Frame selected", new KeyChord(ViewportKey.NumPadPeriod));
         bindings.Add(Viewport, "FrameAll", "Frame all", new KeyChord(ViewportKey.Home));
         bindings.Add(Viewport, "GameView", "Game view", new KeyChord(ViewportKey.NumPadZero));
+        bindings.Add(Viewport, "Notice", "What do they notice?", new KeyChord(ViewportKey.N));
         bindings.Add(Mesh, "Points", "Points", new KeyChord(ViewportKey.One));
         bindings.Add(Mesh, "Edges", "Edges", new KeyChord(ViewportKey.Two));
         bindings.Add(Mesh, "Faces", "Faces", new KeyChord(ViewportKey.Three));

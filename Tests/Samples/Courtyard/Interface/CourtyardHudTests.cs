@@ -2,6 +2,7 @@ using System;
 using Straylight.Engine.Input;
 using Straylight.Framework.Entities;
 using Straylight.Kits.Interface;
+using Straylight.Kits.Interface.Pages;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Inventory.Items;
@@ -212,5 +213,74 @@ public sealed class CourtyardHudTests
 
         builder.Hud.Actions.IsPointing.Should().BeTrue();
         made.Should().Be(0);
+    }
+
+    [Fact]
+    public void TheCharacterPageShowsWhatMakesUpEachNumber()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder().WithSheet();
+        builder.Build();
+        builder.Run(0.1f);
+
+        builder.Kit.OpenHubAt(builder.Hud.SheetNode!);
+        builder.Frame();
+
+        SheetContent page = builder.Shown<SheetContent>();
+        SheetLine line = page.Lines.Should().ContainSingle().Which;
+        line.Name.Should().Be("Persuasion");
+        line.Heading.Should().Be("SKILL");
+        line.Value.Should().Be("5");
+        line.Share.Should().BeApproximately(0.5f, 0.001f);
+        line.Parts.Should().Contain(part => part.Name == "Good manners" && part.Value == "+1");
+        page.Card.Should().BeSameAs(line);
+    }
+
+    [Fact]
+    public void ThePerksPageTellsWhichAreHadCanBeLearnedAndWhyNotAndLearnsOne()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder().WithSheet();
+        builder.Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenHubAt(builder.Hud.PerksNode!);
+        builder.Frame();
+        SheetContent page = builder.Shown<SheetContent>();
+        SheetLine silver = Find(page, "Silver tongue");
+        silver.Stand.Should().Be(SheetStandType.Shut);
+        silver.Reason.Should().Be("Needs: Persuasion 8");
+        Find(page, "Bow").Stand.Should().Be(SheetStandType.Shut, "nobody gave her the bow");
+        SheetLine talk = Find(page, "Small talk");
+        talk.Stand.Should().Be(SheetStandType.Open);
+
+        page.Focused = talk;
+        builder.Frame();
+        page.ActCommand.Execute(null);
+        builder.Frame();
+
+        page.Card!.Name.Should().Be("Small talk", "the line stays chosen as the page is filled again");
+        page.Card.Stand.Should().Be(SheetStandType.Own);
+        page.Card.Action.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnOfferWithACheckShowsItsOdds()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder().WithSheet();
+        builder.Build();
+        builder.Run(0.1f);
+
+        builder.Hud.Actions.Prompt.Offers[0].Odds.Text.Should().StartWith("PERSUASION ").And.EndWith(" %");
+    }
+
+    private static SheetLine Find(SheetContent page, string name)
+    {
+        foreach (SheetLine line in page.Lines)
+        {
+            if (line.Name == name)
+            {
+                return line;
+            }
+        }
+
+        throw new InvalidOperationException("No line is named " + name + ".");
     }
 }

@@ -14,6 +14,7 @@ using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Selection;
+using Straylight.Editor.Core.Senses;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Engine.Services.Mathematics;
@@ -55,6 +56,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         _controller = new EditorCameraController(Camera);
         SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, ArmHandle, Icons);
         Mode = SceneMode;
+        Notice = new NoticePreview(scene);
         CreateMeshTools();
         CreateArchitectTools();
         ToolRail = new ToolRailViewModel(this);
@@ -307,6 +309,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
 
         Mode.Update();
+        Notice.Advance();
     }
 
     /// <summary>
@@ -330,6 +333,8 @@ public sealed partial class ViewportViewModel : ObservableObject
         Gizmo.EndDrag();
         CameraGizmo.EndDrag();
         ArmHandle.EndDrag();
+        ReleaseSight();
+        Notice.Stop();
         Scene.ShowChanges();
         Scene.View.Play();
         IsPlaying = true;
@@ -449,7 +454,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             {
                 LeaveCreator();
             }
-            else if (!SceneMode.CancelDrag())
+            else if (!CancelSight() && !SceneMode.CancelDrag())
             {
                 Selection.Select(null);
             }
@@ -559,6 +564,9 @@ public sealed partial class ViewportViewModel : ObservableObject
                 break;
             case ViewportBindings.GameView:
                 IsGameView = !IsGameView;
+                break;
+            case ViewportBindings.Notice:
+                ToggleNotice();
                 break;
         }
     }
@@ -920,6 +928,7 @@ public sealed partial class ViewportViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SelectionText));
         NotifyMusic();
+        FollowNotice();
         FollowSelection();
     }
 
@@ -928,5 +937,6 @@ public sealed partial class ViewportViewModel : ObservableObject
     {
         IsPlaying = false;
         IsCaptured = false;
+        Notice.Stop();
     }
 }

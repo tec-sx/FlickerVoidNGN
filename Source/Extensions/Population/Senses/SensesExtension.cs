@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Extensions.Senses.Hearing;
+using Straylight.Extensions.Senses.Probing;
 using Straylight.Extensions.Senses.Rules;
 using Straylight.Extensions.Senses.Subjects;
 using Straylight.Extensions.Terrain;
@@ -88,6 +89,9 @@ public sealed class SensesExtension : GameModule
         }
     }
 
+    /// <summary>What would be noticed where nobody is.</summary>
+    public NoticeProbe Probe { get; private set; } = null!;
+
     public bool IsHeld
     {
         get
@@ -114,6 +118,7 @@ public sealed class SensesExtension : GameModule
     {
         DeclareTags(game.Tags, Settings);
         _system = new SensesSystem(game, Settings);
+        Probe = new NoticeProbe(game, Settings, _system);
         game.Components.Register(new SensesKind(_system.Awareness, _system.Subjects, _system.Marks, game.Navigation.Perception, game.Tags));
         game.Components.Register(new FootstepsKind(_system.Steps));
         game.Components.Register(new SoundPortalKind(_system.Sounds));

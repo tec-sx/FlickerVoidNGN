@@ -79,10 +79,7 @@ internal sealed class SensesSystem : GameSystem
             }
         }
 
-        RenderScene scene = _game.Lighting.GetScene(RenderLayers.World);
-        Light.SetSource(scene, mood);
-        Screens.SetSource(scene, mood);
-        Sounds.Begin(mood);
+        LookAround(mood);
         Marks.Update(seconds);
         Steps.Update(seconds);
         Awareness.Begin();
@@ -96,5 +93,14 @@ internal sealed class SensesSystem : GameSystem
         {
             SensesLines.Draw(_game, Awareness);
         }
+    }
+    /// <summary>Takes the light, the fog, the rain and the doors as they are now, for whoever asks of a place next.</summary>
+    public void LookAround(LightingMood? mood)
+    {
+        RenderScene scene = _game.Lighting.GetScene(RenderLayers.World);
+        Light.SetSource(scene, mood);
+        Screens.SetSource(scene, mood);
+        Sounds.Begin(mood);
+        Subjects.SetMood(mood);
     }
 }

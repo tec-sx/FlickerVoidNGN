@@ -49,6 +49,19 @@ internal sealed class HearingSense
         }
     }
 
+    /// <summary>How clearly a noise comes to the ear that it reaches this far, from 0 to 1, and the metres it goes.</summary>
+    internal static float GetStrength(SoundGraph sounds, Vector3 from, Vector3 ear, float reach, out float way)
+    {
+        way = 0;
+        if (reach <= 0)
+        {
+            return 0;
+        }
+
+        way = sounds.GetPath(from, ear);
+        return MathF.Max(1 - (way / reach), 0);
+    }
+
     private void Hear(int row, in PerceptionEvent noise)
     {
         PerceptionTable perception = _game.Navigation.Perception;
@@ -74,13 +87,9 @@ internal sealed class HearingSense
             ear.Floor = _sounds.GetFloor(place);
         }
 
-        float reach = description.HearingRange * noise.Loudness * (1 - ear.Floor) * ear.HearingAcuity;
-        if (reach <= 0)
-        {
-            return;
-        }
-
-        float strength = 1 - (_sounds.GetPath(noise.Point, place) / reach);
+        float way;
+        float range = description.HearingRange * ear.HearingAcuity;
+        float strength = GetStrength(_sounds, noise.Point, place, range * noise.Loudness * (1 - ear.Floor), out way);
         if (strength <= 0)
         {
             return;

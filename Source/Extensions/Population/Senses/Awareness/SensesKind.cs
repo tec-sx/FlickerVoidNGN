@@ -44,6 +44,7 @@ internal sealed class SensesKind : ComponentKind
         SetRange("calmSeconds", 0, 3600);
         SetRange("rememberHours", 0, 100000);
         SetRange("tellRange", 0, 50);
+        SetTag("circle");
         SetDefaults("{ \"focusAngle\": 60, \"periphery\": 0.5, \"smellRange\": 0, \"noticeSeconds\": 1.5, \"holdSeconds\": 2, \"loseSeconds\": 3, \"calmSeconds\": 20, \"rememberHours\": 24, \"watch\": true, \"circle\": \"\", \"tellRange\": 6 }");
     }
 

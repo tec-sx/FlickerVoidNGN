@@ -59,6 +59,8 @@
     "Perceivable.Player",
     "Perk",
     "Perk.Manners",
+    "Perk.SilverTongue",
+    "Perk.SmallTalk",
     "Person",
     "Person.Ada",
     "Quest",

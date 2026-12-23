@@ -132,6 +132,7 @@ public readonly struct FactValue : IEquatable<FactValue>
     /// <summary>The value of a rule's field, the fallback when left out; what is no value is told.</summary>
     public static FactValue Read(FieldReader fields, ReadOnlySpan<byte> name, TagRegistry tags, FactValue fallback)
     {
+        fields.Offer(name, true);
         JsonElement data;
         if (!fields.TryGet(name, out data))
         {

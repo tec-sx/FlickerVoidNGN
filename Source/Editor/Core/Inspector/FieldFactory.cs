@@ -97,6 +97,12 @@ public static class FieldFactory
 
         if (property.Options is { } options)
         {
+            FieldViewModel? ruled = RuleValueRoot.CreateField(property, options, files);
+            if (ruled is not null)
+            {
+                return ruled;
+            }
+
             JsonTypeInfo typeInfo = options.GetTypeInfo(type);
             INamedValues? names = typeInfo.Converter as INamedValues;
             if (names is not null)
@@ -150,6 +156,13 @@ public static class FieldFactory
             return new EntityFieldViewModel(json, scene);
         }
 
+        RuleTypes? rules = json.Rules;
+        if (rules is not null && json.NamesTag())
+        {
+            TagFinder tags = new TagFinder(rules.Tags);
+            return new AssetFieldViewModel(json, tags.Find, true);
+        }
+
         if (type == typeof(JsonArray))
         {
             return new JsonListFieldViewModel(json, files);
@@ -190,6 +203,24 @@ public static class FieldFactory
         public IReadOnlyList<string> Find()
         {
             return _files(_extensions);
+        }
+    }
+
+    /// <summary>Lists the game's tags by name.</summary>
+    private sealed class TagFinder
+    {
+        private readonly TagJsonConverter _tags;
+
+        public TagFinder(TagRegistry tags)
+        {
+            _tags = new TagJsonConverter(tags);
+        }
+
+        public IReadOnlyList<string> Find()
+        {
+            List<string> names = new List<string>();
+            _tags.AddNames(names);
+            return names;
         }
     }
 

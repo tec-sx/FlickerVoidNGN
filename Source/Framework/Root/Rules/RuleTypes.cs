@@ -24,6 +24,7 @@ public sealed class RuleTypes
     private readonly Dictionary<string, Func<FieldReader, Condition>> _conditions = new Dictionary<string, Func<FieldReader, Condition>>(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<FieldReader, Effect>> _effects = new Dictionary<string, Func<FieldReader, Effect>>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, RuleForm> _forms = new Dictionary<string, RuleForm>(StringComparer.Ordinal);
 
     public RuleTypes(TagRegistry tags)
         : this(tags, new WorldClock())
@@ -129,6 +130,87 @@ public sealed class RuleTypes
     {
         string name = type + "." + key;
         return _entities.Contains(name);
+    }
+
+    /// <summary>The kinds of condition there are, by name.</summary>
+    public IReadOnlyCollection<string> ConditionNames
+    {
+        get
+        {
+            return _conditions.Keys;
+        }
+    }
+
+    /// <summary>The kinds of effect there are, by name.</summary>
+    public IReadOnlyCollection<string> EffectNames
+    {
+        get
+        {
+            return _effects.Keys;
+        }
+    }
+
+    /// <summary>
+    /// The fields a condition or effect of the kind takes, for tools: found by reading one with none, so a field asked for only after
+    /// a needed one was missed may be left out. Null for a kind nobody declared.
+    /// </summary>
+    public RuleForm? FindForm(string type)
+    {
+        RuleForm? form;
+        if (_forms.TryGetValue(type, out form))
+        {
+            return form;
+        }
+
+        Func<FieldReader, Condition>? condition;
+        Func<FieldReader, Effect>? effect;
+        _conditions.TryGetValue(type, out condition);
+        _effects.TryGetValue(type, out effect);
+        if (condition is null && effect is null)
+        {
+            return null;
+        }
+
+        form = new RuleForm(type);
+        using JsonDocument empty = JsonDocument.Parse("{}");
+        FieldReader fields = FieldReader.ForForm(empty.RootElement, form);
+        try
+        {
+            if (condition is not null)
+            {
+                condition(fields);
+            }
+            else
+            {
+                effect!(fields);
+            }
+        }
+        catch (Exception exception) when (IsDataFault(exception))
+        {
+        }
+
+        if (condition is not null)
+        {
+            fields.Switch("not"u8, false);
+        }
+
+        _forms.Add(type, form);
+        return form;
+    }
+
+    /// <summary>The rules the options of <see cref="CreateJsonOptions"/> read through; null for other options.</summary>
+    public static RuleTypes? Find(JsonSerializerOptions options)
+    {
+        for (int i = 0; i < options.Converters.Count; i++)
+        {
+            RuleJsonConverter<ConditionSet>? converter = options.Converters[i] as RuleJsonConverter<ConditionSet>;
+            if (converter is not null)
+            {
+                return converter.Rules;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Whether what reading a rule threw is a fault of the data, to tell and leave out, and not of the program.</summary>

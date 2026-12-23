@@ -51,6 +51,7 @@ public abstract class ComponentKind
     private const int MaxKeyLength = 64;
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
+    private readonly HashSet<string> _namedTags = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<string> _excluded = new List<string>();
     private string _start = string.Empty;
     private string _defaults = string.Empty;
@@ -182,6 +183,18 @@ public abstract class ComponentKind
     public bool NamesEntity(string key)
     {
         return _entities.Contains(key);
+    }
+
+    /// <summary>Names a text field of the kind's rows that names a tag of the game, by the field's key; tools pick the tag.</summary>
+    public void SetTag(string key)
+    {
+        _namedTags.Add(key);
+    }
+
+    /// <summary>Whether the text field with the key names a tag, as <see cref="SetTag"/> named it.</summary>
+    public bool NamesTag(string key)
+    {
+        return _namedTags.Contains(key);
     }
 
     /// <summary>

@@ -24,6 +24,7 @@ internal sealed class PerceivableKind : ComponentKind
         BelongsToWorld = true;
         _perception = perception;
         _tags = tags;
+        SetTag("kind");
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)

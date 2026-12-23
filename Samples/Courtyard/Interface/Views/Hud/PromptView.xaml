@@ -56,6 +56,7 @@
                     </Style>
                   </TextBlock.Style>
                 </TextBlock>
+                <ContentControl Content="{Binding Odds}" Focusable="False" VerticalAlignment="Center" />
                 <TextBlock Style="{StaticResource Index}" Text="{Binding LockedReason}" Foreground="{StaticResource HotBrush}"
                            VerticalAlignment="Center" Margin="12,0,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}" />
                 <ProgressBar Width="120" Height="6" Maximum="1" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center" Margin="12,0,0,0"
