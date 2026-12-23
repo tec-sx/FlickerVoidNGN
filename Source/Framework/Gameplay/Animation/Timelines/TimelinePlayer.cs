@@ -793,6 +793,7 @@ public sealed class TimelinePlayer
 
         play.Time = 0;
         play.Started = false;
+        play.IsRound = true;
     }
 
     /// <summary>
@@ -879,7 +880,7 @@ public sealed class TimelinePlayer
             float weight;
             if (warp is null && StaysOn(play.Timeline, timed))
             {
-                weight = timed.WeightHeldAt(now);
+                weight = play.IsRound && timed.Start <= 0 ? 1 : timed.WeightHeldAt(now);
             }
             else
             {

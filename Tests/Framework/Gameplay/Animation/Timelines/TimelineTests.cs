@@ -424,6 +424,26 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void AReachThatLastsAWholeLoopBlendsInOnceAndNotEachTimeItComesRound()
+    {
+        _builder.WithReach();
+        _builder.Build();
+        CompiledTimeline timeline = CompileGiven("\"atEnd\": \"loop\"", Lane("Lead", "reach", Clip("reach", 0, 1, "\"limb\": \"Arm.Left\", \"blendIn\": 0.5, \"target\": " + Place("Other", "head"))));
+        _builder.Timelines.Play(_builder.Hero, timeline, Entity.None, new Dictionary<string, Entity> { ["Other"] = _builder.Innkeeper }, 0);
+
+        _builder.Play(Frame, 5);
+        float early = _builder.Find(_builder.Hero).Cue.Targets[TimelineTestsBuilder.Limb].Weight;
+        _builder.Play(Frame, 20);
+
+        early.Should().BeLessThan(1);
+        for (int frame = 0; frame < 40; frame++)
+        {
+            _builder.Play(Frame);
+            _builder.Find(_builder.Hero).Cue.Targets[TimelineTestsBuilder.Limb].Weight.Should().Be(1);
+        }
+    }
+
+    [Fact]
     public void AnActorLetGoGetsItsScopesBackWhileTheOthersPlayOn()
     {
         _builder.Build();
