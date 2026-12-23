@@ -19,6 +19,7 @@ public sealed class ResidentTests : IDisposable
     public void TheHousesPeopleGoThroughAllItsStoreysByThemselvesAndTakeTheLift()
     {
         Game game = _builder.Build("House", false);
+        LevelTestsBuilder.RunUntilSettled(game);
         BuildingTable buildings = game.Modules.Get<ArchitectExtension>().Buildings;
         string[] names = new string[] { "Anna", "Bela", "Cora" };
         Entity[] people = new Entity[names.Length];
