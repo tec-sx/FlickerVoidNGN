@@ -198,6 +198,24 @@ public sealed class DrivingKitTestsBuilder : IDisposable
         Run();
     }
 
+    /// <summary>The player gets in, and out again when the state is one of getting out, as far as the state.</summary>
+    public void GoTo(BoardingStateType state)
+    {
+        if (!Vehicles.Seats.IsSeated(Player))
+        {
+            Boardings.Enter(Player, Car, -1, false);
+        }
+
+        if (state == BoardingStateType.Stopping || state == BoardingStateType.Leaving)
+        {
+            RunUntil(() => Boardings.GetState(Player) == BoardingStateType.Seated, 15);
+            Run();
+            Boardings.Leave(Player).Should().BeTrue();
+        }
+
+        RunUntil(() => Boardings.GetState(Player) == state, 15);
+    }
+
     public void Run(float seconds = FrameSeconds)
     {
         int frames = (int)MathF.Ceiling((seconds / FrameSeconds) - 0.001f);

@@ -57,6 +57,7 @@ internal sealed class DrivingSystem : GameSystem
     public override void Update(in FrameTime time)
     {
         _boardings.Update(time.Seconds);
+        _game.Saves.Hold(_context, _boardings.HoldsDoor);
         Entity vehicle = FindDriven();
         if (vehicle != _vehicle)
         {
@@ -223,14 +224,8 @@ internal sealed class DrivingSystem : GameSystem
         Reading.IsStalled = _vehicles.Wear.IsStalled(_vehicle);
         Entity trailer;
         Reading.Trailer = _vehicles.Towing.GetHitchState(_vehicle, out trailer);
-        Reading.IsTowing = _vehicles.Towing.GetTrailer(_vehicle) == trailer && !trailer.IsNone;
-        float condition = 1;
-        for (int i = (int)VehicleSideType.Front; i <= (int)VehicleSideType.Right; i++)
-        {
-            float side = _vehicles.Wear.GetCondition(_vehicle, (VehicleSideType)i);
-            condition = MathF.Min(condition, side);
-        }
-
-        Reading.Condition = condition;
+        Entity towed = _vehicles.Towing.GetTrailer(_vehicle);
+        Reading.IsTowing = !towed.IsNone;
+        Reading.Condition = _vehicles.Wear.GetCondition(_vehicle, VehicleSideType.None);
     }
 }
