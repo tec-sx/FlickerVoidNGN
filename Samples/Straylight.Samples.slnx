@@ -56,6 +56,7 @@
   <Folder Name="/Source/Kits/Protagonist/">
     <Project Path="../Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
     <Project Path="../Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
+    <Project Path="../Source/Kits/Protagonist/Driving/Straylight.Kits.Driving.csproj" />
     <Project Path="../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
     <Project Path="../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
   </Folder>

@@ -190,8 +190,7 @@ public sealed class VehicleSeats
         Quaternion rotation;
         if (!TryFindExit(vehicle, person.Seat, out position, out rotation))
         {
-            VehicleEvent blocked = new VehicleEvent(vehicle, VehicleEventType.Blocked, who, person.Seat, 0);
-            _vehicles.Tell(in blocked);
+            TellBlocked(vehicle, person.Seat, who);
             return false;
         }
 
@@ -204,8 +203,21 @@ public sealed class VehicleSeats
     /// </summary>
     public bool TryFindExit(Entity vehicle, int seat, out Vector3 position, out Quaternion rotation)
     {
+        return TryFindExit(vehicle, seat, Entity.None, out position, out rotation);
+    }
+
+    /// <summary>The same for someone who may stand there already, as one who walks up to get in.</summary>
+    public bool TryFindExit(Entity vehicle, int seat, Entity who, out Vector3 position, out Quaternion rotation)
+    {
         Vehicle row = _vehicles.Get(vehicle);
-        return _exits.TryFind(row, seat, out position, out rotation);
+        return _exits.TryFind(row, seat, who, out position, out rotation);
+    }
+
+    /// <summary>Tells that someone could not get in or out for want of room or a way, as <see cref="VehicleEventType.Blocked"/>.</summary>
+    public void TellBlocked(Entity vehicle, int seat, Entity who)
+    {
+        VehicleEvent blocked = new VehicleEvent(vehicle, VehicleEventType.Blocked, who, seat, 0);
+        _vehicles.Tell(in blocked);
     }
 
     /// <summary>The driver's hands follow the wheel they hold.</summary>
@@ -316,7 +328,7 @@ public sealed class VehicleSeats
         Quaternion rotation = _game.Transforms.GetWorldRotation(who);
         Vector3 stand;
         Quaternion facing;
-        if (_game.Entities.IsAlive(vehicle.Entity) && _exits.TryFind(vehicle, person.Seat, out stand, out facing))
+        if (_game.Entities.IsAlive(vehicle.Entity) && _exits.TryFind(vehicle, person.Seat, who, out stand, out facing))
         {
             position = stand;
             rotation = facing;

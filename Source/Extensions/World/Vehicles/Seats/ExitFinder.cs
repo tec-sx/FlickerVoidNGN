@@ -39,12 +39,12 @@ internal sealed class ExitFinder
         _transforms = transforms;
     }
 
-    public bool TryFind(Vehicle vehicle, int seat, out Vector3 position, out Quaternion rotation)
+    public bool TryFind(Vehicle vehicle, int seat, Entity who, out Vector3 position, out Quaternion rotation)
     {
         VehicleSeat[] seats = vehicle.File.Seats;
         Vector3 sit = seats[seat].Sit;
         Matrix4x4 frame = GetFrame(vehicle);
-        if (TryStand(vehicle, in frame, seats[seat].Stand, sit, out position, out rotation))
+        if (TryStand(vehicle, who, in frame, seats[seat].Stand, sit, out position, out rotation))
         {
             return true;
         }
@@ -54,7 +54,7 @@ internal sealed class ExitFinder
         {
             int next = FindNearest(seats, seats[seat].Stand, tried);
             tried |= 1u << next;
-            if (TryStand(vehicle, in frame, seats[next].Stand, sit, out position, out rotation))
+            if (TryStand(vehicle, who, in frame, seats[next].Stand, sit, out position, out rotation))
             {
                 return true;
             }
@@ -69,7 +69,7 @@ internal sealed class ExitFinder
             Vector3 stand = new Vector3(hull.Center.X, 0, hull.Center.Z);
             stand.X += across * (hull.Extents.X + RoundDistance);
             stand.Z += along * (hull.Extents.Z + RoundDistance);
-            if (TryStand(vehicle, in frame, stand, sit, out position, out rotation))
+            if (TryStand(vehicle, who, in frame, stand, sit, out position, out rotation))
             {
                 return true;
             }
@@ -99,7 +99,7 @@ internal sealed class ExitFinder
         return frame;
     }
 
-    private bool TryStand(Vehicle vehicle, in Matrix4x4 frame, Vector3 stand, Vector3 sit, out Vector3 position, out Quaternion rotation)
+    private bool TryStand(Vehicle vehicle, Entity who, in Matrix4x4 frame, Vector3 stand, Vector3 sit, out Vector3 position, out Quaternion rotation)
     {
         position = Vector3.Transform(stand, frame);
         Vector3 seat = Vector3.Transform(sit, frame);
@@ -115,7 +115,7 @@ internal sealed class ExitFinder
         }
 
         position = ground.Point;
-        return HasRoom(vehicle.Entity, position) && IsBeside(vehicle.Entity, position, seat);
+        return HasRoom(vehicle.Entity, who, position) && IsBeside(vehicle.Entity, position, seat);
     }
 
     // Loose things and other vehicles are nothing to stand on.
@@ -124,13 +124,13 @@ internal sealed class ExitFinder
         return _physics.HasBody(ground) && _physics.GetKind(ground) != BodyKindType.Dynamic;
     }
 
-    private bool HasRoom(Entity vehicle, Vector3 feet)
+    private bool HasRoom(Entity vehicle, Entity who, Vector3 feet)
     {
         Bounds room = new Bounds(feet + new Vector3(-HalfWidth, Clear, -HalfWidth), feet + new Vector3(HalfWidth, Height, HalfWidth));
         int count = _physics.Overlap(in room, InTheWay, _found);
         for (int i = 0; i < count; i++)
         {
-            if (_found[i] != vehicle && _physics.HasBody(_found[i]))
+            if (_found[i] != vehicle && _found[i] != who && _physics.HasBody(_found[i]))
             {
                 return false;
             }
