@@ -5,6 +5,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Props;
 using Straylight.Editor.Props;
 using Straylight.Editor.Tests.Props;
+using Straylight.Editor.Viewports;
 using Straylight.Extensions.Props;
 using Straylight.Extensions.Props.Files;
 using Straylight.Framework.Entities;
@@ -57,6 +58,20 @@ public sealed class PropStageTests : IDisposable
 
         _builder.Undo();
         editor.File.Parts.Length.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheRailShowsTheStagesToolsAndTheOneInHand()
+    {
+        _builder.Build();
+        ToolRailViewModel rail = _builder.Main.Viewport.ToolRail;
+
+        rail.Groups.Count.Should().Be(4);
+        rail.Groups[2].Items[0].Name.Should().Be("Door or lid");
+        rail.Groups[2].Items[0].Command.Execute(null);
+
+        _builder.Stage.Tool.Should().Be(PropToolType.Door);
+        rail.Groups[2].Items[0].IsActive.Should().BeTrue();
     }
 
     [Fact]
