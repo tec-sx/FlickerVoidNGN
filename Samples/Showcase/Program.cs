@@ -37,8 +37,10 @@ public static class Program
         options.Engine.Log.Outputs = LogOutputs.ForProgram("Showcase");
         bool window = HasSwitch(args, "--window");
         bool profiling = HasSwitch(args, "--profile");
+        bool checking = HasSwitch(args, "--check");
         string? picture = ReadText(args, "--picture");
         options.Engine.ManualTime = !window;
+        options.Engine.Input = window || checking;
         options.FrameLimit = Frames;
         if (window)
         {
@@ -54,7 +56,6 @@ public static class Program
 
         if (window)
         {
-            options.Engine.Input = true;
             options.Engine.Log.WriteBehind = true;
             options.Engine.Graphics!.Window = new WindowOptions();
             options.Engine.Graphics.Window.Title = "Straylight: showcase";
@@ -75,7 +76,6 @@ public static class Program
         }
 
         options.StartScene = LevelsModule.GetPath(level);
-        bool checking = HasSwitch(args, "--check");
         if (checking)
         {
             options.StartScene = null;
