@@ -363,6 +363,11 @@ public sealed class TerrainModifiersTests : IDisposable
         _builder.Create();
 
         Height(16, 16).Should().BeApproximately(6, 1e-4f);
+
+        table.Unload();
+        _builder.Game.Entities.Destroy(owner);
+        _builder.Run(2);
+        _builder.Modifiers.Has(owner).Should().BeFalse("an owner may also go while there is no ground");
     }
 
     [Fact]

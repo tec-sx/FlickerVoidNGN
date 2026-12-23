@@ -642,6 +642,7 @@ public sealed class TerrainTable
         _nextChanges.Clear();
         if (_grid is null)
         {
+            _modifiers.Refresh(null);
             return;
         }
 
