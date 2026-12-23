@@ -36,7 +36,7 @@ public sealed class RendererUpscalingTests : IDisposable
         MeshHandle plainFloor = plain.AddFloorMesh("Floor", false);
         plain.Place(plainFloor, 1, Vector3.Zero);
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
 
@@ -64,7 +64,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void SamplesSharperMipsForTheUpscalerAndStillAlongTheSlant()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         float most = _builder.Graphics.Device.MaxAnisotropy;
@@ -72,7 +72,7 @@ public sealed class RendererUpscalingTests : IDisposable
         _builder.Render();
         float upscaledBias = renderer.Context.MaterialSampler.Description.MipBias;
         float upscaledSlant = renderer.Context.MaterialSampler.Anisotropy;
-        renderer.Upscaling = UpscaleMode.Off;
+        renderer.AntiAliasing = AntiAliasing.Off;
         _builder.Render();
 
         upscaledBias.Should().BeLessThan(-1, "a frame drawn smaller samples the mips of the output's size and one sharper");
@@ -82,7 +82,7 @@ public sealed class RendererUpscalingTests : IDisposable
     }
 
     [Fact]
-    public void DrawsAsBeforeWhereTheDeviceHasNoDlss()
+    public void DrawsWithCmaa2WhereTheDeviceHasNoDlss()
     {
         Renderer renderer = _builder.Build();
         if ((_builder.Graphics.Device.Features & GraphicsFeatures.Dlss) != 0)
@@ -92,9 +92,10 @@ public sealed class RendererUpscalingTests : IDisposable
 
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
+        renderer.AntiAliasing = AntiAliasing.Cmaa2;
         uint[] expected = _builder.Render();
 
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         uint[] pixels = _builder.Render();
 
         pixels.Should().Equal(expected);
@@ -107,11 +108,11 @@ public sealed class RendererUpscalingTests : IDisposable
     public void UpscalesNothingWhileSwitchedOff()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         _builder.Render();
         Upscaler first = renderer.ActiveUpscaler!;
 
-        renderer.Upscaling = UpscaleMode.Off;
+        renderer.AntiAliasing = AntiAliasing.Off;
         _builder.Render();
 
         first.Frames.Should().Be(1, "the second frame was drawn without it");
@@ -124,7 +125,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void JittersEveryFrameThroughTheHaltonSequence()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         Vector2[] jitters = new Vector2[3];
 
         for (int frame = 0; frame < jitters.Length; frame++)
@@ -146,7 +147,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void StartsTheUpscalersHistoryAfreshOnTheFirstFrameAndAfterACut()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         bool[] resets = new bool[4];
 
         for (int frame = 0; frame < resets.Length; frame++)
@@ -167,7 +168,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void GivesTheUpscalerAnOutputItCanWriteAndClear()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
 
         _builder.Render();
 
@@ -180,7 +181,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void SmoothsAFrameDrawnAtTheOutputsSizeForDlaa()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Dlaa;
+        renderer.AntiAliasing = AntiAliasing.Dlaa;
 
         _builder.Render();
 
@@ -194,7 +195,7 @@ public sealed class RendererUpscalingTests : IDisposable
     public void DrawsAnUpscaledFrameLikeTheLastWithoutAllocating()
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         _builder.RenderFrames(3);
@@ -208,20 +209,21 @@ public sealed class RendererUpscalingTests : IDisposable
     public void DrawsAtTheOutputsSizeAndSaysSoOnceWhenDlssFindsNoSizeToDrawAt()
     {
         using RendererTestsBuilder plain = new RendererTestsBuilder();
-        plain.Build();
+        Renderer smoothed = plain.Build();
+        smoothed.AntiAliasing = AntiAliasing.Cmaa2;
         MeshHandle plainFloor = plain.AddFloorMesh("Floor", false);
         plain.Place(plainFloor, 1, Vector3.Zero);
         Renderer renderer = _builder.WithStandInUpscaler().Build();
         _builder.ExpectError("DLSS could not");
         _builder.Graphics.Device.StandInAnswers.RenderSize = Refused;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
 
         uint[] expected = plain.Render();
         uint[] pixels = _builder.RenderFrames(3);
 
-        pixels.Should().Equal(expected, "the view is drawn as with upscaling off");
+        pixels.Should().Equal(expected, "the view is drawn at the output's size and smoothed by CMAA2");
         renderer.ActiveUpscaler.Should().BeNull();
         renderer.Statistics.Upscaled.Should().BeFalse();
         renderer.Statistics.RenderWidth.Should().Be(Size);
@@ -232,13 +234,14 @@ public sealed class RendererUpscalingTests : IDisposable
     public void GoesOnWithoutDlssWhenItCannotMakeItsFeature()
     {
         using RendererTestsBuilder plain = new RendererTestsBuilder();
-        plain.Build();
+        Renderer smoothed = plain.Build();
+        smoothed.AntiAliasing = AntiAliasing.Cmaa2;
         MeshHandle plainFloor = plain.AddFloorMesh("Floor", false);
         plain.Place(plainFloor, 1, Vector3.Zero);
         Renderer renderer = _builder.WithStandInUpscaler().Build();
         _builder.ExpectError("DLSS could not");
         _builder.Graphics.Device.StandInAnswers.Feature = Refused;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         uint[] expected = plain.Render();
@@ -249,7 +252,7 @@ public sealed class RendererUpscalingTests : IDisposable
 
         failed.Failed.Should().BeTrue();
         ShouldMatch(RendererTestsBuilder.Pixel(failing, Middle, Middle), RendererTestsBuilder.Pixel(expected, Middle, Middle), "the frame DLSS failed in still has its picture");
-        after.Should().Equal(expected, "the frames after are drawn as with upscaling off");
+        after.Should().Equal(expected, "the frames after are drawn at the output's size and smoothed by CMAA2");
         renderer.ActiveUpscaler.Should().BeNull();
         renderer.Statistics.Upscaled.Should().BeFalse();
         _builder.CountLogged(LogLevel.Error, "DLSS could not make its feature").Should().Be(1);
@@ -260,7 +263,7 @@ public sealed class RendererUpscalingTests : IDisposable
     {
         Renderer renderer = _builder.WithStandInUpscaler().Build();
         _builder.ExpectError("DLSS could not");
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         uint[] upscaled = _builder.RenderFrames(2);
@@ -284,16 +287,16 @@ public sealed class RendererUpscalingTests : IDisposable
         Renderer renderer = _builder.WithStandInUpscaler().Build();
         _builder.ExpectError("DLSS could not");
         _builder.Graphics.Device.StandInAnswers.RenderSize = Refused;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         _builder.Render();
 
         _builder.Graphics.Device.StandInAnswers.RenderSize = 0;
         _builder.Render();
         bool same = renderer.Statistics.Upscaled;
-        renderer.Upscaling = UpscaleMode.Dlaa;
+        renderer.AntiAliasing = AntiAliasing.Dlaa;
         _builder.Render();
         bool changed = renderer.Statistics.Upscaled;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         _builder.Render();
 
         same.Should().BeFalse("DLSS refused this mode at this size, and is not asked the same again");
@@ -309,14 +312,14 @@ public sealed class RendererUpscalingTests : IDisposable
         _builder.ExpectError("DLSS could not");
         GraphicsDevice device = _builder.Graphics.Device;
         device.StandInAnswers.RenderSize = Refused;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         _builder.Render();
-        renderer.Upscaling = UpscaleMode.Dlaa;
+        renderer.AntiAliasing = AntiAliasing.Dlaa;
         _builder.Render();
         int whileFailing = _builder.CountLogged(LogLevel.Error, "DLSS could not");
 
         device.StandInAnswers.RenderSize = 0;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         _builder.RenderFrames(2);
         device.StandInAnswers.Evaluate = Refused;
         _builder.RenderFrames(2);
@@ -331,7 +334,7 @@ public sealed class RendererUpscalingTests : IDisposable
         Renderer renderer = _builder.WithStandInUpscaler().Build();
         _builder.ExpectError("DLSS could not");
         _builder.Graphics.Device.StandInAnswers.Feature = Refused;
-        renderer.Upscaling = UpscaleMode.Quality;
+        renderer.AntiAliasing = AntiAliasing.DlssQuality;
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         _builder.RenderFrames(4);

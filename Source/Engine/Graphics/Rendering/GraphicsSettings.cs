@@ -100,7 +100,7 @@ public sealed class GraphicsSettings
         renderer.Probes = Probes.Boolean;
         renderer.RayTracing = RayTracing.Boolean;
         renderer.LiveProbes = LiveProbes.Boolean;
-        renderer.Upscaling = (UpscaleMode)Upscaling.Integer;
+        renderer.AntiAliasing = FromUpscaling(Upscaling.Integer);
         renderer.RayReconstruction = RayReconstruction.Boolean;
         renderer.DepthFades = DepthFades.Boolean;
         renderer.Water = Water.Boolean;
@@ -114,7 +114,23 @@ public sealed class GraphicsSettings
     public void ApplyToViewport(Renderer renderer)
     {
         Apply(renderer);
-        renderer.Upscaling = (UpscaleMode)ViewportUpscaling.Integer;
+        renderer.AntiAliasing = FromUpscaling(ViewportUpscaling.Integer);
+    }
+
+    private static AntiAliasing FromUpscaling(int choice)
+    {
+        UpscaleMode mode = (UpscaleMode)choice;
+        if (mode == UpscaleMode.Quality)
+        {
+            return AntiAliasing.DlssQuality;
+        }
+
+        if (mode == UpscaleMode.Dlaa)
+        {
+            return AntiAliasing.Dlaa;
+        }
+
+        return AntiAliasing.Off;
     }
 
     private void OnChanged(ConfigVariable variable)

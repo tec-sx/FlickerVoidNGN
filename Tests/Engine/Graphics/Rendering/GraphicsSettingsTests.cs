@@ -89,7 +89,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         renderer.Probes.Should().BeFalse();
         renderer.LiveProbes.Should().BeFalse();
         renderer.RayTracing.Should().BeTrue("r.RayTracing stayed on");
-        renderer.Upscaling.Should().Be(UpscaleMode.Dlaa);
+        renderer.AntiAliasing.Should().Be(AntiAliasing.Dlaa);
         renderer.RayReconstruction.Should().BeFalse();
         renderer.DepthFades.Should().BeFalse();
         renderer.MaxSkinWeights.Should().Be(2);
@@ -145,7 +145,7 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         settings.ApplyToViewport(renderer);
 
-        renderer.Upscaling.Should().Be(UpscaleMode.Dlaa);
+        renderer.AntiAliasing.Should().Be(AntiAliasing.Dlaa);
     }
 
     [Fact]

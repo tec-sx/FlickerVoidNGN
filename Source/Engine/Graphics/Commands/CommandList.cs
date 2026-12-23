@@ -492,6 +492,12 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdDispatch(Handle, (uint)groupsX, (uint)groupsY, (uint)groupsZ);
     }
 
+    /// <summary>Dispatches the three group counts found at the offset of the buffer.</summary>
+    public void DispatchIndirect(GpuBuffer arguments, long offset = 0)
+    {
+        _vk.CmdDispatchIndirect(Handle, arguments.Handle, (ulong)offset);
+    }
+
     public void DrawIndexed(int indexCount, int instanceCount = 1, int firstIndex = 0, int vertexOffset = 0, int firstInstance = 0)
     {
         _vk.CmdDrawIndexed(Handle, (uint)indexCount, (uint)instanceCount, (uint)firstIndex, vertexOffset, (uint)firstInstance);

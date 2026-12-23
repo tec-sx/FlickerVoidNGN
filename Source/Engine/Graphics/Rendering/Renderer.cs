@@ -87,6 +87,7 @@ public sealed class Renderer : IDisposable
     private readonly DepthFadePass _depthFade;
     private readonly UpscalePass _upscale;
     private readonly PostProcessPass _post;
+    private readonly Cmaa2Pass _cmaa2;
     private readonly JitterSequence _jitter = new JitterSequence();
     private Upscaler? _upscaler;
     private UpscalerDescription _refusedUpscaling;
@@ -173,6 +174,7 @@ public sealed class Renderer : IDisposable
         _depthFade = new DepthFadePass(device, shaders);
         _upscale = new UpscalePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat, framesInFlight);
+        _cmaa2 = new Cmaa2Pass(device, shaders, colorFormat);
     }
 
     /// <summary>How the scene is lit and graded.</summary>
@@ -224,13 +226,20 @@ public sealed class Renderer : IDisposable
     public int RayStructureBudget { get; set; } = (int)(MeshStructures.DefaultBudget >> 20);
 
     /// <summary>
-    /// How DLSS fills the output: off draws at the output's size, Quality draws at about two thirds of it and upscales, DLAA draws
-    /// at its size and smooths; off where the device has no DLSS.
+    /// How the view's staircases are smoothed: not at all, by CMAA2 on the graded picture, or by DLSS, which draws at the output's
+    /// size (DLAA) or at about two thirds of it and upscales (Quality). A DLSS choice the device has no DLSS for, or DLSS failed
+    /// for, draws with CMAA2.
     /// </summary>
-    public UpscaleMode Upscaling { get; set; }
+    public AntiAliasing AntiAliasing { get; set; }
 
     /// <summary>Whether DLSS Ray Reconstruction denoises the traced shadows and occlusion while it upscales a frame that traces rays, in place of the renderer's own filter; on by default, where the device has it.</summary>
     public bool RayReconstruction { get; set; } = true;
+
+    /// <summary>The bytes of GPU memory CMAA2 holds now; none while it is not the choice.</summary>
+    internal long SmoothingMemory
+    {
+        get { return _cmaa2.Memory; }
+    }
 
     /// <summary>The upscaler the last frame was drawn for, or null while frames are drawn at the output's size.</summary>
     internal Upscaler? ActiveUpscaler
@@ -456,6 +465,7 @@ public sealed class Renderer : IDisposable
         }
 
         _added.Clear();
+        _cmaa2.Dispose();
         _post.Dispose();
         _upscale.Dispose();
         if (_upscaler != null)
@@ -560,6 +570,7 @@ public sealed class Renderer : IDisposable
         statistics.OutputWidth = width;
         statistics.OutputHeight = height;
         statistics.Upscaled = upscaled;
+        statistics.EdgesSmoothed = !upscaled && AntiAliasing != AntiAliasing.Off;
         statistics.Denoised = denoises;
         context.Camera = camera;
         context.View = CameraView.Create(camera, width, height);
@@ -782,8 +793,26 @@ public sealed class Renderer : IDisposable
         _upscale.Execute(context);
         EndStep(commands, RenderSteps.Upscale);
         BeginStep(commands, RenderSteps.Post);
-        _post.Execute(context);
+        GpuTexture graded = context.ColorTarget;
+        bool smooths = context.Statistics.EdgesSmoothed;
+        if (smooths)
+        {
+            graded = _cmaa2.Prepare(context.Width, context.Height);
+        }
+        else
+        {
+            _cmaa2.Release();
+        }
+
+        _post.Execute(context, graded);
         EndStep(commands, RenderSteps.Post);
+        BeginStep(commands, RenderSteps.AntiAliasing);
+        if (smooths)
+        {
+            _cmaa2.Execute(commands, context.ColorTarget);
+        }
+
+        EndStep(commands, RenderSteps.AntiAliasing);
         BeginStep(commands, RenderSteps.DebugView);
         _debugView.Execute(context, DebugView);
         EndStep(commands, RenderSteps.DebugView);
@@ -905,7 +934,16 @@ public sealed class Renderer : IDisposable
     /// </summary>
     private bool EnsureUpscaler(int width, int height, bool rayTracing)
     {
-        UpscaleMode mode = Upscaling;
+        UpscaleMode mode = UpscaleMode.Off;
+        if (AntiAliasing == AntiAliasing.DlssQuality)
+        {
+            mode = UpscaleMode.Quality;
+        }
+        else if (AntiAliasing == AntiAliasing.Dlaa)
+        {
+            mode = UpscaleMode.Dlaa;
+        }
+
         GraphicsFeatures features = Device.Features;
         if ((features & GraphicsFeatures.Dlss) == 0)
         {

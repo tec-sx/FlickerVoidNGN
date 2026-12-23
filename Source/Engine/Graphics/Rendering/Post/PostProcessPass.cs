@@ -12,8 +12,8 @@ using Straylight.Engine.Graphics.Textures;
 namespace Straylight.Engine.Graphics.Rendering.Post;
 
 /// <summary>
-/// Blurs the lit scene into bloom, draws the lens's flare from its first level, and grades it into the output over the mood's
-/// canvas, as the mood says; leaves the output in the RenderTarget state.
+/// Blurs the lit scene into bloom, draws the lens's flare from its first level, and grades it into the output it is given over the
+/// mood's canvas, as the mood says; leaves the output in the RenderTarget state.
 /// </summary>
 internal sealed class PostProcessPass : IDisposable
 {
@@ -52,7 +52,7 @@ internal sealed class PostProcessPass : IDisposable
         _composite = device.CreateGraphicsPipeline(composite);
     }
 
-    public void Execute(RenderContext context)
+    public void Execute(RenderContext context, GpuTexture output)
     {
         CommandList commands = context.Commands;
         ScreenTargets targets = context.Targets;
@@ -126,7 +126,7 @@ internal sealed class PostProcessPass : IDisposable
         constants.Flare = flareIndex;
         constants.VignetteColor = mood.VignetteColor;
         _constants = constants;
-        DrawAgain(commands, context.ColorTarget);
+        DrawAgain(commands, output);
     }
 
     /// <summary>Grades the last scene drawn into a texture of its size and of the format the pass was made for; leaves it in the RenderTarget state.</summary>
