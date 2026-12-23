@@ -293,9 +293,10 @@ void Wet(FrameData frame, float3 worldPosition, inout float3 normal, inout float
     }
 
     albedo *= 1 - 0.45 * wet * (1 - 0.6 * under);
-    float shine = max(rain * facing, 0.3 * shore) * (1 - under);
+    // A bank drinks its water: it glints less than rain does, but as tightly.
+    float shine = max(rain * facing, 0.15 * shore) * (1 - under);
     material.Specular = lerp(material.Specular, max(material.Specular, 1), shine);
-    material.Glossiness = lerp(material.Glossiness, max(material.Glossiness, 0.7), shine);
+    material.Glossiness = lerp(material.Glossiness, max(material.Glossiness, 0.7), wet * (1 - under));
     if (rain <= 0)
     {
         return;
