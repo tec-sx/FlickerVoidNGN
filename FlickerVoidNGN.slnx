@@ -60,6 +60,7 @@
     <Project Path="Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
     <Project Path="Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
     <Project Path="Source/Kits/Protagonist/Driving/Straylight.Kits.Driving.csproj" />
+    <Project Path="Source/Kits/Protagonist/Handling/Straylight.Kits.Handling.csproj" />
     <Project Path="Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
     <Project Path="Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
   </Folder>
@@ -133,6 +134,7 @@
     <Project Path="Tests/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.Tests.csproj" />
     <Project Path="Tests/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.Tests.csproj" />
     <Project Path="Tests/Kits/Protagonist/Driving/Straylight.Kits.Driving.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Handling/Straylight.Kits.Handling.Tests.csproj" />
     <Project Path="Tests/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.Tests.csproj" />
     <Project Path="Tests/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.Tests.csproj" />
   </Folder>

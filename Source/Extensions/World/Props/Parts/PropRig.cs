@@ -17,6 +17,9 @@ internal sealed class PropRig
     public float[] Stuck = Array.Empty<float>();
     public bool[] Moving = Array.Empty<bool>();
 
+    /// <summary>It was kept from its way once and goes back.</summary>
+    public bool[] Turned = Array.Empty<bool>();
+
     /// <summary>An entity for each light and sound of the file, none for its other helpers.</summary>
     public Entity[] Helpers = Array.Empty<Entity>();
 }

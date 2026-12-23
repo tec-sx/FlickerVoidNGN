@@ -176,6 +176,7 @@ public sealed class PropParts
         rig.Left = new float[count];
         rig.Stuck = new float[count];
         rig.Moving = new bool[count];
+        rig.Turned = new bool[count];
         bool isLoose = row.Has(PropFlags.Loose);
         for (int i = 0; i < count; i++)
         {
@@ -278,13 +279,16 @@ public sealed class PropParts
         // Kept from where it came from too, it stays where it is.
         rig.Stuck[slot] = 0;
         rig.Left[slot] = float.MaxValue;
-        bool turnedBack = rig.Shares[slot] < 0.5f == value < 0.5f;
-        rig.Shares[slot] = 1 - MathF.Round(rig.Shares[slot]);
-        if (turnedBack)
+        if (rig.Turned[slot])
         {
             rig.Shares[slot] = Math.Clamp(value, 0, 1);
         }
+        else
+        {
+            rig.Shares[slot] = 1 - MathF.Round(rig.Shares[slot]);
+        }
 
+        rig.Turned[slot] = true;
         joints.SetTarget(rig.Joints[slot], rig.Shares[slot] * joint.Open, joint.Speed);
         return true;
     }
@@ -294,6 +298,7 @@ public sealed class PropParts
         PropRig rig = row.Rig!;
         ref readonly PropJoint joint = ref row.Model.File.Parts[row.Model.Groups[slot + 1].Part].Joint;
         rig.Shares[slot] = share;
+        rig.Turned[slot] = false;
         rig.Stuck[slot] = 0;
         rig.Left[slot] = float.MaxValue;
         rig.Moving[slot] = true;
