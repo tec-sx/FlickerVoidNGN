@@ -37,6 +37,9 @@ public struct VehiclePiece
     /// <summary>The <see cref="VehicleMaterial"/> it is painted with; empty for a hull's piece.</summary>
     public string Material;
 
+    /// <summary>The lamp it is the lens of.</summary>
+    public VehicleLampType Lamp;
+
     /// <summary>Whether it has a twin on the other side.</summary>
     public bool Mirror;
 }

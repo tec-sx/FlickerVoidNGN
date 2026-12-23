@@ -1,0 +1,1 @@
+{ "clips": ["Extensions/Vehicles/Sounds/Crash.ogg"], "bus": "effects", "volume": 0.95, "near": 3, "range": 70, "pitchSpread": 0.06 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Framework.Graphics.Solids;
 
@@ -13,10 +14,14 @@ internal sealed class PartMaker
     // Faces that turn less than this against each other, 40 degrees, are shaded as one round one.
     private const float RoundCosine = 0.766f;
 
+    // In metres: how far outside its lens a lamp's light stands.
+    private const float LampOut = 0.06f;
+
     private readonly SolidTriangles _triangles = new SolidTriangles();
     private readonly List<Solid> _solids = new List<Solid>();
     private readonly List<int> _slotOf = new List<int>();
     private readonly List<LookSlot> _slots = new List<LookSlot>();
+    private readonly List<ModelLamp> _lamps = new List<ModelLamp>();
     private readonly List<MeshPart> _runs = new List<MeshPart>();
     private Vector3[] _positions = new Vector3[256];
     private VertexAttributes[] _attributes = new VertexAttributes[256];
@@ -32,15 +37,16 @@ internal sealed class PartMaker
         _solids.Clear();
         _slotOf.Clear();
         _slots.Clear();
+        _lamps.Clear();
         for (int i = 0; i < pieces.Length; i++)
         {
             Solid solid = PieceMaker.Make(in pieces[i]);
             int material = file.FindMaterial(pieces[i].Material);
-            Keep(part, solid, material, in sides);
+            Keep(part, solid, material, pieces[i].Lamp, in sides);
             if (pieces[i].Mirror)
             {
                 Solid twin = PieceMaker.MakeTwin(solid);
-                Keep(part, twin, material, in sides);
+                Keep(part, twin, material, pieces[i].Lamp, in sides);
             }
         }
 
@@ -62,6 +68,12 @@ internal sealed class PartMaker
 
         part.Side = sides.FindSide(in part.Bounds);
         part.Slots = _slots.ToArray();
+        part.Lamps = _lamps.ToArray();
+        for (int i = 0; i < part.Lamps.Length; i++)
+        {
+            part.Lamps[i].Position -= part.Origin;
+        }
+
         return part;
     }
 
@@ -94,15 +106,24 @@ internal sealed class PartMaker
         return data;
     }
 
-    private void Keep(ModelPart part, Solid solid, int material, in VehicleSides sides)
+    private void Keep(ModelPart part, Solid solid, int material, VehicleLampType lamp, in VehicleSides sides)
     {
+        Bounds box = solid.GetBounds();
         LookSlot slot = new LookSlot();
         slot.Material = material;
-        slot.Side = sides.FindSide(solid.GetBounds());
+        slot.Side = sides.FindSide(in box);
+        slot.Lamp = lamp;
+        slot.IsLeft = lamp == VehicleLampType.Indicator && box.Center.X > 0;
+        if (lamp != VehicleLampType.None)
+        {
+            _lamps.Add(MakeLamp(in slot, in box, in sides));
+        }
+
         int found = -1;
         for (int i = 0; i < _slots.Count; i++)
         {
-            if (_slots[i].Material == slot.Material && _slots[i].Side == slot.Side)
+            LookSlot other = _slots[i];
+            if (other.Material == slot.Material && other.Side == slot.Side && other.Lamp == slot.Lamp && other.IsLeft == slot.IsLeft)
             {
                 found = i;
             }
@@ -116,7 +137,25 @@ internal sealed class PartMaker
 
         _solids.Add(solid);
         _slotOf.Add(found);
-        part.Bounds = part.Bounds.Include(solid.GetBounds());
+        part.Bounds = part.Bounds.Include(box);
+    }
+
+    // The light stands outside the lens, ahead of it or behind, so that the lens and the body do not shade it.
+    private static ModelLamp MakeLamp(in LookSlot slot, in Bounds box, in VehicleSides sides)
+    {
+        ModelLamp lamp = new ModelLamp();
+        lamp.Type = slot.Lamp;
+        lamp.Side = slot.Side;
+        lamp.IsLeft = slot.IsLeft;
+        lamp.ShinesBack = sides.IsBehind(box.Center);
+        lamp.Position = box.Center;
+        lamp.Position.Z = box.Max.Z + LampOut;
+        if (lamp.ShinesBack)
+        {
+            lamp.Position.Z = box.Min.Z - LampOut;
+        }
+
+        return lamp;
     }
 
     private void Append(Solid solid)

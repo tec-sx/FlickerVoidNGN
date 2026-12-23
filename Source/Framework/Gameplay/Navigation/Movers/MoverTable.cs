@@ -86,6 +86,14 @@ public sealed class MoverTable
         }
     }
 
+    public ReadOnlySpan<Entity> Entities
+    {
+        get
+        {
+            return _map.Entities;
+        }
+    }
+
     /// <summary>The movers that walked, were steered or turned in the last update.</summary>
     public int Moving
     {
@@ -392,14 +400,6 @@ public sealed class MoverTable
         }
 
         return new ReadOnlySpan<Vector3>(_pathPoints[row], next, count - next);
-    }
-
-    internal ReadOnlySpan<Entity> Entities
-    {
-        get
-        {
-            return _map.Entities;
-        }
     }
 
     internal void Update(float seconds)

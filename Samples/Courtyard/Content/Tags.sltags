@@ -19,8 +19,10 @@
     "Interactable.Basket",
     "Interactable.Bell",
     "Interactable.Bram",
+    "Interactable.Car",
     "Interaction",
     "Interaction.Action",
+    "Interaction.Action.Drive",
     "Interaction.Action.Ring",
     "Interaction.Action.Take",
     "Interaction.Action.Talk",
@@ -67,6 +69,7 @@
     "Thing",
     "Thing.Basket",
     "Thing.Bell",
+    "Thing.Car",
     "Thing.Keeper"
   ]
 }

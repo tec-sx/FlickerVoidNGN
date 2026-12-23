@@ -8,11 +8,12 @@ namespace Straylight.Extensions.Vehicles.Files;
 
 /// <summary>
 /// Reads a <c>.slvehicle</c>. A wrong value is told and its default used, a number out of its range is held at the edge, and a list's
-/// item that is nothing is left out; a file without a hull or an axle makes no vehicle.
+/// item that is nothing is left out; a file without a hull, or with neither an axle nor a <c>boat</c>, makes no vehicle.
 /// </summary>
 internal static class VehicleFileReader
 {
     private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper" };
+    private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
 
     public static VehicleFile? Read(JsonElement root, string path, List<string> problems)
     {
@@ -24,9 +25,11 @@ internal static class VehicleFileReader
         file.Parts = ReadParts(fields, file);
         file.Wheels = ReadWheels(fields, file);
         file.Drive = ReadDrive(fields);
+        file.Boat = ReadBoat(fields);
         file.Seats = ReadSeats(fields, file);
         file.Helpers = ReadHelpers(fields);
         file.Damage = ReadDamage(fields);
+        file.Sounds = ReadSounds(fields, file.Drive);
         file.CenterOfMass = fields.Vector("centerOfMass"u8, new Vector3(0, file.Wheels.Radius, 0));
         fields.TellUnread();
         if (file.Hull.Length == 0)
@@ -35,13 +38,19 @@ internal static class VehicleFileReader
             return null;
         }
 
-        if (file.Wheels.Axles.Length == 0)
+        if (file.Boat is not null && file.Wheels.Axles.Length > 0)
+        {
+            fields.TellWhole("is a boat, which has no wheels, so its axles are left out.");
+            file.Wheels.Axles = Array.Empty<VehicleAxle>();
+        }
+
+        if (file.Boat is null && file.Wheels.Axles.Length == 0)
         {
             fields.TellWhole("has no axles, so it stands on nothing and is left out.");
             return null;
         }
 
-        bool leans = file.Drive.Lean > 0;
+        bool leans = file.Boat is null && file.Drive.Lean > 0;
         if (leans && (file.Wheels.Axles.Length != 2 || file.Wheels.Count != 2))
         {
             fields.TellWhole("leans, which takes two axles of one wheel each, so it is left out.");
@@ -78,6 +87,8 @@ internal static class VehicleFileReader
             material.Name = property.Name;
             material.File = item.Text("file"u8, string.Empty);
             material.Dented = item.Text("dented"u8, string.Empty);
+            material.Lit = item.Text("lit"u8, string.Empty);
+            material.Bright = item.Text("bright"u8, string.Empty);
             materials.Add(material);
         }
 
@@ -118,6 +129,8 @@ internal static class VehicleFileReader
                 {
                     item.Tell("material"u8, "names no material of the file, so it is drawn with the default.");
                 }
+
+                piece.Lamp = (VehicleLampType)item.Word("lamp"u8, LampNames, 0);
             }
 
             pieces.Add(piece);
@@ -361,6 +374,27 @@ internal static class VehicleFileReader
         return wheels;
     }
 
+    private static VehicleBoat? ReadBoat(FieldReader root)
+    {
+        FieldReader fields = root.Inside("boat"u8);
+        if (!fields.IsObject)
+        {
+            return null;
+        }
+
+        VehicleBoat boat = new VehicleBoat();
+        boat.Thrust = fields.Number("thrust"u8, 3, 0, 40);
+        boat.ReverseThrust = fields.Number("reverseThrust"u8, 1.5f, 0, 40);
+        boat.Rudder = fields.Number("rudder"u8, 1, 0, 10);
+        boat.Propeller = fields.Vector("propeller"u8, Vector3.Zero);
+        boat.StrokeSeconds = fields.Number("strokeSeconds"u8, 0, 0, 6);
+        boat.Buoyancy = fields.Number("buoyancy"u8, 3, 1.05f, 20);
+        boat.LinearDrag = fields.Number("linearDrag"u8, 0.5f, 0, 10);
+        boat.AngularDrag = fields.Number("angularDrag"u8, 0.7f, 0, 10);
+        boat.Wake = fields.Number("wake"u8, 1, 0, 4);
+        return boat;
+    }
+
     private static VehicleDrive ReadDrive(FieldReader root)
     {
         VehicleDrive drive = new VehicleDrive();
@@ -573,6 +607,27 @@ internal static class VehicleFileReader
         damage.WreckSpeed = fields.Number("wreckSpeed"u8, 14, damage.DentSpeed + 1, 100);
         damage.BreaksDown = fields.Switch("breaksDown"u8, false);
         return damage;
+    }
+
+    private static VehicleSounds ReadSounds(FieldReader root, VehicleDrive drive)
+    {
+        VehicleSounds sounds = new VehicleSounds();
+        FieldReader fields = root.Inside("sounds"u8);
+        sounds.Idle = fields.Text("idle"u8, string.Empty);
+        sounds.Running = fields.Text("running"u8, string.Empty);
+        sounds.IdleRpm = fields.Number("idleRpm"u8, drive.Idle, 100, 10000);
+        sounds.RunningRpm = fields.Number("runningRpm"u8, MathF.Max(drive.Redline / 2, sounds.IdleRpm + 1), sounds.IdleRpm + 1, 30000);
+        sounds.Gears = fields.Int("gears"u8, 4, 1, 8);
+        sounds.Tyres = fields.Text("tyres"u8, string.Empty);
+        sounds.Skid = fields.Text("skid"u8, string.Empty);
+        sounds.Wind = fields.Text("wind"u8, string.Empty);
+        sounds.Start = fields.Text("start"u8, string.Empty);
+        sounds.Stop = fields.Text("stop"u8, string.Empty);
+        sounds.Horn = fields.Text("horn"u8, string.Empty);
+        sounds.Door = fields.Text("door"u8, string.Empty);
+        sounds.Knock = fields.Text("knock"u8, string.Empty);
+        sounds.Crash = fields.Text("crash"u8, string.Empty);
+        return sounds;
     }
 
     private static float GetArea(Vector2[] outline)

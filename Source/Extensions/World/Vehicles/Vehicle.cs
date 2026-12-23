@@ -1,7 +1,10 @@
 using System;
 using System.Numerics;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Extensions.Vehicles.Making;
+using Straylight.Extensions.Vehicles.Marks;
+using Straylight.Extensions.Vehicles.Sounds;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Vehicles;
@@ -21,6 +24,9 @@ internal sealed class Vehicle
 
     /// <summary>From the front axle to the rear, left before right.</summary>
     public Entity[] Wheels = Array.Empty<Entity>();
+
+    /// <summary>How far through a stroke its oars are, 0 to 1.</summary>
+    public float Stroke;
 
     /// <summary>Who sits in each seat of the file, or none.</summary>
     public Entity[] Occupants = Array.Empty<Entity>();
@@ -42,6 +48,25 @@ internal sealed class Vehicle
     public float Steer;
     public float Grip = 1;
 
+    /// <summary>Whether its lamps are on, the driver brakes, and which indicators blink.</summary>
+    public bool HeadOn;
+    public bool IsBraking;
+    public IndicatorType Indicators;
+
+    /// <summary>The light of each lamp of the model while it lights the world, or none; whether it may, and how far from the picture's middle it is.</summary>
+    public Entity[] Lights = Array.Empty<Entity>();
+    public bool LightsWorld;
+    public float Distance;
+
+    /// <summary>The share of its pull the engine gives, the revolutions it is heard at, and how fast its worst wheel slides.</summary>
+    public float Pull;
+    public float Rpm;
+    public float Slip;
+
+    /// <summary>The loops it is heard as while its engine runs, and what each wheel draws on the ground.</summary>
+    public readonly VehicleVoice[] Voices = new VehicleVoice[5];
+    public WheelMark[] Marks = Array.Empty<WheelMark>();
+
     /// <summary>How far the wipers are through going to and fro, 0 to 1.</summary>
     public float Wiping;
 
@@ -50,6 +75,23 @@ internal sealed class Vehicle
         get
         {
             return Model.File;
+        }
+    }
+
+    /// <summary>The rail it drives along by itself while nobody drives it, or none, and how fast at most.</summary>
+    public Entity Route;
+    public float RouteSpeed;
+
+    /// <summary>Where it was made, and whether play did anything to it since, which a save keeps.</summary>
+    public Vector3 MadePosition;
+    public bool IsUsed;
+
+    /// <summary>Whether its engine runs: someone drives it, or it follows a route.</summary>
+    public bool Runs
+    {
+        get
+        {
+            return IsDriven || !Route.IsNone;
         }
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
@@ -9,12 +10,14 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// <summary>
 /// Reads the conditions and effects of vehicles: <c>vehicleState</c>, <c>vehicleCondition</c> and <c>vehicleSeatFree</c>;
 /// <c>setVehicle</c>, <c>openVehicleDoor</c>, <c>damageVehicle</c>, <c>detachVehiclePart</c>, <c>repairVehicle</c>,
-/// <c>rightVehicle</c> and <c>parkVehicle</c>.
+/// <c>rightVehicle</c>, <c>parkVehicle</c> and <c>driveVehicle</c>.
 /// </summary>
 internal sealed class VehicleRules
 {
-    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked" };
+    private static readonly string[] StateNames = new string[] { "driven", "parked", "moving", "stalled", "overturned", "locked", "lit" };
     private static readonly string[] SideNames = new string[] { "", "front", "rear", "left", "right" };
+
+    private static readonly string[] IndicatorNames = new string[] { "", "none", "left", "right", "both" };
 
     private readonly VehicleTable _vehicles;
     private readonly EntityNames _names;
@@ -37,6 +40,7 @@ internal sealed class VehicleRules
         rules.RegisterEffect("repairVehicle", ReadRepair);
         rules.RegisterEffect("rightVehicle", ReadRight);
         rules.RegisterEffect("parkVehicle", ReadPark);
+        rules.RegisterEffect("driveVehicle", ReadDrive);
     }
 
     private Condition ReadState(FieldReader fields)
@@ -67,15 +71,26 @@ internal sealed class VehicleRules
         return condition;
     }
 
+    // Only what it names is set; the rest stays as it is.
     private Effect ReadSet(FieldReader fields)
     {
-        VehicleEffectType type = VehicleEffectType.Unlock;
-        if (fields.Switch("locked"u8, true))
+        VehicleEffect effect = Make(fields, VehicleEffectType.Set);
+        effect.Locked = ReadChoice(fields, "locked"u8);
+        effect.Lamps = ReadChoice(fields, "lamps"u8);
+        effect.Indicators = fields.Word("indicators"u8, IndicatorNames, 0) - 1;
+        effect.Honks = fields.Switch("horn"u8, false);
+        return effect;
+    }
+
+    private static bool? ReadChoice(FieldReader fields, ReadOnlySpan<byte> name)
+    {
+        JsonElement value;
+        if (!fields.TryGet(name, out value))
         {
-            type = VehicleEffectType.Lock;
+            return null;
         }
 
-        return Make(fields, type);
+        return fields.Switch(name, false);
     }
 
     private Effect ReadOpenDoor(FieldReader fields)
@@ -130,6 +145,15 @@ internal sealed class VehicleRules
     {
         VehicleEffect effect = Make(fields, VehicleEffectType.Park);
         effect.At = fields.Id("at"u8);
+        return effect;
+    }
+
+    // Along the rail named, or no further when none is.
+    private Effect ReadDrive(FieldReader fields)
+    {
+        VehicleEffect effect = Make(fields, VehicleEffectType.Drive);
+        effect.At = fields.Id("route"u8);
+        effect.Speed = fields.Number("speed"u8, 6, 0.5f, 60);
         return effect;
     }
 

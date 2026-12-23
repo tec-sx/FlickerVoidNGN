@@ -5,7 +5,9 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
+using Straylight.Extensions.Vehicles;
 using Straylight.Kits.Dialogue;
+using Straylight.Kits.Driving;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
@@ -37,6 +39,9 @@ public sealed class CourtyardKit : GameModule
 
     /// <summary>The pages and HUD parts the courtyard pushes into the Interface kit; null where the game has no interface.</summary>
     public CourtyardHud? Hud;
+
+    /// <summary>The player's rides; null where the game lists no vehicles or no driving.</summary>
+    public RideSystem? Rides;
     public StateTree Tree = null!;
     public Tag GatherKey;
     public Tag GoalKey;
@@ -59,9 +64,10 @@ public sealed class CourtyardKit : GameModule
         game.Flow.Nodes.SetStart("ring", "{ \"signal\": \"\" }");
         Report = new ReportSystem(this);
         game.Frame.Add(FramePhaseType.Presentation, Report);
+        AddRides(game);
         if (game.Input is not null)
         {
-            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input));
+            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input, Rides));
         }
 
         GatherKey = game.Tags.Declare("Keeper.Gather");
@@ -78,6 +84,19 @@ public sealed class CourtyardKit : GameModule
             game.Frame.Add(FramePhaseType.Interface, Interface);
             AddHud(game);
         }
+    }
+
+    private void AddRides(Game game)
+    {
+        VehiclesExtension? vehicles;
+        DrivingKit? driving;
+        if (!game.Modules.TryGet(out vehicles) || !game.Modules.TryGet(out driving))
+        {
+            return;
+        }
+
+        Rides = new RideSystem(this, vehicles!.Vehicles, driving!.Boardings);
+        game.Frame.Add(FramePhaseType.Logic, Rides);
     }
 
     private void AddHud(Game game)

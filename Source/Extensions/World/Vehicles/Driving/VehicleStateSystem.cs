@@ -23,6 +23,9 @@ internal sealed class VehicleStateSystem : GameSystem
     private const float LiesBelow = 1;
     private const float StandsOver = 0.5f;
 
+    // In metres: a vehicle that stands farther than this from where it was made was moved.
+    private const float Moved = 0.05f;
+
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
 
@@ -48,24 +51,34 @@ internal sealed class VehicleStateSystem : GameSystem
 
     private void MoveOn(float seconds)
     {
+        float rain = _vehicles.GetRain();
         ReadOnlySpan<Entity> awake = _game.Physics.Wheels.Awake;
         for (int i = 0; i < awake.Length; i++)
         {
             Vehicle? vehicle = _vehicles.Find(awake[i]);
             if (vehicle is not null)
             {
-                TurnWheels(vehicle);
+                TurnWheels(vehicle, rain);
                 Look(vehicle);
+            }
+        }
+
+        List<Vehicle> afloat = _vehicles.Afloat;
+        for (int i = 0; i < afloat.Count; i++)
+        {
+            if (_game.Physics.IsAwake(afloat[i].Entity))
+            {
+                Look(afloat[i]);
             }
         }
 
         _vehicles.Wear.TakeKnocks();
 
-        bool wipes = _vehicles.GetRain() > WipesFrom;
-        List<Vehicle> driven = _vehicles.Driven;
-        for (int i = 0; i < driven.Count; i++)
+        bool wipes = rain > WipesFrom;
+        List<Vehicle> running = _vehicles.Running;
+        for (int i = 0; i < running.Count; i++)
         {
-            Vehicle vehicle = driven[i];
+            Vehicle vehicle = running[i];
             Wipe(vehicle, wipes, seconds);
             TurnParts(vehicle);
             _vehicles.Seats.MoveHands(vehicle);
@@ -102,7 +115,8 @@ internal sealed class VehicleStateSystem : GameSystem
             _vehicles.Tell(in righted);
         }
 
-        if (!vehicle.IsOverturned && !vehicle.IsDriven && speed < VehicleTable.ParkedSpeed)
+        vehicle.IsUsed |= Vector3.DistanceSquared(position, vehicle.MadePosition) > Moved * Moved;
+        if (!vehicle.IsOverturned && !vehicle.Runs && speed < VehicleTable.ParkedSpeed)
         {
             vehicle.ParkedPosition = position;
             vehicle.ParkedRotation = rotation;
@@ -148,10 +162,12 @@ internal sealed class VehicleStateSystem : GameSystem
         }
     }
 
-    private void TurnWheels(Vehicle vehicle)
+    private void TurnWheels(Vehicle vehicle, float rain)
     {
         Span<WheelState> states = stackalloc WheelState[WheeledTable.MostWheels];
         _game.Physics.Wheels.GetWheels(vehicle.Entity, states);
+        _vehicles.Marks.Follow(vehicle, states, vehicle.File.Wheels.Width, rain);
+        vehicle.Slip = 0;
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
             if (vehicle.Wheels[i].IsNone)
@@ -160,6 +176,12 @@ internal sealed class VehicleStateSystem : GameSystem
             }
 
             ref WheelState state = ref states[i];
+            if (state.HasContact)
+            {
+                float slip = MathF.Max(MathF.Abs(state.SlipAlong), MathF.Abs(state.SlipAcross));
+                vehicle.Slip = MathF.Max(vehicle.Slip, slip);
+            }
+
             Transform place = VehicleTable.PlaceWheel(state.Position, state.Rotation);
             _game.Transforms.SetLocal(vehicle.Wheels[i], in place);
         }

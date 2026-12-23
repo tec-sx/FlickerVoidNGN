@@ -9,6 +9,7 @@ namespace Straylight.Extensions.Vehicles.Files;
 internal static class VehicleFileWriter
 {
     private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper" };
+    private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
 
     public static void Write(Utf8JsonWriter writer, VehicleFile file)
     {
@@ -22,6 +23,8 @@ internal static class VehicleFileWriter
             writer.WriteStartObject(material.Name);
             writer.WriteString("file"u8, material.File);
             WriteText(writer, "dented"u8, material.Dented);
+            WriteText(writer, "lit"u8, material.Lit);
+            WriteText(writer, "bright"u8, material.Bright);
             writer.WriteEndObject();
         }
 
@@ -36,6 +39,11 @@ internal static class VehicleFileWriter
         writer.WriteEndArray();
         WriteWheels(writer, file.Wheels);
         WriteDrive(writer, file.Drive);
+        if (file.Boat is not null)
+        {
+            WriteBoat(writer, file.Boat);
+        }
+
         writer.WriteStartArray("seats"u8);
         for (int i = 0; i < file.Seats.Length; i++)
         {
@@ -55,6 +63,27 @@ internal static class VehicleFileWriter
         writer.WriteNumber("wreckSpeed"u8, file.Damage.WreckSpeed);
         WriteSwitch(writer, "breaksDown"u8, file.Damage.BreaksDown);
         writer.WriteEndObject();
+        WriteSounds(writer, file.Sounds);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteSounds(Utf8JsonWriter writer, VehicleSounds sounds)
+    {
+        writer.WriteStartObject("sounds"u8);
+        WriteText(writer, "idle"u8, sounds.Idle);
+        WriteText(writer, "running"u8, sounds.Running);
+        writer.WriteNumber("idleRpm"u8, sounds.IdleRpm);
+        writer.WriteNumber("runningRpm"u8, sounds.RunningRpm);
+        writer.WriteNumber("gears"u8, sounds.Gears);
+        WriteText(writer, "tyres"u8, sounds.Tyres);
+        WriteText(writer, "skid"u8, sounds.Skid);
+        WriteText(writer, "wind"u8, sounds.Wind);
+        WriteText(writer, "start"u8, sounds.Start);
+        WriteText(writer, "stop"u8, sounds.Stop);
+        WriteText(writer, "horn"u8, sounds.Horn);
+        WriteText(writer, "door"u8, sounds.Door);
+        WriteText(writer, "knock"u8, sounds.Knock);
+        WriteText(writer, "crash"u8, sounds.Crash);
         writer.WriteEndObject();
     }
 
@@ -119,6 +148,7 @@ internal static class VehicleFileWriter
         }
 
         WriteText(writer, "material"u8, piece.Material);
+        WriteText(writer, "lamp"u8, LampNames[(int)piece.Lamp]);
         WriteSwitch(writer, "mirror"u8, piece.Mirror);
         writer.WriteEndObject();
     }
@@ -174,6 +204,21 @@ internal static class VehicleFileWriter
         }
 
         writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteBoat(Utf8JsonWriter writer, VehicleBoat boat)
+    {
+        writer.WriteStartObject("boat"u8);
+        writer.WriteNumber("thrust"u8, boat.Thrust);
+        writer.WriteNumber("reverseThrust"u8, boat.ReverseThrust);
+        writer.WriteNumber("rudder"u8, boat.Rudder);
+        FieldWriter.Vector(writer, "propeller"u8, boat.Propeller);
+        writer.WriteNumber("strokeSeconds"u8, boat.StrokeSeconds);
+        writer.WriteNumber("buoyancy"u8, boat.Buoyancy);
+        writer.WriteNumber("linearDrag"u8, boat.LinearDrag);
+        writer.WriteNumber("angularDrag"u8, boat.AngularDrag);
+        writer.WriteNumber("wake"u8, boat.Wake);
         writer.WriteEndObject();
     }
 

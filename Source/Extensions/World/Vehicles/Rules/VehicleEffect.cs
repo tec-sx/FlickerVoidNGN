@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 
@@ -13,6 +14,12 @@ public sealed class VehicleEffect : Effect
 
     public readonly VehicleEffectType Type;
 
+    /// <summary>Whether it is locked and its lamps are on, and which indicators blink (an <see cref="IndicatorType"/>); null and -1 leave them as they are.</summary>
+    public bool? Locked;
+    public bool? Lamps;
+    public int Indicators = -1;
+    public bool Honks;
+
     /// <summary>The door it opens or shuts, or the part it takes off.</summary>
     public string Part = string.Empty;
 
@@ -24,7 +31,7 @@ public sealed class VehicleEffect : Effect
     public float Speed;
     public Vector3 Point;
 
-    /// <summary>Where it is parked; none for where it was parked last.</summary>
+    /// <summary>Where it is parked, none for where it was parked last; or the rail it drives along at <see cref="Speed"/>, none to end that.</summary>
     public EntityId At;
 
     internal VehicleEffect(VehicleTable vehicles, EntityNames names, VehicleSubject subject, VehicleEffectType type)
@@ -45,11 +52,8 @@ public sealed class VehicleEffect : Effect
 
         switch (Type)
         {
-            case VehicleEffectType.Lock:
-                _vehicles.SetLocked(vehicle, true);
-                break;
-            case VehicleEffectType.Unlock:
-                _vehicles.SetLocked(vehicle, false);
+            case VehicleEffectType.Set:
+                Set(vehicle);
                 break;
             case VehicleEffectType.OpenDoor:
                 _vehicles.OpenDoor(vehicle, Part, true);
@@ -73,9 +77,48 @@ public sealed class VehicleEffect : Effect
             case VehicleEffectType.Right:
                 _vehicles.Right(vehicle);
                 break;
+            case VehicleEffectType.Drive:
+                Drive(vehicle);
+                break;
             default:
                 Park(vehicle);
                 break;
+        }
+    }
+
+    private void Set(Entity vehicle)
+    {
+        if (Locked.HasValue)
+        {
+            _vehicles.SetLocked(vehicle, Locked.Value);
+        }
+
+        if (Lamps.HasValue)
+        {
+            _vehicles.Lamps.SetOn(vehicle, Lamps.Value);
+        }
+
+        if (Indicators >= 0)
+        {
+            _vehicles.Lamps.SetIndicators(vehicle, (IndicatorType)Indicators);
+        }
+
+        if (Honks)
+        {
+            _vehicles.Honk(vehicle);
+        }
+    }
+
+    private void Drive(Entity vehicle)
+    {
+        Entity rail = _names.Find(At);
+        if (_vehicles.HasRail(rail))
+        {
+            _vehicles.SetRoute(vehicle, rail, Speed);
+        }
+        else
+        {
+            _vehicles.SetRoute(vehicle, Entity.None, 0);
         }
     }
 

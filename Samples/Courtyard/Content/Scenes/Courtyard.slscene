@@ -340,6 +340,23 @@
       }
     },
     {
+      "id": "0000000000000012",
+      "name": "Car",
+      "transform": {
+        "position": [
+          8.5,
+          0,
+          -7
+        ]
+      },
+      "vehicle": {
+        "file": "Extensions/Vehicles/SmallCar.slvehicle"
+      },
+      "interactable": {
+        "definition": "Interactable.Car"
+      }
+    },
+    {
       "id": "000000000000000d",
       "name": "Basket",
       "transform": {

@@ -5,9 +5,13 @@ using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Vehicles.Boats;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Extensions.Vehicles.Making;
+using Straylight.Extensions.Vehicles.Marks;
 using Straylight.Extensions.Vehicles.Seats;
+using Straylight.Extensions.Vehicles.Sounds;
 using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Timelines;
@@ -37,6 +41,12 @@ public sealed class VehicleTable
     /// <summary>What knocks have done to them.</summary>
     public readonly VehicleWear Wear;
 
+    public readonly VehicleLamps Lamps;
+
+    internal readonly VehicleVoices Voices;
+    internal readonly WheelMarks Marks;
+    internal readonly BoatDriver Boats;
+
     /// <summary>In metres: one that falls so far under where it was parked is put back there.</summary>
     internal const float FallDepth = 200;
 
@@ -50,7 +60,8 @@ public sealed class VehicleTable
     private readonly Dictionary<Entity, Entity> _owners = new Dictionary<Entity, Entity>();
     private readonly Dictionary<VehicleFile, VehicleModel> _models = new Dictionary<VehicleFile, VehicleModel>();
     private readonly List<Entity> _changed = new List<Entity>();
-    private readonly List<Vehicle> _driven = new List<Vehicle>();
+    private readonly List<Vehicle> _running = new List<Vehicle>();
+    private readonly List<Vehicle> _afloat = new List<Vehicle>();
     private readonly List<Vehicle> _opening = new List<Vehicle>();
     private readonly List<VehicleEvent> _told = new List<VehicleEvent>();
     private readonly EventList<VehicleEvent> _events;
@@ -67,6 +78,10 @@ public sealed class VehicleTable
         _events = game.Events.Declare<VehicleEvent>(this);
         Seats = new VehicleSeats(game, this);
         Wear = new VehicleWear(game, this);
+        Lamps = new VehicleLamps(game, this);
+        Voices = new VehicleVoices(game, this, _events);
+        Marks = new WheelMarks(game);
+        Boats = new BoatDriver(game, this, library);
     }
 
     public int Count
@@ -85,12 +100,21 @@ public sealed class VehicleTable
         }
     }
 
-    /// <summary>Those with someone in the driving seat.</summary>
-    internal List<Vehicle> Driven
+    /// <summary>Those whose engine runs.</summary>
+    internal List<Vehicle> Running
     {
         get
         {
-            return _driven;
+            return _running;
+        }
+    }
+
+    /// <summary>The boats.</summary>
+    internal List<Vehicle> Afloat
+    {
+        get
+        {
+            return _afloat;
         }
     }
 
@@ -123,6 +147,7 @@ public sealed class VehicleTable
         vehicle.Model = TakeModel(file);
         vehicle.ParkedPosition = _game.Transforms.GetWorldPosition(entity);
         vehicle.ParkedRotation = _game.Transforms.GetWorldRotation(entity);
+        vehicle.MadePosition = vehicle.ParkedPosition;
         int row = _map.Add(entity);
         if (row == _vehicles.Length)
         {
@@ -142,7 +167,7 @@ public sealed class VehicleTable
         VehicleControls controls = vehicle.Controls;
         bool[] open = vehicle.Open;
         Entity[] parts = vehicle.Parts;
-        _driven.Remove(vehicle);
+        _running.Remove(vehicle);
         PhysicsManager physics = _game.Physics;
         Vector3 velocity = physics.GetVelocity(entity);
         Vector3 turning = physics.GetAngularVelocity(entity);
@@ -173,6 +198,7 @@ public sealed class VehicleTable
             }
         }
 
+        StartOrStop(vehicle);
         if (velocity != Vector3.Zero || turning != Vector3.Zero)
         {
             physics.SetVelocity(entity, velocity);
@@ -192,6 +218,7 @@ public sealed class VehicleTable
         Vehicle vehicle = _vehicles[row];
         Seats.Empty(vehicle, null);
         _opening.Remove(vehicle);
+        _running.Remove(vehicle);
         Unmake(vehicle);
         LeaveModel(vehicle.Model);
         int gap;
@@ -227,7 +254,15 @@ public sealed class VehicleTable
     /// <summary>Metres a second along its nose, less than 0 backwards.</summary>
     public float GetSpeed(Entity vehicle)
     {
-        return _game.Physics.Wheels.GetSpeed(vehicle);
+        if (Get(vehicle).File.Boat is null)
+        {
+            return _game.Physics.Wheels.GetSpeed(vehicle);
+        }
+
+        Quaternion rotation = _game.Transforms.GetWorldRotation(vehicle);
+        Vector3 nose = Vector3.Transform(Vector3.UnitZ, rotation);
+        Vector3 velocity = _game.Physics.GetVelocity(vehicle);
+        return Vector3.Dot(velocity, nose);
     }
 
     /// <summary>Whether someone sits in the seat that drives.</summary>
@@ -239,7 +274,7 @@ public sealed class VehicleTable
     /// <summary>Whether it stands with nobody driving.</summary>
     public bool IsParked(Entity vehicle)
     {
-        return !Get(vehicle).IsDriven && MathF.Abs(GetSpeed(vehicle)) < ParkedSpeed;
+        return !Get(vehicle).Runs && MathF.Abs(GetSpeed(vehicle)) < ParkedSpeed;
     }
 
     /// <summary>Whether it lies on its side or its roof, where nobody can drive it.</summary>
@@ -256,10 +291,15 @@ public sealed class VehicleTable
         physics.SetPlace(vehicle, position, rotation);
         physics.SetVelocity(vehicle, Vector3.Zero);
         physics.SetAngularVelocity(vehicle, Vector3.Zero);
-        physics.Wheels.SetInput(vehicle, 0, row.Steer, 1, 1);
+        if (row.File.Boat is null)
+        {
+            physics.Wheels.SetInput(vehicle, 0, row.Steer, 1, 1);
+        }
+
         physics.Wake(vehicle);
         row.ParkedPosition = position;
         row.ParkedRotation = rotation;
+        row.IsUsed = true;
     }
 
     /// <summary>Puts it back where it last stood with nobody driving.</summary>
@@ -327,7 +367,9 @@ public sealed class VehicleTable
     /// <summary>A locked vehicle seats nobody from outside.</summary>
     public void SetLocked(Entity vehicle, bool locked)
     {
-        Get(vehicle).IsLocked = locked;
+        Vehicle row = Get(vehicle);
+        row.IsLocked = locked;
+        row.IsUsed = true;
     }
 
     /// <summary>The vehicle a part or a wheel belongs to, the vehicle itself for its own entity, or <see cref="Entity.None"/>.</summary>
@@ -379,6 +421,12 @@ public sealed class VehicleTable
             return false;
         }
 
+        if (row.Open[door] != open)
+        {
+            Voices.Play(row, row.File.Sounds.Door);
+            row.IsUsed = true;
+        }
+
         row.Open[door] = open;
         if (!_opening.Contains(row))
         {
@@ -386,6 +434,12 @@ public sealed class VehicleTable
         }
 
         return true;
+    }
+
+    public void Honk(Entity vehicle)
+    {
+        Vehicle row = Get(vehicle);
+        Voices.Play(row, row.File.Sounds.Horn);
     }
 
     /// <summary>Whether the door stands open or is on its way there.</summary>
@@ -501,6 +555,8 @@ public sealed class VehicleTable
             Entity last = _map.GetEntity(_map.Count - 1);
             Remove(last);
         }
+
+        Marks.Clear();
     }
 
     /// <summary>Makes the vehicles of files changed on disk again; one whose file can no longer be read keeps the one it has.</summary>
@@ -530,21 +586,81 @@ public sealed class VehicleTable
     {
         bool wasDriven = vehicle.IsDriven;
         vehicle.Occupants[seat] = who;
-        bool isDriven = vehicle.IsDriven;
-        if (wasDriven == isDriven)
+        vehicle.IsUsed = true;
+        if (wasDriven != vehicle.IsDriven)
         {
+            vehicle.Controls = new VehicleControls();
+            StartOrStop(vehicle);
+        }
+    }
+
+    /// <summary>
+    /// Has it drive along the rail by itself while nobody drives it, no faster than so many metres a second: it slows for bends, stops
+    /// for whoever stands in its way, and is done at the end of an open rail, which is told as <see cref="VehicleEventType.Arrived"/>.
+    /// No rail ends its route where it is.
+    /// </summary>
+    public void SetRoute(Entity vehicle, Entity rail, float speed)
+    {
+        Vehicle row = Get(vehicle);
+        if (!rail.IsNone && !_game.Rails.Has(rail))
+        {
+            throw new ArgumentException("A route is an entity with a rail.", nameof(rail));
+        }
+
+        if (row.File.Boat is not null && !rail.IsNone)
+        {
+            _library.Warn("The boat '" + _game.Names.GetName(vehicle) + "' follows no rail: routes are for wheels.");
             return;
         }
 
-        vehicle.Controls = new VehicleControls();
-        if (isDriven)
+        row.Route = rail;
+        row.RouteSpeed = MathF.Max(speed, 0);
+        row.IsUsed = true;
+        StartOrStop(row);
+    }
+
+    internal bool HasRail(Entity rail)
+    {
+        return !rail.IsNone && _game.Rails.Has(rail);
+    }
+
+    /// <summary>The rail it follows, or none.</summary>
+    public Entity GetRoute(Entity vehicle)
+    {
+        return Get(vehicle).Route;
+    }
+
+    /// <summary>The route is over, at its end or as its rail is gone.</summary>
+    internal void EndRoute(Vehicle vehicle, bool arrived)
+    {
+        Entity rail = vehicle.Route;
+        vehicle.Route = Entity.None;
+        Lamps.SetIndicators(vehicle.Entity, IndicatorType.None);
+        StartOrStop(vehicle);
+        if (arrived)
         {
-            _driven.Add(vehicle);
+            VehicleEvent told = new VehicleEvent(vehicle.Entity, VehicleEventType.Arrived, rail, 0, 0);
+            Tell(in told);
         }
-        else
+    }
+
+    // The engine runs while someone drives it or it follows a route; its lamps are lit anew, as only a driver's throw shadows.
+    private void StartOrStop(Vehicle vehicle)
+    {
+        bool runs = vehicle.Runs;
+        if (runs && !_running.Contains(vehicle))
         {
-            _driven.Remove(vehicle);
+            _running.Add(vehicle);
         }
+        else if (!runs)
+        {
+            _running.Remove(vehicle);
+            vehicle.IsBraking = false;
+            vehicle.Controls = new VehicleControls();
+        }
+
+        Voices.SetRunning(vehicle, runs);
+        Lamps.Refresh(vehicle);
     }
 
     internal Vehicle Get(Entity entity)
@@ -656,8 +772,10 @@ public sealed class VehicleTable
         }
 
         vehicle.Occupants = new Entity[model.File.Seats.Length];
+        vehicle.Lights = new Entity[model.Lamps.Length];
         vehicle.Grip = 1;
         vehicle.Wheels = new Entity[model.WheelNames.Length];
+        vehicle.Marks = new WheelMark[model.WheelNames.Length];
         for (int i = 0; i < vehicle.Wheels.Length; i++)
         {
             Transform place = PlaceWheel(model.Wheels[i].Position, Quaternion.Identity);
@@ -670,9 +788,18 @@ public sealed class VehicleTable
         body.IsObstacle = true;
         body.IsOwned = true;
         _game.Physics.AddBody(entity, in body);
-        WheeledTable wheels = _game.Physics.Wheels;
-        wheels.Add(entity, in model.Driving, model.Wheels);
-        wheels.SetInput(entity, 0, vehicle.Steer, 1, 1);
+        if (model.File.Boat is null)
+        {
+            WheeledTable wheels = _game.Physics.Wheels;
+            wheels.Add(entity, in model.Driving, model.Wheels);
+            wheels.SetInput(entity, 0, vehicle.Steer, 1, 1);
+        }
+        else
+        {
+            _afloat.Add(vehicle);
+            Boats.Launch(vehicle);
+        }
+
         if (!_game.Animation.Reaches.Has(entity))
         {
             _game.Animation.Reaches.AddOwned(entity, in model.Reach, model.Places);
@@ -681,7 +808,14 @@ public sealed class VehicleTable
 
     private void Unmake(Vehicle vehicle)
     {
+        Lamps.Forget(vehicle);
+        Voices.Forget(vehicle);
         Wear.DropLoose(vehicle);
+        if (_afloat.Remove(vehicle))
+        {
+            Boats.Forget(vehicle);
+        }
+
         _game.Physics.RemoveBody(vehicle.Entity);
         if (_game.Animation.Reaches.IsOwned(vehicle.Entity))
         {
@@ -727,6 +861,7 @@ public sealed class VehicleTable
     /// <summary>The part is the vehicle's no more; its entity is left as it is.</summary>
     internal void TakeOff(Vehicle vehicle, int part)
     {
+        vehicle.IsUsed = true;
         _owners[vehicle.Parts[part]] = Entity.None;
         vehicle.Parts[part] = Entity.None;
         vehicle.Moved[part] = 0;
@@ -751,8 +886,7 @@ public sealed class VehicleTable
 
             for (int i = 0; i < slots; i++)
             {
-                bool isDented = vehicle.Condition[(int)made.Slots[i].Side] < VehicleWear.Dents;
-                _painted[i] = vehicle.Model.GetMaterial(in made.Slots[i], isDented)!;
+                _painted[i] = Lamps.GetMaterial(vehicle, in made.Slots[i])!;
             }
 
             ReadOnlySpan<Material> materials = new ReadOnlySpan<Material>(_painted, 0, slots);

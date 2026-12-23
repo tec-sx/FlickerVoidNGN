@@ -23,6 +23,9 @@ internal sealed class VehicleModel
     public readonly VehicleFile File;
     public readonly ModelPart[] Parts;
     public readonly ModelPart Wheel;
+
+    /// <summary>Every lamp of every part.</summary>
+    public readonly ModelLamp[] Lamps;
     public readonly VehicleSides Sides;
 
     /// <summary>The box round the hull, in the vehicle's space.</summary>
@@ -53,6 +56,8 @@ internal sealed class VehicleModel
     private readonly ShapeTable _shapes;
     private readonly Material?[] _materials;
     private readonly Material?[] _dented;
+    private readonly Material?[] _lit;
+    private readonly Material?[] _bright;
 
     /// <summary>The model of a file that has a hull; its meshes are made when a table for them is given.</summary>
     public VehicleModel(VehicleFile file, ShapeTable shapes, MeshTable? meshes, ResourceManager resources, VehicleLibrary library, PartMaker maker, int number)
@@ -68,6 +73,8 @@ internal sealed class VehicleModel
         Wheels = DescribeWheels(file.Wheels, out WheelNames);
         _materials = new Material?[file.Materials.Length];
         _dented = new Material?[file.Materials.Length];
+        _lit = new Material?[file.Materials.Length];
+        _bright = new Material?[file.Materials.Length];
         if (meshes is not null)
         {
             LoadMaterials(resources, library);
@@ -92,26 +99,42 @@ internal sealed class VehicleModel
             Parts[i] = MakePart(maker, meshes, part.Pieces, origin, name + part.Id);
         }
 
+        Lamps = GatherLamps(Parts);
+
         Wheel = MakePart(maker, meshes, file.Wheels.Pieces, Vector3.Zero, name + "wheel");
         Places = SeatPlaces.Make(file, Parts);
         Reach = SeatPlaces.GetReach(file, Parts, in Hull);
     }
 
-    /// <summary>The material of a part's slot, as its side stands now; null draws with the default one.</summary>
-    public Material? GetMaterial(in LookSlot slot, bool isDented)
+    /// <summary>The material of a part's slot, as its side stands now and its lamp shines; null draws with the default one.</summary>
+    public Material? GetMaterial(in LookSlot slot, bool isDented, LampGlowType glow)
     {
         if (slot.Material < 0)
         {
             return null;
         }
 
-        Material? dented = _dented[slot.Material];
-        if (isDented && dented is not null)
+        Material? wanted = null;
+        if (isDented)
         {
-            return dented;
+            wanted = _dented[slot.Material];
+        }
+        else if (glow == LampGlowType.Bright)
+        {
+            wanted = _bright[slot.Material];
         }
 
-        return _materials[slot.Material];
+        if (wanted is null && !isDented && glow != LampGlowType.Dark)
+        {
+            wanted = _lit[slot.Material];
+        }
+
+        if (wanted is null)
+        {
+            wanted = _materials[slot.Material];
+        }
+
+        return wanted;
     }
 
     /// <summary>The shape the part falls as: the smallest convex one round it.</summary>
@@ -142,6 +165,22 @@ internal sealed class VehicleModel
         }
 
         Release(Wheel);
+    }
+
+    private static ModelLamp[] GatherLamps(ModelPart[] parts)
+    {
+        List<ModelLamp> lamps = new List<ModelLamp>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            for (int lamp = 0; lamp < parts[i].Lamps.Length; lamp++)
+            {
+                ModelLamp found = parts[i].Lamps[lamp];
+                found.Part = i;
+                lamps.Add(found);
+            }
+        }
+
+        return lamps.ToArray();
     }
 
     private void Release(ModelPart part)
@@ -272,6 +311,8 @@ internal sealed class VehicleModel
             VehicleMaterial material = File.Materials[i];
             _materials[i] = Load(resources, library, material.File);
             _dented[i] = Load(resources, library, material.Dented);
+            _lit[i] = Load(resources, library, material.Lit);
+            _bright[i] = Load(resources, library, material.Bright);
         }
     }
 

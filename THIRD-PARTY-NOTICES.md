@@ -181,3 +181,19 @@ Used in: `Source/Kits/Interface/Views/Themes/Icons.xaml`, the `Picture.*` geomet
 - DarkZaitzev: robber-hand, smoke-bomb.
 
 A shipped game credits them where it credits the rest, as the licence asks: the authors' names, game-icons.net and the licence.
+
+## Jolt Physics
+
+https://github.com/jrouwe/JoltPhysics
+
+Used in: `Source/Extensions/World/Vehicles/Boats/BoatDriver.cs` (how the samples' boat is driven: one impulse a step at the propeller, forward and aside, only while it is under water).
+
+Licensed under the MIT License:
+
+Copyright 2021 Jorrit Rouwe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

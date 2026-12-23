@@ -3,8 +3,7 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// <summary>What a rule does to a vehicle.</summary>
 public enum VehicleEffectType : byte
 {
-    Lock,
-    Unlock,
+    Set,
     OpenDoor,
     ShutDoor,
     SetCondition,
@@ -13,4 +12,5 @@ public enum VehicleEffectType : byte
     Repair,
     Right,
     Park,
+    Drive,
 }

@@ -10,20 +10,22 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The player's hand in the yard, first in the frame: pointing (the left button or the pad's lowest button) tells what is under the
-/// pointer, and quitting (F10) ends the game; paused or not.
+/// pointer and sends the player to a vehicle there, and quitting (F10) ends the game; paused or not.
 /// </summary>
 public sealed class ControlSystem : GameSystem
 {
     private readonly Game _game;
     private readonly ActionManager _input;
+    private readonly RideSystem? _rides;
     private readonly Tag _point;
     private readonly Tag _quit;
 
-    public ControlSystem(Game game, ActionManager input)
+    public ControlSystem(Game game, ActionManager input, RideSystem? rides)
         : base("control")
     {
         _game = game;
         _input = input;
+        _rides = rides;
         _point = game.Tags.Declare("Input.Point");
         _quit = game.Tags.Declare("Input.Quit");
         RunsWhilePaused = true;
@@ -44,6 +46,10 @@ public sealed class ControlSystem : GameSystem
             }
 
             ReportSystem.Print(in time, text);
+            if (_rides is not null)
+            {
+                _rides.Take(hovered);
+            }
         }
 
         if (_input.WasPressed(_quit))

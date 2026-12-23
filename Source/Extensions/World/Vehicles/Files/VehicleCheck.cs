@@ -17,10 +17,25 @@ internal static class VehicleCheck
         {
             CheckMaterial(file, library, resources, file.Materials[i].File);
             CheckMaterial(file, library, resources, file.Materials[i].Dented);
+            CheckMaterial(file, library, resources, file.Materials[i].Lit);
+            CheckMaterial(file, library, resources, file.Materials[i].Bright);
+        }
+
+        VehicleSounds sounds = file.Sounds;
+        string[] heard = new string[]
+        {
+            sounds.Idle, sounds.Running, sounds.Tyres, sounds.Skid, sounds.Wind, sounds.Start, sounds.Stop, sounds.Horn, sounds.Door, sounds.Knock, sounds.Crash,
+        };
+        for (int i = 0; i < heard.Length; i++)
+        {
+            if (heard[i].Length > 0 && !resources.Exists(heard[i]))
+            {
+                library.Warn(file.Path + ": its sound " + heard[i] + " can't be found.");
+            }
         }
 
         Bounds hull = VehicleModel.GetHullBounds(file);
-        if (hull.Min.Y < 0.02f)
+        if (file.Boat is null && hull.Min.Y < 0.02f)
         {
             library.Warn(file.Path + ": its hull reaches the ground, so it scrapes along.");
         }
@@ -32,6 +47,11 @@ internal static class VehicleCheck
             {
                 library.Warn(file.Path + ": the place to stand of its seat " + file.Seats[i].Id + " is under its hull.");
             }
+        }
+
+        if (file.Boat is not null)
+        {
+            return;
         }
 
         CheckBalance(file, library);

@@ -5,8 +5,8 @@ using Straylight.Framework.Rules;
 namespace Straylight.Extensions.Vehicles.Rules;
 
 /// <summary>
-/// The condition "vehicleState": <c>{ "type": "vehicleState", "is": "driven" }</c>, or parked, moving, stalled, overturned or
-/// locked, of the target or the entity named.
+/// The condition "vehicleState": <c>{ "type": "vehicleState", "is": "driven" }</c>, or parked, moving, stalled, overturned,
+/// locked or lit, of the target or the entity named.
 /// </summary>
 public sealed class VehicleStateCondition : Condition
 {
@@ -46,6 +46,8 @@ public sealed class VehicleStateCondition : Condition
                 return _vehicles.Wear.IsStalled(vehicle);
             case VehicleStateType.Overturned:
                 return _vehicles.IsOverturned(vehicle);
+            case VehicleStateType.Lit:
+                return _vehicles.Lamps.IsOn(vehicle);
             default:
                 return _vehicles.IsLocked(vehicle);
         }

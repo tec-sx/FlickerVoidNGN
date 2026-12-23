@@ -9,4 +9,5 @@ public enum VehicleStateType : byte
     Stalled,
     Overturned,
     Locked,
+    Lit,
 }

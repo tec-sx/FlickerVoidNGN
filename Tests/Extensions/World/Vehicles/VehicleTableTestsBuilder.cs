@@ -8,7 +8,9 @@ using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 using Straylight.Extensions.Vehicles.Tests.Files;
+using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Animation.Animators;
@@ -18,6 +20,7 @@ using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Saves;
 
 namespace Straylight.Extensions.Vehicles.Tests;
 
@@ -39,6 +42,8 @@ public sealed class VehicleTableTestsBuilder : IDisposable
     private Game? _game;
     private bool _playing = true;
     private bool _drawn;
+    private bool _heard;
+    private bool _wet;
 
     public VehicleTableTestsBuilder()
     {
@@ -117,6 +122,26 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>With the Water extension and a still lake of 200 m, its surface at 0 and 3 m deep.</summary>
+    public VehicleTableTestsBuilder WithLake()
+    {
+        return WithWater("{ \"shape\": \"lake\", \"look\": \"Extensions/Water/Looks/CalmLake.slwater\", \"outline\": [[-100, -100], [100, -100], [100, 100], [-100, 100]], \"depth\": 3, \"carve\": false, \"sound\": false }");
+    }
+
+    /// <summary>With the Water extension and a body of water as the scene writes it.</summary>
+    public VehicleTableTestsBuilder WithWater(string row)
+    {
+        _wet = true;
+        return WithEntity("{ \"id\": \"00000000000000d1\", \"name\": \"Water\", \"transform\": {}, \"water\": " + row + " }");
+    }
+
+    /// <summary>With sound, mixed and played nowhere.</summary>
+    public VehicleTableTestsBuilder Heard()
+    {
+        _heard = true;
+        return this;
+    }
+
     public VehicleTableTestsBuilder Editing()
     {
         _playing = false;
@@ -143,6 +168,13 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         return WithVehicle(VehiclesExtension.Folder + name + ".slvehicle", default, slope, yaw);
     }
 
+    /// <summary>A rail through the points, which are places in the world.</summary>
+    public VehicleTableTestsBuilder WithRail(string id, bool closed, params Vector3[] points)
+    {
+        string list = string.Join(", ", points.Select(point => Text(point)));
+        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Rail\", \"transform\": {}, \"rail\": { \"points\": [" + list + "], \"closed\": " + (closed ? "true" : "false") + " } }");
+    }
+
     public VehicleTableTestsBuilder WithEntity(string entry)
     {
         _entities.Add(entry);
@@ -158,7 +190,12 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
-        options.Presentation = _drawn;
+        options.Presentation = _drawn || _heard;
+        if (_heard)
+        {
+            options.Engine.Sound = new SoundOptions();
+        }
+
         if (_drawn)
         {
             GraphicsOptions graphics = new GraphicsOptions();
@@ -170,9 +207,10 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
 
         options.Seed = 3;
+        options.Saves = new MemoryFileSource("saves");
         options.Navigation.CellSize = 2;
         options.Navigation.WalkerRadius = 2;
-        options.Modules = new GameModule[] { Extension };
+        options.Modules = _wet ? new GameModule[] { new WaterExtension(), Extension } : new GameModule[] { Extension };
         options.StartScene = "Start.slscene";
         options.StartPlaying = _playing;
         try
@@ -233,6 +271,19 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
 
         Speed.Should().BeLessThanOrEqualTo(speed);
+    }
+
+    public void Save()
+    {
+        _game!.Saves.Write("Quick", SaveKindType.Quick);
+        Run();
+    }
+
+    public void LoadSaved()
+    {
+        string problem;
+        _game!.Saves.Load("Quick", out problem).Should().BeTrue(problem);
+        Run();
     }
 
     /// <summary>Puts someone in the driving seat.</summary>

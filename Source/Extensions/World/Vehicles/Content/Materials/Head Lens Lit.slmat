@@ -1,0 +1,9 @@
+// A head lamp that shines.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.86, 0.62],
+    "glow": 9,
+    "lit": 0.3
+  }
+}

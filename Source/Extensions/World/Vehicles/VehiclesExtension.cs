@@ -20,6 +20,8 @@ public sealed class VehiclesExtension : GameModule
     public const string Van = Folder + "Van" + VehicleFile.Extension;
     public const string Truck = Folder + "Truck" + VehicleFile.Extension;
     public const string Motorcycle = Folder + "Motorcycle" + VehicleFile.Extension;
+    public const string MotorBoat = Folder + "MotorBoat" + VehicleFile.Extension;
+    public const string RowingBoat = Folder + "RowingBoat" + VehicleFile.Extension;
 
     private VehicleLibrary? _library;
     private VehicleTable? _vehicles;
@@ -54,14 +56,17 @@ public sealed class VehiclesExtension : GameModule
     {
         _library = new VehicleLibrary(game.Engine.Resources, game.Engine.Log.Category("Vehicles"));
         _vehicles = new VehicleTable(game, _library);
-        VehicleKind kind = new VehicleKind(_vehicles, _library);
+        VehicleKind kind = new VehicleKind(_vehicles, _library, game.Names);
         game.Components.Register(kind);
+        game.Saves.Register(new VehicleSection(game, _vehicles));
         VehicleRules rules = new VehicleRules(_vehicles, game.Names);
         rules.Register(game.Rules);
         VehicleDriveSystem drive = new VehicleDriveSystem(game, _vehicles);
         game.Frame.Add(FramePhaseType.Logic, drive, 20);
         VehicleStateSystem state = new VehicleStateSystem(game, _vehicles);
         game.Frame.Add(FramePhaseType.Simulated, state, 0);
+        VehiclePresentationSystem presentation = new VehiclePresentationSystem(_vehicles);
+        game.Frame.Add(FramePhaseType.Presentation, presentation, 0);
     }
 
     /// <summary>Reads a vehicle's file and tells what would drive badly.</summary>
