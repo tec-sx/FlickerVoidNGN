@@ -60,6 +60,12 @@ https://github.com/mmikk/hextile-demo
 
 Used in: `Source/Extensions/World/Terrain/Content/Masters/HexTiling.hlsli` (the ground's paintings scattered in hexagons, ported from `hextiling.h` without the hexagons' turns). Licensed under the [MIT License](https://github.com/mmikk/hextile-demo/blob/main/LICENSE), Copyright (c) 2022 mmikk.
 
+## Hydraulic-Erosion
+
+https://github.com/SebLague/Hydraulic-Erosion
+
+Used in: `Source/Extensions/World/Terrain/Brushes/Erosion.cs` (the terrain's erosion brush, ported from `Erosion.cs` with the ground's own measure and under a brush). Licensed under the [MIT License](https://github.com/SebLague/Hydraulic-Erosion/blob/master/LICENSE), Copyright (c) 2019 Sebastian Lague.
+
 ## NVorbis
 
 `Source/Engine/Sound` decodes Ogg Vorbis files through the NVorbis package.

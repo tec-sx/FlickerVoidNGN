@@ -582,6 +582,15 @@ public sealed class TerrainTable
         }
     }
 
+    /// <summary>The loaded ground itself, for the brushes.</summary>
+    internal TerrainGrid Grid
+    {
+        get
+        {
+            return Loaded();
+        }
+    }
+
     /// <summary>What waits of each tile, for tests and tools.</summary>
     internal ReadOnlySpan<TileFlags> Waiting
     {
