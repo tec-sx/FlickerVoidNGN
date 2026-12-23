@@ -16,17 +16,17 @@ namespace Straylight.Extensions.Props.Files;
 internal static class PropFileReader
 {
     private const float LeastSize = 0.002f;
-    private const float MostSize = 20;
+    internal const float MostSize = 20;
     private const int MostRings = 24;
     private const int MostSides = 48;
 
-    private static readonly string[] BodyNames = new string[] { "still", "loose" };
-    private static readonly string[] HandleNames = new string[] { "auto", "none", "carry", "drag" };
-    private static readonly string[] JointNames = new string[] { "", "hinge", "slider" };
-    private static readonly string[] DriveNames = new string[] { "toggle", "free", "follows" };
-    private static readonly string[] HelperNames = new string[] { "light", "sound", "grip", "place" };
-    private static readonly string[] WhileNames = new string[] { "always", "on" };
-    private static readonly string[] BreakNames = new string[] { "cells", "parts" };
+    internal static readonly string[] BodyNames = new string[] { "still", "loose" };
+    internal static readonly string[] HandleNames = new string[] { "auto", "none", "carry", "drag" };
+    internal static readonly string[] JointNames = new string[] { "", "hinge", "slider" };
+    internal static readonly string[] DriveNames = new string[] { "toggle", "free", "follows" };
+    internal static readonly string[] HelperNames = new string[] { "light", "sound", "grip", "place" };
+    internal static readonly string[] WhileNames = new string[] { "always", "on" };
+    internal static readonly string[] BreakNames = new string[] { "cells", "parts" };
 
     public static PropFile? Read(JsonElement root, string path, PropMatterTable matter, List<string> problems)
     {
@@ -273,9 +273,10 @@ internal static class PropFileReader
                 return false;
             }
 
-            float bevel = fields.Number("bevel"u8, 0, 0, 1);
-            Vector3 box = new Vector3(size);
-            part.Shape = shapes.MakeBox(box, bevel);
+            part.ShapeType = PropShapeType.Box;
+            part.Size = new Vector3(size);
+            part.Bevel = fields.Number("bevel"u8, 0, 0, 1);
+            part.Shape = shapes.MakeBox(part.Size, part.Bevel);
             return true;
         }
 
@@ -287,8 +288,9 @@ internal static class PropFileReader
                 return false;
             }
 
-            Vector3 wedge = new Vector3(size);
-            part.Shape = Solid.Wedge(wedge);
+            part.ShapeType = PropShapeType.Wedge;
+            part.Size = new Vector3(size);
+            part.Shape = Solid.Wedge(part.Size);
             return true;
         }
 
@@ -300,7 +302,10 @@ internal static class PropFileReader
                 return false;
             }
 
-            part.Shape = Solid.Cylinder(size[0], size[1], (int)size[2]);
+            part.ShapeType = PropShapeType.Cylinder;
+            part.Size = new Vector3(size[0], size[1], 0);
+            part.Sides = (int)size[2];
+            part.Shape = Solid.Cylinder(size[0], size[1], part.Sides);
             return true;
         }
 
@@ -342,6 +347,7 @@ internal static class PropFileReader
             return false;
         }
 
+        part.ShapeType = PropShapeType.Lathe;
         part.Lathe = outline.ToArray();
         part.Sides = fields.Int("sides"u8, 16, 3, MostSides);
         part.Wall = fields.Number("wall"u8, 0, 0, 0.2f);

@@ -16,6 +16,9 @@ internal struct Hold
     /// <summary>Seconds it has been farther from its target than its slack.</summary>
     public float Far;
 
+    /// <summary>In metres: how far that was the last time.</summary>
+    public float Distance;
+
     /// <summary>It has the sound of its dragging, which plays.</summary>
     public bool HasScrape;
     public bool IsHeard;

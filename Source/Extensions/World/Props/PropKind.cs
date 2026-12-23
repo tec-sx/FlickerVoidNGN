@@ -10,7 +10,7 @@ namespace Straylight.Extensions.Props;
 
 /// <summary>
 /// Props in scene files: <c>"prop": { "file": "Extensions/Props/Crate.slprop", "variant": "Red", "wear": 0.7, "body": "loose",
-/// "on": true, "broke": [effects] }</c>, standing where its entity is placed. It is its own look and body, so its entity takes no
+/// "on": true, "broken": true, "broke": [effects] }</c>, standing where its entity is placed, or lying there in pieces. It is its own look and body, so its entity takes no
 /// <c>solid</c>, <c>rigidBody</c> or <c>meshLook</c>. Read before joints, so one finds its body.
 /// </summary>
 public sealed class PropKind : ComponentKind
@@ -60,6 +60,7 @@ public sealed class PropKind : ComponentKind
                 placement.On = fields.Switch("on"u8, false);
             }
 
+            placement.IsBroken = fields.Switch("broken"u8, false);
             placement.Broke = fields.Effects("broke"u8, _rules, out placement.BrokeJson);
             PropFile? file = null;
             if (path.Length > 0)
@@ -107,6 +108,11 @@ public sealed class PropKind : ComponentKind
         if (row.Placed.On.HasValue)
         {
             writer.WriteBoolean("on", row.Placed.On.Value);
+        }
+
+        if (row.Placed.IsBroken)
+        {
+            writer.WriteBoolean("broken", true);
         }
 
         if (row.Placed.BrokeJson is not null)

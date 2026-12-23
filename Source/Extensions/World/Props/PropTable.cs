@@ -224,6 +224,10 @@ public sealed class PropTable
         _game.EntityTags.Grant(entity, matter.Surface);
         Make(ref _rows[row], null);
         _version++;
+        if (placement.IsBroken && file.Break is not null)
+        {
+            Pieces.Scatter(ref _rows[row]);
+        }
     }
 
     /// <summary>Takes the prop away, its parts and pieces with it; the entity stays. One that is no prop is skipped.</summary>
@@ -359,18 +363,24 @@ public sealed class PropTable
         row.IsUsed = true;
         if (row.Has(PropFlags.Broken))
         {
-            Pieces.Clear(ref row);
-            Unmake(ref row);
-            row.Set(PropFlags.Broken, false);
-            _game.Transforms.SetWorld(prop, row.MadePosition, row.MadeRotation);
-            Make(ref row, null);
+            MakeWhole(ref row);
             Tell(PropEventType.Mended, prop, Entity.None, -1, 0);
-            _version++;
         }
         else
         {
             Paint(in row);
         }
+    }
+
+    /// <summary>A broken one as it was made, with nothing told.</summary>
+    internal void MakeWhole(ref PropRow row)
+    {
+        Pieces.Clear(ref row);
+        Unmake(ref row);
+        row.Set(PropFlags.Broken, false);
+        _game.Transforms.SetWorld(row.Entity, row.MadePosition, row.MadeRotation);
+        Make(ref row, null);
+        _version++;
     }
 
     /// <summary>Makes the props of files changed on disk again; one whose file can no longer be read keeps the one it has.</summary>

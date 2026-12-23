@@ -13,7 +13,7 @@
     { "id": 3, "name": "Shade", "lathe": [[0.21, 0], [0.13, 0.24]], "sides": 20, "wall": 0.006, "position": [0, 1.36, 0], "look": "Shade", "matter": "Cloth" }
   ],
   "helpers": [
-    { "name": "Bulb", "type": "light", "position": [0, 1.46, 0], "color": [1, 0.68, 0.36], "intensity": 9, "range": 6, "glow": { "look": "Shade", "file": "Extensions/Props/Materials/Lamp Shade Lit.slmat" } }
+    { "name": "Bulb", "type": "light", "position": [0, 1.46, 0], "color": [1, 0.68, 0.36], "intensity": 9, "range": 6, "shadows": true, "glow": { "look": "Shade", "file": "Extensions/Props/Materials/Lamp Shade Lit.slmat" } }
   ],
   "break": { "type": "cells", "pieces": 5, "layers": 1, "speed": 5, "parts": ["Shade"] }
 }

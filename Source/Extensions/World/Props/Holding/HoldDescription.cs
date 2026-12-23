@@ -14,7 +14,7 @@ public struct HoldDescription
     public float MaxForce;
     public float MaxSpeed;
 
-    /// <summary>In metres: kept so far from its target for a quarter of a second, it is let go.</summary>
+    /// <summary>In metres: kept so far from its target for a quarter of a second and coming no nearer, it is let go.</summary>
     public float Slack;
 
     public static HoldDescription Default()

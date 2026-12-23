@@ -493,6 +493,23 @@ public sealed class MoverTableTests
     }
 
     [Fact]
+    public void ABurdenSlowsAMoverInWhateverItMovesThrough()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        builder.Floor(20, 20);
+        Entity walker = builder.Walker(new Vector3(-10, 0, 0), 2);
+        builder.Frame();
+
+        movers.MoveTo(walker, new Vector3(10, 0, 0), false);
+        movers.SetMedium(walker, 0.5f, 0);
+        movers.SetBurden(walker, 0.5f);
+        builder.Run(2);
+
+        builder.Transforms.GetWorldPosition(walker).X.Should().BeApproximately(-9, 0.1f);
+    }
+
+    [Fact]
     public void AMediumSlowsAMoverAndLiftsItWithoutAJump()
     {
         using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();

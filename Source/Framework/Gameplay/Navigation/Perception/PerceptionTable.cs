@@ -22,7 +22,7 @@ public sealed class PerceptionTable
 
     private const float LineTolerance = 0.05f;
 
-    private static readonly LayerMask Walls = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Loose);
+    private static readonly LayerMask Walls = LayerMask.Solids.Without(PhysicsLayerType.Character);
 
     private readonly TransformManager _transforms;
     private readonly PhysicsManager _physics;

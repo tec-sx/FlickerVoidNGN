@@ -10,9 +10,16 @@ public struct PropPart
     public int Id;
     public string Name;
     public Solid Shape;
+    public PropShapeType ShapeType;
+
+    /// <summary>What a box and a wedge measure, and a cylinder by its radius and its height.</summary>
+    public Vector3 Size;
+    public float Bevel;
 
     /// <summary>A turned part's outline from its foot up, each a radius and a height; empty for any other.</summary>
     public Vector2[] Lathe;
+
+    /// <summary>Of a cylinder or a turned part.</summary>
     public int Sides;
 
     /// <summary>How thick a turned part's wall is; 0 for a full one.</summary>

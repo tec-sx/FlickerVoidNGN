@@ -32,7 +32,7 @@ public sealed class Pointer
     private int _overs;
     private int _interfaceButtons;
 
-    /// <summary>The bodies and areas <see cref="Hovered"/> finds.</summary>
+    /// <summary>The bodies and areas <see cref="Hovered"/> finds: the solid ones, until the game says otherwise.</summary>
     public LayerMask HoverLayers;
 
     /// <summary>How it looks over the world, the arrow until the game says otherwise, such as over a door.</summary>
@@ -49,7 +49,7 @@ public sealed class Pointer
         _width = 1280;
         _height = 720;
         _hoverFrame = -1;
-        HoverLayers = LayerMask.All;
+        HoverLayers = LayerMask.Solids;
     }
 
     /// <summary>Over a view of the interface or another page over the game: a press begun there and the wheel then drive no action, and nothing is hovered.</summary>

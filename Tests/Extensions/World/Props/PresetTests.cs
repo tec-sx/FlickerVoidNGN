@@ -72,4 +72,34 @@ public class PresetTests
         builder.Props.Pieces.Count.Should().Be(0);
         (builder.Props.GetFlags(prop) & PropFlags.Broken).Should().Be(PropFlags.None);
     }
+
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void EveryPresetWrittenIsReadAsTheSameProp(string name)
+    {
+        using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor().WithPreset(name).Build();
+        PropFile file = builder.Props.GetFile(builder.Prop);
+
+        string text = PropFileWriter.Write(file, builder.Props.Matter);
+        builder.Files.Add("Copy.slprop", text);
+        PropFile copy = builder.Extension.Library.Find("Copy.slprop")!;
+
+        builder.LogText().Should().BeEmpty();
+        PropFileWriter.Write(copy, builder.Props.Matter).Should().Be(text);
+        copy.Should().BeEquivalentTo(file, like => like.ComparingByMembers<PropVariant>().Excluding(it => it.Path).Excluding(it => it.Parts).Using<float>(near => near.Subject.Should().BeApproximately(near.Expectation, 0.0001f)).WhenTypeIs<float>());
+        copy.Parts.Length.Should().Be(file.Parts.Length);
+        for (int i = 0; i < file.Parts.Length; i++)
+        {
+            PropPart was = file.Parts[i];
+            PropPart now = copy.Parts[i];
+            (now.Id, now.Name, now.ShapeType, now.Look, now.Matter, now.Parent, now.IsSolid, now.Joint.Type).Should().Be((was.Id, was.Name, was.ShapeType, was.Look, was.Matter, was.Parent, was.IsSolid, was.Joint.Type));
+            now.Joint.Max.Should().BeApproximately(was.Joint.Max, 0.0001f);
+            now.Shape.Points.Length.Should().Be(was.Shape.Points.Length);
+            for (int point = 0; point < was.Shape.Points.Length; point++)
+            {
+                Vector3 there = Vector3.Transform(was.Shape.Points[point], was.Place);
+                Vector3.Distance(Vector3.Transform(now.Shape.Points[point], now.Place), there).Should().BeLessThan(0.0002f);
+            }
+        }
+    }
 }

@@ -22,6 +22,9 @@ public sealed class PropPieces
     private const float MostLeap = 2;
     private const float LeapShare = 0.5f;
 
+    // In metres a second: the blow that broke one that lies broken from the start.
+    private const float ScatterSpeed = 2.5f;
+
     private readonly Game _game;
     private readonly PropTable _props;
     private readonly List<Entity> _broken = new List<Entity>();
@@ -102,7 +105,36 @@ public sealed class PropPieces
         }
 
         Fall(ref row);
+        Leap(in row, point, speed, velocity, turning);
         Vector3 middle = _game.Transforms.GetWorldPosition(prop);
+        PropMatter matter = _props.GetMatter(prop);
+        EffectList broke = row.Placed.Broke;
+        float mass = row.Model.Mass;
+        float width = MathF.Max(row.Model.Bounds.Extents.X, row.Model.Bounds.Extents.Z);
+        _props.Contacts.HearBreak(prop, matter, point, mass, by);
+        _props.Marks.Add(matter.Mark, middle, 2 * width);
+        _props.Tell(PropEventType.Broke, prop, by, -1, speed);
+        RuleContext context = new RuleContext(by, prop, _game.Facts, _game.EntityTags, _game.Entities);
+        broke.Apply(in context);
+        return true;
+    }
+
+    /// <summary>One that is broken from the start: its pieces drop where it stood, with nothing told or heard.</summary>
+    internal void Scatter(ref PropRow row)
+    {
+        Fall(ref row);
+        row.IsUsed = false;
+        Vector3 foot = _game.Transforms.GetWorldPosition(row.Entity);
+        Leap(in row, foot, ScatterSpeed, Vector3.Zero, Vector3.Zero);
+        float width = MathF.Max(row.Model.Bounds.Extents.X, row.Model.Bounds.Extents.Z);
+        PropMatter matter = _props.GetMatter(row.Entity);
+        _props.Marks.Add(matter.Mark, foot, 2 * width);
+    }
+
+    // Its pieces go off from the point of the blow, each a little other than the next.
+    private void Leap(in PropRow row, Vector3 point, float speed, Vector3 velocity, Vector3 turning)
+    {
+        Vector3 middle = _game.Transforms.GetWorldPosition(row.Entity);
         ModelGroup[] groups = row.Model.GetPieces();
         for (int i = 0; i < row.Pieces.Length; i++)
         {
@@ -121,17 +153,6 @@ public sealed class PropPieces
             _game.Physics.SetVelocity(row.Pieces[i], leaves);
             _game.Physics.SetAngularVelocity(row.Pieces[i], spin);
         }
-
-        PropMatter matter = _props.GetMatter(prop);
-        EffectList broke = row.Placed.Broke;
-        float mass = row.Model.Mass;
-        float width = MathF.Max(row.Model.Bounds.Extents.X, row.Model.Bounds.Extents.Z);
-        _props.Contacts.HearBreak(prop, matter, point, mass, by);
-        _props.Marks.Add(matter.Mark, middle, 2 * width);
-        _props.Tell(PropEventType.Broke, prop, by, -1, speed);
-        RuleContext context = new RuleContext(by, prop, _game.Facts, _game.EntityTags, _game.Entities);
-        broke.Apply(in context);
-        return true;
     }
 
     /// <summary>Lays it broken, its pieces where they were in it, with no blow and nothing told.</summary>

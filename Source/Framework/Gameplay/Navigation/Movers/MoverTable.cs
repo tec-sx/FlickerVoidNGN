@@ -50,6 +50,7 @@ public sealed class MoverTable
     private int[] _polygons = new int[64];
     private int[] _polygonStamps = new int[64];
     private float[] _speedScales = new float[64];
+    private float[] _burdens = new float[64];
     private float[] _lifts = new float[64];
     private float[] _liftsWanted = new float[64];
     private float[] _rootSteps = new float[64];
@@ -178,6 +179,7 @@ public sealed class MoverTable
         _pathCounts[row] = 0;
         _polygons[row] = PathFinder.None;
         _speedScales[row] = 1;
+        _burdens[row] = 1;
         _rootSteps[row] = 0;
         _rootTurns[row] = 0;
         TakePlace(row);
@@ -248,6 +250,16 @@ public sealed class MoverTable
 
         _speedScales[row] = Math.Clamp(speedScale, 0.05f, 1);
         _liftsWanted[row] = Math.Clamp(lift, 0, 100);
+    }
+
+    /// <summary>What the mover carries or pulls: its speeds are scaled by it too (0.05 to 1), whatever it moves through.</summary>
+    public void SetBurden(Entity entity, float speedScale)
+    {
+        int row = RowOf(entity);
+        if (Finite.Is(speedScale))
+        {
+            _burdens[row] = Math.Clamp(speedScale, 0.05f, 1);
+        }
     }
 
     /// <summary>Lifts it by so much where it is, at once: its place stays and its feet are that much lower, as for one put down afloat.</summary>
@@ -742,7 +754,7 @@ public sealed class MoverTable
         ref MoverDescription description = ref _descriptions[row];
         if (description.UsesRootMotion)
         {
-            return _rootSteps[row] * _speedScales[row];
+            return _rootSteps[row] * _speedScales[row] * _burdens[row];
         }
 
         float speed = description.Speed;
@@ -751,7 +763,7 @@ public sealed class MoverTable
             speed = description.RunSpeed;
         }
 
-        return speed * _speedScales[row] * seconds;
+        return speed * _speedScales[row] * _burdens[row] * seconds;
     }
 
     // Turns toward the heading on the ground at the mover's turn speed; true once it faces it, or when there is no heading.
@@ -891,6 +903,7 @@ public sealed class MoverTable
         _polygons[to] = _polygons[from];
         _polygonStamps[to] = _polygonStamps[from];
         _speedScales[to] = _speedScales[from];
+        _burdens[to] = _burdens[from];
         _lifts[to] = _lifts[from];
         _liftsWanted[to] = _liftsWanted[from];
         _rootSteps[to] = _rootSteps[from];
@@ -923,6 +936,7 @@ public sealed class MoverTable
         Array.Resize(ref _polygons, size);
         Array.Resize(ref _polygonStamps, size);
         Array.Resize(ref _speedScales, size);
+        Array.Resize(ref _burdens, size);
         Array.Resize(ref _lifts, size);
         Array.Resize(ref _liftsWanted, size);
         Array.Resize(ref _rootSteps, size);
