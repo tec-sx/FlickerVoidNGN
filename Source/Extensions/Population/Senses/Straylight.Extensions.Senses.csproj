@@ -3,6 +3,7 @@
     <InternalsVisibleTo Include="Straylight.Extensions.Senses.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../World/Architect/Straylight.Extensions.Architect.csproj" />
     <ProjectReference Include="../../World/Terrain/Straylight.Extensions.Terrain.csproj" />
     <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
     <ProjectReference Include="../../../Framework/Gameplay/Animation/Straylight.Framework.Animation.csproj" />

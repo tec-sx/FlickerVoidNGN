@@ -292,11 +292,13 @@ public sealed class TriggerTable
         return count;
     }
 
-    /// <summary>An area of the kind, or under it, or of any for <see cref="Tag.None"/>, that the point is in; none when there is none.</summary>
+    /// <summary>The smallest area of the kind, or under it, or of any for <see cref="Tag.None"/>, that the point is in, as a room in a hall; none when there is none.</summary>
     public Entity FindAt(Vector3 point, Tag kind)
     {
         BuildGrid();
         ReadOnlySpan<int> near = GetCell(point);
+        int found = -1;
+        float least = float.PositiveInfinity;
         for (int i = 0; i < near.Length + _looseCount; i++)
         {
             int row;
@@ -311,11 +313,22 @@ public sealed class TriggerTable
 
             if (Contains(row, point) && (kind.IsNone || _tags.IsA(_kinds[row], kind)))
             {
-                return _map.GetEntity(row);
+                Vector3 reach = _reaches[row];
+                float size = reach.X * reach.Y * reach.Z;
+                if (found < 0 || size < least)
+                {
+                    found = row;
+                    least = size;
+                }
             }
         }
 
-        return Entity.None;
+        if (found < 0)
+        {
+            return Entity.None;
+        }
+
+        return _map.GetEntity(found);
     }
 
     /// <summary>After a frame's steps: the areas stand where their entities are now; true when one moved.</summary>

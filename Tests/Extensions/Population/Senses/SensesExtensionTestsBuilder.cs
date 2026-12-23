@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Sound;
+using Straylight.Extensions.Architect;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Extensions.Senses.Hearing;
 using Straylight.Framework;
@@ -35,6 +36,8 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
     private uint _nextId = 0x100;
 
     public SensesExtension Senses { get; private set; } = new SensesExtension();
+
+    public ArchitectExtension? Architect { get; private set; }
 
     public List<AwarenessEvent> Told { get; } = new List<AwarenessEvent>();
 
@@ -75,6 +78,13 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
     public SensesExtensionTestsBuilder WithFile(string path, string json)
     {
         _files.Add(path, json);
+        return this;
+    }
+
+    /// <summary>With buildings in the scene.</summary>
+    public SensesExtensionTestsBuilder WithArchitect()
+    {
+        Architect = new ArchitectExtension();
         return this;
     }
 
@@ -130,6 +140,11 @@ public sealed class SensesExtensionTestsBuilder : IDisposable
         options.TagsFile = "Tags.sltags";
         options.StartPlaying = true;
         options.Modules = new GameModule[] { Senses };
+        if (Architect is not null)
+        {
+            options.Modules = new GameModule[] { Senses, Architect };
+        }
+
         if (_scene is not null)
         {
             _files.Add("Start.slscene", _scene);

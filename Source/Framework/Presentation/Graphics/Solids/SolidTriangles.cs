@@ -27,8 +27,14 @@ public sealed class SolidTriangles
     private Vector2[] _flat = new Vector2[16];
     private int[] _left = new int[16];
 
-    /// <summary>The solid's triangles in place of what the arrays held.</summary>
+    /// <summary>The solid's triangles in place of what the arrays held, their texture measured from each face's top left.</summary>
     public void Write(Solid solid)
+    {
+        Write(solid, false);
+    }
+
+    /// <summary>The same, the texture measured from the solid's origin when it is <paramref name="shared"/> with solids beside it.</summary>
+    public void Write(Solid solid, bool shared)
     {
         VertexCount = 0;
         IndexCount = 0;
@@ -47,7 +53,7 @@ public sealed class SolidTriangles
 
         for (int face = 0; face < solid.FaceCount; face++)
         {
-            WriteFace(solid, face);
+            WriteFace(solid, face, shared);
         }
     }
 
@@ -63,7 +69,7 @@ public sealed class SolidTriangles
         return data;
     }
 
-    private void WriteFace(Solid solid, int face)
+    private void WriteFace(Solid solid, int face, bool shared)
     {
         ReadOnlySpan<int> points = solid.GetFace(face);
         Vector3 normal = solid.GetNormal(face);
@@ -91,6 +97,12 @@ public sealed class SolidTriangles
             _flat[i] = flat;
             left = MathF.Min(left, flat.X);
             top = MathF.Max(top, flat.Y);
+        }
+
+        if (shared)
+        {
+            left = 0;
+            top = 0;
         }
 
         int first = VertexCount;

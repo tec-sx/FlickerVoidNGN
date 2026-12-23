@@ -249,6 +249,8 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         bool openingShown = tools.ShowsOpeningCards;
         tools.Tab = ArchitectTabType.Storey;
 
+        tools.PartTitle.Should().Be(mode.Plan.GetName(mode.StoreyIndex), "the title names what the panel is about");
+        tools.PartDetail.Should().Be("Storey");
         picked.Should().Be(ArchitectTabType.Selected);
         storeyHidden.Should().BeTrue("the storey's card shows only on its own tab");
         drafting.Should().Be(ArchitectTabType.Tool, "the next opening's settings are the tool's");

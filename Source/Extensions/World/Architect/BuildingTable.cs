@@ -69,6 +69,7 @@ public sealed partial class BuildingTable
     {
         _game = game;
         _fittings = fittings;
+        _roomKind = game.Tags.Declare("Room");
         Elevators = new ElevatorTable(game);
         Ground = new BuildingGround(game);
     }
@@ -289,6 +290,7 @@ public sealed partial class BuildingTable
 
         _buildings.Remove(building);
         Elevators.RemoveAll(building);
+        RemovePortals(building);
         _released.Add(record);
     }
 
@@ -403,6 +405,7 @@ public sealed partial class BuildingTable
     {
         Elevators.RemoveAll(record.Entity);
         Ground.Forget(record.Entity);
+        RemovePortals(record.Entity);
         for (int i = 0; i < record.Parts.Count; i++)
         {
             Entity part = record.Parts[i];
@@ -425,6 +428,7 @@ public sealed partial class BuildingTable
         record.Next = 0;
         record.OpeningIds.Clear();
         record.Doors.Clear();
+        RemovePortals(building);
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
         Prepare(building, plan, problems);
@@ -486,6 +490,7 @@ public sealed partial class BuildingTable
             }
 
             PlaceStairs(building, record, s);
+            PlaceFloorPortals(building, record, storey, work.Holes);
         }
 
         PlaceElevators(building, record);
@@ -563,7 +568,15 @@ public sealed partial class BuildingTable
                 PlaceFitting(building, fitting, fits, in place, in shape, look.Door is null);
             }
 
+            int doors = record.Doors.Count;
             MakeLook(building, record, storeyId, opening.Id, look, in shape, thickness, fitting, in place, problems);
+            Entity leaf = Entity.None;
+            if (record.Doors.Count > doors)
+            {
+                leaf = record.Doors[doors].Leaf;
+            }
+
+            PlacePortal(building, record, storeyId, opening.Id, look, in shape, in place, leaf);
         }
 
         if (_cutArray.Length < _cut.Count)
@@ -805,6 +818,7 @@ public sealed partial class BuildingTable
     {
         SolidDescription description = SolidDescription.Of(solid);
         description.Material = material;
+        description.SharesTexture = true;
         PlacePart(building, record, building, id, kind, storey, what, Transform.Identity, in description);
     }
 
@@ -822,6 +836,7 @@ public sealed partial class BuildingTable
         {
             EntityId id = PartId(LiningPart, (ulong)storey.Id, (ulong)wall.Id);
             SolidDescription description = LookOf(paper, record.Plan.InsideMaterial);
+            description.SharesTexture = true;
             PlacePart(building, record, building, id, "lining", storey.Id, what, Transform.Identity, in description);
         }
 
@@ -936,6 +951,7 @@ public sealed partial class BuildingTable
         Vector3 size = new Vector3(across.X, storey.Height, across.Y);
         IndoorDescription indoor = new IndoorDescription(size, room.Ambient, room.OutsideMuted);
         _game.Lighting.Indoors.Add(part.Entity, in indoor);
+        PlaceSoundRoom(part.Entity, room, size);
         RoomPlace space = new RoomPlace();
         space.Storey = storeyIndex;
         space.Min = place.Position - (size / 2);

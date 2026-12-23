@@ -195,7 +195,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The name and place of the part picked, or the building's when none is.</summary>
+    /// <summary>The name of what the panel is about: the storey on its tab, else the part picked, or the building when none is.</summary>
     public string PartTitle
     {
         get
@@ -204,6 +204,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (mode is null)
             {
                 return "Building";
+            }
+
+            if (IsStoreyTab)
+            {
+                return mode.Plan.GetName(mode.StoreyIndex);
             }
 
             if (mode.EditsDraft)
@@ -290,6 +295,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (mode is null)
             {
                 return "New";
+            }
+
+            if (IsStoreyTab)
+            {
+                return "Storey";
             }
 
             PlanOpening? opening = mode.EditedOpening;
