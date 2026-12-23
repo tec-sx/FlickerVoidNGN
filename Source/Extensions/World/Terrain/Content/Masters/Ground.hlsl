@@ -1,12 +1,13 @@
 // The Ground master: the Terrain extension's layers, blended by a tile's picture (TileMapBuilder.cs: its colour, its tone and damp,
-// its layers, one band under the other, a texel a sample). A layer lies on the ground's plane, a metre of the world being a share of
-// its painting; the paint that stands higher covers the lower where two meet (Mishustin, "Advanced Terrain Texture Splatting",
-// 2013), and its relief tilts the normal.
+// its layers, one band under the other, a texel a sample, and a last row with the colours the season gives the layers). A layer lies
+// on the ground's plane, a metre of the world being a share of its painting; the paint that stands higher covers the lower where two
+// meet (Mishustin, "Advanced Terrain Texture Splatting", 2013), and its relief tilts the normal.
 
 #include "HexTiling.hlsli"
 
 static const float MapWide = 65;
-static const float MapHigh = 195;
+static const float MapHigh = 196;
+static const int SeasonRow = 195;
 static const float MapLast = 64;
 
 // The bytes of a layer's values: its painting, its relief, its scale and whether it is scattered.
@@ -22,6 +23,10 @@ static const float WanderAcross = 1.3;
 // A layer's broad patches: how many metres across, for the warm and cool ones and for the light and dark ones.
 static const float WarmthAcross = 11;
 static const float LightAcross = 4.3;
+
+// The patches the season comes in, in metres, and the most a colour of it gives back of its layer's light (TerrainSeason.MostShare).
+static const float SeasonAcross = 5;
+static const float SeasonShare = 16;
 
 static const float LeastWeight = 0.004;
 
@@ -104,6 +109,15 @@ HexTiles TilesOf(Layer layer, float2 place)
     HexTiles tiles = (HexTiles)0;
     tiles.Weights = float3(1, 0, 0);
     return tiles;
+}
+
+// The layer's paint in the colour of the season (TerrainSeason.cs), which takes it patch by patch as it comes.
+float3 TurnWithSeason(Texture2D map, uint number, float2 place, float3 paint)
+{
+    float4 season = map.Load(int3(number, SeasonRow, 0));
+    float gone = saturate(season.a * 1.6 - 0.6 * (0.5 + 0.5 * PatchNoise(place / SeasonAcross)));
+    float value = dot(paint, float3(0.2126, 0.7152, 0.0722));
+    return lerp(paint, season.rgb * season.rgb * (SeasonShare * value), gone);
 }
 
 LayerPaint ReadLayer(Layer layer, Plane plane, SamplerState sampler)
@@ -262,6 +276,7 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
         {
             Layer layer = LoadLayer(numbers[index], draw.Material);
             paints[index] = ReadLayer(layer, ground, sampler);
+            paints[index].Paint.rgb = TurnWithSeason(map, numbers[index], world.xz, paints[index].Paint.rgb);
             paints[index].Paint.rgb *= PatchesAt(world.xz, numbers[index], parameters.Variation);
         }
     }
@@ -289,6 +304,7 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
         float cliffHeight = fromX.Height * sides.x + fromZ.Height * sides.y;
         float3 cliffRise = float3(0, -fromX.Slope.y, fromX.Slope.x) * sides.x + float3(fromZ.Slope.x, -fromZ.Slope.y, 0) * sides.y;
         float2 over = ShareByHeight(float3(height, cliffHeight, 0), float3(1 - steep, steep, 0), parameters.BlendDepth).xy;
+        cliffPaint.rgb = TurnWithSeason(map, number, world.xz, cliffPaint.rgb);
         cliffPaint.rgb *= PatchesAt(world.xz + world.y * 0.7, number, parameters.Variation);
         paint = paint * over.x + cliffPaint * over.y;
         height = height * over.x + cliffHeight * over.y;
@@ -296,7 +312,7 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     }
 
     // The painted tone multiplies, its middle changing nothing; damp darkens as rain does and lays the paint flat.
-    float2 toneUv = input.Uv + float2(0, 1.0 / 3.0);
+    float2 toneUv = input.Uv + float2(0, MapWide / MapHigh);
     float4 tone = map.SampleLevel(sampler, toneUv, 0);
     float damp = tone.a;
     float standing = 1 - 0.7 * damp;

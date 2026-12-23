@@ -134,6 +134,16 @@ internal static class TerrainFiles
                 }
 
                 FieldWriter.Vector(writer, "color"u8, layers[i].Color);
+                if (layers[i].Autumn != layers[i].Color)
+                {
+                    FieldWriter.Vector(writer, "autumn"u8, layers[i].Autumn);
+                }
+
+                if (layers[i].Winter != layers[i].Autumn)
+                {
+                    FieldWriter.Vector(writer, "winter"u8, layers[i].Winter);
+                }
+
                 writer.WriteEndObject();
             }
 
@@ -276,20 +286,27 @@ internal static class TerrainFiles
         return head;
     }
 
+    private static Vector3 ReadColor(in FieldReader fields, ReadOnlySpan<byte> name, Vector3 otherwise)
+    {
+        Vector3 color = fields.Vector(name, otherwise);
+        Vector3 held = Vector3.Clamp(color, Vector3.Zero, Vector3.One);
+        if (held != color)
+        {
+            fields.Tell(name, "is outside 0 to 1, so it is held inside.");
+        }
+
+        return held;
+    }
+
     // A layer's number is its place, so one without a name keeps its place.
     private static TerrainLayer ReadLayer(in FieldReader fields, List<TerrainLayer> before, TagRegistry tags)
     {
         TerrainLayer layer = new TerrainLayer();
         layer.Name = fields.Text("name"u8, string.Empty);
         layer.Surface = fields.KnownTag("surface"u8, tags);
-        layer.Color = fields.Vector("color"u8, new Vector3(0.3f));
-        Vector3 held = Vector3.Clamp(layer.Color, Vector3.Zero, Vector3.One);
-        if (held != layer.Color)
-        {
-            fields.Tell("color"u8, "is outside 0 to 1, so it is held inside.");
-            layer.Color = held;
-        }
-
+        layer.Color = ReadColor(in fields, "color"u8, new Vector3(0.3f));
+        layer.Autumn = ReadColor(in fields, "autumn"u8, layer.Color);
+        layer.Winter = ReadColor(in fields, "winter"u8, layer.Autumn);
         if (layer.Name.Length == 0)
         {
             layer.Name = "Layer " + before.Count;

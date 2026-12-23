@@ -57,9 +57,15 @@
               <controls:PanelRow Label="Colour" ToolTip.Tip="Its mean colour, which the map and what grows on the ground read">
                 <inspector:ColorFieldView DataContext="{Binding LayerColor}" />
               </controls:PanelRow>
+              <controls:PanelRow Label="Autumn" ToolTip.Tip="Its colour once the leaves have turned (Day, Leaves turned)">
+                <inspector:ColorFieldView DataContext="{Binding LayerAutumn}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Winter" ToolTip.Tip="Its colour once the leaves have fallen (Day, Leaves fallen)">
+                <inspector:ColorFieldView DataContext="{Binding LayerWinter}" />
+              </controls:PanelRow>
               <controls:PanelRow Label="Surface" ToolTip.Tip="What it is to steps, wheels and rules" Content="{Binding LayerSurface}" />
-              <controls:PanelRow Label="Painting" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
-                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open the material" Command="{Binding OpenMaterialCommand}" />
+              <controls:PanelRow Label="Material" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open" AutomationProperties.Name="Open the ground's material" Command="{Binding OpenMaterialCommand}" />
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>

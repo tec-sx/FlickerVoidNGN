@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Extensions.Terrain.Tests.Tiles;
 
@@ -47,6 +48,32 @@ public sealed class GroundMasterTests : IDisposable
         warm.X.Should().BeGreaterThan(plain.X * 1.2f);
         warm.Z.Should().BeLessThan(plain.Z * 0.8f);
         damp.Y.Should().BeInRange(plain.Y * 0.4f, plain.Y * 0.72f, "damp takes 45 in the hundred");
+    }
+
+    [Fact]
+    public void ALayerTakesItsAutumnsAndItsWintersColourWithTheMoodsLeaves()
+    {
+        TerrainTable table = _builder.Build();
+        TerrainLayer[] layers = table.Layers.ToArray();
+        layers[Grass].Autumn = new Vector3(0.45f, 0.2f, 0.05f);
+        layers[Grass].Winter = new Vector3(0.3f, 0.3f, 0.3f);
+        table.SetLayers(layers);
+        _builder.Ground.PaintAll(Grass);
+
+        Vector3 summer = _builder.DrawMean();
+        _builder.SetSeason(1, 0);
+        Vector3 autumn = _builder.DrawMean();
+        _builder.SetSeason(1, 1);
+        Vector3 winter = _builder.DrawMean();
+        _builder.Ground.PaintAll(Dirt);
+        Vector3 dirt = _builder.DrawMean();
+        _builder.SetSeason(0, 0);
+
+        summer.Y.Should().BeGreaterThan(summer.X);
+        autumn.X.Should().BeGreaterThan(autumn.Y * 1.5f).And.BeGreaterThan(autumn.Z * 3);
+        winter.X.Should().BeApproximately(winter.Y, winter.Y * 0.2f);
+        winter.Z.Should().BeGreaterThan(winter.Y * 0.6f);
+        Vector3.Distance(dirt, _builder.DrawMean()).Should().BeLessThan(0.02f, "dirt names no colour for the year");
     }
 
     [Fact]
