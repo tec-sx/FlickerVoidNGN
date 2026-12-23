@@ -46,6 +46,9 @@ public sealed class RoofMaker
     /// <summary>What closes the walls up to it; null when nothing is open.</summary>
     public Solid? Fills { get; private set; }
 
+    /// <summary>Its sides' edges at the top, two points each, for the editor to draw.</summary>
+    public List<Vector3> Lines { get; } = new List<Vector3>();
+
     /// <summary>How high its highest point lies over the walls' tops.</summary>
     public float Ridge { get; private set; }
 
@@ -55,6 +58,7 @@ public sealed class RoofMaker
         Roof = null;
         Fills = null;
         Ridge = 0;
+        Lines.Clear();
         _shells.Clear();
         _fills.Clear();
         _base = storey.Level + storey.Height + Clear;
@@ -346,7 +350,17 @@ public sealed class RoofMaker
                 _loop.Add(new Vector3(face[i].X, height, face[i].Y));
             }
 
-            _shells.AddPrism(CollectionsMarshal.AsSpan(_loop), down);
+            AddSide(down);
+        }
+    }
+
+    private void AddSide(Vector3 down)
+    {
+        _shells.AddPrism(CollectionsMarshal.AsSpan(_loop), down);
+        for (int i = 0; i < _loop.Count; i++)
+        {
+            Lines.Add(_loop[i]);
+            Lines.Add(_loop[(i + 1) % _loop.Count]);
         }
     }
 
@@ -497,7 +511,7 @@ public sealed class RoofMaker
                 _loop.Add(new Vector3(_tops[i].X, _base + height, _tops[i].Y));
             }
 
-            _shells.AddPrism(CollectionsMarshal.AsSpan(_loop), down);
+            AddSide(down);
         }
     }
 

@@ -121,6 +121,10 @@ public static class ViewportKeys
                 return ViewportKey.BracketLeft;
             case Key.OemCloseBrackets:
                 return ViewportKey.BracketRight;
+            case Key.PageUp:
+                return ViewportKey.PageUp;
+            case Key.PageDown:
+                return ViewportKey.PageDown;
             case Key.Back:
                 return ViewportKey.Backspace;
             default:

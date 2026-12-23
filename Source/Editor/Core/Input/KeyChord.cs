@@ -191,6 +191,10 @@ public readonly struct KeyChord
                 return NumPadText + ".";
             case ViewportKey.Escape:
                 return "Esc";
+            case ViewportKey.PageUp:
+                return "PgUp";
+            case ViewportKey.PageDown:
+                return "PgDn";
             case ViewportKey.BracketLeft:
                 return "[";
             case ViewportKey.BracketRight:

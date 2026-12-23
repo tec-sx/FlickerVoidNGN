@@ -344,9 +344,95 @@
               </StackPanel>
             </controls:PanelCard>
           </StackPanel>
+          <!-- Stairs, a hole and a roof: the next one's on the Tool tab, a picked one's on Selected. -->
+          <StackPanel IsVisible="{Binding ShowsStairsCards}">
+            <controls:PanelCard Header="Stairs" Icon="{x:Static shell:LucideIcons.Steps}" Note="{Binding StairsKey}">
+              <StackPanel Spacing="2">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stairs form" SelectedIndex="{Binding StairsKindIndex, Mode=TwoWay}" Margin="0,2,0,4">
+                  <ListBoxItem>Straight</ListBoxItem>
+                  <ListBoxItem>L</ListBoxItem>
+                  <ListBoxItem>U</ListBoxItem>
+                  <ListBoxItem>Spiral</ListBoxItem>
+                </timelines:ButtonGroup>
+                <controls:PanelRow Label="Turn" IsVisible="{Binding TurnsStairs}" ToolTip.Tip="F turns them the other way">
+                  <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stairs turn" SelectedIndex="{Binding StairsTurnIndex, Mode=TwoWay}">
+                    <ListBoxItem>Left</ListBoxItem>
+                    <ListBoxItem>Right</ListBoxItem>
+                  </timelines:ButtonGroup>
+                </controls:PanelRow>
+                <controls:PanelRow Label="Corner" IsVisible="{Binding ShowsWinders}">
+                  <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stairs corner" SelectedIndex="{Binding StairsCornerIndex, Mode=TwoWay}">
+                    <ListBoxItem>Landing</ListBoxItem>
+                    <ListBoxItem>Steps</ListBoxItem>
+                  </timelines:ButtonGroup>
+                </controls:PanelRow>
+                <controls:PanelRow Label="Width" ToolTip.Tip="In metres; people need 1.2 m, or 1.6 m on a spiral or a slant">
+                  <inspector:DragNumberBox Value="{Binding StairsWidth}" Unit="m" Minimum="0.6" Maximum="6" />
+                </controls:PanelRow>
+              </StackPanel>
+            </controls:PanelCard>
+            <controls:PanelCard Header="Steps" Icon="{x:Static shell:LucideIcons.Ruler}">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding StairsSummary}" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,4" />
+                <controls:PanelRow Label="Height" ToolTip.Tip="How high a step is at most, in metres">
+                  <inspector:DragNumberBox Value="{Binding StairsRise}" Unit="m" Minimum="0.1" Maximum="0.25" Step="0.01" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Depth" ToolTip.Tip="How deep a step is, in metres">
+                  <inspector:DragNumberBox Value="{Binding StairsTread}" Unit="m" Minimum="0.2" Maximum="0.6" Step="0.01" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Below">
+                  <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Under the stairs" SelectedIndex="{Binding StairsBelowIndex, Mode=TwoWay}">
+                    <ListBoxItem>Closed</ListBoxItem>
+                    <ListBoxItem>Open</ListBoxItem>
+                  </timelines:ButtonGroup>
+                </controls:PanelRow>
+                <controls:PanelRow Label="Railing">
+                  <ComboBox SelectedIndex="{Binding StairsRailingIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem>None</ComboBoxItem>
+                    <ComboBoxItem>Left</ComboBoxItem>
+                    <ComboBoxItem>Right</ComboBoxItem>
+                    <ComboBoxItem>Both sides</ComboBoxItem>
+                  </ComboBox>
+                </controls:PanelRow>
+                <controls:PanelRow Label="Rail above" ToolTip.Tip="A railing round the opening in the floor above">
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding StairsHoleRailing}" />
+                </controls:PanelRow>
+              </StackPanel>
+            </controls:PanelCard>
+          </StackPanel>
+          <controls:PanelCard Header="Hole" Icon="{x:Static shell:LucideIcons.GroundHole}" IsVisible="{Binding ShowsHoleCard}">
+            <controls:PanelRow Label="Railing" ToolTip.Tip="A railing round the hole">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HoleRailing}" />
+            </controls:PanelRow>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Roof" Icon="{x:Static shell:LucideIcons.Roof}" Note="{Binding RoofKey}" IsVisible="{Binding ShowsRoofCard}">
+            <StackPanel Spacing="2">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Roof form" SelectedIndex="{Binding RoofKindIndex, Mode=TwoWay}" Margin="0,2,0,4">
+                <ListBoxItem>Flat</ListBoxItem>
+                <ListBoxItem>Shed</ListBoxItem>
+                <ListBoxItem>Gable</ListBoxItem>
+                <ListBoxItem>Hip</ListBoxItem>
+              </timelines:ButtonGroup>
+              <controls:PanelRow Label="Pitch" IsVisible="{Binding IsRoofPitched}" ToolTip.Tip="In degrees">
+                <inspector:DragNumberBox Value="{Binding RoofPitch}" Unit="°" Minimum="5" Maximum="70" Step="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Overhang" ToolTip.Tip="How far it reaches beyond the walls, in metres">
+                <inspector:DragNumberBox Value="{Binding RoofOverhang}" Unit="m" Minimum="0" Maximum="2" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Thickness" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding RoofThickness}" Unit="m" Minimum="0.05" Maximum="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Rim" IsVisible="{Binding !IsRoofPitched}" ToolTip.Tip="How high the rim round it stands, in metres">
+                <inspector:DragNumberBox Value="{Binding RoofParapet}" Unit="m" Minimum="0" Maximum="2" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
           <StackPanel IsVisible="{Binding IsStoreyTab}">
             <controls:PanelCard Header="Storey" Icon="{x:Static shell:LucideIcons.Layers}">
               <StackPanel>
+                <controls:PanelRow Label="Name">
+                  <TextBox Text="{Binding StoreyName, UpdateSourceTrigger=LostFocus}" />
+                </controls:PanelRow>
                 <controls:PanelRow Label="Height" ToolTip.Tip="Floor to ceiling, in metres">
                   <inspector:DragNumberBox Value="{Binding StoreyHeight}" Unit="m" Minimum="0.2" />
                 </controls:PanelRow>

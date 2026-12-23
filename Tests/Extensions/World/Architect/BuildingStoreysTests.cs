@@ -141,13 +141,13 @@ public sealed class BuildingStoreysTests
 
     [Theory]
     [InlineData("straight", 1.7f, 1, 90, "")]
-    [InlineData("l", 6, 1.6f, 0, "\"turn\": \"left\"")]
-    [InlineData("l", 2, 1.6f, 0, "\"turn\": \"right\", \"corner\": \"winders\", \"width\": 1.6")]
-    [InlineData("u", 5, 2, 0, "\"width\": 1.3")]
-    [InlineData("u", 5, 2, 0, "\"below\": \"open\"")]
-    [InlineData("spiral", 4, 3, 0, "\"width\": 1.6")]
-    [InlineData("spiral", 4, 3, 0, "\"width\": 1.8")]
-    [InlineData("spiral", 4, 3, 0, "\"width\": 2")]
+    [InlineData("l", 6, 1.6f, 0, "\"turn\": \"right\"")]
+    [InlineData("l", 2, 1.6f, 0, "\"turn\": \"left\", \"corner\": \"winders\", \"width\": 1.6")]
+    [InlineData("u", 5, 2, 0, "\"turn\": \"right\", \"width\": 1.3")]
+    [InlineData("u", 5, 2, 0, "\"turn\": \"right\", \"below\": \"open\"")]
+    [InlineData("spiral", 4, 3, 0, "\"turn\": \"right\", \"width\": 1.6")]
+    [InlineData("spiral", 4, 3, 0, "\"turn\": \"right\", \"width\": 1.8")]
+    [InlineData("spiral", 4, 3, 0, "\"turn\": \"right\", \"width\": 2")]
     public void APersonWalksUpEveryKindOfStair(string kind, float x, float z, float heading, string more)
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();

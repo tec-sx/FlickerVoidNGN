@@ -94,6 +94,21 @@ public sealed class StairsLayoutTests
         layout.IsLanding(layout.FirstRun).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStairTurnsToTheSideOfWhoClimbsIt(bool right)
+    {
+        StairsLayoutTestsBuilder builder = new StairsLayoutTestsBuilder().Of(StairsKindType.U);
+        builder.Stairs.TurnsRight = right;
+        builder.Stairs.Heading = 90;
+        StairsLayout layout = builder.Build();
+
+        // One who faces +X with +Y up has +Z at the right hand.
+        float aside = ((layout.ArrivalFrom.Y + layout.ArrivalTo.Y) / 2) - builder.Stairs.Z;
+        (aside > 0).Should().Be(right);
+    }
+
     [Fact]
     public void ASpiralTurnsLessThanOnceSoNoTreadIsOverAnother()
     {

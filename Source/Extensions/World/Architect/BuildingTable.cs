@@ -691,7 +691,7 @@ public sealed partial class BuildingTable
             string name = PartName(kind, storey, what);
             part = MakePart(parent, record, building, id, name, in place);
             part.Storey = storey;
-            part.IsOver = kind == "ceiling";
+            part.IsCeiling = kind == "ceiling";
             solids.Add(part.Entity, in description);
             return part;
         }
@@ -931,8 +931,8 @@ public sealed partial class BuildingTable
         public EntityId Id;
         public int Storey;
 
-        /// <summary>Whether it lies over its storey, a ceiling or a roof, so it hides the storey from above.</summary>
-        public bool IsOver;
+        public bool IsCeiling;
+        public bool IsRoof;
         public Transform Place;
         public bool Kept;
         public JointHandle Joint;

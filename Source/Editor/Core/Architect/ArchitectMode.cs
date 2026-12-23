@@ -30,7 +30,7 @@ namespace Straylight.Editor.Core.Architect;
 /// the Fitting tool places a door or window from a pack, which cuts its own. Every change is written to the entity's <c>building</c>
 /// row and shown at once; undo and save stay the scene's.
 /// </summary>
-public sealed class ArchitectMode : IViewportMode, IDisposable
+public sealed partial class ArchitectMode : IViewportMode, IDisposable
 {
     public const string BuildingKind = "building";
 
@@ -102,6 +102,9 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         scene.Edited += HandleEdited;
         scene.View.GreyAllBut(building.Id);
         PlaceWorld();
+        StoreyIndex = plan.GetGround();
+        _storeyId = plan.Storeys[StoreyIndex].Id;
+        ShowStorey();
     }
 
     /// <summary>Enters the entity's building in place; null, with the reason, when it has none or its plan can't be read.</summary>
@@ -177,10 +180,10 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         get { return _plan; }
     }
 
-    /// <summary>The storey the tools work on: the first, as the Architect has one storey for now.</summary>
+    /// <summary>The storey the tools work on (<see cref="ChooseStorey"/>).</summary>
     public PlanStorey Storey
     {
-        get { return _plan.Storeys[0]; }
+        get { return _plan.Storeys[StoreyIndex]; }
     }
 
     public ArchitectToolType Tool
@@ -196,6 +199,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             CancelDrag();
             _tool = value;
             _hasWallStart = false;
+            ShowStorey();
             if (value == ArchitectToolType.Opening || value == ArchitectToolType.Fitting)
             {
                 SelectedType = PlanPartType.None;
@@ -389,6 +393,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             _pickedWalls.Add(id);
         }
 
+        ShowStorey();
         Changed?.Invoke();
     }
 
@@ -531,6 +536,29 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
+        if (_tool == ArchitectToolType.Stairs)
+        {
+            PressStairs(pixel, ray);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Hole)
+        {
+            PressHole(pixel, ray);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Roof)
+        {
+            PressRoof();
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Select && TakeStairsHandle(pixel, ray))
+        {
+            return;
+        }
+
         PlanOpening? selectedOpening = SelectedOpening;
         if (_tool == ArchitectToolType.Select && selectedOpening is not null && selectedOpening.Door is not null && HitsDoorHandle(selectedOpening, pixel))
         {
@@ -572,6 +600,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         PlanPick pick = PlanPicker.Pick(_plan, Storey, in ray);
+        if (_tool == ArchitectToolType.Select)
+        {
+            PickBetweenStoreys(in ray, ref pick);
+        }
+
         if (_tool == ArchitectToolType.PushWall && pick.Type == PlanPartType.Opening)
         {
             PlanOpening? through = Storey.FindOpening(pick.Id);
@@ -600,6 +633,10 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         {
             BeginPillarDrag(Storey.FindPillar(pick.Id)!, pixel, ray);
         }
+        else if (pick.Type == PlanPartType.Stairs)
+        {
+            BeginStairsDrag(Storey.FindStairs(pick.Id)!, pixel, ray);
+        }
     }
 
     public void PointerMoved(Vector2 pixel, int width, int height)
@@ -618,6 +655,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         _hover = PlanPicker.Pick(_plan, Storey, in ray);
+        if (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.Stairs)
+        {
+            PickBetweenStoreys(in ray, ref _hover);
+        }
+
         int corner = FindCornerAt(pixel);
         if (corner >= 0 && (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.MoveCorner))
         {
@@ -642,6 +684,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         if (_drag == ArchitectDragType.Rectangle)
         {
             ReleaseRoom();
+            return;
+        }
+
+        if (_drag == ArchitectDragType.Hole)
+        {
+            ReleaseHole();
             return;
         }
 
@@ -705,6 +753,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         History.CancelGroup();
+        if (!IsSelectionThere())
+        {
+            Select(PlanPartType.None, -1);
+        }
+
         Changed?.Invoke();
         return true;
     }
@@ -741,7 +794,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             History.BeginGroup(name);
             Storey.Pillars.Remove(pillar);
         }
-        else
+        else if (!RemoveBetweenStoreys(out name))
         {
             return false;
         }
@@ -790,6 +843,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     {
         _scene.Edited -= HandleEdited;
         _scene.View.GreyAllBut(null);
+        ShowUpTo(-1);
     }
 
     /// <summary>The labels over the building: rooms with their areas, the picked wall's length and height, an opening's place, a drag's amount.</summary>
@@ -852,6 +906,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             }
         }
 
+        LabelBetweenStoreys(labels, storey);
         PlanPillar? pillar = SelectedPillar;
         if (pillar is not null)
         {
@@ -992,6 +1047,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             overlay.AddHandle(handle, 5, HandleColor, HandleColor);
         }
 
+        DrawBetweenStoreys(overlay, storey);
         DrawPreview(overlay, storey);
     }
 
@@ -1777,6 +1833,16 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             pillar.X = at.X;
             pillar.Z = at.Y;
         }
+        else if (_drag == ArchitectDragType.Hole && onFloor)
+        {
+            _roomEnd = Snap(new Vector2(floor.X, floor.Z));
+            Changed?.Invoke();
+            return;
+        }
+        else if (IsStairsDrag && !DragStairs(storey, onFloor, floor))
+        {
+            return;
+        }
 
         _dragMoved = true;
         Write();
@@ -1791,6 +1857,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             MergeOverlaps();
         }
 
+        _plan.Stack();
         string text = WritePlan(_plan);
         JsonNode? node = JsonNode.Parse(text);
         _scene.SetComponent(_building, BuildingKind, node);
@@ -1839,6 +1906,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         _plan = plan;
+        KeepStorey();
         KeepPickedWalls();
         if (!IsSelectionThere())
         {
@@ -1864,6 +1932,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
                 return SelectedPillar is not null;
             case PlanPartType.Room:
                 return SelectedRoom is not null;
+            case PlanPartType.Stairs:
+                return SelectedStairs is not null;
+            case PlanPartType.Hole:
+                return SelectedHole is not null;
+            case PlanPartType.Roof:
+                return SelectedRoof is not null;
             default:
                 return true;
         }

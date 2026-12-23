@@ -22,7 +22,7 @@ public sealed partial class BuildingTable
     private readonly List<Vector2[]> _covered = new List<Vector2[]>();
 
     /// <summary>
-    /// Shows the building up to the storey of the id, open from above: the storeys over it, its ceiling and its roofs are not drawn, nor
+    /// Shows the building up to the storey of the id, open from above: the storeys over it, its ceiling under them and its roofs are not drawn, nor
     /// their bodies changed; -1 shows all of it. It holds until it is told anew, whatever the plan becomes.
     /// </summary>
     public void ShowUpTo(Entity building, int storey)
@@ -47,6 +47,7 @@ public sealed partial class BuildingTable
 
         MeshLookTable looks = graphics.Meshes;
         int shown = record.Plan.IndexOf(record.ShownStorey);
+        int last = record.Plan.Storeys.Count - 1;
         for (int i = 0; i < record.Made.Count; i++)
         {
             MadePart part = record.Made[i];
@@ -56,7 +57,8 @@ public sealed partial class BuildingTable
             }
 
             int storey = record.Plan.IndexOf(part.Storey);
-            bool visible = shown < 0 || storey < shown || (storey == shown && !part.IsOver);
+            bool covers = part.IsRoof || (part.IsCeiling && shown < last);
+            bool visible = shown < 0 || storey < shown || (storey == shown && !covers);
             if (looks.IsVisible(part.Entity) != visible)
             {
                 looks.SetVisible(part.Entity, visible);
@@ -67,6 +69,12 @@ public sealed partial class BuildingTable
     private void PlaceRoofs(Entity building, Building record, List<string> problems)
     {
         BuildingPlan plan = record.Plan;
+        for (int i = 0; i < plan.Elevators.Count; i++)
+        {
+            string elevator = plan.Elevators[i].Id.ToString(CultureInfo.InvariantCulture);
+            problems.Add("its elevator " + elevator + " is kept in the plan, but elevators are not made yet.");
+        }
+
         for (int i = 0; i < plan.Roofs.Count; i++)
         {
             PlanRoof roof = plan.Roofs[i];
@@ -104,7 +112,7 @@ public sealed partial class BuildingTable
                 EntityId id = PartId(RoofPart, 0, (ulong)roof.Id);
                 MadePart part = PlacePart(building, record, building, id, "roof", 0, number, Transform.Identity, in description);
                 part.Storey = roof.Storey;
-                part.IsOver = true;
+                part.IsRoof = true;
             }
 
             if (_roofs.Fills is not null)
@@ -114,7 +122,7 @@ public sealed partial class BuildingTable
                 EntityId id = PartId(GablePart, 0, (ulong)roof.Id);
                 MadePart part = PlacePart(building, record, building, id, "gable", 0, number, Transform.Identity, in description);
                 part.Storey = roof.Storey;
-                part.IsOver = true;
+                part.IsRoof = true;
             }
         }
     }

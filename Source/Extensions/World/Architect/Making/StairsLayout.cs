@@ -118,10 +118,11 @@ public sealed class StairsLayout
         _along = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
         _left = PlanGeometry.Left(_along);
         _origin = new Vector2(stairs.X, stairs.Z);
-        _side = 1;
+        // X and Z seen from above run the other way round than a plan's: who climbs has the right hand where the plan has its left.
+        _side = -1;
         if (stairs.TurnsRight)
         {
-            _side = -1;
+            _side = 1;
         }
 
         int steps = Math.Max(3, (int)MathF.Ceiling((climb / stairs.Rise) - 0.0001f));
