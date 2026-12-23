@@ -4,7 +4,6 @@
   "shadingModel": "Skin",
   "twoSided": true,
   "sways": true,
-  "depthFirst": true,
   "parameters": [
     // The colour light takes on its way through a leaf, and how far round to the shadow side it comes.
     { "name": "scatter", "type": "color", "default": [0.55, 0.75, 0.2] },

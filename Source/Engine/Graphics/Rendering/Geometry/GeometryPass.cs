@@ -24,8 +24,6 @@ internal sealed class GeometryPass : IDisposable
 
     private readonly GpuPipeline _pipeline;
     private readonly MasterPipelines _masters;
-    private readonly MasterPipelines _cuts;
-    private readonly MaterialTable _materials;
     private readonly ColorTarget[] _targets;
     private int[] _drawnMasters = new int[8];
     private bool[] _masterSeen = new bool[8];
@@ -45,8 +43,6 @@ internal sealed class GeometryPass : IDisposable
         description.Name = "Geometry";
         _pipeline = device.CreateGraphicsPipeline(description);
         _masters = new MasterPipelines(device, resources, materials, vertexShader, swayShader, formats, ScreenTargets.DepthFormat, depth, "Geometry");
-        _cuts = new MasterPipelines(device, resources, materials, vertexShader, swayShader, Array.Empty<PixelFormat>(), ScreenTargets.DepthFormat, depth, "Cut", true);
-        _materials = materials;
         _targets = new ColorTarget[formats.Length];
     }
 
@@ -63,24 +59,13 @@ internal sealed class GeometryPass : IDisposable
 
         GpuTexture depthTarget = context.Depth;
         commands.Barrier(depthTarget, ResourceState.DepthWrite);
+        DepthTarget clearDepth = new DepthTarget(depthTarget, LoadAction.Clear);
+        commands.BeginRendering(_targets, clearDepth);
         Viewport viewport = new Viewport(0, 0, context.RenderWidth, context.RenderHeight);
         commands.SetViewport(viewport);
         commands.SetScissor(0, 0, context.RenderWidth, context.RenderHeight);
-        NoteMasters(context);
-        LoadAction depthLoad = LoadAction.Clear;
-        if (HasDepthFirst())
-        {
-            DepthTarget clearDepth = new DepthTarget(depthTarget, LoadAction.Clear);
-            commands.BeginRendering(ReadOnlySpan<ColorTarget>.Empty, clearDepth);
-            DrawCuts(context);
-            commands.EndRendering();
-            commands.Barrier(depthTarget, ResourceState.DepthWrite);
-            depthLoad = LoadAction.Load;
-        }
-
-        DepthTarget shadedDepth = new DepthTarget(depthTarget, depthLoad);
-        commands.BeginRendering(_targets, shadedDepth);
         commands.SetPipeline(_pipeline);
+        _drawnMasterCount = 0;
         DrawParts(context, MaterialTable.NoMaster);
         for (int index = 0; index < _drawnMasterCount; index++)
         {
@@ -96,46 +81,12 @@ internal sealed class GeometryPass : IDisposable
 
     public void Dispose()
     {
-        _cuts.Dispose();
         _masters.Dispose();
         _pipeline.Dispose();
     }
 
-    private bool HasDepthFirst()
-    {
-        for (int index = 0; index < _drawnMasterCount; index++)
-        {
-            MasterFile file = _materials.GetMasterFile(_drawnMasters[index]);
-            if (file.DepthFirst)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // The leaves' depth before anything is shaded: a cutout's own hidden layers then cost a texture read each and no shading.
-    private void DrawCuts(RenderContext context)
-    {
-        int drawn = context.Statistics.Drawn;
-        for (int index = 0; index < _drawnMasterCount; index++)
-        {
-            int master = _drawnMasters[index];
-            MasterFile file = _materials.GetMasterFile(master);
-            if (file.DepthFirst)
-            {
-                GpuPipeline cut = _cuts.Get(master);
-                context.Commands.SetPipeline(cut);
-                DrawParts(context, master);
-            }
-        }
-
-        context.Statistics.Drawn = drawn;
-    }
-
-    /// <summary>Draws the parts whose material has the master, or none.</summary>
-    private static void DrawParts(RenderContext context, int master)
+    /// <summary>Draws the parts whose material has the master, or none; without one, notes the masters it passes over.</summary>
+    private void DrawParts(RenderContext context, int master)
     {
         CommandList commands = context.Commands;
         DrawList draws = context.Draws;
@@ -182,25 +133,25 @@ internal sealed class GeometryPass : IDisposable
         }
     }
 
-    private static bool IsDrawn(DrawList draws, int draw, int master)
+    private bool IsDrawn(DrawList draws, int draw, int master)
     {
-        return draws.InView[draw] && draws.Master[draw] == master && (draws.MaterialFlags[draw] & MaterialFlags.Transparent) == 0;
-    }
-
-    private void NoteMasters(RenderContext context)
-    {
-        DrawList draws = context.Draws;
-        MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
-        _drawnMasterCount = 0;
-        for (int draw = 0; draw < draws.Count; draw++)
+        if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
         {
-            int master = draws.Master[draw];
-            bool seen = draw >= context.SkinDrawStart || (meshFlags[draws.Row[draw]] & Unseen) == 0;
-            if (seen && master != MaterialTable.NoMaster && IsDrawn(draws, draw, master))
-            {
-                NoteMaster(master);
-            }
+            return false;
         }
+
+        int drawMaster = draws.Master[draw];
+        if (drawMaster == master)
+        {
+            return true;
+        }
+
+        if (master == MaterialTable.NoMaster)
+        {
+            NoteMaster(drawMaster);
+        }
+
+        return false;
     }
 
     private void NoteMaster(int master)

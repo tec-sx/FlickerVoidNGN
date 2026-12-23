@@ -52,22 +52,6 @@ public sealed class MasterImporterTests : IDisposable
     }
 
     [Fact]
-    public void CompilesTheCutsAloneAsWellForAMasterThatDrawsItsDepthFirst()
-    {
-        _files.WithSource("Masters/Leaf.slmaster", """{ "shadingModel": "Skin", "depthFirst": true }""")
-            .WithSource("Masters/Leaf.hlsl", "Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParameters parameters) { return ReadSurface(input, draw, material); }");
-        AssetBuilder builder = _files.Build();
-
-        BuildReport report = _files.BuildAll(builder);
-
-        report.Failed.Should().BeEmpty();
-        byte[] cut = _files.ReadOutput("Masters/Leaf.CutMain.spv");
-        byte[] geometry = _files.ReadOutput("Masters/Leaf.GeometryMain.spv");
-        BitConverter.ToUInt32(cut, 0).Should().Be(SpirvMagic);
-        cut.Length.Should().BeLessThan(geometry.Length);
-    }
-
-    [Fact]
     public void CompilesAGlassMastersTransparentPassInPlaceOfItsGeometryPass()
     {
         _files.WithSource("Masters/Pane.slmaster", """{ "shadingModel": "Glass", "parameters": [{ "name": "bend", "type": "float", "default": 0 }] }""")

@@ -133,7 +133,7 @@ public sealed class InstancingPassTests : IDisposable
         _builder.Scene.Touches.Add(new Vector3(-0.3f, 0, 0), 0.5f, Vector3.Zero);
         _builder.Scene.Time += 0.05;
 
-        float touched = _builder.DrawAndFind(0.6f);
+        float touched = _builder.DrawAndFind(0.3f);
         _builder.Scene.Touches.Clear();
         for (int frame = 0; frame < 45; frame++)
         {
