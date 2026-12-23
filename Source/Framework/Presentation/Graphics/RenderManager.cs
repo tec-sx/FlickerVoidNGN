@@ -38,6 +38,8 @@ public sealed class RenderManager : IDisposable
     /// <summary>Who parts the grass and rings the water.</summary>
     public readonly TouchTable Touches;
     public readonly OutlineRequests Outlines;
+
+    /// <summary>The game's picture, drawn as the player's settings say (<c>r.</c>) from the moment one is changed.</summary>
     public readonly RenderView MainView;
 
     /// <summary>What the last frame drew and what it cost.</summary>
@@ -85,6 +87,8 @@ public sealed class RenderManager : IDisposable
             MainView = MakeView(in main);
         }
 
+        ApplySettings();
+        graphics.Settings.Changed += ApplySettings;
         _scenes.Get(main.Layer);
         GraphicsScenes scenes = new GraphicsScenes(resources);
         kinds.Register(new MeshLookKind(this, scenes, animation.Animators));
@@ -301,6 +305,7 @@ public sealed class RenderManager : IDisposable
         }
 
         _disposed = true;
+        _graphics.Settings.Changed -= ApplySettings;
         _graphics.Device.WaitIdle();
         for (int i = 0; i < _views.Count; i++)
         {
@@ -309,6 +314,11 @@ public sealed class RenderManager : IDisposable
 
         _views.Clear();
         MainView.Dispose();
+    }
+
+    private void ApplySettings()
+    {
+        _graphics.Settings.Apply(MainView.Renderer);
     }
 
     private void DrawViews(CommandList commands, GpuTexture? back)

@@ -393,7 +393,7 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        if (_interactions is null || _drivingShown)
+        if (_interactions is null)
         {
             Actions.SetPointing(false);
             return;

@@ -114,6 +114,21 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void TheMainViewIsDrawnAsTheSettingsSayFromTheStartAndAtEachChange()
+    {
+        Game game = _builder.Build();
+        GraphicsSettings settings = game.Engine.Graphics!.Settings;
+        Renderer renderer = game.Graphics!.MainView.Renderer;
+        renderer.AntiAliasing.Should().Be((AntiAliasing)settings.AntiAliasing.Integer);
+
+        settings.AntiAliasing.TrySet("Msaa4x").Should().BeTrue();
+        settings.DepthFades.TrySet("false").Should().BeTrue();
+
+        renderer.AntiAliasing.Should().Be(AntiAliasing.Msaa4x);
+        renderer.DepthFades.Should().BeFalse();
+    }
+
+    [Fact]
     public void AViewDrawsOnlyItsOwnLayer()
     {
         Game game = _builder.Build();
