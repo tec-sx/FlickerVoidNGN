@@ -725,6 +725,9 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.Instancing);
         _instancing.Execute(context);
         EndStep(commands, RenderSteps.Instancing);
+        BeginStep(commands, RenderSteps.WaterSimulation);
+        _water.Simulate(context);
+        EndStep(commands, RenderSteps.WaterSimulation);
         BeginStep(commands, RenderSteps.Shadows);
         _shadows.Execute(context);
         EndStep(commands, RenderSteps.Shadows);

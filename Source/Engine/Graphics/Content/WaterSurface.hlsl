@@ -9,10 +9,7 @@
 
 [[vk::push_constant]] ConstantBuffer<WaterConstants> Pass : register(b0, space0);
 
-static const uint PositionStride = 12;
-static const uint AttributeStride = 20;
-
-// The cells of a following grid double in size each time the way from its middle does: so many of them reach there.
+// So many of a following grid's cells reach from any place on it to its middle.
 static const float CellsToMiddle = 32;
 
 // Painted ripples and foam are carried by the water for so many seconds before they are laid anew, half of them in turn.
@@ -22,6 +19,8 @@ static const float CarryTime = 2;
 // smooth water are that a lighter wind leaves.
 static const float RippleRun = 0.35;
 static const float GustSize = 7;
+
+static const float RippleSteep = 2.2;
 
 // How often a second foam breathes at the shore: whole turns in the time after which the waves come round.
 static const float ShoreTurn = TwoPi * 1043 / 4096;
@@ -64,22 +63,16 @@ SurfaceVertex VertexMain(uint vertex : SV_VertexID)
     FrameData frame = LoadFrame(Pass.Frame);
     WaterFrame water = LoadWaterFrame(frame);
     WaterBody body = LoadWaterBody(frame, Pass.Row);
-    ByteAddressBuffer vertices = Buffers[body.Vertices];
-    float3 place = vertices.Load<float3>(body.Positions + vertex * PositionStride);
-    float3 normal = vertices.Load<float3>(body.Attributes + vertex * AttributeStride);
-    float2 uv = vertices.Load<float2>(body.Attributes + vertex * AttributeStride + 12);
+    SurfaceVertex output;
+    float3 normal;
+    float2 uv;
+    float3 rest = RestAt(body, vertex, normal, uv, output.Rest);
+    // The cells of a following grid double in size each time the way from its middle does.
     float cell = 0;
     if (body.Type == WaterFollowing)
     {
-        cell = max(abs(place.x), abs(place.z)) / CellsToMiddle;
-    }
-
-    float3 rest = place + float3(body.Origin.x, body.Level, body.Origin.y);
-    SurfaceVertex output;
-    output.Rest = rest.xz;
-    if (body.Type == WaterRibbon)
-    {
-        output.Rest = normal.xy;
+        float2 away = abs(rest.xz - body.Origin);
+        cell = max(away.x, away.y) / CellsToMiddle;
     }
 
     float share = body.Share * DepthShare(MapAt(frame, body, output.Rest).a, body.Look.DampDepth);
@@ -225,6 +218,17 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
         lost += rain * 0.004 * (1 - seen * seen);
     }
 
+    // What whoever touches the water leaves on it, drawn steeper than it stands so that it shows from high above too.
+    float texel = WindowSize / WindowTexels;
+    float4 ripple = RippleAt(frame, water, position.xz);
+    if (water.Ripples != None)
+    {
+        float2 step = float2(texel, 0);
+        float rise = RippleAt(frame, water, position.xz + step.xy).r - RippleAt(frame, water, position.xz - step.xy).r;
+        float climb = RippleAt(frame, water, position.xz + step.yx).r - RippleAt(frame, water, position.xz - step.yx).r;
+        normal.xz -= clamp(float2(rise, climb) / (2 * texel) * RippleSteep, -0.8, 0.8);
+    }
+
     normal = normalize(normal);
 
     // Foam: on folded crests, round whatever cuts the surface, and where the flow whips it up, shown through its painting.
@@ -233,7 +237,7 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     float lap = 0.6 + 0.4 * sin(6 * shallow + ShoreTurn * time + 6 * ValueNoise(float3(position.xz, 3)));
     float gathered = smoothstep(0.2, 0.7, ValueNoise(float3(position.xz / 2.3, 0.1 * time)));
     float shore = saturate(1 - shallow) * lap * lerp(gathered, 1, saturate(share * 2));
-    float mask = min(max(max(crest, shore), look.FoamFlow * map.b), 0.9);
+    float mask = min(max(max(crest, shore), look.FoamFlow * max(map.b, ripple.b)), 0.9);
     float foam = 0;
     if (mask > 0)
     {

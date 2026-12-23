@@ -9,7 +9,7 @@ namespace Straylight.Engine.Graphics.Rendering.Water;
 [StructLayout(LayoutKind.Sequential, Size = Size)]
 internal struct GpuWaterFrame
 {
-    public const int Size = 256;
+    public const int Size = 320;
 
     /// <summary>The sky the water mirrors, its discs left out: the sun's and the moon's highlights stand for them.</summary>
     public GpuSky Sky;
@@ -29,4 +29,23 @@ internal struct GpuWaterFrame
 
     /// <summary>The painted ripples and foam a look without its own takes (WaterPaint.hlsl).</summary>
     public uint Paint;
+
+    /// <summary>The highest any water in the frame wets its banks, in metres.</summary>
+    public float WetHeight;
+
+    /// <summary>The simulation's window: the least x and z it covers, the same when its ripples were last stepped, and the seconds since.</summary>
+    public Vector2 WindowMin;
+    public Vector2 RipplesMin;
+    public float RippleSeconds;
+
+    /// <summary>How many seconds foam the water whipped up lasts.</summary>
+    public float FoamLife;
+
+    /// <summary>The water from above, and its ripples now and before the step, none while they rest.</summary>
+    public uint Info;
+    public uint Ripples;
+    public uint RipplesBefore;
+
+    /// <summary>The byte of this buffer the touches start at.</summary>
+    public uint Touches;
 }

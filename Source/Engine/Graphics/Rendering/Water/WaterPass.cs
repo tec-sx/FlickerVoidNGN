@@ -25,9 +25,6 @@ internal sealed class WaterPass : IDisposable
 {
     private const int GroupSize = 8;
 
-    // The coarsest cell of a following grid, by whose whole steps it moves, so its vertices never slide over the waves.
-    private const float FollowingStep = 16;
-
     private static readonly PixelFormat[] SurfaceFormats = new PixelFormat[]
     {
         PixelFormat.Rgba16Float, PixelFormat.Rg16Float, PixelFormat.R16Float, PixelFormat.Rg16Float,
@@ -38,12 +35,9 @@ internal sealed class WaterPass : IDisposable
     private readonly GraphicsDevice _device;
     private readonly ShaderLibrary _shaders;
     private readonly FrameBufferRing _data;
-    private readonly GpuWater[] _rows = new GpuWater[WaterSurfaces.Capacity];
-    private readonly GpuBuffer?[] _indices = new GpuBuffer?[WaterSurfaces.Capacity];
-    private readonly int[] _firstIndex = new int[WaterSurfaces.Capacity];
-    private readonly int[] _indexCount = new int[WaterSurfaces.Capacity];
+    private readonly WaterRows _rows = new WaterRows();
+    private readonly WaterSimulation _simulation;
     private readonly ColorTarget[] _targets = new ColorTarget[4];
-    private int _count;
     private float _time;
     private GpuPipeline? _drawPipeline;
     private GpuPipeline? _shadePipeline;
@@ -59,6 +53,7 @@ internal sealed class WaterPass : IDisposable
         _device = device;
         _shaders = shaders;
         _data = new FrameBufferRing(device, framesInFlight, BufferUsage.ShaderRead, "Water");
+        _simulation = new WaterSimulation(device, shaders);
     }
 
     /// <summary>Whether it holds any pipeline or texture.</summary>
@@ -73,8 +68,9 @@ internal sealed class WaterPass : IDisposable
     /// <summary>Gathers the surfaces in view and writes what the shaders read of them; run before the frame's data is written, which names it.</summary>
     public void Prepare(RenderContext context)
     {
-        _count = 0;
         WaterSurfaces waters = context.Scene.Waters;
+        _rows.Count = 0;
+        _rows.AnyInView = false;
         if (waters.Count == 0 || !context.DrawsWater)
         {
             Release();
@@ -88,8 +84,9 @@ internal sealed class WaterPass : IDisposable
             before = _time;
         }
 
-        GatherRows(context, waters);
-        if (_count == 0)
+        Vector4 window = _simulation.PlaceWindow(context);
+        _rows.Gather(context, window);
+        if (_rows.Count == 0)
         {
             return;
         }
@@ -118,20 +115,34 @@ internal sealed class WaterPass : IDisposable
         frame.Surface = _surface!.BindlessIndex;
         frame.DepthBehind = _depthBehind!.BindlessIndex;
         frame.Paint = _paint!.BindlessIndex;
+        _simulation.Prepare(context, _rows, ref frame);
+        ReadOnlySpan<GpuWater> rows = new ReadOnlySpan<GpuWater>(_rows.Data, 0, _rows.Count);
+        ReadOnlySpan<byte> rowBytes = MemoryMarshal.AsBytes(rows);
+        ReadOnlySpan<byte> touches = _simulation.Touches;
+        int touchesAt = GpuWaterFrame.Size + rowBytes.Length;
+        frame.Touches = (uint)touchesAt;
         ReadOnlySpan<GpuWaterFrame> header = new ReadOnlySpan<GpuWaterFrame>(in frame);
         ReadOnlySpan<byte> headerBytes = MemoryMarshal.AsBytes(header);
-        ReadOnlySpan<GpuWater> rows = new ReadOnlySpan<GpuWater>(_rows, 0, _count);
-        ReadOnlySpan<byte> rowBytes = MemoryMarshal.AsBytes(rows);
         _data.Advance();
-        GpuBuffer data = _data.Get(headerBytes.Length + rowBytes.Length);
+        GpuBuffer data = _data.Get(touchesAt + touches.Length);
         data.Write(headerBytes);
         data.Write(rowBytes, headerBytes.Length);
+        data.Write(touches, touchesAt);
         context.Water = data.BindlessIndex;
+    }
+
+    /// <summary>Moves the water near the view on: run before the lighting, which wets its banks by it.</summary>
+    public void Simulate(RenderContext context)
+    {
+        if (_rows.Count > 0)
+        {
+            _simulation.Execute(context, _rows);
+        }
     }
 
     public void Execute(RenderContext context)
     {
-        if (_count == 0)
+        if (!_rows.AnyInView)
         {
             return;
         }
@@ -151,75 +162,6 @@ internal sealed class WaterPass : IDisposable
     {
         Release();
         _data.Dispose();
-    }
-
-    private void GatherRows(RenderContext context, WaterSurfaces waters)
-    {
-        Frustum frustum = new Frustum(context.View.ViewProjection);
-        for (int row = 0; row < waters.Count; row++)
-        {
-            if (!waters.IsWhole(row))
-            {
-                context.Odd.Waters++;
-                continue;
-            }
-
-            bool follows = waters.Type[row] == WaterSurfaceType.Following;
-            ref readonly MeshPlace place = ref context.Meshes.GetPlace(waters.Mesh[row]);
-            if (place.Buffer == null || (!follows && !frustum.Intersects(waters.Box[row])))
-            {
-                continue;
-            }
-
-            ref GpuWater gpu = ref _rows[_count];
-            gpu = new GpuWater();
-            gpu.Waves = waters.Waves[row];
-            gpu.Look = waters.Look[row];
-            gpu.Level = waters.Level[row];
-            gpu.Share = waters.Share[row];
-            gpu.Drift = waters.Drift[row];
-            gpu.MapPlace = waters.MapPlace[row];
-            gpu.Map = LightGatherPass.GetIndexOrNone(context.Textures, waters.Map[row]);
-            gpu.NormalMap = LightGatherPass.GetIndexOrNone(context.Textures, waters.NormalMap[row]);
-            gpu.FoamMap = LightGatherPass.GetIndexOrNone(context.Textures, waters.FoamMap[row]);
-            gpu.Type = (uint)waters.Type[row];
-            gpu.Vertices = place.Buffer.BindlessIndex;
-            gpu.Positions = place.Vertices.Positions;
-            gpu.Attributes = place.Vertices.Attributes;
-            if (follows)
-            {
-                gpu.Origin = FindOrigin(context, gpu.Level);
-            }
-
-            _indices[_count] = place.Buffer;
-            _firstIndex[_count] = place.FirstIndex;
-            _indexCount[_count] = place.IndexCount;
-            _count++;
-        }
-    }
-
-    // A following grid stands round the focus, else round where the view meets the water, else under the camera.
-    private static Vector2 FindOrigin(RenderContext context, float level)
-    {
-        Vector3 center = context.Camera.Position;
-        if (context.HasFocus)
-        {
-            center = context.Focus;
-        }
-        else
-        {
-            Vector4 axis = context.View.DepthAxis;
-            float down = center.Y - level;
-            if (axis.Y < -0.1f && down > 0)
-            {
-                Vector3 along = new Vector3(axis.X, axis.Y, axis.Z);
-                center += along * (down / -axis.Y);
-            }
-        }
-
-        float x = MathF.Round(center.X / FollowingStep) * FollowingStep;
-        float z = MathF.Round(center.Z / FollowingStep) * FollowingStep;
-        return new Vector2(x, z);
     }
 
     private void Paint(CommandList commands)
@@ -279,12 +221,12 @@ internal sealed class WaterPass : IDisposable
         commands.SetPipeline(_drawPipeline!);
         WaterConstants constants = new WaterConstants();
         constants.Frame = context.FrameBuffer;
-        for (int row = 0; row < _count; row++)
+        for (int row = 0; row < _rows.Count; row++)
         {
-            constants.Row = (uint)row;
-            commands.PushConstants(constants);
-            commands.SetIndexBuffer(_indices[row]!, IndexFormat.UInt32);
-            commands.DrawIndexed(_indexCount[row], 1, _firstIndex[row]);
+            if (_rows.InView[row])
+            {
+                _rows.Draw(commands, constants, row);
+            }
         }
 
         commands.EndRendering();
@@ -376,5 +318,6 @@ internal sealed class WaterPass : IDisposable
         }
 
         ReleaseTargets();
+        _simulation.Dispose();
     }
 }

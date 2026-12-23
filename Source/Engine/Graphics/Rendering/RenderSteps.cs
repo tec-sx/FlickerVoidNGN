@@ -13,28 +13,29 @@ internal static class RenderSteps
     public const int Probes = 7;
     public const int LightCulling = 8;
     public const int Instancing = 9;
-    public const int Shadows = 10;
-    public const int Geometry = 11;
-    public const int ScreenShadows = 12;
-    public const int ShadowRays = 13;
-    public const int Fog = 14;
-    public const int Lighting = 15;
-    public const int Sky = 16;
-    public const int Water = 17;
-    public const int Glass = 18;
-    public const int Weather = 19;
-    public const int Beams = 20;
-    public const int DepthFade = 21;
-    public const int Upscale = 22;
-    public const int Post = 23;
-    public const int DebugView = 24;
-    public const int Outlines = 25;
-    public const int Transition = 26;
+    public const int WaterSimulation = 10;
+    public const int Shadows = 11;
+    public const int Geometry = 12;
+    public const int ScreenShadows = 13;
+    public const int ShadowRays = 14;
+    public const int Fog = 15;
+    public const int Lighting = 16;
+    public const int Sky = 17;
+    public const int Water = 18;
+    public const int Glass = 19;
+    public const int Weather = 20;
+    public const int Beams = 21;
+    public const int DepthFade = 22;
+    public const int Upscale = 23;
+    public const int Post = 24;
+    public const int DebugView = 25;
+    public const int Outlines = 26;
+    public const int Transition = 27;
 
     public static readonly string[] Names = new string[]
     {
-        "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Instancing", "Shadows",
-        "Geometry", "Screen shadows", "Shadow rays", "Fog", "Lighting", "Sky", "Water", "Glass", "Weather", "Beams", "Depth fade", "Upscale", "Post",
-        "Debug view", "Outlines", "Transition",
+        "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Instancing",
+        "Water simulation", "Shadows", "Geometry", "Screen shadows", "Shadow rays", "Fog", "Lighting", "Sky", "Water", "Glass", "Weather",
+        "Beams", "Depth fade", "Upscale", "Post", "Debug view", "Outlines", "Transition",
     };
 }

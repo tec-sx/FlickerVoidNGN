@@ -2,6 +2,7 @@
 // bends it, takes the light's colours one after another and lays its own over what is far down, under the mirror of the sky, the
 // highlights of the sun and the lamps, and the foam. Alpha is the paint's: thin over clear shallows, thicker than whole where foam lies.
 
+#include "Caustics.hlsl"
 #include "Shading.hlsl"
 #include "Water.hlsl"
 
@@ -54,6 +55,11 @@ float4 SeenThrough(FrameData frame, WaterFrame water, WaterLook look, int2 own, 
     }
 
     return Textures[frame.Behind].Load(int3(there, 0));
+}
+
+float Luminance(float3 color)
+{
+    return dot(color, float3(0.2126, 0.7152, 0.0722));
 }
 
 [numthreads(8, 8, 1)]
@@ -120,6 +126,19 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 bed;
     float4 behind = SeenThrough(frame, water, look, int2(id.xy), depth, surface.Position, surface.Normal, bed);
     float reach = distance(bed, surface.Position);
+    float deep = max(surface.Position.y - bed.y, 0);
+    if (look.Caustics > 0 && deep > 0 && deep < look.CausticDepth && any(sunLight > 0))
+    {
+        // The net lies where the light came through the surface, and fades where a pixel holds more than a thread of it.
+        float2 entered = bed.xz + toSun.xz / max(toSun.y, 0.25) * deep * 0.75;
+        float gathered = RippleAt(frame, water, entered).a;
+        float ruffle = 0.55 + 0.45 * body.Share + 0.5 * frame.Rain;
+        float net = CausticAt(entered, deep, ruffle, water.Time) * gathered;
+        float direct = Luminance(sunLight) / max(Luminance(sunLight) + Luminance(ambient + lamps), 1e-4);
+        float shown = look.Caustics * direct * saturate(toSun.y * 3) * smoothstep(0, 0.25, 1 - deep / look.CausticDepth);
+        behind.rgb *= max(1 + shown * (net * 0.62 - 1) * 0.6, 0.35);
+    }
+
     float hidden = 1 - exp(-look.Murk * reach);
     float3 inWater = ambient + lamps + sunLight * (0.3 + 0.7 * saturate(toSun.y));
     float3 through = behind.rgb * exp(-look.Absorption * reach) * (1 - hidden) + look.Scatter * inWater * hidden;
@@ -139,7 +158,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
 
     // Foam throws all light back, the sky's in the sky's own colour.
     float foam = drawn.b;
-    float3 skyHue = mirror / max(dot(mirror, float3(0.2126, 0.7152, 0.0722)), 1e-4);
+    float3 skyHue = mirror / max(Luminance(mirror), 1e-4);
     float3 foamLight = ambient * lerp(1, skyHue, 0.5) + lamps + sunLight * (0.45 + 0.55 * saturate(dot(surface.Normal, toSun)));
     color = lerp(color, look.FoamColor * foamLight, foam);
     if (frame.FogVolume != None)

@@ -204,11 +204,16 @@ internal sealed class WaterPassTestsBuilder : IDisposable
         return row;
     }
 
-    /// <summary>A map that says the same of the whole surface: its velocity on x and z, its foam and its depth.</summary>
-    public TextureHandle AddMap(Vector4 texel)
+    /// <summary>A map of texels from left to right: the velocity on x and z, the foam and the depth.</summary>
+    public TextureHandle AddMap(params Vector4[] texels)
     {
-        Half[] halves = new Half[] { (Half)texel.X, (Half)texel.Y, (Half)texel.Z, (Half)texel.W };
-        TextureDescription description = new TextureDescription(1, 1, PixelFormat.Rgba16Float, TextureUsage.ShaderRead);
+        Half[] halves = new Half[texels.Length * 4];
+        for (int index = 0; index < halves.Length; index++)
+        {
+            halves[index] = (Half)texels[index / 4][index % 4];
+        }
+
+        TextureDescription description = new TextureDescription(texels.Length, 1, PixelFormat.Rgba16Float, TextureUsage.ShaderRead);
         GpuTexture map = _manager!.Device.CreateTexture(description, MemoryMarshal.AsBytes<Half>(halves));
         _meshes++;
         return _manager.Textures.Add("Water test map " + _meshes, map).Handle;

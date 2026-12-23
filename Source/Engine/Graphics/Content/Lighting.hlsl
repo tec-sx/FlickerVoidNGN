@@ -11,6 +11,7 @@
 #include "Noise.hlsl"
 #include "Rain.hlsl"
 #include "Shading.hlsl"
+#include "Water.hlsl"
 
 struct LightingConstants
 {
@@ -242,22 +243,64 @@ void FogIntegrateMain(uint3 id : SV_DispatchThreadID)
 static const float PuddleScale = 0.6;
 static const float PuddleFlatness = 0.8;
 
-// Rain wets a surface outdoors, less where it faces down: wet paint darkens by almost half and its highlight grows stronger and
-// tighter. On near flat ground it gathers in puddles, darker still, glossy as a mirror and flat, and drops ring over it.
+// How wet the water near a place leaves it: whole at its level and under it, drying out upward over the height its look wets, along a
+// ragged line. `under` tells how much of the place lies in the water, where wet paint has no shine.
+float Shore(FrameData frame, float3 worldPosition, out float under)
+{
+    under = 0;
+    if (frame.Water == None)
+    {
+        return 0;
+    }
+
+    WaterWindow window = LoadWaterWindow(frame);
+    int2 texel = int2((worldPosition.xz - window.Min) / WindowSize * WindowTexels);
+    if (any(texel < 0) || any(texel >= int(WindowTexels)) || window.WetHeight <= 0)
+    {
+        return 0;
+    }
+
+    float level = Textures[window.Info].Load(int3(texel, 0)).r;
+    if (level < NoWater)
+    {
+        return 0;
+    }
+
+    float above = worldPosition.y - level;
+    under = saturate(-above / 0.02);
+    float ragged = 0.55 + 0.9 * ValueNoise(worldPosition * 1.7);
+    return smoothstep(1, 0.6, above / (window.WetHeight * ragged));
+}
+
+// Rain wets a surface outdoors, less where it faces down, and water its banks: wet paint darkens by almost half and its highlight
+// grows stronger and tighter. On near flat ground rain gathers in puddles, darker still, glossy as a mirror and flat, and drops ring
+// over it.
 void Wet(FrameData frame, float3 worldPosition, inout float3 normal, inout float3 albedo, inout Material material)
 {
-    float3 indoorPoint = IndoorPoint(worldPosition, normal);
-    if (frame.Rain <= 0 || IsIndoors(frame, indoorPoint))
+    float rain = saturate(frame.Rain);
+    if (rain > 0 && IsIndoors(frame, IndoorPoint(worldPosition, normal)))
+    {
+        rain = 0;
+    }
+
+    float under;
+    float facing = lerp(0.4, 1, saturate(normal.y * 0.5 + 0.5));
+    float shore = Shore(frame, worldPosition, under);
+    float wet = max(rain * facing, shore);
+    if (wet <= 0)
     {
         return;
     }
 
-    float rain = saturate(frame.Rain);
-    float facing = lerp(0.4, 1, saturate(normal.y * 0.5 + 0.5));
-    float wet = rain * facing;
-    albedo *= 1 - 0.45 * wet;
-    material.Specular = lerp(material.Specular, max(material.Specular, 1), wet);
-    material.Glossiness = lerp(material.Glossiness, max(material.Glossiness, 0.7), wet);
+    albedo *= 1 - 0.45 * wet * (1 - 0.6 * under);
+    float shine = max(rain * facing, 0.3 * shore) * (1 - under);
+    material.Specular = lerp(material.Specular, max(material.Specular, 1), shine);
+    material.Glossiness = lerp(material.Glossiness, max(material.Glossiness, 0.7), shine);
+    if (rain <= 0)
+    {
+        return;
+    }
+
     float flat = saturate((normal.y - PuddleFlatness) / (1 - PuddleFlatness));
     if (flat <= 0)
     {

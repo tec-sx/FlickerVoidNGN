@@ -27,6 +27,16 @@ struct WaterFrame
     uint Surface;
     uint DepthBehind;
     uint Paint;
+    float WetHeight;
+    // The simulation's window (WaterSimulation.cs): the least x and z it covers now and when its ripples were last stepped.
+    float2 WindowMin;
+    float2 RipplesMin;
+    float RippleSeconds;
+    float FoamLife;
+    uint Info;
+    uint Ripples;
+    uint RipplesBefore;
+    uint Touches;
 };
 
 // Mirrors WaterLookValues.
@@ -74,7 +84,7 @@ struct WaterBody
     float2 Origin;
 };
 
-static const uint WaterFrameSize = 256;
+static const uint WaterFrameSize = 320;
 static const uint WaterBodySize = 448;
 
 // WaterSurfaceType.
@@ -84,6 +94,13 @@ static const uint WaterFollowing = 2;
 
 // How much light still water throws back seen straight on.
 static const float WaterReflectance = 0.02;
+
+// The metres the simulation's window covers each way, and its texels.
+static const float WindowSize = 64;
+static const float WindowTexels = 512;
+
+// Below this the picture of the water from above holds none.
+static const float NoWater = -50000;
 
 // What water no map tells the depth of is: open and deep.
 static const float DeepWater = 60;
@@ -104,6 +121,15 @@ WaterFrame LoadWaterFrame(FrameData frame)
     water.Surface = buffer.Load<uint>(228);
     water.DepthBehind = buffer.Load<uint>(232);
     water.Paint = buffer.Load<uint>(236);
+    water.WetHeight = buffer.Load<float>(240);
+    water.WindowMin = buffer.Load<float2>(244);
+    water.RipplesMin = buffer.Load<float2>(252);
+    water.RippleSeconds = buffer.Load<float>(260);
+    water.FoamLife = buffer.Load<float>(264);
+    water.Info = buffer.Load<uint>(268);
+    water.Ripples = buffer.Load<uint>(272);
+    water.RipplesBefore = buffer.Load<uint>(276);
+    water.Touches = buffer.Load<uint>(280);
     return water;
 }
 
@@ -129,6 +155,24 @@ WaterBody LoadWaterBody(FrameData frame, uint row)
     return body;
 }
 
+// The simulation's window alone, for the passes that read nothing else of the water.
+struct WaterWindow
+{
+    float WetHeight;
+    float2 Min;
+    uint Info;
+};
+
+WaterWindow LoadWaterWindow(FrameData frame)
+{
+    ByteAddressBuffer buffer = Buffers[frame.Water];
+    WaterWindow window;
+    window.WetHeight = buffer.Load<float>(240);
+    window.Min = buffer.Load<float2>(244);
+    window.Info = buffer.Load<uint>(268);
+    return window;
+}
+
 // A surface's map at a place of it (x and z, or along a ribbon and the share across it): how fast the water runs on x and z, the foam
 // it carries, and how deep it is.
 float4 MapAt(FrameData frame, WaterBody body, float2 place)
@@ -146,6 +190,32 @@ float4 MapAt(FrameData frame, WaterBody body, float2 place)
     }
 
     return Textures[body.Map].SampleLevel(Samplers[frame.ClampSampler], uv, 0);
+}
+
+// Where water rests at a vertex of its mesh, before its waves move it; `rest` is where its map and its waves are asked for: x and z, or
+// along a ribbon's course and the share across it.
+float3 RestAt(WaterBody body, uint vertex, out float3 normal, out float2 uv, out float2 rest)
+{
+    ByteAddressBuffer vertices = Buffers[body.Vertices];
+    uint attributes = body.Attributes + vertex * 20;
+    normal = vertices.Load<float3>(attributes);
+    uv = vertices.Load<float2>(attributes + 12);
+    float3 place = vertices.Load<float3>(body.Positions + vertex * 12) + float3(body.Origin.x, body.Level, body.Origin.y);
+    rest = body.Type == WaterRibbon ? normal.xy : place.xz;
+    return place;
+}
+
+// The ripples and the foam the simulation holds at a place: the ripples' height, their speed, the foam and how much they gather the
+// light under them; still water out of its window.
+float4 RippleAt(FrameData frame, WaterFrame water, float2 place)
+{
+    float2 uv = (place - water.WindowMin) / WindowSize;
+    if (water.Ripples == None || any(saturate(uv) != uv))
+    {
+        return float4(0, 0, 0, 1);
+    }
+
+    return Textures[water.Ripples].SampleLevel(Samplers[frame.ClampSampler], uv, 0);
 }
 
 // What stands behind the water at a pixel, seen from the camera through the place on its surface: open water's depth below where

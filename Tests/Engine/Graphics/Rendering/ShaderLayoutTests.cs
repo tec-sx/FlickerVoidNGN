@@ -58,9 +58,12 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<GpuWater>("Level").ToInt32().Should().Be(368);
         Marshal.OffsetOf<GpuWater>("Map").ToInt32().Should().Be(400);
         Marshal.OffsetOf<GpuWater>("Origin").ToInt32().Should().Be(432);
-        Marshal.SizeOf<GpuWaterFrame>().Should().Be(GpuWaterFrame.Size).And.Be(256);
+        Marshal.SizeOf<GpuWaterFrame>().Should().Be(GpuWaterFrame.Size).And.Be(320);
         Marshal.OffsetOf<GpuWaterFrame>("Canvas").ToInt32().Should().Be(196);
         Marshal.OffsetOf<GpuWaterFrame>("Time").ToInt32().Should().Be(220);
+        Marshal.OffsetOf<GpuWaterFrame>("WetHeight").ToInt32().Should().Be(240);
+        Marshal.OffsetOf<GpuWaterFrame>("Touches").ToInt32().Should().Be(280);
+        Marshal.SizeOf<GpuTouch>().Should().Be(GpuTouch.Size).And.Be(32);
         Marshal.SizeOf<WaterConstants>().Should().Be(12);
     }
 
