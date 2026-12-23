@@ -550,7 +550,9 @@ public sealed class WaterTable
     private void FollowGround(float seconds)
     {
         PhysicsManager physics = _game.Physics;
-        ReadOnlySpan<Bounds> surfaces = physics.SurfaceChanges;
+
+        // A bed is made of what stands still, so what floats in it or drives by changes nothing.
+        ReadOnlySpan<Bounds> surfaces = physics.SurfaceChanges.Slice(0, physics.SurfacesPlaced);
         ReadOnlySpan<Bounds> ground = ReadOnlySpan<Bounds>.Empty;
         if (_terrain is not null)
         {
@@ -600,15 +602,33 @@ public sealed class WaterTable
         WaterBakeJob job = body.Job;
         body.IsStale = false;
         body.SeenStep = _game.Physics.StepCount + 1;
+        RiverMouth[] mouths = Array.Empty<RiverMouth>();
+        if (body.Shape.Type != WaterShapeType.River)
+        {
+            mouths = FindMouths(body);
+        }
+
+        bool isSameBody = body.Bed is not null && job.Failure is null && job.Course == body.NextCourse && job.Grid == body.NextGrid && job.Level == body.Level;
+        ReadOnlySpan<byte> into = MemoryMarshal.AsBytes(new ReadOnlySpan<RiverMouth>(mouths));
+        ReadOnlySpan<byte> hadInto = MemoryMarshal.AsBytes(new ReadOnlySpan<RiverMouth>(job.Mouths));
+        isSameBody = isSameBody && into.SequenceEqual(hadInto);
         job.Course = body.NextCourse;
         job.Grid = body.NextGrid;
         job.Level = body.Level;
         job.FoamLife = body.Look.Values.FoamLife;
         job.GroundlessDepth = body.Shape.Type == WaterShapeType.Sea ? WaterBed.Deep : body.Shape.Depth;
-        job.Mouths = body.Shape.Type == WaterShapeType.River ? Array.Empty<RiverMouth>() : FindMouths(body);
+        job.Mouths = mouths;
         Vector3[] places = job.ReadPlaces();
         float[] heights = new float[places.Length];
         _reader.Read(in body.Box, places, heights);
+
+        // The same bed again is the same water: plants at a shore stand up anew where it changed, and would have it baked for ever.
+        bool isSameBed = heights.AsSpan().SequenceEqual(job.Heights);
+        if (isSameBody && isSameBed)
+        {
+            return;
+        }
+
         job.Heights = heights;
         job.IsTaken = false;
         _game.Engine.Threads.Start(job);

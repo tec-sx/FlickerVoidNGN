@@ -172,6 +172,39 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void AStoneTakenOutAndPutBackLeavesTheWaterAloneAndAnotherDoesNot()
+    {
+        WaterTable waters = _builder.WithGround(Bowl).Build();
+        _builder.AddLake(Vector3.Zero, 20);
+        Vector3 half = new Vector3(1, 0.5f, 1);
+        Entity stone = _builder.AddFloor(new Vector3(3, -1, 0), half);
+        _builder.Run(60);
+
+        _builder.Game.Entities.Destroy(stone);
+        _builder.AddFloor(new Vector3(3, -1, 0), half);
+        int same = CountChanges(waters, 60);
+        _builder.AddFloor(new Vector3(-3, -1, 0), half);
+        int another = CountChanges(waters, 60);
+
+        same.Should().Be(0);
+        another.Should().Be(1);
+        waters.TryGetLevel(-3, 0, out _, out float depth).Should().BeTrue();
+        depth.Should().BeApproximately(1, 0.05f);
+    }
+
+    private int CountChanges(WaterTable waters, int frames)
+    {
+        int count = 0;
+        for (int i = 0; i < frames; i++)
+        {
+            _builder.Run(1);
+            count += waters.Changes.Length;
+        }
+
+        return count;
+    }
+
+    [Fact]
     public void TheShoreIsAsFarAsTheBankIs()
     {
         WaterTable waters = _builder.WithGround(Bowl).Build();
