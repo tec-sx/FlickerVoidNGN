@@ -118,6 +118,7 @@ public sealed class RenderSceneTests
         other.HasFocus = true;
         other.Focus = new Vector3(1, 0, 0);
         other.Cuts = 3;
+        other.GroundColorRect = new Vector4(1, 2, 3, 4);
         RenderScene scene = new RenderScene();
 
         scene.CopyFrom(other);
@@ -133,6 +134,7 @@ public sealed class RenderSceneTests
         scene.HasFocus.Should().BeTrue();
         scene.Focus.Should().Be(new Vector3(1, 0, 0));
         scene.Cuts.Should().Be(3);
+        scene.GroundColorRect.Should().Be(new Vector4(1, 2, 3, 4));
     }
 
     [Fact]

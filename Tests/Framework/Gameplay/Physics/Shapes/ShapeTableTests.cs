@@ -1,6 +1,8 @@
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Rules;
 
@@ -117,8 +119,8 @@ public sealed class ShapeTableTests : IDisposable
         TriangleList openTriangles = new TriangleList();
         TriangleList closedTriangles = new TriangleList();
 
-        shapes.WriteTriangles(open, Matrix4x4.Identity, openTriangles);
-        shapes.WriteTriangles(closed, Matrix4x4.Identity, closedTriangles);
+        shapes.WriteTriangles(open, Matrix4x4.Identity, ShapeTableTestsBuilder.Everywhere, openTriangles);
+        shapes.WriteTriangles(closed, Matrix4x4.Identity, ShapeTableTestsBuilder.Everywhere, closedTriangles);
 
         shapes.GetKind(closed).Should().Be(ShapeKindType.Triangles);
         openTriangles.SolidCount.Should().Be(0);
@@ -255,5 +257,133 @@ public sealed class ShapeTableTests : IDisposable
         {
             triangles.Should().Throw<ArgumentException>();
         }
+    }
+
+    [Fact]
+    public void ARayMeetsAHeightFieldAtItsHeight()
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = ShapeTableTestsBuilder.Hills(65, 0.5f);
+        _builder.AddGround(shapes.AddHeightField(heights, 65, 0.5f), new Vector3(10, 5, -20));
+
+        for (int i = 0; i < 65; i += 8)
+        {
+            for (int j = 0; j < 65; j += 8)
+            {
+                Ray down = new Ray(new Vector3(10 + i * 0.5f, 100, -20 + j * 0.5f), -Vector3.UnitY);
+                RayHit hit;
+                bool found = _builder.World.Physics.Raycast(in down, 200, LayerMask.All, out hit);
+
+                found.Should().BeTrue("the rim at {0}, {1} is ground too", i, j);
+                hit.Point.Y.Should().BeApproximately(5 + heights[j * 65 + i], 0.005f);
+            }
+        }
+    }
+
+    [Fact]
+    public void AHeightWithoutGroundLetsRaysThroughTheFourSquaresRoundIt()
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = new float[9 * 9];
+        heights[4 * 9 + 4] = float.MaxValue;
+        ShapeHandle field = shapes.AddHeightField(heights, 9, 1);
+        _builder.AddGround(field, new Vector3(0, 5, 0));
+
+        _builder.HitsGround(new Vector2(4.5f, 4.5f)).Should().BeFalse();
+        _builder.HitsGround(new Vector2(3.5f, 3.2f)).Should().BeFalse();
+        _builder.HitsGround(new Vector2(2.9f, 3.5f)).Should().BeTrue();
+        _builder.HitsGround(new Vector2(5.1f, 4.5f)).Should().BeTrue();
+        shapes.GetBounds(field).Max.Should().Be(new Vector3(8, 0, 8));
+    }
+
+    [Theory]
+    [InlineData(0.75f, 0.25f)]
+    [InlineData(0.25f, 0.75f)]
+    public void ASquareOfAHeightFieldIsSplitFromItsFirstCornerToItsLast(float x, float z)
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = new float[9];
+        heights[0] = 2;
+        heights[4] = 2;
+        _builder.AddGround(shapes.AddHeightField(heights, 3, 1), new Vector3(0, 5, 0));
+        Ray down = new Ray(new Vector3(x, 100, z), -Vector3.UnitY);
+        RayHit hit;
+
+        _builder.World.Physics.Raycast(in down, 200, LayerMask.All, out hit);
+
+        hit.Point.Y.Should().BeApproximately(5 + 1, 0.01f, "the other diagonal would give the low corners' 0 and the ridge none");
+    }
+
+    [Fact]
+    public void AHeightFieldWritesOnlyTheSquaresThatMeetTheArea()
+    {
+        ShapeTable shapes = _builder.Build();
+        ShapeHandle field = shapes.AddHeightField(ShapeTableTestsBuilder.Hills(65, 0.5f), 65, 0.5f);
+        Matrix4x4 place = Matrix4x4.CreateTranslation(100, 3, 100);
+        TriangleList all = new TriangleList();
+        TriangleList few = new TriangleList();
+        Bounds area = new Bounds(new Vector3(104.1f, float.MinValue, 108.1f), new Vector3(105.9f, float.MaxValue, 108.4f));
+
+        shapes.WriteTriangles(field, in place, ShapeTableTestsBuilder.Everywhere, all);
+        shapes.WriteTriangles(field, in place, in area, few);
+
+        all.TriangleCount.Should().Be(64 * 64 * 2);
+        few.TriangleCount.Should().Be(4 * 1 * 2);
+        for (int i = 0; i < few.PointCount; i++)
+        {
+            few.GetPoint(i).X.Should().BeInRange(104, 106);
+            few.GetPoint(i).Z.Should().BeInRange(108, 108.5f);
+        }
+
+        SurfaceTestsBuilder.UpFacingArea(all).Should().BeApproximately(32 * 32, 0.5f, "every triangle faces up");
+    }
+
+    [Fact]
+    public void AHeightFieldWritesNoSquareRoundAHoleAndTellsNoWildHeight()
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = new float[9 * 9];
+        heights[4 * 9 + 4] = float.MaxValue;
+        ShapeHandle field = shapes.AddHeightField(heights, 9, 1);
+        TriangleList triangles = new TriangleList();
+
+        shapes.WriteTriangles(field, Matrix4x4.Identity, ShapeTableTestsBuilder.Everywhere, triangles);
+
+        triangles.TriangleCount.Should().Be(64 * 2 - 8);
+        SurfaceTestsBuilder.HighestPoint(triangles).Y.Should().Be(0);
+    }
+
+    [Fact]
+    public void AHeightFieldIsRefusedForADynamicBodyAndForHeightsThatAreNone()
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = new float[9];
+        ShapeHandle field = shapes.AddHeightField(heights, 3, 1);
+        Entity entity = _builder.World.Place(Vector3.Zero);
+        float[] none = new float[] { 0, 0, 0, 0, float.NaN, 0, 0, 0, 0 };
+        float[] empty = new float[9];
+        Array.Fill(empty, float.MaxValue);
+
+        Action dynamic = () => _builder.World.Physics.AddBody(entity, BodyDescription.Of(BodyKindType.Dynamic, field));
+        Action wild = () => shapes.AddHeightField(none, 3, 1);
+        Action nothing = () => shapes.AddHeightField(empty, 3, 1);
+        Action small = () => shapes.AddHeightField(new float[4], 2, 1);
+
+        dynamic.Should().Throw<ArgumentException>();
+        wild.Should().Throw<ArgumentException>();
+        nothing.Should().Throw<ArgumentException>();
+        small.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void AHeightFieldMadeAfterAnotherWentTakesItsMemory()
+    {
+        ShapeTable shapes = _builder.Build();
+        float[] heights = new float[65 * 65];
+        shapes.Release(shapes.AddHeightField(heights, 65, 0.5f));
+
+        long allocated = Allocations.Least(() => shapes.Release(shapes.AddHeightField(heights, 65, 0.5f)));
+
+        allocated.Should().BeLessThan(65 * 65 * sizeof(float), "the heights are kept in the array of the one before");
     }
 }

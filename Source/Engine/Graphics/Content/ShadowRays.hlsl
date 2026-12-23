@@ -193,9 +193,11 @@ void TraceMain(uint3 id : SV_DispatchThreadID)
     float2 folded = Textures[frame.GBufferNormal].Load(texel).xy;
     float3 normal = DecodeNormal(folded);
     float3 toCamera = ToCamera(frame, position);
-    if (dot(normal, toCamera) < 0)
+    float facing = dot(normal, toCamera);
+    if (facing < 0)
     {
-        normal = -normal;
+        // A smooth normal at a rounded edge leans a little away: mirrored to the camera's side it still leaves the surface.
+        normal -= 2 * facing * toCamera;
     }
 
     float viewDepth = dot(float4(position, 1), frame.DepthAxis);

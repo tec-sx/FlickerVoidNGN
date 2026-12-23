@@ -35,6 +35,14 @@ public sealed class MasterCodeTests
     }
 
     [Fact]
+    public void SaysWhereTheParametersStartSoAMasterMayReadARowOfThemByItself()
+    {
+        string code = MasterCode.Generate("Brick.hlsl", _parameters, 96);
+
+        code.Should().Contain("static const uint MasterParametersOffset = 96;");
+    }
+
+    [Fact]
     public void IncludesTheMastersSurfaceBetweenTheSceneShadersCodeAndTheGeometryPass()
     {
         string code = MasterCode.Generate("Brick.hlsl", _parameters, 96);

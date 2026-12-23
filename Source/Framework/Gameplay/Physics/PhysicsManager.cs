@@ -264,9 +264,10 @@ public sealed class PhysicsManager : IDisposable
             throw new InvalidOperationException("The entity already has a body.");
         }
 
-        if (description.Kind == BodyKindType.Dynamic && Shapes.GetKind(description.Shape) == ShapeKindType.Triangles)
+        ShapeKindType shape = Shapes.GetKind(description.Shape);
+        if (description.Kind == BodyKindType.Dynamic && (shape == ShapeKindType.Triangles || shape == ShapeKindType.HeightField))
         {
-            throw new ArgumentException("Triangles have no inside, so only static and kinematic bodies take them.", nameof(description));
+            throw new ArgumentException("Triangles and height fields have no inside, so only static and kinematic bodies take them.", nameof(description));
         }
 
         if (!IsWithin(description.Mass, MostMass) || !IsWithin(description.Friction, MostMass) || !IsWithin(description.Restitution, 1))
@@ -991,8 +992,8 @@ public sealed class PhysicsManager : IDisposable
     }
 
     /// <summary>
-    /// Adds to each area's list the triangles of every surface whose box meets it, where it stands: what paths are built over. The
-    /// bodies are walked once however many areas are asked for.
+    /// Adds to each area's list the triangles of every surface whose box meets it, where it stands: what paths are built over; of a
+    /// height field only the squares in the area. The bodies are walked once however many areas are asked for.
     /// </summary>
     public void GetSurfaces(ReadOnlySpan<Bounds> areas, ReadOnlySpan<TriangleList> into)
     {
@@ -1010,7 +1011,7 @@ public sealed class PhysicsManager : IDisposable
             {
                 if (box.Intersects(areas[i]))
                 {
-                    Shapes.WriteTriangles(_table.Shapes[row], in world, into[i]);
+                    Shapes.WriteTriangles(_table.Shapes[row], in world, in areas[i], into[i]);
                 }
             }
         }
