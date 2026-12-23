@@ -51,6 +51,12 @@ public sealed class FlowNodeRoot : IJsonRoot
         return game.Flow.Nodes.NamesEntity(text, key);
     }
 
+    /// <summary>A node's tags are its rules'.</summary>
+    public bool NamesTag(string? rule, string key)
+    {
+        return _scene is not null && rule is not null && _scene.View.Game.Rules.NamesTag(rule, key);
+    }
+
     public JsonNode? Read()
     {
         return _node;

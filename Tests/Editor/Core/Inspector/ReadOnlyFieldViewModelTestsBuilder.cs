@@ -47,6 +47,11 @@ internal static class ReadOnlyFieldViewModelTestsBuilder
             return false;
         }
 
+        public bool NamesTag(string? rule, string key)
+        {
+            return false;
+        }
+
         public bool NamesEntity(string? rule, string key)
         {
             return false;

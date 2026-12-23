@@ -60,6 +60,18 @@ public sealed class ComponentJsonRoot : IJsonRoot
         return kind.NamesEntity(key);
     }
 
+    /// <summary>Whether the game's kind names the field a tag (<see cref="Straylight.Framework.Entities.ComponentKind.SetTag"/>), or the rule's kind does.</summary>
+    public bool NamesTag(string? rule, string key)
+    {
+        if (rule is not null)
+        {
+            return _scene.View.Game.Rules.NamesTag(rule, key);
+        }
+
+        Straylight.Framework.Entities.ComponentKind? kind = _scene.View.Game.Components.Find(_kind);
+        return kind is not null && kind.NamesTag(key);
+    }
+
     public EditorScene? Scene
     {
         get { return _scene; }

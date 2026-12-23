@@ -5,6 +5,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Senses;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
@@ -63,6 +64,7 @@ public sealed partial class ViewportViewModel
             _landscape.Draw(overlay);
         }
 
+        DrawSenses(overlay);
         foreach (Entity entity in Selection.Entities)
         {
             if (world.IsAlive(entity))
@@ -166,6 +168,8 @@ public sealed partial class ViewportViewModel
         {
             DrawFrustum(overlay, world, selected, transform);
         }
+
+        SensesMarks.Draw(overlay, world, selected, in transform);
 
         VolumeOutline outline;
         if (VolumeOutline.TryRead(selected.Entry, out outline))

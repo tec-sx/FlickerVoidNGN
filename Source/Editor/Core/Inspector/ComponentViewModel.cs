@@ -5,6 +5,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Senses;
 using Straylight.Editor.Core.Water;
 
 namespace Straylight.Editor.Core.Inspector;
@@ -120,6 +121,7 @@ public sealed partial class ComponentViewModel : ObservableObject
             }
             else
             {
+                Dictionary<string, FieldViewModel> named = new Dictionary<string, FieldViewModel>();
                 foreach (JsonFieldValue child in whole.GetChildren())
                 {
                     FieldViewModel field = FieldFactory.Create(child, files);
@@ -130,6 +132,22 @@ public sealed partial class ComponentViewModel : ObservableObject
                     }
 
                     fields.Add(field);
+                    named.Add(child.Key, field);
+                }
+
+                object? drawn = null;
+                if (component == SightShape.PerceiverKind)
+                {
+                    drawn = PerceiverViewModel.Create(scene, entity, named);
+                }
+                else if (component == SightShape.SensesKind)
+                {
+                    drawn = SensesViewModel.Create(named);
+                }
+
+                if (drawn is not null)
+                {
+                    Body = drawn;
                 }
             }
         }
@@ -190,6 +208,18 @@ public sealed partial class ComponentViewModel : ObservableObject
             if (water is not null)
             {
                 return water.Summary;
+            }
+
+            PerceiverViewModel? perceiver = Body as PerceiverViewModel;
+            if (perceiver is not null)
+            {
+                return perceiver.Summary;
+            }
+
+            SensesViewModel? senses = Body as SensesViewModel;
+            if (senses is not null)
+            {
+                return senses.Summary;
             }
 
             List<string> parts = [];
@@ -270,6 +300,12 @@ public sealed partial class ComponentViewModel : ObservableObject
         if (water is not null)
         {
             water.Refresh();
+        }
+
+        PerceiverViewModel? perceiver = Body as PerceiverViewModel;
+        if (perceiver is not null)
+        {
+            perceiver.Refresh();
         }
     }
 }

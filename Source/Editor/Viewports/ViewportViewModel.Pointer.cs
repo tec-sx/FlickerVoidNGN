@@ -16,7 +16,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        if (PressJoint(pixel, width, height))
+        if (PressJoint(pixel, width, height) || PressSight(pixel, width, height))
         {
             return;
         }
@@ -42,6 +42,11 @@ public sealed partial class ViewportViewModel
         if (architect is not null)
         {
             architect.PointerPressed(pixel, width, height, additive);
+            return;
+        }
+
+        if (PressSight(pixel, width, height))
+        {
             return;
         }
 
@@ -97,18 +102,26 @@ public sealed partial class ViewportViewModel
 
         MeshTools.Point(pixel, width, height);
         HoverCharacter(pixel, width, height);
+        if (MoveSight(pixel, width, height))
+        {
+            return;
+        }
+
         Mode.PointerMoved(pixel, width, height);
     }
 
     public void PointerLeft()
     {
         UnhoverCharacter();
+        SightHandles.Leave();
+        Notice.Leave();
         Mode.PointerLeft();
     }
 
     public void PointerReleased()
     {
         MeshTools.Release();
+        ReleaseSight();
         Mode.PointerReleased();
     }
 }

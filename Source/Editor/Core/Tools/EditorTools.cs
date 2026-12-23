@@ -40,6 +40,7 @@ public sealed class EditorTools
         TerrainTools.Register(tools);
         FoliageTools.Register(tools);
         Water.WaterTools.Register(tools);
+        Senses.SensesTools.Register(tools);
         return tools;
     }
 

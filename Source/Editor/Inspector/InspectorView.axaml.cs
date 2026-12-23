@@ -72,6 +72,16 @@ public sealed partial class InspectorView : UserControl
         main.Viewport.TakeToolOf(main.Viewport.Selection.Selected);
     }
 
+    private void OnAskNotice(object? sender, RoutedEventArgs e)
+    {
+        Window? window = TopLevel.GetTopLevel(this) as Window;
+        MainWindowViewModel? main = window?.DataContext as MainWindowViewModel;
+        if (main is not null)
+        {
+            main.Viewport.ToggleNotice();
+        }
+    }
+
     private void OnEditBuilding(object? sender, RoutedEventArgs e)
     {
         Window? window = TopLevel.GetTopLevel(this) as Window;

@@ -94,6 +94,18 @@ public sealed class JsonFieldValue : IEditableValue
         return _root.NamesEntity(rule, Key);
     }
 
+    /// <summary>Whether this text value names a tag, where its root or the rule it sits in says so.</summary>
+    public bool NamesTag()
+    {
+        if (Type != typeof(string) || _path.Length == 0)
+        {
+            return false;
+        }
+
+        string? rule = FindRule();
+        return _root.NamesTag(rule, Key);
+    }
+
     /// <summary>The scene whose entities a value naming one picks from, or null.</summary>
     public EditorScene? Scene
     {

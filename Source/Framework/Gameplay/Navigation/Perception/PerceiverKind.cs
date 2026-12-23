@@ -31,6 +31,9 @@ internal sealed class PerceiverKind : ComponentKind
         SetRange("sightAngle", 0, 360);
         SetRange("hearingRange", 0, PerceptionTable.MostRange);
         SetRange("nearRange", 0, 5);
+        SetMinimum("eyeHeight", 0);
+        SetTag("notices");
+        SetDefaults("{ \"sightRange\": 10, \"sightAngle\": 120, \"hearingRange\": 15, \"eyeHeight\": 1.6, \"lineOfSight\": true, \"interval\": 0.2, \"nearRange\": 0, \"notices\": \"\" }");
     }
 
     public override bool IsSaved

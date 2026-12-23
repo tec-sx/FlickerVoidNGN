@@ -31,6 +31,12 @@ public static class ComponentChoices
         ["scannable"] = "Scan",
         ["mapMarker"] = "Pin",
         ["perception"] = "Visible",
+        ["perceiver"] = "Eye",
+        ["perceivable"] = "Eye",
+        ["senses"] = "Eye",
+        ["footsteps"] = "Ear",
+        ["soundPortal"] = "Ear",
+        ["soundMask"] = "Ear",
         ["outline"] = "Outline",
         ["vehicle"] = "Vehicle",
         ["building"] = "Building",
@@ -72,6 +78,7 @@ public static class ComponentChoices
         ["Props"] = "Prop",
         ["Foliage"] = "Tree",
         ["Creations"] = "Cube",
+        ["Senses"] = "Eye",
     };
 
     /// <summary>The icon of everything: the inspector rail's All.</summary>

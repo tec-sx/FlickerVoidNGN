@@ -4,6 +4,8 @@
              xmlns:viewports="using:Straylight.Editor.Viewports"
              xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:senses="using:Straylight.Editor.Core.Senses"
              xmlns:toasts="using:Straylight.Editor.Core.Toasts"
              xmlns:buildings="using:Straylight.Editor.Buildings"
              xmlns:characters="using:Straylight.Editor.Core.Characters"
@@ -94,6 +96,53 @@
         </ToggleButton>
       </StackPanel>
     </Border>
+    <!-- "What do they notice?": whose senses are asked, what the one at the mouse does and wears, and a way out. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+            IsVisible="{Binding Notice.IsOn}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Eye}" />
+        <TextBlock Text="{Binding Notice.Watcher}" VerticalAlignment="Center" />
+        <Border Classes="vsep" />
+        <timelines:ButtonGroup Classes="segments" SelectedIndex="{Binding Notice.PaceIndex, Mode=TwoWay}" AutomationProperties.Name="What the one at the mouse does">
+          <ListBoxItem Content="Still" ToolTip.Tip="Standing still" />
+          <ListBoxItem Content="Walks" ToolTip.Tip="Walking" />
+          <ListBoxItem Content="Runs" ToolTip.Tip="Running" />
+        </timelines:ButtonGroup>
+        <ItemsControl ItemsSource="{Binding Notice.Wears}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="senses:WearChoice">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsWorn}" ToolTip.Tip="{Binding Tag}">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="vsep" />
+        <Button Classes="viewportIcon text" Command="{Binding ToggleNoticeCommand}" ToolTip.Tip="Leave (Escape or N)">
+          <TextBlock Text="Leave" VerticalAlignment="Center" />
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- What would be noticed of one at the mouse. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding Notice.HasReadout}">
+      <Border Classes="planTag" Canvas.Left="{Binding Notice.Left}" Canvas.Top="{Binding Notice.Top}">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="title small" Text="{Binding Notice.Verdict}" />
+          <TextBlock Classes="faint small" Text="{Binding Notice.Reason}" IsVisible="{Binding Notice.Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="1">
+            <TextBlock Classes="faint small" Text="Light" />
+            <TextBlock Grid.Column="1" Classes="small" Text="{Binding Notice.LightText}" />
+            <TextBlock Grid.Row="1" Classes="faint small" Text="Seen" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding Notice.SeenText}" />
+            <TextBlock Grid.Row="2" Classes="faint small" Text="Heard" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="small" Text="{Binding Notice.HeardText}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Canvas>
     <!-- The character's names over the view: joints, sockets and IK targets. -->
     <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCharacter}">
       <ItemsControl.ItemsPanel>

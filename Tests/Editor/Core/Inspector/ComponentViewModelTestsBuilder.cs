@@ -36,6 +36,10 @@ internal sealed class ComponentViewModelTestsBuilder : IDisposable
         { "id": "00000000000000d3", "name": "Walker", "transform": {}, "wades": { "floatDepth": 1.3 } }
         """;
 
+    public const string Keeper = """
+        { "id": "00000000000000e1", "name": "Keeper", "transform": {}, "perceiver": { "sightRange": 12 }, "senses": { "calmSeconds": 0 } }
+        """;
+
     private readonly EditorSceneTestsBuilder _scenes = new EditorSceneTestsBuilder();
 
     public EditorScene Scene
