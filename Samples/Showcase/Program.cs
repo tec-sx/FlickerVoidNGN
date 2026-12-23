@@ -5,6 +5,7 @@ using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Camera.Transitions;
@@ -20,7 +21,8 @@ namespace Straylight.Samples.Showcase;
 /// cut open, and a tavern by the light of its candles. <c>--window</c> shows them, going from one to the next as
 /// <see cref="LevelSystem"/> says; with no window it plays 60 frames of the first level and draws nothing.
 /// <c>--scene Wood</c> names the level, <c>--camera Low</c> one of its cameras and <c>--hour 15</c> the hour. <c>--picture wood.png</c>
-/// draws it off screen, <c>--width 960</c> across (1920 when not given, at 16 to 9), and writes the last frame; <c>--frames N</c> plays
+/// draws it off screen, <c>--width 960</c> across (1920 when not given, at 16 to 9), and writes the last frame; <c>--edges Msaa4x</c> says how edges are smoothed (Off, Cmaa2,
+/// Msaa4x, Dlaa or DlssQuality), <c>--frames N</c> plays
 /// N frames, <c>--profile</c> tells what each part of the frame costs, <c>--validation</c> turns the graphics device's checks on, and
 /// <c>--check</c> reads all the content and fails when anything in it is wrong.
 /// </summary>
@@ -111,6 +113,14 @@ public static class Program
                 renderer.Sky = true;
                 renderer.Profiling = profiling;
                 renderer.Profile.Window = ProfiledFrames;
+            }
+
+            string? edges = ReadText(args, "--edges");
+            ConfigVariable? antiAliasing = game.Engine.Configuration.FindVariable("r.AntiAliasing");
+            if (edges is not null && antiAliasing is not null && !antiAliasing.TrySet(edges))
+            {
+                Console.Error.WriteLine(antiAliasing.DescribeInvalid(edges));
+                return 1;
             }
 
             float hour = ReadNumber(args, "--hour", -1);
