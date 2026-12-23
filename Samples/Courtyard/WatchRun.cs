@@ -1,0 +1,76 @@
+using System;
+using System.Numerics;
+using Straylight.Extensions.Senses;
+using Straylight.Extensions.Senses.Awareness;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+
+namespace Straylight.Samples.Courtyard;
+
+/// <summary>
+/// The night watch of <c>--watch</c>: on a night with no moon the player walks past a keeper, first through the dark and then under
+/// a lamp. It fails unless the keeper made nothing of the player in the dark and was sure of it in the light.
+/// </summary>
+public static class WatchRun
+{
+    public const string ScenePath = "Scenes/Watch.slscene";
+
+    // The lamp stands at 3 and reaches 5 metres: left of this the player walks in the dark.
+    private const float LampEdge = -1.5f;
+
+    private static readonly Vector3 Goal = new Vector3(6, 0, -1);
+
+    public static int Play(Game game)
+    {
+        Entity keeper = game.Names.Find(new EntityId(5));
+        Entity player = game.Names.Find(new EntityId(6));
+        AwarenessTable awareness = game.Modules.Get<SensesExtension>().Awareness;
+        game.Navigation.Movers.MoveTo(player, Goal, false);
+        TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
+        AwarenessType dark = AwarenessType.None;
+        AwarenessType lit = AwarenessType.None;
+        while (true)
+        {
+            if (game.Engine.Time.IsManual)
+            {
+                game.Engine.Time.Advance(step);
+            }
+
+            if (!game.RunFrame())
+            {
+                break;
+            }
+
+            AwarenessType stage = awareness.GetStage(keeper, player);
+            Vector3 place = game.Transforms.GetWorldPosition(player);
+            if (place.X < LampEdge)
+            {
+                dark = Higher(dark, stage);
+            }
+            else
+            {
+                lit = Higher(lit, stage);
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("In the dark the keeper's awareness of the player came to " + dark + ", in the lamp's light to " + lit + ".");
+        if (dark == AwarenessType.None && lit == AwarenessType.Sure)
+        {
+            return 0;
+        }
+
+        Console.Error.WriteLine("The keeper should notice nothing in the dark and be sure in the light.");
+        return 1;
+    }
+
+    private static AwarenessType Higher(AwarenessType one, AwarenessType other)
+    {
+        if (other > one)
+        {
+            return other;
+        }
+
+        return one;
+    }
+}

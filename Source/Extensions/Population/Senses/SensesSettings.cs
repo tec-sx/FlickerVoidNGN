@@ -45,6 +45,9 @@ public sealed class SensesSettings
     /// <summary>Seconds between two samples of how a subject shows.</summary>
     public float SampleInterval = 0.25f;
 
+    /// <summary>As many samples as a frame takes; the rest wait their turn, showing as they did before.</summary>
+    public int SamplesPerFrame = 100;
+
     /// <summary>How much longer a sound's way counts round something solid in one room, and through a wall between two.</summary>
     public float Occluded = 2;
     public float ThroughWalls = 3;

@@ -258,6 +258,31 @@ public sealed class PerceptionTableTests
     }
 
     [Fact]
+    public void LooksPastTheFramesRaysComeFirstInTheNext()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.Interval = 0.05f;
+        for (int i = 0; i < 100; i++)
+        {
+            builder.Watcher(new Vector3(i * 40, 0, 0), Vector3.UnitZ, senses);
+            perception.AddPerceivable(builder.Place(new Vector3(i * 40, 0, 2)), 1.6f, builder.Person);
+        }
+
+        perception.RaysPerFrame = 10;
+        int seen = 0;
+        for (int frame = 0; frame < 14; frame++)
+        {
+            builder.Frame();
+            perception.Rays.Should().BeLessThanOrEqualTo(10);
+            seen += perception.Seen.Length;
+        }
+
+        seen.Should().Be(100);
+    }
+
+    [Fact]
     public void AHeardNoiseTellsHowLoudItWas()
     {
         using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();

@@ -8,6 +8,7 @@ using Straylight.Extensions.Camera;
 using Straylight.Extensions.Character;
 using Straylight.Extensions.Debug;
 using Straylight.Extensions.Music;
+using Straylight.Extensions.Senses;
 using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Skeletons;
@@ -41,7 +42,7 @@ public sealed class CourtyardSetup : GameSetup
         KeeperBody.Add(keeper, reach, made);
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new VehiclesExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new DrivingKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
+        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new SensesExtension(), new VehiclesExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new DrivingKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
         options.DataFolder = "Data";
         options.Seed = 1;
     }

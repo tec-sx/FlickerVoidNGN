@@ -35,6 +35,7 @@ internal sealed class SensesSystem : GameSystem
     private readonly SmellSense _smell;
     private readonly Telling _telling;
     private readonly EventList<StepEvent> _steps;
+    private bool _isLit;
 
     public SensesSystem(Game game, SensesSettings settings)
         : base("Senses")
@@ -70,6 +71,12 @@ internal sealed class SensesSystem : GameSystem
         if (_game.Direction is not null)
         {
             mood = _game.Direction.Mood.Current;
+            if (!_isLit)
+            {
+                // The game's first picture lays the mood after this: until then a night would be as light as day.
+                _isLit = true;
+                return;
+            }
         }
 
         RenderScene scene = _game.Lighting.GetScene(RenderLayers.World);

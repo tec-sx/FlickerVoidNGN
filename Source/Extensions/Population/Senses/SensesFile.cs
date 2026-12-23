@@ -88,6 +88,7 @@ internal static class SensesFile
 
         settings.NearStrength = fields.Number("nearStrength"u8, settings.NearStrength, 0, 1);
         settings.SampleInterval = fields.Number("sampleInterval"u8, settings.SampleInterval, 0.02f, 10);
+        settings.SamplesPerFrame = (int)fields.Number("samplesPerFrame"u8, settings.SamplesPerFrame, 1, 100000);
         settings.Occluded = fields.Number("occluded"u8, settings.Occluded, 1, 100);
         settings.ThroughWalls = fields.Number("throughWalls"u8, settings.ThroughWalls, 1, 100);
         settings.RainMask = fields.Number("rainMask"u8, settings.RainMask, 0, 1);

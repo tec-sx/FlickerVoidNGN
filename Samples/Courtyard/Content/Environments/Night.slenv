@@ -1,0 +1,11 @@
+{
+  "values": {
+    "ambient": { "keys": [ { "time": 0, "value": 0.04 } ] },
+    "sunIntensity": { "keys": [ { "time": 0, "value": 0 } ] },
+    "moonIntensity": { "keys": [ { "time": 0, "value": 0 } ] },
+    "skyZenith": { "keys": [ { "time": 0, "value": [0.003, 0.004, 0.01] } ] },
+    "skyHorizon": { "keys": [ { "time": 0, "value": [0.01, 0.012, 0.02] } ] },
+    "skyGround": { "keys": [ { "time": 0, "value": [0.002, 0.002, 0.002] } ] },
+    "starIntensity": { "keys": [ { "time": 0, "value": 1.5 } ] }
+  }
+}

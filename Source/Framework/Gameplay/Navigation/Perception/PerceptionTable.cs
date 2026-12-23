@@ -51,6 +51,10 @@ public sealed class PerceptionTable
     private double _time;
     private float _farthestHearing;
     private int _looks;
+    private int _rays;
+
+    // The row whose look comes first: where the last update ran out of rays, else 0.
+    private int _firstRow;
 
     internal PerceptionTable(TransformManager transforms, PhysicsManager physics, TagRegistry tags, ProximityGrid proximity, float cellSize)
     {
@@ -84,6 +88,21 @@ public sealed class PerceptionTable
             return _looks;
         }
     }
+
+    /// <summary>The rays the last update's looks cast.</summary>
+    public int Rays
+    {
+        get
+        {
+            return _rays;
+        }
+    }
+
+    /// <summary>
+    /// As many rays as an update's looks cast before the rest wait for the next one, where they come first. A look is never cut
+    /// short, so the last may go over it.
+    /// </summary>
+    public int RaysPerFrame { get; set; } = 1000;
 
     /// <summary>What came into a perceiver's sight in the last update.</summary>
     public ReadOnlySpan<PerceptionEvent> Seen
@@ -325,6 +344,7 @@ public sealed class PerceptionTable
         _lostEventCount = 0;
         _heardEventCount = 0;
         _looks = 0;
+        _rays = 0;
         _time += seconds;
         for (int i = 0; i < _goneCount; i++)
         {
@@ -334,12 +354,26 @@ public sealed class PerceptionTable
         _goneCount = 0;
         _ears.Update();
         Hear();
+        TakeLooks();
+    }
+
+    private void TakeLooks()
+    {
         ReadOnlySpan<Entity> perceivers = _perceivers.Entities;
-        for (int row = 0; row < perceivers.Length; row++)
+        int first = _firstRow;
+        _firstRow = 0;
+        for (int i = 0; i < perceivers.Length; i++)
         {
+            int row = (first + i) % perceivers.Length;
             if (_nextLooks[row] > _time)
             {
                 continue;
+            }
+
+            if (_rays >= RaysPerFrame)
+            {
+                _firstRow = row;
+                return;
             }
 
             float interval = _descriptions[row].Interval;
@@ -459,6 +493,7 @@ public sealed class PerceptionTable
         Ray ray = new Ray(eyes, direction);
         float reach = distance - LineTolerance;
         RayHit hit;
+        _rays++;
         if (!_physics.Raycast(in ray, reach, Walls, out hit))
         {
             return false;
@@ -469,6 +504,7 @@ public sealed class PerceptionTable
             return true;
         }
 
+        _rays++;
         int hits = _physics.RaycastAll(in ray, reach, Walls, _hits);
         for (int i = 0; i < hits; i++)
         {

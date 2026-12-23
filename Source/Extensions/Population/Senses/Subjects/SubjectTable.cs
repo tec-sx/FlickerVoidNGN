@@ -23,10 +23,14 @@ public sealed class SubjectTable
     private readonly LightSampler _light;
     private readonly MarkList _marks;
     private readonly List<Entity> _watched = new List<Entity>();
+
+    // Those whose sample is due but came after the frame's last, first come first.
+    private readonly List<Entity> _waiting = new List<Entity>(64);
     private SubjectState[] _states = new SubjectState[64];
     private Vector3[] _places = new Vector3[64];
     private double[] _sampledAt = new double[64];
     private double[] _nextSamples = new double[64];
+    private bool[] _waits = new bool[64];
     private LightingMood? _mood;
     private double _time;
 
@@ -109,6 +113,7 @@ public sealed class SubjectTable
         _time += seconds;
         _mood = mood;
         Samples = 0;
+        SampleWaiting();
         for (int i = 0; i < _watched.Count; i++)
         {
             if (_game.Transforms.Has(_watched[i]))
@@ -127,19 +132,51 @@ public sealed class SubjectTable
             row = Add(subject);
         }
 
-        if (_nextSamples[row] <= _time)
+        if (_nextSamples[row] <= _time && !_waits[row])
         {
-            Sample(row, subject);
-            _nextSamples[row] += _settings.SampleInterval;
-            if (_nextSamples[row] <= _time)
+            if (Samples < _settings.SamplesPerFrame)
             {
-                // Looked at again after a while: from here on at its own turn within the interval.
-                float turn = 1 - ((row * 0.618034f) % 1);
-                _nextSamples[row] = _time + (_settings.SampleInterval * turn);
+                SampleDue(row, subject);
+            }
+            else
+            {
+                _waits[row] = true;
+                _waiting.Add(subject);
             }
         }
 
         return ref _states[row];
+    }
+
+    private void SampleWaiting()
+    {
+        int taken = 0;
+        while (taken < _waiting.Count && Samples < _settings.SamplesPerFrame)
+        {
+            Entity subject = _waiting[taken];
+            taken++;
+            int row = _map.GetRow(subject);
+            _waits[row] = false;
+            if (_game.Transforms.Has(subject))
+            {
+                SampleDue(row, subject);
+            }
+        }
+
+        _waiting.RemoveRange(0, taken);
+    }
+
+    private void SampleDue(int row, Entity subject)
+    {
+        bool isFirst = _sampledAt[row] < 0;
+        Sample(row, subject);
+        _nextSamples[row] += _settings.SampleInterval;
+        if (isFirst || _nextSamples[row] <= _time)
+        {
+            // Looked at for the first time or again after a while: from here on at its own turn within the interval.
+            float turn = 1 - ((row * 0.618034f) % 1);
+            _nextSamples[row] = _time + (_settings.SampleInterval * turn);
+        }
     }
 
     /// <summary>What it wears or carries changed, so the next look samples it.</summary>
@@ -181,6 +218,7 @@ public sealed class SubjectTable
         for (int i = 0; i < destroyed.Length; i++)
         {
             _watched.Remove(destroyed[i]);
+            _waiting.Remove(destroyed[i]);
             int row;
             int moved;
             if (_map.Remove(destroyed[i], out row, out moved))
@@ -189,6 +227,7 @@ public sealed class SubjectTable
                 _places[row] = _places[moved];
                 _sampledAt[row] = _sampledAt[moved];
                 _nextSamples[row] = _nextSamples[moved];
+                _waits[row] = _waits[moved];
             }
         }
     }
@@ -202,11 +241,13 @@ public sealed class SubjectTable
             Array.Resize(ref _places, row * 2);
             Array.Resize(ref _sampledAt, row * 2);
             Array.Resize(ref _nextSamples, row * 2);
+            Array.Resize(ref _waits, row * 2);
         }
 
         _states[row] = default;
         _sampledAt[row] = -1;
         _nextSamples[row] = 0;
+        _waits[row] = false;
         return row;
     }
 
