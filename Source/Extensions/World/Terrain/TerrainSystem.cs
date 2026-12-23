@@ -9,12 +9,16 @@ namespace Straylight.Extensions.Terrain;
 internal sealed class TerrainSystem : GameSystem
 {
     private readonly TerrainTable _table;
+    private readonly TerrainPathKind _paths;
+    private readonly TerrainAreaKind _areas;
     private readonly bool _afterLoads;
 
-    public TerrainSystem(TerrainTable table, bool afterLoads)
+    public TerrainSystem(TerrainTable table, TerrainPathKind paths, TerrainAreaKind areas, bool afterLoads)
         : base("Terrain")
     {
         _table = table;
+        _paths = paths;
+        _areas = areas;
         _afterLoads = afterLoads;
         RunsWhileEditing = true;
         RunsWhilePaused = true;
@@ -22,6 +26,8 @@ internal sealed class TerrainSystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
+        _paths.Follow();
+        _areas.Follow();
         if (_afterLoads)
         {
             _table.SettleLoaded();

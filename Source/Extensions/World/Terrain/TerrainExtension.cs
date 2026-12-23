@@ -19,6 +19,7 @@ public sealed class TerrainExtension : GameModule
     public const int Order = -10;
 
     private TerrainTable? _table;
+    private TerrainModifiers? _modifiers;
     private TerrainSystem? _system;
     private TerrainSystem? _loads;
 
@@ -39,12 +40,26 @@ public sealed class TerrainExtension : GameModule
         }
     }
 
+    /// <summary>What is laid over the ground without touching it, once the extension is loaded.</summary>
+    public TerrainModifiers Modifiers
+    {
+        get
+        {
+            return _modifiers!;
+        }
+    }
+
     public override void Load(Game game)
     {
-        _table = new TerrainTable(game);
+        _modifiers = new TerrainModifiers(game);
+        _table = new TerrainTable(game, _modifiers);
+        TerrainPathKind paths = new TerrainPathKind(game, _table, _modifiers);
+        TerrainAreaKind areas = new TerrainAreaKind(game, _table, _modifiers);
         game.Components.Register(new TerrainKind(_table));
-        _system = new TerrainSystem(_table, false);
-        _loads = new TerrainSystem(_table, true);
+        game.Components.Register(paths);
+        game.Components.Register(areas);
+        _system = new TerrainSystem(_table, paths, areas, false);
+        _loads = new TerrainSystem(_table, paths, areas, true);
         game.Frame.Add(FramePhaseType.Logic, _system, Order);
         game.Frame.Add(FramePhaseType.Settled, _loads, Order);
     }

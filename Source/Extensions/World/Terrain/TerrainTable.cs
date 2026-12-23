@@ -7,6 +7,7 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Terrain.Ground;
+using Straylight.Extensions.Terrain.Modifiers;
 using Straylight.Extensions.Terrain.Tiles;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -29,6 +30,8 @@ public sealed class TerrainTable
     private readonly uint[] _control = new uint[TerrainGrid.TileSamples * TerrainGrid.TileSamples];
     private readonly byte[] _cells = new byte[TerrainGrid.TileCells * TerrainGrid.TileCells];
     private readonly TerrainTiles _tiles;
+    private readonly TerrainModifiers _modifiers;
+    private readonly ModifierRaster _raster = new ModifierRaster();
     private TerrainGrid? _grid;
     private Entity _ground = Entity.None;
     private string _path = string.Empty;
@@ -37,9 +40,10 @@ public sealed class TerrainTable
     private bool _turnTold;
     private bool _isFresh;
 
-    internal TerrainTable(Game game)
+    internal TerrainTable(Game game, TerrainModifiers modifiers)
     {
         _game = game;
+        _modifiers = modifiers;
         _log = game.Engine.Log.Category("Terrain");
         _tiles = new TerrainTiles(game);
         game.Engine.Resources.Changed += FollowFile;
@@ -86,7 +90,7 @@ public sealed class TerrainTable
     {
         get
         {
-            return _grid is null || !_grid.IsWaiting(TileFlags.Waiting);
+            return _grid is null || (!_modifiers.IsWaiting && !_grid.IsWaiting(TileFlags.Waiting));
         }
     }
 
@@ -709,6 +713,7 @@ public sealed class TerrainTable
 
     private void MakeFinal(TerrainGrid grid, List<Bounds>? changes)
     {
+        _modifiers.Refresh(grid);
         for (int tile = 0; tile < grid.Flags.Length; tile++)
         {
             if ((grid.Flags[tile] & TileFlags.Ground) == 0)
@@ -745,6 +750,8 @@ public sealed class TerrainTable
             Array.Copy(grid.BaseCells, from, _cells, row * TerrainGrid.TileCells, TerrainGrid.TileCells);
         }
 
+        ReadOnlySpan<Modifier> modifiers = _modifiers.Order;
+        _raster.Lay(grid, tileX, tileZ, modifiers, _heights, _control, _cells);
         return grid.SetFinal(tileX, tileZ, _heights, _control, _cells);
     }
 

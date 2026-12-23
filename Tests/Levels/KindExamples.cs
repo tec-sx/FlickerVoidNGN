@@ -74,6 +74,8 @@ public static class KindExamples
         // Extensions.
         new KindExample("flock", "{ \"count\": 12, \"size\": [20, 5, 9], \"speed\": 6, \"sight\": 3, \"spacing\": 0.5 }"),
         new KindExample("terrain", "{ \"file\": \"Scenes/Hill.slterrain\" }"),
+        new KindExample("terrainPath", "{ \"points\": [[0, 1, 0], [22, 1.5, 4], [41, 2, 18]], \"width\": 5, \"widths\": [5, 6, 4], \"bank\": 3, \"mode\": \"raise\", \"layer\": \"Road\" }"),
+        new KindExample("terrainArea", "{ \"outline\": [[0, 0], [18, 0], [18, 12], [0, 12]], \"height\": 16, \"bank\": 4, \"mode\": \"lower\", \"layer\": \"Road\", \"hole\": true }"),
         new KindExample("building", """
             { "wall": 0.25, "floor": 0.15, "material": "Engine/Rendering/Materials/Concrete.slmat", "storeys": [ { "level": 0.5, "height": 3.1, "ceiling": true,
               "corners": [ { "id": 1, "x": 0, "z": 0 }, { "id": 2, "x": 6, "z": 0 }, { "id": 3, "x": 6, "z": 4 }, { "id": 4, "x": 0, "z": 4 } ],

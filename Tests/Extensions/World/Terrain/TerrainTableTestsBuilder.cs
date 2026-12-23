@@ -39,6 +39,14 @@ public sealed class TerrainTableTestsBuilder : IDisposable
 
     public TerrainExtension Extension { get; } = new TerrainExtension();
 
+    public TerrainModifiers Modifiers
+    {
+        get
+        {
+            return Extension.Modifiers;
+        }
+    }
+
     public Game Game
     {
         get
@@ -151,6 +159,15 @@ public sealed class TerrainTableTestsBuilder : IDisposable
         return Table;
     }
 
+    /// <summary>A new entity for a modifier to belong to, by the id its scene file would give it.</summary>
+    public Entity AddOwner(ulong id)
+    {
+        Entity owner = Game.Entities.Create();
+        Game.Transforms.Add(owner, Transform.Identity, Entity.None);
+        Game.Names.Set(owner, new EntityId(id), "Owner");
+        return owner;
+    }
+
     /// <summary>A flat ground at a new entity's place.</summary>
     public Entity Create()
     {
@@ -158,7 +175,7 @@ public sealed class TerrainTableTestsBuilder : IDisposable
         Transform place = Transform.Identity;
         place.Position = _place;
         Game.Transforms.Add(ground, in place, Entity.None);
-        Game.Names.Set(ground, new EntityId(99), "Ground");
+        Game.Names.Set(ground, new EntityId(1000000 + (ulong)Game.Entities.Count), "Ground");
         TerrainLayer[] layers = new TerrainLayer[]
         {
             new TerrainLayer("Grass", Game.Tags.Get("Surface.Grass"), GrassColor),
