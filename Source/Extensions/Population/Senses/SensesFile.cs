@@ -124,14 +124,8 @@ internal static class SensesFile
             FieldReader item = fields.Over(row, where + index);
             index++;
             Tag tag;
-            if (!TryReadNew(item, key, tags, named, out tag))
+            if (!TryReadNew(item, key, tags, named, mostRows, out tag))
             {
-                continue;
-            }
-
-            if (into.Count == mostRows)
-            {
-                item.TellWhole("is one more than the " + mostRows + " there may be, so it is left out.");
                 continue;
             }
 
@@ -169,7 +163,7 @@ internal static class SensesFile
             FieldReader item = fields.Over(row, path + "'s wear " + index);
             index++;
             Tag tag;
-            if (!TryReadNew(item, "tag"u8, tags, named, out tag))
+            if (!TryReadNew(item, "tag"u8, tags, named, SubjectTable.MostWear, out tag))
             {
                 continue;
             }
@@ -183,12 +177,18 @@ internal static class SensesFile
         }
     }
 
-    private static bool TryReadNew(FieldReader item, ReadOnlySpan<byte> key, TagRegistry tags, HashSet<Tag> named, out Tag tag)
+    private static bool TryReadNew(FieldReader item, ReadOnlySpan<byte> key, TagRegistry tags, HashSet<Tag> named, int most, out Tag tag)
     {
         tag = item.KnownTag(key, tags);
         if (tag.IsNone)
         {
             item.TellWhole("names no known tag, so it is left out.");
+            return false;
+        }
+
+        if (named.Count == most)
+        {
+            item.TellWhole("is one more than the " + most + " there may be, so it is left out.");
             return false;
         }
 

@@ -20,6 +20,9 @@ public sealed class SubjectTable
     /// <summary>As many samples as a frame takes; the rest wait their turn, showing as they did before.</summary>
     public const int SamplesPerFrame = 100;
 
+    // One bit each in what a subject wears.
+    internal const int MostWear = 64;
+
     // In seconds, between two samples of one subject.
     private const float SampleInterval = 0.25f;
 
