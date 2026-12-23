@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Navigation.Movers;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
@@ -14,14 +15,17 @@ internal sealed class WadesKind : ComponentKind
     private const float DefaultDepth = 1.25f;
 
     private readonly WadeTable _wades;
+    private readonly MoverTable _movers;
 
-    public WadesKind(WadeTable wades)
-        : base(Key, 5)
+    // Read after the movers.
+    public WadesKind(WadeTable wades, MoverTable movers)
+        : base(Key, 21)
     {
         BelongsToWorld = true;
         SetRange("floatDepth", 0.2, 5);
         SetDefaults("{ \"floatDepth\": 1.25, \"swims\": true }");
         _wades = wades;
+        _movers = movers;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
@@ -31,6 +35,11 @@ internal sealed class WadesKind : ComponentKind
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
             float depth = fields.Number("floatDepth"u8, DefaultDepth, 0.2f, 5);
             bool swims = fields.Switch("swims"u8, true);
+            if (!_movers.Has(entities[i]))
+            {
+                fields.TellWhole("needs a mover beside it: what does not walk does not wade.");
+            }
+
             _wades.Add(entities[i], depth, swims);
         }
     }

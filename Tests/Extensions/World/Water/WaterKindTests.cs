@@ -24,8 +24,6 @@ public sealed class WaterKindTests : IDisposable
     [InlineData("water", River)]
     [InlineData("water", Lake)]
     [InlineData("water", Sea)]
-    [InlineData("floats", Floats)]
-    [InlineData("wades", Wades)]
     public void ARowIsWrittenAsItWasRead(string kind, string row)
     {
         _builder.WithScene(Entity(1, kind, row)).Editing().Build();
@@ -33,6 +31,28 @@ public sealed class WaterKindTests : IDisposable
 
         Write(kind).Should().Be(row);
         _builder.Warnings().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("floats", Floats, "\"rigidBody\": { \"kind\": \"dynamic\", \"mass\": 20, \"shape\": { \"box\": [0.4, 0.4, 0.4] } }")]
+    [InlineData("wades", Wades, "\"mover\": { \"speed\": 1.5 }")]
+    public void ARowBesideWhatItNeedsIsWrittenAsItWasRead(string kind, string row, string beside)
+    {
+        _builder.WithScene(Entity(1, kind, row + ", " + beside)).Editing().Build();
+        _builder.Run(1);
+
+        Write(kind).Should().Be(row);
+        _builder.Warnings().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("floats", Floats, "dynamic rigidBody")]
+    [InlineData("wades", Wades, "mover")]
+    public void ARowWithoutWhatItNeedsIsTold(string kind, string row, string told)
+    {
+        _builder.WithScene(Entity(1, kind, row)).Editing().Build();
+
+        _builder.Warnings().Should().Contain(told);
     }
 
     [Theory]

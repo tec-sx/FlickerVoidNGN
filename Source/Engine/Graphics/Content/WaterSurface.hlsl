@@ -19,6 +19,9 @@ static const float GustSize = 7;
 
 static const float RippleSteep = 2.2;
 
+// How deep the water left out at a shore is at most.
+static const float RaggedDepth = 0.05;
+
 // A river comes out of its source and is lost in what it runs into over so many metres.
 static const float RibbonEnds = 3.5;
 
@@ -234,6 +237,8 @@ SurfaceTargets PixelMain(SurfaceVertex input, bool front : SV_IsFrontFace)
     // Seen from under it the surface has the air behind it, not its bed.
     float3 bed = BedAt(frame, water, int2(input.Position.xy), position);
     float deep = front || water.Near == None ? max(position.y - bed.y, 0) : DeepWater;
+    // The line on a shore is a brush's, not a ruler's: here and there the thinnest water is left out.
+    clip(deep - RaggedDepth * saturate(1.8 * ValueNoise(float3(position.xz * 2.2, 11)) - 0.5));
     float shallow = deep / max(look.FoamShore, 1e-3);
     float shore = 0;
     if (shallow < 1)

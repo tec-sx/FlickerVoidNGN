@@ -2,6 +2,8 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
@@ -13,9 +15,11 @@ internal sealed class FloatsKind : ComponentKind
     public const string Key = "floats";
 
     private readonly FloatTable _floats;
+    private readonly PhysicsManager _physics;
 
-    public FloatsKind(FloatTable floats)
-        : base(Key, 5)
+    // Read after the bodies.
+    public FloatsKind(FloatTable floats, PhysicsManager physics)
+        : base(Key, 21)
     {
         BelongsToWorld = true;
         SetRange("buoyancy", 0.2, 10);
@@ -24,6 +28,7 @@ internal sealed class FloatsKind : ComponentKind
         SetRange("wake", 0, 2);
         SetDefaults("{ \"buoyancy\": 1.4, \"linearDrag\": 0.5, \"angularDrag\": 0.05, \"wake\": 1, \"extent\": [0, 0, 0] }");
         _floats = floats;
+        _physics = physics;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
@@ -39,6 +44,11 @@ internal sealed class FloatsKind : ComponentKind
             description.Wake = fields.Number("wake"u8, defaults.Wake, 0, 2);
             Vector3 extent = fields.Vector("extent"u8, Vector3.Zero);
             description.Extent = Vector3.Max(extent, Vector3.Zero);
+            if (!_physics.HasBody(entities[i]) || _physics.GetKind(entities[i]) != BodyKindType.Dynamic)
+            {
+                fields.TellWhole("needs a dynamic rigidBody beside it: what has none does not float.");
+            }
+
             _floats.Add(entities[i], in description);
         }
     }

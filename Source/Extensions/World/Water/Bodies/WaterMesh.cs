@@ -20,6 +20,9 @@ internal sealed class WaterMesh
     private const float MouthLength = 5;
     private const float MouthLift = 0.04f;
 
+    // A lake's surface goes on so far under its bank: the renderer wets the ground over it.
+    private const float ShoreReach = 1.6f;
+
     // Half the cells along a side of a ring of the sea, how many rings of twice the cells of the one before there are, and how far the
     // last one's skirt reaches.
     private const int RingHalf = 64;
@@ -30,11 +33,12 @@ internal sealed class WaterMesh
     public VertexAttributes[] Attributes = Array.Empty<VertexAttributes>();
     public uint[] Indices = Array.Empty<uint>();
 
-    /// <summary>The cells of the grid that are wet or damp, and one more round them, which the bank hides the edge of.</summary>
+    /// <summary>The cells of the grid that are wet and those of the bank round them, which hides the edge and is wetted by what lies under it.</summary>
     public static WaterMesh OfLake(WaterGrid grid, WaterBed bed)
     {
         int columns = grid.Columns;
         int rows = grid.Rows;
+        int reach = Math.Max((int)MathF.Ceiling(ShoreReach / grid.Cell), 1);
         int[] numbers = new int[(columns + 1) * (rows + 1)];
         Array.Fill(numbers, -1);
         int cells = 0;
@@ -44,7 +48,7 @@ internal sealed class WaterMesh
         {
             for (int column = 0; column < columns; column++)
             {
-                if (!IsNearWater(bed, column, row))
+                if (!IsNearWater(bed, reach, column, row))
                 {
                     continue;
                 }
@@ -196,17 +200,18 @@ internal sealed class WaterMesh
         }
     }
 
-    private static bool IsNearWater(WaterBed bed, int column, int row)
+    private static bool IsNearWater(WaterBed bed, int reach, int column, int row)
     {
-        int firstRow = Math.Max(row - 1, 0);
-        int lastRow = Math.Min(row + 1, bed.Rows - 1);
-        int first = Math.Max(column - 1, 0);
-        int last = Math.Min(column + 1, bed.Columns - 1);
+        int firstRow = Math.Max(row - reach, 0);
+        int lastRow = Math.Min(row + reach, bed.Rows - 1);
+        int first = Math.Max(column - reach, 0);
+        int last = Math.Min(column + reach, bed.Columns - 1);
         for (int z = firstRow; z <= lastRow; z++)
         {
-            for (int x = first; x <= last; x++)
+            ReadOnlySpan<float> depths = bed.Depths.AsSpan((z * bed.Columns) + first, last - first + 1);
+            for (int i = 0; i < depths.Length; i++)
             {
-                if (bed.Depths[(z * bed.Columns) + x] > -WaterBed.Damp)
+                if (depths[i] > 0)
                 {
                     return true;
                 }

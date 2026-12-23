@@ -15,7 +15,7 @@ internal sealed class RiverCourse
     public const int MostSections = 2048;
 
     /// <summary>How far past the banks the surface is drawn, as a share of the half width, so the ground hides its edge.</summary>
-    public const float Overlap = 1.2f;
+    public const float Overlap = 1.35f;
 
     private const float LeastStep = 0.25f;
     private const float MostStep = 0.75f;

@@ -22,7 +22,7 @@ public sealed class FloatTable
     private const float SplashSpeed = 2;
 
     // A float parts the water at five places at once, each with so much of its speed, a little inside of its corners, where a hull is.
-    private const float WakeShare = 0.4f;
+    private const float WakeShare = 0.6f;
     private const float WakeInset = 0.75f;
     private const float LeastFall = 0.02f;
     private const float StrengthOfSpeed = 0.03f;

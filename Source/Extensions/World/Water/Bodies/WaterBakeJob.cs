@@ -135,7 +135,7 @@ internal sealed class WaterBakeJob : BackgroundJob
                 Vector2 middle = grid.GetMiddle(column, row);
                 if (!grid.Holds(middle))
                 {
-                    depth = MathF.Min(depth, -WaterBed.Damp);
+                    depth = MathF.Min(depth, -0.01f);
                 }
 
                 bed.Depths[here] = Math.Clamp(depth, -2, WaterBed.Deep);

@@ -86,8 +86,8 @@ public sealed class WaterExtension : GameModule
         _floats = new FloatTable(game, _waters, _ripples, _waters.Sounds);
         _wades = new WadeTable(game, _waters, _ripples, _waters.Sounds);
         game.Components.Register(new WaterKind(_waters));
-        game.Components.Register(new FloatsKind(_floats));
-        game.Components.Register(new WadesKind(_wades));
+        game.Components.Register(new FloatsKind(_floats, game.Physics));
+        game.Components.Register(new WadesKind(_wades, game.Navigation.Movers));
         Add(game, FramePhaseType.Logic, WaterStepType.Follow, BeforeTerrain);
         Add(game, FramePhaseType.Logic, WaterStepType.Bake, AfterTerrain);
         Add(game, FramePhaseType.Logic, WaterStepType.Float, AfterTerrain + 1);
