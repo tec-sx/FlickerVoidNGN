@@ -15,6 +15,9 @@ namespace Straylight.Samples.Courtyard;
 public sealed class CarryingHand
 {
     private const float Pause = 1.2f;
+
+    // In seconds: a click that did not do it, as with the crate out of sight, is made again.
+    private const float Again = 4;
     private const int Done = 4;
 
     // From the crate's foot, where it is clicked.
@@ -61,15 +64,22 @@ public sealed class CarryingHand
         {
             _game.Engine.Input!.Events.Add(InputEvent.ButtonUp(MouseButton.Left));
             _isDown = false;
-            _waited = 0;
+            _waited = Pause - Again;
             return;
         }
 
-        // The next click once the last has done what it was for, and some time to see it.
+        if (_step == Done)
+        {
+            return;
+        }
+
+        // The next step once the last click has done what it was for, and some time to see it.
         bool isHeld = _hands.GetHeld(_game.Player) == _crate;
         bool isToTake = _step == 0 || _step == 2;
-        if (_step == Done || isHeld == isToTake)
+        if (isHeld == isToTake)
         {
+            _step++;
+            _waited = 0;
             return;
         }
 
@@ -100,7 +110,6 @@ public sealed class CarryingHand
         }
 
         _isDown = true;
-        _step++;
     }
 
     public void PrintEnd()
