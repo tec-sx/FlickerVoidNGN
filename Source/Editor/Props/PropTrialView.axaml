@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:props="using:Straylight.Editor.Props"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Props.PropTrialView"
+             x:DataType="props:PropTrialViewModel">
+  <StackPanel Spacing="6">
+    <Border Classes="viewportBar" HorizontalAlignment="Center">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsRunning, Mode=OneWay}" Command="{Binding ToggleCommand}" Click="HandleClick"
+                      ToolTip.Tip="Try it out (T): open it, take it, knock it, break it. Esc or T puts it back." AutomationProperties.Name="Try it out">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Play}" />
+            <TextBlock Text="Try it" VerticalAlignment="Center" />
+            <TextBlock Text="T" Classes="faint small" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsRunning}">
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon text" Command="{Binding KnockCommand}" Click="HandleClick" AutomationProperties.Name="Knock" ToolTip.Tip="A push near its top">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Hand}" />
+              <TextBlock Text="Knock" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="viewportIcon text" Command="{Binding BreakCommand}" Click="HandleClick" AutomationProperties.Name="Break" ToolTip.Tip="A blow as hard as it takes">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Zap}" />
+              <TextBlock Text="Break" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="viewportIcon text" Command="{Binding LightCommand}" Click="HandleClick" AutomationProperties.Name="{Binding LightName}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Flame}" />
+              <TextBlock Text="{Binding LightName}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="viewportIcon text" Command="{Binding PourCommand}" Click="HandleClick" AutomationProperties.Name="Water" ToolTip.Tip="A bucket of water over it">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Droplet}" />
+              <TextBlock Text="Water" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon text" Command="{Binding PutBackCommand}" Click="HandleClick" AutomationProperties.Name="Put back" ToolTip.Tip="As it was made, and go on">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Restore}" />
+              <TextBlock Text="Put back" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="viewportBar" HorizontalAlignment="Center" IsVisible="{Binding HasTold}" IsHitTestVisible="False">
+      <TextBlock Classes="small" Text="{Binding Told}" Margin="8,3" />
+    </Border>
+  </StackPanel>
+</UserControl>

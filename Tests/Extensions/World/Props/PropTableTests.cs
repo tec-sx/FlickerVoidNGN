@@ -178,6 +178,45 @@ public class PropTableTests
     }
 
     [Fact]
+    public void WaterPouredOverACratePutsItOutAndItCatchesNoFireAfter()
+    {
+        using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor().WithPreset("Crate").Build();
+        builder.Props.Elements.Ignite(builder.Prop, Entity.None).Should().BeTrue();
+
+        builder.Props.Elements.Douse(builder.Prop, Entity.None);
+
+        PropFlags flags = builder.Props.GetFlags(builder.Prop);
+        (flags & PropFlags.Burning).Should().Be(PropFlags.None);
+        (flags & PropFlags.Wet).Should().Be(PropFlags.Wet);
+        builder.Props.Elements.Ignite(builder.Prop, Entity.None).Should().BeFalse();
+    }
+
+    [Fact]
+    public void APropThatLeavesNoMarkBreaksWithoutDustOnTheGround()
+    {
+        const string Block = "{ \"matter\": \"Wood\", \"looks\": [{ \"name\": \"Oak\", \"file\": \"Extensions/Props/Materials/Oak.slmat\" }], \"parts\": [{ \"id\": 1, \"box\": [1, 1, 1], \"look\": \"Oak\" }], \"break\": {}";
+        int dusty = CountDrawnWhenBroken(Block + " }");
+        int clean = CountDrawnWhenBroken(Block + ", \"marks\": false }");
+
+        clean.Should().Be(dusty - 1);
+    }
+
+    [Fact]
+    public void AWoodenBlockIsAsFarUnderWaterAsItIsHeavyAndIronSinks()
+    {
+        const string Block = "{ \"matter\": \"MATTER\", \"looks\": [{ \"name\": \"Oak\", \"file\": \"Extensions/Props/Materials/Oak.slmat\" }], \"parts\": [{ \"id\": 1, \"box\": [1, 1, 1], \"look\": \"Oak\" }] }";
+        string wood = Block.Replace("MATTER", "Wood");
+        string iron = Block.Replace("MATTER", "Iron");
+        using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor().WithProp("Wood.slprop").WithProp("Iron.slprop", new Vector3(5, 0, 0), "00000000000000c2");
+        builder.Files.Add("Wood.slprop", wood);
+        builder.Files.Add("Iron.slprop", iron);
+        builder.Build();
+
+        builder.Props.GetDraught(builder.Prop).Should().BeApproximately(0.6f, 0.01f);
+        builder.Props.GetDraught(builder.Find("00000000000000c2")).Should().Be(1);
+    }
+
+    [Fact]
     public void ALampSwitchesByRuleAndGoesOutWhenItBreaksWhileItsFootStandsOn()
     {
         using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor().WithPreset("FloorLamp").Build();
@@ -276,5 +315,15 @@ public class PropTableTests
             builder.Props.Pieces.Get(builder.Find("0000000000001000")).Length.Should().Be(0);
             builder.Props.Pieces.Get(builder.Find("000000000000109f")).Length.Should().BeGreaterThan(4);
         }
+    }
+
+    private static int CountDrawnWhenBroken(string prop)
+    {
+        using PropTableTestsBuilder builder = new PropTableTestsBuilder().Drawn().WithFloor().WithProp("Block.slprop");
+        builder.Files.Add("Block.slprop", prop);
+        builder.Build();
+        builder.Props.Break(builder.Prop, Vector3.Zero, 8, Entity.None).Should().BeTrue();
+        builder.Run();
+        return builder.Game.Graphics!.Meshes.Count;
     }
 }

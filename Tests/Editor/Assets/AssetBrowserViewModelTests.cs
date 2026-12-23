@@ -407,7 +407,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         AssetBrowserViewModel browser = _builder.Build();
 
         browser.NewChoices.Select(static choice => $"{choice.Group}/{choice.Name}").Should()
-            .Equal("/Folder", "/Scene", "/Character", "/Vehicle", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Plant", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience");
+            .Equal("/Folder", "/Scene", "/Character", "/Vehicle", "/Prop", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Plant", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience");
     }
 
     [Fact]

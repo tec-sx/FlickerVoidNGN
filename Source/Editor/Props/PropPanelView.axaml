@@ -1,0 +1,247 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:core="using:Straylight.Editor.Core.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:props="using:Straylight.Editor.Props"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Props.PropPanelView"
+             Classes="properties"
+             x:DataType="props:PropEditorViewModel">
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{Binding Icon}" Kind="{Binding Kind}" ToolTip.Tip="{Binding Path}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <TextBlock Classes="warning small" Text="{Binding Problems}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding HasProblems}" />
+        <!-- What is chosen in the view or in the outliner comes first, and goes when it is let go. -->
+        <controls:PanelCard Header="{Binding ChosenName}" Icon="{Binding ChosenIcon, Converter={x:Static shell:LucideIcons.ByName}}" IsVisible="{Binding HasChosen}">
+          <controls:PanelCard.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="icon small" Command="{Binding HollowCommand}" IsVisible="{Binding CanHollow}" ToolTip.Tip="Hollow it: five boards, open to the front" AutomationProperties.Name="Hollow it">
+                <PathIcon Data="{x:Static shell:LucideIcons.Hollow}" />
+              </Button>
+              <Button Classes="icon small" Command="{Binding MirrorCommand}" IsVisible="{Binding IsPartChosen}" ToolTip.Tip="The same on the other side; a door opens with the first" AutomationProperties.Name="The same on the other side">
+                <PathIcon Data="{x:Static shell:LucideIcons.Mirror}" />
+              </Button>
+              <Button Classes="icon small" Command="{Binding CopyCommand}" IsVisible="{Binding IsPartChosen}" ToolTip.Tip="Another beside it" AutomationProperties.Name="Another beside it">
+                <PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" />
+              </Button>
+              <Button Classes="icon small delete" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" ToolTip.Tip="Take it out (X)" AutomationProperties.Name="Take it out">
+                <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+              </Button>
+            </StackPanel>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <StackPanel Spacing="2" IsVisible="{Binding IsPartChosen}">
+              <ItemsControl ItemsSource="{Binding Paints}" Margin="0,0,0,4">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="props:PropPaintChoice">
+                    <ToggleButton Classes="paintChip" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                      <Border Background="{Binding Brush}" />
+                    </ToggleButton>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <controls:PanelRow Label="Size" ToolTip.Tip="Across, up and deep, in centimetres. S sizes it in the view.">
+                <controls:NumberStrip>
+                  <inspector:DragNumberBox Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}" Value="{Binding SizeAcross}" Step="0.5" Minimum="0.4" Maximum="1000" Format="0.#" />
+                  <inspector:DragNumberBox Axis="Y" AxisBrush="{StaticResource EditorAxisYBrush}" Value="{Binding SizeUp}" Step="0.5" Minimum="0.4" Maximum="1000" Format="0.#" />
+                  <inspector:DragNumberBox Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}" Value="{Binding SizeDeep}" Step="0.5" Minimum="0.4" Maximum="1000" Format="0.#" />
+                </controls:NumberStrip>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Place" ToolTip.Tip="From the prop's middle, and its foot from the ground, in centimetres. G moves it in the view.">
+                <controls:NumberStrip>
+                  <inspector:DragNumberBox Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}" Value="{Binding PlaceAcross}" Step="0.5" Minimum="-1000" Maximum="1000" Format="0.#" />
+                  <inspector:DragNumberBox Axis="Y" AxisBrush="{StaticResource EditorAxisYBrush}" Value="{Binding PlaceUp}" Step="0.5" Minimum="-1000" Maximum="1000" Format="0.#" />
+                  <inspector:DragNumberBox Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}" Value="{Binding PlaceDeep}" Step="0.5" Minimum="-1000" Maximum="1000" Format="0.#" />
+                </controls:NumberStrip>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Rounded" IsVisible="{Binding HasEdges}" ToolTip.Tip="How soft its edges are">
+                <inspector:DragNumberBox Value="{Binding Bevel}" Unit="mm" Minimum="0" Maximum="60" Step="0.5" Format="0.#" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Made of">
+                <ComboBox ItemsSource="{Binding PartMatters}" SelectedIndex="{Binding PartMatterIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Made of" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="It" ToolTip.Tip="Whether it moves against the rest">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="How it moves" SelectedIndex="{Binding MoveIndex, Mode=TwoWay}">
+                  <ListBoxItem>Stays</ListBoxItem>
+                  <ListBoxItem>Swings</ListBoxItem>
+                  <ListBoxItem>Slides</ListBoxItem>
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Hangs by" IsVisible="{Binding Swings}" ToolTip.Tip="The edge its hinges are on">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Hangs by" SelectedIndex="{Binding EdgeIndex, Mode=TwoWay}">
+                  <ListBoxItem ToolTip.Tip="Its left edge">Left</ListBoxItem>
+                  <ListBoxItem ToolTip.Tip="Its right edge">Right</ListBoxItem>
+                  <ListBoxItem ToolTip.Tip="Its top edge">Top</ListBoxItem>
+                  <ListBoxItem ToolTip.Tip="Its bottom edge">Foot</ListBoxItem>
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Opens" IsVisible="{Binding Swings}" ToolTip.Tip="How far it swings; drag its arc in the view">
+                <inspector:DragNumberBox Value="{Binding Angle}" Unit="°" Minimum="5" Maximum="270" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Opens" IsVisible="{Binding Slides}" ToolTip.Tip="How far it slides; drag its end in the view">
+                <inspector:DragNumberBox Value="{Binding Travel}" Unit="cm" Minimum="1" Maximum="300" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Opened" IsVisible="{Binding Moves}">
+                <ComboBox ItemsSource="{Binding Openers}" SelectedItem="{Binding Opener}" HorizontalAlignment="Stretch" AutomationProperties.Name="Opened" />
+              </controls:PanelRow>
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding IsLightChosen}">
+              <controls:PanelRow Label="Colour">
+                <ContentControl Content="{Binding LightColor}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="core:ColorFieldViewModel">
+                      <inspector:ColorFieldView />
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Strength">
+                <inspector:DragNumberBox Value="{Binding Strength}" Minimum="0" Maximum="200" Step="0.1" Format="0.0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Reach" ToolTip.Tip="How far it is seen on things; drag its ring in the view">
+                <inspector:DragNumberBox Value="{Binding Reach}" Unit="m" Minimum="0.2" Maximum="30" Step="0.1" Format="0.0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Shines">
+                <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Shines" SelectedIndex="{Binding ConeIndex, Mode=TwoWay}">
+                  <ListBoxItem>All round</ListBoxItem>
+                  <ListBoxItem>In a cone</ListBoxItem>
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Cone" IsVisible="{Binding HasCone}" ToolTip.Tip="How wide; R turns it in the view">
+                <inspector:DragNumberBox Value="{Binding Cone}" Unit="°" Minimum="5" Maximum="160" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Trembles" ToolTip.Tip="As a flame does; 0 is a calm lamp">
+                <inspector:DragNumberBox Value="{Binding Flicker}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Lights up" ToolTip.Tip="The paint that glows while it is on, such as a shade's">
+                <ComboBox ItemsSource="{Binding Glows}" SelectedItem="{Binding Glow}" HorizontalAlignment="Stretch" AutomationProperties.Name="Lights up" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Shadows">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LightShadows}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="On at first">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LightIsOn}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Start from" Icon="{x:Static shell:LucideIcons.Prop}">
+          <ItemsControl ItemsSource="{Binding Presets}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="props:PropPresetChoice">
+                <Button Classes="layerSwatch vehicle" Command="{Binding ChooseCommand}" ToolTip.Tip="Start again from this one; Undo brings yours back" AutomationProperties.Name="{Binding Name}">
+                  <StackPanel Spacing="2">
+                    <Border Classes="picture">
+                      <Image Source="{Binding Picture}" Stretch="Uniform" />
+                    </Border>
+                    <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Made of" Icon="{x:Static shell:LucideIcons.Cube}" Summary="{Binding MatterSummary}">
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Matter" ToolTip.Tip="How heavy it is, how it sounds, and whether it breaks and burns">
+              <ComboBox ItemsSource="{Binding Matters}" SelectedIndex="{Binding MatterIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Matter" />
+            </controls:PanelRow>
+            <TextBlock Classes="muted small" Text="{Binding MatterNote}" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <controls:PanelRow Label="Weight" ToolTip.Tip="From its matter and its size; 0 is that again">
+              <inspector:DragNumberBox Value="{Binding Mass}" Unit="kg" Minimum="0" Maximum="5000" Step="0.1" Format="0.#" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="It">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stands or lies loose" SelectedIndex="{Binding BodyIndex, Mode=TwoWay}">
+                <ListBoxItem ToolTip.Tip="It stays where it is put">Stands still</ListBoxItem>
+                <ListBoxItem ToolTip.Tip="It can be pushed, taken and thrown">Is loose</ListBoxItem>
+              </timelines:ButtonGroup>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Knocked over" IsVisible="{Binding IsStill}" ToolTip.Tip="A hard knock turns it loose">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding ComesLoose}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Taken" IsVisible="{Binding IsTaken}" ToolTip.Tip="What the player does with it: up to 25 kg is carried, more is dragged">
+              <ComboBox ItemsSource="{Binding Handles}" SelectedIndex="{Binding HandleIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Taken" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Colours" Icon="{x:Static shell:LucideIcons.Materials}">
+          <controls:PanelCard.Actions>
+            <Button Classes="icon small" Command="{Binding AddVariantCommand}" IsVisible="{Binding CanAddVariant}" ToolTip.Tip="Paint it another way too; a scene picks one" AutomationProperties.Name="Paint it another way too">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <timelines:ButtonGroup Classes="chips" ItemsSource="{Binding Variants}" SelectedIndex="{Binding VariantIndex, Mode=TwoWay}" IsVisible="{Binding HasVariants}"
+                                   AutomationProperties.Name="Variants" Margin="0,0,0,4">
+              <timelines:ButtonGroup.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="0" LineSpacing="3" />
+                </ItemsPanelTemplate>
+              </timelines:ButtonGroup.ItemsPanel>
+            </timelines:ButtonGroup>
+            <controls:PanelRow Label="Called" IsVisible="{Binding HasVariant}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="icon small delete" Command="{Binding RemoveVariantCommand}" ToolTip.Tip="Leave this colour out" AutomationProperties.Name="Leave this colour out">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+                </Button>
+                <TextBox Text="{Binding VariantName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="The variant's name" />
+              </DockPanel>
+            </controls:PanelRow>
+            <ItemsControl ItemsSource="{Binding Colors}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:ColorFieldViewModel">
+                  <controls:PanelRow Label="{Binding Label}">
+                    <inspector:ColorFieldView />
+                  </controls:PanelRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Knocks and fire" Icon="{x:Static shell:LucideIcons.Flame}" Summary="{Binding FateSummary}">
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Breaks">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Breaks}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Into" IsVisible="{Binding Breaks}">
+              <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Breaks into" SelectedIndex="{Binding BreakIndex, Mode=TwoWay}">
+                <ListBoxItem ToolTip.Tip="Its parts are cut to pieces">Splinters</ListBoxItem>
+                <ListBoxItem ToolTip.Tip="It comes apart where it was joined">Its parts</ListBoxItem>
+              </timelines:ButtonGroup>
+            </controls:PanelRow>
+            <controls:PanelRow Label="At" IsVisible="{Binding Breaks}" ToolTip.Tip="How fast it meets the ground or a wall; 3 m/s is a fall of half a metre, 6 of two. 0 takes its matter's.">
+              <inspector:DragNumberBox Value="{Binding BreakSpeed}" Unit="m/s" Minimum="0" Maximum="40" Step="0.1" Format="0.0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Pieces" IsVisible="{Binding IsSplintering}" ToolTip.Tip="Of its heaviest part; a lighter one gives fewer">
+              <inspector:DragNumberBox Value="{Binding Pieces}" Minimum="2" Maximum="12" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Burns" ToolTip.Tip="What it is made of says whether it can and how long">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Burns}" IsEnabled="{Binding CanBurn}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Leaves a mark" ToolTip.Tip="Dust where it broke, a scorch where it burnt">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Marks}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
@@ -45,6 +46,15 @@ public abstract class CreationStage : IViewportMode, IDisposable
 
     public UndoHistory History { get; }
 
+    /// <summary>Raised when another tool is in hand, so the rail shows it.</summary>
+    public event Action? ToolsChanged;
+
+    /// <summary>The tools the rail offers for it, top to bottom; none for a creation whose handles are always there.</summary>
+    public virtual IReadOnlyList<CreationTool> Tools
+    {
+        get { return Array.Empty<CreationTool>(); }
+    }
+
     protected EditorScene Scene { get; }
 
     protected EditorCamera Camera { get; }
@@ -65,6 +75,11 @@ public abstract class CreationStage : IViewportMode, IDisposable
     public bool Save()
     {
         return _save();
+    }
+
+    /// <summary>Takes the tool of the number in <see cref="Tools"/> in hand.</summary>
+    public virtual void TakeTool(int tool)
+    {
     }
 
     public virtual void PointerPressed(Vector2 pixel, int width, int height)
@@ -117,6 +132,11 @@ public abstract class CreationStage : IViewportMode, IDisposable
     public virtual void Dispose()
     {
         Scene.EndAlone();
+    }
+
+    protected void TellTools()
+    {
+        ToolsChanged?.Invoke();
     }
 
     /// <summary>Puts what the stage holds into its scene, before the work light.</summary>

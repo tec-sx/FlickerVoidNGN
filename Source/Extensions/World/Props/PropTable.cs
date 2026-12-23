@@ -148,6 +148,19 @@ public sealed class PropTable
         return Get(prop).Model.Mass;
     }
 
+    /// <summary>How much of it is under water when it floats, 0 to 1; 1 for one that sinks.</summary>
+    public float GetDraught(Entity prop)
+    {
+        PropModel model = Get(prop).Model;
+        float volume = 0;
+        for (int i = 0; i < model.Groups.Length; i++)
+        {
+            volume += model.Groups[i].Volume;
+        }
+
+        return MathF.Min(model.Mass / MathF.Max(PropElements.WaterDensity * volume, 1e-6f), 1);
+    }
+
     public PropMatter GetMatter(Entity prop)
     {
         int row = Get(prop).Model.File.Matter;
