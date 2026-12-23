@@ -34,7 +34,6 @@ public sealed class HourIs : Condition
         HourIs condition = new HourIs(clock);
         condition.From = fields.Number("from"u8, 0, 0, 24);
         condition.To = fields.Number("to"u8, 24, 0, 24);
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

@@ -170,7 +170,6 @@ internal sealed class AttributeRuleReader
     {
         AttributeCondition condition = new AttributeCondition(_sheets, _checks);
         condition.Type = type;
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 

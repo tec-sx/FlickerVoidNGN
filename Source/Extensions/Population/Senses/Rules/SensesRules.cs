@@ -71,7 +71,6 @@ internal sealed class SensesRules
         MindCondition condition = new MindCondition(_senses.Awareness, _game.Names, _game.Tags);
         condition.Who = fields.Id("who"u8);
         condition.Of = fields.KnownTag("of"u8, _game.Tags);
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
@@ -92,7 +91,6 @@ internal sealed class SensesRules
         condition.On = fields.Subject(RuleSubjectType.Instigator);
         condition.Below = (AwarenessType)fields.Word("below"u8, StageNames, (int)AwarenessType.Curious);
         condition.By = fields.KnownTag("by"u8, _game.Tags);
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 
@@ -101,7 +99,6 @@ internal sealed class SensesRules
         LitCondition condition = new LitCondition(_senses.Subjects);
         condition.On = fields.Subject(RuleSubjectType.Instigator);
         condition.AtLeast = fields.Number("atLeast"u8, 0.3f, 0, 1);
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 

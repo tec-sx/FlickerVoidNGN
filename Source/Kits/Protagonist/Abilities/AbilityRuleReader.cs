@@ -65,7 +65,6 @@ internal sealed class AbilityRuleReader
     private AbilityCondition MakeCondition(FieldReader fields)
     {
         AbilityCondition condition = new AbilityCondition(_abilities);
-        condition.FailureText = fields.Localized("failureText"u8);
         condition.On = fields.Subject(RuleSubjectType.Instigator);
         condition.Ability = ReadAbility(fields);
         return condition;

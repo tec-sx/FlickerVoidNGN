@@ -37,7 +37,6 @@ public sealed class FactIs : Condition
         condition.Fact = fields.KnownTag("fact"u8, tags);
         condition.Compare = fields.Compare(CompareType.Equal);
         condition.Value = FactValue.Read(fields, "value"u8, tags, FactValue.From(true));
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }

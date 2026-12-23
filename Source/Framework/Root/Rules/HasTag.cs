@@ -18,7 +18,6 @@ public sealed class HasTag : Condition
         HasTag condition = new HasTag();
         condition.Tag = fields.KnownTag("tag"u8, tags);
         condition.On = fields.Subject(RuleSubjectType.Target);
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 }
