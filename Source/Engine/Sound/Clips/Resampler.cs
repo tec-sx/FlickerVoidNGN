@@ -147,24 +147,36 @@ internal sealed class Resampler
             Sum(samples, over, channels, ref left, ref right);
         }
 
-        float before = 0;
-        for (int tap = 0; tap < skipped && tap < taps; tap++)
+        int before = Math.Min(skipped, taps);
+        if (before > 0)
         {
-            before += weights[tap * channels];
+            ReadOnlySpan<float> early = weights.Slice(0, before * channels);
+            Hold(source, 0, early, channels, ref left, ref right);
         }
 
-        float after = 0;
+        // The last frame may not be decoded yet, and its memory hold no number, so it is read only where the row reaches past it.
         int reached = (int)Math.Max(to - start, 0);
-        for (int tap = reached; tap < taps; tap++)
+        if (reached < taps)
         {
-            after += weights[tap * channels];
+            ReadOnlySpan<float> late = weights.Slice(reached * channels);
+            Hold(source, frames - 1, late, channels, ref left, ref right);
+        }
+    }
+
+    /// <summary>Adds one frame under all the weights, as past the clip's ends.</summary>
+    private static void Hold(ReadOnlySpan<float> source, int frame, ReadOnlySpan<float> weights, int channels, ref float left, ref float right)
+    {
+        float sum = 0;
+        for (int index = 0; index < weights.Length; index += channels)
+        {
+            sum += weights[index];
         }
 
-        int last = (frames - 1) * channels;
-        left += (source[0] * before) + (source[last] * after);
+        int first = frame * channels;
+        left += source[first] * sum;
         if (channels == 2)
         {
-            right += (source[1] * before) + (source[last + 1] * after);
+            right += source[first + 1] * sum;
         }
     }
 

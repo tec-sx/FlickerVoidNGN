@@ -135,7 +135,9 @@ public sealed class ResamplerTests
         float[] whole = Resample(source, channels, fromRate);
         Resampler resampler = new Resampler(channels, fromRate, 48000);
         float[] steps = new float[whole.Length];
+        // A clip's memory holds anything until it is decoded, so a sample read too soon may be no number.
         float[] there = new float[source.Length];
+        Array.Fill(there, float.NaN);
 
         int frames = whole.Length / channels;
         for (int first = 0; first < frames; first += 500)
