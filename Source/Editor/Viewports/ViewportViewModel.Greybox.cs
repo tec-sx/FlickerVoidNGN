@@ -396,6 +396,8 @@ public sealed partial class ViewportViewModel
             choices.Add(new MenuChoice(entry.Name, run, entry.Heading, entry.Icon, entry.Gesture));
         }
 
+        AddPropChoices(choices, point, atPivot);
+
         return choices;
     }
 
@@ -405,6 +407,11 @@ public sealed partial class ViewportViewModel
         if (!IsGreybox)
         {
             return false;
+        }
+
+        if (PropKeyPressed(key, modifiers))
+        {
+            return true;
         }
 
         AddEntry? entry = Tools.FindByKey(key, modifiers);

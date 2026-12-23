@@ -4,6 +4,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Straylight.Editor.Core.Props;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Water;
 
@@ -67,6 +68,19 @@ public sealed partial class ComponentViewModel : ObservableObject
                 WaterViewModel water = WaterViewModel.Create(entity, named);
                 fields.AddRange(water.Rows);
                 Body = water;
+            }
+            else if (component == PropTools.RowKind)
+            {
+                Dictionary<string, FieldViewModel> named = new Dictionary<string, FieldViewModel>();
+                foreach (JsonFieldValue child in whole.GetChildren())
+                {
+                    FieldViewModel field = FieldFactory.Create(child, files);
+                    named.Add(child.Key, field);
+                }
+
+                PropViewModel prop = PropViewModel.Create(scene, entity, named);
+                fields.AddRange(prop.Rows);
+                Body = prop;
             }
             else if (component == "camera" || component == "follow" || component == "startCamera")
             {
@@ -192,6 +206,12 @@ public sealed partial class ComponentViewModel : ObservableObject
                 return water.Summary;
             }
 
+            PropViewModel? prop = Body as PropViewModel;
+            if (prop is not null)
+            {
+                return prop.Summary;
+            }
+
             List<string> parts = [];
             foreach (FieldViewModel shown in Fields)
             {
@@ -270,6 +290,12 @@ public sealed partial class ComponentViewModel : ObservableObject
         if (water is not null)
         {
             water.Refresh();
+        }
+
+        PropViewModel? prop = Body as PropViewModel;
+        if (prop is not null)
+        {
+            prop.Refresh();
         }
     }
 }

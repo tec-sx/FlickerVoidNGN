@@ -87,8 +87,9 @@
         <DataTemplate DataType="menus:MenuRow">
           <Panel>
             <TextBlock Classes="menuHeading" Text="{Binding Text, Converter={x:Static controls:MenuConverters.Upper}}" IsVisible="{Binding IsHeading}" />
-            <Grid ColumnDefinitions="18,Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding !IsHeading}" Background="Transparent">
-              <Panel Width="14" Height="14">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding !IsHeading}" Background="Transparent">
+              <Image Width="54" Height="40" Stretch="Uniform" Source="{Binding Picture, Converter={x:Static assets:PropPicture.ToBitmap}}" IsVisible="{Binding HasPicture}" />
+              <Panel Width="14" Height="14" Margin="0,0,4,0" IsVisible="{Binding !HasPicture}">
                 <PathIcon Width="14" Height="14" Classes="muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}"
                           IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <PathIcon Width="14" Height="14" Classes="muted" Data="{x:Static shell:LucideIcons.Back}" IsVisible="{Binding IsBack}" />

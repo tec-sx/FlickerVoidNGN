@@ -447,12 +447,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (Viewport.IsGreybox)
             {
-                if (_greyboxChoices is null)
-                {
-                    _greyboxChoices = Viewport.GetGreyboxChoices();
-                }
-
-                return _greyboxChoices;
+                // The game's props are among them, and more can have been made since.
+                return Viewport.GetGreyboxChoices();
             }
 
             if (_addChoices is null)
@@ -472,7 +468,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     private IReadOnlyList<MenuChoice>? _addChoices;
-    private IReadOnlyList<MenuChoice>? _greyboxChoices;
 
     /// <summary>Adds an entity of the preset at the camera's pivot to the open scene and selects it.</summary>
     public void AddEntity(EntityPreset preset)

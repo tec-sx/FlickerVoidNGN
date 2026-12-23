@@ -118,7 +118,7 @@ internal static class ModelThumbnail
         return pixel == 0;
     }
 
-    private static void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 tint, uint[] pixels, float[] depth)
+    internal static void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 tint, uint[] pixels, float[] depth)
     {
         Vector3 ab = b - a;
         Vector3 ac = c - a;

@@ -62,6 +62,25 @@
         </Button>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate DataType="inspector:PropViewModel">
+      <StackPanel Spacing="2">
+        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FieldRow}" />
+        <controls:PanelRow Label="Variant" IsVisible="{Binding HasVariants}">
+          <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding Variant, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Variant" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Body">
+          <ComboBox ItemsSource="{Binding Bodies}" SelectedItem="{Binding Body, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Body" ToolTip.Tip="Loose falls and can be pushed; still stands" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="On" IsVisible="{Binding HasLight}">
+          <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}" AutomationProperties.Name="On" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Broken" IsVisible="{Binding CanBreak}">
+          <CheckBox IsChecked="{Binding IsBroken, Mode=TwoWay}" AutomationProperties.Name="Broken" ToolTip.Tip="Lies there in its pieces" />
+        </controls:PanelRow>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="inspector:LensViewModel">
       <StackPanel Spacing="2">
         <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Projection"

@@ -414,6 +414,26 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         names.Should().OnlyHaveUniqueItems();
     }
 
+    [Fact]
+    public void AClickOnWaterInTheViewSelectsIt()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        _builder.Press(ViewportKey.R);
+        _builder.ClickAt(new Vector3(-10, 0, 0));
+        _builder.ClickAt(new Vector3(10, 0, 0));
+        viewport.TakeLandscapeTool(null);
+        viewport.Selection.Select(null);
+        _builder.SettleWater().Count.Should().Be(1);
+        viewport.Scene.View.Resize(ViewportViewModelLandscapeTestsBuilder.Width, ViewportViewModelLandscapeTestsBuilder.Height);
+
+        _builder.ClickAt(new Vector3(5, 0, 0.5f));
+        string? onWater = viewport.Selection.Selected?.Name;
+        _builder.ClickAt(new Vector3(5, 0, 12));
+
+        onWater.Should().Be("River");
+        viewport.Selection.Selected!.Name.Should().Be("Ground");
+    }
+
     public void Dispose()
     {
         _builder.Dispose();
