@@ -80,6 +80,11 @@ public sealed class ArchitectExtension : GameModule
         rules.Register(game.Rules);
     }
 
+    public override void Start(Game game)
+    {
+        _buildings!.Ground.Start();
+    }
+
     public override void Unload(Game game)
     {
         if (_system is not null)

@@ -70,7 +70,11 @@ public sealed partial class BuildingTable
         _game = game;
         _fittings = fittings;
         Elevators = new ElevatorTable(game);
+        Ground = new BuildingGround(game);
     }
+
+    /// <summary>What the buildings do to the terrain under them.</summary>
+    internal BuildingGround Ground { get; }
 
     public int Count
     {
@@ -398,6 +402,7 @@ public sealed partial class BuildingTable
     private void DestroyParts(Building record)
     {
         Elevators.RemoveAll(record.Entity);
+        Ground.Forget(record.Entity);
         for (int i = 0; i < record.Parts.Count; i++)
         {
             Entity part = record.Parts[i];
@@ -423,6 +428,11 @@ public sealed partial class BuildingTable
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
         Prepare(building, plan, problems);
+        if (plan.Storeys.Count > 0)
+        {
+            Ground.Change(building, plan, _work[plan.GetGround()].Outlines);
+        }
+
         record.Space.Begin();
         int fitting = 0;
         for (int s = 0; s < plan.Storeys.Count; s++)
