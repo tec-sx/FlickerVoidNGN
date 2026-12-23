@@ -326,6 +326,11 @@ public sealed class FoliageTable
             cell.IsDirty = false;
             Vector3 corner = new Vector3(cell.Column * FoliageCell.Size, -10000, cell.Row * FoliageCell.Size);
             _changes.Add(new Bounds(corner, corner + new Vector3(FoliageCell.Size, 20000, FoliageCell.Size)));
+            if (cell.Count == 0 && !IsReached(cell.Column, cell.Row))
+            {
+                // A scene that went leaves nothing behind; whatever reaches the place later makes it anew.
+                _cells.Remove(FoliageCell.KeyOf(cell.Column, cell.Row));
+            }
         }
 
         _dirty.RemoveRange(0, count);
