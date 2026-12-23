@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Graphics.Rendering.Lights;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
@@ -556,6 +557,7 @@ public sealed class TerrainTable
     {
         TerrainGrid grid = Loaded();
         grid.Head.SetLayers(layers);
+        grid.Season.Color(layers);
         grid.MarkAll(TileFlags.Ground | TileFlags.Picture);
         _headChanged = true;
     }
@@ -595,6 +597,7 @@ public sealed class TerrainTable
         }
 
         FollowEntity(_grid);
+        FollowSeason(_grid);
         MakeFinal(_grid, _nextChanges);
         _tiles.Make(_grid, Focus, int.MaxValue, false);
         _tiles.ShowColors(_grid, float.MaxValue);
@@ -676,7 +679,7 @@ public sealed class TerrainTable
 
         MakeFinal(_grid, _changes);
         int most = TerrainTiles.PerFrame;
-        if (_isFresh)
+        if (FollowSeason(_grid) || _isFresh)
         {
             most = int.MaxValue;
             _isFresh = false;
@@ -684,6 +687,25 @@ public sealed class TerrainTable
 
         _tiles.Make(_grid, Focus, most, HoldsBodies);
         _tiles.ShowColors(_grid, _game.Engine.Time.ElapsedSeconds);
+    }
+
+    // The layers take the colours of the mood's season; true when it jumped, as to another day, so no tile is seen behind the others.
+    private bool FollowSeason(TerrainGrid grid)
+    {
+        if (_game.Direction is null)
+        {
+            return false;
+        }
+
+        LightingMood mood = _game.Direction.Mood.Current;
+        bool isJump;
+        if (!grid.Season.Follow(grid.Head.Layers, mood.LeafTurn, mood.LeafFall, out isJump))
+        {
+            return false;
+        }
+
+        grid.MarkAll(TileFlags.Picture);
+        return isJump;
     }
 
     internal void Dispose()

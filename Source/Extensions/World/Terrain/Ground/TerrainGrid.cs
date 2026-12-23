@@ -33,6 +33,7 @@ internal sealed class TerrainGrid
     private const float DampDarkens = 0.45f;
 
     public readonly TerrainHead Head;
+    public readonly TerrainSeason Season = new TerrainSeason();
     public readonly int TilesX;
     public readonly int TilesZ;
     public readonly int SamplesX;
@@ -65,6 +66,7 @@ internal sealed class TerrainGrid
         }
 
         Head = head;
+        Season.Color(head.Layers);
         TilesX = head.TilesX;
         TilesZ = head.TilesZ;
         Cell = head.Cell;
@@ -210,25 +212,25 @@ internal sealed class TerrainGrid
             return false;
         }
 
-        ReadOnlySpan<TerrainLayer> layers = Head.Layers;
+        ReadOnlySpan<Vector3> colors = Season.Colors;
         int first = (cellZ * SamplesX) + cellX;
-        Vector3 a = GetSampleColor(first, layers);
-        Vector3 b = GetSampleColor(first + 1, layers);
-        Vector3 c = GetSampleColor(first + SamplesX, layers);
-        Vector3 d = GetSampleColor(first + SamplesX + 1, layers);
+        Vector3 a = GetSampleColor(first, colors);
+        Vector3 b = GetSampleColor(first + 1, colors);
+        Vector3 c = GetSampleColor(first + SamplesX, colors);
+        Vector3 d = GetSampleColor(first + SamplesX + 1, colors);
         color = Blend(a, b, c, d, shareX, shareZ);
         return true;
     }
 
-    /// <summary>A sample's colour, linear: its layers' mean colours by how much each covers, times its tone and darker where it is damp.</summary>
-    public Vector3 GetSampleColor(int sample, ReadOnlySpan<TerrainLayer> layers)
+    /// <summary>A sample's colour, linear: its layers' colours of the season by how much each covers, times its tone and darker where it is damp.</summary>
+    public Vector3 GetSampleColor(int sample, ReadOnlySpan<Vector3> colors)
     {
         uint control = Control[sample];
-        int last = layers.Length - 1;
+        int last = colors.Length - 1;
         int below = Math.Min((int)(control & 255), last);
         int over = Math.Min((int)((control >> 8) & 255), last);
         float cover = ((control >> 16) & 255) / 255f;
-        Vector3 color = Vector3.Lerp(layers[below].Color, layers[over].Color, cover);
+        Vector3 color = Vector3.Lerp(colors[below], colors[over], cover);
         uint tone = Tone[sample];
         Vector3 painted = new Vector3(tone & 255, (tone >> 8) & 255, (tone >> 16) & 255) / 128;
         float damp = (tone >> 24) / 255f;

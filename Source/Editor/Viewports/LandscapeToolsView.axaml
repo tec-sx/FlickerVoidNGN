@@ -22,7 +22,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <StackPanel IsVisible="{Binding IsToolTab}">
-          <controls:PanelCard Header="Brush" Icon="{x:Static shell:LucideIcons.Brush}" Summary="{Binding BrushSummary}" IsVisible="{Binding ShowsBrush}">
+          <controls:PanelCard Header="Brush" Icon="{x:Static shell:LucideIcons.Brush}" Summary="{Binding BrushSummary}" IsExpanded="{Binding IsBrushOpen}" IsVisible="{Binding ShowsBrush}">
             <StackPanel Spacing="2">
               <viewports:BrushDiagram Radius="{Binding Size}" Strength="{Binding Strength}" Falloff="{Binding Falloff}"
                                       Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The brush from the side" />
@@ -57,9 +57,15 @@
               <controls:PanelRow Label="Colour" ToolTip.Tip="Its mean colour, which the map and what grows on the ground read">
                 <inspector:ColorFieldView DataContext="{Binding LayerColor}" />
               </controls:PanelRow>
+              <controls:PanelRow Label="Autumn" ToolTip.Tip="Its colour once the leaves have turned (Day, Leaves turned)">
+                <inspector:ColorFieldView DataContext="{Binding LayerAutumn}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Winter" ToolTip.Tip="Its colour once the leaves have fallen (Day, Leaves fallen)">
+                <inspector:ColorFieldView DataContext="{Binding LayerWinter}" />
+              </controls:PanelRow>
               <controls:PanelRow Label="Surface" ToolTip.Tip="What it is to steps, wheels and rules" Content="{Binding LayerSurface}" />
-              <controls:PanelRow Label="Painting" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
-                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open the material" Command="{Binding OpenMaterialCommand}" />
+              <controls:PanelRow Label="Material" ToolTip.Tip="The layers' paintings, their scale and scatter are in the ground's material">
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open" AutomationProperties.Name="Open the ground's material" Command="{Binding OpenMaterialCommand}" />
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
@@ -108,13 +114,13 @@
           </controls:PanelCard>
           <controls:PanelCard Header="Resize" Icon="{x:Static shell:LucideIcons.Scale}" Note="{Binding TileText}" IsVisible="{Binding HasGround}">
             <StackPanel Spacing="2">
-              <controls:PanelRow Label="West, east" ToolTip.Tip="Tiles to add on each side; a negative number trims">
+              <controls:PanelRow Label="Columns" ToolTip.Tip="Tiles to add on each side; a negative number trims">
                 <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="W" Value="{Binding West}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the west" />
                   <inspector:DragNumberBox Axis="E" Value="{Binding East}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the east" />
                 </controls:NumberStrip>
               </controls:PanelRow>
-              <controls:PanelRow Label="North, south" ToolTip.Tip="Tiles to add on each side; a negative number trims">
+              <controls:PanelRow Label="Rows" ToolTip.Tip="Tiles to add on each side; a negative number trims">
                 <controls:NumberStrip>
                   <inspector:DragNumberBox Axis="N" Value="{Binding North}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the north" />
                   <inspector:DragNumberBox Axis="S" Value="{Binding South}" Minimum="-31" Maximum="31" Step="1" Format="0" AutomationProperties.Name="Tiles to the south" />

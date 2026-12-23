@@ -67,6 +67,18 @@ public sealed class GroundMasterTestsBuilder : IDisposable
         table.SettleNow();
     }
 
+    /// <summary>Lays a mood over the day whose leaves have turned and fallen so far, from 0 to 1.</summary>
+    public void SetSeason(int turned, int fallen)
+    {
+        string path = "Season" + turned + fallen + ".slmood";
+        if (!_ground.Files.Exists(path))
+        {
+            _ground.Files.Add(path, "{ \"leafTurn\": " + turned + ", \"leafFall\": " + fallen + " }");
+        }
+
+        _ground.Game.Direction!.TopMood = path;
+    }
+
     /// <summary>The picture after a few frames, row by row, linear.</summary>
     public Vector3[] Draw()
     {

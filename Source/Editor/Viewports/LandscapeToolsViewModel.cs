@@ -31,12 +31,16 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
 
     private readonly ViewportViewModel _viewport;
     private bool _hadGround;
+    private bool _isBrushOpen = true;
+    private bool _isPlantBrushOpen;
     private int _shownGeneration;
 
     public LandscapeToolsViewModel(ViewportViewModel viewport)
     {
         _viewport = viewport;
         LayerColor = new ColorFieldViewModel(new LandscapeColor("Layer", GetLayerColor, SetLayerColor));
+        LayerAutumn = new ColorFieldViewModel(new LandscapeColor("Layer in autumn", GetLayerAutumn, SetLayerAutumn));
+        LayerWinter = new ColorFieldViewModel(new LandscapeColor("Layer in winter", GetLayerWinter, SetLayerWinter));
         LayerSurface = new TagsFieldViewModel(new LandscapeTag("Surface", GetLayerSurface, SetLayerSurface));
         _hadGround = HasGround;
         Tab = LandscapeTabType.Ground;
@@ -136,6 +140,34 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     public bool ShowsBrush
     {
         get { return Mode.Tool is not null && Mode.Tool.UsesBrush; }
+    }
+
+    /// <summary>Whether the brush's rows show under its numbers: folded for the plants' brushes at first, whose palette comes before them.</summary>
+    public bool IsBrushOpen
+    {
+        get
+        {
+            if (Mode.Tool is FoliageBrushTool)
+            {
+                return _isPlantBrushOpen;
+            }
+
+            return _isBrushOpen;
+        }
+
+        set
+        {
+            if (Mode.Tool is FoliageBrushTool)
+            {
+                _isPlantBrushOpen = value;
+            }
+            else
+            {
+                _isBrushOpen = value;
+            }
+
+            OnPropertyChanged(nameof(IsBrushOpen));
+        }
     }
 
     /// <summary>The rows of the tool in hand, whose view a data template gives.</summary>
@@ -417,6 +449,12 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
     /// <summary>The chosen layer's mean colour, which the ground's picture, the map and what grows on it read.</summary>
     public ColorFieldViewModel LayerColor { get; }
 
+    /// <summary>Its colour once the mood's leaves have turned.</summary>
+    public ColorFieldViewModel LayerAutumn { get; }
+
+    /// <summary>Its colour once they have fallen.</summary>
+    public ColorFieldViewModel LayerWinter { get; }
+
     /// <summary>What the chosen layer is to steps, wheels and rules.</summary>
     public TagsFieldViewModel LayerSurface { get; }
 
@@ -578,32 +616,94 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         }
 
         LayerColor.Refresh();
+        LayerAutumn.Refresh();
+        LayerWinter.Refresh();
         LayerSurface.Refresh();
         OnPropertyChanged(string.Empty);
     }
 
     private Vector3 GetLayerColor()
     {
-        TerrainTable? table = Mode.Ground.Table;
-        if (table is null || LayerNumber >= table.Layers.Length)
-        {
-            return Vector3.Zero;
-        }
-
-        return table.Layers[LayerNumber].Color;
+        TerrainLayer layer;
+        TryGetLayer(out layer);
+        return layer.Color;
     }
 
+    // What the year does not change stays as the layer is.
     private void SetLayerColor(Vector3 color)
     {
-        TerrainTable? table = Mode.Ground.Table;
-        if (table is null || LayerNumber >= table.Layers.Length)
+        TerrainLayer layer;
+        if (!TryGetLayer(out layer))
         {
             return;
         }
 
-        TerrainLayer[] changed = table.Layers.ToArray();
-        changed[LayerNumber].Color = color;
-        Mode.Ground.SetLayers("Colour layer", changed);
+        if (layer.Winter == layer.Color)
+        {
+            layer.Winter = color;
+        }
+
+        if (layer.Autumn == layer.Color)
+        {
+            layer.Autumn = color;
+        }
+
+        layer.Color = color;
+        ColorLayer("Colour layer", in layer);
+    }
+
+    private Vector3 GetLayerAutumn()
+    {
+        TerrainLayer layer;
+        TryGetLayer(out layer);
+        return layer.Autumn;
+    }
+
+    private void SetLayerAutumn(Vector3 color)
+    {
+        TerrainLayer layer;
+        if (TryGetLayer(out layer))
+        {
+            layer.Autumn = color;
+            ColorLayer("Colour layer's autumn", in layer);
+        }
+    }
+
+    private Vector3 GetLayerWinter()
+    {
+        TerrainLayer layer;
+        TryGetLayer(out layer);
+        return layer.Winter;
+    }
+
+    private void SetLayerWinter(Vector3 color)
+    {
+        TerrainLayer layer;
+        if (TryGetLayer(out layer))
+        {
+            layer.Winter = color;
+            ColorLayer("Colour layer's winter", in layer);
+        }
+    }
+
+    private bool TryGetLayer(out TerrainLayer layer)
+    {
+        TerrainTable? table = Mode.Ground.Table;
+        if (table is null || LayerNumber >= table.Layers.Length)
+        {
+            layer = default;
+            return false;
+        }
+
+        layer = table.Layers[LayerNumber];
+        return true;
+    }
+
+    private void ColorLayer(string name, in TerrainLayer layer)
+    {
+        TerrainLayer[] changed = Mode.Ground.Table!.Layers.ToArray();
+        changed[LayerNumber] = layer;
+        Mode.Ground.SetLayers(name, changed);
         if (Terrain is not null)
         {
             Terrain.RefreshLayers();

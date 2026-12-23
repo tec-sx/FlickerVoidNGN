@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
+using Straylight.Editor.Game;
+
 namespace Straylight.Editor.Assets;
 
 /// <summary>Shares a preview while tiles show it and retains only the most recently released bitmaps.</summary>
@@ -42,6 +44,9 @@ public sealed class AssetThumbnails
         get { return _active.Count; }
     }
 
+    /// <summary>Draws what a plant's text grows, in pixels so wide and high, on the UI's thread with the game shown; null while that can't draw.</summary>
+    internal Func<string, int, int, PlantPicture?>? PlantPainter { get; set; }
+
     public int RunningCount { get; private set; }
     public long DecodeCount { get; private set; }
 
@@ -55,6 +60,7 @@ public sealed class AssetThumbnails
             || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".slenv", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".slmat", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".slfoliage", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase);
     }
@@ -225,6 +231,11 @@ public sealed class AssetThumbnails
             request.Pending = true;
             request.Retry = false;
         }
+        else if (request.Changed && request.Source?.PlantText is not null && !PaintPlant(request))
+        {
+            // The game shown can't draw now, as while it is played: the tile keeps what it has and asks again at the next look.
+            request.Source = null;
+        }
         else if (!request.Ready || request.Changed)
         {
             Bitmap? old = request.Image;
@@ -248,6 +259,23 @@ public sealed class AssetThumbnails
         }
 
         Schedule();
+    }
+
+    private bool PaintPlant(Request request)
+    {
+        if (PlantPainter is null)
+        {
+            return false;
+        }
+
+        PlantPicture? picture = PlantPainter(request.Source!.PlantText!, ThumbnailSource.Width, ThumbnailSource.Height);
+        if (picture is null)
+        {
+            return false;
+        }
+
+        request.Pixels = ThumbnailSource.Pack(picture.Pixels);
+        return true;
     }
 
     private sealed class Request : IDisposable

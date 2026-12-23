@@ -63,7 +63,7 @@ internal sealed class GroundPicture
     /// <summary>Writes a tile's texels anew, each the colour of the sample in its middle.</summary>
     public void Write(TerrainGrid grid, int tileX, int tileZ)
     {
-        ReadOnlySpan<TerrainLayer> layers = grid.Head.Layers;
+        ReadOnlySpan<Vector3> colors = grid.Season.Colors;
         for (int row = 0; row < TileTexels; row++)
         {
             int z = (((tileZ * TileTexels) + row) * 2) + 1;
@@ -71,7 +71,7 @@ internal sealed class GroundPicture
             for (int column = 0; column < TileTexels; column++)
             {
                 int x = (((tileX * TileTexels) + column) * 2) + 1;
-                Vector3 color = grid.GetSampleColor((z * grid.SamplesX) + x, layers);
+                Vector3 color = grid.GetSampleColor((z * grid.SamplesX) + x, colors);
                 uint texel = Srgb.Pack(color);
                 if (grid.IsInHole(x, z))
                 {

@@ -78,7 +78,7 @@ public sealed class TileMeshBuilderTests
         _builder.Texels[((y + 65) * 65) + x].Should().Be(0x20FF4080);
         _builder.Texels[((y + 130) * 65) + x].Should().Be(0x00400201);
         uint color = _builder.Texels[(y * 65) + x];
-        Vector3 expected = grid.GetSampleColor(sample, grid.Head.Layers) * 255;
+        Vector3 expected = grid.GetSampleColor(sample, grid.Season.Colors) * 255;
         (color & 255).Should().BeCloseTo((uint)MathF.Round(expected.X), 1);
         ((color >> 8) & 255).Should().BeCloseTo((uint)MathF.Round(expected.Y), 1);
         ((color >> 16) & 255).Should().BeCloseTo((uint)MathF.Round(MathF.Min(expected.Z, 255)), 1);

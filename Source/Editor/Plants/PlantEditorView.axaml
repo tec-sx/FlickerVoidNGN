@@ -7,7 +7,7 @@
              x:Class="Straylight.Editor.Plants.PlantEditorView"
              x:DataType="plants:PlantEditorViewModel">
   <!-- The plant fills the working area; what the preview alone has, its wind, season and turning, is on the bar at its foot. -->
-  <Panel Background="{DynamicResource EditorDeepBrush}" ClipToBounds="True">
+  <Panel Background="{DynamicResource EditorPreviewBrush}" ClipToBounds="True">
     <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" AutomationProperties.Name="The plant" />
     <TextBlock Classes="muted" Text="The game draws nothing here, so the plant can't be shown." HorizontalAlignment="Center" VerticalAlignment="Center"
                IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />

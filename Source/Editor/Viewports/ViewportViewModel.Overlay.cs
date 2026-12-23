@@ -42,6 +42,12 @@ public sealed partial class ViewportViewModel
         Icons.Collect(world, Selection.Selected);
         foreach (IconInstance icon in Icons.Icons)
         {
+            // The tool in hand marks what it edits, such as a lake's level with an arrow in its middle, and an icon would lie on that.
+            if (Mode == _landscape && Selection.Selected == icon.Entity && _landscape?.Tool?.Edits(icon.Entity) == true)
+            {
+                continue;
+            }
+
             Vector4 color = icon.Color;
             if (IsGreybox)
             {

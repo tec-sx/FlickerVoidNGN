@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Ground;
+using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Water.Tests;
 
@@ -171,6 +172,39 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void AStoneTakenOutAndPutBackLeavesTheWaterAloneAndAnotherDoesNot()
+    {
+        WaterTable waters = _builder.WithGround(Bowl).Build();
+        _builder.AddLake(Vector3.Zero, 20);
+        Vector3 half = new Vector3(1, 0.5f, 1);
+        Entity stone = _builder.AddFloor(new Vector3(3, -1, 0), half);
+        _builder.Run(60);
+
+        _builder.Game.Entities.Destroy(stone);
+        _builder.AddFloor(new Vector3(3, -1, 0), half);
+        int same = CountChanges(waters, 60);
+        _builder.AddFloor(new Vector3(-3, -1, 0), half);
+        int another = CountChanges(waters, 60);
+
+        same.Should().Be(0);
+        another.Should().Be(1);
+        waters.TryGetLevel(-3, 0, out _, out float depth).Should().BeTrue();
+        depth.Should().BeApproximately(1, 0.05f);
+    }
+
+    private int CountChanges(WaterTable waters, int frames)
+    {
+        int count = 0;
+        for (int i = 0; i < frames; i++)
+        {
+            _builder.Run(1);
+            count += waters.Changes.Length;
+        }
+
+        return count;
+    }
+
+    [Fact]
     public void TheShoreIsAsFarAsTheBankIs()
     {
         WaterTable waters = _builder.WithGround(Bowl).Build();
@@ -198,6 +232,23 @@ public sealed class WaterTableTests : IDisposable
         areas.TryFind(_builder.Game.Tags.Get("Water.Deep"), out byte deep).Should().BeTrue();
         areas.GetCost(deep).Should().BeGreaterThan(areas.GetCost(shallow));
         areas.Count.Should().BePositive("the lake covers the ground it stands over");
+    }
+
+    [Fact]
+    public void ASeaComesAgainWithItsSceneLoadedAnewInTheSameFrame()
+    {
+        WaterTable waters = _builder.WithScene("{ \"id\": \"0000000000000001\", \"name\": \"Sea\", \"transform\": {}, \"water\": { \"shape\": \"sea\" } }").Build();
+        SceneManager scenes = _builder.Game.Scenes;
+        Scene first = scenes.Loaded[0];
+
+        scenes.Unload(first);
+        scenes.Load(first.Path);
+        _builder.Run(2);
+
+        waters.Count.Should().Be(1);
+        _builder.Game.Entities.IsAlive(waters.GetEntity(0)).Should().BeTrue();
+        waters.TryGetLevel(3, 4, out _, out _).Should().BeTrue();
+        _builder.Warnings().Should().BeEmpty();
     }
 
     [Fact]

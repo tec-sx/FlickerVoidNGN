@@ -6,10 +6,12 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Water;
 using Straylight.Editor.Viewports;
+using Straylight.Extensions.Water;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -166,6 +168,29 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         first.Should().BeApproximately(-1, 0.05f);
         tool.Level.Should().BeApproximately(2, 0.05f);
         viewport.Scene.Entities.Count(entity => entity.Entry["water"] is not null).Should().Be(1);
+    }
+
+    [Fact]
+    public void TheSeaClickedIsWaterOfTheGameAndTheInspectorCallsItSo()
+    {
+        ViewportViewModel viewport = _builder.BuildWithGround();
+        _builder.Shape(Slope);
+        viewport.TakeLandscapeTool(viewport.Tools.Landscape.Groups[3].Tools[2]);
+
+        // Hiding an entity loads the scene again.
+        _builder.ClickAt(new Vector3(-4, -1, 0));
+        _builder.ClickAt(new Vector3(8, 2, -8));
+        viewport.Scene.SetHidden([viewport.Scene.Find("Lamp")!], true);
+        viewport.Scene.ShowChanges();
+        _builder.Update();
+        WaterTable waters = _builder.SettleWater();
+        Entity sea = viewport.Scene.Find("Sea")!;
+        ComponentViewModel shown = new ComponentViewModel(viewport.Scene, sea, "water", (_, _, _) => []);
+        float level;
+
+        waters.TryGetLevel(-8, 0, out level, out _).Should().BeTrue();
+        level.Should().BeApproximately(2, 0.05f);
+        ((WaterViewModel)shown.Body).Shape.Should().Be("Sea");
     }
 
     [Fact]

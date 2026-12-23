@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
 using Straylight.Editor.Assets.References;
+using Straylight.Editor.Game;
 using Straylight.Editor.Tests;
 
 namespace Straylight.Editor.Assets.Tests;
@@ -18,12 +19,45 @@ public sealed class AssetThumbnailsTests
     [InlineData("Gold.slmat", true)]
     [InlineData("Fox.GLTF", true)]
     [InlineData("Fox.glb", true)]
+    [InlineData("Oak.slfoliage", true)]
     [InlineData("Fox.slmodel", false)]
     [InlineData("Gold.slmaterial", false)]
     [InlineData("Wall.png.sltexture", false)]
     public void OffersPreviewsOnlyForSupportedSources(string name, bool expected)
     {
         AssetThumbnails.Supports(name).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task APlantIsDrawnByTheGameShownAndKeepsAskingUntilItCan()
+    {
+        await HeadlessEditor.Session.Dispatch(CheckPlant, CancellationToken.None);
+    }
+
+    private static void CheckPlant()
+    {
+        using AssetThumbnailsTestsBuilder builder = new AssetThumbnailsTestsBuilder();
+        string drawn = string.Empty;
+        AssetThumbnailView tile = builder.Tile;
+        tile.DataContext = builder.Write("Oak.slfoliage", "{ \"seed\": 4 }");
+        builder.Wait();
+        tile.Preview.IsLoading.Should().BeTrue("no game is there to draw it yet");
+
+        builder.Cache.PlantPainter = (text, width, height) =>
+        {
+            drawn = text;
+            return new PlantPicture(new byte[width * height * 4], width, height);
+        };
+        builder.Cache.Refresh();
+        builder.Settle();
+
+        drawn.Should().Be("{ \"seed\": 4 }");
+        tile.Preview.Image.Should().NotBeNull();
+
+        builder.Write("Oak.slfoliage", "{ \"seed\": ");
+        builder.Cache.Refresh();
+        builder.Settle();
+        tile.Preview.HasFailed.Should().BeTrue();
     }
 
     [Fact]

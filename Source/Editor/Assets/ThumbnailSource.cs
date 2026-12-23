@@ -24,6 +24,8 @@ internal sealed class ThumbnailSource
     internal const int Width = 128;
     internal const int Height = 96;
 
+    private static readonly JsonDocumentOptions PlantOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
     private readonly string _path;
     private readonly CancellationToken _stop;
     private readonly List<FileInfo> _files = new List<FileInfo>();
@@ -34,6 +36,9 @@ internal sealed class ThumbnailSource
         _path = path;
         _stop = stop;
     }
+
+    /// <summary>What a plant's file says, for the UI's thread to draw with the game; null for any other source.</summary>
+    internal string? PlantText { get; private set; }
 
     internal bool IsCurrent()
     {
@@ -125,7 +130,34 @@ internal sealed class ThumbnailSource
             return Sphere(material.Parameters);
         }
 
+        if (extension.Equals(".slfoliage", StringComparison.OrdinalIgnoreCase))
+        {
+            using StreamReader reader = new StreamReader(stream);
+            string text = reader.ReadToEnd();
+            using JsonDocument document = JsonDocument.Parse(text, PlantOptions);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("Expected a plant.");
+            }
+
+            PlantText = text;
+            return Array.Empty<uint>();
+        }
+
         return Image(stream);
+    }
+
+    /// <summary>Pixels of four bytes in the order red, green, blue, alpha as a tile's bitmap takes them.</summary>
+    internal static uint[] Pack(byte[] pixels)
+    {
+        uint[] packed = new uint[pixels.Length / 4];
+        for (int i = 0; i < packed.Length; i++)
+        {
+            int at = i * 4;
+            packed[i] = ((uint)pixels[at + 3] << 24) | ((uint)pixels[at] << 16) | ((uint)pixels[at + 1] << 8) | pixels[at + 2];
+        }
+
+        return packed;
     }
 
     internal static unsafe Bitmap? CreateBitmap(uint[]? pixels)

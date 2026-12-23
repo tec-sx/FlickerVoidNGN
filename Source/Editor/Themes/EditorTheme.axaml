@@ -165,6 +165,11 @@
       <GradientStop Color="#1D1915" Offset="0" />
       <GradientStop Color="#0B0908" Offset="1" />
     </RadialGradientBrush>
+    <!-- A small picture's ground: lighter than a preview's, so a dark tree still stands out of the panel. -->
+    <RadialGradientBrush x:Key="EditorTilePictureBrush" Center="50%,60%" GradientOrigin="50%,60%" RadiusX="75%" RadiusY="90%">
+      <GradientStop Color="#4A3D30" Offset="0" />
+      <GradientStop Color="#241C15" Offset="1" />
+    </RadialGradientBrush>
     <RadialGradientBrush x:Key="EditorPreviewShadowBrush">
       <GradientStop Color="#8C000000" Offset="0" />
       <GradientStop Color="#00000000" Offset="1" />
@@ -1650,6 +1655,16 @@
   </Style>
   <Style Selector="ToggleButton.layerSwatch.look">
     <Setter Property="Width" Value="84" />
+  </Style>
+  <!-- A plant of a palette: its picture over its name. -->
+  <Style Selector="ToggleButton.layerSwatch.plant">
+    <Setter Property="Width" Value="84" />
+  </Style>
+  <Style Selector="ToggleButton.layerSwatch.plant Border.picture">
+    <Setter Property="Height" Value="59" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
   </Style>
   <Style Selector="ToggleButton.layerSwatch:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource EditorPropertyFieldBrush}" />

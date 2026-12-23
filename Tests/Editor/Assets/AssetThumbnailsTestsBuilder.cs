@@ -56,6 +56,18 @@ internal sealed class AssetThumbnailsTestsBuilder : IDisposable
         return new AssetEntry(name, name, type) { Thumbnail = fullPath };
     }
 
+    /// <summary>Lets the work that runs end, whether or not the tile has its picture.</summary>
+    public void Wait()
+    {
+        Stopwatch limit = Stopwatch.StartNew();
+        do
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+        while (Cache.RunningCount > 0 && limit.ElapsedMilliseconds < 5000);
+    }
+
     public void Settle()
     {
         Stopwatch limit = Stopwatch.StartNew();

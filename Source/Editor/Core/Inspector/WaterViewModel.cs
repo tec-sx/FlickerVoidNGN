@@ -69,13 +69,15 @@ public sealed class WaterViewModel : ObservableObject
         }
     }
 
-    internal static WaterViewModel Create(SceneEntity entity, JsonObject? written, Dictionary<string, FieldViewModel> fields)
+    internal static WaterViewModel Create(SceneEntity entity, Dictionary<string, FieldViewModel> fields)
     {
+        // The entity's own row says it even while the game has no such water, as when it left the row out.
         string shape = "river";
         JsonNode? value = null;
-        if (written is not null)
+        JsonObject? row = entity.Entry[WaterTool.RowKind] as JsonObject;
+        if (row is not null)
         {
-            value = written["shape"];
+            value = row["shape"];
         }
 
         if (value is not null)

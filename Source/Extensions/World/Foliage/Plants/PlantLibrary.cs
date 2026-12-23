@@ -97,7 +97,7 @@ public sealed class PlantLibrary : IDisposable
         Plant plant = new Plant(name, file);
         if (_graphics is not null && file.CastsShadows && file.Leaves.Clumps > 0)
         {
-            plant.Falls = _graphics.Materials.GetNumber(FindMaterial(file.LeafMaterial), FallsParameter);
+            plant.Falls = _graphics.Materials.GetNumber(FindMaterial(file.LeafMaterial, PlantHabits.LeafMaterial), FallsParameter);
         }
 
         if (file.Species.Length > 0)
@@ -224,7 +224,7 @@ public sealed class PlantLibrary : IDisposable
         {
             look.Bark = FindBark().Handle;
             look.Blossom = FindPicture(StrokeType.Petal, false, seed).Handle;
-            plant.StumpMaterials = new Material[] { FindMaterial(file.BarkMaterial) };
+            plant.StumpMaterials = new Material[] { FindMaterial(file.BarkMaterial, PlantHabits.BarkMaterial) };
         }
 
         look.Leaf = FindPicture(stroke, false, seed).Handle;
@@ -267,28 +267,37 @@ public sealed class PlantLibrary : IDisposable
         Material[] materials = new Material[looks.Length];
         for (int i = 0; i < looks.Length; i++)
         {
-            string path = file.LeafMaterial;
             if (looks[i] == PlantMesh.Bark)
             {
-                path = file.BarkMaterial;
+                materials[i] = FindMaterial(file.BarkMaterial, PlantHabits.BarkMaterial);
             }
-
-            materials[i] = FindMaterial(path);
+            else
+            {
+                materials[i] = FindMaterial(file.LeafMaterial, PlantHabits.LeafMaterial);
+            }
         }
 
         return materials;
     }
 
-    private Material FindMaterial(string path)
+    // A plant whose own material is gone, such as one renamed, still stands, with the extension's own on it.
+    private Material FindMaterial(string path, string fallback)
     {
         Material? material;
-        if (!_materials.TryGetValue(path, out material))
+        if (_materials.TryGetValue(path, out material))
+        {
+            return material;
+        }
+
+        if (_resources.Exists(path))
         {
             material = _resources.Load<Material>(path);
             _materials[path] = material;
+            return material;
         }
 
-        return material;
+        Tell(path + ", a plant's material, can't be found, so " + fallback + " stands for it.");
+        return _resources.Load<Material>(fallback);
     }
 
     private Texture FindPicture(StrokeType stroke, bool heads, int seed)

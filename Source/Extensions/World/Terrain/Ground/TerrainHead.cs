@@ -60,6 +60,8 @@ public sealed class TerrainHead
     {
         TerrainLayer[] layers = new TerrainLayer[6];
         layers[0] = MakeLayer(tags, "Grass", "Surface.Grass", new Vector3(0.171f, 0.205f, 0.05f));
+        layers[0].Autumn = new Vector3(0.235f, 0.17f, 0.052f);
+        layers[0].Winter = new Vector3(0.215f, 0.178f, 0.112f);
         layers[1] = MakeLayer(tags, "Dirt", "Surface.Dirt", new Vector3(0.183f, 0.126f, 0.073f));
         layers[2] = MakeLayer(tags, "Rock", "Surface.Stone", new Vector3(0.178f, 0.161f, 0.141f));
         layers[3] = MakeLayer(tags, "Sand", "Surface.Sand", new Vector3(0.524f, 0.386f, 0.216f));
