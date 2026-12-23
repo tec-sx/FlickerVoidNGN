@@ -38,6 +38,7 @@ public sealed class EditorTools
         GreyboxTools.Register(tools);
         Architect.ArchitectTools.Register(tools);
         TerrainTools.Register(tools);
+        FoliageTools.Register(tools);
         return tools;
     }
 

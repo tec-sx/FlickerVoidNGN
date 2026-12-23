@@ -47,20 +47,24 @@ internal sealed class GroundProbe
     /// <summary>What lies uppermost between two heights: the terrain, or a body that stands still.</summary>
     public bool TryFindAny(float x, float z, float top, float bottom, out Vector3 position, out Vector3 normal, out Entity body)
     {
-        position = new Vector3(x, 0, z);
+        position = new Vector3(x, bottom, z);
         normal = Vector3.UnitY;
         body = Entity.None;
+        // The terrain's own heights hold while its bodies still wait to be built.
+        float height;
+        bool found = false;
+        if (_terrain is not null && _terrain.TryGetHeight(x, z, out height) && height <= top && height >= bottom)
+        {
+            position.Y = height;
+            found = _terrain.TryGetNormal(x, z, out normal);
+        }
+
         Ray ray = new Ray(new Vector3(x, top, z), -Vector3.UnitY);
         LayerMask layers = LayerMask.Of(PhysicsLayerType.Static);
         RayHit hit;
-        if (!_game.Physics.Raycast(in ray, top - bottom, layers, out hit))
+        if (!_game.Physics.Raycast(in ray, top - position.Y, layers, out hit) || (_terrain is not null && _terrain.IsTile(hit.Entity)))
         {
-            return false;
-        }
-
-        if (_terrain is not null && _terrain.IsTile(hit.Entity))
-        {
-            return _terrain.TryGetHeight(x, z, out position.Y) && _terrain.TryGetNormal(x, z, out normal);
+            return found;
         }
 
         position.Y = hit.Point.Y;

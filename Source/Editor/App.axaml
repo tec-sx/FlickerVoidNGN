@@ -36,6 +36,7 @@
     <DataTemplate DataType="landscape:TerrainShapeSettings">
       <viewports:TerrainShapeView />
     </DataTemplate>
+    <DataTemplate DataType="landscape:FoliageToolSettings"><viewports:FoliageToolView /></DataTemplate>
     <!-- A data object is a panel card, and so is a list of them: its items are cards in it, added by kind and removed one by one. -->
     <DataTemplate DataType="data:DataObjectViewModel">
       <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}">

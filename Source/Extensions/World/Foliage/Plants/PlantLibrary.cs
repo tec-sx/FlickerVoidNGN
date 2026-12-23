@@ -83,6 +83,14 @@ public sealed class PlantLibrary : IDisposable
         return plant;
     }
 
+    /// <summary>Grows a plant from a file's text that is in no library, for an editor of it, which disposes of it; what is wrong in the text is told.</summary>
+    public Plant Grow(string name, string text, List<string> problems)
+    {
+        using JsonDocument document = JsonDocument.Parse(text, Options);
+        PlantFile file = PlantFileReader.Read(document.RootElement, name, problems);
+        return Grow(name, file);
+    }
+
     /// <summary>Grows a plant from its numbers, for whoever holds them without a file.</summary>
     internal Plant Grow(string name, PlantFile file)
     {
@@ -383,7 +391,12 @@ public sealed class PlantLibrary : IDisposable
             return;
         }
 
-        DropPlants();
+        Plant? plant;
+        if (_plants.Remove(path, out plant))
+        {
+            plant.Dispose();
+        }
+
         _told.Clear();
         _version++;
     }

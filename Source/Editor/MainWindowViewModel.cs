@@ -84,6 +84,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.PropertyChanged += HandleViewportChanged;
         viewport.Landscape.Ground.Content = content;
+        viewport.Landscape.Plants.Content = content;
         viewport.LandscapeTools.MaterialRequested += OpenContentFile;
         viewport.MeshTools.PropertyChanged += HandleMeshToolsChanged;
         viewport.Drawn += TickCharacter;

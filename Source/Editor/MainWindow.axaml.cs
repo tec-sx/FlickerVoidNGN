@@ -376,6 +376,7 @@ public sealed partial class MainWindow : Window
             main.Viewport.PropertyChanged += HandleViewportChanged;
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
+            main.PlantRequested += ShowPlant;
             main.SetupRequested += ShowSetup;
             main.MusicRequested += ShowMusic;
             main.ReferencesRequested += ShowReferences;

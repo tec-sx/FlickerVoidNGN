@@ -185,7 +185,7 @@ public sealed class FoliageTable
         for (int i = 0; i < sources.Length; i++)
         {
             FoliageField? field = sources[i].Field;
-            if (field is not null && ResourcePath.Comparer.Equals(field.Path, path))
+            if (field is not null && ResourcePath.Comparer.Equals(field.Path, path) && _game.Entities.IsAlive(_sources.Entities[i]))
             {
                 entity = _sources.Entities[i];
                 return field;
@@ -194,6 +194,18 @@ public sealed class FoliageTable
 
         entity = Entity.None;
         return null;
+    }
+
+    /// <summary>The rules of the entity's area or the palette of its field, in their order; none for an entity with neither.</summary>
+    public ReadOnlySpan<PlantRule> GetRules(Entity entity)
+    {
+        int row;
+        if (!_sources.TryGetRow(entity, out row))
+        {
+            return ReadOnlySpan<PlantRule>.Empty;
+        }
+
+        return _sources.Rows[row].Rules;
     }
 
     /// <summary>A cell of a field was given other copies: its plants are placed again.</summary>

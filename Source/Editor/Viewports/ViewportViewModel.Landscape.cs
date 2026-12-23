@@ -181,7 +181,19 @@ public sealed partial class ViewportViewModel
                 LandscapeChoice choice = new LandscapeChoice(this, tool);
                 Action run = choice.Take;
                 string? key = Tools.Landscape.FindGesture(tool);
-                choices.Add(new MenuChoice(tool.Name, run, "Landscape", tool.Icon, key, groups[i].Name));
+                string name = tool.Name;
+                if (choices.Exists(NamesTool))
+                {
+                    // Ground and plants are both painted.
+                    name = groups[i].Name + ": " + tool.Name;
+                }
+
+                choices.Add(new MenuChoice(name, run, "Landscape", tool.Icon, key, groups[i].Name));
+
+                bool NamesTool(MenuChoice other)
+                {
+                    return other.Name == tool.Name;
+                }
             }
         }
     }

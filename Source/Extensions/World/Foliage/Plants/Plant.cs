@@ -35,6 +35,15 @@ public sealed class Plant : IDisposable
     /// <summary>How far the widest individual reaches from its middle, at a scale of 1.</summary>
     public float Radius { get; internal set; }
 
+    /// <summary>Metres from the ground to its top at a scale of 1.</summary>
+    public float Height
+    {
+        get
+        {
+            return File.Height;
+        }
+    }
+
     /// <summary>What a copy's size on screen is multiplied by before its level of detail is picked.</summary>
     public float Detail
     {

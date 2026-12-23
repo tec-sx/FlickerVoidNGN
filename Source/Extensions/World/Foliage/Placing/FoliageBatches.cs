@@ -205,9 +205,15 @@ internal sealed class FoliageBatches
             return batches.Add(plant.Stumps[variant]!, plant.StumpMaterials, copies, LeastScale, MostScale, RenderLayers.World);
         }
 
-        BatchHandle batch = batches.Add(plant.Meshes[variant], plant.Materials[variant], copies, LeastScale, MostScale, RenderLayers.World);
+        return AddBatch(batches, plant, variant, copies, _leafFall, RenderLayers.World);
+    }
+
+    /// <summary>A batch of standing plants on a layer.</summary>
+    internal static BatchHandle AddBatch(InstanceBatchTable batches, Plant plant, int variant, ReadOnlySpan<Instance> copies, float leafFall, int layer)
+    {
+        BatchHandle batch = batches.Add(plant.Meshes[variant], plant.Materials[variant], copies, LeastScale, MostScale, layer);
         batches.SetSway(batch, in plant.Sway);
-        batches.SetShadow(batch, plant.File.CastsShadows, plant.GetShadow(variant, _leafFall));
+        batches.SetShadow(batch, plant.File.CastsShadows, plant.GetShadow(variant, leafFall));
         batches.SetDetail(batch, plant.File.Detail, plant.File.IsTuft);
         return batch;
     }

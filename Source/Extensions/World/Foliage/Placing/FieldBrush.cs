@@ -30,6 +30,24 @@ public sealed class FieldBrush
         return rule.FindSpacing(_table.Library.Find(rule.Plant));
     }
 
+    /// <summary>The least and most scale of plants of a palette's entry.</summary>
+    public Vector2 FindScale(in PlantRule rule)
+    {
+        return rule.FindScale(_table.Library.Find(rule.Plant));
+    }
+
+    /// <summary>How high the entry's plant is at a scale of 1.</summary>
+    public float FindHeight(in PlantRule rule)
+    {
+        return _table.Library.Find(rule.Plant).Height;
+    }
+
+    /// <summary>How far the entry's plant reaches from its middle at a scale of 1.</summary>
+    public float FindRadius(in PlantRule rule)
+    {
+        return _table.Library.Find(rule.Plant).Radius;
+    }
+
     /// <summary>
     /// Lays an entry of the palette in a disc, as close as its density times the strength, which falls away over the falloff's share of the
     /// radius, and only where its rule lets it grow when it is followed; how many came.

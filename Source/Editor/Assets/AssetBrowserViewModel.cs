@@ -357,6 +357,10 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
         CreateFile(made.FileName, type.Extensions[0], made.Schema, made.Write);
+        if (type.OpensNew && SelectedAsset is not null)
+        {
+            Open(SelectedAsset);
+        }
     }
 
     /// <summary>
