@@ -1,15 +1,17 @@
 using System.Collections.Generic;
 using System.ComponentModel;
-using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
-/// <summary>What the player points at: its name, its kind and up to four offers, a fixed set of slots.</summary>
+/// <summary>What the player points at: its name, its kind and its offers, or the keys of driving while the player does, a fixed set of slots.</summary>
 public sealed class PromptModel : Model
 {
     private static readonly PropertyChangedEventArgs TitleChanged = new PropertyChangedEventArgs(nameof(Title));
     private static readonly PropertyChangedEventArgs KindChanged = new PropertyChangedEventArgs(nameof(Kind));
+
+    // One for each action of driving; a thing has fewer offers.
+    private const int Slots = 7;
 
     private readonly List<PromptOffer> _offers = new List<PromptOffer>();
     private string _title = string.Empty;
@@ -17,7 +19,7 @@ public sealed class PromptModel : Model
 
     public PromptModel()
     {
-        for (int i = 0; i < InteractableDefinition.MaxOffers; i++)
+        for (int i = 0; i < Slots; i++)
         {
             _offers.Add(new PromptOffer());
         }

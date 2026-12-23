@@ -27,7 +27,7 @@ namespace Straylight.Samples.Courtyard.Tests.Interface;
 /// Ada, the player and the navigator, at the middle facing +Z (south), carrying three ales, a coat and twelve coins; a bell a metre
 /// in front whose offer rings it and which talks (a line, then a choice whose first option starts the quest Ring out, done as
 /// <c>Bell.Rung</c> becomes true); a well ten metres south and an inn twenty metres north on a town map of a hundred metres. Its
-/// map binds Use to E, the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F. Disposing it fails the test on any
+/// map binds Use to E, the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F, and driving to W, A, S, D, Space and E. Disposing it fails the test on any
 /// warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
 /// </summary>
 public sealed class CourtyardHudTestsBuilder : IDisposable
@@ -54,12 +54,18 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
             { "id": "Input.Navigate", "bindings": [
               { "key": "Up", "value": [0, 1] }, { "key": "Left", "value": [-1, 0] }, { "key": "Down", "value": [0, -1] }, { "key": "Right", "value": [1, 0] } ] },
             { "id": "Input.NextPage", "bindings": [ { "key": "R" } ] },
-            { "id": "Input.PreviousPage", "bindings": [ { "key": "F" } ] }
+            { "id": "Input.PreviousPage", "bindings": [ { "key": "F" } ] },
+            { "id": "Input.Drive.Move", "bindings": [
+              { "key": "W", "value": [0, 1] }, { "key": "A", "value": [-1, 0] }, { "key": "S", "value": [0, -1] }, { "key": "D", "value": [1, 0] }, { "stick": "Left" } ] },
+            { "id": "Input.Drive.Accelerate", "bindings": [ { "axis": "RightTrigger" } ] },
+            { "id": "Input.Drive.HandBrake", "bindings": [ { "key": "Space" }, { "gamepad": "South" } ] },
+            { "id": "Input.Drive.Leave", "bindings": [ { "key": "E" }, { "gamepad": "West" } ] }
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Use", "Input.Hub", "Input.Back" ] },
             { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] },
-            { "id": "Input.Context.Dialogue", "actions": [ "Input.Accept", "Input.Back" ] }
+            { "id": "Input.Context.Dialogue", "actions": [ "Input.Accept", "Input.Back" ] },
+            { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.HandBrake", "Input.Drive.Leave" ] }
           ],
           "world": "Input.Context.World"
         }
