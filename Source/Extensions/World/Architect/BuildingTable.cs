@@ -106,18 +106,6 @@ public sealed partial class BuildingTable
         return _buildings[building].Parts;
     }
 
-    /// <summary>The building a part belongs to, or <see cref="Entity.None"/> for an entity that is no part.</summary>
-    public Entity FindBuilding(Entity part)
-    {
-        Entity owner;
-        if (_owners.TryGetValue(part, out owner))
-        {
-            return owner;
-        }
-
-        return Entity.None;
-    }
-
     /// <summary>
     /// The building a place is in and the number of the storey, or <see cref="Entity.None"/> and -1 out of doors. Who was in one is in it
     /// still while he may be, on <paramref name="lastStorey"/> a little below its floor too.
@@ -161,19 +149,6 @@ public sealed partial class BuildingTable
         return _buildings[building].Space;
     }
 
-    /// <summary>The entity of a fitting an opening of the building owns, or <see cref="Entity.None"/>.</summary>
-    public Entity FindFitting(Entity building, int opening)
-    {
-        Building record = _buildings[building];
-        int at = record.OpeningIds.IndexOf(opening);
-        if (at < 0)
-        {
-            return Entity.None;
-        }
-
-        return record.Fittings[at];
-    }
-
     /// <summary>The door's leaves of the opening, as made last; none for an opening without a door.</summary>
     public int GetLeaves(Entity building, int opening, List<Entity> into)
     {
@@ -210,6 +185,53 @@ public sealed partial class BuildingTable
             }
 
             joints.SetTarget(door.Joint, target, door.Speed);
+        }
+    }
+
+    /// <summary>The openings of the building whose doors were opened last, one with two leaves twice.</summary>
+    internal void FindOpenDoors(Entity building, List<int> openings)
+    {
+        openings.Clear();
+        List<DoorPart> doors = _buildings[building].Doors;
+        JointTable joints = _game.Physics.Joints;
+        for (int i = 0; i < doors.Count; i++)
+        {
+            if (joints.Contains(doors[i].Joint) && joints.GetTarget(doors[i].Joint) != 0)
+            {
+                openings.Add(doors[i].Opening);
+            }
+        }
+    }
+
+    /// <summary>The door of the opening stands open at once, as in a loaded game.</summary>
+    internal void StandOpen(Entity building, int opening)
+    {
+        OpenDoor(building, opening, true);
+        Building record = _buildings[building];
+        for (int i = 0; i < record.Doors.Count; i++)
+        {
+            Entity leaf = record.Doors[i].Leaf;
+            int at = record.Parts.IndexOf(leaf);
+            if (record.Doors[i].Opening != opening || at < 0)
+            {
+                continue;
+            }
+
+            MadePart made = record.Made[at];
+            Transform place = made.Place;
+            if (made.Slides)
+            {
+                place.Position += Vector3.Transform(made.Axis * made.Open, place.Rotation);
+            }
+            else
+            {
+                place.Rotation *= Quaternion.CreateFromAxisAngle(made.Axis, made.Open);
+            }
+
+            _game.Transforms.SetLocal(leaf, in place);
+            Vector3 position = _game.Transforms.GetWorldPosition(leaf);
+            Quaternion rotation = _game.Transforms.GetWorldRotation(leaf);
+            _game.Physics.SetPlace(leaf, position, rotation);
         }
     }
 
@@ -438,7 +460,6 @@ public sealed partial class BuildingTable
         }
 
         record.Next = 0;
-        record.OpeningIds.Clear();
         RemovePortals(building);
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
@@ -461,11 +482,6 @@ public sealed partial class BuildingTable
             }
 
             record.Space.AddStorey(storey, work.Outlines);
-            for (int i = 0; i < storey.Openings.Count; i++)
-            {
-                record.OpeningIds.Add(storey.Openings[i].Id);
-            }
-
             WriteStoreySource(record, s, fitting);
             MadePiece piece = TakePiece(record.Storeys, number);
             if (!TryKeep(record, piece, problems))
@@ -1108,7 +1124,6 @@ public sealed partial class BuildingTable
         public readonly List<Entity> Parts = new List<Entity>();
         public readonly List<MadePart> Made = new List<MadePart>();
         public readonly List<Entity> Fittings = new List<Entity>();
-        public readonly List<int> OpeningIds = new List<int>();
         public readonly List<DoorPart> Doors = new List<DoorPart>();
         public readonly List<MadePortal> Portals = new List<MadePortal>();
         public readonly List<MadePiece> Storeys = new List<MadePiece>();
