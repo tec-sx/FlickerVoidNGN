@@ -31,7 +31,7 @@ public sealed class VehicleEffect : Effect
     public float Speed;
     public Vector3 Point;
 
-    /// <summary>Where it is parked; none for where it was parked last.</summary>
+    /// <summary>Where it is parked, none for where it was parked last; or the rail it drives along at <see cref="Speed"/>, none to end that.</summary>
     public EntityId At;
 
     internal VehicleEffect(VehicleTable vehicles, EntityNames names, VehicleSubject subject, VehicleEffectType type)
@@ -77,6 +77,9 @@ public sealed class VehicleEffect : Effect
             case VehicleEffectType.Right:
                 _vehicles.Right(vehicle);
                 break;
+            case VehicleEffectType.Drive:
+                Drive(vehicle);
+                break;
             default:
                 Park(vehicle);
                 break;
@@ -103,6 +106,19 @@ public sealed class VehicleEffect : Effect
         if (Honks)
         {
             _vehicles.Honk(vehicle);
+        }
+    }
+
+    private void Drive(Entity vehicle)
+    {
+        Entity rail = _names.Find(At);
+        if (_vehicles.HasRail(rail))
+        {
+            _vehicles.SetRoute(vehicle, rail, Speed);
+        }
+        else
+        {
+            _vehicles.SetRoute(vehicle, Entity.None, 0);
         }
     }
 

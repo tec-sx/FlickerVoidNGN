@@ -10,6 +10,9 @@ public enum VehicleEventType : byte
     /// <summary>Someone wished to leave and there is nowhere to stand.</summary>
     Blocked,
 
+    /// <summary>It stands at the end of its route, whose rail is told as who.</summary>
+    Arrived,
+
     /// <summary>Something met it hard enough to harm it.</summary>
     Crashed,
 

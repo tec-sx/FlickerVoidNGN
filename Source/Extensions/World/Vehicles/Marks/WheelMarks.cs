@@ -22,12 +22,15 @@ internal sealed class WheelMarks
 
     public const string MarkMaterial = VehiclesExtension.Folder + "Materials/Wheel Mark.slmat";
 
-    // In metres a second: a wheel that slides slower leaves nothing.
-    private const float SlidesFrom = 2.5f;
+    // In metres a second: a wheel that slides slower than the first begins no mark, and slower than the second ends its own.
+    private const float SlidesFrom = 4;
+    private const float SlidesTo = 2;
 
-    // In metres: how long a piece grows, how short one is not laid yet, and how high over the ground it lies.
+    // In metres: how long a piece grows, how short one is not laid yet, how short one does not end by
+    // turning, and how high over the ground it lies.
     private const float MostLength = 1.2f;
     private const float LeastLength = 0.12f;
+    private const float LeastBent = 0.4f;
     private const float Over = 0.008f;
 
     // A piece ends where the way turned this much, 5 degrees, and the last of a mark ends once the ground is this wet.
@@ -67,7 +70,13 @@ internal sealed class WheelMarks
             ref WheelMark mark = ref vehicle.Marks[i];
             ref readonly WheelState wheel = ref wheels[i];
             float slip = MathF.Max(MathF.Abs(wheel.SlipAlong), MathF.Abs(wheel.SlipAcross));
-            bool marks = wheel.HasContact && slip > SlidesFrom && rain < TooWet && IsStill(wheel.Ground);
+            float least = SlidesFrom;
+            if (mark.IsLaid)
+            {
+                least = SlidesTo;
+            }
+
+            bool marks = wheel.HasContact && slip > least && rain < TooWet && IsStill(wheel.Ground);
             if (!marks)
             {
                 End(ref mark);
@@ -134,7 +143,8 @@ internal sealed class WheelMarks
         }
 
         Lay(mark.Piece, mark.From, point, normal, width);
-        if (length > MostLength || Vector3.Dot(way, mark.Way) < StraightCosine)
+        bool isBent = length > LeastBent && Vector3.Dot(way, mark.Way) < StraightCosine;
+        if (length > MostLength || isBent)
         {
             mark.From = point;
             mark.Piece = Entity.None;
@@ -217,7 +227,7 @@ internal sealed class WheelMarks
             new VertexAttributes(Vector3.UnitY, new Vector2(start, 0)), new VertexAttributes(Vector3.UnitY, new Vector2(start, 1)),
             new VertexAttributes(Vector3.UnitY, new Vector2(end, 0)), new VertexAttributes(Vector3.UnitY, new Vector2(end, 1)),
         };
-        uint[] indices = new uint[] { 0, 1, 2, 2, 1, 3 };
+        uint[] indices = new uint[] { 0, 2, 1, 2, 3, 1 };
         MeshPart[] parts = new MeshPart[] { new MeshPart(0, indices.Length, 0, positions.Length) };
         MeshData data = new MeshData();
         data.Positions = positions;

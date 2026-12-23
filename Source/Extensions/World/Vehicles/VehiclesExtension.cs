@@ -54,8 +54,9 @@ public sealed class VehiclesExtension : GameModule
     {
         _library = new VehicleLibrary(game.Engine.Resources, game.Engine.Log.Category("Vehicles"));
         _vehicles = new VehicleTable(game, _library);
-        VehicleKind kind = new VehicleKind(_vehicles, _library);
+        VehicleKind kind = new VehicleKind(_vehicles, _library, game.Names);
         game.Components.Register(kind);
+        game.Saves.Register(new VehicleSection(game, _vehicles));
         VehicleRules rules = new VehicleRules(_vehicles, game.Names);
         rules.Register(game.Rules);
         VehicleDriveSystem drive = new VehicleDriveSystem(game, _vehicles);

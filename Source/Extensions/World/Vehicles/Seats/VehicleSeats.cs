@@ -98,6 +98,11 @@ public sealed class VehicleSeats
         return false;
     }
 
+    public bool IsSeated(Entity who)
+    {
+        return _seated.ContainsKey(who);
+    }
+
     /// <summary>
     /// Puts someone in a seat at once, wherever they were; false when it is taken, the vehicle is locked or they sit somewhere already.
     /// </summary>
@@ -206,6 +211,11 @@ public sealed class VehicleSeats
     /// <summary>The driver's hands follow the wheel they hold.</summary>
     internal void MoveHands(Vehicle vehicle)
     {
+        if (!vehicle.IsDriven)
+        {
+            return;
+        }
+
         int seat = vehicle.Model.DrivingSeat;
         Entity who = vehicle.Occupants[seat];
         if (!vehicle.File.Seats[seat].HasHands || !_game.Animation.Animators.Has(who))

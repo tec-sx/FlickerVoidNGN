@@ -23,6 +23,9 @@ internal sealed class VehicleStateSystem : GameSystem
     private const float LiesBelow = 1;
     private const float StandsOver = 0.5f;
 
+    // In metres: a vehicle that stands farther than this from where it was made was moved.
+    private const float Moved = 0.05f;
+
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
 
@@ -63,10 +66,10 @@ internal sealed class VehicleStateSystem : GameSystem
         _vehicles.Wear.TakeKnocks();
 
         bool wipes = rain > WipesFrom;
-        List<Vehicle> driven = _vehicles.Driven;
-        for (int i = 0; i < driven.Count; i++)
+        List<Vehicle> running = _vehicles.Running;
+        for (int i = 0; i < running.Count; i++)
         {
-            Vehicle vehicle = driven[i];
+            Vehicle vehicle = running[i];
             Wipe(vehicle, wipes, seconds);
             TurnParts(vehicle);
             _vehicles.Seats.MoveHands(vehicle);
@@ -103,7 +106,8 @@ internal sealed class VehicleStateSystem : GameSystem
             _vehicles.Tell(in righted);
         }
 
-        if (!vehicle.IsOverturned && !vehicle.IsDriven && speed < VehicleTable.ParkedSpeed)
+        vehicle.IsUsed |= Vector3.DistanceSquared(position, vehicle.MadePosition) > Moved * Moved;
+        if (!vehicle.IsOverturned && !vehicle.Runs && speed < VehicleTable.ParkedSpeed)
         {
             vehicle.ParkedPosition = position;
             vehicle.ParkedRotation = rotation;

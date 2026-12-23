@@ -21,7 +21,7 @@ public class WheelMarksTests
         builder.RunUntilSlower(0.1f);
 
         List<Entity> marks = Marks(builder);
-        (marks.Count - before.Count).Should().BeInRange(12, 60);
+        (marks.Count - before.Count).Should().BeInRange(12, 100);
         foreach (Entity mark in marks.Except(before))
         {
             Vector3 place = builder.Game.Transforms.GetWorldPosition(mark);

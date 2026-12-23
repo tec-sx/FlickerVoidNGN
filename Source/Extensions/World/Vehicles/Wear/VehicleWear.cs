@@ -274,6 +274,7 @@ public sealed class VehicleWear
         bool wasDented = vehicle.Condition[(int)side] < Dents;
         bool isDented = condition < Dents;
         vehicle.Condition[(int)side] = condition;
+        vehicle.IsUsed = true;
         if (wasDented == isDented || _game.Graphics is null)
         {
             return;
@@ -328,30 +329,53 @@ public sealed class VehicleWear
         Entity entity = vehicle.Parts[part];
         Vector3 position = _game.Transforms.GetWorldPosition(entity);
         Quaternion rotation = _game.Transforms.GetWorldRotation(entity);
-        _vehicles.TakeOff(vehicle, part);
-        _vehicles.Lamps.Refresh(vehicle);
-        _game.Transforms.SetParent(entity, Entity.None);
-        _game.Transforms.SetWorld(entity, position, rotation);
+        TakeOff(vehicle, part, position, rotation);
 
         ModelPart made = vehicle.Model.Parts[part];
         PhysicsManager physics = _game.Physics;
-        BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, vehicle.Model.GetLooseShape(part));
-        body.Mass = vehicle.File.Mass * LooseMassShare;
-        body.Layer = PhysicsLayerType.Debris;
-        body.IsOwned = true;
-        physics.AddBody(entity, in body);
         Matrix4x4 world = _game.Transforms.GetWorld(vehicle.Entity);
         Vector3 off = made.Bounds.Center - vehicle.Model.Hull.Center;
         off.Y = MathF.Abs(off.Y);
         Vector3 away = Vector3.TransformNormal(Vector3.Normalize(off + new Vector3(0, LeastSize, 0)), world);
         physics.SetVelocity(entity, physics.GetPointVelocity(vehicle.Entity, position) + away * ThrownOff);
         physics.SetAngularVelocity(entity, physics.GetAngularVelocity(vehicle.Entity) + Vector3.Cross(Vector3.UnitY, away) * ThrownOff);
+        VehicleEvent lost = new VehicleEvent(vehicle.Entity, VehicleEventType.PartLost, entity, part, 0);
+        _vehicles.Tell(in lost);
+    }
+
+    /// <summary>The part of the vehicle lying about that came off it, or none when it is gone.</summary>
+    internal Entity FindLoose(Vehicle vehicle, int part)
+    {
+        for (int i = 0; i < _loose.Count; i++)
+        {
+            if (_loose[i].Vehicle == vehicle && _loose[i].Part == part)
+            {
+                return _loose[i].Entity;
+            }
+        }
+
+        return Entity.None;
+    }
+
+    /// <summary>Takes a part off and leaves it there with a body of its own, at rest.</summary>
+    internal void TakeOff(Vehicle vehicle, int part, Vector3 position, Quaternion rotation)
+    {
+        Entity entity = vehicle.Parts[part];
+        _vehicles.TakeOff(vehicle, part);
+        _vehicles.Lamps.Refresh(vehicle);
+        _game.Transforms.SetParent(entity, Entity.None);
+        _game.Transforms.SetWorld(entity, position, rotation);
+
+        BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, vehicle.Model.GetLooseShape(part));
+        body.Mass = vehicle.File.Mass * LooseMassShare;
+        body.Layer = PhysicsLayerType.Debris;
+        body.IsOwned = true;
+        _game.Physics.AddBody(entity, in body);
 
         LoosePart loose = new LoosePart();
         loose.Vehicle = vehicle;
         loose.Entity = entity;
+        loose.Part = part;
         _loose.Add(loose);
-        VehicleEvent lost = new VehicleEvent(vehicle.Entity, VehicleEventType.PartLost, entity, part, 0);
-        _vehicles.Tell(in lost);
     }
 }

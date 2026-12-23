@@ -45,7 +45,7 @@ internal static class LampLights
             light.Intensity = 0.7f;
             if (glow == LampGlowType.Bright)
             {
-                light.Intensity = 2.4f;
+                light.Intensity = 1.6f;
                 light.Range = 4.5f;
             }
         }

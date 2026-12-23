@@ -19,6 +19,7 @@ using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Saves;
 
 namespace Straylight.Extensions.Vehicles.Tests;
 
@@ -152,6 +153,13 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         return WithVehicle(VehiclesExtension.Folder + name + ".slvehicle", default, slope, yaw);
     }
 
+    /// <summary>A rail through the points, which are places in the world.</summary>
+    public VehicleTableTestsBuilder WithRail(string id, bool closed, params Vector3[] points)
+    {
+        string list = string.Join(", ", points.Select(point => Text(point)));
+        return WithEntity("{ \"id\": \"" + id + "\", \"name\": \"Rail\", \"transform\": {}, \"rail\": { \"points\": [" + list + "], \"closed\": " + (closed ? "true" : "false") + " } }");
+    }
+
     public VehicleTableTestsBuilder WithEntity(string entry)
     {
         _entities.Add(entry);
@@ -184,6 +192,7 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
 
         options.Seed = 3;
+        options.Saves = new MemoryFileSource("saves");
         options.Navigation.CellSize = 2;
         options.Navigation.WalkerRadius = 2;
         options.Modules = new GameModule[] { Extension };
@@ -247,6 +256,19 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         }
 
         Speed.Should().BeLessThanOrEqualTo(speed);
+    }
+
+    public void Save()
+    {
+        _game!.Saves.Write("Quick", SaveKindType.Quick);
+        Run();
+    }
+
+    public void LoadSaved()
+    {
+        string problem;
+        _game!.Saves.Load("Quick", out problem).Should().BeTrue(problem);
+        Run();
     }
 
     /// <summary>Puts someone in the driving seat.</summary>

@@ -75,6 +75,23 @@ internal sealed class Vehicle
         }
     }
 
+    /// <summary>The rail it drives along by itself while nobody drives it, or none, and how fast at most.</summary>
+    public Entity Route;
+    public float RouteSpeed;
+
+    /// <summary>Where it was made, and whether play did anything to it since, which a save keeps.</summary>
+    public Vector3 MadePosition;
+    public bool IsUsed;
+
+    /// <summary>Whether its engine runs: someone drives it, or it follows a route.</summary>
+    public bool Runs
+    {
+        get
+        {
+            return IsDriven || !Route.IsNone;
+        }
+    }
+
     /// <summary>Whether someone sits in the seat that drives.</summary>
     public bool IsDriven
     {

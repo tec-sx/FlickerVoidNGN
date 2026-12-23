@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Straylight.Extensions.Vehicles.Routes;
 using Straylight.Extensions.Vehicles.Wear;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -19,28 +20,36 @@ internal sealed class VehicleDriveSystem : GameSystem
 
     private readonly Game _game;
     private readonly VehicleTable _vehicles;
+    private readonly RouteFollower _follower;
 
     public VehicleDriveSystem(Game game, VehicleTable vehicles)
         : base("Vehicle driving")
     {
         _game = game;
         _vehicles = vehicles;
+        _follower = new RouteFollower(game, vehicles);
     }
 
     public override void Update(in FrameTime time)
     {
         float grip = 1 - (1 - WetGrip) * _vehicles.GetRain();
-        List<Vehicle> driven = _vehicles.Driven;
-        for (int i = 0; i < driven.Count; i++)
+        List<Vehicle> running = _vehicles.Running;
+        for (int i = running.Count - 1; i >= 0; i--)
         {
-            Drive(driven[i], grip, time.Seconds);
+            Vehicle vehicle = running[i];
+            if (!vehicle.IsDriven)
+            {
+                _follower.Ask(vehicle);
+            }
+
+            Drive(vehicle, grip, time.Seconds);
         }
 
         ReadOnlySpan<Entity> awake = _game.Physics.Wheels.Awake;
         for (int i = 0; i < awake.Length; i++)
         {
             Vehicle? vehicle = _vehicles.Find(awake[i]);
-            if (vehicle is not null && !vehicle.IsDriven)
+            if (vehicle is not null && !vehicle.Runs)
             {
                 RollOut(vehicle, grip);
             }

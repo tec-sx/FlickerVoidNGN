@@ -12,4 +12,5 @@ public enum VehicleEffectType : byte
     Repair,
     Right,
     Park,
+    Drive,
 }

@@ -51,6 +51,7 @@ public sealed class VehicleLamps
         if (row.HeadOn != on)
         {
             row.HeadOn = on;
+            row.IsUsed = true;
             Refresh(row);
         }
     }
@@ -66,6 +67,7 @@ public sealed class VehicleLamps
         if (row.Indicators != indicators)
         {
             row.Indicators = indicators;
+            row.IsUsed = true;
             Refresh(row);
         }
     }

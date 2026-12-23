@@ -10,7 +10,7 @@ namespace Straylight.Extensions.Vehicles.Rules;
 /// <summary>
 /// Reads the conditions and effects of vehicles: <c>vehicleState</c>, <c>vehicleCondition</c> and <c>vehicleSeatFree</c>;
 /// <c>setVehicle</c>, <c>openVehicleDoor</c>, <c>damageVehicle</c>, <c>detachVehiclePart</c>, <c>repairVehicle</c>,
-/// <c>rightVehicle</c> and <c>parkVehicle</c>.
+/// <c>rightVehicle</c>, <c>parkVehicle</c> and <c>driveVehicle</c>.
 /// </summary>
 internal sealed class VehicleRules
 {
@@ -40,6 +40,7 @@ internal sealed class VehicleRules
         rules.RegisterEffect("repairVehicle", ReadRepair);
         rules.RegisterEffect("rightVehicle", ReadRight);
         rules.RegisterEffect("parkVehicle", ReadPark);
+        rules.RegisterEffect("driveVehicle", ReadDrive);
     }
 
     private Condition ReadState(FieldReader fields)
@@ -144,6 +145,15 @@ internal sealed class VehicleRules
     {
         VehicleEffect effect = Make(fields, VehicleEffectType.Park);
         effect.At = fields.Id("at"u8);
+        return effect;
+    }
+
+    // Along the rail named, or no further when none is.
+    private Effect ReadDrive(FieldReader fields)
+    {
+        VehicleEffect effect = Make(fields, VehicleEffectType.Drive);
+        effect.At = fields.Id("route"u8);
+        effect.Speed = fields.Number("speed"u8, 6, 0.5f, 60);
         return effect;
     }
 
