@@ -41,6 +41,32 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
+    public void ASurfaceWhoseSmoothNormalLeansAwayFromTheCameraDoesNotShadeItself()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(-1, -1, 0));
+        MeshData data = RendererTestsBuilder.MakeFloor(false, Vector4.One);
+        VertexAttributes[] attributes = data.Attributes.ToArray();
+        for (int i = 0; i < attributes.Length; i++)
+        {
+            attributes[i] = new VertexAttributes(Vector3.Normalize(new Vector3(0.19f, 0.98f, 0)), attributes[i].Uv);
+        }
+
+        data.Attributes = attributes;
+        Mesh ridge = _builder.Graphics.Meshes.Add("Ridge", in data);
+        // Seen from above it stands almost on its edge, 5 degrees toward the camera, and its smooth normal leans 6 degrees away.
+        Matrix4x4 world = Matrix4x4.CreateRotationZ(-85 * MathF.PI / 180);
+        _builder.Place(ridge.Handle, 1, in world);
+
+        int shadowed = RedAt(_builder.RenderFrames(4), Middle);
+        renderer.Mood.ShadowDarkness = 0;
+        int unshadowed = RedAt(_builder.RenderFrames(4), Middle);
+
+        shadowed.Should().Be(unshadowed, "nothing stands between it and the sun, as at a rounded edge seen against what lies behind");
+    }
+
+    [Fact]
     public void TracesTheShadowOfAMeshNeitherTheCameraNorAMapSees()
     {
         Renderer renderer = _builder.Build();
