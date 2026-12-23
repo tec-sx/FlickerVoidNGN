@@ -259,6 +259,12 @@ public sealed class ShapeTable : IDisposable
         return _bounds[SlotOf(shape)];
     }
 
+    /// <summary>The middle of the shape's mass about the body's place.</summary>
+    public Vector3 GetCenterOfMass(ShapeHandle shape)
+    {
+        return Get(shape).CenterOfMass;
+    }
+
     /// <summary>
     /// Adds the triangles that stand for the shape when the ground is built, placed by <paramref name="world"/>: a box's faces, an
     /// eight-sided column round a sphere or a capsule, the box round a hull's points, a mesh's or a compound's own triangles.

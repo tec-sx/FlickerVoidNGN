@@ -1,0 +1,13 @@
+// Cream enamel, a little yellowed.
+{
+  "parent": "Engine/Rendering/Masters/Metal.slmaster",
+  "parameters": {
+    "tint": [0.72, 0.63, 0.45],
+    "rampSoftness": 0.7,
+    "specular": 0.9,
+    "glossiness": 0.62,
+    "metalness": 0.15,
+    "variation": 0.22,
+    "variationScale": 0.7
+  }
+}

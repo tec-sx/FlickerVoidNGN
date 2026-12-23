@@ -1,0 +1,12 @@
+// The same, scraped to the metal and gone to rust.
+{
+  "parent": "Extensions/Vehicles/Materials/Green Paint.slmat",
+  "parameters": {
+    "specular": 0.5,
+    "glossiness": 0.3,
+    "rustAmount": 0.55,
+    "rustScale": 0.8,
+    "variation": 0.6,
+    "variationScale": 0.25
+  }
+}

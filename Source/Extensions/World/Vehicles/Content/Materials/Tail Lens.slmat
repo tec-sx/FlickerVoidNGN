@@ -1,0 +1,10 @@
+// Red glass, unlit.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.42, 0.02, 0.015],
+    "rampSoftness": 0.6,
+    "specular": 1.2,
+    "glossiness": 0.85
+  }
+}

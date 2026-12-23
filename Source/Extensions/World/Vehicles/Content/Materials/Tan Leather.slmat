@@ -1,0 +1,13 @@
+// Seats in worn tan leather.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.36, 0.2, 0.1],
+    "rampSoftness": 0.9,
+    "wrap": 0.25,
+    "specular": 0.35,
+    "glossiness": 0.35,
+    "variation": 0.3,
+    "variationScale": 0.4
+  }
+}

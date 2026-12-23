@@ -1,0 +1,408 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Making;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Bodies;
+using Straylight.Framework.Physics.Wheels;
+
+namespace Straylight.Extensions.Vehicles;
+
+/// <summary>
+/// The vehicles of the loaded scenes. Each is one dynamic body of its file's hull standing on wheels, with a child entity for every
+/// part and every wheel that only draws; their ids are the vehicle's combined with their own, the same on every run. What they are
+/// drawn with is shared by all vehicles of a file.
+/// </summary>
+public sealed class VehicleTable
+{
+    private readonly Game _game;
+    private readonly VehicleLibrary _library;
+    private readonly PartMaker _maker = new PartMaker();
+    private readonly EntityMap _map = new EntityMap(32);
+    private readonly Dictionary<Entity, Entity> _owners = new Dictionary<Entity, Entity>();
+    private readonly Dictionary<VehicleFile, VehicleModel> _models = new Dictionary<VehicleFile, VehicleModel>();
+    private readonly List<Entity> _changed = new List<Entity>();
+    private Vehicle[] _vehicles;
+    private Material[] _painted = new Material[16];
+    private int _made;
+    private int _version;
+
+    internal VehicleTable(Game game, VehicleLibrary library)
+    {
+        _game = game;
+        _library = library;
+        _vehicles = new Vehicle[_map.Capacity];
+    }
+
+    public int Count
+    {
+        get
+        {
+            return _map.Count;
+        }
+    }
+
+    public ReadOnlySpan<Entity> Entities
+    {
+        get
+        {
+            return _map.Entities;
+        }
+    }
+
+    public bool Has(Entity vehicle)
+    {
+        return _map.Has(vehicle);
+    }
+
+    public VehicleFile GetFile(Entity vehicle)
+    {
+        return Get(vehicle).File;
+    }
+
+    /// <summary>Makes a vehicle of the file on an entity with a place and no body, parked where it stands.</summary>
+    public void Add(Entity entity, VehicleFile file)
+    {
+        if (_map.Has(entity))
+        {
+            throw new InvalidOperationException("The entity is a vehicle already.");
+        }
+
+        if (!_game.Transforms.Has(entity) || _game.Physics.HasBody(entity))
+        {
+            throw new ArgumentException("A vehicle's entity has a transform and no body of its own.", nameof(entity));
+        }
+
+        DestroyDead();
+        Vehicle vehicle = new Vehicle();
+        vehicle.Entity = entity;
+        vehicle.Model = TakeModel(file);
+        int row = _map.Add(entity);
+        if (row == _vehicles.Length)
+        {
+            Array.Resize(ref _vehicles, _map.Capacity);
+        }
+
+        _vehicles[row] = vehicle;
+        Make(vehicle);
+    }
+
+    /// <summary>Makes the vehicle again from another file, or from its own as it was changed, where it stands and as fast as it goes.</summary>
+    public void Set(Entity entity, VehicleFile file)
+    {
+        Vehicle vehicle = Get(entity);
+        PhysicsManager physics = _game.Physics;
+        Vector3 velocity = physics.GetVelocity(entity);
+        Vector3 turning = physics.GetAngularVelocity(entity);
+        VehicleModel before = vehicle.Model;
+        Unmake(vehicle);
+        vehicle.Model = TakeModel(file);
+        LeaveModel(before);
+        Make(vehicle);
+        if (velocity != Vector3.Zero || turning != Vector3.Zero)
+        {
+            physics.SetVelocity(entity, velocity);
+            physics.SetAngularVelocity(entity, turning);
+        }
+    }
+
+    /// <summary>Takes the vehicle away, its parts, wheels and body with it; the entity stays. One that is no vehicle is skipped.</summary>
+    public void Remove(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return;
+        }
+
+        Vehicle vehicle = _vehicles[row];
+        Unmake(vehicle);
+        LeaveModel(vehicle.Model);
+        int gap;
+        int moved;
+        _map.Remove(entity, out gap, out moved);
+        _vehicles[gap] = _vehicles[moved];
+        _vehicles[moved] = null!;
+    }
+
+    public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        for (int i = 0; i < destroyed.Length; i++)
+        {
+            Remove(destroyed[i]);
+        }
+    }
+
+    public bool IsLocked(Entity vehicle)
+    {
+        return Get(vehicle).IsLocked;
+    }
+
+    /// <summary>A locked vehicle seats nobody from outside.</summary>
+    public void SetLocked(Entity vehicle, bool locked)
+    {
+        Get(vehicle).IsLocked = locked;
+    }
+
+    /// <summary>The vehicle a part or a wheel belongs to, the vehicle itself for its own entity, or <see cref="Entity.None"/>.</summary>
+    public Entity FindVehicle(Entity part)
+    {
+        if (_map.Has(part))
+        {
+            return part;
+        }
+
+        Entity owner;
+        if (_owners.TryGetValue(part, out owner))
+        {
+            return owner;
+        }
+
+        return Entity.None;
+    }
+
+    /// <summary>The entity of the part with the id, or of a wheel (<c>wheel.1L</c>, the front left one; <c>wheel.1</c> on an axle of one), or <see cref="Entity.None"/>.</summary>
+    public Entity FindPart(Entity vehicle, string id)
+    {
+        Vehicle found = Get(vehicle);
+        int part = found.File.FindPart(id);
+        if (part >= 0)
+        {
+            return found.Parts[part];
+        }
+
+        int wheel = Array.IndexOf(found.Model.WheelNames, id);
+        if (wheel >= 0)
+        {
+            return found.Wheels[wheel];
+        }
+
+        return Entity.None;
+    }
+
+    /// <summary>Takes every vehicle away, as the game is taken down.</summary>
+    internal void Clear()
+    {
+        while (_map.Count > 0)
+        {
+            Entity last = _map.GetEntity(_map.Count - 1);
+            Remove(last);
+        }
+    }
+
+    /// <summary>Makes the vehicles of files changed on disk again; one whose file can no longer be read keeps the one it has.</summary>
+    internal void FollowFiles()
+    {
+        if (_version == _library.Version)
+        {
+            return;
+        }
+
+        _version = _library.Version;
+        _changed.Clear();
+        _changed.AddRange(_map.Entities);
+        for (int i = 0; i < _changed.Count; i++)
+        {
+            VehicleFile now = GetFile(_changed[i]);
+            VehicleFile? read = _library.Find(now.Path);
+            if (read is not null && read != now)
+            {
+                Set(_changed[i], read);
+            }
+        }
+    }
+
+    internal Vehicle Get(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            throw new ArgumentException("The entity is no vehicle.", nameof(entity));
+        }
+
+        return _vehicles[row];
+    }
+
+    internal Vehicle? Find(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return null;
+        }
+
+        return _vehicles[row];
+    }
+
+    // Destroys now what vehicles destroyed this frame left, as a scene unloaded and loaded again at once makes the same ids again
+    // before the frame's end.
+    private void DestroyDead()
+    {
+        for (int row = _map.Count - 1; row >= 0; row--)
+        {
+            Entity entity = _map.GetEntity(row);
+            if (!_game.Entities.IsAlive(entity))
+            {
+                Remove(entity);
+            }
+        }
+    }
+
+    private VehicleModel TakeModel(VehicleFile file)
+    {
+        VehicleModel? model;
+        if (!_models.TryGetValue(file, out model))
+        {
+            MeshTable? meshes = null;
+            if (_game.Graphics is not null)
+            {
+                meshes = _game.Engine.Graphics!.Meshes;
+            }
+
+            _made++;
+            model = new VehicleModel(file, _game.Physics.Shapes, meshes, _game.Engine.Resources, _library, _maker, _made);
+            _models.Add(file, model);
+        }
+
+        model.Users++;
+        return model;
+    }
+
+    private void LeaveModel(VehicleModel model)
+    {
+        model.Users--;
+        if (model.Users == 0)
+        {
+            _models.Remove(model.File);
+            model.Release();
+        }
+    }
+
+    private void Make(Vehicle vehicle)
+    {
+        VehicleModel model = vehicle.Model;
+        Entity entity = vehicle.Entity;
+        EntityId id = _game.Names.GetId(entity);
+        vehicle.Parts = new Entity[model.Parts.Length];
+        for (int i = 0; i < vehicle.Parts.Length; i++)
+        {
+            Transform place = Transform.Identity;
+            place.Position = model.Parts[i].Origin;
+            vehicle.Parts[i] = MakePart(entity, id, model.File.Parts[i].Id, in place, model, model.Parts[i]);
+        }
+
+        vehicle.Wheels = new Entity[model.WheelNames.Length];
+        for (int i = 0; i < vehicle.Wheels.Length; i++)
+        {
+            Transform place = PlaceWheel(model.Wheels[i].Position, Quaternion.Identity);
+            vehicle.Wheels[i] = MakePart(entity, id, model.WheelNames[i], in place, model, model.Wheel);
+        }
+
+        BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, model.Shape);
+        body.Mass = model.File.Mass;
+        body.CenterOfMass = model.CenterOffset;
+        body.IsObstacle = true;
+        body.IsOwned = true;
+        _game.Physics.AddBody(entity, in body);
+        WheeledTable wheels = _game.Physics.Wheels;
+        wheels.Add(entity, in model.Driving, model.Wheels);
+        wheels.SetInput(entity, 0, 0, 1, 1);
+    }
+
+    private void Unmake(Vehicle vehicle)
+    {
+        _game.Physics.RemoveBody(vehicle.Entity);
+        for (int i = 0; i < vehicle.Parts.Length; i++)
+        {
+            DestroyPart(vehicle.Parts[i]);
+        }
+
+        for (int i = 0; i < vehicle.Wheels.Length; i++)
+        {
+            DestroyPart(vehicle.Wheels[i]);
+        }
+    }
+
+    // The wheel's outer side is drawn toward +X, so one on the right is turned round.
+    private static Transform PlaceWheel(Vector3 position, Quaternion rotation)
+    {
+        Transform place = Transform.Identity;
+        place.Position = position;
+        place.Rotation = rotation;
+        if (position.X < 0)
+        {
+            Quaternion round = new Quaternion(0, 1, 0, 0);
+            place.Rotation = rotation * round;
+        }
+
+        return place;
+    }
+
+    private Entity MakePart(Entity vehicle, EntityId vehicleId, string name, in Transform place, VehicleModel model, ModelPart made)
+    {
+        Entity part = _game.Entities.Create();
+        _game.Transforms.Add(part, in place, vehicle);
+        EntityId id = vehicleId.Combine(IdOf(name));
+        _game.Names.Set(part, id, name);
+        _owners[part] = vehicle;
+        RenderManager? graphics = _game.Graphics;
+        if (graphics is not null && made.Mesh is not null)
+        {
+            int slots = made.Slots.Length;
+            if (_painted.Length < slots)
+            {
+                _painted = new Material[slots];
+            }
+
+            for (int i = 0; i < slots; i++)
+            {
+                _painted[i] = model.GetMaterial(in made.Slots[i], false)!;
+            }
+
+            ReadOnlySpan<Material> materials = new ReadOnlySpan<Material>(_painted, 0, slots);
+            graphics.Meshes.AddOwned(part, made.Mesh, materials, MeshFlags.None);
+        }
+
+        return part;
+    }
+
+    // Its look goes at once, before the mesh the vehicles share may go.
+    private void DestroyPart(Entity part)
+    {
+        if (!_owners.Remove(part))
+        {
+            return;
+        }
+
+        if (_game.Graphics is not null)
+        {
+            _game.Graphics.Meshes.Remove(part);
+        }
+
+        if (_game.Entities.IsAlive(part))
+        {
+            _game.Entities.Destroy(part);
+            _game.Names.Remove(part);
+        }
+    }
+
+    // FNV-1a over the name's characters.
+    private static EntityId IdOf(string name)
+    {
+        ulong hash = 14695981039346656037UL;
+        for (int i = 0; i < name.Length; i++)
+        {
+            hash ^= name[i];
+            hash *= 1099511628211UL;
+        }
+
+        return new EntityId(hash);
+    }
+}

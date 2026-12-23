@@ -1,0 +1,13 @@
+// An old city car's red, softened by the sun.
+{
+  "parent": "Engine/Rendering/Masters/Metal.slmaster",
+  "parameters": {
+    "tint": [0.55, 0.1, 0.055],
+    "rampSoftness": 0.7,
+    "specular": 0.9,
+    "glossiness": 0.62,
+    "metalness": 0.15,
+    "variation": 0.22,
+    "variationScale": 0.7
+  }
+}

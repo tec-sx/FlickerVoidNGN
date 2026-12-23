@@ -1,0 +1,13 @@
+// Glass gone white with cracks: nothing is seen through it but light.
+{
+  "parent": "Engine/Rendering/Masters/Glass.slmaster",
+  "parameters": {
+    "tint": [0.8, 0.86, 0.84],
+    "specular": 0.9,
+    "glossiness": 0.5,
+    "bend": 0.35,
+    "frost": 0.7,
+    "paintTint": [0.75, 0.8, 0.78],
+    "paintAmount": 0.35
+  }
+}

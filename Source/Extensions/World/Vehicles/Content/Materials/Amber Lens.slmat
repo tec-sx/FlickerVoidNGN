@@ -1,0 +1,10 @@
+// Orange glass, unlit.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.7, 0.24, 0.02],
+    "rampSoftness": 0.6,
+    "specular": 1.2,
+    "glossiness": 0.85
+  }
+}
