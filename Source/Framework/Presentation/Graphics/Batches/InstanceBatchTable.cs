@@ -46,6 +46,11 @@ public sealed class InstanceBatchTable
     private uint[] _version = new uint[16];
     private float[] _minScale = new float[16];
     private float[] _maxScale = new float[16];
+    private SwayProfile[] _sway = new SwayProfile[16];
+    private bool[] _casts = new bool[16];
+    private Mesh?[] _shadow = new Mesh?[16];
+    private float[] _detail = new float[16];
+    private bool[] _thins = new bool[16];
     private byte[] _layer = new byte[16];
     private int[] _sceneRow = new int[16];
     private bool[] _inactive = new bool[16];
@@ -249,6 +254,35 @@ public sealed class InstanceBatchTable
         return _maxScale[SlotOf(batch)];
     }
 
+    /// <summary>How the copies move in the wind and give way; only a master that sways reads it.</summary>
+    public void SetSway(BatchHandle batch, in SwayProfile sway)
+    {
+        int slot = SlotOf(batch);
+        _sway[slot] = sway;
+        WriteDrawing(slot);
+    }
+
+    /// <summary>Whether the copies throw shadows, and the mesh that throws them in place of their own; null for their own finest level.</summary>
+    public void SetShadow(BatchHandle batch, bool casts, Mesh? shadowMesh)
+    {
+        int slot = SlotOf(batch);
+        _casts[slot] = casts;
+        _shadow[slot] = shadowMesh;
+        WriteDrawing(slot);
+    }
+
+    /// <summary>
+    /// How many times its size on screen the copies' level of detail is picked by, and whether fewer of them are drawn as they
+    /// shrink, the last ones given leaving first.
+    /// </summary>
+    public void SetDetail(BatchHandle batch, float scale, bool thins)
+    {
+        int slot = SlotOf(batch);
+        _detail[slot] = scale;
+        _thins[slot] = thins;
+        WriteDrawing(slot);
+    }
+
     /// <summary>The layer the batch is drawn on; any but the world's is seen only by views of it.</summary>
     public int GetLayer(BatchHandle batch)
     {
@@ -393,6 +427,11 @@ public sealed class InstanceBatchTable
         _version[slot] = 1;
         _minScale[slot] = minScale;
         _maxScale[slot] = maxScale;
+        _sway[slot] = SwayProfile.Still;
+        _casts[slot] = true;
+        _shadow[slot] = null;
+        _detail[slot] = 1;
+        _thins[slot] = false;
         _layer[slot] = (byte)layer;
         _sceneRow[slot] = -1;
         _inactive[slot] = false;
@@ -482,6 +521,30 @@ public sealed class InstanceBatchTable
         rows.SetMaterials(sceneRow, handles);
         _sceneRow[slot] = sceneRow;
         _owners.Set(layer, sceneRow, slot);
+        WriteDrawing(slot);
+    }
+
+    // How the batch moves, shades and thins, written to its row in the scene.
+    private void WriteDrawing(int slot)
+    {
+        int sceneRow = _sceneRow[slot];
+        if (sceneRow < 0)
+        {
+            return;
+        }
+
+        InstanceBatches rows = _scenes.Find(_layer[slot])!.InstanceBatches;
+        MeshHandle shadow = MeshHandle.None;
+        if (_shadow[slot] is not null)
+        {
+            shadow = _shadow[slot]!.Handle;
+        }
+
+        rows.Sway[sceneRow] = _sway[slot];
+        rows.CastsShadows[sceneRow] = _casts[slot];
+        rows.ShadowMesh[sceneRow] = shadow;
+        rows.DetailScale[sceneRow] = _detail[slot];
+        rows.Thins[sceneRow] = _thins[slot];
     }
 
     private void RemoveSceneRow(int slot)
@@ -508,6 +571,10 @@ public sealed class InstanceBatchTable
             rows.StandIn[sceneRow] = rows.StandIn[last];
             rows.StandInDistance[sceneRow] = rows.StandInDistance[last];
             rows.ShadowMesh[sceneRow] = rows.ShadowMesh[last];
+            rows.Sway[sceneRow] = rows.Sway[last];
+            rows.CastsShadows[sceneRow] = rows.CastsShadows[last];
+            rows.DetailScale[sceneRow] = rows.DetailScale[last];
+            rows.Thins[sceneRow] = rows.Thins[last];
             rows.MaterialStart[sceneRow] = rows.MaterialStart[last];
             rows.MaterialCount[sceneRow] = rows.MaterialCount[last];
             int owner = _owners.Get(layer, last);
@@ -555,6 +622,7 @@ public sealed class InstanceBatchTable
         RemoveSceneRow(slot);
         _used[slot] = false;
         _mesh[slot] = null;
+        _shadow[slot] = null;
         _materials[slot] = null!;
         _copies[slot] = null!;
         _local[slot] = null;
@@ -608,6 +676,11 @@ public sealed class InstanceBatchTable
         Array.Resize(ref _version, capacity);
         Array.Resize(ref _minScale, capacity);
         Array.Resize(ref _maxScale, capacity);
+        Array.Resize(ref _sway, capacity);
+        Array.Resize(ref _casts, capacity);
+        Array.Resize(ref _shadow, capacity);
+        Array.Resize(ref _detail, capacity);
+        Array.Resize(ref _thins, capacity);
         Array.Resize(ref _layer, capacity);
         Array.Resize(ref _sceneRow, capacity);
         Array.Resize(ref _inactive, capacity);
