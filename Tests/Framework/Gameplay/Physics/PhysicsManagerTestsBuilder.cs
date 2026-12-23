@@ -117,6 +117,20 @@ public sealed class PhysicsManagerTestsBuilder : IDisposable
         return box;
     }
 
+    /// <summary>A box of 0.4 m on the Loose layer, laid down asleep.</summary>
+    public Entity LooseBox(Vector3 position)
+    {
+        Entity box = Place(position);
+        ShapeHandle shape = Physics.Shapes.AddBox(new Vector3(0.2f));
+        BodyDescription description = BodyDescription.Of(BodyKindType.Dynamic, shape);
+        description.Layer = PhysicsLayerType.Loose;
+        description.Mass = 10;
+        description.StartsAsleep = true;
+        Physics.AddBody(box, description);
+        Physics.Shapes.Release(shape);
+        return box;
+    }
+
     public Entity Ball(Vector3 position, float radius)
     {
         Entity ball = Place(position);

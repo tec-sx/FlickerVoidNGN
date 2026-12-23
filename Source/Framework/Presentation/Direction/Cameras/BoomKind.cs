@@ -20,7 +20,7 @@ internal sealed class BoomKind : ComponentKind
     public const string Key = "boom";
 
     /// <summary>The physics layers by name, in the order of their bits.</summary>
-    private static readonly string[] LayerNames = new string[] { "static", "moving", "character", "debris" };
+    private static readonly string[] LayerNames = new string[] { "static", "moving", "character", "debris", "loose" };
 
     private readonly BoomTable _booms;
 
@@ -186,7 +186,7 @@ internal sealed class BoomKind : ComponentKind
 
             if (found < 0)
             {
-                context.Problem(row, "its boom names a layer " + name + ", none of static, moving, character and debris, so it is left out.");
+                context.Problem(row, "its boom names a layer " + name + ", none of static, moving, character, debris and loose, so it is left out.");
                 continue;
             }
 

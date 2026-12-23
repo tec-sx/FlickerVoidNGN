@@ -1,8 +1,9 @@
 namespace Straylight.Framework.Physics.Layers;
 
 /// <summary>
-/// What a body is, for what collides with what. Static meets Moving, Character and Debris; Moving and Character meet Static,
-/// Moving and Character, and areas notice them; Debris meets Static alone.
+/// What a body is, for what collides with what. Static meets everything else; Moving, Character and Loose meet each other too, and
+/// areas notice them; Debris meets Static alone. Loose is for the many things that lie about: they are kept apart, so that those at
+/// rest cost nothing while only people and machines move.
 /// </summary>
 public enum PhysicsLayerType : byte
 {
@@ -10,4 +11,5 @@ public enum PhysicsLayerType : byte
     Moving,
     Character,
     Debris,
+    Loose,
 }

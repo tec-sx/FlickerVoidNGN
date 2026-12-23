@@ -105,6 +105,11 @@ public sealed class PhysicsManager : IDisposable
     private RawContact[] _woken = new RawContact[16];
     private int _wokenCount;
     private bool _sweep;
+    private bool _laidAsleep;
+    private Entity[] _wokeList = new Entity[64];
+    private int _wokeCount;
+    private Entity[] _restList = new Entity[64];
+    private int _restCount;
     private ContactEvent[] _contacts = new ContactEvent[64];
     private int _contactCount;
     private Entity[] _pending = new Entity[64];
@@ -200,6 +205,24 @@ public sealed class PhysicsManager : IDisposable
         get
         {
             return new ReadOnlySpan<ContactEvent>(_contacts, 0, _contactCount);
+        }
+    }
+
+    /// <summary>The bodies that woke in the last <see cref="Step"/> or since the one before; one that rested again is in <see cref="Slept"/> too.</summary>
+    public ReadOnlySpan<Entity> Woken
+    {
+        get
+        {
+            return new ReadOnlySpan<Entity>(_wokeList, 0, _wokeCount);
+        }
+    }
+
+    /// <summary>The bodies that came to rest in the last <see cref="Step"/>.</summary>
+    public ReadOnlySpan<Entity> Slept
+    {
+        get
+        {
+            return new ReadOnlySpan<Entity>(_restList, 0, _restCount);
         }
     }
 
@@ -324,7 +347,8 @@ public sealed class PhysicsManager : IDisposable
         }
 
         Jolt.Activation activation = Jolt.Activation.Activate;
-        if (description.Kind == BodyKindType.Static)
+        bool sleeps = description.StartsAsleep && description.Kind == BodyKindType.Dynamic;
+        if (description.Kind == BodyKindType.Static || sleeps)
         {
             activation = Jolt.Activation.DontActivate;
         }
@@ -371,7 +395,8 @@ public sealed class PhysicsManager : IDisposable
         _table.HasTarget[row] = false;
         uint index = id.ID & BodyIndexMask;
         _rowOfBody[index] = row;
-        _asleep[index] = false;
+        _asleep[index] = sleeps;
+        _laidAsleep |= sleeps;
         _dozing[index] = 0;
         _checked[index] = 0;
         _added++;
@@ -659,6 +684,19 @@ public sealed class PhysicsManager : IDisposable
         _table.Layers[row] = layer;
     }
 
+    /// <summary>Whether a dynamic body is moved by casting its shape along its way, so that a fast small thing goes through no thin wall.</summary>
+    public void SetCast(Entity entity, bool cast)
+    {
+        Jolt.BodyID id = PushedIdOf(entity);
+        Jolt.MotionQuality quality = Jolt.MotionQuality.Discrete;
+        if (cast)
+        {
+            quality = Jolt.MotionQuality.LinearCast;
+        }
+
+        Bodies.SetMotionQuality(in id, quality);
+    }
+
     /// <summary>Where to draw the body: between its place before the last step that moved it and its place after, by <see cref="Alpha"/>.</summary>
     public void GetDrawnPlace(Entity entity, out Vector3 position, out Quaternion rotation)
     {
@@ -814,6 +852,8 @@ public sealed class PhysicsManager : IDisposable
     {
         long start = TimeManager.GetTimestamp();
         _contactCount = 0;
+        _wokeCount = 0;
+        _restCount = 0;
         PublishSurfaces();
         Triggers.BeginFrame();
         _frame++;
@@ -1232,7 +1272,7 @@ public sealed class PhysicsManager : IDisposable
     private void CheckArea(int row)
     {
         PhysicsLayerType layer = _table.Layers[row];
-        if (layer != PhysicsLayerType.Moving && layer != PhysicsLayerType.Character)
+        if (layer == PhysicsLayerType.Static || layer == PhysicsLayerType.Debris)
         {
             return;
         }
@@ -1286,6 +1326,7 @@ public sealed class PhysicsManager : IDisposable
                     if (RowOfBody(raw.A) >= 0)
                     {
                         _asleep[raw.A & BodyIndexMask] = true;
+                        Append(ref _restList, ref _restCount, EntityOf(raw.A));
                     }
 
                     break;
@@ -1354,6 +1395,17 @@ public sealed class PhysicsManager : IDisposable
         _pairs.Remove(key);
     }
 
+    private static void Append(ref Entity[] list, ref int count, Entity entity)
+    {
+        if (count == list.Length)
+        {
+            Array.Resize(ref list, count * 2);
+        }
+
+        list[count] = entity;
+        count++;
+    }
+
     private void Woke(in RawContact raw)
     {
         if (RowOfBody(raw.A) < 0)
@@ -1363,6 +1415,7 @@ public sealed class PhysicsManager : IDisposable
 
         uint index = raw.A & BodyIndexMask;
         _asleep[index] = false;
+        Append(ref _wokeList, ref _wokeCount, EntityOf(raw.A));
         if (_dozing[index] == 0)
         {
             return;
@@ -1464,7 +1517,7 @@ public sealed class PhysicsManager : IDisposable
     }
 
     // Jolt leaves bodies asleep on one that goes, so what rested on it is woken to fall. Only a body with dozing pairs held something
-    // asleep: what touches an awake body is awake with it. What stands on wheels touches nothing, so with any about all near is woken.
+    // asleep: what touches an awake body is awake with it; one laid down asleep has none, so once there was one all near is woken. What stands on wheels touches nothing, so with any about all near is woken.
     private void WakeSleepersOn(int row)
     {
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
@@ -1472,7 +1525,7 @@ public sealed class PhysicsManager : IDisposable
         {
             WakeAround(in id, _table.Layers[row], WheelMargin);
         }
-        else if (_dozing[id.ID & BodyIndexMask] > 0)
+        else if (_dozing[id.ID & BodyIndexMask] > 0 || _laidAsleep)
         {
             WakeAround(in id, _table.Layers[row], WakeMargin);
         }

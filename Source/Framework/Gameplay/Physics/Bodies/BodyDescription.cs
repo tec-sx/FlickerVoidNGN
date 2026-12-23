@@ -27,6 +27,9 @@ public struct BodyDescription
     /// <summary>Paths go round it.</summary>
     public bool IsObstacle;
 
+    /// <summary>A dynamic body lies where it is put, asleep, until something touches or wakes it.</summary>
+    public bool StartsAsleep;
+
     /// <summary>Another table makes, keeps and writes the body, such as a solid's: the rigidBody kind neither writes nor removes it.</summary>
     public bool IsOwned;
 

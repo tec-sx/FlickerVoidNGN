@@ -3,7 +3,7 @@ namespace Straylight.Framework.Physics.Layers;
 /// <summary>Which layers a trace sees: one bit a layer.</summary>
 public readonly struct LayerMask
 {
-    public static readonly LayerMask All = new LayerMask(0xF);
+    public static readonly LayerMask All = new LayerMask(0x1F);
 
     public readonly uint Bits;
 

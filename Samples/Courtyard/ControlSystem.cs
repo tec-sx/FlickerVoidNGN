@@ -29,7 +29,7 @@ public sealed class ControlSystem : GameSystem
         _point = game.Tags.Declare("Input.Point");
         _quit = game.Tags.Declare("Input.Quit");
         RunsWhilePaused = true;
-        input.Pointer.HoverLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Character);
+        input.Pointer.HoverLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving).With(PhysicsLayerType.Character).With(PhysicsLayerType.Loose);
     }
 
     public override void Update(in FrameTime time)
