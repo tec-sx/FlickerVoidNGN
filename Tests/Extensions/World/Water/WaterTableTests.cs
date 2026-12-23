@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Numerics;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Navigation.Ground;
 using Straylight.Framework.Scenes;
 
@@ -149,13 +151,51 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void ALakeLosesTheCurrentOfARiverThatIsTakenAway()
+    {
+        WaterTable waters = _builder.WithGround(Bowl).Build();
+        _builder.AddLake(Vector3.Zero, 16);
+        Entity river = _builder.AddRiver(WaterTableTestsBuilder.Point(0, 1, -25, 4, 0.8f, 1.5f), WaterTableTestsBuilder.Point(0, 0, -7, 4, 0.8f, 1.5f));
+        _builder.Run(40);
+        waters.TrySample(new Vector3(0, -0.5f, -4), out WaterSample before).Should().BeTrue();
+
+        _builder.Game.Entities.SetActive(river, false);
+        _builder.Run(40);
+
+        waters.TrySample(new Vector3(0, -0.5f, -4), out WaterSample after).Should().BeTrue();
+        before.Velocity.Z.Should().BeGreaterThan(0.4f);
+        after.Velocity.Length().Should().BeLessThan(0.01f);
+    }
+
+    [Fact]
+    public void ALakeUnderItsBedIsNotDrawnAndComesBackWithItsLevel()
+    {
+        WaterTable waters = _builder.WithGround(Bowl).Drawing().Build();
+        Entity lake = _builder.AddLake(Vector3.Zero, 16);
+        _builder.Run(3);
+        WaterSurfaces surfaces = _builder.Game.Graphics!.GetScene(RenderLayers.World).Waters;
+        int full = surfaces.Count;
+
+        _builder.Lift(lake, -10);
+        _builder.Run(40);
+        int empty = surfaces.Count;
+        _builder.Lift(lake, 0);
+        _builder.Run(40);
+
+        full.Should().Be(1);
+        empty.Should().Be(0, "no hollow is so deep");
+        surfaces.Count.Should().Be(1);
+        waters.TryGetLevel(0, 0, out _, out _).Should().BeTrue();
+    }
+
+    [Fact]
     public void ALevelThatIsMovedMovesTheWaterlineAndIsTold()
     {
         WaterTable waters = _builder.WithGround(Bowl).Build();
         Entity lake = _builder.AddLake(Vector3.Zero, 20);
         _builder.Run(2);
 
-        waters.SetLevel(lake, 0.5f);
+        _builder.Lift(lake, 0.5f);
         _builder.Run(1);
         bool told = waters.Changes.Length > 0;
         for (int i = 0; i < 30; i++)
