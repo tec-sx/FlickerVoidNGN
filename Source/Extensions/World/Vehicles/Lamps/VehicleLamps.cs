@@ -138,12 +138,7 @@ public sealed class VehicleLamps
             vehicle.LightsWorld = false;
         }
 
-        if (_game.Graphics is null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < vehicle.Parts.Length; i++)
+        for (int i = 0; i < vehicle.Parts.Length && _game.Graphics is not null; i++)
         {
             LookSlot[] slots = vehicle.Model.Parts[i].Slots;
             for (int slot = 0; slot < slots.Length && !vehicle.Parts[i].IsNone; slot++)
@@ -155,7 +150,7 @@ public sealed class VehicleLamps
             }
         }
 
-        Light(vehicle, _game.Graphics.Lights);
+        Light(vehicle, _game.Lighting.Lights);
     }
 
     /// <summary>Paints a slot of a part as its side stands and its lamp shines now.</summary>
@@ -306,7 +301,7 @@ public sealed class VehicleLamps
         vehicle.Lights[lamp] = Entity.None;
         if (_game.Entities.IsAlive(light))
         {
-            _game.Graphics!.Lights.Remove(light);
+            _game.Lighting.Lights.Remove(light);
             _game.Entities.Destroy(light);
         }
     }

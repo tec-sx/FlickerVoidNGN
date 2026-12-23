@@ -205,7 +205,7 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
-    public void AGameWithoutGraphicsHasNoRenderManagerAndKeepsItsLooksQuietly()
+    public void AGameWithoutGraphicsHasNoRenderManagerKeepsItsLooksQuietlyAndItsLightsAsRows()
     {
         _builder.WithoutGraphics().WithScene("Scenes/Yard.slscene", """
             { "entities": [ { "id": "0000000000000001", "transform": { }, "meshLook": { "mesh": "Models/Arm.glb" },
@@ -214,9 +214,19 @@ public sealed class RenderManagerTests : IDisposable
         Game game = _builder.Build();
 
         game.Graphics.Should().BeNull();
-        game.Scenes.Main!.UnknownKinds.ToArray().Should().Contain(new string[] { "meshLook", "pointLight" });
+        game.Scenes.Main!.UnknownKinds.ToArray().Should().Contain(new string[] { "meshLook" });
         _builder.CountWarnings().Should().Be(0);
+        Entity lamp = game.Names.Find(new EntityId(1));
+        PointLights lights = game.Lighting.GetScene(0).PointLights;
+        lights.Count.Should().Be(1);
+
+        game.Transforms.SetWorld(lamp, new Vector3(3, 2, 1), Quaternion.Identity);
         _builder.Run(1);
+        new Vector3(lights.X[0], lights.Y[0], lights.Z[0]).Should().Be(new Vector3(3, 2, 1));
+
+        game.Entities.SetActive(lamp, false);
+        _builder.Run(1);
+        lights.Count.Should().Be(0);
     }
 
     [Fact]

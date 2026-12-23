@@ -1,4 +1,5 @@
 using System;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Navigation.Perception;
 
@@ -22,6 +23,12 @@ public struct PerceiverDescription
 
     /// <summary>Seconds between looks; perceivers made together look at different times within it.</summary>
     public float Interval;
+
+    /// <summary>Metres from its eyes within which it sees a target whatever the angle, walls hiding still; 0 for none.</summary>
+    public float NearRange;
+
+    /// <summary>It looks only at perceivables of this kind or under it, so a crowd nobody minds costs no rays; none for all.</summary>
+    public Tag Notices;
 
     /// <summary>Seeing ten metres in a third of a circle, hearing fifteen, eyes 1.6 m up, walls hiding, looking five times a second.</summary>
     public static PerceiverDescription Default()

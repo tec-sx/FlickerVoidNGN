@@ -16,11 +16,13 @@ using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Audio;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Debugging;
 using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Graphics.Solids;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Input;
@@ -66,6 +68,9 @@ public sealed class Game : IDisposable
     public readonly WorldClock Clock;
     public readonly RandomStreams Random;
     public readonly EventLists Events;
+
+    /// <summary>What the systems draw over the world this frame, while a debug page shows it.</summary>
+    public readonly DebugLines Lines = new DebugLines();
     public readonly TextManager Texts;
     public readonly SceneManager Scenes;
     public readonly FlowManager Flow;
@@ -73,6 +78,9 @@ public sealed class Game : IDisposable
     public readonly PhysicsManager Physics;
     public readonly NavigationManager Navigation;
     public readonly AnimationManager Animation;
+
+    /// <summary>What lights the world and clouds its air, kept whether or not the game draws.</summary>
+    public readonly LightingManager Lighting;
 
     /// <summary>What the world looks like and the views that show it; null without presentation or without the Engine's Graphics.</summary>
     public readonly RenderManager? Graphics;
@@ -174,9 +182,17 @@ public sealed class Game : IDisposable
             Physics = new PhysicsManager(Transforms, Names, Components, Volumes, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
             Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
-            if (options.Presentation && Engine.Graphics is not null)
+            bool draws = options.Presentation && Engine.Graphics is not null;
+            ResourceManager? pictures = null;
+            if (draws)
             {
-                Graphics = new RenderManager(Entities, Transforms, Components, Volumes, Animation, Engine.Graphics, resources, in options.MainView, Engine.Log.Category("Render"));
+                pictures = resources;
+            }
+
+            Lighting = new LightingManager(Entities, Transforms, Components, Volumes, pictures);
+            if (draws)
+            {
+                Graphics = new RenderManager(Entities, Transforms, Components, Volumes, Animation, Lighting, Engine.Graphics!, resources, in options.MainView, Engine.Log.Category("Render"));
             }
             else
             {
@@ -218,7 +234,7 @@ public sealed class Game : IDisposable
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Lighting, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
             }
             else
             {
@@ -387,6 +403,7 @@ public sealed class Game : IDisposable
         }
 
         Frame.Profile.Clear();
+        Lines.Clear();
         _mark = TimeManager.GetTimestamp();
         float unscaled = Engine.Time.ElapsedSeconds;
         if (_window is not null)
@@ -494,6 +511,10 @@ public sealed class Game : IDisposable
 
             Graphics.Render(weather);
             Mark("Graphics");
+        }
+        else
+        {
+            Lighting.Update();
         }
 
         // After drawing, which reads the entities turned active or inactive in the frame.
@@ -682,6 +703,7 @@ public sealed class Game : IDisposable
         Behaviour.RemoveDestroyed(destroyed);
         Navigation.RemoveDestroyed(destroyed);
         Animation.RemoveDestroyed(destroyed);
+        Lighting.RemoveDestroyed(destroyed);
         if (Graphics is not null)
         {
             Graphics.RemoveDestroyed(destroyed);

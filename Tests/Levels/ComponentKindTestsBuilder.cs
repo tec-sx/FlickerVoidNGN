@@ -15,6 +15,7 @@ using Straylight.Extensions.Debug;
 using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Foliage.Placing;
 using Straylight.Extensions.Music;
+using Straylight.Extensions.Senses;
 using Straylight.Extensions.Vehicles;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Water;
@@ -43,7 +44,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
     public const string ScenePath = "Scenes/Examples.slscene";
 
     private const string Tags = """
-        { "tags": [ "Role.Keeper", "Status.Tired", "Area.Yard", "Perceivable.Person", "Mix.Cellar", "Found.Key", "Found.Inn", "Lamp.Lit", "Item.Ale", "Item.Coat",
+        { "tags": [ "Role.Keeper", "Circle.Inn", "Status.Tired", "Area.Yard", "Perceivable.Person", "Mix.Cellar", "Found.Key", "Found.Inn", "Lamp.Lit", "Item.Ale", "Item.Coat",
           "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring", "Thing.Bell", "Marker.Inn", "Speaker.Keeper", "Person.Keeper", "Skill.Eyes", "Perk.Keen" ] }
         """;
 
@@ -107,7 +108,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         options.StartPlaying = false;
         options.Modules = new GameModule[]
         {
-            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new ArchitectExtension(), new VehiclesExtension(),
+            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new SensesExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new ArchitectExtension(), new VehiclesExtension(),
             new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(),
             new StoryKit(), new InterfaceKit(false, "0.1"),
         };

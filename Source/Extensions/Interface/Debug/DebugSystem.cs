@@ -14,14 +14,16 @@ public sealed class DebugSystem : GameSystem
 {
     private readonly Game _game;
     private readonly DebugInterface _page;
+    private readonly LinesWindow? _lines;
     private bool _toldMouse;
     private bool _toldKeyboard;
 
-    public DebugSystem(Game game, DebugInterface page)
+    public DebugSystem(Game game, DebugInterface page, LinesWindow? lines)
         : base("debug")
     {
         _game = game;
         _page = page;
+        _lines = lines;
         RunsWhilePaused = true;
         RunsWhileEditing = true;
     }
@@ -45,6 +47,7 @@ public sealed class DebugSystem : GameSystem
         }
 
         _page.Update(time.UnscaledSeconds, width, height, _game.Engine.Input);
+        _game.Lines.On = _lines is not null && _lines.IsOpen && _page.Visible;
         ActionManager? actions = _game.Input;
         if (actions is null)
         {

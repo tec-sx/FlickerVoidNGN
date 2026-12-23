@@ -20,6 +20,7 @@
   <Folder Name="/Source/Extensions/Population/">
     <Project Path="../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
     <Project Path="../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
+    <Project Path="../Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/Presentation/">
     <Project Path="../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />

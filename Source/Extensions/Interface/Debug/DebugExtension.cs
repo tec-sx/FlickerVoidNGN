@@ -76,13 +76,16 @@ public sealed class DebugExtension : GameModule
             _page.Add(new InterfaceWindow(game.UI));
         }
 
+        LinesWindow? lines = null;
         if (game.Input is not null)
         {
+            lines = new LinesWindow(game, game.Input);
+            _page.Add(lines);
             _page.Add(new InputWindow(game.Input, game.Tags));
         }
 
         _page.Add(new ModulesWindow(game));
-        _system = new DebugSystem(game, _page);
+        _system = new DebugSystem(game, _page, lines);
         game.Frame.Add(FramePhaseType.Settled, _system);
         RenderManager? render = game.Graphics;
         GraphicsManager? graphics = game.Engine.Graphics;
@@ -100,6 +103,7 @@ public sealed class DebugExtension : GameModule
         if (_system is not null)
         {
             game.Frame.Remove(_system);
+            game.Lines.On = false;
             _system = null;
         }
 

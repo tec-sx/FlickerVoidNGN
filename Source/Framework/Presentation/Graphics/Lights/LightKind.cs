@@ -22,15 +22,15 @@ internal sealed class LightKind : ComponentKind
     public const string PointKey = "pointLight";
     public const string SpotKey = "spotLight";
 
-    private readonly RenderManager _graphics;
-    private readonly ResourceManager _resources;
+    private readonly LightTable _lights;
+    private readonly ResourceManager? _pictures;
     private readonly bool _spot;
 
-    public LightKind(RenderManager graphics, ResourceManager resources, bool spot)
+    public LightKind(LightTable lights, ResourceManager? pictures, bool spot)
         : base(NameOf(spot), OrderOf(spot))
     {
-        _graphics = graphics;
-        _resources = resources;
+        _lights = lights;
+        _pictures = pictures;
         _spot = spot;
         SetMinimum("color", 0);
         SetMinimum("intensity", 0);
@@ -58,7 +58,6 @@ internal sealed class LightKind : ComponentKind
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
-        LightTable lights = _graphics.Lights;
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
@@ -74,32 +73,31 @@ internal sealed class LightKind : ComponentKind
             {
                 string cookie;
                 SpotLight light = ReadSpot(fields, context, i, out cookie);
-                lights.AddSpot(entity, in light);
-                lights.SetCookiePath(entity, cookie);
+                _lights.AddSpot(entity, in light);
+                _lights.SetCookiePath(entity, cookie);
             }
             else
             {
                 PointLight light = ReadPoint(fields);
-                lights.AddPoint(entity, in light);
+                _lights.AddPoint(entity, in light);
             }
 
             if (!fields.Switch("on"u8, true))
             {
-                lights.SetOn(entity, false);
+                _lights.SetOn(entity, false);
             }
 
-            lights.SetLayer(entity, layer);
-            lights.ClearChanged(entity);
+            _lights.SetLayer(entity, layer);
+            _lights.ClearChanged(entity);
         }
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
     {
-        LightTable lights = _graphics.Lights;
         writer.WriteStartObject();
         if (_spot)
         {
-            SpotLight light = lights.GetSpot(entity);
+            SpotLight light = _lights.GetSpot(entity);
             FieldWriter.Vector(writer, "color"u8, light.Color);
             writer.WriteNumber("intensity", light.Intensity);
             writer.WriteNumber("range", light.Range);
@@ -107,7 +105,7 @@ internal sealed class LightKind : ComponentKind
             writer.WriteNumber("outerAngle", light.OuterConeAngle);
             writer.WriteNumber("sourceRadius", light.SourceRadius);
             WriteShadows(writer, light.CastsShadows);
-            string cookie = lights.GetCookiePath(entity);
+            string cookie = _lights.GetCookiePath(entity);
             if (cookie.Length > 0)
             {
                 writer.WriteString("cookie", cookie);
@@ -115,7 +113,7 @@ internal sealed class LightKind : ComponentKind
         }
         else
         {
-            PointLight light = lights.GetPoint(entity);
+            PointLight light = _lights.GetPoint(entity);
             FieldWriter.Vector(writer, "color"u8, light.Color);
             writer.WriteNumber("intensity", light.Intensity);
             writer.WriteNumber("range", light.Range);
@@ -123,26 +121,25 @@ internal sealed class LightKind : ComponentKind
             WriteShadows(writer, light.CastsShadows);
         }
 
-        if (!lights.IsOn(entity))
+        if (!_lights.IsOn(entity))
         {
             writer.WriteBoolean("on", false);
         }
 
-        GraphicsScenes.WriteLayer(writer, lights.GetLayer(entity));
+        GraphicsScenes.WriteLayer(writer, _lights.GetLayer(entity));
         writer.WriteEndObject();
     }
 
     public override bool Has(Entity entity)
     {
-        LightTable lights = _graphics.Lights;
-        return lights.Has(entity) && lights.IsSpot(entity) == _spot;
+        return _lights.Has(entity) && _lights.IsSpot(entity) == _spot;
     }
 
     public override void Remove(Entity entity)
     {
         if (Has(entity))
         {
-            _graphics.Lights.Remove(entity);
+            _lights.Remove(entity);
         }
     }
 
@@ -153,11 +150,10 @@ internal sealed class LightKind : ComponentKind
 
     public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
     {
-        LightTable lights = _graphics.Lights;
         for (int i = 0; i < entities.Length; i++)
         {
             Entity entity = entities[i];
-            if (!Has(entity) || !lights.WasChanged(entity))
+            if (!Has(entity) || !_lights.WasChanged(entity))
             {
                 continue;
             }
@@ -166,19 +162,19 @@ internal sealed class LightKind : ComponentKind
             float intensity;
             if (_spot)
             {
-                SpotLight light = lights.GetSpot(entity);
+                SpotLight light = _lights.GetSpot(entity);
                 color = light.Color;
                 intensity = light.Intensity;
             }
             else
             {
-                PointLight light = lights.GetPoint(entity);
+                PointLight light = _lights.GetPoint(entity);
                 color = light.Color;
                 intensity = light.Intensity;
             }
 
             writer.Write(names.GetId(entity));
-            writer.Write(lights.IsOn(entity));
+            writer.Write(_lights.IsOn(entity));
             writer.Write(color.X);
             writer.Write(color.Y);
             writer.Write(color.Z);
@@ -188,7 +184,6 @@ internal sealed class LightKind : ComponentKind
 
     public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
     {
-        LightTable lights = _graphics.Lights;
         while (!reader.IsAtEnd)
         {
             EntityId id = reader.ReadId();
@@ -203,8 +198,8 @@ internal sealed class LightKind : ComponentKind
                 continue;
             }
 
-            lights.SetColor(entity, new Vector3(red, green, blue), intensity);
-            lights.SetOn(entity, on);
+            _lights.SetColor(entity, new Vector3(red, green, blue), intensity);
+            _lights.SetOn(entity, on);
         }
     }
 
@@ -256,11 +251,11 @@ internal sealed class LightKind : ComponentKind
         light.SourceRadius = fields.Number("sourceRadius"u8, light.SourceRadius);
         light.CastsShadows = fields.Switch("castsShadows"u8, light.CastsShadows);
         cookie = fields.Text("cookie"u8, "");
-        if (cookie.Length > 0)
+        if (cookie.Length > 0 && _pictures is not null)
         {
             Texture? texture;
             string? problem;
-            if (_resources.TryLoad<Texture>(cookie, out texture, out problem))
+            if (_pictures.TryLoad<Texture>(cookie, out texture, out problem))
             {
                 light.Cookie = texture!.Handle;
             }

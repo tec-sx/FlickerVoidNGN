@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Straylight.Extensions.Camera;
+using Straylight.Extensions.Senses.Awareness;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Behaviour;
@@ -61,6 +62,7 @@ public sealed class ReportSystem : GameSystem
 
         ReportBodies(time);
         ReportAnimationEvents(time);
+        ReportSenses(time);
         TriggerTable triggers = _game.Physics.Triggers;
         ReadOnlySpan<TriggerEvent> entered = triggers.Entered;
         for (int i = 0; i < entered.Length; i++)
@@ -90,6 +92,20 @@ public sealed class ReportSystem : GameSystem
 
             string speed = contact.Speed.ToString("0.0", CultureInfo.InvariantCulture);
             Print(time, _game.Names.GetName(contact.B).PadRight(5) + " meets " + _game.Names.GetName(contact.A) + " at " + speed + " m/s");
+        }
+    }
+
+    private void ReportSenses(in FrameTime time)
+    {
+        ReadOnlySpan<AwarenessEvent> events = _game.Events.Get<AwarenessEvent>().AsSpan();
+        for (int i = 0; i < events.Length; i++)
+        {
+            AwarenessEvent passed = events[i];
+            if (passed.Type == AwarenessEventType.Rose)
+            {
+                string at = passed.Point.X.ToString("0.00", CultureInfo.InvariantCulture) + ", " + passed.Point.Z.ToString("0.00", CultureInfo.InvariantCulture);
+                Print(time, _game.Names.GetName(passed.Perceiver).PadRight(5) + " is " + passed.Stage + " of " + _game.Names.GetName(passed.Subject) + " by " + passed.Sense + " at " + at);
+            }
         }
     }
 

@@ -1,0 +1,163 @@
+{
+  "entities": [
+    {
+      "id": "0000000000000001",
+      "name": "Ground",
+      "transform": {
+        "position": [
+          0,
+          -0.5,
+          0
+        ]
+      },
+      "rigidBody": {
+        "shape": {
+          "box": [
+            20,
+            0.5,
+            20
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Ground.glb"
+      }
+    },
+    {
+      "id": "0000000000000002",
+      "name": "Lamp",
+      "transform": {
+        "position": [
+          3,
+          2.6,
+          -1
+        ]
+      },
+      "pointLight": {
+        "color": [
+          1,
+          0.72,
+          0.42
+        ],
+        "intensity": 6,
+        "range": 5,
+        "sourceRadius": 0.1
+      }
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Night",
+      "sceneEnvironment": {
+        "environment": "Environments/Night.slenv",
+        "speed": 0,
+        "startHour": 0,
+        "startDay": 10,
+        "latitude": 45,
+        "north": 0,
+        "declination": 20.9
+      }
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Watch Camera",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          -0.300786,
+          0.361834,
+          0.12459,
+          0.873545
+        ]
+      },
+      "camera": {
+        "projection": "perspective",
+        "far": 100
+      },
+      "boom": {
+        "length": 16.560736,
+        "layers": [],
+        "turnSettle": 0.5
+      },
+      "startCamera": {}
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Bram",
+      "transform": {
+        "position": [
+          0,
+          0.9,
+          -6
+        ]
+      },
+      "tags": [
+        "Role.Keeper"
+      ],
+      "rigidBody": {
+        "kind": "kinematic",
+        "layer": "character",
+        "shape": {
+          "capsule": [
+            0.3,
+            1.8
+          ]
+        }
+      },
+      "animator": {
+        "actor": "Characters/Keeper.slcharacter"
+      },
+      "meshLook": {},
+      "perceiver": {
+        "sightRange": 14,
+        "sightAngle": 160,
+        "nearRange": 1.2,
+        "hearingRange": 4,
+        "eyeHeight": 0.7,
+        "notices": "Perceivable.Player"
+      },
+      "senses": {}
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Ada",
+      "transform": {
+        "position": [
+          -6,
+          0.9,
+          -1
+        ]
+      },
+      "tags": [
+        "Role.Keeper"
+      ],
+      "rigidBody": {
+        "kind": "kinematic",
+        "layer": "character",
+        "shape": {
+          "capsule": [
+            0.3,
+            1.8
+          ]
+        }
+      },
+      "mover": {
+        "speed": 1.4,
+        "groundOffset": 0.9
+      },
+      "animator": {
+        "actor": "Characters/Keeper.slcharacter"
+      },
+      "meshLook": {},
+      "player": {},
+      "perceivable": {
+        "height": 0.5,
+        "kind": "Perceivable.Player"
+      },
+      "footsteps": {}
+    }
+  ]
+}

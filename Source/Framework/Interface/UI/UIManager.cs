@@ -10,6 +10,7 @@ using Straylight.Framework.Animation;
 using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Input;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
@@ -75,6 +76,7 @@ public sealed class UIManager : IDisposable
         ComponentKinds kinds,
         TransformManager transforms,
         AnimationManager animation,
+        LightingManager lighting,
         DirectionManager? direction,
         TextManager texts,
         ConfigurationManager configuration,
@@ -106,7 +108,7 @@ public sealed class UIManager : IDisposable
         Hud = new HudLayer(Layers, texts);
         Markers = new WorldMarkers(Layers, actions.Pointer, transforms);
         Menus = new MenuStack(Layers, actions, texts, _screen);
-        Stages = new StageList(entities, scenes, kinds, transforms, animation, render, direction, log);
+        Stages = new StageList(entities, scenes, kinds, transforms, animation, lighting, render, direction, log);
         UpdateScale();
         if (render is not null && graphics is not null)
         {

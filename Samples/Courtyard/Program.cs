@@ -46,7 +46,7 @@ namespace Straylight.Samples.Courtyard;
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
 /// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds,
 /// and with <c>--drive</c> on the car instead, which the player then drives and leaves (nothing is saved and laid back in that run). <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks,
-/// and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
+/// <c>--watch</c> plays the night watch instead (<see cref="WatchRun"/>), and <c>--check</c> reads all the content instead of playing and fails when anything in it is wrong.
 /// </summary>
 public static class Program
 {
@@ -97,6 +97,12 @@ public static class Program
             defaults.StartScene = StressScene.ScenePath;
             ReportSystem.Quiet = true;
             Console.WriteLine("Stress yard: " + counts.ToString());
+        }
+
+        bool watching = HasSwitch(args, "--watch");
+        if (watching)
+        {
+            defaults.StartScene = WatchRun.ScenePath;
         }
 
         string? scene = ReadText(args, "--scene");
@@ -169,8 +175,17 @@ public static class Program
             game.Graphics.MainView.Renderer.Profiling = true;
         }
 
-        bool driving = HasSwitch(args, "--drive");
-        int result = Play(game, stress, profiling, driving);
+        int result;
+        if (watching)
+        {
+            result = WatchRun.Play(game);
+        }
+        else
+        {
+            bool driving = HasSwitch(args, "--drive");
+            result = Play(game, stress, profiling, driving);
+        }
+
         game.Dispose();
         return result;
     }

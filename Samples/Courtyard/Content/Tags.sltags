@@ -44,6 +44,8 @@
     "Modifier",
     "Modifier.LampLight",
     "Modifier.Polite",
+    "Perceivable",
+    "Perceivable.Player",
     "Perk",
     "Perk.Manners",
     "Person",

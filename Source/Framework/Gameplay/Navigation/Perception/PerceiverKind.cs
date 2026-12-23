@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -9,7 +10,7 @@ namespace Straylight.Framework.Navigation.Perception;
 
 /// <summary>
 /// Perceivers in scene files: <c>"perceiver": { "sightRange": 10, "sightAngle": 120, "hearingRange": 15, "eyeHeight": 1.6,
-/// "lineOfSight": true, "interval": 0.2 }</c>, the angle in degrees; all may be left out. Saves keep what each perceiver saw, so a
+/// "lineOfSight": true, "interval": 0.2, "nearRange": 1.2, "notices": "Perceivable" }</c>, the angle in degrees; all may be left out. Saves keep what each perceiver saw, so a
 /// save laid back tells nothing new until a look finds a change.
 /// </summary>
 internal sealed class PerceiverKind : ComponentKind
@@ -17,16 +18,19 @@ internal sealed class PerceiverKind : ComponentKind
     public const string Key = "perceiver";
 
     private readonly PerceptionTable _perception;
+    private readonly TagRegistry _tags;
 
-    public PerceiverKind(PerceptionTable perception)
+    public PerceiverKind(PerceptionTable perception, TagRegistry tags)
         : base(Key, 20)
     {
         BelongsToWorld = true;
         _perception = perception;
+        _tags = tags;
         SetRange("sightRange", 0, PerceptionTable.MostRange);
         SetMinimum("interval", 0.01);
         SetRange("sightAngle", 0, 360);
         SetRange("hearingRange", 0, PerceptionTable.MostRange);
+        SetRange("nearRange", 0, 5);
     }
 
     public override bool IsSaved
@@ -52,6 +56,8 @@ internal sealed class PerceiverKind : ComponentKind
             description.EyeHeight = fields.Number("eyeHeight"u8, description.EyeHeight);
             description.NeedsLineOfSight = fields.Switch("lineOfSight"u8, description.NeedsLineOfSight);
             description.Interval = fields.Number("interval"u8, description.Interval);
+            description.NearRange = fields.Number("nearRange"u8, 0);
+            description.Notices = fields.KnownTag("notices"u8, context.Tags);
             try
             {
                 _perception.AddPerceiver(entities[i], description);
@@ -73,6 +79,16 @@ internal sealed class PerceiverKind : ComponentKind
         writer.WriteNumber("eyeHeight", description.EyeHeight);
         writer.WriteBoolean("lineOfSight", description.NeedsLineOfSight);
         writer.WriteNumber("interval", description.Interval);
+        if (description.NearRange > 0)
+        {
+            writer.WriteNumber("nearRange", description.NearRange);
+        }
+
+        if (!description.Notices.IsNone)
+        {
+            writer.WriteString("notices", _tags.GetName(description.Notices));
+        }
+
         writer.WriteEndObject();
     }
 

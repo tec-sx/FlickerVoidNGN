@@ -220,4 +220,95 @@ public sealed class PerceptionTableTests
         perception.Heard.Length.Should().Be(1);
         perception.Heard[0].Perceiver.Should().Be(listener);
     }
+
+    [Fact]
+    public void APerceiverSeesOnlyTheKindItNotices()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.Notices = builder.Person;
+        Entity watcher = builder.Watcher(Vector3.Zero, Vector3.UnitZ, senses);
+        Entity person = builder.Place(new Vector3(0, 0, 5));
+        perception.AddPerceivable(person, 1.6f, builder.Person);
+        perception.AddPerceivable(builder.Place(new Vector3(1, 0, 5)), 1.6f, builder.Thing);
+
+        builder.Run(0.25f);
+
+        perception.GetSeen(watcher).ToArray().Should().Equal(person);
+    }
+
+    [Fact]
+    public void WhatIsNearIsSeenWhateverTheAngleButNotThroughAWall()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.NearRange = 1.5f;
+        Entity watcher = builder.Watcher(Vector3.Zero, Vector3.UnitZ, senses);
+        builder.Box(new Vector3(-0.7f, 1.5f, 0), new Vector3(0.1f, 1.5f, 1));
+        Entity near = builder.Place(new Vector3(0, 0, -1.4f));
+        perception.AddPerceivable(near, 1.6f, builder.Person);
+        perception.AddPerceivable(builder.Place(new Vector3(0, 0, -1.7f)), 1.6f, builder.Person);
+        perception.AddPerceivable(builder.Place(new Vector3(-1.2f, 0, 0)), 1.6f, builder.Person);
+
+        builder.Run(0.25f);
+
+        perception.GetSeen(watcher).ToArray().Should().Equal(near);
+    }
+
+    [Fact]
+    public void LooksPastTheFramesRaysComeFirstInTheNext()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.Interval = 0.05f;
+        for (int i = 0; i < 100; i++)
+        {
+            builder.Watcher(new Vector3(i * 40, 0, 0), Vector3.UnitZ, senses);
+            perception.AddPerceivable(builder.Place(new Vector3(i * 40, 0, 2)), 1.6f, builder.Person);
+        }
+
+        perception.RaysPerFrame = 10;
+        int seen = 0;
+        for (int frame = 0; frame < 14; frame++)
+        {
+            builder.Frame();
+            perception.Rays.Should().BeLessThanOrEqualTo(10);
+            seen += perception.Seen.Length;
+        }
+
+        seen.Should().Be(100);
+    }
+
+    [Fact]
+    public void AHeardNoiseTellsHowLoudItWas()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        builder.Watcher(new Vector3(2, 0, 0), Vector3.UnitZ, PerceiverDescription.Default());
+
+        perception.MakeNoise(Vector3.Zero, 0.7f, Entity.None, builder.Footstep);
+        builder.Frame();
+
+        perception.Heard[0].Loudness.Should().Be(0.7f);
+    }
+
+    [Theory]
+    [InlineData(-1f)]
+    [InlineData(10.5f)]
+    [InlineData(float.NaN)]
+    public void ANearRangeBeyondTheSightIsRefused(float near)
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        PerceptionTable perception = builder.Build().Perception;
+        PerceiverDescription senses = PerceiverDescription.Default();
+        senses.NearRange = near;
+        Entity watcher = builder.Place(Vector3.Zero);
+
+        Action add = () => perception.AddPerceiver(watcher, senses);
+
+        add.Should().Throw<ArgumentException>();
+    }
 }
