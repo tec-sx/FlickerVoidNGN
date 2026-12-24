@@ -75,6 +75,16 @@ jobs:
           dotnet build FlickerVoidNGN.slnx -c Release
           dotnet build Samples/Straylight.Samples.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
+      # What "straylight new" makes, every kit copied into it by its first build, builds and plays.
+      - name: Make a new game, build it and play it
+        if: matrix.part == 'all'
+        run: |
+          ./straylight new Harbour --folder "$RUNNER_TEMP" --modules Abilities,Creatures,Driving,Handling,Interaction,Inventory,Map,Dialogue,Story,Interface
+          cd "$RUNNER_TEMP/Harbour"
+          dotnet build Source/Game -c Release
+          artifacts/bin/Harbour.Game/release/Harbour --headless
+        env:
+          FLICKERVOID_ENGINE: ${{ github.workspace }}
       # Windows' machines differ several times in speed. A test program that reports no test for 10 minutes is dumped and
       # stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
       - name: Test

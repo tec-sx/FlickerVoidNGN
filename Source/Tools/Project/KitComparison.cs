@@ -11,11 +11,11 @@ namespace Straylight.Tools.Project;
 /// </summary>
 public sealed class KitComparison : IDisposable
 {
-    private readonly KitCatalog _kits;
+    private readonly ProjectCatalog _kits;
     private readonly GameFolder _game;
     private readonly DirectoryInfo _work;
 
-    public KitComparison(KitCatalog kits, GameFolder game)
+    public KitComparison(ProjectCatalog kits, GameFolder game)
     {
         _kits = kits;
         _game = game;
@@ -92,18 +92,17 @@ public sealed class KitComparison : IDisposable
             Extract(commit, old);
         }
 
-        KitCatalog oldKits = new KitCatalog(old);
-        string? was = oldKits.FindFolder(kit);
-        if (was is not null)
+        ProjectCatalog oldKits = new ProjectCatalog(old, ProjectCatalog.Kits);
+        if (oldKits.FindFolder(kit) is not null)
         {
             string a = Path.Combine(_work.FullName, "a", "Source", kit);
             KitCopier copier = new KitCopier(oldKits);
-            copier.Write(was, a, _game.Name, commit);
+            copier.Write(kit, a, _game.Name, commit);
         }
 
         string b = Path.Combine(_work.FullName, "b", "Source", kit);
         KitCopier newCopier = new KitCopier(_kits);
-        newCopier.Write(_kits.FindFolder(kit)!, b, _game.Name, commit);
+        newCopier.Write(kit, b, _game.Name, commit);
     }
 
     private void Extract(string commit, string folder)

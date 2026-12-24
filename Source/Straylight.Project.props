@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    What every C# project of a game starts from: its Directory.Build.props sets FlickerVoidEngine to the engine's folder and imports
+    this. The engine's build settings (target framework, warnings as errors, the test libraries for *.Tests projects), and for the
+    game's code the kits' rules, so a copied kit builds as it does in the engine.
+  -->
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <!-- A project the solution doesn't list yet builds in the game's configuration too, not as Debug. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+    <LevelBannedSymbols>$(MSBuildThisFileDirectory)Kits/BannedSymbols.txt</LevelBannedSymbols>
+  </PropertyGroup>
+  <Import Project="Levels.props" Condition="!$(MSBuildProjectName.EndsWith('.Tests'))" />
+</Project>

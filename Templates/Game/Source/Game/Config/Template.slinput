@@ -1,0 +1,8 @@
+{
+  "actions": [
+  ],
+  "contexts": [
+    { "id": "Input.Context.World", "actions": [] }
+  ],
+  "world": "Input.Context.World"
+}

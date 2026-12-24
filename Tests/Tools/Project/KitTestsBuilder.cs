@@ -49,11 +49,11 @@ internal sealed class KitTestsBuilder : IDisposable
         Commit();
     }
 
-    public KitCatalog Kits
+    public ProjectCatalog Kits
     {
         get
         {
-            return new KitCatalog(Path.Combine(_root, "Engine"));
+            return new ProjectCatalog(Path.Combine(_root, "Engine"), ProjectCatalog.Kits);
         }
     }
 

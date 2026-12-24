@@ -1,0 +1,7 @@
+{
+  "entities": [
+    {"id": "0000000000000001", "name": "Camera", "transform": {"position": [7, 6, 7], "rotation": [-0.223507, 0.371316, 0.09258, 0.896436]}, "camera": {"projection": "orthographic", "height": 8, "near": 0.1, "far": 100}, "startCamera": {}},
+    {"id": "0000000000000002", "name": "Floor", "transform": {"position": [0, -0.2, 0]}, "solid": {"box": [8, 0.4, 8], "material": "Engine/Rendering/Materials/Wood.slmat"}},
+    {"id": "0000000000000003", "name": "Lamp", "transform": {"position": [0, 3, 0]}, "pointLight": {"color": [1, 0.8, 0.6], "intensity": 12, "range": 10, "castsShadows": true}}
+  ]
+}

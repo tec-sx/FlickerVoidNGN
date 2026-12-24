@@ -15,7 +15,7 @@ Folders sort the projects (the Framework's are Gameplay, Presentation and Interf
 
 The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` through the game's `GameSetup`. Read `Docs/Editor.md` first.
 
-The tools (`Source/Tools`: Builder, ShaderCompiler, Blender, and Project, the command `straylight` that copies and compares kits) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
+The tools (`Source/Tools`: Builder, ShaderCompiler, Blender, and Project, the command `straylight` that makes a new game from `Templates/Game` and copies and compares kits) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
 
 ## Stack
 
