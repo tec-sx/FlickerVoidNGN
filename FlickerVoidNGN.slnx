@@ -43,6 +43,7 @@
     <Project Path="Source/Framework/Gameplay/Physics/Straylight.Framework.Physics.csproj" />
   </Folder>
   <Folder Name="/Source/Framework/Interface/">
+    <Project Path="Source/Framework/Interface/Elements/Straylight.Framework.Elements.csproj" />
     <Project Path="Source/Framework/Interface/Input/Straylight.Framework.Input.csproj" />
     <Project Path="Source/Framework/Interface/Painting/Straylight.Framework.Painting.csproj" />
     <Project Path="Source/Framework/Interface/UI/Straylight.Framework.UI.csproj" />
@@ -120,6 +121,7 @@
     <Project Path="Tests/Framework/Gameplay/Physics/Straylight.Framework.Physics.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Framework/Interface/">
+    <Project Path="Tests/Framework/Interface/Elements/Straylight.Framework.Elements.Tests.csproj" />
     <Project Path="Tests/Framework/Interface/Input/Straylight.Framework.Input.Tests.csproj" />
     <Project Path="Tests/Framework/Interface/Painting/Straylight.Framework.Painting.Tests.csproj" />
     <Project Path="Tests/Framework/Interface/UI/Straylight.Framework.UI.Tests.csproj" />

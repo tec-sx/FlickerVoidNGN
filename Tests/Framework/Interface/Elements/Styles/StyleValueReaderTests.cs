@@ -1,0 +1,178 @@
+using Straylight.Framework.Elements.Markup;
+using Straylight.Framework.Elements.Styles;
+
+namespace Straylight.Framework.Elements.Tests.Styles;
+
+/// <summary>Each property takes its own kind of value, and tells what it takes when it is given another.</summary>
+public sealed class StyleValueReaderTests
+{
+    [Theory]
+    [InlineData("120", StyleSizeType.Number, 120)]
+    [InlineData("50%", StyleSizeType.Percent, 0.5f)]
+    [InlineData("fit", StyleSizeType.Fit, 0)]
+    [InlineData("fill", StyleSizeType.Fill, 1)]
+    [InlineData("2fill", StyleSizeType.Fill, 2)]
+    [InlineData("auto", StyleSizeType.Auto, 0)]
+    public void AWidthIsALengthAPartOrAWord(string text, StyleSizeType type, float amount)
+    {
+        StyleValue value = Read("width", text);
+
+        ((StyleSizeType)value.Word).Should().Be(type);
+        value.Number.Should().Be(amount);
+    }
+
+    [Theory]
+    [InlineData("4", 4, 4, 4, 4)]
+    [InlineData("4 10", 10, 4, 10, 4)]
+    [InlineData("1 2 3 4", 4, 1, 2, 3)]
+    [InlineData("0 -5 0 0", 0, 0, -5, 0)]
+    public void SidesAreWrittenInTheOrderOfCss(string text, float left, float top, float right, float bottom)
+    {
+        StyleValue value = Read("margin", text);
+
+        new[] { value.Number, value.Second, value.Third, value.Fourth }.Should().Equal(left, top, right, bottom);
+    }
+
+    [Theory]
+    [InlineData("left", StyleAlignType.Start, StyleAlignType.Auto)]
+    [InlineData("bottom", StyleAlignType.Auto, StyleAlignType.End)]
+    [InlineData("center", StyleAlignType.Center, StyleAlignType.Center)]
+    [InlineData("right center", StyleAlignType.End, StyleAlignType.Center)]
+    [InlineData("center top", StyleAlignType.Center, StyleAlignType.Start)]
+    [InlineData("top left", StyleAlignType.Start, StyleAlignType.Start)]
+    [InlineData("stretch bottom", StyleAlignType.Stretch, StyleAlignType.End)]
+    public void AlignSaysAcrossThenDown(string text, StyleAlignType across, StyleAlignType down)
+    {
+        StyleValue value = Read("align", text);
+
+        ((StyleAlignType)value.Word).Should().Be(across);
+        ((StyleAlignType)value.SecondWord).Should().Be(down);
+    }
+
+    [Theory]
+    [InlineData("#E8A700", 0xFF00A7E8)]
+    [InlineData("#E8A70080", 0x8000A7E8)]
+    [InlineData("#fff", 0xFFFFFFFF)]
+    [InlineData("black", 0xFF000000)]
+    [InlineData("clear", 0x00000000)]
+    [InlineData("white 50%", 0x80FFFFFF)]
+    [InlineData("white 50% 50%", 0x40FFFFFF)]
+    public void AColourCanBeFaded(string text, uint packed)
+    {
+        Read("color", text).Color.Should().Be(packed);
+    }
+
+    [Fact]
+    public void ALineSaysItsWidthsItsColourOrBoth()
+    {
+        StyleValue both = Read("line", "0 0 0 2 white");
+        StyleValue color = Read("line", "black");
+        StyleValue none = Read("line", "none");
+
+        both.HasColor.Should().BeTrue();
+        both.HasNumbers.Should().BeTrue();
+        both.Number.Should().Be(2, "the left side is the last");
+        both.Second.Should().Be(0);
+        color.HasColor.Should().BeTrue();
+        color.HasNumbers.Should().BeFalse("the widths stay what they were");
+        none.HasNumbers.Should().BeTrue();
+        none.Number.Should().Be(0);
+    }
+
+    [Fact]
+    public void CornersAreRoundOrCut()
+    {
+        StyleValue round = Read("corners", "round 4");
+        StyleValue cut = Read("corners", "cut 14 0 10 0");
+
+        round.Fourth.Should().Be(4);
+        new[] { cut.Number, cut.Second, cut.Third, cut.Fourth }.Should().Equal(-14, 0, -10, 0);
+    }
+
+    [Fact]
+    public void TracksCanBeRepeated()
+    {
+        StyleTrack[] tracks = (StyleTrack[])Read("columns", "130 3 * fill fit").Data!;
+
+        tracks.Should().HaveCount(5);
+        tracks[0].Amount.Should().Be(130);
+        tracks[3].Type.Should().Be(StyleSizeType.Fill);
+        tracks[4].Type.Should().Be(StyleSizeType.Fit);
+    }
+
+    [Fact]
+    public void ARoundGradientHasItsMiddleItsReachAndItsColours()
+    {
+        StyleGradient gradient = (StyleGradient)Read("fill", "radial(0.22 0.36, 40% 33%, #060608E6, #060608C0 at 60%, #06060800)").Data!;
+
+        gradient.IsRound.Should().BeTrue();
+        gradient.StartX.Should().BeApproximately(0.22f, 1e-6f);
+        gradient.EndY.Should().BeApproximately(0.33f, 1e-6f);
+        gradient.Colors[0].Should().Be(0xE6080606);
+        gradient.Stops.Should().Equal(0, 0.6f, 1, 1);
+        gradient.Colors[3].Should().Be(gradient.Colors[2]);
+    }
+
+    [Theory]
+    [InlineData("linear(0, black, white)", 0, 0.5f, 1, 0.5f)]
+    [InlineData("linear(90, black, white)", 0.5f, 0, 0.5f, 1)]
+    [InlineData("linear(45, black, white)", 0, 0, 1, 1)]
+    public void ALineOfColoursRunsFromEdgeToEdge(string text, float startX, float startY, float endX, float endY)
+    {
+        StyleGradient gradient = (StyleGradient)Read("fill", text).Data!;
+
+        gradient.StartX.Should().BeApproximately(startX, 1e-5f);
+        gradient.StartY.Should().BeApproximately(startY, 1e-5f);
+        gradient.EndX.Should().BeApproximately(endX, 1e-5f);
+        gradient.EndY.Should().BeApproximately(endY, 1e-5f);
+    }
+
+    [Fact]
+    public void APictureCanBeTiledAndFaded()
+    {
+        StylePicture picture = (StylePicture)Read("fill", "picture(\"Images/MapGrid.png\", tile 128 64, 50%)").Data!;
+
+        picture.Path.Should().Be("Images/MapGrid.png");
+        picture.TileWidth.Should().Be(128);
+        picture.TileHeight.Should().Be(64);
+        picture.Opacity.Should().Be(0.5f);
+    }
+
+    [Fact]
+    public void ATransitionSaysItsSecondsAndHowItMoves()
+    {
+        Read("transition", "0.12s").Number.Should().BeApproximately(0.12f, 1e-6f);
+        Read("transition", "0.12s").Word.Should().Be(0);
+        Read("transition", "1s even").Word.Should().Be(1);
+        Read("transition", "none").Number.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("widht", "2", "*no property 'widht'*")]
+    [InlineData("width", "wide", "*'wide' is no width: it takes a length*")]
+    [InlineData("width", "2 3", "*is 2 values*")]
+    [InlineData("width", "-2", "*it takes a length*")]
+    [InlineData("margin", "1 2 3", "*takes one number for all sides*")]
+    [InlineData("color", "yellow", "*it takes a colour*")]
+    [InlineData("color", "white 50", "*how solid the colour is*")]
+    [InlineData("visible", "yes", "*true or false*")]
+    [InlineData("opacity", "2", "*from 0 to 1*")]
+    [InlineData("columns", "0 * fill", "*whole number*")]
+    [InlineData("column", "0", "*from 1 up*")]
+    [InlineData("corners", "4", "*round 4 or cut 14*")]
+    [InlineData("transition", "fast", "*the seconds it lasts*")]
+    [InlineData("fill", "linear(90, black)", "*two to four colours*")]
+    [InlineData("layout", "stack", "*overlay, row, column, wrap or grid*")]
+    [InlineData("font-weight", "heavy", "*400*")]
+    public void WhatAPropertyTakesIsTold(string name, string text, string problem)
+    {
+        Action reading = () => Read(name, text);
+
+        reading.Should().Throw<MarkupException>().WithMessage("Theme.slstyle(4,3): " + problem);
+    }
+
+    private static StyleValue Read(string name, string text)
+    {
+        return StyleValueReader.Read(new StyleDeclaration("Theme.slstyle", name, text, 4, 3), text);
+    }
+}
