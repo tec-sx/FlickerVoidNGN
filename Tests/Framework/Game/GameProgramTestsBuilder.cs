@@ -20,6 +20,19 @@ public sealed class GameProgramTestsBuilder : IDisposable
 
     public List<string> Told { get; } = new List<string>();
 
+    public string Content
+    {
+        get
+        {
+            return _content;
+        }
+    }
+
+    public string ReadFile(string path)
+    {
+        return File.ReadAllText(Path.Combine(_content, path));
+    }
+
     public GameProgramTestsBuilder WithFile(string path, string text)
     {
         string full = Path.Combine(_content, path);
@@ -99,6 +112,8 @@ public sealed class GameProgramTestsBuilder : IDisposable
         {
             _builder.Told.Add(Name + ".Load");
             game.Engine.Configuration.Add(_speed);
+            GameTestsJson json = new GameTestsJson(game.Rules.CreateJsonOptions());
+            game.Definitions.RegisterKind("drink", json.Drink);
         }
 
         public override int Finish(Game game)

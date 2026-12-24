@@ -36,15 +36,6 @@ internal sealed class ModelImportContext
     /// <summary>The content's folders by path, but for code folders, which a clips folder may be chosen from.</summary>
     public IReadOnlyList<string> Folders { get; init; } = [];
 
-    /// <summary>The schema a new file at the content path names, relative to its folder.</summary>
-    public string GetSchemaPath(string path, string schema)
-    {
-        int slash = path.LastIndexOf('/');
-        string folder = slash < 0 ? "" : path[..slash];
-        AssetCatalog catalog = AssetCatalog.FindHolding(Catalogs, folder);
-        return catalog.GetSchemaPath(folder, schema);
-    }
-
     private static List<(string Path, IReadOnlyList<string> Joints)> FindSkeletons(IContentManager content)
     {
         List<(string Path, IReadOnlyList<string> Joints)> found = [];

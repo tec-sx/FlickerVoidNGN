@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
-using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
 
@@ -17,7 +14,7 @@ namespace Straylight.Framework.Rules;
 /// <see cref="Definition"/> read by its generated JSON, with the name files give in <c>"type"</c> and perhaps an extension of
 /// its own (<c>.slitem</c>), whose files need no type. <see cref="LoadFolder"/> reads every <c>.sldata</c> file and every file of
 /// a kind's extension under a folder, then finds the <see cref="DefinitionRef{T}"/> they hold and lets each definition work out
-/// what it derives (<see cref="Definition.OnLoaded"/>). <see cref="GetSchema"/> gives a kind's JSON schema for editors.
+/// what it derives (<see cref="Definition.OnLoaded"/>). <see cref="CreateSchema"/> gives a kind's JSON schema for IDEs.
 /// Pattern: Registry.
 /// </summary>
 public sealed class DefinitionLibrary
@@ -307,36 +304,22 @@ public sealed class DefinitionLibrary
         return null;
     }
 
-    /// <summary>
-    /// The JSON schema of the declared kind's files, for editors to check and complete them: tags are texts marked <c>x-tag</c>, a
-    /// reference names its kind in <c>x-definition</c>, <see cref="EditRangeAttribute"/> gives <c>minimum</c> and <c>maximum</c>,
-    /// <see cref="EditFileAttribute"/> the extensions in <c>x-file</c>. Null when the kind was not declared.
-    /// </summary>
-    public string? GetSchema(string type)
+    /// <summary>The JSON schema of the declared kind's files, with the registry's tags and the ids of the definitions read listed in it.</summary>
+    public JsonObject CreateSchema(string type, TagRegistry tags)
+    {
+        return DefinitionSchema.Create(this, tags, type, _byName[type].Json);
+    }
+
+    /// <summary>The kind a field of this type names a definition of; null for a type that is no <see cref="DefinitionRef{T}"/> of a kind.</summary>
+    internal string? FindReferencedKind(Type type)
     {
         Kind? kind;
-        if (!_byName.TryGetValue(type, out kind))
+        if (_byReference.TryGetValue(type, out kind))
         {
-            return null;
+            return kind.Name;
         }
 
-        // The exporter's options take their transform only as they are made.
-        JsonSchemaExporterOptions exporter = new JsonSchemaExporterOptions { TransformSchemaNode = Describe };
-        JsonNode schema = kind.Json.GetJsonSchemaAsNode(exporter);
-        JsonObject? root = schema as JsonObject;
-        if (root is not null)
-        {
-            root["title"] = type;
-            JsonObject? properties = root["properties"] as JsonObject;
-            if (properties is not null && kind.Extension is null)
-            {
-                JsonObject typeField = new JsonObject();
-                typeField["const"] = type;
-                properties["type"] = typeField;
-            }
-        }
-
-        return schema.ToJsonString();
+        return null;
     }
 
     /// <summary>Finds what a reference names, for a definition read or changed beside the library, as an editor does; false when there is none.</summary>
@@ -411,95 +394,6 @@ public sealed class DefinitionLibrary
         }
 
         return "a tag of number " + reference.Id.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    private JsonNode Describe(JsonSchemaExporterContext context, JsonNode schema)
-    {
-        Type type = context.TypeInfo.Type;
-        JsonNode described = schema;
-        Kind? referenced;
-        if (type == typeof(Tag))
-        {
-            JsonObject tag = new JsonObject();
-            tag["type"] = "string";
-            tag["x-tag"] = true;
-            described = tag;
-        }
-        else if (type == typeof(LocalizedText))
-        {
-            JsonObject text = new JsonObject();
-            text["type"] = "object";
-            JsonObject fields = new JsonObject();
-            fields["key"] = MakeType("string");
-            fields["text"] = MakeType("string");
-            fields["note"] = MakeType("string");
-            text["properties"] = fields;
-            described = text;
-        }
-        else if (type == typeof(ConditionSet) || type == typeof(EffectList))
-        {
-            described = MakeType("array");
-        }
-        else if (type == typeof(Requirement))
-        {
-            described = MakeType("object");
-        }
-        else if (_byReference.TryGetValue(type, out referenced))
-        {
-            JsonObject reference = new JsonObject();
-            reference["type"] = "string";
-            reference["x-definition"] = referenced.Name;
-            described = reference;
-        }
-        else if (type.IsArray)
-        {
-            Type? element = type.GetElementType();
-            JsonObject? array = schema as JsonObject;
-            Kind? listed;
-            if (element is not null && array is not null && _byReference.TryGetValue(element, out listed))
-            {
-                JsonObject item = new JsonObject();
-                item["type"] = "string";
-                item["x-definition"] = listed.Name;
-                array["items"] = item;
-            }
-        }
-
-        ICustomAttributeProvider? attributes = null;
-        if (context.PropertyInfo is not null)
-        {
-            attributes = context.PropertyInfo.AttributeProvider;
-        }
-
-        JsonObject? fieldSchema = described as JsonObject;
-        if (attributes is null || fieldSchema is null)
-        {
-            return described;
-        }
-
-        object[] ranges = attributes.GetCustomAttributes(typeof(EditRangeAttribute), false);
-        if (ranges.Length > 0)
-        {
-            EditRangeAttribute range = (EditRangeAttribute)ranges[0];
-            fieldSchema["minimum"] = range.Minimum;
-            fieldSchema["maximum"] = range.Maximum;
-        }
-
-        object[] files = attributes.GetCustomAttributes(typeof(EditFileAttribute), false);
-        if (files.Length > 0)
-        {
-            EditFileAttribute file = (EditFileAttribute)files[0];
-            fieldSchema["x-file"] = string.Join(";", file.Extensions);
-        }
-
-        return fieldSchema;
-    }
-
-    private static JsonObject MakeType(string type)
-    {
-        JsonObject node = new JsonObject();
-        node["type"] = type;
-        return node;
     }
 
     private abstract class Kind

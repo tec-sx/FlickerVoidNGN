@@ -3,5 +3,6 @@ artifacts/
 .vs/
 .idea/
 *.user
-# The solution, which the build writes from the game's references.
+# What the build writes for the IDE: the solution, from the game's references, and what the project's files are checked by.
 *.slnx
+.schemas/

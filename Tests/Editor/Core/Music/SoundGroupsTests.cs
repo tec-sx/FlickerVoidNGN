@@ -36,7 +36,6 @@ public sealed class SoundGroupsTests
         groups.SetGroup(["Music/BassLoop.ogg"], Bass);
 
         JsonNode sound = JsonNode.Parse(builder.Files["Music/BassLoop.slsound"])!;
-        sound["$schema"]!.GetValue<string>().Should().Be("../.schemas/data.schema.json");
         sound["files"]!.AsArray().Select(file => file!.GetValue<string>()).Should().Equal("Music/BassLoop.ogg");
         sound["group"]!.GetValue<string>().Should().Be("Sound.Bass");
         sound["bus"]!.GetValue<string>().Should().Be("Music");

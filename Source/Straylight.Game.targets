@@ -25,6 +25,8 @@
     <!-- Libraries' trim and AOT warnings stay warnings when publishing, and so do those of Silk.NET's native library loader, which
          probes paths that single-file apps don't have (IL3000, IL3002). Our own assemblies are checked when they build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000;IL3002</WarningsNotAsErrors>
+    <_Dotnet>$(DOTNET_HOST_PATH)</_Dotnet>
+    <_Dotnet Condition="'$(_Dotnet)' == ''">dotnet</_Dotnet>
   </PropertyGroup>
   <ItemGroup>
     <StraylightContent Include="$(GameFolder)Content" />
@@ -50,10 +52,6 @@
     <ItemGroup>
       <_MissingModule Include="@(Module)" Condition="!Exists('../%(Identity)')" />
     </ItemGroup>
-    <PropertyGroup>
-      <_Dotnet>$(DOTNET_HOST_PATH)</_Dotnet>
-      <_Dotnet Condition="'$(_Dotnet)' == ''">dotnet</_Dotnet>
-    </PropertyGroup>
     <Exec Command="&quot;$(_Dotnet)&quot; run --project &quot;$(MSBuildThisFileDirectory)Tools/Project&quot; -- kit copy @(_MissingModule, ' ')" StandardOutputImportance="High" Condition="'@(_MissingModule)' != ''" />
   </Target>
 
@@ -129,6 +127,18 @@ internal static class GameModules
 &lt;/Solution&gt;</_Solution>
     </PropertyGroup>
     <WriteLinesToFile File="$(GameFolder)$(GameName).slnx" Lines="$(_Solution)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!-- What an IDE checks and completes the project's files by, which only the game knows: its kinds of data, tags, ids and CVars. It
+       stays out of git, and a game that can't start yet is no fault of the build. -->
+  <ItemGroup Condition="'$(_IsSample)' != 'true'">
+    <_Described Include="$(GameFolder)Content/**/*.sl*;$(GameFolder)Source/*/Content/**/*.sl*;Config/*.sl*" />
+  </ItemGroup>
+  <Target Name="WriteSchemas" AfterTargets="Build" Condition="'$(_IsSample)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(_IsPublishing)' != 'true'" Inputs="@(IntermediateAssembly);@(_Described)" Outputs="$(GameFolder).schemas/settings.schema.json">
+    <Exec Command="&quot;$(_Dotnet)&quot; &quot;$(TargetPath)&quot; --schemas &quot;$(GameFolder).&quot;" StandardOutputImportance="Low" StandardErrorImportance="Low" IgnoreStandardErrorWarningFormat="true" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_SchemasExitCode" />
+    </Exec>
+    <Message Importance="High" Text="$(MSBuildProjectName) could not write the schemas for the IDE: run it with --schemas to see why." Condition="'$(_SchemasExitCode)' != '0'" />
   </Target>
 
   <Import Project="Tools/Builder/Straylight.Tools.Builder.targets" />

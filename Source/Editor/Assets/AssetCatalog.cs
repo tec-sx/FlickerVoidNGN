@@ -97,23 +97,6 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return "";
     }
 
-    /// <summary>
-    /// The schema a new file in the folder (a content path this catalog holds) names: the catalog's own <c>.schemas</c> folder,
-    /// which development runs write, by a path relative to the folder.
-    /// </summary>
-    public string GetSchemaPath(string folder, string schema)
-    {
-        string local = GetLocalPath(folder);
-        int depth = 0;
-        if (local.Length > 0)
-        {
-            depth = local.Count(static character => character == '/') + 1;
-        }
-
-        string up = string.Concat(Enumerable.Repeat("../", depth));
-        return $"{up}.schemas/{schema}.schema.json";
-    }
-
     /// <summary>The catalog whose root holds the content path, the one with the longest prefix when roots nest; else the first.</summary>
     public static AssetCatalog FindHolding(IReadOnlyList<AssetCatalog> catalogs, string path)
     {

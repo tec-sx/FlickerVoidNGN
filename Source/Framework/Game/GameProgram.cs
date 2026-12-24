@@ -38,6 +38,8 @@ public static class GameProgram
           --picture File.png    no window; draws the run and writes its last frame
           --width N             no window; draws N pixels across, 1920 for a picture
           --check               reads all the content instead of playing, and fails when anything in it is wrong
+          --schemas Folder      writes what an IDE checks and completes the project's files by into .schemas in this folder,
+                                instead of playing
 
         """;
 
@@ -97,10 +99,16 @@ public static class GameProgram
         }
 
         bool checking = line.Has("--check");
+        string? schemas = line.Read("--schemas");
         string? picture = line.Read("--picture");
         int width = ReadWidth(line, picture);
-        bool window = !line.Has("--headless") && !checking && width == 0;
-        options.Engine.Log.Outputs = LogOutputs.ForProgram(options.Name);
+        bool playing = !checking && schemas is null;
+        bool window = playing && !line.Has("--headless") && width == 0;
+        if (schemas is null)
+        {
+            options.Engine.Log.Outputs = LogOutputs.ForProgram(options.Name);
+        }
+
         options.Engine.Input = true;
         options.Engine.Sound = new SoundOptions();
         options.Engine.Sound.OpenDevice = window;
@@ -121,7 +129,7 @@ public static class GameProgram
         }
 
         ReadStart(line, options);
-        if (checking)
+        if (!playing)
         {
             options.StartScene = null;
         }
@@ -148,6 +156,12 @@ public static class GameProgram
                 long problems = ContentCheck.Run(game);
                 Console.WriteLine("The content has " + problems + " problems.");
                 return (int)Math.Min(problems, 1);
+            }
+
+            if (schemas is not null)
+            {
+                ProjectSchemas.Write(game, schemas);
+                return 0;
             }
 
             if (hour >= 0)

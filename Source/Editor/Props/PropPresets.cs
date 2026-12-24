@@ -44,8 +44,8 @@ public static class PropPresets
         return file.AsObject();
     }
 
-    /// <summary>What New writes: the plain box. Props have no schema to name.</summary>
-    public static string WriteNew(string schemaPath)
+    /// <summary>What New writes: the plain box.</summary>
+    public static string WriteNew()
     {
         return ReadOwn();
     }

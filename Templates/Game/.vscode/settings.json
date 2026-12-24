@@ -1,0 +1,13 @@
+{
+  // Our files are JSON with comments. The build writes the schemas (the game's --schemas), which check and complete them.
+  "files.associations": { "*.sl*": "jsonc", "*.slnx": "xml" },
+  "json.schemas": [
+    { "fileMatch": [ "*.sldata" ], "url": "./.schemas/data.schema.json" },
+    { "fileMatch": [ "*.slquest" ], "url": "./.schemas/quest.schema.json" },
+    { "fileMatch": [ "*.slspeaker" ], "url": "./.schemas/speaker.schema.json" },
+    { "fileMatch": [ "*.slproject" ], "url": "./.schemas/project.schema.json" },
+    { "fileMatch": [ "*.slsettings" ], "url": "./.schemas/settings.schema.json" },
+    { "fileMatch": [ "*.slinput" ], "url": "./.schemas/input.schema.json" },
+    { "fileMatch": [ "*.sltags" ], "url": "./.schemas/tags.schema.json" }
+  ]
+}

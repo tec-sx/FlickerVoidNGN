@@ -8,8 +8,8 @@ public static class ActPresets
 {
     private const string Own = "Acts/Handshake.slact";
 
-    /// <summary>What New writes. Acts have no schema to name.</summary>
-    public static string WriteNew(string schemaPath)
+    /// <summary>What New writes.</summary>
+    public static string WriteNew()
     {
         Assembly assembly = typeof(ActPresets).Assembly;
         using Stream stream = assembly.GetManifestResourceStream(Own)!;

@@ -347,11 +347,8 @@ public sealed class SoundGroups
     private void WriteBeside(string file, Tag group)
     {
         string path = FreeSoundPath(file);
-        int depth = path.Count(letter => letter == '/');
-        string up = string.Concat(Enumerable.Repeat("../", depth));
         JsonObject sound = new()
         {
-            ["$schema"] = $"{up}.schemas/data.schema.json",
             ["files"] = new JsonArray(file),
             ["bus"] = "Music",
             ["spatial"] = false,

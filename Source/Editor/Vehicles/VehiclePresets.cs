@@ -41,12 +41,10 @@ public static class VehiclePresets
         return file.AsObject();
     }
 
-    /// <summary>What New writes: the small car, naming its schema.</summary>
-    public static string WriteNew(string schemaPath)
+    /// <summary>What New writes: the small car.</summary>
+    public static string WriteNew()
     {
-        string text = ReadText(0);
-        int start = text.IndexOf('{') + 1;
-        return text.Insert(start, "\n  \"$schema\": \"" + schemaPath + "\",");
+        return ReadText(0);
     }
 
     private static string ReadText(int preset)

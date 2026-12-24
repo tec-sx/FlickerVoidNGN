@@ -30,7 +30,7 @@ internal sealed class ActEditorViewModelTestsBuilder : IDisposable
     /// <summary>What New makes.</summary>
     public ActEditorViewModel Build()
     {
-        string text = ActPresets.WriteNew(string.Empty);
+        string text = ActPresets.WriteNew();
         return BuildFrom(text);
     }
 

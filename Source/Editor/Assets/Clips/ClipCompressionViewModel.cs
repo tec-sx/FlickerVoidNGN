@@ -303,10 +303,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
             path = string.Create(CultureInfo.InvariantCulture, $"{folder}Preset {number}{CompressionPresetFile.Extension}");
         }
 
-        int depth = folder.Count(static character => character == '/');
-        IEnumerable<string> ups = Enumerable.Repeat("../", depth);
-        string up = string.Concat(ups);
-        CompressionPresetFile preset = new() { Schema = $"{up}.schemas/compression.schema.json" };
+        CompressionPresetFile preset = new();
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {

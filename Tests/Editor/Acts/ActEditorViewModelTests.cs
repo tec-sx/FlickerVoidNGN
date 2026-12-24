@@ -117,7 +117,7 @@ public sealed class ActEditorViewModelTests : IDisposable
     [Fact]
     public void WhatIsNotUnderstoodStaysAsItWas()
     {
-        JsonObject act = (JsonObject)JsonNode.Parse(ActPresets.WriteNew(string.Empty))!;
+        JsonObject act = (JsonObject)JsonNode.Parse(ActPresets.WriteNew())!;
         act["mood"] = "warm";
         JsonObject version = (JsonObject)act["versions"]![0]!;
         version["hold"] = JsonNode.Parse("{ \"lanes\": [ { \"binding\": \"Lead\", \"kind\": \"juggle\" } ] }");
