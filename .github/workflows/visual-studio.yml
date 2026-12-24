@@ -27,7 +27,7 @@ jobs:
           name: Straylight.VisualStudio
           path: artifacts/bin/Straylight.Tools.VisualStudio/release/*.vsix
           if-no-files-found: error
-      - name: Open a wrong settings file in Visual Studio with the extension installed
+      - name: Install it and open a settings file in Visual Studio
         run: pwsh -File .github/scripts/try-visual-studio-extension.ps1
       - uses: actions/upload-artifact@v7
         if: always()
