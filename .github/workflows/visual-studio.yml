@@ -28,7 +28,7 @@ jobs:
           path: artifacts/bin/Straylight.Tools.VisualStudio/release/*.vsix
           if-no-files-found: error
       - name: Install it and open a settings file in Visual Studio
-        run: pwsh -File .github/scripts/try-visual-studio-extension.ps1
+        run: powershell -ExecutionPolicy Bypass -File .github/scripts/try-visual-studio-extension.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
