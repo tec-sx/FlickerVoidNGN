@@ -2,8 +2,9 @@
 .pages { margin: 64 0 28 0; transition: 0.22s; }
 .word { margin: 24 0 0 48; align: left top; }
 .bar { height: 50; margin: 14 0 0 300; align: stretch top;
-  .lane { width: fill; }
-  .strips { fill: $accent; align: left; }
+  /* The strips reach past the lane, whose edges cut them where the bar beside them ends. */
+  .lane { width: fill; clip: true; }
+  .strips { fill: $accent; align: left center; margin: 0 0 0 -1.15; }
   .solid { fill: $accent; margin: 0 0 0 300; }
   .end { width: 50; fill: $accent; }
 }

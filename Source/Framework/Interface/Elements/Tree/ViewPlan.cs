@@ -339,6 +339,9 @@ internal sealed class ViewPlan
             case ElementAttributeType.Focused:
                 node.Focused = planned;
                 return;
+            case ElementAttributeType.Chosen:
+                node.Chosen = planned;
+                return;
             case ElementAttributeType.Value:
                 node.Value = planned;
                 break;

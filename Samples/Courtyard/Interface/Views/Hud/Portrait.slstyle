@@ -1,0 +1,2 @@
+.portrait { size: 200 260; }
+.name { align: center bottom; }

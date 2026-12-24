@@ -1,0 +1,5 @@
+.compass { clip: true; }
+.mark { size: 40 44; align: left center; }
+.way { color: $tint; align: center; }
+.waypoint { fill: $accent; align: center; }
+.place { size: 8; corners: round 4; fill: $muted; align: center; }

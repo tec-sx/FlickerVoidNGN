@@ -1,15 +1,11 @@
 using System.Collections.Generic;
-using System.ComponentModel;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>What the player points at: its name, its kind and its offers, or the keys of driving while the player does, a fixed set of slots.</summary>
-public sealed class PromptModel : Model
+public sealed partial class PromptModel : ViewModel
 {
-    private static readonly PropertyChangedEventArgs TitleChanged = new PropertyChangedEventArgs(nameof(Title));
-    private static readonly PropertyChangedEventArgs KindChanged = new PropertyChangedEventArgs(nameof(Kind));
-
     // One for each action of driving; a thing has fewer offers.
     private const int Slots = 8;
 
@@ -51,7 +47,7 @@ public sealed class PromptModel : Model
 
     internal void Show(string title, string kind)
     {
-        Set(ref _title, title, TitleChanged);
-        Set(ref _kind, kind, KindChanged);
+        Set(ref _title, title);
+        Set(ref _kind, kind);
     }
 }

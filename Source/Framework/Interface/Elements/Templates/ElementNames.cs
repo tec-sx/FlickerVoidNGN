@@ -195,6 +195,8 @@ public static class ElementNames
                 return ElementAttributeType.HoldsFocus;
             case "focused":
                 return ElementAttributeType.Focused;
+            case "chosen":
+                return ElementAttributeType.Chosen;
             case "part":
                 return ElementAttributeType.Part;
             default:

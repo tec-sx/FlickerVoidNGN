@@ -105,6 +105,11 @@ internal sealed class ElementPointer
             _pressed = _tree.GetHandle(target);
             _styler.SetStates(target, ElementStates.Pressed, true);
         }
+
+        if (target != ElementTree.None && _focus.CanTake(target))
+        {
+            _focus.Set(target);
+        }
     }
 
     /// <summary>Lets go, which runs what the press began on if the pointer is still on it.</summary>
@@ -149,12 +154,12 @@ internal sealed class ElementPointer
         int target = FindTarget(over);
         if (target != ElementTree.None)
         {
-            _focus.Set(target);
+            _focus.SetOver(target);
         }
         else if (_focus.Holder == ElementTree.None)
         {
             // With no part that keeps it, the focus is no more than what the pointer is on.
-            _focus.Set(ElementTree.None);
+            _focus.SetOver(ElementTree.None);
         }
     }
 

@@ -92,6 +92,12 @@ internal sealed class PanZoomControl : ActingControl
     // Holds the scale within its limits and the middle on the content, and tells the model when that is not what it said.
     public override void Fit()
     {
+        // Out of sight its content is not measured, so there is nothing yet to hold the middle on; it is placed as it shows.
+        if (!Tree.IsVisible(Node))
+        {
+            return;
+        }
+
         if (float.IsNaN(_center.X + _center.Y))
         {
             _center = _content * 0.5f;
@@ -140,6 +146,12 @@ internal sealed class PanZoomControl : ActingControl
 
     public override void Reveal(int node, bool isAtOnce)
     {
+        // What the focus is on as a page opens nobody went to: the model says what is seen first.
+        if (isAtOnce)
+        {
+            return;
+        }
+
         Vector2 half = _room * (0.5f - RevealedPart) / _zoom;
         Vector2 least = FindPosition(node) - _start;
         Vector2 most = least + Tree.Sizes[node];

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using Straylight.Framework.Elements.Templates;
 
@@ -10,7 +11,7 @@ internal static class TreeWriter
 {
     public static void Write(ElementTree tree, int node, int depth, StringBuilder text)
     {
-        if (!tree.IsVisible(node))
+        if (!tree.IsShown(node))
         {
             return;
         }
@@ -24,8 +25,9 @@ internal static class TreeWriter
             text.Append(plan.Template.Classes[i]);
         }
 
-        Write(tree.Positions[node].X, text);
-        Write(tree.Positions[node].Y, text);
+        Vector2 place = tree.Positions[node] + tree.Styles.Looks[tree.StyleOf[node]].Offset;
+        Write(place.X, text);
+        Write(place.Y, text);
         Write(tree.Sizes[node].X, text);
         Write(tree.Sizes[node].Y, text);
         if (plan.Type == ElementType.Text)

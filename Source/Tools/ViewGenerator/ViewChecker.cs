@@ -224,6 +224,7 @@ internal sealed class ViewChecker
             case ElementAttributeType.Zoom:
             case ElementAttributeType.Center:
             case ElementAttributeType.Focused:
+            case ElementAttributeType.Chosen:
                 if (!member.IsWritable)
                 {
                     return name + " can't be set, and '" + binding.Place.Name + "' sets it.";

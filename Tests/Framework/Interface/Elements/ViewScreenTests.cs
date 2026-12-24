@@ -97,6 +97,24 @@ public sealed class ViewScreenTests
     }
 
     [Fact]
+    public void WhatALineOfAListTakesCountsAsItChanges()
+    {
+        TestModel item = new TestModel("Item").With("Name", "a").With("IsShown", false);
+        TestModel model = new TestModel().With("Items", new List<TestModel> { item });
+        _screen.Build("""<Box><Row id="row" align="right top"><Each in="{Items}"><Row visible="{IsShown}"><Text text="{Name}"/></Row></Each></Row></Box>""", model);
+        _screen.Size("row").X.Should().Be(0);
+
+        item["IsShown"] = true;
+        _screen.Update();
+        float narrow = _screen.Size("row").X;
+        narrow.Should().BeGreaterThan(0);
+
+        item["Name"] = "a longer name";
+        _screen.Update();
+        _screen.Size("row").X.Should().BeGreaterThan(narrow * 3);
+    }
+
+    [Fact]
     public void AListOfTextsShowsEachAndAnEmptyOneNothing()
     {
         TestModel model = new TestModel().With("Lines", new List<string> { "one", "two", "one" });

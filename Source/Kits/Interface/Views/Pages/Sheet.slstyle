@@ -21,7 +21,7 @@
   .reason { color: $hot; margin: 10 0 0 0; }
   .act { min-width: 180; align: left; margin: 28 0 0 0; }
 }
-.blocks { columns: 2; gap: 48 0; }
+.blocks { columns: 2 * fill; gap: 48 0; }
 .block { margin: 30 0 0 0; .under { fill: $faint; margin: 6 0 0 0; } }
 .part { height: 38; items: center; line: 0 0 1 0 $tint 8%; font-size: 19;
   Text { font-size: 19; wrap: false; }

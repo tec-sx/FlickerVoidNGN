@@ -61,6 +61,7 @@ public enum StylePropertyType : byte
     LineHeight,
     TextAlign,
     Underline,
+    Strike,
     Wrap,
     Trim,
 

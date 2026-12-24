@@ -120,9 +120,9 @@ public sealed class PaintList
 
     /// <summary>
     /// Adds a box to cut shapes off at, inside another clip or <see cref="None"/>, and returns its number: its own units' place on the
-    /// target, and where it lies in them.
+    /// target, where it lies in them, and whether its edges are moved to whole pixels as those of a group's boxes are.
     /// </summary>
-    public int AddClip(in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners, int inside)
+    public int AddClip(in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners, int inside, bool isWhole)
     {
         if (ClipCount == _clips.Length)
         {
@@ -132,16 +132,26 @@ public sealed class PaintList
         int clip = ClipCount;
         ClipCount++;
         _clips[clip].Next = (uint)(inside + 1);
-        SetClip(clip, place, position, size, corners);
+        SetClip(clip, place, position, size, corners, isWhole);
         return clip;
     }
 
     /// <summary>Gives a clip another place, inside the same one as before.</summary>
-    public void SetClip(int clip, in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners)
+    public void SetClip(int clip, in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners, bool isWhole)
     {
         Vector2 scale = PlaceClip(clip, place, position, size);
         ref ClipRecord record = ref _clips[clip];
         record.Half = size * scale * 0.5f;
+        if (isWhole && IsUpright(place))
+        {
+            Vector2 start = Vector2.Transform(position, place);
+            Vector2 end = Vector2.Transform(position + size, place);
+            Vector2 least = Vector2.Round(start);
+            Vector2 most = Vector2.Round(end);
+            record.ToBox = Matrix3x2.CreateTranslation((least + most) * -0.5f);
+            record.Half = (most - least) * 0.5f;
+        }
+
         record.Corners = Pack(corners, MathF.Min(scale.X, scale.Y));
         record.Cuts = 0;
         Version++;
@@ -153,7 +163,7 @@ public sealed class PaintList
     /// </summary>
     public int AddCut(in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCut cut, int inside)
     {
-        int clip = AddClip(place, position, size, default, inside);
+        int clip = AddClip(place, position, size, default, inside, false);
         SetCut(clip, place, position, size, cut);
         return clip;
     }
@@ -415,7 +425,7 @@ public sealed class PaintList
     /// <summary>Whether a place neither turns nor slants, so boxes' edges run along the pixels.</summary>
     private static bool IsUpright(in Matrix3x2 place)
     {
-        return place.M12 == 0 && place.M21 == 0;
+        return place.M12 == 0 && place.M21 == 0 && place.M11 > 0 && place.M22 > 0;
     }
 
     private static ulong Pack(in PaintCorners corners, float scale)

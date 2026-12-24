@@ -17,6 +17,9 @@ public sealed class TemplateBuilder
     private readonly ViewFiles _files;
     private readonly ViewTemplate _template;
     private readonly List<ComponentUse?> _uses = new List<ComponentUse?>();
+
+    // The last, outward, whose file speaks of an element, as it is the outermost one of the components between.
+    private readonly List<ComponentUse?> _outermost = new List<ComponentUse?>();
     private readonly Dictionary<string, ElementStates> _timedClasses = new Dictionary<string, ElementStates>(StringComparer.Ordinal);
     private readonly StyleBook? _book;
 
@@ -86,6 +89,7 @@ public sealed class TemplateBuilder
 
         _template.Nodes.Add(node);
         _uses.Add(use);
+        _outermost.Add(outermost);
         SetAttributes(node, attributes);
         if (added != null)
         {
@@ -567,6 +571,7 @@ public sealed class TemplateBuilder
         bool needsModel = type == ElementAttributeType.Press
             || type == ElementAttributeType.Accept
             || type == ElementAttributeType.Focused
+            || type == ElementAttributeType.Chosen
             || type == ElementAttributeType.In
             || type == ElementAttributeType.Model
             || type == ElementAttributeType.Shown
@@ -699,7 +704,8 @@ public sealed class TemplateBuilder
         return first + rest;
     }
 
-    // The theme speaks first, then the component's own style, then the styles of what uses it, outward, and the tag itself last.
+    // The theme speaks first, then the style of the file that makes the element, then, of a component's outermost one, that of the file that
+    // uses it, outward, and the tag itself last.
     private void FindRules(TemplateNode node)
     {
         List<StyleStep> own = new List<StyleStep>(node.Steps);
@@ -714,12 +720,17 @@ public sealed class TemplateBuilder
                 AddRules(node, use.Book, use, false);
             }
 
+            if (use == _outermost[node.Index])
+            {
+                break;
+            }
+
             use = use.Outer;
         }
 
-        if (_book != null)
+        if (use == null && _book != null)
         {
-            AddRules(node, _book, null, true);
+            AddRules(node, _book, null, false);
         }
 
         node.Steps.AddRange(own);
@@ -765,9 +776,13 @@ public sealed class TemplateBuilder
         else
         {
             int parent = at.Parent;
-            while (parent != TemplateNode.None && (isEverywhere || LiesIn(parent, use)))
+            while (parent != TemplateNode.None)
             {
-                Match(node, _template.Nodes[parent], rule, step - 1, values, use, isEverywhere, needs);
+                if (isEverywhere || IsOf(parent, use))
+                {
+                    Match(node, _template.Nodes[parent], rule, step - 1, values, use, isEverywhere, needs);
+                }
+
                 parent = _template.Nodes[parent].Parent;
             }
         }
@@ -788,20 +803,16 @@ public sealed class TemplateBuilder
         }
     }
 
-    private bool LiesIn(int node, ComponentUse? use)
+    // Whether the file of a component, or of the view for none, makes an element or uses the component whose outermost one it is.
+    private bool IsOf(int node, ComponentUse? file)
     {
-        ComponentUse? around = _uses[node];
-        while (around != null)
+        ComponentUse? use = _uses[node];
+        while (use != file && use != _outermost[node])
         {
-            if (around == use)
-            {
-                return true;
-            }
-
-            around = around.Outer;
+            use = use!.Outer;
         }
 
-        return false;
+        return use == file;
     }
 
     private static bool Fits(TemplateNode node, StylePart part, out ElementStates states)

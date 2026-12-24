@@ -194,8 +194,8 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
         {
             // Every edge on a whole pixel, and what is there at all at least one pixel thick.
             float2 most = least + float2(place.z * across.x, place.w * down.y);
-            float2 from = round(min(least, most));
-            float2 to = max(round(max(least, most)), from + select(place.zw > 0, float2(1, 1), float2(0, 0)));
+            float2 from = round(least);
+            float2 to = max(round(most), from + select(place.zw > 0, float2(1, 1), float2(0, 0)));
             half2 = (to - from) * 0.5;
             widths = select(widths > 0, max(round(widths), 1.0), float4(0, 0, 0, 0));
             float2 more = 0;

@@ -1,0 +1,16 @@
+.items { gap: 60; items: top; }
+.carried { width: 840; gap: 12; }
+.sums { gap: 10; items: center; .value { margin: 0 24 0 0; } }
+.cells { gap: 8; }
+.picture { size: 64; align: center; }
+.named { font-size: 14; text-align: center; align: center; }
+.card { width: fill; margin: 10 0 0 0; gap: 12; }
+.told { gap: 26; items: top; }
+.shown { size: 200; fill: $well; line: 1 $faint; corners: cut 14 0; }
+.large { size: 128; align: center; }
+.says { width: fill; }
+.names { items: center; gap: 12; .title { width: fill; trim: true; } }
+.about { color: $muted; margin: 6 0 0 0; }
+.rule { margin: 14 0 8 0; }
+.acts { gap: 12; margin: 20 0 0 0; }
+.drop { min-width: 120; }

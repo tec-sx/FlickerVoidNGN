@@ -277,7 +277,9 @@ internal sealed class ElementTree
         Flags[node] |= Both;
         IsLayoutStale = true;
         node = Parents[node];
-        while (node != None && (Flags[node] & Both) != Both)
+
+        // Those around one that waits for it already do too, but around a list: it is not laid out itself, so it always waits.
+        while (node != None && ((Flags[node] & Both) != Both || Plans[node].Type == ElementType.Each))
         {
             Flags[node] |= Both;
             node = Parents[node];

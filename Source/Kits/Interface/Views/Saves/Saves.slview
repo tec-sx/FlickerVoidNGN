@@ -1,7 +1,7 @@
 <!-- LOAD or SAVE: three cards, each a save's picture over its slot and when it was written, where and what it is about, and its time played,
      or a slot nothing is saved in yet; under them a note, the page's arrows at the left and DELETE and LOAD or SAVE at the right. The
      card in focus is the one chosen; a click or Enter on it takes it. -->
-<Column class="saves" model="SavesContent" focused="{Chosen}">
+<Column class="saves" model="SavesContent" chosen="{Chosen}">
   <Row class="cards">
     <Each in="{Cards}">
       <SlotCard class="card" class.chosen="{IsChosen}" checked="{IsChosen}" press="{Take}" visible="{IsShown}">

@@ -1,0 +1,5 @@
+.talk { margin: 0 90 0 0; gap: 24; items: center; }
+.said { width: fill; }
+.words { font-size: 20; font-weight: 600; letter-spacing: 60; margin: 4 0 0 0; }
+.choice { margin: 3 0; gap: 12; items: center; &.shut { color: $faint; } }
+.why { color: $hot; }

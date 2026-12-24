@@ -11,6 +11,7 @@ internal struct WordStyle
 
     public StyleAlignType Align;
     public bool IsUnderlined;
+    public bool IsStruck;
     public bool IsWrapped;
 
     /// <summary>Whether what doesn't fit ends in three dots.</summary>
@@ -103,6 +104,11 @@ internal struct WordStyle
             IsUnderlined = around.IsUnderlined;
         }
 
+        if ((missing & GetBit(StylePropertyType.Strike)) != 0)
+        {
+            IsStruck = around.IsStruck;
+        }
+
         if ((missing & GetBit(StylePropertyType.Wrap)) != 0)
         {
             IsWrapped = around.IsWrapped;
@@ -128,6 +134,7 @@ internal struct WordStyle
             && left.LineHeight == right.LineHeight
             && left.Align == right.Align
             && left.IsUnderlined == right.IsUnderlined
+            && left.IsStruck == right.IsStruck
             && left.IsWrapped == right.IsWrapped
             && left.IsTrimmed == right.IsTrimmed;
     }

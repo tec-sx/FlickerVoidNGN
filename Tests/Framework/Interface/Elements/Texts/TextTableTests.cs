@@ -126,6 +126,21 @@ public sealed class TextTableTests
     }
 
     [Fact]
+    public void AStruckTextHasALineThroughItsSmallLetters()
+    {
+        TextTable table = _texts.With((ref style) => style.IsStruck = true).Build("AB C");
+        table.Measure(0, 1000);
+        PaintList list = new PaintList();
+        int group = list.AddGroup(Matrix3x2.Identity, 1, PaintList.None, true);
+
+        table.Paint(0, list, group, new Vector2(100, 50), 300, PaintColor.White);
+
+        list.ShapeCount.Should().Be(4);
+        list.Shapes[3].Place.X.Should().Be(100);
+        list.Shapes[3].Place.Y.Should().BeInRange(50 + ((_texts.Font.Ascent - _texts.Font.CapitalHeight) * 20), 50 + (_texts.Font.Ascent * 20));
+    }
+
+    [Fact]
     public void ALetterItsFontLacksIsTakenFromOneThatHasIt()
     {
         TextTable table = _texts.Build("A→");

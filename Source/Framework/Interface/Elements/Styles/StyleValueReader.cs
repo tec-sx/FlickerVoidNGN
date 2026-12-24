@@ -63,6 +63,7 @@ public static class StyleValueReader
             case StylePropertyType.Hidden:
             case StylePropertyType.Clip:
             case StylePropertyType.Underline:
+            case StylePropertyType.Strike:
             case StylePropertyType.Wrap:
             case StylePropertyType.Trim:
                 value.Word = ReadSwitch(declaration, One(declaration, words));

@@ -75,6 +75,29 @@ public sealed class ViewScreenInputTests
     }
 
     [Fact]
+    public void AnItemIsChosenByTheKeysOrAPressButNotAsThePointerPassesOverIt()
+    {
+        TestModel model = new TestModel().With("Items", new List<string> { "a", "b", "c" }).With("Focused", null).With("Chosen", null);
+        _screen.Build("""<Row align="left top" holds-focus="true"><Row focused="{Focused}" chosen="{Chosen}"><Each in="{Items}"><Button size="50"/></Each></Row><Button id="use" size="50"/></Row>""", model);
+        model["Chosen"].Should().Be("a", "the first takes the focus as it shows");
+
+        _screen.Screen.MovePointer(new Vector2(75, 25));
+        model["Focused"].Should().Be("b");
+        model["Chosen"].Should().Be("a");
+
+        _screen.Screen.PressPointer();
+        _screen.Screen.ReleasePointer();
+        model["Chosen"].Should().Be("b");
+
+        _screen.Screen.Step(FocusDirectionType.Right);
+        model["Chosen"].Should().Be("c");
+
+        _screen.Screen.Step(FocusDirectionType.Right);
+        _screen.Focused.Should().Be("use");
+        model["Focused"].Should().Be("c", "what has the focus now is no item");
+    }
+
+    [Fact]
     public void TheKeysGoToWhatLiesThatWay()
     {
         _screen.Build(Grid);
@@ -178,7 +201,7 @@ public sealed class ViewScreenInputTests
     public void WhatGoesHandsTheFocusToTheNearest()
     {
         TestModel model = new TestModel().With("Items", new List<string> { "a", "b", "c", "d" });
-        _screen.Build("""<Column holds-focus="true" focused="{Focused}"><Each in="{Items}"><Button size="50"/></Each></Column>""", model.With("Focused", null));
+        _screen.Build("""<Column holds-focus="true" focused="{Focused}" chosen="{Chosen}"><Each in="{Items}"><Button size="50"/></Each></Column>""", model.With("Focused", null).With("Chosen", null));
         _screen.Step(FocusDirectionType.Down);
         _screen.Step(FocusDirectionType.Down);
         model["Focused"].Should().Be("c");
@@ -186,6 +209,7 @@ public sealed class ViewScreenInputTests
         model["Items"] = new List<string> { "a", "b", "d" };
         _screen.Update();
         model["Focused"].Should().Be("d", "it lies where the other did");
+        model["Chosen"].Should().Be("c", "nobody chose another");
 
         model["Items"] = new List<string> { "a", "b" };
         _screen.Update();

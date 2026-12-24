@@ -1,0 +1,2 @@
+<!-- The name over the bell, standing on its place. -->
+<Box class="marker" model="BellMarker"><Text class="strong" text="{Name}" /></Box>

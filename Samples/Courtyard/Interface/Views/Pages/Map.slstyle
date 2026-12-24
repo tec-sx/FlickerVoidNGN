@@ -1,0 +1,46 @@
+.map { fill: $well; line: 1 $faint; }
+.none { align: center; }
+.plan { align: left top; }
+/* It reaches past the plan, so it fills the page at the least zoom with the plan at an edge; its tiles meet at the plan's corner. */
+.grid { margin: -1024 -1728 -1024 -1920; fill: picture("Images/MapGrid.png", tile 128, 50%); }
+.storey { fit: stretch; }
+/* A marker's middle is 22 from its top left, and keeps its place at any scale. */
+.pin { align: left top; margin: -22 0 0 -22; origin: 22 22;
+  .says { items: center; }
+  .sign { size: 44; }
+  .followed { size: 38; align: center; line: 1.5 $accent; corners: round 19; }
+  .brackets { line: 2 $muted; hidden: true; }
+  Icon { size: 22; align: center; }
+  .named { font-size: 14; wrap: false; }
+  &:focus .brackets { hidden: false; }
+  &:checked .brackets { hidden: false; line: 2 $tint; }
+}
+.player { size: 176; align: left top; margin: -88 0 0 -88; hits: none; }
+.arrow { align: center; fill: $tint; line: 1 $ink; }
+.storeys { align: left top; margin: 20; width: 132; gap: -1; }
+.here { width: 3; align: left stretch; fill: $accent; }
+.card { align: right top; margin: 20; width: 380;
+  .follows { color: $accent; align: right; }
+  .name { margin: 8 0 0 0; trim: true; }
+  .rule { margin: 14 0 8 0; }
+  .acts { margin: 18 0 0 0; gap: 12; }
+  .set { width: 190; }
+  .track { width: 134; min-width: 0; }
+}
+.quests { align: left bottom; margin: 20; width: 360;
+  .quest { margin: 12 0 0 0; }
+  .names { items: center; gap: 12; }
+  .name { width: fill; trim: true; }
+  .objectives { margin: 4 0 0 0; }
+  .objective { margin: 2 0; gap: 10; items: center; &.done Text { color: $faint; strike: true; } }
+  .dot { fill: $accent; }
+}
+.tools { align: right bottom; margin: 20; gap: 24; items: bottom; }
+.scale { gap: 4; margin: 0 0 2 0;
+  .index { color: $muted; align: center; }
+  .bar { height: 7; line: 0 1 1 1 $muted; }
+}
+.needle { fill: $tint; align: center; }
+.north { color: $tint; align: center; }
+.zoom { margin: 8 0 0 0; }
+.less { margin: -1 0 0 0; }

@@ -1,0 +1,85 @@
+<!-- The map: the plan of the storey shown on the map grid, moved by dragging and zoomed with the wheel, with its markers and the player;
+     the storeys at the top left, the chosen marker's card at the top right, the quests at the bottom left, and the scale, north and the
+     zoom and locate buttons at the bottom right. A click on a marker chooses it. -->
+<Box class="map" model="MapContent">
+  <Text class="muted none" text="@Interface.Map.None" visible="{!HasMap}" />
+  <PanZoom zoom="{Zoom}" center="{Center}" least-zoom="0.5" most-zoom="3" visible="{HasMap}">
+    <Box class="plan" width="{Width}" height="{Height}">
+      <Box class="grid" />
+      <Picture class="storey" source="{Storey.Picture}" visible="{Storey.Picture}" />
+      <Box chosen="{Chosen}">
+        <Each in="{Markers}">
+          <Button class="pin" x="{X}" y="{Y}" scale="{^MarkerScale}" checked="{IsChosen}">
+            <Row class="says">
+              <Box class="sign">
+                <Box class="followed" visible="{IsTracked}" />
+                <Shape class="brackets" path="M 1,12 V 1 H 12 M 32,1 H 43 V 12 M 43,32 V 43 H 32 M 12,43 H 1 V 32" />
+                <Icon name="Line.Pin" />
+              </Box>
+              <Text class="named" text="{Name}" />
+            </Row>
+          </Button>
+        </Each>
+      </Box>
+      <Box class="player" x="{PlayerX}" y="{PlayerY}" scale="{MarkerScale}" turn="{PlayerAngle}" visible="{IsPlayerShown}">
+        <Picture source="Images/EyeRange.png" />
+        <Shape class="arrow" path="M 9,0 L 18,23 L 9,18 L 0,23 Z" />
+      </Box>
+    </Box>
+  </PanZoom>
+  <Column class="storeys">
+    <Each in="{Storeys}">
+      <Box>
+        <Segment number="{Number}" label="{Name}" checked="{IsChosen}" press="{^ShowStorey}" />
+        <Box class="here" visible="{IsHere}" />
+      </Box>
+    </Each>
+  </Column>
+  <HudFrame class="card" padding="16 22" visible="{Chosen}">
+    <Column>
+      <Box>
+        <Text class="label" text="@Interface.Map.Place" />
+        <Chip class="follows" label="@Interface.Hud.Tracked" visible="{Chosen.IsTracked}" />
+      </Box>
+      <Text class="title name" text="{Chosen.Name}" />
+      <Text class="muted" text="{Storey.Name}" />
+      <Box class="rule" />
+      <Fact room="110" label="@Interface.Map.Away" value="{Away:0} m" />
+      <Row class="acts">
+        <Primary class="set" label="{WaypointLabel}" press="{ToggleWaypoint}" />
+        <Quiet class="track" label="@Interface.Map.Track" press="{TrackChosen}" />
+      </Row>
+    </Column>
+  </HudFrame>
+  <HudFrame class="quests" padding="14 22" visible="{Journal.Entries}">
+    <Column>
+      <Text class="label" text="@Interface.Journal.Quests" />
+      <Each in="{Journal.Entries}">
+        <Column class="quest">
+          <Row class="names"><Text class="heading name" text="{Name}" /><Chip label="{State}" /></Row>
+          <Column class="objectives" visible="{!IsOver}">
+            <Each in="{Objectives}">
+              <Row class="objective" class.done="{IsDone}">
+                <Shape class="dot" path="M 4,0 L 8,4 L 4,8 L 0,4 Z" />
+                <Text text="{Text}" />
+              </Row>
+            </Each>
+          </Column>
+        </Column>
+      </Each>
+    </Column>
+  </HudFrame>
+  <Row class="tools" visible="{HasMap}">
+    <Column class="scale">
+      <Text class="index" text="{ScaleMetres:0} m" />
+      <Box class="bar" width="{ScaleWidth}" />
+    </Column>
+    <Column>
+      <Shape class="needle" path="M 8,0 L 16,18 L 8,14 L 0,18 Z" />
+      <Text class="index north" text="@Interface.Map.North" />
+      <IconButton class="zoom" icon="Line.Plus" press="{ZoomIn}" />
+      <IconButton class="less" icon="Line.Minus" press="{ZoomOut}" />
+      <IconButton class="zoom" icon="Line.Locate" press="{Locate}" />
+    </Column>
+  </Row>
+</Box>

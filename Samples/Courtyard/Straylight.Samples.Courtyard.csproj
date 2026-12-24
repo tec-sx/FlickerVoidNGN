@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../Source/Straylight.Game.targets" />
+  <PropertyGroup>
+    <ViewFolder>Interface/Views</ViewFolder>
+    <UsedViewFolder>../../Source/Kits/Interface/Views</UsedViewFolder>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Straylight.Samples.Courtyard.Tests" />
-    <EmbeddedResource Include="Interface/Views/**" LogicalName="Views/%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Interface/Fonts/**" Exclude="Interface/Fonts/*.txt" LogicalName="Fonts/%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- The views bind to the sample's view models by reflection: NativeAOT keeps the sample's own types whole. -->
-    <TrimmerRootAssembly Include="Straylight.Samples.Courtyard" />
   </ItemGroup>
+  <Import Project="../../Source/Straylight.Views.targets" />
 </Project>

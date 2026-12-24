@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Texts;
-using Straylight.Kits.Interface;
 using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
@@ -11,7 +10,7 @@ namespace Straylight.Samples.Courtyard.Interface.Hud;
 /// The HUD's compass strip: the four ways and the markers in sight, each at the X its bearing falls on, a quarter turn either side
 /// of where the player faces. A fixed set of slots, so a frame makes nothing.
 /// </summary>
-public sealed class CompassModel : Model
+public sealed partial class CompassModel : ViewModel
 {
     /// <summary>The strip's width; its middle is straight ahead.</summary>
     public const float StripWidth = 640;
@@ -23,8 +22,6 @@ public sealed class CompassModel : Model
     public const float HalfSpan = MathF.PI / 2;
 
     public const int MarkSlots = 16;
-
-    private static readonly PropertyChangedEventArgs VisibleChanged = new PropertyChangedEventArgs(nameof(IsVisible));
 
     private readonly List<CompassSlot> _marks = new List<CompassSlot>();
     private bool _visible;
@@ -67,7 +64,7 @@ public sealed class CompassModel : Model
     /// <summary>Lays out the ways for the heading (the bearing faced) and the marks read from the maps.</summary>
     public void Update(bool visible, float heading, ReadOnlySpan<CompassMark> marks)
     {
-        Set(ref _visible, visible, VisibleChanged);
+        Set(ref _visible, visible);
         if (!visible)
         {
             return;

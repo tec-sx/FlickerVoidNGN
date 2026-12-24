@@ -77,8 +77,18 @@ internal sealed class ElementFocus
         return holder == ElementTree.None || _tree.IsInside(node, holder);
     }
 
-    /// <summary>Gives an element the focus, or takes it off all by none.</summary>
+    /// <summary>Gives an element the focus, or takes it off all by none, and has the parts around it told that its item is the one chosen.</summary>
     public void Set(int node)
+    {
+        SetOver(node);
+        if (node != ElementTree.None)
+        {
+            TellItem(node, true);
+        }
+    }
+
+    /// <summary>Gives an element the focus as the pointer passes over it or what had it is gone, which chooses nothing.</summary>
+    public void SetOver(int node)
     {
         int before = Node;
         if (node == before)
@@ -103,7 +113,7 @@ internal sealed class ElementFocus
         {
             _styler.SetStates(node, ElementStates.Focus, true);
             RememberPlace(node);
-            TellItem(node);
+            TellItem(node, false);
         }
     }
 
@@ -297,7 +307,9 @@ internal sealed class ElementFocus
             return false;
         }
 
-        SetShown(nearest);
+        // Nobody chose it: the item chosen stays so, though its card's button went with a press on it.
+        SetOver(nearest);
+        _controls.Reveal(nearest, true);
         return true;
     }
 
@@ -347,17 +359,27 @@ internal sealed class ElementFocus
         }
     }
 
-    // Each part around that asks for it is told whose element the focus is in now.
-    private void TellItem(int node)
+    // Each part around that asks for it is told whose element has the focus, or was chosen; a part whose element is none of its items' isn't.
+    private void TellItem(int node, bool isChosen)
     {
         int part = _tree.Parents[node];
         while (part != ElementTree.None)
         {
             PlanBinding? asked = _tree.Plans[part].Focused;
+            if (isChosen)
+            {
+                asked = _tree.Plans[part].Chosen;
+            }
+
             int next = _tree.Parents[part];
+            object? item = null;
             if (asked != null)
             {
-                object? item = FindItem(node, _tree.BlockOf[part]);
+                item = FindItem(node, _tree.BlockOf[part]);
+            }
+
+            if (asked != null && item != null)
+            {
                 ViewValue value = default;
                 ViewModel? model = item as ViewModel;
                 if (model != null)

@@ -87,14 +87,14 @@ internal sealed class ElementPainter
         for (int i = 0; i < _clipCount; i++)
         {
             ref ClipRow clip = ref _clips[i];
-            ref Matrix3x2 place = ref _groups[clip.Group].Place;
+            ref GroupRow around = ref _groups[clip.Group];
             if (clip.IsCut)
             {
-                _list.SetCut(i, place, clip.Position, clip.Size, clip.Cut);
+                _list.SetCut(i, around.Place, clip.Position, clip.Size, clip.Cut);
             }
             else
             {
-                _list.SetClip(i, place, clip.Position, clip.Size, clip.Corners);
+                _list.SetClip(i, around.Place, clip.Position, clip.Size, clip.Corners, around.IsStill);
             }
         }
     }
@@ -699,7 +699,8 @@ internal sealed class ElementPainter
     {
         ref ClipRow row = ref AddClipRow(context, position, size);
         row.Corners = corners;
-        return _list.AddClip(_groups[context.Row].Place, position, size, corners, context.Clip);
+        ref GroupRow around = ref _groups[context.Row];
+        return _list.AddClip(around.Place, position, size, corners, context.Clip, around.IsStill);
     }
 
     private int AddCut(in PaintContext context, Vector2 position, Vector2 size, in PaintCut cut)

@@ -1,0 +1,5 @@
+<!-- A keeper turning on a stage, its name under it. -->
+<Box class="portrait" model="Portrait">
+  <Stage scene="{Stage}" />
+  <Text class="section name" text="{Name}" />
+</Box>

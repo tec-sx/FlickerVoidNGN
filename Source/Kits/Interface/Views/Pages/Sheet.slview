@@ -3,7 +3,7 @@
      what it is used for, what changes, what lacks), and its button. The line in focus is the one chosen. -->
 <Row class="sheet" model="SheetContent">
   <ScrollArea class="scroll">
-    <Column class="lines" focused="{Card}">
+    <Column class="lines" chosen="{Card}">
       <Each in="{Lines}">
         <Text class="label heading" text="{Heading}" visible="{Heading}" />
         <SlotCard class="line" class.own="{Stand == Own}" class.open="{Stand == Open}" class.shut="{Stand == Shut}" class.plain="{Stand == Plain}" checked="{IsChosen}" first="{IsChosen}">

@@ -1,0 +1,16 @@
+<!-- The minimap: the map grid turned about the player so that what is ahead lies up, the markers near and where the player looks inside a
+     round clip, under the compass ring, which turns with the grid. -->
+<Box class="minimap" model="MinimapModel">
+  <Box class="ground">
+    <Box class="around" turn="{RingAngle}"><Box class="grid" x="{MapX}" y="{MapY}" /></Box>
+    <Each in="{Markers}">
+      <Box class="mark" x="{X}" y="{Y}" hidden="{!IsShown}">
+        <Box class="dot" visible="{!IsTracked}" />
+        <Shape class="waypoint" path="M 6,0 L 12,6 L 6,12 L 0,6 Z" visible="{IsTracked}" />
+      </Box>
+    </Each>
+    <Picture class="sight" source="Images/EyeRange.png" />
+    <Shape class="player" path="M 5,0 L 10,13 L 5,10 L 0,13 Z" />
+  </Box>
+  <Picture source="Images/CompassRing.png" turn="{RingAngle}" />
+</Box>

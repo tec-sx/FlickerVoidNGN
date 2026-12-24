@@ -217,6 +217,22 @@ public sealed class TemplateBuilderTests
         view.Nodes[4].Steps.Should().BeEmpty("what a slot holds is its user's");
     }
 
+    [Fact]
+    public void AStyleReachesOnlyTheOutermostElementOfAComponentItsFileUses()
+    {
+        _files
+            .With("Card.slview", """<Column><Text class="title"/><Box class="inside"><Slot/></Box></Column>""")
+            .With("Pair.slview", """<Card class="pair"/>""")
+            .With("View.slstyle", ".title { x: 1; } Card { x: 2; } .pair { x: 3; } .card .title { x: 4; } .inside .title { x: 5; }");
+
+        ViewTemplate view = Build("""<Row><Card class="card"><Text class="title"/></Card><Pair class="card"/></Row>""");
+
+        view.Nodes[1].Steps.Should().ContainSingle("a Card");
+        view.Nodes[2].Steps.Should().BeEmpty("it is the Card's own title");
+        view.Nodes[4].Steps.Should().HaveCount(2, "the title in the slot is the view's, and that it lies in the Card's Box is not");
+        view.Nodes[5].Steps.Should().HaveCount(2, "a Pair is a Card outermost, with the class its file gives it");
+    }
+
     [Theory]
     [InlineData("""<Box><Hud/></Box>""", "View.slview(1,7): *no element 'Hud', nor a view Hud.slview*")]
     [InlineData("""<Box txet="a"/>""", "View.slview(1,6): *a Box has no 'txet'*")]

@@ -7,7 +7,7 @@
   <Text class="title word" text="{BarLabel}" visible="{BarLabel}" />
   <Row class="bar">
     <Box class="lane">
-      <Shape class="strips" path="M 204.87,0 L 361.87,0 L 333,50 L 176,50 Z M 175.87,0 L 198.87,0 L 170,50 L 147,50 Z M 150.87,0 L 167.87,0 L 139,50 L 122,50 Z M 129.87,0 L 143.87,0 L 115,50 L 101,50 Z M 112.87,0 L 125.87,0 L 97,50 L 84,50 Z M 96.87,0 L 107.87,0 L 79,50 L 68,50 Z M 79.87,0 L 89.87,0 L 61,50 L 51,50 Z M 62.87,0 L 71.87,0 L 43,50 L 34,50 Z M 45.87,0 L 53.87,0 L 25,50 L 17,50 Z M 28.87,0 L 34.87,0 L 6,50 L 0,50 Z" />
+      <Shape class="strips" path="M 207.18,0 L 364.18,0 L 333,54 L 176,54 Z M 178.18,0 L 201.18,0 L 170,54 L 147,54 Z M 153.18,0 L 170.18,0 L 139,54 L 122,54 Z M 132.18,0 L 146.18,0 L 115,54 L 101,54 Z M 115.18,0 L 128.18,0 L 97,54 L 84,54 Z M 99.18,0 L 110.18,0 L 79,54 L 68,54 Z M 82.18,0 L 92.18,0 L 61,54 L 51,54 Z M 65.18,0 L 74.18,0 L 43,54 L 34,54 Z M 48.18,0 L 56.18,0 L 25,54 L 17,54 Z M 31.18,0 L 37.18,0 L 6,54 L 0,54 Z" />
       <Box class="solid" />
     </Box>
     <Each in="{Menu.Pages}"><BarTab label="{Title}" checked="{IsSelected}" enabled="{IsEnabled}" press="{Choose}" /></Each>

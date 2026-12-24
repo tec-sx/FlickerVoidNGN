@@ -1,0 +1,1 @@
+.marker { align: center bottom; padding: 2 10; fill: $panel; line: 1 $faint; corners: cut 6 0; }

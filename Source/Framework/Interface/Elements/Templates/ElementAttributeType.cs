@@ -41,6 +41,9 @@ public enum ElementAttributeType : byte
     /// <summary>The model's property that is told the item whose element in it has the focus.</summary>
     Focused,
 
+    /// <summary>The one that is told it only as the keys go there or it is pressed, not as the pointer passes over it.</summary>
+    Chosen,
+
     /// <summary>An Each's or Pages' list.</summary>
     In,
 

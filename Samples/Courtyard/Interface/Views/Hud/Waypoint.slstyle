@@ -1,0 +1,7 @@
+.map { align: center; }
+.rule { margin: 8 0 10 0; }
+.name { margin: 2 0 0 0; trim: true; }
+.quest { trim: true; }
+.next { margin: 4 0 0 0; gap: 8; items: center; }
+.sign { fill: $accent; }
+.step { width: fill; }

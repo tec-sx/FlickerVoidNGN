@@ -1,0 +1,7 @@
+.pointed { align: left center; gap: 18; items: center; }
+.kind { margin: 4 0 0 0; }
+.offers { align: center; gap: 34; }
+.offer { gap: 5; items: center; &.shut { color: $faint; } }
+.name { margin: 0 0 0 5; }
+.why { color: $hot; margin: 0 0 0 7; }
+.progress { width: 120; height: 6; margin: 0 0 0 7; }

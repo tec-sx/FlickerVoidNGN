@@ -1,0 +1,20 @@
+<!-- The action bar while a conversation goes on: who speaks over the line, or the options with their keys, a locked one faint with why;
+     at the right the key that goes on and the one that leaves. -->
+<Row class="talk" model="ConversationPanel">
+  <Column class="said" visible="{HasLine}">
+    <Text class="label" text="{Speaker}" />
+    <Text class="words" text="{Line}" />
+  </Column>
+  <Column class="said" visible="{!HasLine}">
+    <Each in="{Choices}">
+      <Row class="choice" class.shut="{!IsAvailable}" visible="{IsShown}">
+        <KeyCap label="{Key}" visible="{Key}" />
+        <Text class="strong" text="{Text}" />
+        <Show model="{Odds}" />
+        <Text class="index why" text="{Reason}" visible="{Reason}" />
+      </Row>
+    </Each>
+  </Column>
+  <Box visible="{Waits}"><Show model="{ContinueHint}" view="Hud/QuietHint.slview" /></Box>
+  <Show model="{LeaveHint}" view="Hud/QuietHint.slview" />
+</Row>

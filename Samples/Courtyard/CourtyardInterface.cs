@@ -1,11 +1,14 @@
+using System.Collections.Generic;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Texts;
 using Straylight.Framework.UI;
-using Straylight.Framework.UI.Hud;
 using Straylight.Framework.UI.Markers;
+using Straylight.Framework.UI.Notes;
 using Straylight.Framework.UI.Stages;
-using Straylight.Framework.UI.Views;
+using Straylight.Kits.Interface;
+using Straylight.Kits.Interface.Hud;
+using Straylight.Samples.Courtyard.Interface.Hud;
 
 namespace Straylight.Samples.Courtyard;
 
@@ -32,19 +35,16 @@ public sealed class CourtyardInterface : GameSystem
     private MarkerHandle _bell;
     private int _noted;
 
-    public CourtyardInterface(Game game, UIManager ui)
+    public CourtyardInterface(Game game, UIManager ui, InterfaceKit kit)
         : base("interface")
     {
         _game = game;
         _ui = ui;
         RunsWhilePaused = true;
-        ui.Views.AddSource(typeof(CourtyardInterface).Assembly, null);
         StageDescription description = new StageDescription(StageLayer);
         description.Mood = "Moods/Evening.slmood";
         Stage = ui.Stages.Create(StagePath, description);
-        Labelled portrait = new Labelled(game.Texts.Get(in KeeperName), Stage);
-        View view = ui.Views.Load("Views/Portrait.xaml", portrait);
-        ui.Hud.Place(HudPlaceType.TopLeft, view, 0);
+        kit.SetHudPart(HudPartType.TopLeft, new Portrait(KeeperName, Stage));
     }
 
     /// <summary>Where the bell's marker stands, as the interface was last laid out.</summary>
@@ -56,15 +56,15 @@ public sealed class CourtyardInterface : GameSystem
     /// <summary>Tells the bell's ringing in the HUD's notes.</summary>
     public void Ring()
     {
-        _ui.Hud.Notes.Post(in Ringing, null, NoteSeconds);
+        _ui.Notes.Post(in Ringing, null, NoteSeconds);
     }
 
     public override void Update(in FrameTime time)
     {
-        NoteQueue notes = _ui.Hud.Notes;
+        IReadOnlyList<Note> notes = _ui.Notes.Notes;
         if (notes.Count > _noted)
         {
-            Note newest = notes.Slots[notes.Count - 1];
+            Note newest = notes[notes.Count - 1];
             ReportSystem.Print(in time, "the HUD tells: " + newest.Text);
         }
 
@@ -80,23 +80,7 @@ public sealed class CourtyardInterface : GameSystem
             return;
         }
 
-        Labelled label = new Labelled(_game.Texts.Get(in BellName), null);
-        View view = _ui.Views.Load("Views/BellMarker.xaml", label);
-        _bell = _ui.Markers.Add(bell, 1.4f, view);
+        _bell = _ui.Markers.Add(bell, 1.4f, new BellMarker(BellName));
         _ui.Markers.SetKeptOnScreen(_bell, true);
-    }
-
-    /// <summary>A name, and the stage it names.</summary>
-    public sealed class Labelled
-    {
-        public Labelled(string name, Stage? stage)
-        {
-            Name = name;
-            Stage = stage;
-        }
-
-        public string Name { get; }
-
-        public Stage? Stage { get; }
     }
 }

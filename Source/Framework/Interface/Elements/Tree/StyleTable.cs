@@ -301,6 +301,9 @@ internal sealed class StyleTable
             case StylePropertyType.Underline:
                 words.IsUnderlined = value.Word != 0;
                 break;
+            case StylePropertyType.Strike:
+                words.IsStruck = value.Word != 0;
+                break;
             case StylePropertyType.Wrap:
                 words.IsWrapped = value.Word != 0;
                 break;

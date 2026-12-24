@@ -38,10 +38,11 @@ internal sealed class PlanNode
     /// <summary>What the file itself says of it.</summary>
     public PlanBinding[] Attributes = Array.Empty<PlanBinding>();
 
-    /// <summary>The method that runs as it is pressed, the one the keys run instead, and the property told the item in focus.</summary>
+    /// <summary>The method that runs as it is pressed, the one the keys run instead, and the properties told the item in focus and the item chosen.</summary>
     public PlanBinding? Press;
     public PlanBinding? Accept;
     public PlanBinding? Focused;
+    public PlanBinding? Chosen;
 
     /// <summary>What a slider's value, and a map's scale and middle, come from and are told to.</summary>
     public PlanBinding? Value;

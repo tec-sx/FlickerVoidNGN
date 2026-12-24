@@ -1,4 +1,4 @@
-.columns { columns: 3; items: stretch top; }
+.columns { columns: 3 * fill; items: stretch top; }
 .group { margin: 0 44 30 0; }
 .under { fill: $faint; margin: 6 0 0 0; }
 .line { height: 48; line: 0 0 1 0 $rule;

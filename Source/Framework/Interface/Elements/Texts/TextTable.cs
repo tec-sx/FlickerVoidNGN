@@ -13,6 +13,9 @@ internal sealed class TextTable
 {
     private const int Dots = 0x2026;
 
+    // How high a line through the words lies, as a share of a capital's height: the middle of the small letters.
+    private const float StruckAt = 0.4f;
+
     public TextRow[] Rows = new TextRow[32];
 
     private readonly FontLibrary _fonts;
@@ -229,23 +232,35 @@ internal sealed class TextTable
                 AddGlyph(list, outlines, group, outline, at, scale, color, glow);
             }
 
+            float thickness = MathF.Max(face.Font.UnderlineThickness * size, 1);
             if (text.Style.IsUnderlined)
             {
-                float thickness = MathF.Max(face.Font.UnderlineThickness * size, 1);
                 float middle = baseline + (face.Font.UnderlineDepth * size);
                 Vector2 from = new Vector2(x, middle - (thickness * 0.5f));
-                PaintBox under = new PaintBox(from, new Vector2(line.Width, thickness), color);
-                if (outlines == null)
-                {
-                    list.AddBox(group, under);
-                }
-                else
-                {
-                    list.AddGlow(group, under, glow);
-                }
+                AddRule(list, outlines, group, from, new Vector2(line.Width, thickness), color, glow);
+            }
+
+            if (text.Style.IsStruck)
+            {
+                float middle = baseline - (face.Font.CapitalHeight * StruckAt * size);
+                Vector2 from = new Vector2(x, middle - (thickness * 0.5f));
+                AddRule(list, outlines, group, from, new Vector2(line.Width, thickness), color, glow);
             }
 
             baseline += lineHeight;
+        }
+    }
+
+    private static void AddRule(PaintList list, OutlineTable? outlines, int group, Vector2 at, Vector2 size, PaintColor color, in PaintGlow glow)
+    {
+        PaintBox rule = new PaintBox(at, size, color);
+        if (outlines == null)
+        {
+            list.AddBox(group, rule);
+        }
+        else
+        {
+            list.AddGlow(group, rule, glow);
         }
     }
 

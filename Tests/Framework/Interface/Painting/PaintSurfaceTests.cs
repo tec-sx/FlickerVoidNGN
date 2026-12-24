@@ -186,8 +186,8 @@ public sealed class PaintSurfaceTests
     public void AGroupMovesFadesAndIsCutOff()
     {
         using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();
-        int clip = builder.List.AddClip(Matrix3x2.Identity, new Vector2(4, 4), new Vector2(8, 8), default, PaintList.None);
-        int inner = builder.List.AddClip(Matrix3x2.CreateTranslation(4, 0), new Vector2(4, 0), new Vector2(20, 20), default, clip);
+        int clip = builder.List.AddClip(Matrix3x2.Identity, new Vector2(4, 4), new Vector2(8, 8), default, PaintList.None, false);
+        int inner = builder.List.AddClip(Matrix3x2.CreateTranslation(4, 0), new Vector2(4, 0), new Vector2(20, 20), default, clip, false);
         int group = builder.List.AddGroup(Matrix3x2.Identity, 1, inner, false);
         builder.List.AddBox(group, new PaintBox(Vector2.Zero, new Vector2(4), Red));
         builder.Draw(16, 16);
@@ -202,15 +202,55 @@ public sealed class PaintSurfaceTests
     }
 
     [Fact]
+    public void AWholeClipEndsWhereAWholeBoxDoes()
+    {
+        using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();
+        Matrix3x2 place = Matrix3x2.CreateScale(0.7f);
+        int clip = builder.List.AddClip(place, new Vector2(3, 3), new Vector2(11, 11), default, PaintList.None, true);
+        int group = builder.List.AddGroup(Matrix3x2.Identity, 1, clip, false);
+        builder.List.AddBox(group, new PaintBox(Vector2.Zero, new Vector2(16), Red));
+
+        uint[] pixels = builder.Draw(16, 16);
+
+        for (int i = 0; i < 16; i++)
+        {
+            Alpha(pixels[(5 * 16) + i]).Should().Be(i >= 2 && i < 10 ? 255 : 0);
+            Alpha(pixels[(i * 16) + 5]).Should().Be(i >= 2 && i < 10 ? 255 : 0);
+        }
+    }
+
+    [Fact]
     public void ARoundClipTurnsWithItsPlace()
     {
         using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();
         Matrix3x2 place = Matrix3x2.CreateRotation(1) * Matrix3x2.CreateTranslation(24, 24);
-        int clip = builder.List.AddClip(place, new Vector2(-10), new Vector2(20), new PaintCorners(10), PaintList.None);
+        int clip = builder.List.AddClip(place, new Vector2(-10), new Vector2(20), new PaintCorners(10), PaintList.None, false);
         int group = builder.List.AddGroup(Matrix3x2.Identity, 1, clip, false);
         builder.List.AddBox(group, new PaintBox(Vector2.Zero, new Vector2(48), Red));
 
         Sum(builder.Draw(48, 48), 0).Should().BeCloseTo((long)(MathF.PI * 100 * 255), 1200);
+    }
+
+    [Fact]
+    public void AWholeGroupTurnedHalfRoundTurnsWhatFillsItsBoxes()
+    {
+        using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();
+        PaintGradient gradient = default;
+        gradient.End = new Vector2(1, 0);
+        gradient.Color1 = Red;
+        gradient.Color2 = Red;
+        gradient.Color3 = Red;
+        gradient.Stops = new Vector4(0, 1, 1, 1);
+        Matrix3x2 turned = Matrix3x2.CreateRotation(MathF.PI) * Matrix3x2.CreateTranslation(64, 4);
+        int group = builder.List.AddGroup(turned, 1, PaintList.None, true);
+        PaintBox box = new PaintBox(Vector2.Zero, new Vector2(64, 4), PaintColor.Clear);
+        box.FillEntry = builder.List.AddGradient(gradient);
+        builder.List.AddBox(group, box);
+
+        uint[] pixels = builder.Draw(64, 4);
+
+        Alpha(pixels[64 + 2]).Should().BeGreaterThan(200);
+        Alpha(pixels[64 + 61]).Should().BeLessThan(50);
     }
 
     [Fact]

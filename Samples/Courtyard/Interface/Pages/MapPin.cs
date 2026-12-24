@@ -1,34 +1,23 @@
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Entities;
-using Straylight.Framework.UI;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 
-/// <summary>A marker on the MAP page: where it is on the plan, its kind and name, whether tracked and whether chosen; a click chooses it.</summary>
-public sealed class MapPin : Model
+/// <summary>A marker on the MAP page: where it is on the plan, its name, whether it is the waypoint and whether it is chosen.</summary>
+public sealed partial class MapPin : ViewModel
 {
-    public const string PlaceKind = "Place";
+    private bool _isTracked;
+    private bool _isChosen;
 
-    private static readonly PropertyChangedEventArgs TrackedChanged = new PropertyChangedEventArgs(nameof(IsTracked));
-    private static readonly PropertyChangedEventArgs ChosenChanged = new PropertyChangedEventArgs(nameof(IsChosen));
-
-    private bool _tracked;
-    private readonly string _kind = PlaceKind;
-    private bool _chosen;
-
-    public MapPin(MapContent map, Entity marker, float x, float y, string name, bool tracked)
+    public MapPin(Entity marker, float x, float y, LocalizedText name, bool isTracked)
     {
-        Map = map;
         Marker = marker;
         X = x;
         Y = y;
         Name = name;
-        _tracked = tracked;
-        TrackCommand = new UICommand(Choose);
+        _isTracked = isTracked;
     }
-
-    public MapContent Map { get; }
 
     public Entity Marker { get; }
 
@@ -36,29 +25,18 @@ public sealed class MapPin : Model
 
     public float Y { get; }
 
-    public string Name { get; }
-
-    public string Kind
-    {
-        get
-        {
-            return _kind;
-        }
-    }
-
-    public bool ShowsName
-    {
-        get
-        {
-            return Name.Length > 0;
-        }
-    }
+    public LocalizedText Name { get; }
 
     public bool IsTracked
     {
         get
         {
-            return _tracked;
+            return _isTracked;
+        }
+
+        internal set
+        {
+            Set(ref _isTracked, value);
         }
     }
 
@@ -66,32 +44,12 @@ public sealed class MapPin : Model
     {
         get
         {
-            return _chosen;
+            return _isChosen;
         }
 
-        set
+        internal set
         {
-            if (value && !_chosen)
-            {
-                Map.Choose(this);
-            }
+            Set(ref _isChosen, value);
         }
-    }
-
-    public UICommand TrackCommand { get; }
-
-    internal void SetTracked(bool tracked)
-    {
-        Set(ref _tracked, tracked, TrackedChanged);
-    }
-
-    internal void SetChosen(bool chosen)
-    {
-        Set(ref _chosen, chosen, ChosenChanged);
-    }
-
-    private void Choose()
-    {
-        Map.Choose(this);
     }
 }

@@ -15,7 +15,7 @@ public sealed class PanZoomControlTests
     // A map of 2000 by 1000 in a room of 400 by 200.
     private const string Map = """
         <Box holds-focus="true">
-          <PanZoom id="map" size="400 200" align="left top" zoom="{Zoom}" center="{Center}" least-zoom="0.5" most-zoom="3">
+          <PanZoom id="map" size="400 200" align="left top" zoom="{Zoom}" center="{Center}" least-zoom="0.5" most-zoom="3" visible="{HasMap}">
             <Box size="2000 1000">
               <Button id="inn" align="left top" margin="480 0 0 480" size="40" press="{Track}"/>
               <Button id="mill" align="left top" margin="480 0 0 1500" size="40"/>
@@ -30,7 +30,7 @@ public sealed class PanZoomControlTests
 
     public PanZoomControlTests()
     {
-        _model.With("Zoom", 1f).With("Center", new Vector2(500, 500)).With("Track", (Action)(() => _tracked++));
+        _model.With("HasMap", true).With("Zoom", 1f).With("Center", new Vector2(500, 500)).With("Track", (Action)(() => _tracked++));
     }
 
     [Fact]
@@ -45,6 +45,21 @@ public sealed class PanZoomControlTests
         _screen.Bounds("inn").Should().Be((new Vector2(160, 60), new Vector2(240, 140)));
         _screen.Click("inn");
         _tracked.Should().Be(1, "what lies in it is pressed where it shows");
+    }
+
+    [Fact]
+    public void ThePointSaidBeforeItShowsStays()
+    {
+        _model["HasMap"] = false;
+        _screen.Build(Map, _model);
+
+        _model["Center"] = new Vector2(1520, 500);
+        _screen.Update();
+        _model["HasMap"] = true;
+        _screen.Update();
+
+        _model["Center"].Should().Be(new Vector2(1520, 500));
+        _screen.Middle("mill").Should().Be(new Vector2(200, 100));
     }
 
     [Fact]

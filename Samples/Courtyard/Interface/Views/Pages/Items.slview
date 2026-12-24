@@ -1,0 +1,42 @@
+<!-- The inventory's Items: weight and money over the grid of carried stacks at the left, each cell the item's picture (or its name, without
+     one) and how many; at the right the chosen stack's card with its use, Wear or Take off, and Drop. Enter on a cell uses the item. -->
+<Row class="items" model="ItemsContent">
+  <Column class="carried">
+    <Row class="sums">
+      <Text class="label" text="@Interface.Items.Weight" /><Text class="value" text="{Weight}" />
+      <Text class="label" text="@Interface.Items.Money" /><Text class="value" text="{Money}" />
+    </Row>
+    <Wrap class="cells" chosen="{Selected}">
+      <Each in="{Cells}">
+        <Cell count="{Quantity}" checked="{IsSelected}" enabled="{!IsEmpty}" first="{IsSelected}" accept="{^Use}">
+          <Icon class="picture" name="{Picture}" visible="{Picture}" />
+          <Text class="named" text="{Name}" visible="{!Picture}" />
+        </Cell>
+      </Each>
+    </Wrap>
+  </Column>
+  <Column class="card" visible="{Selected}">
+    <Text class="label" text="@Interface.Items.Chosen" />
+    <HudFrame padding="20 24">
+      <Row class="told">
+        <Box class="shown"><Icon class="large" name="{Selected.Picture}" /></Box>
+        <Column class="says">
+          <Row class="names">
+            <Text class="title" text="{Selected.Name}" />
+            <Chip label="{Selected.Category}" visible="{Selected.Category}" />
+          </Row>
+          <Text class="about" text="{Selected.Description}" visible="{Selected.Description}" />
+          <Box class="rule" />
+          <Fact room="110" label="@Interface.Items.ItemWeight" value="{Selected.Weight:0.0} kg" />
+          <Fact room="110" label="@Interface.Items.Worth" value="{Selected.Worth}" visible="{Selected.Worth}" />
+          <Fact room="110" label="@Interface.Items.Does" value="{Selected.Does}" visible="{Selected.Does}" />
+          <Row class="acts">
+            <Primary label="@Interface.Items.Use" press="{UseSelected}" visible="{Selected.CanUse}" />
+            <Quiet label="{Selected.WearLabel}" press="{ToggleWorn}" visible="{Selected.CanWear}" />
+            <Quiet class="drop" label="@Interface.Items.Drop" enabled="false" />
+          </Row>
+        </Column>
+      </Row>
+    </HudFrame>
+  </Column>
+</Row>

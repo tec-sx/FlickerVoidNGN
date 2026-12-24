@@ -193,7 +193,7 @@ public sealed class PaintEffectTests
         PaintList list = builder.List;
         PaintCut cut = PaintCut.CreateWhole();
         cut.Reveal = 0.5f;
-        int clip = list.AddClip(Matrix3x2.Identity, Vector2.Zero, new Vector2(100, 20), default, PaintList.None);
+        int clip = list.AddClip(Matrix3x2.Identity, Vector2.Zero, new Vector2(100, 20), default, PaintList.None, false);
         int inside = list.AddCut(Matrix3x2.Identity, new Vector2(10, 10), new Vector2(80, 80), cut, clip);
         int group = list.AddGroup(Matrix3x2.Identity, 1, inside, false);
         list.AddBox(group, new PaintBox(new Vector2(10, 10), new Vector2(80, 80), Red));

@@ -33,6 +33,7 @@ public static class StyleProperties
             case StylePropertyType.Hidden:
             case StylePropertyType.Clip:
             case StylePropertyType.Underline:
+            case StylePropertyType.Strike:
             case StylePropertyType.Wrap:
             case StylePropertyType.Trim:
                 return true;
@@ -100,6 +101,7 @@ public static class StyleProperties
         names[(int)StylePropertyType.LineHeight] = "line-height";
         names[(int)StylePropertyType.TextAlign] = "text-align";
         names[(int)StylePropertyType.Underline] = "underline";
+        names[(int)StylePropertyType.Strike] = "strike";
         names[(int)StylePropertyType.Wrap] = "wrap";
         names[(int)StylePropertyType.Trim] = "trim";
         return names;
