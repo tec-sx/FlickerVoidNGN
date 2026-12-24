@@ -13,9 +13,11 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Samples.Showcase;
 
 /// <summary>
-/// The visitor's hand: PageDown and PageUp go to the next and the previous level through a dark picture, C to the level's next camera,
-/// W, A, S and D move it slowly over the ground, and the full stop and the comma turn the hour, by which each level's environment
-/// changes its light, and the wood its season. Escape ends the game.
+/// The visitor's hand: PageDown and PageUp go to the next and the previous level through a dark picture and C to the level's next
+/// camera. W, A, S and D move the camera over the ground, E and Q up and down, all four times as fast with Shift; the mouse turns it
+/// while a button is held and the wheel zooms; one that was moved stands as the level has it again once another is shown. The full
+/// stop and the comma turn the hour, by which each level's environment changes its light, and the wood its season. Escape ends the
+/// game. <see cref="KeysWindow"/> lists them all.
 /// </summary>
 public sealed class LevelSystem : GameSystem
 {
@@ -25,7 +27,19 @@ public sealed class LevelSystem : GameSystem
 
     /// <summary>The share of what the picture shows that the camera moves over in a second.</summary>
     private const float PicturesPerSecond = 0.25f;
-    private const float LeastMetresPerSecond = 1.5f;
+    private const float LeastMetresPerSecond = 3;
+    private const float FasterTimes = 4;
+
+    /// <summary>How far down and up a camera looks, in radians: a little short of straight.</summary>
+    private const float LowestPitch = -85 * MathF.PI / 180;
+    private const float HighestPitch = 85 * MathF.PI / 180;
+
+    /// <summary>For one on an arm, looking down on the level: any flatter, it would stand in the ground before it and cut through it.</summary>
+    private const float HighestOrthographicPitch = -30 * MathF.PI / 180;
+
+    private const float ZoomPerNotch = 1.15f;
+    private const float LeastZoom = 0.5f;
+    private const float MostZoom = 10;
 
     private readonly Game _game;
     private readonly ActionManager _input;
@@ -35,11 +49,18 @@ public sealed class LevelSystem : GameSystem
     private readonly Tag _previous;
     private readonly Tag _camera;
     private readonly Tag _move;
+    private readonly Tag _rise;
+    private readonly Tag _faster;
+    private readonly Tag _turn;
+    private readonly Tag _look;
+    private readonly Tag _zoom;
     private readonly Tag _hour;
     private readonly Tag _quit;
     private int _fade;
     private string? _wanted;
     private Scene? _left;
+    private Entity _moved;
+    private Transform _place;
 
     public LevelSystem(Game game, ActionManager input, CameraTable cameras, CameraDirector director)
         : base("levels")
@@ -52,6 +73,11 @@ public sealed class LevelSystem : GameSystem
         _previous = game.Tags.Declare("Input.PreviousLevel");
         _camera = game.Tags.Declare("Input.NextCamera");
         _move = game.Tags.Declare("Input.Move");
+        _rise = game.Tags.Declare("Input.Rise");
+        _faster = game.Tags.Declare("Input.Faster");
+        _turn = game.Tags.Declare("Input.Turn");
+        _look = game.Tags.Declare("Input.Look");
+        _zoom = game.Tags.Declare("Input.Zoom");
         _hour = game.Tags.Declare("Input.Hour");
         _quit = game.Tags.Declare("Input.Quit");
     }
@@ -90,7 +116,14 @@ public sealed class LevelSystem : GameSystem
         }
 
         TurnHour(time.UnscaledSeconds);
-        MoveCamera(time.UnscaledSeconds);
+        Entity camera = _director.Live;
+        PutBack(camera);
+        if (_cameras.Has(camera))
+        {
+            MoveCamera(camera, time.UnscaledSeconds);
+            TurnCamera(camera);
+            ZoomCamera(camera);
+        }
     }
 
     private void Ask(int step)
@@ -173,11 +206,12 @@ public sealed class LevelSystem : GameSystem
         _game.Clock.Set(_game.Clock.Day, hour % 24);
     }
 
-    private void MoveCamera(float seconds)
+    // Over the ground whichever way the camera looks, and straight up and down.
+    private void MoveCamera(Entity camera, float seconds)
     {
         Vector2 move = _input.GetVector(_move);
-        Entity camera = _director.Live;
-        if (move == Vector2.Zero || !_cameras.Has(camera))
+        float rise = _input.GetValue(_rise);
+        if (move == Vector2.Zero && rise == 0)
         {
             return;
         }
@@ -194,8 +228,82 @@ public sealed class LevelSystem : GameSystem
             speed = Math.Max(projection.OrthographicHeight * PicturesPerSecond, LeastMetresPerSecond);
         }
 
+        if (_input.IsDown(_faster))
+        {
+            speed *= FasterTimes;
+        }
+
+        Keep(camera);
         Transform place = _game.Transforms.GetLocal(camera);
-        place.Position += ((right * move.X) + (ahead * move.Y)) * speed * seconds;
+        place.Position += ((right * move.X) + (ahead * move.Y) + (Vector3.UnitY * rise)) * speed * seconds;
         _game.Transforms.SetLocal(camera, in place);
+    }
+
+    // A camera with an arm turns about the place it looks at, the others where they stand.
+    private void TurnCamera(Entity camera)
+    {
+        Vector2 look = _input.GetMovement(_look) * (MathF.PI / 180);
+        if (look == Vector2.Zero || !_input.IsDown(_turn))
+        {
+            return;
+        }
+
+        float highest = HighestPitch;
+        if (_cameras.GetProjection(camera).Kind == ProjectionKind.Orthographic)
+        {
+            highest = HighestOrthographicPitch;
+        }
+
+        Keep(camera);
+        Transform place = _game.Transforms.GetLocal(camera);
+        Vector3 ahead = Vector3.Transform(-Vector3.UnitZ, place.Rotation);
+        float pitch = MathF.Asin(Math.Clamp(ahead.Y, -1, 1));
+        float wanted = Math.Clamp(pitch - look.Y, LowestPitch, highest);
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -look.X);
+        Quaternion tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, wanted - pitch);
+        place.Rotation = Quaternion.Normalize(turn * place.Rotation * tilt);
+        _game.Transforms.SetLocal(camera, in place);
+    }
+
+    private void ZoomCamera(Entity camera)
+    {
+        float notches = _input.GetMovement(_zoom).X;
+        if (notches == 0)
+        {
+            return;
+        }
+
+        Keep(camera);
+        float zoom = _cameras.GetZoom(camera) * MathF.Pow(ZoomPerNotch, notches);
+        _cameras.SetZoom(camera, Math.Clamp(zoom, LeastZoom, MostZoom));
+    }
+
+    // Keeps where the level has the camera, before it is first moved.
+    private void Keep(Entity camera)
+    {
+        if (_moved == camera)
+        {
+            return;
+        }
+
+        _moved = camera;
+        _place = _game.Transforms.GetLocal(camera);
+    }
+
+    // Once another is live, so the old picture melts away as it was seen.
+    private void PutBack(Entity live)
+    {
+        if (_moved == Entity.None || _moved == live)
+        {
+            return;
+        }
+
+        if (_cameras.Has(_moved))
+        {
+            _game.Transforms.SetLocal(_moved, in _place);
+            _cameras.SetZoom(_moved, 1);
+        }
+
+        _moved = Entity.None;
     }
 }

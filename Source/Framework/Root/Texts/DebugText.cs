@@ -10,15 +10,18 @@ namespace Straylight.Framework.Texts;
 /// </summary>
 public sealed class DebugText
 {
-    private readonly byte[] _bytes = new byte[8192];
+    private const int MostBytes = 8191;
+
+    private readonly byte[] _bytes = new byte[MostBytes + 1];
     private int _length;
     private int _line;
 
-    /// <summary>The text put together so far.</summary>
+    /// <summary>The text put together so far, a zero after its end, up to which Dear ImGui reads.</summary>
     public ReadOnlySpan<byte> Bytes
     {
         get
         {
+            _bytes[_length] = 0;
             return new ReadOnlySpan<byte>(_bytes, 0, _length);
         }
     }
@@ -26,7 +29,7 @@ public sealed class DebugText
     public DebugText Add(ReadOnlySpan<char> text)
     {
         int written;
-        if (Encoding.UTF8.TryGetBytes(text, _bytes.AsSpan(_length), out written))
+        if (Encoding.UTF8.TryGetBytes(text, _bytes.AsSpan(_length, MostBytes - _length), out written))
         {
             _length += written;
         }
@@ -37,7 +40,7 @@ public sealed class DebugText
     public DebugText Add(long number)
     {
         int written;
-        if (number.TryFormat(_bytes.AsSpan(_length), out written, default, CultureInfo.InvariantCulture))
+        if (number.TryFormat(_bytes.AsSpan(_length, MostBytes - _length), out written, default, CultureInfo.InvariantCulture))
         {
             _length += written;
         }
@@ -49,7 +52,7 @@ public sealed class DebugText
     public DebugText Add(double number, string format)
     {
         int written;
-        if (number.TryFormat(_bytes.AsSpan(_length), out written, format, CultureInfo.InvariantCulture))
+        if (number.TryFormat(_bytes.AsSpan(_length, MostBytes - _length), out written, format, CultureInfo.InvariantCulture))
         {
             _length += written;
         }
@@ -91,9 +94,10 @@ public sealed class DebugText
         _line = length;
     }
 
-    private void PadTo(int column)
+    /// <summary>Fills the line with blanks up to the column.</summary>
+    public void PadTo(int column)
     {
-        int end = Math.Min(_line + column, _bytes.Length);
+        int end = Math.Min(_line + column, MostBytes);
         while (_length < end)
         {
             _bytes[_length] = (byte)' ';

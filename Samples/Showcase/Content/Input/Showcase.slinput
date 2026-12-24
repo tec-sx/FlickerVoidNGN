@@ -5,11 +5,16 @@
     { "id": "Input.NextCamera", "bindings": [ { "key": "C" }, { "gamepad": "South" } ] },
     { "id": "Input.Move", "bindings": [
       { "key": "W", "value": [0, 1] }, { "key": "A", "value": [-1, 0] }, { "key": "S", "value": [0, -1] }, { "key": "D", "value": [1, 0] } ] },
+    { "id": "Input.Rise", "bindings": [ { "key": "E", "value": [1, 0] }, { "key": "Q", "value": [-1, 0] } ] },
+    { "id": "Input.Faster", "bindings": [ { "key": "ShiftLeft" }, { "key": "ShiftRight" } ] },
+    { "id": "Input.Turn", "bindings": [ { "button": "Left" }, { "button": "Right" } ] },
+    { "id": "Input.Look", "bindings": [ { "mouseMovement": true, "value": [0.25, 0.25] } ] },
+    { "id": "Input.Zoom", "bindings": [ { "scroll": true } ] },
     { "id": "Input.Hour", "bindings": [ { "key": "Period", "value": [1, 0] }, { "key": "Comma", "value": [-1, 0] } ] },
     { "id": "Input.Quit", "bindings": [ { "key": "Escape" }, { "key": "F10" } ] }
   ],
   "contexts": [
-    { "id": "Input.Context.Showcase", "actions": [ "Input.NextLevel", "Input.PreviousLevel", "Input.NextCamera", "Input.Move", "Input.Hour", "Input.Quit" ] }
+    { "id": "Input.Context.Showcase", "actions": [ "Input.NextLevel", "Input.PreviousLevel", "Input.NextCamera", "Input.Move", "Input.Rise", "Input.Faster", "Input.Turn", "Input.Look", "Input.Zoom", "Input.Hour", "Input.Quit" ] }
   ],
   "world": "Input.Context.Showcase"
 }

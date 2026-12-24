@@ -6,6 +6,22 @@ namespace Straylight.Framework.Tests.Texts;
 public sealed class DebugTextTests
 {
     [Fact]
+    public void AShorterTextEndsWhereItEndsForAReaderThatStopsAtAZero()
+    {
+        DebugText text = new DebugText();
+        text.Add("a longer panel").End();
+        _ = text.Bytes;
+        text.CutTo();
+        text.Add("keys");
+
+        ReadOnlySpan<byte> bytes = text.Bytes;
+
+        ref byte last = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(bytes);
+        System.Runtime.CompilerServices.Unsafe.Add(ref last, bytes.Length).Should().Be(0);
+        bytes.Length.Should().Be(4);
+    }
+
+    [Fact]
     public void PutsLinesTogetherFromWordsAndNumbers()
     {
         DebugText text = new DebugText();

@@ -15,7 +15,7 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
     public const int Width = 320;
     public const int Height = 180;
 
-    private readonly ShowcaseSetup _setup = new ShowcaseSetup();
+    public ShowcaseSetup Setup { get; } = new ShowcaseSetup();
     private Game? _game;
 
     /// <summary>What was warned of.</summary>
@@ -25,7 +25,7 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         GameOptions options = new GameOptions();
-        _setup.Configure(options, content);
+        Setup.Configure(options, content);
         options.StartScene = LevelsModule.GetPath(level);
         options.Engine.ManualTime = true;
         options.Engine.Input = true;
@@ -112,6 +112,6 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
     public void Dispose()
     {
         _game?.Dispose();
-        _setup.Dispose();
+        Setup.Dispose();
     }
 }

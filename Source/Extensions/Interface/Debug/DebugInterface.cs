@@ -19,9 +19,6 @@ public sealed unsafe class DebugInterface : IDisposable
     /// <summary>How many frames the frame rate is averaged over.</summary>
     private const int AveragedFrames = 60;
 
-    /// <summary>The size a window opens at the first time, in pixels.</summary>
-    private static readonly Vector2 FirstSize = new Vector2(320, 440);
-
     private readonly ImGuiContextPtr _context;
     private readonly List<DebugWindow> _windows = new List<DebugWindow>();
     private readonly DebugText _summary = new DebugText();
@@ -302,7 +299,7 @@ public sealed unsafe class DebugInterface : IDisposable
             }
 
             bool open = true;
-            ImGui.SetNextWindowSize(FirstSize, ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(window.FirstSize, ImGuiCond.FirstUseEver);
             if (ImGui.Begin(window.Title, ref open, ImGuiWindowFlags.None))
             {
                 window.Draw();

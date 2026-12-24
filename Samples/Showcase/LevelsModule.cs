@@ -1,6 +1,7 @@
 using System;
 using Straylight.Extensions.Architect;
 using Straylight.Extensions.Camera;
+using Straylight.Extensions.Debug;
 using Straylight.Extensions.Props;
 using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
@@ -9,7 +10,7 @@ namespace Straylight.Samples.Showcase;
 
 /// <summary>
 /// The levels in their order, the people who live in them, and, where the game reads input, the hand that goes from one level to the next
-/// (<see cref="LevelSystem"/>).
+/// (<see cref="LevelSystem"/>) with its keys on the debug page.
 /// </summary>
 public sealed class LevelsModule : GameModule
 {
@@ -50,6 +51,15 @@ public sealed class LevelsModule : GameModule
         {
             LevelSystem system = new LevelSystem(game, game.Input, game.Direction.Cameras, director);
             game.Frame.Add(FramePhaseType.Logic, system);
+
+            // The keys alone over the level at first; the page's menus open the rest.
+            DebugInterface page = game.Modules.Get<DebugExtension>().Page!;
+            for (int i = 0; i < page.Windows.Count; i++)
+            {
+                page.Windows[i].IsOpen = false;
+            }
+
+            page.Add(new KeysWindow(game.Input, game.Tags));
         }
     }
 }
