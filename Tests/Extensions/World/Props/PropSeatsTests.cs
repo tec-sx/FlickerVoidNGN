@@ -217,13 +217,21 @@ public class PropSeatsTests
             int seat;
             seats.TryFindSeat(Vector3.Zero, 10, people[0], Tag.None, out prop, out seat);
             long before = GC.GetAllocatedBytesForCurrentThread();
-            long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            for (int i = 0; i < 100; i++)
+            double search = double.MaxValue;
+            long started;
+
+            // The best of a few rounds, as the others may have been compiling or waiting for a processor.
+            for (int round = 0; round < 5; round++)
             {
-                seats.TryFindSeat(builder.Game.Transforms.GetWorldPosition(people[i]), 20, people[i], Tag.None, out prop, out seat);
+                started = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (int i = 0; i < 100; i++)
+                {
+                    seats.TryFindSeat(builder.Game.Transforms.GetWorldPosition(people[i]), 20, people[i], Tag.None, out prop, out seat);
+                }
+
+                search = Math.Min(search, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds);
             }
 
-            double search = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds;
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             for (int i = 0; i < 100; i++)
             {
@@ -241,8 +249,7 @@ public class PropSeatsTests
 
             double sitting = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds / 100;
             long later = GC.GetAllocatedBytesForCurrentThread() - before;
-            TestContext.Current.SendDiagnosticMessage("100 searches " + search + " us; 100 seated a frame " + sitting + " us");
-            File.WriteAllText(Path.Combine(Path.GetTempPath(), "seats-cost.txt"), "100 searches " + search + " us; 100 seated a frame " + sitting + " us");
+            TestContext.Current.TestOutputHelper!.WriteLine("100 searches " + search + " us; 100 seated a frame " + sitting + " us");
             seats.Sitters.Length.Should().Be(100);
             allocated.Should().Be(0);
             later.Should().Be(0);

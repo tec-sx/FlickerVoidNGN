@@ -54,7 +54,7 @@ public class PropCostTests
             }
 
             frames.Sort();
-            File.AppendAllText(Path.Combine(Path.GetTempPath(), "prop-cost.txt"), count + " props, " + moving + " moving: " + frames[60].ToString("0.0000", CultureInfo.InvariantCulture) + " ms\n");
+            TestContext.Current.TestOutputHelper!.WriteLine(count + " props, " + moving + " moving: " + frames[60].ToString("0.0000", CultureInfo.InvariantCulture) + " ms");
             return frames[60];
         }
     }

@@ -170,7 +170,7 @@ public sealed class SoundClipLoaderTests : IDisposable
         MemoryStatistics before = new MemoryStatistics();
         other.Memory.GetStatistics(ref before);
         SoundClip clip = other.Resources.Load<SoundClip>("Tone.ogg");
-        bool ready = SpinWait.SpinUntil(() => clip.IsReady, TimeSpan.FromSeconds(20));
+        bool ready = other.WaitFor(clip);
 
         ready.Should().BeTrue();
         clip.Frames.Should().Be(atOnce.Frames);

@@ -23,7 +23,7 @@ public sealed class ClipFillerTests : IDisposable
         float before = clip.SamplesSoFar[0];
         bool readyBefore = clip.IsReady;
         filler.Open();
-        bool ready = SpinWait.SpinUntil(() => clip.IsReady, TimeSpan.FromSeconds(20));
+        bool ready = _builder.WaitFor(clip);
 
         clip.Frames.Should().Be(Step * 4);
         readyBefore.Should().BeFalse();
@@ -90,7 +90,7 @@ public sealed class ClipFillerTests : IDisposable
         SoundClip second = _builder.Sound.CreateClip(new OrderedFiller(order, 2), 1, Step * 3);
 
         busy.Open();
-        SpinWait.SpinUntil(() => first.IsReady && second.IsReady, TimeSpan.FromSeconds(20)).Should().BeTrue();
+        (_builder.WaitFor(first) && _builder.WaitFor(second)).Should().BeTrue();
 
         order.Should().HaveCount(6);
         order.Take(4).Should().BeEquivalentTo(new int[] { 1, 1, 2, 2 }, "a long clip does not keep the others silent");

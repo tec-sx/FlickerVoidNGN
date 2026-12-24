@@ -68,6 +68,12 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Whether the clip's samples are made within 20 seconds; on a slow machine the job that makes them goes on at each update.</summary>
+    public bool WaitFor(SoundClip clip)
+    {
+        return SpinWait.SpinUntil(() => IsReadyAfterAnUpdate(clip), TimeSpan.FromSeconds(20));
+    }
+
     public SoundManager Build()
     {
         LogOptions logOptions = new LogOptions();
@@ -260,5 +266,11 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
         {
             _log.Dispose();
         }
+    }
+
+    private bool IsReadyAfterAnUpdate(SoundClip clip)
+    {
+        Sound.Update();
+        return clip.IsReady;
     }
 }
