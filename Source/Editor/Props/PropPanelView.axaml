@@ -85,7 +85,7 @@
               <controls:PanelRow Label="Made of">
                 <ComboBox ItemsSource="{Binding PartMatters}" SelectedIndex="{Binding PartMatterIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Made of" />
               </controls:PanelRow>
-              <controls:PanelRow Label="It" ToolTip.Tip="Whether it moves against the rest">
+              <controls:PanelRow Label="Motion" ToolTip.Tip="Whether it moves against the rest">
                 <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="How it moves" SelectedIndex="{Binding MoveIndex, Mode=TwoWay}">
                   <ListBoxItem>Stays</ListBoxItem>
                   <ListBoxItem>Swings</ListBoxItem>
@@ -180,7 +180,7 @@
             <controls:PanelRow Label="Weight" ToolTip.Tip="From its matter and its size; 0 is that again">
               <inspector:DragNumberBox Value="{Binding Mass}" Unit="kg" Minimum="0" Maximum="5000" Step="0.1" Format="0.#" />
             </controls:PanelRow>
-            <controls:PanelRow Label="It">
+            <controls:PanelRow Label="Footing" ToolTip.Tip="Whether it stays where it is put, or can be moved">
               <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stands or lies loose" SelectedIndex="{Binding BodyIndex, Mode=TwoWay}">
                 <ListBoxItem ToolTip.Tip="It stays where it is put">Stands still</ListBoxItem>
                 <ListBoxItem ToolTip.Tip="It can be pushed, taken and thrown">Is loose</ListBoxItem>

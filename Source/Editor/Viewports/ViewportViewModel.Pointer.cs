@@ -77,8 +77,10 @@ public sealed partial class ViewportViewModel
             return;
         }
 
+        // A creation takes the second of two quick clicks as the first: a door tried is shut as fast as it was opened.
         if (IsCreating)
         {
+            Mode.PointerPressed(pixel, width, height);
             return;
         }
 
