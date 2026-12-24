@@ -63,8 +63,11 @@ public sealed class PhysicsManager : IDisposable
     // An overlap looks this far round a body's bounds, so the part of the box it tests is never flat.
     private const float OverlapMargin = 0.01f;
 
-    /// <summary>Jolt's C API steps every world with one scratch allocator, so only one world in a process steps at a time.</summary>
-    private static readonly Lock StepLock = new Lock();
+    /// <summary>
+    /// One world in a process at a time is made, stepped or freed: Jolt's C API steps every world with one scratch allocator, and
+    /// on Windows a program whose first two worlds are made at once crashes in it.
+    /// </summary>
+    private static readonly Lock WorldLock = new Lock();
 
     public readonly ShapeTable Shapes;
     public readonly TriggerTable Triggers;
@@ -161,7 +164,11 @@ public sealed class PhysicsManager : IDisposable
         settings.ObjectLayerPairFilter = _layers.Pairs;
         settings.BroadPhaseLayerInterface = _layers.Broad;
         settings.ObjectVsBroadPhaseLayerFilter = _layers.ObjectVsBroad;
-        System = new Jolt.PhysicsSystem(settings);
+        lock (WorldLock)
+        {
+            System = new Jolt.PhysicsSystem(settings);
+        }
+
         System.Gravity = new Vector3(0, -9.81f, 0);
         Bodies = System.BodyInterfaceNoLock;
         Locks = System.BodyLockInterfaceNoLock;
@@ -888,7 +895,7 @@ public sealed class PhysicsManager : IDisposable
             }
 
             _added = 0;
-            lock (StepLock)
+            lock (WorldLock)
             {
                 while (_accumulated + StepTolerance >= StepSeconds && steps < MaxStepsPerFrame)
                 {
@@ -943,7 +950,11 @@ public sealed class PhysicsManager : IDisposable
         System.OnBodyActivated -= _onWake;
         Joints.Dispose();
         Wheels.Dispose();
-        System.Dispose();
+        lock (WorldLock)
+        {
+            System.Dispose();
+        }
+
         _jobs.Dispose();
         ClearCastSpheres();
         _unitBox.Dispose();
