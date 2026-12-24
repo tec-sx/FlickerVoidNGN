@@ -31,20 +31,20 @@ public sealed class YardFrameTests
 
         // The keepers walk, look and talk of it, so a stretch in which something happens makes its few texts; most have none.
         int clean = 0;
-        long least = long.MaxValue;
+        List<long> stretches = new List<long>();
         for (int i = 0; i < 40; i++)
         {
             long before = GC.GetTotalAllocatedBytes(true);
             Run(game, mixed, 10);
             long made = GC.GetTotalAllocatedBytes(true) - before;
-            least = Math.Min(least, made);
+            stretches.Add(made);
             if (made == 0)
             {
                 clean++;
             }
         }
 
-        clean.Should().BeGreaterThan(10, "a frame makes nothing, and the best ten in a row made {0} bytes", least);
+        clean.Should().BeGreaterThan(10, "a frame makes nothing, and ten in a row made these bytes: {0}", string.Join(" ", stretches));
     }
 
     private static void Run(Game game, float[] mixed, int frames)
