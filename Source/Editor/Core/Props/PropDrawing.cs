@@ -60,7 +60,8 @@ public sealed class PropDrawing
             string flat = Write(size.X) + " x " + Write(size.Y);
             if (IsRising)
             {
-                return flat + " x " + Write(MathF.Abs(_rise) * 100) + " cm. Click for its height.";
+                float rise = MathF.Abs(_rise) * 100;
+                return flat + " x " + Write(rise) + " cm. Click for its height.";
             }
 
             if (IsSpreading)
@@ -158,7 +159,8 @@ public sealed class PropDrawing
             _to = at;
             if (IsFront)
             {
-                FindOpen(_face.ToFlat(hit));
+                Vector2 under = _face.ToFlat(hit);
+                FindOpen(under);
             }
 
             return;
@@ -241,7 +243,8 @@ public sealed class PropDrawing
 
         if (low == high)
         {
-            overlay.AddDot(_face.ToPoint(low, 0), 4, Line);
+            Vector3 dot = _face.ToPoint(low, 0);
+            overlay.AddDot(dot, 4, Line);
             return;
         }
 
@@ -284,7 +287,8 @@ public sealed class PropDrawing
             Vector3 at = ray.GetPoint(enters) - whole.Center;
             Vector3 way = at / Vector3.Max(whole.Extents, new Vector3(1e-4f));
             Vector3 normal = PropFace.GetAxis(way);
-            float level = Vector3.Dot(whole.Center, normal) + Vector3.Dot(whole.Extents, Vector3.Abs(normal));
+            Vector3 deep = Vector3.Abs(normal);
+            float level = Vector3.Dot(whole.Center, normal) + Vector3.Dot(whole.Extents, deep);
             _face = PropFace.Of(normal, level);
             return normal.Y >= 0;
         }
@@ -296,7 +300,8 @@ public sealed class PropDrawing
         {
             Vector3 hit = ray.GetPoint(distance);
             Vector3 normal = PropFace.GetAxis(faces);
-            _face = PropFace.Of(normal, Vector3.Dot(hit, normal));
+            float level = Vector3.Dot(hit, normal);
+            _face = PropFace.Of(normal, level);
             return true;
         }
 
@@ -312,7 +317,8 @@ public sealed class PropDrawing
         {
             if (file.FindMoving(i) < 0)
             {
-                box = box.Include(PropCarpenter.GetBox(file, i));
+                Bounds one = PropCarpenter.GetBox(file, i);
+                box = box.Include(one);
             }
         }
 
@@ -335,7 +341,8 @@ public sealed class PropDrawing
         Vector2 high = Vector2.Max(one, other);
         for (int i = 0; i < file.Parts.Length; i++)
         {
-            if (file.Parts[i].Joint.Type == PropJointType.None || Vector3.Dot(PropCarpenter.FindFront(file, i).Normal, _face.Normal) < 0.5f)
+            PropFace front = PropCarpenter.FindFront(file, i);
+            if (file.Parts[i].Joint.Type == PropJointType.None || Vector3.Dot(front.Normal, _face.Normal) < 0.5f)
             {
                 continue;
             }
@@ -428,16 +435,19 @@ public sealed class PropDrawing
             Bounds space = PropCarpenter.GetSpace(in _face, low, high, 0, _rise);
             made = PropCarpenter.AddBox(file, string.Empty, in space, look, -1);
             Vector3 extents = space.Extents;
-            float thinnest = 2 * MathF.Min(extents.X, MathF.Min(extents.Y, extents.Z));
-            file.Parts[made].Bevel = MathF.Round(MathF.Min(thinnest * 0.1f, 0.006f), 4);
+            float thinnest = MathF.Min(extents.X, extents.Y);
+            thinnest = MathF.Min(thinnest, extents.Z);
+            float bevel = MathF.Min(thinnest * 0.2f, 0.006f);
+            file.Parts[made].Bevel = MathF.Round(bevel, 4);
         }
         else
         {
             Vector2 middle = (low + high) / 2;
             Vector2 flat = high - low;
-            Vector3 foot = _face.ToPoint(middle, MathF.Min(_rise, 0));
+            float under = MathF.Min(_rise, 0);
+            Vector3 foot = _face.ToPoint(middle, under);
             Quaternion turn = PropCarpenter.GetTurn(_face.Normal);
-            Vector3 size = new Vector3(flat.X, MathF.Abs(_rise), flat.Y);
+            Vector3 size = Vector3.Abs(new Vector3(flat.X, _rise, flat.Y));
             PropShapeType type = PropShapeType.Wedge;
             if (Tool == PropToolType.Cylinder)
             {

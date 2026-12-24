@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 
+using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Framework.Rules;
 
@@ -70,13 +71,32 @@ internal sealed class LineValue : IEditableValue
         }
     }
 
+    /// <summary>What the lines that name it do with their numbers, a sign for each, and in words; the number shown is the first one's.</summary>
+    public void Tell(out string signs, out string words)
+    {
+        signs = string.Empty;
+        words = string.Empty;
+        IList lines = (IList)_list.Get()!;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            object line = lines[i]!;
+            if (_shape.GetId(line) == _id)
+            {
+                signs += _shape.GetSign(line);
+                words += _shape.Write(line) + "\n";
+            }
+        }
+
+        words = words.TrimEnd();
+    }
+
     /// <summary>The ids the definition's lines name, added to the list where they are not in it.</summary>
     public static void AddNamed(object definition, LineShape shape, List<Tag> into)
     {
         IList lines = (IList)shape.List.Get!(definition)!;
         for (int i = 0; i < lines.Count; i++)
         {
-            Tag id = GetId(shape, lines[i]!);
+            Tag id = shape.GetId(lines[i]!);
             if (!id.IsNone && !into.Contains(id))
             {
                 into.Add(id);
@@ -129,23 +149,12 @@ internal sealed class LineValue : IEditableValue
         return Convert.ToString(value, CultureInfo.InvariantCulture)!;
     }
 
-    private static Tag GetId(LineShape shape, object line)
-    {
-        DefinitionReference? named = shape.Named.Get!(line) as DefinitionReference;
-        if (named is null)
-        {
-            return Tag.None;
-        }
-
-        return named.Id;
-    }
-
     private object? FindLine()
     {
         IList lines = (IList)_list.Get()!;
         for (int i = 0; i < lines.Count; i++)
         {
-            if (GetId(_shape, lines[i]!) == _id)
+            if (_shape.GetId(lines[i]!) == _id)
             {
                 return lines[i];
             }

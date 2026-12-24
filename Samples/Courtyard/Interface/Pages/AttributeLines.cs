@@ -8,6 +8,7 @@ using Straylight.Kits.Attributes;
 using Straylight.Kits.Attributes.Modifiers;
 using Straylight.Kits.Attributes.Numbers;
 using Straylight.Kits.Attributes.Rolls;
+using Straylight.Kits.Interaction.Interactables;
 using Straylight.Kits.Interface.Pages;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
@@ -88,7 +89,8 @@ public sealed class AttributeLines : SheetSource
         }
     }
 
-    // The numbers worked out from it, the checks that roll with it, the abilities that cost it and the perks that ask for it.
+    // The numbers worked out from it, the checks that roll with it, the abilities that cost it, and the perks and the offers of people
+    // and things that ask for it.
     private void AddUses(SheetBlock block, Sheet sheet, AttributeDefinition attribute)
     {
         ReadOnlySpan<AttributeDefinition> attributes = _sheets.Attributes;
@@ -145,6 +147,17 @@ public sealed class AttributeLines : SheetSource
             AddAskers(block, sheet, attribute, modifiers[i].Requires, in modifiers[i].Name, kind);
         }
 
+        ReadOnlySpan<InteractableDefinition> things = _game.Definitions.All<InteractableDefinition>();
+        for (int i = 0; i < things.Length; i++)
+        {
+            string thing = _rows.Text(in things[i].Name);
+            thing = thing.ToUpperInvariant();
+            for (int o = 0; o < things[i].Offers.Length; o++)
+            {
+                AddAskers(block, sheet, attribute, things[i].Offers[o], in things[i].Offers[o].Display, thing);
+            }
+        }
+
         if (block.Parts.Count == 0)
         {
             SheetPart none = _rows.Add(block, in CourtyardTexts.UsedForNothing, string.Empty, string.Empty);
@@ -154,6 +167,18 @@ public sealed class AttributeLines : SheetSource
 
     private void AddAskers(SheetBlock block, Sheet sheet, AttributeDefinition attribute, Requirement requires, in LocalizedText name, string word)
     {
+        CheckDefinition? rolled;
+        if (_game.Definitions.TryGet(requires.Check, out rolled) && rolled!.Attribute.Value == attribute)
+        {
+            string chance = string.Empty;
+            if (rolled.Against.IsNone)
+            {
+                chance = _rows.Chance(rolled, 0);
+            }
+
+            _rows.Add(block, in name, chance, word);
+        }
+
         Condition[] conditions = requires.Conditions.Conditions;
         for (int i = 0; i < conditions.Length; i++)
         {

@@ -14,7 +14,7 @@
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
         <PathIcon Width="12" Height="12" Data="{Binding Current, Converter={x:Static assets:AssetTypeLooks.PathIcon}}"
                   Foreground="{Binding Current, Converter={x:Static assets:AssetTypeLooks.PathBrush}}" />
-        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="{Binding Current, Converter={x:Static assets:AssetTypeLooks.PathTrimming}}" VerticalAlignment="Center" />
         <PathIcon Grid.Column="2" Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" Opacity="0.7" />
       </Grid>
     </ToggleButton>

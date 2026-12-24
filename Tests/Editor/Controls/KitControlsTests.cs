@@ -100,6 +100,25 @@ public sealed class KitControlsTests
         });
     }
 
+    [Theory]
+    [InlineData(296)]
+    [InlineData(301)]
+    [InlineData(395)]
+    public async Task ThreeNumbersInARowStayInsideIt(double width)
+    {
+        await _builder.Run(KitControlsTestsBuilder.CreateNumbers, strip =>
+        {
+            strip.Width = width;
+            KitControlsTestsBuilder.Settle();
+            Rect first = strip.Children[0].Bounds;
+            Rect last = strip.Children[2].Bounds;
+
+            first.Y.Should().Be(last.Y, "they are beside each other");
+            last.Right.Should().BeLessThanOrEqualTo(strip.Bounds.Width);
+            last.Right.Should().BeGreaterThan(strip.Bounds.Width - 1);
+        });
+    }
+
     [Fact]
     public async Task HasTheMixersStripLayout()
     {

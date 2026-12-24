@@ -40,6 +40,12 @@ internal sealed class PropEditorViewModelTestsBuilder : IDisposable
         get { return (PropStage)Main.Viewport.Creation!; }
     }
 
+    public PropEditorViewModelTestsBuilder WithFile(string path, string text)
+    {
+        _main.WithFile(path, text);
+        return this;
+    }
+
     /// <summary>What New makes.</summary>
     public PropEditorViewModel Build()
     {

@@ -59,7 +59,8 @@ public static class PropCarpenter
         {
             if (IsOn(file, i, part))
             {
-                box = box.Include(GetBox(file, i));
+                Bounds one = GetBox(file, i);
+                box = box.Include(one);
             }
         }
 
@@ -72,7 +73,8 @@ public static class PropCarpenter
         Bounds box = Bounds.Empty;
         for (int i = 0; i < file.Parts.Length; i++)
         {
-            box = box.Include(GetBox(file, i));
+            Bounds one = GetBox(file, i);
+            box = box.Include(one);
         }
 
         return box;
@@ -136,7 +138,8 @@ public static class PropCarpenter
     public static void Resize(PropFile file, int part, int axis, int side, float length)
     {
         ref PropPart changed = ref file.Parts[part];
-        length = MathF.Max(MathF.Round(length, 4), Least);
+        length = MathF.Round(length, 4);
+        length = MathF.Max(length, Least);
         Bounds before = changed.Shape.GetBounds();
         float was = before.Max[axis] - before.Min[axis];
         bool isRound = changed.ShapeType == PropShapeType.Cylinder || changed.ShapeType == PropShapeType.Lathe;
@@ -182,7 +185,8 @@ public static class PropCarpenter
 
         Vector3 way = Vector3.Zero;
         way[axis] = (length - was) * moves;
-        changed.Place.Translation = Round(changed.Place.Translation + Vector3.TransformNormal(way, changed.Place));
+        way = Vector3.TransformNormal(way, changed.Place);
+        changed.Place.Translation = Round(changed.Place.Translation + way);
     }
 
     /// <summary>Moves or turns a part with all that is on it, their joints, and the lights and places that ride them.</summary>
@@ -198,7 +202,8 @@ public static class PropCarpenter
             ref PropPart moved = ref file.Parts[i];
             moved.Place = moved.Place * way;
             moved.Place.Translation = Round(moved.Place.Translation);
-            moved.Joint.Point = Round(Vector3.Transform(moved.Joint.Point, way));
+            Vector3 point = Vector3.Transform(moved.Joint.Point, way);
+            moved.Joint.Point = Round(point);
             Vector3 axis = Vector3.TransformNormal(moved.Joint.Axis, way);
             if (moved.Joint.Type != PropJointType.None)
             {
@@ -212,7 +217,8 @@ public static class PropCarpenter
             ref PropHelper rides = ref file.Helpers[i];
             if (rides.Part >= 0 && IsOn(file, rides.Part, part))
             {
-                rides.Position = Round(Vector3.Transform(rides.Position, way));
+                Vector3 position = Vector3.Transform(rides.Position, way);
+                rides.Position = Round(position);
                 rides.Rotation = Quaternion.Normalize(turn * rides.Rotation);
             }
         }
@@ -243,7 +249,8 @@ public static class PropCarpenter
             copy.Name = "Part." + copy.Id;
             if (isNamed)
             {
-                copy.Name = FindName(file, StripNumber(file.Parts[i].Name));
+                string name = StripNumber(file.Parts[i].Name);
+                copy.Name = FindName(file, name);
             }
 
             if (i != part)
@@ -348,9 +355,10 @@ public static class PropCarpenter
 
         Matrix4x4 back;
         Matrix4x4.Invert(whole.Place, out back);
-        Vector3 opens = PropFace.GetAxis(Vector3.TransformNormal(way, back));
+        Vector3 opens = Vector3.TransformNormal(way, back);
         PropFace face = PropFace.Of(opens, 0);
-        float board = Math.Clamp(MathF.Min(size.X, size.Y) * 0.05f, 0.012f, 0.03f);
+        float narrow = MathF.Min(size.X, size.Y);
+        float board = Math.Clamp(narrow * 0.05f, 0.012f, 0.03f);
         board = MathF.Round(board, 3);
         Vector3 half = size / 2;
         Bounds space = new Bounds(new Vector3(-half.X, 0, -half.Z), new Vector3(half.X, size.Y, half.Z));
@@ -363,11 +371,11 @@ public static class PropCarpenter
             names[3] = "Front";
         }
 
-        AddBoard(file, in whole, names[0], Cut(in space, -face.Across, board), part);
-        AddBoard(file, in whole, names[1], Cut(in space, face.Across, board), part);
+        AddBoard(file, in whole, names[0], in space, -face.Across, board, part);
+        AddBoard(file, in whole, names[1], in space, face.Across, board, part);
         Bounds between = new Bounds(space.Min + in1, space.Max - in1);
-        AddBoard(file, in whole, names[2], Cut(in between, face.Up, board), part);
-        AddBoard(file, in whole, names[3], Cut(in between, -face.Up, board), part);
+        AddBoard(file, in whole, names[2], in between, face.Up, board, part);
+        AddBoard(file, in whole, names[3], in between, -face.Up, board, part);
         Bounds inside = new Bounds(between.Min + in2, between.Max - in2);
         Bounds end = Cut(in inside, -face.Normal, board);
         ref PropPart last = ref file.Parts[part];
@@ -386,7 +394,8 @@ public static class PropCarpenter
 
         last.Shape = MakeShape(in last);
         Vector3 foot = new Vector3(end.Center.X, end.Min.Y, end.Center.Z);
-        last.Place.Translation = Round(Vector3.Transform(foot, whole.Place));
+        foot = Vector3.Transform(foot, whole.Place);
+        last.Place.Translation = Round(foot);
         return true;
     }
 
@@ -409,7 +418,8 @@ public static class PropCarpenter
         Bounds space = GetSpace(in face, low + new Vector2(0.001f), high - new Vector2(0.001f), Gap, Gap + thickness);
         Bounds whole = GetBox(file);
         int look = FindFrontLook(file, in face);
-        int door = AddBox(file, FindName(file, name), in space, look, -1);
+        name = FindName(file, name);
+        int door = AddBox(file, name, in space, look, -1);
         file.Parts[door].Bevel = 0.003f;
         PropEdgeType edge = PropEdgeType.Top;
         if (!isLid)
@@ -446,7 +456,8 @@ public static class PropCarpenter
     {
         Open(file, in face, low, high);
         Bounds whole = GetBox(file);
-        float depth = Vector3.Dot(whole.Max - whole.Min, Vector3.Abs(face.Normal));
+        Vector3 deep = Vector3.Abs(face.Normal);
+        float depth = Vector3.Dot(whole.Max - whole.Min, deep);
         Bounds room = GetSpace(in face, low + new Vector2(DrawerInset), high - new Vector2(DrawerInset), Gap - depth, Gap);
         for (int i = 0; i < file.Parts.Length; i++)
         {
@@ -459,7 +470,8 @@ public static class PropCarpenter
 
         int look = FindFrontLook(file, in face);
         Bounds front = GetSpace(in face, low + new Vector2(0.001f), high - new Vector2(0.001f), Gap, Gap + DoorThickness);
-        int drawer = AddBox(file, FindName(file, "Drawer"), in front, look, -1);
+        string name = FindName(file, "Drawer");
+        int drawer = AddBox(file, name, in front, look, -1);
         file.Parts[drawer].Bevel = 0.003f;
         int inner = FindLook(file, "Pine", Pine);
         PropFace inside = face;
@@ -469,13 +481,15 @@ public static class PropCarpenter
         Vector2 least = Vector2.Min(from, to);
         Vector2 most = Vector2.Max(from, to);
         most.Y -= (most.Y - least.Y) * 0.2f;
-        float near = MathF.Max(Vector3.Dot(room.Min, face.Normal), Vector3.Dot(room.Max, face.Normal));
-        float far = MathF.Min(Vector3.Dot(room.Min, face.Normal), Vector3.Dot(room.Max, face.Normal));
+        float first = Vector3.Dot(room.Min, face.Normal);
+        float last = Vector3.Dot(room.Max, face.Normal);
+        float near = MathF.Max(first, last);
+        float far = MathF.Min(first, last);
         Vector2 wall = new Vector2(DrawerWall, 0);
-        AddWall(file, in inside, least, new Vector2(most.X, least.Y + DrawerWall), far, near, inner, drawer, true);
-        AddWall(file, in inside, least, new Vector2(least.X + DrawerWall, most.Y), far, near, inner, drawer, false);
-        AddWall(file, in inside, new Vector2(most.X - DrawerWall, least.Y), most, far, near, inner, drawer, false);
-        AddWall(file, in inside, least + wall, most - wall, far, far + DrawerWall, inner, drawer, false);
+        AddWall(file, name + " floor", in inside, least, new Vector2(most.X, least.Y + DrawerWall), far, near, inner, drawer, true);
+        AddWall(file, name + " left", in inside, least, new Vector2(least.X + DrawerWall, most.Y), far, near, inner, drawer, false);
+        AddWall(file, name + " right", in inside, new Vector2(most.X - DrawerWall, least.Y), most, far, near, inner, drawer, false);
+        AddWall(file, name + " back", in inside, least + wall, most - wall, far, far + DrawerWall, inner, drawer, false);
         Slide(file, drawer, face.Normal, (near - far) * DrawerShare);
         Vector2 middle = (low + high) / 2;
         float width = high.X - low.X;
@@ -498,13 +512,13 @@ public static class PropCarpenter
         Bounds box = GetBox(file, part);
         Vector3 half = box.Extents;
         Vector3 way = GetWay(in face, edge);
-        Vector3 toEdge = way * MathF.Abs(Vector3.Dot(half, way));
-        Vector3 behind = face.Normal * MathF.Abs(Vector3.Dot(half, face.Normal));
+        Vector3 toEdge = half * way;
+        Vector3 behind = half * face.Normal;
         ref PropJoint joint = ref file.Parts[part].Joint;
         bool isNew = joint.Type != PropJointType.Hinge;
         joint.Type = PropJointType.Hinge;
         joint.Point = Round(box.Center + toEdge - behind);
-        joint.Axis = Vector3.Normalize(Vector3.Cross(-way, face.Normal));
+        joint.Axis = Vector3.Cross(-way, face.Normal);
         joint.Min = 0;
         joint.Max = float.DegreesToRadians(degrees);
         joint.Open = joint.Max;
@@ -524,7 +538,8 @@ public static class PropCarpenter
         joint.Axis = way;
         joint.Point = Vector3.Zero;
         joint.Min = 0;
-        joint.Max = MathF.Max(MathF.Round(metres, 2), 0.01f);
+        metres = MathF.Round(metres, 2);
+        joint.Max = MathF.Max(metres, 0.01f);
         joint.Open = joint.Max;
         if (isNew)
         {
@@ -573,7 +588,8 @@ public static class PropCarpenter
             normal = -normal;
         }
 
-        float level = Vector3.Dot(box.Center, normal) + MathF.Abs(Vector3.Dot(size, normal));
+        float thick = Vector3.Dot(size, normal);
+        float level = Vector3.Dot(box.Center, normal) + MathF.Abs(thick);
         return PropFace.Of(normal, level);
     }
 
@@ -581,7 +597,8 @@ public static class PropCarpenter
     public static PropEdgeType FindEdge(PropFile file, int part)
     {
         PropFace face = FindFront(file, part);
-        Vector2 middle = face.ToFlat(GetBox(file, part).Center);
+        Bounds box = GetBox(file, part);
+        Vector2 middle = face.ToFlat(box.Center);
         Vector2 way = face.ToFlat(file.Parts[part].Joint.Point) - middle;
         if (MathF.Abs(way.X) >= MathF.Abs(way.Y))
         {
@@ -760,8 +777,9 @@ public static class PropCarpenter
     private static string StripNumber(string name)
     {
         int dot = name.LastIndexOf('.');
+        ReadOnlySpan<char> end = name.AsSpan(dot + 1);
         int number;
-        if (dot > 0 && int.TryParse(name.AsSpan(dot + 1), out number))
+        if (dot > 0 && int.TryParse(end, out number))
         {
             return name.Substring(0, dot);
         }
@@ -865,9 +883,12 @@ public static class PropCarpenter
     }
 
     // A board of a hollowed box, turned as that was.
-    private static void AddBoard(PropFile file, in PropPart whole, string name, Bounds space, int part)
+    // A board of the space's side the way points to.
+    private static void AddBoard(PropFile file, in PropPart whole, string name, in Bounds space, Vector3 way, float thickness, int part)
     {
-        int board = AddBox(file, FindName(file, name), in space, whole.Look, whole.Parent);
+        Bounds slice = Cut(in space, way, thickness);
+        name = FindName(file, name);
+        int board = AddBox(file, name, in slice, whole.Look, whole.Parent);
         file.Parts[board].Place = file.Parts[board].Place * whole.Place;
         file.Parts[board].Place.Translation = Round(file.Parts[board].Place.Translation);
         file.Parts[board].Matter = whole.Matter;
@@ -878,10 +899,11 @@ public static class PropCarpenter
         }
     }
 
-    private static void AddWall(PropFile file, in PropFace face, Vector2 low, Vector2 high, float far, float near, int look, int parent, bool isSolid)
+    private static void AddWall(PropFile file, string name, in PropFace face, Vector2 low, Vector2 high, float far, float near, int look, int parent, bool isSolid)
     {
         Bounds space = GetSpace(in face, low, high, far, near);
-        int wall = AddBox(file, string.Empty, in space, look, parent);
+        name = FindName(file, name);
+        int wall = AddBox(file, name, in space, look, parent);
         file.Parts[wall].IsSolid = isSolid;
     }
 
@@ -890,7 +912,8 @@ public static class PropCarpenter
         int look = FindLook(file, "Brass", Brass);
         Vector3 foot = face.ToPoint(at, over);
         Quaternion turn = GetTurn(face.Normal);
-        int knob = Add(file, PropShapeType.Cylinder, string.Empty, foot, turn, Vector3.One, look, parent);
+        string name = FindName(file, "Knob");
+        int knob = Add(file, PropShapeType.Cylinder, name, foot, turn, Vector3.One, look, parent);
         ref PropPart round = ref file.Parts[knob];
         round.ShapeType = PropShapeType.Lathe;
         round.Lathe = Knob;
@@ -912,7 +935,8 @@ public static class PropCarpenter
             return Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI);
         }
 
-        Vector3 axis = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, normal));
+        Vector3 axis = Vector3.Cross(Vector3.UnitY, normal);
+        axis = Vector3.Normalize(axis);
         return Quaternion.CreateFromAxisAngle(axis, MathF.PI / 2);
     }
 
@@ -931,11 +955,12 @@ public static class PropCarpenter
     {
         Vector2 middle = (low + high) / 2;
         Vector3 inside = face.ToPoint(middle, -0.02f);
+        Vector3 deep = Vector3.Abs(face.Normal);
         for (int i = 0; i < file.Parts.Length; i++)
         {
             Bounds box = GetBox(file, i);
             bool isAround = Vector3.Clamp(inside, box.Min, box.Max) == inside;
-            float depth = Vector3.Dot(box.Max - box.Min, Vector3.Abs(face.Normal));
+            float depth = Vector3.Dot(box.Max - box.Min, deep);
             if (isAround && depth > 0.1f && file.FindMoving(i) < 0 && Hollow(file, i, face.Normal))
             {
                 return;
@@ -998,8 +1023,9 @@ public static class PropCarpenter
         joint.Leader = -1;
     }
 
+    // To a tenth of a millimetre.
     private static Vector3 Round(Vector3 place)
     {
-        return new Vector3(MathF.Round(place.X, 4), MathF.Round(place.Y, 4), MathF.Round(place.Z, 4));
+        return Vector3.Round(place * 10000) / 10000;
     }
 }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 using Straylight.Editor.Inspector;
 
@@ -81,13 +82,17 @@ public sealed class NumberStrip : Panel
             width = Math.Max(0, (width - Gap * (count - 1)) / count);
         }
 
+        // From one whole pixel to another: a cell of 95.3 is drawn 96 wide, and three of them would run out of the row.
+        double scale = LayoutHelper.GetLayoutScale(this);
         double x = 0;
         double y = 0;
         foreach (Control child in Children)
         {
             if (child.IsVisible)
             {
-                Rect bounds = new Rect(x, y, width, height);
+                double left = LayoutHelper.RoundLayoutValue(x, scale);
+                double right = LayoutHelper.RoundLayoutValue(x + width, scale);
+                Rect bounds = new Rect(left, y, right - left, height);
                 child.Arrange(bounds);
                 if (_stack)
                 {

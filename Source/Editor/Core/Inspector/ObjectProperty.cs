@@ -13,6 +13,8 @@ public sealed class ObjectProperty(object target, JsonPropertyInfo property, Act
 
     public Type Type => property.PropertyType;
 
+    public JsonPropertyInfo Info => property;
+
     public bool CanWrite => property.Set is not null;
 
     public bool AcceptsNull => property.IsSetNullable;

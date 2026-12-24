@@ -14,6 +14,7 @@ public sealed class DefinitionCell : ObservableObject
         _property = property;
         Field = field;
         Known = property.Get();
+        Look();
     }
 
     public FieldViewModel Field { get; }
@@ -36,6 +37,12 @@ public sealed class DefinitionCell : ObservableObject
         }
     }
 
+    /// <summary>What its lines do with the number, a sign for each: +, × or =; empty where there is none or but one way.</summary>
+    public string Signs { get; private set; } = string.Empty;
+
+    /// <summary>The same in words, a line for each; null where no line says anything.</summary>
+    public string? Words { get; private set; }
+
     /// <summary>The value the table last saw, by which it finds what an edit changed.</summary>
     internal object? Known { get; private set; }
 
@@ -49,7 +56,7 @@ public sealed class DefinitionCell : ObservableObject
         }
 
         Known = value;
-        OnPropertyChanged(nameof(IsUnsaid));
+        Look();
         return true;
     }
 
@@ -59,7 +66,28 @@ public sealed class DefinitionCell : ObservableObject
         Known = value;
         _property.Set(value);
         Field.Refresh();
-        OnPropertyChanged(nameof(IsUnsaid));
+        Look();
+    }
+
+    private void Look()
+    {
+        LineValue? line = _property as LineValue;
+        if (line is null)
+        {
+            return;
+        }
+
+        string signs;
+        string words;
+        line.Tell(out signs, out words);
+        Signs = signs;
+        Words = null;
+        if (words.Length > 0)
+        {
+            Words = words;
+        }
+
+        OnPropertyChanged(string.Empty);
     }
 
     /// <summary>Which of two values of one column comes first: numbers and choices by their order, anything else as it is written.</summary>

@@ -298,7 +298,7 @@ public sealed class CourtyardHudTests
         line.Share.Should().BeApproximately(0.5f, 0.001f);
         line.Limit.Should().Be("OF 10");
         line.Blocks[0].Parts.Select(part => part.Name + " " + part.Value + " " + part.Note).Should().Equal("Base 4 ", "Good manners +1 STATE");
-        line.Blocks[1].Parts.Select(part => part.Name + " " + part.Value + " " + part.Note).Should().Equal("Ask 72 % CHECK", "Silver tongue 5 / 8 PERK");
+        line.Blocks[1].Parts.Select(part => part.Name + " " + part.Value + " " + part.Note).Should().Equal("Ask 72 % CHECK", "Silver tongue 5 / 8 PERK", "Ring 72 % BELL");
         page.Card.Should().BeSameAs(line);
     }
 

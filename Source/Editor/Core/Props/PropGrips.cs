@@ -79,7 +79,8 @@ public sealed class PropGrips
         int helper = _editing.ChosenHelper;
         if (helper >= 0 && file.Helpers[helper].Type == PropHelperType.Light)
         {
-            Take(PropGripType.Reach, GetReach(in file.Helpers[helper]), pixel, width, height, ref least);
+            Vector3 reach = GetReach(in file.Helpers[helper]);
+            Take(PropGripType.Reach, reach, pixel, width, height, ref least);
         }
 
         if (part < 0)
@@ -89,7 +90,8 @@ public sealed class PropGrips
 
         if (file.Parts[part].Joint.Type != PropJointType.None)
         {
-            Take(PropGripType.Opening, GetOpening(file, part), pixel, width, height, ref least);
+            Vector3 opening = GetOpening(file, part);
+            Take(PropGripType.Opening, opening, pixel, width, height, ref least);
         }
 
         if (file.Parts[part].Joint.Type == PropJointType.Hinge)
@@ -100,7 +102,8 @@ public sealed class PropGrips
         for (int i = 0; i < Sides && ShowsSides; i++)
         {
             float before = least;
-            Take(PropGripType.Side, GetSide(i), pixel, width, height, ref least);
+            Vector3 side = GetSide(i);
+            Take(PropGripType.Side, side, pixel, width, height, ref least);
             if (least < before)
             {
                 _side = i;
@@ -168,7 +171,8 @@ public sealed class PropGrips
                 color = Lit;
             }
 
-            overlay.AddDot(GetSide(i), DotSize, color);
+            Vector3 side = GetSide(i);
+            overlay.AddDot(side, DotSize, color);
         }
 
         if (chosen.Joint.Type == PropJointType.Hinge)
@@ -191,7 +195,8 @@ public sealed class PropGrips
         }
 
         Vector3 arm = GetArm(file, part);
-        return joint.Point + Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(joint.Axis, joint.Open));
+        Quaternion turn = Quaternion.CreateFromAxisAngle(joint.Axis, joint.Open);
+        return joint.Point + Vector3.Transform(arm, turn);
     }
 
     /// <summary>The middle of a side of the part chosen: twice the axis, and one more for the side it points to.</summary>
@@ -225,7 +230,8 @@ public sealed class PropGrips
     {
         Bounds box = PropCarpenter.GetBox(file, part);
         Vector3 axis = file.Parts[part].Joint.Axis;
-        return box.Center + (axis * Vector3.Dot(box.Extents, Vector3.Abs(axis)));
+        Vector3 deep = Vector3.Abs(axis);
+        return box.Center + (axis * Vector3.Dot(box.Extents, deep));
     }
 
     private static Vector3 GetReach(in PropHelper light)
@@ -257,7 +263,8 @@ public sealed class PropGrips
             return false;
         }
 
-        float range = Math.Clamp(MathF.Round(along, 1), 0.2f, 60);
+        float range = MathF.Round(along, 1);
+        range = Math.Clamp(range, 0.2f, 60);
         if (range == light.Range)
         {
             return false;
@@ -278,8 +285,8 @@ public sealed class PropGrips
         }
 
         Vector2 way = face.ToFlat(hit - box.Center);
-        way.X /= MathF.Abs(Vector3.Dot(box.Extents, face.Across));
-        way.Y /= MathF.Abs(Vector3.Dot(box.Extents, face.Up));
+        Vector2 half = face.ToFlat(box.Extents);
+        way /= Vector2.Abs(half);
         PropEdgeType edge = PropEdgeType.Left;
         if (MathF.Abs(way.X) >= MathF.Abs(way.Y))
         {
@@ -302,8 +309,10 @@ public sealed class PropGrips
             return false;
         }
 
-        float degrees = float.RadiansToDegrees(MathF.Abs(file.Parts[part].Joint.Open));
-        PropCarpenter.Hang(file, part, edge, MathF.Round(degrees));
+        float open = MathF.Abs(file.Parts[part].Joint.Open);
+        float degrees = float.RadiansToDegrees(open);
+        degrees = MathF.Round(degrees);
+        PropCarpenter.Hang(file, part, edge, degrees);
         return true;
     }
 
@@ -312,13 +321,15 @@ public sealed class PropGrips
         ref PropJoint joint = ref file.Parts[part].Joint;
         if (joint.Type == PropJointType.Slider)
         {
+            Vector3 front = GetFrontMiddle(file, part);
             float along;
-            if (!ray.ClosestOnLine(GetFrontMiddle(file, part), joint.Axis, out along))
+            if (!ray.ClosestOnLine(front, joint.Axis, out along))
             {
                 return false;
             }
 
-            float metres = Math.Clamp(MathF.Round(along, 2), 0.02f, 5);
+            float metres = MathF.Round(along, 2);
+            metres = Math.Clamp(metres, 0.02f, 5);
             if (metres == joint.Open)
             {
                 return false;
@@ -336,14 +347,18 @@ public sealed class PropGrips
 
         Vector3 arm = GetArm(file, part);
         Vector3 way = hit - joint.Point;
-        float sine = Vector3.Dot(Vector3.Cross(arm, way), joint.Axis);
-        float turned = float.RadiansToDegrees(MathF.Atan2(sine, Vector3.Dot(arm, way)));
+        Vector3 across = Vector3.Cross(arm, way);
+        float sine = Vector3.Dot(across, joint.Axis);
+        float cosine = Vector3.Dot(arm, way);
+        float angle = MathF.Atan2(sine, cosine);
+        float turned = float.RadiansToDegrees(angle);
         if (turned < -90)
         {
             turned = MostDegrees;
         }
 
-        float degrees = Math.Clamp(MathF.Round(turned / DegreeStep) * DegreeStep, LeastDegrees, MostDegrees);
+        float degrees = MathF.Round(turned / DegreeStep) * DegreeStep;
+        degrees = Math.Clamp(degrees, LeastDegrees, MostDegrees);
         float open = float.DegreesToRadians(degrees);
         if (MathF.Abs(open - joint.Open) < 1e-4f)
         {
@@ -406,7 +421,8 @@ public sealed class PropGrips
 
     private void Take(PropGripType type, Vector3 at, Vector2 pixel, int width, int height, ref float least)
     {
-        float far = Vector2.Distance(_camera.Project(at, width, height), pixel);
+        Vector2 shown = _camera.Project(at, width, height);
+        float far = Vector2.Distance(shown, pixel);
         if (far < least)
         {
             least = far;
@@ -429,7 +445,7 @@ public sealed class PropGrips
     {
         ref readonly PropJoint joint = ref file.Parts[part].Joint;
         Bounds box = PropCarpenter.GetBox(file, part);
-        Vector3 pin = joint.Axis * MathF.Abs(Vector3.Dot(box.Extents, joint.Axis));
+        Vector3 pin = joint.Axis * Vector3.Dot(box.Extents, joint.Axis);
         Vector3 arm = GetArm(file, part);
         Vector3 before = joint.Point + arm;
         for (int i = 1; i <= ArcSteps; i++)
@@ -445,9 +461,11 @@ public sealed class PropGrips
         open *= Matrix4x4.CreateFromAxisAngle(joint.Axis, joint.Open);
         open *= Matrix4x4.CreateTranslation(joint.Point);
         overlay.AddDashedBox(box.Min, box.Max, in open, Shape, 1);
-        overlay.AddLine(joint.Point - pin, joint.Point + pin, GetColor(PropGripType.Hinge), 4);
-        overlay.AddDot(joint.Point, DotSize, GetColor(PropGripType.Hinge));
-        overlay.AddDot(before, DotSize + 1, GetColor(PropGripType.Opening));
+        Vector4 hinge = GetColor(PropGripType.Hinge);
+        Vector4 opening = GetColor(PropGripType.Opening);
+        overlay.AddLine(joint.Point - pin, joint.Point + pin, hinge, 4);
+        overlay.AddDot(joint.Point, DotSize, hinge);
+        overlay.AddDot(before, DotSize + 1, opening);
     }
 
     private void DrawSlide(OverlayBuilder overlay, PropFile file, int part)
@@ -460,7 +478,8 @@ public sealed class PropGrips
         overlay.AddDashedBox(box.Min, box.Max, in open, Shape, 1);
         overlay.AddLine(from, to, Chosen, 2);
         overlay.AddDot(from, 3, Chosen);
-        overlay.AddDot(to, DotSize + 1, GetColor(PropGripType.Opening));
+        Vector4 opening = GetColor(PropGripType.Opening);
+        overlay.AddDot(to, DotSize + 1, opening);
     }
 
     private void DrawHelper(OverlayBuilder overlay, in PropHelper helper, bool isChosen)
@@ -491,7 +510,8 @@ public sealed class PropGrips
         if (helper.Cone > 0)
         {
             Vector3 aim = GetAim(in helper);
-            float radius = helper.Range * MathF.Tan(float.DegreesToRadians(helper.Cone));
+            float half = float.DegreesToRadians(helper.Cone);
+            float radius = helper.Range * MathF.Tan(half);
             Vector3 end = helper.Position + (aim * helper.Range);
             overlay.AddCircle(end, aim, radius, Shape, 1.5f);
             Vector3 first;
@@ -509,6 +529,7 @@ public sealed class PropGrips
 
         Vector3 reach = GetReach(in helper);
         overlay.AddLine(helper.Position, reach, Chosen, 1.5f);
-        overlay.AddDot(reach, DotSize, GetColor(PropGripType.Reach));
+        Vector4 shown = GetColor(PropGripType.Reach);
+        overlay.AddDot(reach, DotSize, shown);
     }
 }

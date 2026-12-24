@@ -436,6 +436,30 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AsksTheNameOfWhatOpensInItsCreator()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        List<AssetType> asked = new List<AssetType>();
+        List<string> opened = new List<string>();
+        browser.NameAsked += asked.Add;
+        browser.Opened += entry => opened.Add(entry.Path);
+
+        browser.NewChoices.Single(static choice => choice.Name == "Prop").Run();
+
+        asked.Should().Equal(AssetTypes.Prop);
+        browser.Assets.Should().BeEmpty();
+        browser.FindNewName(AssetTypes.Prop).Should().Be("New Prop");
+
+        browser.Create(AssetTypes.Prop, "a/b");
+        browser.Assets.Should().BeEmpty();
+        browser.Status.Should().Contain("can't be a file name");
+
+        browser.Create(AssetTypes.Prop, "Cupboard");
+        browser.Create(AssetTypes.Prop, "Cupboard");
+        opened.Should().Equal("Cupboard.slprop", "Cupboard 2.slprop");
+    }
+
+    [Fact]
     public void CreatesFlowGraphsWithAStartNode()
     {
         AssetBrowserViewModel browser = _builder.Build();

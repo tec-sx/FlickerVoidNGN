@@ -26,7 +26,7 @@
         <controls:SearchBox x:Name="FileSearch" Classes="fileSearch" DockPanel.Dock="Left" Text="{Binding SearchText}" PlaceholderText="{Binding SearchHint}" VerticalAlignment="Center"
                             AutomationProperties.Name="Search Content" ToolTip.Tip="Search every file below the selected folder." />
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0">
-          <Button Classes="quiet" Click="HandleNewClick" AutomationProperties.Name="New" ToolTip.Tip="New: a folder or a file of a kind, in the selected folder (Shift+A).">
+          <Button x:Name="NewButton" Classes="quiet" Click="HandleNewClick" AutomationProperties.Name="New" ToolTip.Tip="New: a folder or a file of a kind, in the selected folder (Shift+A).">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
               <TextBlock Text="New" Classes="fileVerb" VerticalAlignment="Center" />

@@ -6,4 +6,7 @@ namespace Straylight.Framework.Rules;
 public interface INamedValues
 {
     void AddNames(List<string> into);
+
+    /// <summary>What a person reads for the id: the name of the definition that has it, else the tag's own.</summary>
+    string GetTitle(Tag id);
 }

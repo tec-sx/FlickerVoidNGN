@@ -12,8 +12,10 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Lists;
 using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Inspector;
 
 namespace Straylight.Editor.Tests.Controls;
 
@@ -50,6 +52,17 @@ internal sealed class KitControlsTestsBuilder
                 _window!.Close();
             },
             CancellationToken.None);
+    }
+
+    public static NumberStrip CreateNumbers()
+    {
+        NumberStrip strip = new NumberStrip();
+        for (int i = 0; i < 3; i++)
+        {
+            strip.Children.Add(new DragNumberBox { Axis = "X", Value = 20.8 });
+        }
+
+        return strip;
     }
 
     public static void Settle() => Dispatcher.UIThread.RunJobs();

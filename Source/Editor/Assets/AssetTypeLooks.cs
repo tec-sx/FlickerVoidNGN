@@ -20,6 +20,9 @@ public static class AssetTypeLooks
 
     public static FuncValueConverter<string?, IBrush> PathBrush { get; } = new(static path => GetBrush(AssetTypes.Find(path ?? "")));
 
+    /// <summary>A file's name is cut at its end; a tag, which no file type knows, at its start, as its last word tells it from the others.</summary>
+    public static FuncValueConverter<string?, TextTrimming> PathTrimming { get; } = new(GetTrimming);
+
     /// <summary>Whether a tile is a folder's, drawn with a dashed frame.</summary>
     public static FuncValueConverter<AssetType?, bool> IsFolder { get; } = new(static type => type == AssetTypes.Folder);
 
@@ -30,6 +33,17 @@ public static class AssetTypeLooks
 
     /// <summary>A brush of a colour written as <c>#RRGGBB</c>, such as a filter chip's; transparent for none.</summary>
     public static FuncValueConverter<string?, IBrush> HexBrush { get; } = new(GetHexBrush);
+
+    private static TextTrimming GetTrimming(string? path)
+    {
+        AssetType type = AssetTypes.Find(path ?? string.Empty);
+        if (type == AssetTypes.Other)
+        {
+            return TextTrimming.LeadingCharacterEllipsis;
+        }
+
+        return TextTrimming.CharacterEllipsis;
+    }
 
     private static IBrush GetHexBrush(string? hex)
     {

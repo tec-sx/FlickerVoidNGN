@@ -14,7 +14,7 @@ public sealed partial class DefinitionColumn : ObservableObject
     public string Label { get; }
 
     /// <summary>Its cell in each row; -1 for the names.</summary>
-    public int Index { get; }
+    public int Index { get; internal set; }
 
     /// <summary>Whether its cells hold values, which can be copied from row to row; the names can't.</summary>
     public bool HasValues

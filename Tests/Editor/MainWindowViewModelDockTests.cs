@@ -7,6 +7,7 @@ using Straylight.Editor.Assets;
 using Straylight.Editor.Controls.Timelines;
 using Straylight.Editor.Core.Environments;
 using Straylight.Editor.Environments;
+using Straylight.Editor.Props;
 using Straylight.Editor.Tests.Documents;
 using Straylight.Editor.Viewports;
 
@@ -88,6 +89,22 @@ public sealed class MainWindowViewModelDockTests : IDisposable
         main.ToggleContent();
         main.Docks.Content.IsShown.Should().BeTrue();
         main.IsDayDockOpen.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ACreatorTakesTheWholeViewButLeavesAPinnedDrawer()
+    {
+        _builder.WithFile("Box.slprop", PropPresets.WriteNew(string.Empty));
+        MainWindowViewModel main = _builder.ViewModel;
+        main.ToggleContent();
+        _builder.OpenInBrowser("Box.slprop", AssetTypes.Prop);
+        main.Creation.Should().NotBeNull();
+        main.IsContentOpen.Should().BeFalse();
+
+        main.ToggleContent();
+        main.IsContentPinned = true;
+        _builder.OpenInBrowser("Box.slprop", AssetTypes.Prop);
+        main.IsContentOpen.Should().BeTrue();
     }
 
     [Fact]

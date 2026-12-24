@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
@@ -18,7 +20,7 @@ public sealed partial class DefinitionRowViewModel : ObservableObject
 
     private readonly DefinitionTableViewModel _table;
     private readonly DataDocument _document;
-    private readonly List<DefinitionCell> _cells = new List<DefinitionCell>();
+    private readonly ObservableCollection<DefinitionCell> _cells = new ObservableCollection<DefinitionCell>();
 
     public DefinitionRowViewModel(DefinitionTableViewModel table, string path, DataDocument document, FindContentFiles files)
     {
