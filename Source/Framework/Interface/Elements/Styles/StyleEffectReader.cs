@@ -10,6 +10,12 @@ internal static class StyleEffectReader
     /// <summary>The word of a sweep said as a part of the sweep there is, instead of in degrees.</summary>
     public const byte Part = 1;
 
+    /// <summary>How far a glitch's colours part, of how far its slices slip, where nothing is said of it.</summary>
+    public const float SplitOfSlip = 0.35f;
+
+    /// <summary>How high a glitch's slices are where nothing is said of it.</summary>
+    public const float UsualSlice = 6;
+
     // 12 $accent, 0 6 24 #00000080 for one that lies aside, inside 12 $accent, the numbers or the colour alone, or none.
     public static void ReadGlow(StyleDeclaration declaration, List<string> words, ref StyleValue value)
     {
@@ -135,6 +141,83 @@ internal static class StyleEffectReader
         {
             value.HasNumbers = true;
             value.Second = StyleValueReader.ReadNumber(declaration, words[1]);
+        }
+    }
+
+    // 10, or 10 6 4 for how far slices slip, how high they are and how far the colours part, with every 5s for bursts; or none.
+    public static void ReadGlitch(StyleDeclaration declaration, List<string> words, ref StyleValue value)
+    {
+        const string Wanted = "it takes how far slices slip, 10, with how high they are and how far the colours part after it, 10 6 4, and every 5s for one that comes in bursts; or none";
+        value.HasNumbers = true;
+        value.Second = UsualSlice;
+        if (words.Count == 1 && words[0] == "none")
+        {
+            return;
+        }
+
+        float[] numbers = new float[3];
+        int count = 0;
+        float number;
+        while (count < 3 && count < words.Count && StyleValueReader.TryReadNumber(words[count], out number) && number >= 0)
+        {
+            numbers[count] = number;
+            count++;
+        }
+
+        bool isEvery = words.Count == count + 2 && words[count] == "every" && StyleValueReader.TryReadSeconds(words[count + 1], out value.Fourth);
+        if (count == 0 || (count != words.Count && !isEvery))
+        {
+            throw StyleValueReader.Wrong(declaration, string.Join(" ", words), Wanted);
+        }
+
+        value.Number = numbers[0];
+        value.Third = numbers[0] * SplitOfSlip;
+        if (count > 1)
+        {
+            value.Second = numbers[1];
+        }
+
+        if (count > 2)
+        {
+            value.Third = numbers[2];
+        }
+    }
+
+    // 4 $accent, or 4 300 $accent 0.8s for how far it moves things, how far it runs, its light and how long it takes; or none.
+    public static void ReadRipple(StyleDeclaration declaration, List<string> words, ref StyleValue value)
+    {
+        const string Wanted = "it takes how far it moves things and its light, 4 $accent, with how far it runs between them and how long it takes at the end, 4 300 $accent 0.8s; or none";
+        const float UsualSeconds = 0.6f;
+        value.HasNumbers = true;
+        if (words.Count == 1 && words[0] == "none")
+        {
+            return;
+        }
+
+        int count = words.Count;
+        value.Third = UsualSeconds;
+        float seconds;
+        if (StyleValueReader.TryReadSeconds(words[count - 1], out seconds))
+        {
+            value.Third = seconds;
+            count--;
+        }
+
+        if (count == 0 || !StyleValueReader.TryReadNumber(words[0], out value.Number) || value.Number < 0)
+        {
+            throw StyleValueReader.Wrong(declaration, string.Join(" ", words), Wanted);
+        }
+
+        int at = 1;
+        if (at < count && StyleValueReader.TryReadNumber(words[at], out value.Second))
+        {
+            at++;
+        }
+
+        if (at < count)
+        {
+            List<string> color = words.GetRange(at, count - at);
+            value.Color = StyleValueReader.ReadColor(declaration, color, 0);
         }
     }
 

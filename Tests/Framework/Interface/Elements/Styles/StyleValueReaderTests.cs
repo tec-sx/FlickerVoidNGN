@@ -208,6 +208,32 @@ public sealed class StyleValueReaderTests
     }
 
     [Theory]
+    [InlineData("10", 10, 6, 3.5f, 0)]
+    [InlineData("10 8", 10, 8, 3.5f, 0)]
+    [InlineData("0 8 2", 0, 8, 2, 0)]
+    [InlineData("10 every 5s", 10, 6, 3.5f, 5)]
+    [InlineData("none", 0, 6, 0, 0)]
+    public void AGlitchSaysHowFarHowHighHowApartAndHowOften(string text, float slip, float slice, float split, float every)
+    {
+        StyleValue glitch = Read("glitch", text);
+
+        new[] { glitch.Number, glitch.Second, glitch.Third, glitch.Fourth }.Should().Equal(slip, slice, split, every);
+    }
+
+    [Theory]
+    [InlineData("4", 4, 0, 0.6f, 0)]
+    [InlineData("4 white", 4, 0, 0.6f, 0xFFFFFFFF)]
+    [InlineData("4 300 white 50% 0.8s", 4, 300, 0.8f, 0x80FFFFFF)]
+    [InlineData("none", 0, 0, 0, 0)]
+    public void ARippleSaysHowMuchHowFarItsLightAndHowLong(string text, float push, float reach, float seconds, uint color)
+    {
+        StyleValue ripple = Read("ripple", text);
+
+        new[] { ripple.Number, ripple.Second, ripple.Third }.Should().Equal(push, reach, seconds);
+        ripple.Color.Should().Be(color);
+    }
+
+    [Theory]
     [InlineData("stripes(-45, 12, 4, white, black)", PaintPatternType.Stripes, -45, 12, 4, 0xFF000000)]
     [InlineData("grid(32, 1, white)", PaintPatternType.Grid, 0, 32, 1, 0)]
     [InlineData("dots(12, 3, white, black 50%)", PaintPatternType.Dots, 0, 12, 3, 0x80000000)]
@@ -246,6 +272,9 @@ public sealed class StyleValueReaderTests
     [InlineData("segments", "12", "*the gap between them*")]
     [InlineData("segments", "4 2 up", "*down, around or lean 20*")]
     [InlineData("reveal", "2", "*from 0*")]
+    [InlineData("glitch", "10 every", "*every 5s*")]
+    [InlineData("glitch", "white", "*how far slices slip*")]
+    [InlineData("ripple", "white", "*how far it moves things*")]
     [InlineData("fill", "grid(32, white)", "*it is written grid(32, 1, $rule)*")]
     [InlineData("fill", "dots(0, 1, white)", "*more than 0*")]
     [InlineData("fill", "waves(3, white)", "*")]

@@ -26,6 +26,7 @@ internal struct GroupRow
 
     public int Group;
     public int Clip;
+    public int Warp;
 
     /// <summary>Whether neither it nor what it lies in is on its way somewhere.</summary>
     public bool IsStill;

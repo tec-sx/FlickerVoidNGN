@@ -18,15 +18,22 @@ public sealed class PaintList
     /// <summary>Groups a list holds at most, as a shape names its own in 16 bits.</summary>
     public const int MostGroups = 1 << 16;
 
+    /// <summary>The clips a list holds at most.</summary>
+    public const int MostClips = (1 << GroupRecord.WarpShift) - 1;
+
     private const float Radians = MathF.PI / 180;
 
     // Half the size of a box no target reaches past.
     private const float Everywhere = 1e6f;
 
+    // A ripple's waves, by how far it runs.
+    private const float WavesOfReach = 5;
+
     private ShapeRecord[] _shapes = new ShapeRecord[256];
     private GroupRecord[] _groups = new GroupRecord[16];
     private ClipRecord[] _clips = new ClipRecord[4];
     private FillRecord[] _fills = new FillRecord[4];
+    private WarpRecord[] _warps = new WarpRecord[2];
 
     public int ShapeCount { get; private set; }
 
@@ -35,6 +42,11 @@ public sealed class PaintList
     public int ClipCount { get; private set; }
 
     public int FillCount { get; private set; }
+
+    public int WarpCount { get; private set; }
+
+    /// <summary>The seconds gone by, for what moves by itself: glitches and ripples.</summary>
+    public float Seconds { get; set; }
 
     /// <summary>Goes up with every change, so what was drawn from the list tells whether it still holds.</summary>
     public int Version { get; private set; }
@@ -71,12 +83,21 @@ public sealed class PaintList
         }
     }
 
+    internal ReadOnlySpan<WarpRecord> Warps
+    {
+        get
+        {
+            return new ReadOnlySpan<WarpRecord>(_warps, 0, WarpCount);
+        }
+    }
+
     public void Clear()
     {
         ShapeCount = 0;
         GroupCount = 0;
         ClipCount = 0;
         FillCount = 0;
+        WarpCount = 0;
         Version++;
     }
 
@@ -99,6 +120,7 @@ public sealed class PaintList
 
         int group = GroupCount;
         GroupCount++;
+        _groups[group] = default;
         SetGroup(group, place, opacity, clip, isWhole);
         return group;
     }
@@ -109,7 +131,7 @@ public sealed class PaintList
         ref GroupRecord record = ref _groups[group];
         record.Place = place;
         record.Opacity = opacity;
-        record.Clip = (uint)(clip + 1);
+        record.Clip = (record.Clip & GroupRecord.WarpBits) | (uint)(clip + 1);
         if (isWhole && IsUpright(place))
         {
             record.Clip |= GroupRecord.WholeBit;
@@ -118,12 +140,71 @@ public sealed class PaintList
         Version++;
     }
 
+    /// <summary>Has a glitch or a ripple, or <see cref="None"/>, move the pixels of a group's shapes.</summary>
+    public void SetWarp(int group, int warp)
+    {
+        ref GroupRecord record = ref _groups[group];
+        record.Clip = (record.Clip & ~GroupRecord.WarpBits) | ((uint)(warp + 1) << GroupRecord.WarpShift);
+        Version++;
+    }
+
+    /// <summary>
+    /// Adds a glitch, counting its slices from a point of units whose place on the target is given, and returns its number. The clip
+    /// around it, or <see cref="None"/>, stays where it is; the warp around it, or <see cref="None"/>, moves what is in this one too.
+    /// </summary>
+    public int AddGlitch(in Matrix3x2 place, Vector2 position, in PaintGlitch glitch, int clip, int around)
+    {
+        int warp = AddWarp(clip, around);
+        SetGlitch(warp, place, position, glitch);
+        return warp;
+    }
+
+    /// <summary>Gives a glitch another place, or has it do more or less.</summary>
+    public void SetGlitch(int warp, in Matrix3x2 place, Vector2 position, in PaintGlitch glitch)
+    {
+        float scale = GetScale(place);
+        ref WarpRecord record = ref _warps[warp];
+        record.Middle = Vector2.Transform(position, place);
+        record.Push = glitch.Slip * scale;
+        record.Split = glitch.Split * scale;
+        record.Length = MathF.Max(glitch.Slice * scale, 1);
+        SetRoom(ref record, record.Push + record.Split);
+    }
+
+    /// <summary>Adds a ripple among units whose place on the target is given, inside a clip and a warp as a glitch is, and returns its number.</summary>
+    public int AddRipple(in Matrix3x2 place, in PaintRipple ripple, int clip, int around)
+    {
+        int warp = AddWarp(clip, around);
+        SetRipple(warp, place, ripple);
+        return warp;
+    }
+
+    /// <summary>Gives a ripple another place.</summary>
+    public void SetRipple(int warp, in Matrix3x2 place, in PaintRipple ripple)
+    {
+        float scale = GetScale(place);
+        ref WarpRecord record = ref _warps[warp];
+        record.Middle = Vector2.Transform(ripple.Middle, place);
+        record.Push = ripple.Push * scale;
+        record.Reach = ripple.Reach * scale;
+        record.Length = MathF.Max(record.Reach / WavesOfReach, 1);
+        record.Start = ripple.Start;
+        record.Speed = record.Reach / MathF.Max(ripple.Seconds, 0.001f);
+        record.Color = ripple.Color.Packed;
+        SetRoom(ref record, record.Push);
+    }
+
     /// <summary>
     /// Adds a box to cut shapes off at, inside another clip or <see cref="None"/>, and returns its number: its own units' place on the
     /// target, where it lies in them, and whether its edges are moved to whole pixels as those of a group's boxes are.
     /// </summary>
     public int AddClip(in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners, int inside, bool isWhole)
     {
+        if (ClipCount == MostClips)
+        {
+            throw new InvalidOperationException("A paint list holds at most " + MostClips + " clips.");
+        }
+
         if (ClipCount == _clips.Length)
         {
             Array.Resize(ref _clips, _clips.Length * 2);
@@ -210,6 +291,52 @@ public sealed class PaintList
         }
 
         Version++;
+    }
+
+    /// <summary>How many pixels a warp and those around it move a pixel at most.</summary>
+    public float GetWarpRoom(int warp)
+    {
+        return _warps[warp].Room;
+    }
+
+    private int AddWarp(int clip, int around)
+    {
+        if (WarpCount == _warps.Length)
+        {
+            Array.Resize(ref _warps, _warps.Length * 2);
+        }
+
+        int warp = WarpCount;
+        WarpCount++;
+        ref WarpRecord record = ref _warps[warp];
+        record = default;
+        record.Next = (uint)(around + 1);
+        record.Clip = (uint)(clip + 1);
+        if (around != None)
+        {
+            record.Clip = _warps[around].Clip;
+        }
+
+        return warp;
+    }
+
+    // Those around lie before it, so theirs is known.
+    private void SetRoom(ref WarpRecord record, float room)
+    {
+        record.Room = room;
+        if (record.Next != 0)
+        {
+            record.Room += _warps[record.Next - 1].Room;
+        }
+
+        Version++;
+    }
+
+    private static float GetScale(in Matrix3x2 place)
+    {
+        float across = new Vector2(place.M11, place.M12).Length();
+        float down = new Vector2(place.M21, place.M22).Length();
+        return MathF.Min(across, down);
     }
 
     private static void SetSegments(ref ClipRecord record, in PaintCut cut, Vector2 half, float scale)

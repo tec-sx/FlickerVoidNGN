@@ -13,4 +13,6 @@ internal struct PaintConstants
     public uint Groups;
     public uint Clips;
     public uint Fills;
+    public uint Warps;
+    public float Seconds;
 }

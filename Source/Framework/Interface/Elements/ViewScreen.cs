@@ -45,6 +45,7 @@ public sealed class ViewScreen
     private float _scale = 1;
     private int _fontVersion;
     private int _fileVersion;
+    private double _seconds;
 
     public ViewScreen(ViewLibrary library)
     {
@@ -170,6 +171,9 @@ public sealed class ViewScreen
         Styler.Advance(seconds);
         Controls.Advance(seconds);
         Controls.CheckStages();
+        _seconds += seconds;
+        List.Seconds = (float)_seconds;
+        Painter.Advance();
 
         bool isAgain = true;
         for (int i = 0; i < MostTurns && isAgain; i++)
@@ -195,12 +199,12 @@ public sealed class ViewScreen
         return text.ToString();
     }
 
-    /// <summary>The part of the target where scenes show, which is drawn again each frame though the list stays the same.</summary>
+    /// <summary>The part of the target where scenes show and glitches and ripples run, drawn again each frame though the list stays the same.</summary>
     public PaintArea Live
     {
         get
         {
-            return Controls.Live;
+            return PaintArea.Join(Controls.Live, Painter.Live);
         }
     }
 
@@ -279,6 +283,7 @@ public sealed class ViewScreen
             return false;
         }
 
+        Painter.Ripples.StartAround(node);
         _calls.Run(node, run);
         return true;
     }

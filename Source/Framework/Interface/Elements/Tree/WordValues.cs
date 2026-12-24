@@ -92,6 +92,7 @@ internal sealed class WordValues
                 break;
             case StylePropertyType.Segments:
             case StylePropertyType.Reveal:
+            case StylePropertyType.Glitch:
                 // The gap and the way are its style's.
                 style.HasNumbers = false;
                 break;

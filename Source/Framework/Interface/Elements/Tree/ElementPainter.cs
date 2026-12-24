@@ -16,16 +16,24 @@ namespace Straylight.Framework.Elements.Tree;
 /// </summary>
 internal sealed class ElementPainter
 {
+    // How long a glitch that comes in bursts goes on each time.
+    private const float BurstSeconds = 0.35f;
+
     private readonly ElementTree _tree;
     private readonly ElementStyler _styler;
     private readonly ViewLibrary _library;
     private readonly PaintList _list;
     private GroupRow[] _groups = new GroupRow[16];
     private ClipRow[] _clips = new ClipRow[8];
+    private WarpRow[] _warps = new WarpRow[2];
     private int _groupCount;
     private int _clipCount;
+    private int _warpCount;
 
     public HitRow[] Hits = new HitRow[64];
+
+    /// <summary>The ripples that run.</summary>
+    public readonly RippleTable Ripples;
 
     /// <summary>The elements painted that hold the focus, the one in front last.</summary>
     public readonly List<int> Holders = new List<int>();
@@ -36,10 +44,51 @@ internal sealed class ElementPainter
         _styler = styler;
         _library = library;
         _list = list;
+        Ripples = new RippleTable(tree, list);
     }
 
     /// <summary>The elements that stop the pointer, the one in front last.</summary>
     public int HitCount { get; private set; }
+
+    /// <summary>The part of the target where glitches and ripples move things now.</summary>
+    public PaintArea Live
+    {
+        get
+        {
+            PaintArea live = PaintArea.None;
+            for (int i = 0; i < _warpCount; i++)
+            {
+                ref WarpRow row = ref _warps[i];
+                if (row.IsOn)
+                {
+                    Vector2 least;
+                    Vector2 most;
+                    GetBounds(row.Group, row.Least, row.Most - row.Least, out least, out most);
+                    Vector2 room = new Vector2(_list.GetWarpRoom(i));
+                    PaintArea area = PaintArea.Cover(least - room, most + room);
+                    live = PaintArea.Join(live, area);
+                }
+            }
+
+            return live;
+        }
+    }
+
+    /// <summary>Goes on to the list's time: ripples end, and glitches that come in bursts begin and end.</summary>
+    public void Advance()
+    {
+        Ripples.Advance();
+        bool isOther = false;
+        for (int i = 0; i < _warpCount; i++)
+        {
+            isOther |= !_warps[i].IsRipple && IsBursting(_warps[i]) != _warps[i].IsOn;
+        }
+
+        if (isOther)
+        {
+            SetWarps();
+        }
+    }
 
     public void Begin()
     {
@@ -47,6 +96,7 @@ internal sealed class ElementPainter
         _tree.Paintings++;
         _groupCount = 0;
         _clipCount = 0;
+        _warpCount = 0;
         HitCount = 0;
         Holders.Clear();
     }
@@ -55,9 +105,10 @@ internal sealed class ElementPainter
     public int Paint(int root, in Matrix3x2 place, float opacity)
     {
         PaintContext context = default;
-        context.Row = AddGroup(ElementTree.None, null, 0, ElementTree.None, default, default, place, opacity, PaintList.None);
-        context.Group = _groups[context.Row].Group;
         context.Clip = PaintList.None;
+        context.Warp = PaintList.None;
+        context.Row = AddGroup(ElementTree.None, null, 0, ElementTree.None, default, default, place, opacity, context);
+        context.Group = _groups[context.Row].Group;
         context.Color = PaintColor.White;
         PaintNode(root, context);
         return context.Row;
@@ -97,6 +148,8 @@ internal sealed class ElementPainter
                 _list.SetClip(i, around.Place, clip.Position, clip.Size, clip.Corners, around.IsStill);
             }
         }
+
+        SetWarps();
     }
 
     /// <summary>The element in front at a point of the target, or none.</summary>
@@ -238,7 +291,7 @@ internal sealed class ElementPainter
         {
             // Its control moves it, whatever moves it besides.
             ActingControl control = _tree.GetActing(node - plan.Local + plan.PartOf);
-            context.Row = AddGroup(ElementTree.None, control, ActingControl.Thumb, context.Row, position, size, default, 1, context.Clip);
+            context.Row = AddGroup(ElementTree.None, control, ActingControl.Thumb, context.Row, position, size, default, 1, context);
             context.Group = _groups[context.Row].Group;
         }
 
@@ -246,15 +299,21 @@ internal sealed class ElementPainter
         if (plan.IsMover || look.IsMoved)
         {
             flags |= ElementFlags.Grouped;
-            context.Row = AddGroup(node, null, 0, context.Row, position, size, default, 1, context.Clip);
+            context.Row = AddGroup(node, null, 0, context.Row, position, size, default, 1, context);
             context.Group = _groups[context.Row].Group;
         }
 
         if (!look.Cut.IsWhole)
         {
             context.Clip = AddCut(context, position, size, look.Cut);
-            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context.Clip);
+            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context);
             context.Group = _groups[context.Row].Group;
+        }
+
+        AddWarps(node, look, ref context, position, size);
+        if (context.Warp != PaintList.None)
+        {
+            Grow(context, position, size, look.Glow);
         }
 
         _tree.Flags[node] = flags;
@@ -309,7 +368,7 @@ internal sealed class ElementPainter
             context.Clip = AddClip(context, position, size, look.Corners);
 
             // What is cut off is in a group of its own, as a group is cut off as one.
-            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context.Clip);
+            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context);
             context.Group = _groups[context.Row].Group;
         }
 
@@ -341,7 +400,7 @@ internal sealed class ElementPainter
                 moved = context;
                 if (group != ActingControl.InPlace)
                 {
-                    moved.Row = AddGroup(ElementTree.None, control, group, context.Row, position, size, default, 1, context.Clip);
+                    moved.Row = AddGroup(ElementTree.None, control, group, context.Row, position, size, default, 1, context);
                     moved.Group = _groups[moved.Row].Group;
                     moved.IsThrough |= group == ActingControl.Leaving;
                 }
@@ -631,7 +690,7 @@ internal sealed class ElementPainter
         _list.AddBox(context.Group, box);
     }
 
-    private int AddGroup(int node, ActingControl? control, int part, int around, Vector2 position, Vector2 size, in Matrix3x2 place, float opacity, int clip)
+    private int AddGroup(int node, ActingControl? control, int part, int around, Vector2 position, Vector2 size, in Matrix3x2 place, float opacity, in PaintContext context)
     {
         if (_groupCount == _groups.Length)
         {
@@ -649,15 +708,131 @@ internal sealed class ElementPainter
         made.Size = size;
         made.Place = place;
         made.Opacity = opacity;
-        made.Clip = clip;
+        made.Clip = context.Clip;
         made.IsStill = true;
         if (around != ElementTree.None)
         {
             FindPlace(ref made, _groups[around]);
         }
 
-        made.Group = _list.AddGroup(made.Place, made.Opacity, clip, made.IsStill);
+        made.Group = _list.AddGroup(made.Place, made.Opacity, made.Clip, made.IsStill);
+        if (context.Warp != PaintList.None)
+        {
+            _list.SetWarp(made.Group, context.Warp);
+        }
+
         return row;
+    }
+
+    // What an element's glitch and the ripple that runs over it move is in a group of its own.
+    private void AddWarps(int node, in LookStyle look, ref PaintContext context, Vector2 position, Vector2 size)
+    {
+        PaintRipple ripple;
+        bool hasRipple = Ripples.TryFind(node, position, size, out ripple);
+        if (look.Glitch.IsNone && !hasRipple)
+        {
+            return;
+        }
+
+        if (!look.Glitch.IsNone)
+        {
+            ref WarpRow row = ref AddWarpRow(context, position);
+            row.Glitch = look.Glitch;
+            row.Every = look.GlitchEvery;
+            context.Warp = _list.AddGlitch(_groups[context.Row].Place, position, default, context.Clip, context.Warp);
+            SetWarp(context.Warp);
+        }
+
+        if (hasRipple)
+        {
+            ref WarpRow row = ref AddWarpRow(context, position);
+            row.Ripple = ripple;
+            row.IsRipple = true;
+            row.IsOn = true;
+            context.Warp = _list.AddRipple(_groups[context.Row].Place, ripple, context.Clip, context.Warp);
+        }
+
+        context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context);
+        context.Group = _groups[context.Row].Group;
+    }
+
+    private ref WarpRow AddWarpRow(in PaintContext context, Vector2 position)
+    {
+        if (_warpCount == _warps.Length)
+        {
+            Array.Resize(ref _warps, _warpCount * 2);
+        }
+
+        ref WarpRow row = ref _warps[_warpCount];
+        row = default;
+        row.Group = context.Row;
+        row.Position = position;
+        row.Around = context.Warp;
+        row.Least = new Vector2(float.PositiveInfinity);
+        row.Most = new Vector2(float.NegativeInfinity);
+        _warpCount++;
+        return ref row;
+    }
+
+    private void SetWarps()
+    {
+        for (int i = 0; i < _warpCount; i++)
+        {
+            SetWarp(i);
+        }
+    }
+
+    // Puts a warp where its group is now, moving nothing between a glitch's bursts.
+    private void SetWarp(int warp)
+    {
+        ref WarpRow row = ref _warps[warp];
+        ref Matrix3x2 place = ref _groups[row.Group].Place;
+        if (row.IsRipple)
+        {
+            _list.SetRipple(warp, place, row.Ripple);
+            return;
+        }
+
+        row.IsOn = IsBursting(row);
+        PaintGlitch glitch = default;
+        if (row.IsOn)
+        {
+            glitch = row.Glitch;
+        }
+
+        _list.SetGlitch(warp, place, row.Position, glitch);
+    }
+
+    private bool IsBursting(in WarpRow row)
+    {
+        return row.Every <= 0 || _list.Seconds % row.Every < BurstSeconds;
+    }
+
+    // Counts an element's box to what the warps around it move.
+    private void Grow(in PaintContext context, Vector2 position, Vector2 size, in PaintGlow glow)
+    {
+        Vector2 reach = Vector2.Zero;
+        if (glow.Color.Alpha > 0 && !glow.IsInside)
+        {
+            reach = new Vector2(glow.Reach) + Vector2.Abs(glow.Offset);
+        }
+
+        Vector2 least;
+        Vector2 most;
+        GetBounds(context.Row, position - reach, size + (reach * 2), out least, out most);
+        int warp = context.Warp;
+        while (warp != PaintList.None)
+        {
+            // Back among the units of the warp's own group, whichever way it is turned.
+            ref WarpRow row = ref _warps[warp];
+            Vector2 corner = ToGroup(row.Group, least);
+            Vector2 across = ToGroup(row.Group, new Vector2(most.X, least.Y));
+            Vector2 down = ToGroup(row.Group, new Vector2(least.X, most.Y));
+            Vector2 other = ToGroup(row.Group, most);
+            row.Least = Vector2.Min(row.Least, Vector2.Min(Vector2.Min(corner, across), Vector2.Min(down, other)));
+            row.Most = Vector2.Max(row.Most, Vector2.Max(Vector2.Max(corner, across), Vector2.Max(down, other)));
+            warp = row.Around;
+        }
     }
 
     // What an element's style says of its place, over the place of what it lies in.

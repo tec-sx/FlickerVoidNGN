@@ -210,6 +210,15 @@ internal sealed class StyleTable
             case StylePropertyType.Reveal:
                 ApplyCut(value, ref look.Cut);
                 break;
+            case StylePropertyType.Glitch:
+                ApplyGlitch(value, ref look);
+                break;
+            case StylePropertyType.Ripple:
+                look.Ripple.Push = value.Number;
+                look.Ripple.Reach = value.Second;
+                look.Ripple.Seconds = value.Third;
+                look.Ripple.Color = new PaintColor(value.Color);
+                break;
             case StylePropertyType.Transition:
                 look.TransitionSeconds = value.Number;
                 look.TransitionAfter = value.Second;
@@ -235,6 +244,18 @@ internal sealed class StyleTable
         {
             look.Glow.Color = new PaintColor(value.Color);
             look.IsGlowOfText = value.IsOfText;
+        }
+    }
+
+    private static void ApplyGlitch(in StyleValue value, ref LookStyle look)
+    {
+        look.Glitch.Slip = value.Number;
+        look.Glitch.Split = value.Number * StyleEffectReader.SplitOfSlip;
+        if (value.HasNumbers)
+        {
+            look.Glitch.Slice = value.Second;
+            look.Glitch.Split = value.Third;
+            look.GlitchEvery = value.Fourth;
         }
     }
 

@@ -23,6 +23,10 @@ struct PaintConstants
     uint Groups;
     uint Clips;
     uint Fills;
+    uint Warps;
+
+    // The list's own time.
+    float Seconds;
 };
 
 [[vk::push_constant]] ConstantBuffer<PaintConstants> Pass : register(b0, space0);
@@ -36,9 +40,12 @@ static const uint WholeYBit = 8;
 static const uint GlowBit = 16;
 static const uint InsideBit = 32;
 
-// GroupRecord.cs, ClipRecord.cs, FillRecord.cs
+// GroupRecord.cs, WarpRecord.cs, ClipRecord.cs, FillRecord.cs
 static const uint GroupSize = 32;
 static const uint WholeBit = 1u << 31;
+static const uint WarpShift = 16;
+static const uint WarpMask = 0x7fff;
+static const uint WarpSize = 48;
 static const uint ClipSize = 96;
 static const uint SweepBit = 1;
 static const uint WideBit = 2;
@@ -88,6 +95,7 @@ struct VertexOutput
     // A glow: its reach, its offset, and the width of a frame it is of, or for one of an outline the pixels in one of its units.
     nointerpolation float4 LineWidths : TEXCOORD10;
     nointerpolation uint Clip : TEXCOORD11;
+    nointerpolation uint Warp : TEXCOORD12;
 };
 
 float4 UnpackColor(uint packed)
@@ -124,7 +132,15 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
     output.Kind = look.x;
     output.Fill = look.y;
     output.Line = look.z;
-    output.Clip = clip & ~WholeBit;
+    output.Clip = clip & ((1u << WarpShift) - 1);
+    output.Warp = (clip >> WarpShift) & WarpMask;
+
+    // How far a pixel may be drawn from its place.
+    float moved = 0;
+    if (output.Warp != 0)
+    {
+        moved = list.Load<float>(Pass.Warps + ((output.Warp - 1) * WarpSize) + 32);
+    }
 
     float2 pixel;
     if ((look.x & OutlineBit) != 0)
@@ -148,7 +164,7 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
         }
 
         // Half a pixel more on every side, for the pixels an edge covers in part.
-        float2 room = 0.75;
+        float2 room = 0.75 + moved;
         if ((look.x & GlowBit) != 0)
         {
             output.LineWidths.x = f16tof32(edges.z) * length(axes.xy);
@@ -178,7 +194,7 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
         float2 half2 = place.zw * scale * 0.5;
         float2 least = (place.x * across) + (place.y * down) + origin;
         float4 widths = UnpackHalves(edges.zw);
-        float2 room = 0.75;
+        float2 room = 0.75 + moved;
         if ((look.x & GlowBit) != 0)
         {
             output.LineWidths = widths * float4(min(scale.x, scale.y), scale, min(scale.x, scale.y));
@@ -198,7 +214,7 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
             float2 to = max(round(most), from + select(place.zw > 0, float2(1, 1), float2(0, 0)));
             half2 = (to - from) * 0.5;
             widths = select(widths > 0, max(round(widths), 1.0), float4(0, 0, 0, 0));
-            float2 more = 0;
+            float2 more = moved;
             if ((look.x & GlowBit) != 0)
             {
                 more = room;
@@ -366,6 +382,65 @@ float CoverCut(float2 at, uint cuts, uint clip)
     return kept;
 }
 
+// A number from 0 to 1 that tells nothing of the next one's.
+float Scatter(uint first, uint second)
+{
+    uint mixed = (first * 1664525u) ^ (second * 1013904223u);
+    mixed = (mixed ^ (mixed >> 15)) * 2246822519u;
+    mixed = (mixed ^ (mixed >> 13)) * 3266489917u;
+    return ((mixed >> 8) & 0xffff) / 65535.0;
+}
+
+// How far slices of a height that slip slip now, -1 to 1, about one in a few.
+float SlipSlice(float down, float height, uint now, float few)
+{
+    uint slice = (uint)(int)floor(down / height);
+    float drawn = Scatter(slice, now);
+    return drawn * few < 1 ? (drawn * few * 2) - 1 : 0;
+}
+
+// Where the shapes lie that a pixel shows: how far from it, how far their colours lie apart, and the light on them (WarpRecord.cs).
+void Warp(uint warp, float2 pixel, out float2 moved, out float split, out float3 light)
+{
+    ByteAddressBuffer list = Buffers[Pass.List];
+    moved = 0;
+    split = 0;
+    light = 0;
+    while (warp != 0)
+    {
+        uint from = Pass.Warps + ((warp - 1) * WarpSize);
+        float4 first = list.Load<float4>(from);
+        float4 second = list.Load<float4>(from + 16);
+        float2 way = pixel + moved - first.xy;
+        if (second.x == 0)
+        {
+            // Ten pictures a second, each with thin slices and a few thick ones over them.
+            uint now = (uint)(Pass.Seconds * 10) + (uint)(int)first.y;
+            float slip = SlipSlice(way.y, second.y, now, 5);
+            slip += SlipSlice(way.y + (second.y * 2), second.y * 5, now + 7919, 4);
+            moved.x += clamp(slip, -1, 1) * first.z;
+            split += first.w * ((Scatter(now, 11) * 0.7) + 0.3);
+        }
+        else
+        {
+            float along = length(way);
+            float run = (Pass.Seconds - second.z) * second.w;
+            float behind = (run - along) / second.y;
+            if (behind > 0 && behind < 2)
+            {
+                // Two waves, the first the highest, all lower the farther they are.
+                float left = saturate(1 - (along / second.x)) * (1 - (behind * 0.5));
+                float wave = sin(behind * 6.28318531);
+                moved -= (way / max(along, 1e-3)) * (wave * left * first.z);
+                float4 color = UnpackColor(list.Load(from + 36));
+                light += color.rgb * (color.a * max(wave, 0) * left);
+            }
+        }
+
+        warp = list.Load(from + 44);
+    }
+}
+
 // Which of a curve's two crossings of an axis count, in bits 0 and 8, from the signs of its three points.
 uint FindCrossings(float first, float second, float third)
 {
@@ -521,7 +596,7 @@ float CoverPattern(uint type, float2 at, float2 box, float cell, float width, fl
 }
 
 // The colour of a gradient at a part of its box, of a picture or of a pattern, alpha not premultiplied.
-float4 ReadFill(uint entry, float2 part, float2 halfSize)
+float4 ReadFill(uint entry, float2 part, float4 slope, float2 halfSize)
 {
     ByteAddressBuffer list = Buffers[Pass.List];
     uint fill = Pass.Fills + (entry * FillSize);
@@ -531,7 +606,9 @@ float4 ReadFill(uint entry, float2 part, float2 halfSize)
     if ((head.x & 3) == FillPicture)
     {
         Texture2D picture = Textures[NonUniformResourceIndex(head.y)];
-        float4 color = picture.Sample(Samplers[NonUniformResourceIndex(head.z)], lerp(way.xy, way.zw, part));
+        float2 whole2 = way.zw - way.xy;
+        float2 at = way.xy + (whole2 * part);
+        float4 color = picture.SampleGrad(Samplers[NonUniformResourceIndex(head.z)], at, slope.xy * whole2, slope.zw * whole2);
         if ((head.x & FillPremultipliedBit) != 0 && color.a > 0)
         {
             color.rgb /= color.a;
@@ -575,7 +652,8 @@ float4 ReadFill(uint entry, float2 part, float2 halfSize)
     return lerp(mixed, UnpackColor(colors.w), steps.z);
 }
 
-float4 PixelMain(VertexOutput input) : SV_Target
+// What the shape shows at a place of its own, given as the vertices give it.
+float4 PaintShape(VertexOutput input, float2 at, float2 part, float4 slope)
 {
     float4 painted;
     if ((input.Kind & GlowBit) != 0)
@@ -584,12 +662,12 @@ float4 PixelMain(VertexOutput input) : SV_Target
         float cover = 1;
         if ((input.Kind & OutlineBit) != 0)
         {
-            distance = FindDistance(input.At, input.Outline.x, input.LineWidths.x / input.LineWidths.w) * input.LineWidths.w;
+            distance = FindDistance(at, input.Outline.x, input.LineWidths.x / input.LineWidths.w) * input.LineWidths.w;
         }
         else
         {
-            distance = FindDistance(input.At - input.LineWidths.yz, input.Half, input.Corners);
-            cover = CoverBox(input.At, input.Half, input.Corners);
+            distance = FindDistance(at - input.LineWidths.yz, input.Half, input.Corners);
+            cover = CoverBox(at, input.Half, input.Corners);
             if ((input.Kind & InsideBit) != 0)
             {
                 distance = -distance;
@@ -602,7 +680,7 @@ float4 PixelMain(VertexOutput input) : SV_Target
                 {
                     // Light falls into the middle of a frame too.
                     distance = max(distance, -(distance + frame));
-                    cover = max(cover, saturate(0.5 - frame - FindDistance(input.At, input.Half, input.Corners)));
+                    cover = max(cover, saturate(0.5 - frame - FindDistance(at, input.Half, input.Corners)));
                 }
             }
         }
@@ -615,28 +693,27 @@ float4 PixelMain(VertexOutput input) : SV_Target
     }
     else if ((input.Kind & OutlineBit) != 0)
     {
-        float cover = CoverOutline(input.At, input.Half, input.Rows, input.Outline.x, input.Outline.y);
+        float cover = CoverOutline(at, input.Half, input.Rows, input.Outline.x, input.Outline.y);
         float4 color = UnpackColor(input.Fill);
         float alpha = color.a * cover;
         painted = float4(color.rgb * alpha, alpha);
     }
     else
     {
-        // A picture's own slope is taken here, as inside a branch it would not be known.
         float4 fill = UnpackColor(input.Fill);
         if ((input.Kind & EntryBit) != 0)
         {
-            fill = ReadFill(input.Fill, input.Part, input.Half);
+            fill = ReadFill(input.Fill, part, slope, input.Half);
         }
 
-        float outer = CoverBox(input.At, input.Half, input.Corners);
+        float outer = CoverBox(at, input.Half, input.Corners);
         painted = float4(fill.rgb, 1) * (fill.a * outer);
         if (any(input.LineWidths > 0))
         {
             // The box inside the line: its middle moves where two sides differ, its corners shrink with it.
             float4 widths = input.LineWidths;
             float2 innerHalf = input.Half - ((widths.xy + widths.zw) * 0.5);
-            float2 innerAt = input.At - ((widths.xy - widths.zw) * 0.5);
+            float2 innerAt = at - ((widths.xy - widths.zw) * 0.5);
             float4 corners = input.Corners;
             float4 thick = float4(max(widths.x, widths.y), max(widths.z, widths.y), max(widths.z, widths.w), max(widths.x, widths.w));
             float4 innerCorners = select(corners > 0, max(corners - thick, 0), min(corners + (thick * 0.58578644), 0));
@@ -652,16 +729,57 @@ float4 PixelMain(VertexOutput input) : SV_Target
         }
     }
 
+    return painted;
+}
+
+float4 PixelMain(VertexOutput input) : SV_Target
+{
+    // A place in the shape goes the same way with each pixel, so what a pixel farther would show is known.
+    float4 slope = float4(ddx(input.Part), ddy(input.Part));
+    float2 pixel = input.Position.xy;
+    uint stays = 0;
+    float4 painted;
+    if (input.Warp == 0)
+    {
+        painted = PaintShape(input, input.At, input.Part, slope);
+    }
+    else
+    {
+        float4 step = float4(ddx(input.At), ddy(input.At));
+        float2 moved;
+        float split;
+        float3 light;
+        Warp(input.Warp, pixel, moved, split, light);
+        float2 at = input.At + (step.xy * moved.x) + (step.zw * moved.y);
+        float2 part = input.Part + (slope.xy * moved.x) + (slope.zw * moved.y);
+        painted = PaintShape(input, at, part, slope);
+        if (split > 0)
+        {
+            float4 left = PaintShape(input, at + (step.xy * split), part + (slope.xy * split), slope);
+            float4 right = PaintShape(input, at - (step.xy * split), part - (slope.xy * split), slope);
+            painted = float4(left.r, painted.g, right.b, max(painted.a, max(left.a, right.a)));
+        }
+
+        painted.rgb = min(painted.rgb + (light * painted.a), painted.a);
+        pixel += moved;
+        stays = Buffers[Pass.List].Load(Pass.Warps + ((input.Warp - 1) * WarpSize) + 40);
+    }
+
     ByteAddressBuffer list = Buffers[Pass.List];
     float kept = input.Opacity;
     uint next = input.Clip;
     while (next != 0)
     {
+        if (next == stays)
+        {
+            pixel = input.Position.xy;
+        }
+
         uint clip = Pass.Clips + ((next - 1) * ClipSize);
         float4 axes = list.Load<float4>(clip);
         float4 rest = list.Load<float4>(clip + 16);
         uint4 more = list.Load<uint4>(clip + 32);
-        float2 at = (input.Position.x * axes.xy) + (input.Position.y * axes.zw) + rest.xy;
+        float2 at = (pixel.x * axes.xy) + (pixel.y * axes.zw) + rest.xy;
         kept *= CoverBox(at, rest.zw, UnpackHalves(more.xy));
         if (more.w != 0)
         {

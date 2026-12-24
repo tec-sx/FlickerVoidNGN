@@ -91,6 +91,8 @@ public static class StyleProperties
         names[(int)StylePropertyType.Sweep] = "sweep";
         names[(int)StylePropertyType.Segments] = "segments";
         names[(int)StylePropertyType.Reveal] = "reveal";
+        names[(int)StylePropertyType.Glitch] = "glitch";
+        names[(int)StylePropertyType.Ripple] = "ripple";
         names[(int)StylePropertyType.Fit] = "fit";
         names[(int)StylePropertyType.Transition] = "transition";
         names[(int)StylePropertyType.Color] = "color";

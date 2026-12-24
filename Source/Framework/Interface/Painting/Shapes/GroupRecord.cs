@@ -12,6 +12,10 @@ internal struct GroupRecord
     /// <summary>The bit over the clip's: boxes' edges lie on whole pixels.</summary>
     public const uint WholeBit = 1u << 31;
 
+    /// <summary>The bits between them: what moves the pixels, its number plus one, or 0.</summary>
+    public const int WarpShift = 16;
+    public const uint WarpBits = 0x7fffu << WarpShift;
+
     public Matrix3x2 Place;
     public float Opacity;
 

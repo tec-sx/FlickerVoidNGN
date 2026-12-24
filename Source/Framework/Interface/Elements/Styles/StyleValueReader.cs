@@ -99,6 +99,12 @@ public static class StyleValueReader
             case StylePropertyType.Reveal:
                 StyleEffectReader.ReadReveal(declaration, words, ref value);
                 break;
+            case StylePropertyType.Glitch:
+                StyleEffectReader.ReadGlitch(declaration, words, ref value);
+                break;
+            case StylePropertyType.Ripple:
+                StyleEffectReader.ReadRipple(declaration, words, ref value);
+                break;
             case StylePropertyType.Transition:
                 ReadTransition(declaration, words, ref value);
                 break;
@@ -716,7 +722,8 @@ public static class StyleValueReader
         }
     }
 
-    private static bool TryReadSeconds(string word, out float seconds)
+    /// <summary>A time such as 0.2s in seconds; false when it is none.</summary>
+    public static bool TryReadSeconds(string word, out float seconds)
     {
         seconds = 0;
         return Letters.EndsWith(word, 's') && TryReadNumber(word.Substring(0, word.Length - 1), out seconds) && seconds >= 0;

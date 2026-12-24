@@ -21,6 +21,7 @@ public sealed class PaintSurface : IDisposable
     private readonly ColorTarget[] _target = new ColorTarget[1];
     private GpuTexture? _texture;
     private int _version = -1;
+    private PaintArea _live;
     private bool _disposed;
 
     public PaintSurface(PaintRenderer renderer, string name)
@@ -56,7 +57,9 @@ public sealed class PaintSurface : IDisposable
         LoadAction load = LoadAction.Clear;
         if (!Redrew)
         {
-            area = live.Cut(width, height);
+            // Once more where something moved last, for it stopped there.
+            area = PaintArea.Join(live, _live);
+            area = area.Cut(width, height);
             load = LoadAction.Load;
             if (area.IsNone)
             {
@@ -64,6 +67,7 @@ public sealed class PaintSurface : IDisposable
             }
         }
 
+        _live = live;
         _version = list.Version;
         commands.Barrier(_texture, ResourceState.RenderTarget);
         _target[0] = new ColorTarget(_texture, load);
@@ -112,10 +116,12 @@ public sealed class PaintSurface : IDisposable
         ReadOnlySpan<byte> groups = MemoryMarshal.AsBytes(list.Groups);
         ReadOnlySpan<byte> clips = MemoryMarshal.AsBytes(list.Clips);
         ReadOnlySpan<byte> fills = MemoryMarshal.AsBytes(list.Fills);
+        ReadOnlySpan<byte> warps = MemoryMarshal.AsBytes(list.Warps);
         int groupsAt = shapes.Length;
         int clipsAt = groupsAt + groups.Length;
         int fillsAt = clipsAt + clips.Length;
-        GpuBuffer buffer = GetBuffer(slot, fillsAt + fills.Length);
+        int warpsAt = fillsAt + fills.Length;
+        GpuBuffer buffer = GetBuffer(slot, warpsAt + warps.Length);
         buffer.Write(shapes);
         buffer.Write(groups, groupsAt);
         if (clips.Length > 0)
@@ -126,6 +132,11 @@ public sealed class PaintSurface : IDisposable
         if (fills.Length > 0)
         {
             buffer.Write(fills, fillsAt);
+        }
+
+        if (warps.Length > 0)
+        {
+            buffer.Write(warps, warpsAt);
         }
 
         GpuBuffer outlines = _renderer.SendOutlines();
@@ -142,6 +153,8 @@ public sealed class PaintSurface : IDisposable
         constants.Groups = (uint)groupsAt;
         constants.Clips = (uint)clipsAt;
         constants.Fills = (uint)fillsAt;
+        constants.Warps = (uint)warpsAt;
+        constants.Seconds = list.Seconds;
         commands.PushConstants(constants);
         commands.Draw(list.ShapeCount * 6);
     }

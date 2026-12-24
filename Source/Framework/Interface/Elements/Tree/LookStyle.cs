@@ -24,6 +24,13 @@ internal struct LookStyle
     /// <summary>What is left of it and of all in it.</summary>
     public PaintCut Cut;
 
+    /// <summary>The glitch over it and all in it, and the seconds from one burst of it to the next, 0 for one that never stops.</summary>
+    public PaintGlitch Glitch;
+    public float GlitchEvery;
+
+    /// <summary>The ripple that runs from where it is pressed: all but where and when; none where it takes no time.</summary>
+    public PaintRipple Ripple;
+
     /// <summary>How far from its place it is drawn.</summary>
     public Vector2 Offset;
     public Vector2 Scale;
@@ -62,6 +69,7 @@ internal struct LookStyle
         style.Scale = Vector2.One;
         style.Origin = new Vector2(0.5f, 0.5f);
         style.Cut = PaintCut.CreateWhole();
+        style.Glitch.Slice = StyleEffectReader.UsualSlice;
         return style;
     }
 
@@ -97,6 +105,9 @@ internal struct LookStyle
             && left.Glow.Equals(right.Glow)
             && left.IsGlowOfText == right.IsGlowOfText
             && left.Cut.Equals(right.Cut)
+            && left.Glitch.Equals(right.Glitch)
+            && left.GlitchEvery == right.GlitchEvery
+            && left.Ripple.Equals(right.Ripple)
             && left.IsHidden == right.IsHidden
             && left.IsClipped == right.IsClipped
             && left.Hits == right.Hits
@@ -114,6 +125,7 @@ internal struct LookStyle
         Corners = PaintCorners.Mix(from.Corners, Corners, amount);
         Glow = PaintGlow.Mix(from.Glow, Glow, amount);
         Cut = PaintCut.Mix(from.Cut, Cut, amount);
+        Glitch = PaintGlitch.Mix(from.Glitch, Glitch, amount);
         Offset = Vector2.Lerp(from.Offset, Offset, amount);
         Scale = Vector2.Lerp(from.Scale, Scale, amount);
         Origin = Vector2.Lerp(from.Origin, Origin, amount);

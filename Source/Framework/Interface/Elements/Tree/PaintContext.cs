@@ -11,6 +11,9 @@ internal struct PaintContext
     public int Group;
     public int Clip;
 
+    /// <summary>The warp all of it is moved by, or none.</summary>
+    public int Warp;
+
     /// <summary>Where the element around lies in the group.</summary>
     public Vector2 Origin;
 

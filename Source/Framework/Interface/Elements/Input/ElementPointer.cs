@@ -99,6 +99,13 @@ internal sealed class ElementPointer
         LetGo();
         int over = _painter.FindHit(_point);
         FocusOver(over);
+        int rippled = _painter.Ripples.FindTaker(over);
+        Vector2 at;
+        if (rippled != ElementTree.None && _painter.TryFindInside(rippled, _point, out at))
+        {
+            _painter.Ripples.Start(rippled, at);
+        }
+
         int target = FindPressed(over);
         if (target != ElementTree.None)
         {

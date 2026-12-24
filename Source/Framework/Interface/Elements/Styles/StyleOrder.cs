@@ -112,6 +112,7 @@ internal static class StyleOrder
             case StylePropertyType.Sweep:
                 return late.Word != StyleEffectReader.Part;
             case StylePropertyType.Reveal:
+            case StylePropertyType.Glitch:
                 return late.HasNumbers || !early.HasNumbers;
             case StylePropertyType.Align:
             case StylePropertyType.Items:

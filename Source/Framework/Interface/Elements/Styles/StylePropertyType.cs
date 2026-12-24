@@ -49,6 +49,8 @@ public enum StylePropertyType : byte
     Sweep,
     Segments,
     Reveal,
+    Glitch,
+    Ripple,
     Fit,
     Transition,
 
