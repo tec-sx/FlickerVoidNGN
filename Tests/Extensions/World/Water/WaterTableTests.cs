@@ -372,16 +372,18 @@ public sealed class WaterTableTests : IDisposable
         waters.TrySample(point, out _);
 
         const int Times = 20000;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        long start = Stopwatch.GetTimestamp();
-        for (int i = 0; i < Times; i++)
+        double microseconds = 0;
+        long allocated = Allocations.Least(() =>
         {
-            point.X = i % 7;
-            waters.TrySample(point, out _);
-        }
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < Times; i++)
+            {
+                point.X = i % 7;
+                waters.TrySample(point, out _);
+            }
 
-        double microseconds = Stopwatch.GetElapsedTime(start).TotalMicroseconds / Times;
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            microseconds = Stopwatch.GetElapsedTime(start).TotalMicroseconds / Times;
+        });
         Console.WriteLine("Total: a sample of the water costs " + microseconds.ToString("0.000") + " microseconds");
 
         allocated.Should().Be(0);

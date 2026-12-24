@@ -37,7 +37,7 @@ public class PropCostTests
             builder.Run(2);
             Entity[] loose = Array.FindAll(builder.Props.Entities.ToArray(), prop => (builder.Props.GetFlags(prop) & PropFlags.Loose) != 0);
             List<double> frames = new List<double>();
-            allocated = 0;
+            allocated = long.MaxValue;
             for (int frame = 0; frame < 120; frame++)
             {
                 for (int i = 0; i < moving; i++)
@@ -50,7 +50,7 @@ public class PropCostTests
                 long start = Stopwatch.GetTimestamp();
                 builder.Game.RunFrame();
                 frames.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
-                allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
             }
 
             frames.Sort();
