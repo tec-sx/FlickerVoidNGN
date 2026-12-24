@@ -149,11 +149,6 @@ public sealed partial class ActEditorViewModel
     {
         ActRoleRow? row = FindRow(role);
         Choose(row is null ? string.Empty : RoleStart + row.Name);
-        // A new lane goes to whoever is chosen.
-        if (row is not null && _lanes is not null)
-        {
-            _lanes.PickBinding(row.Name);
-        }
     }
 
     public void ChooseMeet(int meet)

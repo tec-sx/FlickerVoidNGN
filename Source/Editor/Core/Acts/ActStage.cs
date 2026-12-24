@@ -72,7 +72,7 @@ public sealed class ActStage : CreationStage, ITimelinePreview
     private ActStateType _state;
     private bool _isShown;
     private bool _hasWall;
-    private Vector3 _wall = new Vector3(0, 0, 1.1f);
+    private Vector3 _wall = new Vector3(0, 0, -1.1f);
     private GripType _held;
     private GripType _met;
     private int _heldIndex;

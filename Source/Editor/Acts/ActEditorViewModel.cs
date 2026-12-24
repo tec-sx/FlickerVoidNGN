@@ -212,6 +212,13 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
             Roles[i].Show();
         }
 
+        // A new lane goes to whoever is chosen.
+        ActRoleRow? row = ChosenRow;
+        if (row is not null && _lanes is not null)
+        {
+            _lanes.PickBinding(row.Name);
+        }
+
         OnPropertyChanged(string.Empty);
     }
 
