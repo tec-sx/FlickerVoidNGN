@@ -26,8 +26,10 @@ public sealed class WheeledTable : IDisposable
     private const float FlatTyre = 0.05f;
     private const float GroundFriction = 0.5f;
     private const float PastTopSpeed = 1.1f;
-    private const float LeanStiffness = 156;
-    private const float LeanDamping = 31;
+    private const float ClutchSlip = 0.03f;
+    private const float LeanStiffness = 1000;
+    private const float LeanDamping = 50;
+    private const float LeanTread = 0.25f;
     private const float MostLeanOver = MathF.PI / 3;
     private const float SteersFrom = 0.1f;
     private const float StandingSpeed = 0.5f;
@@ -425,6 +427,11 @@ public sealed class WheeledTable : IDisposable
         for (int i = 0; i < wheels.Length; i++)
         {
             made[i] = MakeWheel(in wheels[i], shares[i], along, across);
+            if (description.LeanAngle > 0)
+            {
+                // A leaning tyre rolls on a line: on its whole width it stands off its middle, and Jolt pushes the body sideways to hold it.
+                made[i].Width *= LeanTread;
+            }
         }
 
         int drivenAxles = 0;
@@ -459,6 +466,8 @@ public sealed class WheeledTable : IDisposable
             float radius = wheels[differential.RightWheel].Radius;
             differential.DifferentialRatio = description.RedlineRpm * MathF.PI / 30 * radius / (description.TopSpeed * PastTopSpeed);
             differential.EngineTorqueRatio = 1f / drivenAxles;
+            // Jolt's limited slip gives all the pull to the wheel that turns less, and at a crawl throws it from one to the other.
+            differential.LimitedSlipRatio = float.MaxValue;
             controller.SetDifferential(i, differential);
         }
 
@@ -490,7 +499,8 @@ public sealed class WheeledTable : IDisposable
         Jolt.WheeledVehicleControllerSettings controller;
         if (leans)
         {
-            // Jolt's own spring suits its own motorcycle and throws a lighter one over.
+            // Jolt's own spring suits its own motorcycle and throws a lighter one over; this one is several times as stiff as the pull of
+            // a corner, or the body would lean late and not far enough.
             float inertia = RollInertia(in motion);
             Jolt.MotorcycleControllerSettings leaning = new Jolt.MotorcycleControllerSettings();
             leaning.MaxLeanAngle = description.LeanAngle;
@@ -534,7 +544,7 @@ public sealed class WheeledTable : IDisposable
         transmission.SwitchLatency = 0;
         transmission.ShiftUpRPM = description.RedlineRpm * 0.7f;
         transmission.ShiftDownRPM = description.RedlineRpm * 0.35f;
-        transmission.ClutchStrength = leans ? 2 : 10;
+        transmission.ClutchStrength = description.Torque / (ClutchSlip * description.RedlineRpm * MathF.PI / 30);
         controller.Transmission = transmission;
         return controller;
     }

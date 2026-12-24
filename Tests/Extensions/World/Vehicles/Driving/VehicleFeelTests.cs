@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Extensions.Vehicles.Files;
+using Straylight.Extensions.Vehicles.Tests.Towing;
 
 namespace Straylight.Extensions.Vehicles.Tests.Driving;
 
@@ -12,7 +13,7 @@ public class VehicleFeelTests
     [Theory]
     [InlineData("SmallCar", 5.2f, 86)]
     [InlineData("Van", 5.8f, 76)]
-    [InlineData("Truck", 8.3f, 62)]
+    [InlineData("Truck", 9.7f, 61)]
     [InlineData("Motorcycle", 5.1f, 86)]
     public void ItGathersSpeedAndKeepsToItsTop(string name, float seconds, float top)
     {
@@ -55,10 +56,10 @@ public class VehicleFeelTests
     }
 
     [Theory]
-    [InlineData("SmallCar", 91)]
-    [InlineData("Van", 92)]
-    [InlineData("Truck", 91)]
-    [InlineData("Motorcycle", 120)]
+    [InlineData("SmallCar", 86)]
+    [InlineData("Van", 88)]
+    [InlineData("Truck", 85)]
+    [InlineData("Motorcycle", 110)]
     public void ItRollsOutWithNothingPressed(string name, float metres)
     {
         using VehicleTableTestsBuilder builder = OnTheRoad(name);
@@ -107,10 +108,10 @@ public class VehicleFeelTests
     }
 
     [Theory]
-    [InlineData("SmallCar", 3.55f)]
-    [InlineData("Van", 3.94f)]
-    [InlineData("Truck", 2.36f)]
-    [InlineData("Motorcycle", 24.7f)]
+    [InlineData("SmallCar", 2.15f)]
+    [InlineData("Van", 2.57f)]
+    [InlineData("Truck", 1.45f)]
+    [InlineData("Motorcycle", 30)]
     public void FullLockAtFullSpeedLeansItAndNeverRollsIt(string name, float degrees)
     {
         using VehicleTableTestsBuilder builder = OnTheRoad(name);
@@ -173,8 +174,8 @@ public class VehicleFeelTests
 
     [Theory]
     [InlineData("SmallCar", 43.8f)]
-    [InlineData("Van", 36.8f)]
-    [InlineData("Truck", 22.3f)]
+    [InlineData("Van", 45)]
+    [InlineData("Truck", 27)]
     [InlineData("Motorcycle", 60.6f)]
     public void ItClimbsAStreetOfOneInFive(string name, float metres)
     {
@@ -224,6 +225,120 @@ public class VehicleFeelTests
         builder.Drive(1);
         builder.Run(3);
         builder.Speed.Should().BeGreaterThan(4);
+    }
+
+    [Theory]
+    [InlineData("SmallCar", 30, 0.72f)]
+    [InlineData("SmallCar", 50, 0.76f)]
+    [InlineData("Van", 30, 0.61f)]
+    [InlineData("Van", 50, 0.67f)]
+    [InlineData("Truck", 30, 0.44f)]
+    [InlineData("Truck", 50, 0.47f)]
+    [InlineData("Motorcycle", 30, 0.68f)]
+    [InlineData("Motorcycle", 50, 0.67f)]
+    public void WithTheWheelHeldOverItCornersAsHardAsItsKind(string name, float kilometres, float pull)
+    {
+        using VehicleTableTestsBuilder builder = OnTheRoad(name);
+        float speed = kilometres / 3.6f;
+        builder.SpeedUp(speed);
+        builder.Hold(speed, 1, 2);
+        Vector3 before = builder.Physics.GetVelocity(builder.Vehicle);
+
+        builder.Hold(speed, 1, 0.5f);
+
+        Vector3 after = builder.Physics.GetVelocity(builder.Vehicle);
+        float corners = AngleBetween(before, after) / 0.5f * after.Length() / 9.81f;
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " at " + kilometres + " km/h: " + corners + " g");
+        corners.Should().BeInRange(pull * (1 - Room), pull * (1 + Room));
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(30)]
+    [InlineData(50)]
+    [InlineData(70)]
+    public void AMotorcycleLeansAsFarAsItsCornerAsks(float kilometres)
+    {
+        using VehicleTableTestsBuilder builder = OnTheRoad("Motorcycle");
+        float speed = kilometres / 3.6f;
+        builder.SpeedUp(speed);
+        builder.Hold(speed, 1, 1.5f);
+        Vector3 before = builder.Physics.GetVelocity(builder.Vehicle);
+
+        builder.Hold(speed, 1, 0.5f);
+
+        Vector3 after = builder.Physics.GetVelocity(builder.Vehicle);
+        float corners = AngleBetween(before, after) / 0.5f * after.Length() / 9.81f;
+        float asked = float.RadiansToDegrees(MathF.Atan(corners));
+        TestContext.Current.TestOutputHelper!.WriteLine(kilometres + " km/h: " + corners + " g asks " + asked + " degrees, leans " + builder.Lean);
+        builder.Lean.Should().BeInRange(asked - 4, asked + 4);
+
+        builder.Hold(speed, 0, 1.2f);
+
+        builder.Lean.Should().BeLessThan(4, "it comes up again when the wheel is let go");
+    }
+
+    [Theory]
+    [InlineData("SmallCar", 0.1f)]
+    [InlineData("SmallCar", 0.28f)]
+    [InlineData("Van", 0.28f)]
+    [InlineData("Truck", 0.28f)]
+    [InlineData("Motorcycle", 0.28f)]
+    public void BackingDownAHillItKeepsToItsReverseSpeed(string name, float slope)
+    {
+        using VehicleTableTestsBuilder builder = OnTheRoad(name, slope);
+        float most = builder.Vehicles.GetFile(builder.Vehicle).Drive.ReverseSpeed;
+        float fastest = 0;
+
+        builder.Drive(-1);
+        for (int i = 0; i < 10 * 60; i++)
+        {
+            builder.Run();
+            fastest = MathF.Max(fastest, -builder.Speed);
+        }
+
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " down " + slope + ": " + (fastest * 3.6f) + " km/h back, " + (most * 3.6f) + " on the flat");
+        fastest.Should().BeInRange(most * 0.8f, most + 0.7f);
+        builder.Vehicles.Get(builder.Vehicle).IsBraking.Should().BeFalse("the engine holds it, not the driver");
+    }
+
+    [Theory]
+    [InlineData("Van", 0.2f, 20)]
+    [InlineData("Truck", 0.2f, 13)]
+    [InlineData("Truck", 0.28f, 7)]
+    public void ItStartsOnAHill(string name, float slope, float kilometres)
+    {
+        using VehicleTableTestsBuilder builder = OnTheRoad(name, slope);
+
+        builder.Drive(1);
+        builder.Run(5);
+
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " up " + slope + ": " + (builder.Speed * 3.6f) + " km/h after 5 s");
+        (builder.Speed * 3.6f).Should().BeGreaterThan(kilometres);
+    }
+
+    [Theory]
+    [InlineData("SmallCar", 0.2f, 9)]
+    [InlineData("Van", 0.2f, 13)]
+    [InlineData("Truck", 0.2f, 11)]
+    [InlineData("Truck", 0.28f, 5)]
+    public void ItStartsOnAHillWithItsTrailer(string name, float slope, float kilometres)
+    {
+        using VehicleTowingTestsBuilder builder = new VehicleTowingTestsBuilder(name).OnASlope(slope).Build();
+
+        builder.World.Drive(1);
+        builder.World.Run(5);
+
+        TestContext.Current.TestOutputHelper!.WriteLine(name + " and trailer up " + slope + ": " + (builder.World.Speed * 3.6f) + " km/h after 5 s");
+        (builder.World.Speed * 3.6f).Should().BeGreaterThan(kilometres);
+    }
+
+    // On the flat, in radians.
+    private static float AngleBetween(Vector3 one, Vector3 other)
+    {
+        Vector2 from = Vector2.Normalize(new Vector2(one.X, one.Z));
+        Vector2 to = Vector2.Normalize(new Vector2(other.X, other.Z));
+        return MathF.Acos(Math.Clamp(Vector2.Dot(from, to), -1, 1));
     }
 
     private static VehicleTableTestsBuilder OnTheRoad(string name, float slope = 0)

@@ -94,9 +94,9 @@ internal sealed class VehicleDriveSystem : GameSystem
         }
 
         VehicleControls shaped = DriveShaping.Shape(in asked, speed, vehicle.File.Drive);
-
+        bool brakes = DriveShaping.IsBraking(in asked, speed);
         vehicle.Pull = shaped.Throttle;
-        _vehicles.Lamps.SetBraking(vehicle, shaped.Brake > vehicle.File.Drive.EngineBrake);
+        _vehicles.Lamps.SetBraking(vehicle, brakes);
         SetGrip(vehicle, grip);
         wheels.SetInput(vehicle.Entity, shaped.Throttle, vehicle.Steer, shaped.Brake, shaped.HandBrake);
         if (!vehicle.Trailer.IsNone)

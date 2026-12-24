@@ -112,6 +112,34 @@ public sealed class WheeledTableTests : IDisposable
     }
 
     [Fact]
+    public void AStrongSlowEngineGivesItsPullOnAHillWithBothWheelsOfItsAxle()
+    {
+        WheeledTable wheels = _builder.Build(0.2f);
+        WheeledDescription description = WheeledTableTestsBuilder.CarDescription();
+        description.Torque = 1100;
+        description.IdleRpm = 200;
+        description.RedlineRpm = 800;
+        Entity car = _builder.Car(Vector3.Zero, WheeledTableTestsBuilder.Slope(0.2f), new Vector3(0, 0.5f, 0), in description);
+        WheelState[] states = new WheelState[4];
+        float apart = 0;
+        _builder.Run(1);
+
+        for (int i = 0; i < 180; i++)
+        {
+            wheels.SetInput(car, 1, 0, 0, 0);
+            _builder.Step();
+            wheels.GetWheels(car, states);
+            apart = MathF.Max(apart, MathF.Abs(states[0].SpinSpeed - states[1].SpinSpeed) * WheeledTableTestsBuilder.Radius);
+        }
+
+        // The pull is the torque times the redline over the speed it is reached at; the slope takes 0.196 g of it.
+        float pull = 1100 * 800 * MathF.PI / 30 / (description.TopSpeed * 1.1f);
+        float gathers = (pull / WheeledTableTestsBuilder.CarMass) - (0.196f * 9.81f);
+        wheels.GetSpeed(car).Should().BeInRange(gathers * 3 * 0.75f, gathers * 3);
+        apart.Should().BeLessThan(3, "neither turns while the other stands");
+    }
+
+    [Fact]
     public void InputWakesARestingBody()
     {
         WheeledTable wheels = _builder.Build();

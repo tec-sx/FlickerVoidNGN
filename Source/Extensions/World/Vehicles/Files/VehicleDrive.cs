@@ -30,7 +30,7 @@ public sealed class VehicleDrive
     /// <summary>Degrees a motorcycle leans into its turns; 0 for what stands on its wheels.</summary>
     public float Lean;
 
-    /// <summary>The speed at which the wheels turn half as far as at rest.</summary>
+    /// <summary>The speed up to which the wheels turn nearly as far as at rest; past it so much less that a corner pulls no harder.</summary>
     public float SteerSpeed;
 
     /// <summary>From lock to lock.</summary>

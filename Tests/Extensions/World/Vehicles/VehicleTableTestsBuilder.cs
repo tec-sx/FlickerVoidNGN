@@ -263,6 +263,17 @@ public sealed class VehicleTableTestsBuilder : IDisposable
         Speed.Should().BeGreaterThanOrEqualTo(speed);
     }
 
+    /// <summary>Goes on for so long at about this speed with the wheel held over so far.</summary>
+    public void Hold(float speed, float steer, float seconds)
+    {
+        for (float at = 0; at < seconds; at += FrameSeconds)
+        {
+            float throttle = Speed < speed ? 0.6f : 0;
+            Drive(throttle, steer);
+            Run();
+        }
+    }
+
     public void RunUntilSlower(float speed)
     {
         for (int i = 0; i < 60 * 60 && Speed > speed; i++)

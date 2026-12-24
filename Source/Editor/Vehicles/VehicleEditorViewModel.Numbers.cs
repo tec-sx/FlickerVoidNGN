@@ -172,7 +172,7 @@ public sealed partial class VehicleEditorViewModel
         }
     }
 
-    /// <summary>The speed at which the wheels turn half as far, in kilometres an hour.</summary>
+    /// <summary>The speed past which the wheels turn ever less, in kilometres an hour.</summary>
     public double SteerSpeed
     {
         get { return Math.Round(_file.Drive.SteerSpeed * VehicleFigures.KilometresAnHour); }
