@@ -36,7 +36,7 @@ using Straylight.Samples.Showcase;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The first program on the Straylight Framework: a game with the Music and Character extensions and one small kit loads a courtyard,
+/// The first program on the Straylight Framework: a game on every kit, the extensions but Terrain, Water, Foliage and Architect, and one small kit of its own loads a courtyard,
 /// plays it in steps of 1/60 s (with a window, by the real clock until the window closes) and prints what its keepers decide and do; the keepers are characters, their feet stood on the yard's
 /// ground. A bell rings after four seconds and they gather and bow; the game is
 /// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
