@@ -41,4 +41,4 @@ A game's data, settings, input map and tags are checked, completed and explained
 dotnet build Source/Tools/VisualStudio -c Release
 ```
 
-on Windows writes `artifacts/bin/Straylight.Tools.VisualStudio/release/Straylight.Tools.VisualStudio.vsix`, to be opened once with Visual Studio closed.
+on Windows writes `artifacts/bin/Straylight.Tools.VisualStudio/release/Straylight.Tools.VisualStudio.vsix`, to be opened once with Visual Studio (2022 17.14 or 2026) closed. GitHub makes the same file whenever the extension changes: the workflow "Visual Studio extension" has it among its artifacts.
