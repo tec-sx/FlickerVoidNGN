@@ -287,7 +287,8 @@
         <Border DockPanel.Dock="Right" Classes="stripCell">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />
-            <TextBlock Text="{Binding Viewport.SelectionText}" />
+            <TextBlock Text="{Binding Viewport.SelectionText}" IsVisible="{Binding !Viewport.IsCreating}" />
+            <TextBlock Text="{Binding Creation.Part.Name, FallbackValue=Nothing selected}" IsVisible="{Binding Viewport.IsCreating}" />
           </StackPanel>
         </Border>
         <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding Assets.Build.HasLine}" ToolTip.Tip="{Binding Assets.Build.Details}">
