@@ -9,8 +9,13 @@ jobs:
   build-and-test:
     strategy:
       fail-fast: false
+      # Windows' software GPU keeps no compiled shaders, so its two longest test programs have a machine each.
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - { os: ubuntu-latest, part: all }
+          - { os: windows-latest, part: rest }
+          - { os: windows-latest, part: Tests/Engine/Graphics/Straylight.Engine.Graphics.Tests.csproj }
+          - { os: windows-latest, part: Tests/Editor/Straylight.Editor.Tests.csproj }
     runs-on: ${{ matrix.os }}
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -63,11 +68,15 @@ jobs:
       - name: Build the engine and the samples, and pack the engine
         shell: bash
         run: |
+          if [ "${{ matrix.part }}" != all ] && [ "${{ matrix.part }}" != rest ]; then
+            dotnet build ${{ matrix.part }} -c Release
+            exit
+          fi
           dotnet build FlickerVoidNGN.slnx -c Release
           dotnet build Samples/Straylight.Samples.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
-      # The slowest Windows machines take over 40 minutes, several times the usual ones. A test program that reports no test for 10 minutes is dumped
-      # and stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
+      # Windows' machines differ several times in speed. A test program that reports no test for 10 minutes is dumped and
+      # stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
       - name: Test
         shell: bash
         timeout-minutes: 60
@@ -75,11 +84,19 @@ jobs:
         run: |
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
-          $display dotnet test --solution FlickerVoidNGN.slnx -c Release --no-build \
+          tests="--solution FlickerVoidNGN.slnx"
+          case "${{ matrix.part }}" in
+            all) ;;
+            rest) dotnet sln FlickerVoidNGN.slnx remove Tests/Engine/Graphics/Straylight.Engine.Graphics.Tests.csproj Tests/Editor/Straylight.Editor.Tests.csproj ;;
+            *) tests="--project ${{ matrix.part }}" ;;
+          esac
+          $display dotnet test $tests -c Release --no-build \
             --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 10m --hangdump-type Full \
             --long-running 120 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
             --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics"
-          $display dotnet test --solution Samples/Straylight.Samples.slnx -c Release --no-build
+          if [ "$tests" = "--solution FlickerVoidNGN.slnx" ]; then
+            $display dotnet test --solution Samples/Straylight.Samples.slnx -c Release --no-build
+          fi
         env:
           # llvmpipe's linear rasterizer reads push constants past the first 16 bytes as zero on full-rectangle draws.
           LP_PERF: no_rast_linear
@@ -92,16 +109,18 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-hang-dumps-${{ runner.os }}
+          name: test-hang-dumps-${{ runner.os }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/test-results/**/*.dmp
           if-no-files-found: ignore
           retention-days: 7
       - name: Publish the samples with NativeAOT
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         run: |
           dotnet publish Samples/InputBoard -c Release --use-current-runtime -o artifacts/aot/InputBoard
           dotnet publish Samples/Courtyard -c Release --use-current-runtime -o artifacts/aot/Courtyard
       - name: Run the samples
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         env:
           SDL_VIDEODRIVER: dummy
@@ -109,6 +128,7 @@ jobs:
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --check
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
       - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         env:
           LP_PERF: no_rast_linear
