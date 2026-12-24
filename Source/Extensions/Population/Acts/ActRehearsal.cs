@@ -17,6 +17,9 @@ public sealed class ActRehearsal
     /// <summary>How long a step the parts are played in is, in seconds.</summary>
     public const float Step = 1 / 60f;
 
+    /// <summary>Further than a planted foot holds on to its place, in metres.</summary>
+    private const float Elsewhere = 20;
+
     private readonly Game _game;
     private readonly ActTable _acts;
     private readonly ActPlacer _placer;
@@ -41,6 +44,15 @@ public sealed class ActRehearsal
         get
         {
             return _run?.Layout;
+        }
+    }
+
+    /// <summary>What stands for the spot in the world; none while nothing is shown.</summary>
+    public Entity Spot
+    {
+        get
+        {
+            return _run is null ? Entity.None : _run.Spot;
         }
     }
 
@@ -134,14 +146,10 @@ public sealed class ActRehearsal
     {
         ActRun run = _run!;
         _game.Animation.Timelines.Stop(run.Cast[0]);
-        for (int role = 0; role < run.File.Roles.Length; role++)
-        {
-            if (!run.Cast[role].IsNone)
-            {
-                Stand(run, role);
-            }
-        }
-
+        // A planted foot stays where it is in the world until it is far from there, so all are stood somewhere else first.
+        StandAll(run, new Vector3(0, 0, Elsewhere));
+        _game.Animation.Update(0);
+        StandAll(run, Vector3.Zero);
         _moves.KeepThings(run);
         _game.Animation.Update(0);
         Timeline? part = run.Version.Enter;
@@ -163,20 +171,37 @@ public sealed class ActRehearsal
         }
     }
 
+    private void StandAll(ActRun run, Vector3 off)
+    {
+        for (int role = 0; role < run.File.Roles.Length; role++)
+        {
+            if (!run.Cast[role].IsNone)
+            {
+                Stand(run, role, off);
+            }
+        }
+    }
+
     // A person on their mark, a thing where the part finds it: on the ground before it is taken, carried after.
-    private void Stand(ActRun run, int role)
+    private void Stand(ActRun run, int role, Vector3 off)
     {
         Entity who = run.Cast[role];
         if (run.File.Roles[role].IsThing)
         {
             bool isCarried = run.State != ActStateType.Enter && run.Version.Marks[role].IsSet;
             Vector3 place = isCarried ? run.Layout.GetMark(role) : run.Layout.Spot;
-            _game.Transforms.SetWorld(who, place, Quaternion.Identity);
+            // Nothing falls or is stood on here: where the thing is, is the part's.
+            if (_game.Physics.HasBody(who))
+            {
+                _game.Physics.RemoveBody(who);
+            }
+
+            _game.Transforms.SetWorld(who, place + off, Quaternion.Identity);
             return;
         }
 
         Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, run.Layout.GetFacing(role));
         Vector3 lift = new Vector3(0, _placer.GetLift(who), 0);
-        _game.Transforms.SetWorld(who, run.Layout.GetMark(role) + lift, facing);
+        _game.Transforms.SetWorld(who, run.Layout.GetMark(role) + lift + off, facing);
     }
 }

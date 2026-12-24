@@ -324,7 +324,7 @@ public sealed partial class ViewportViewModel
     /// <summary>Places the names the last draw gave beside their points, the ones behind the camera left out.</summary>
     private void PlaceCharacterLabels(int width, int height, double scaling)
     {
-        if (!IsCharacter)
+        if (Creation is null)
         {
             return;
         }
@@ -333,6 +333,13 @@ public sealed partial class ViewportViewModel
         Vector3 eye = Camera.Forward;
         int wide = Math.Max(width, 1);
         int high = Math.Max(height, 1);
+        if (!IsCharacter)
+        {
+            shown = PlaceLabels(Creation.Labels, shown, eye, wide, high, scaling);
+            CharacterLabels.Trim(shown);
+            return;
+        }
+
         shown = PlaceLabels(CharacterOverlay.Labels, shown, eye, wide, high, scaling);
         shown = PlaceLabels(_compareLabels, shown, eye, wide, high, scaling);
         CharacterLabels.Trim(shown);

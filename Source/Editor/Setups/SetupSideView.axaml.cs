@@ -352,14 +352,6 @@ public partial class SetupSideView : UserControl
 
     private SetupTimelinesViewModel? Timelines => Editor?.Timelines;
 
-    private void HandleDeleteClipClick(object? sender, RoutedEventArgs e)
-    {
-        if (Timelines is { } timelines)
-        {
-            TimelineEdit.DeleteSelected(timelines.Timeline);
-        }
-    }
-
     private void HandleRemoveBindingClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: TimelineBindingRow row })
@@ -463,8 +455,6 @@ public partial class SetupSideView : UserControl
             timelines.Delete(timelines.Chosen);
         }
     }
-
-    private void HandleSnapToFramesClick(object? sender, RoutedEventArgs e) => Timelines?.SnapToFrames();
 
     /// <summary>The dock's plus adds on every tab but Nodes, which adds by a double-click on a type.</summary>
     private void HandleDockTabChanged(object? sender, SelectionChangedEventArgs e)

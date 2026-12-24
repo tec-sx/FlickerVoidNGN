@@ -454,6 +454,11 @@
           </Border>
           <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
         </Panel>
+        <!-- The lanes of the act being made, under the stage its roles stand on. -->
+        <Panel Grid.Row="4" Height="{Binding Docks.Lanes.Height}" IsVisible="{Binding Docks.Lanes.IsShown}">
+          <setupViews:SetupTimelinesView x:Name="ActLanes" IsDocked="True" DataContext="{Binding Lanes}" />
+          <controls:HeightGrip Value="{Binding LanesHeight}" Minimum="160"><Border /></controls:HeightGrip>
+        </Panel>
         <Border Grid.Row="5" Height="{Binding Docks.ReservedHeight}" />
         <Panel Grid.RowSpan="6" VerticalAlignment="Bottom" Height="{Binding Docks.Content.Height}" IsVisible="{Binding Docks.Content.IsShown}">
           <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" />

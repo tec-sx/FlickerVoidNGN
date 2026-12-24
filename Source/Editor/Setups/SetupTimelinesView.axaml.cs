@@ -39,6 +39,27 @@ public partial class SetupTimelinesView : UserControl
         Stage.JointPicked += joint => Timelines?.PickJoint(joint);
     }
 
+    /// <summary>Whether it is the lanes alone in a dock, as an act's: the stage is the view over it, and its tabs and bindings are given.</summary>
+    public bool IsDocked
+    {
+        get { return !Stage.IsVisible; }
+        set
+        {
+            if (!value)
+            {
+                return;
+            }
+
+            Layout.RowDefinitions = new RowDefinitions("0,*");
+            Bottom.Height = double.NaN;
+            Stage.IsVisible = false;
+            CloseArea.IsVisible = false;
+            AddBinding.IsVisible = false;
+            TallToggle.IsVisible = false;
+            Grip.IsVisible = false;
+        }
+    }
+
     private SetupTimelinesViewModel? Timelines => DataContext as SetupTimelinesViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -156,7 +177,7 @@ public partial class SetupTimelinesView : UserControl
 
     private void HandleTabReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Middle && sender is Control { DataContext: TimelineTab tab })
+        if (e.InitialPressMouseButton == MouseButton.Middle && !IsDocked && sender is Control { DataContext: TimelineTab tab })
         {
             Timelines?.CloseTab(tab);
             e.Handled = true;

@@ -20,6 +20,7 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
 
     private readonly string _folder;
     private EditorScene? _scene;
+    private GameCode? _code;
 
     public EditorSceneTestsBuilder()
     {
@@ -45,6 +46,13 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
 
             return _scene;
         }
+    }
+
+    /// <summary>Shows it by another game than the tests' own.</summary>
+    public EditorSceneTestsBuilder WithGame(GameCode code)
+    {
+        _code = code;
+        return this;
     }
 
     /// <summary>Writes a scene file into the project's content.</summary>
@@ -91,7 +99,7 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
         builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(program);
         EditorProject project = EditorProject.Open(file, builder, null);
         string built = Path.Combine(AppContext.BaseDirectory, "Content");
-        GameCode code = GameCode.FromType(typeof(TestGameSetup), built);
+        GameCode code = _code is null ? GameCode.FromType(typeof(TestGameSetup), built) : _code;
         ILogOutput[] log = Array.Empty<ILogOutput>();
         try
         {

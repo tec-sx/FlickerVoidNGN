@@ -219,7 +219,22 @@ internal sealed class ActChooser
     private ActRefusalType AskRoom(Vector3 spot, Vector3 mark, float level, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken)
     {
         PathFinder paths = _game.Navigation.Paths;
-        if (paths.IsReady)
+        if (paths.TileCount == 0)
+        {
+            // No ways are worked out where nobody plays, as in the editor: there the ground is what is under the mark.
+            Ray down = new Ray(mark + new Vector3(0, EyeLine, 0), -Vector3.UnitY);
+            RayHit hit;
+            if (!_game.Physics.Raycast(in down, 2 * EyeLine, LayerMask.Of(PhysicsLayerType.Static), out hit))
+            {
+                return ActRefusalType.NoGround;
+            }
+
+            if (MathF.Abs(hit.Point.Y - spot.Y) > level)
+            {
+                return ActRefusalType.Uneven;
+            }
+        }
+        else if (paths.IsReady)
         {
             Vector3 ground;
             if (!paths.FindNearest(mark, Slack + EyeLine, out ground) || Vector2.Distance(new Vector2(ground.X, ground.Z), new Vector2(mark.X, mark.Z)) > Slack)

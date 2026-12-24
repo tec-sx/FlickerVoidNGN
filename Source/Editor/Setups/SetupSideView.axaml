@@ -702,77 +702,7 @@
             <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" Text="Select a clip." IsVisible="{Binding !HasSelection}" />
             <ScrollViewer>
               <StackPanel>
-                <controls:PanelCard Header="{Binding Form.Title, FallbackValue={x:Null}}" Icon="{Binding SelectionIcon, Converter={x:Static shell:LucideIcons.ByName}}"
-                                    IsVisible="{Binding HasSelection}">
-                  <controls:PanelCard.Menu>
-                    <MenuFlyout Placement="BottomEdgeAlignedRight">
-                      <MenuItem Header="Delete" Classes="warning" Click="HandleDeleteClipClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-                    </MenuFlyout>
-                  </controls:PanelCard.Menu>
-                  <StackPanel>
-                    <ContentControl Content="{Binding Form}" ContentTemplate="{StaticResource DataBody}" />
-                    <controls:PanelRow Label="Joint" IsVisible="{Binding IsWarp}">
-                      <TextBox Text="{Binding Joint, UpdateSourceTrigger=LostFocus}" PlaceholderText="Root">
-                        <TextBox.InnerLeftContent>
-                          <PathIcon Classes="small faint" Margin="6,0,0,0" Data="{x:Static shell:LucideIcons.Anchor}" />
-                        </TextBox.InnerLeftContent>
-                        <TextBox.InnerRightContent>
-                          <ToggleButton Classes="icon pick" Padding="0" Width="20" Height="18" MinHeight="18" Margin="0,0,2,0"
-                                        IsChecked="{Binding IsPickingJoint}" ToolTip.Tip="Pick on the stage">
-                            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Locate}" />
-                          </ToggleButton>
-                        </TextBox.InnerRightContent>
-                      </TextBox>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Limb" IsVisible="{Binding IsReach}">
-                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LimbChoices}" SelectedItem="{Binding ReachLimb}" />
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Target" IsVisible="{Binding HasTarget}">
-                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding TargetChoices}" SelectedItem="{Binding Target}" />
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Turn" IsVisible="{Binding IsReach}">
-                      <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Turn}" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Warps" IsVisible="{Binding IsWarp}">
-                      <UniformGrid Rows="1">
-                        <ToggleButton Classes="segment" Content="Position" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpPosition}" />
-                        <ToggleButton Classes="segment" Content="Both" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpBoth}" />
-                        <ToggleButton Classes="segment" Content="Rotation" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpRotation}" />
-                      </UniformGrid>
-                    </controls:PanelRow>
-                  </StackPanel>
-                </controls:PanelCard>
-
-                <controls:PanelCard Header="Time" Icon="{x:Static shell:LucideIcons.Clock}" IsVisible="{Binding HasSelection}">
-                  <controls:PanelCard.Menu>
-                    <MenuFlyout Placement="BottomEdgeAlignedRight">
-                      <MenuItem Header="Snap to frames" Click="HandleSnapToFramesClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Snap}" /></MenuItem.Icon></MenuItem>
-                    </MenuFlyout>
-                  </controls:PanelCard.Menu>
-                  <StackPanel>
-                    <controls:PanelRow Label="Start" IsVisible="{Binding HasClip}">
-                      <Panel><inspector:DragNumberBox Value="{Binding ClipStart}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Time" IsVisible="{Binding HasEvent}">
-                      <Panel><inspector:DragNumberBox Value="{Binding ClipStart}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Length" IsVisible="{Binding HasClip}">
-                      <Panel><inspector:DragNumberBox Value="{Binding ClipLength}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Blend in" IsVisible="{Binding HasClip}">
-                      <Panel><inspector:DragNumberBox Value="{Binding ClipBlendIn}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Blend out" IsVisible="{Binding HasClip}">
-                      <Panel><inspector:DragNumberBox Value="{Binding ClipBlendOut}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Curve" IsVisible="{Binding HasClip}">
-                      <UniformGrid Rows="1">
-                        <ToggleButton Classes="segment" Content="Linear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsLinear}" />
-                        <ToggleButton Classes="segment" Content="Ease" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsEase}" />
-                      </UniformGrid>
-                    </controls:PanelRow>
-                  </StackPanel>
-                </controls:PanelCard>
+                <shellsetups:TimelineClipView />
 
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TimelineCards}" />
               </StackPanel>

@@ -29,6 +29,7 @@
     <ProjectReference Include="../Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
     <ProjectReference Include="../Extensions/World/Props/Straylight.Extensions.Props.csproj" />
     <ProjectReference Include="../Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <ProjectReference Include="../Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
     <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
     <ProjectReference Include="../Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
@@ -40,6 +41,7 @@
     <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
     <AvaloniaResource Include="Vehicles/Presets/*.png" />
     <EmbeddedResource Include="../Extensions/World/Vehicles/Content/*.slvehicle" LogicalName="Vehicles/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Acts/Presets/*.slact" LogicalName="Acts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Props/Presets/*.slprop" LogicalName="Props/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Tools/Blender/flickervoid_round_trip.py" LogicalName="flickervoid_round_trip.py" />
   </ItemGroup>

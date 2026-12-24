@@ -1,0 +1,149 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:setups="using:Straylight.Editor.Setups"
+             xmlns:acts="using:Straylight.Editor.Acts"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Acts.ActPanelView"
+             Classes="properties"
+             x:DataType="acts:ActEditorViewModel">
+  <DockPanel>
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding Name}" Icon="{Binding Icon}" Kind="{Binding Kind}" ToolTip.Tip="{Binding Path}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <TextBlock Classes="warning small" Text="{Binding Problems}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding HasProblems}" />
+        <!-- The clip picked on the lanes and what is chosen on the stage come first, and go when they are let go. -->
+        <setups:TimelineClipView DataContext="{Binding Lanes}" />
+        <controls:PanelCard Header="{Binding ChosenName}" Icon="{Binding ChosenIcon, Converter={x:Static shell:LucideIcons.ByName}}" IsVisible="{Binding HasChosen}">
+          <controls:PanelCard.Actions>
+            <Button Classes="icon small delete" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" ToolTip.Tip="Take it out, with all that is done with it" AutomationProperties.Name="Take it out">
+              <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+            </Button>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Called">
+              <TextBox Text="{Binding ChosenName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Called" />
+            </controls:PanelRow>
+            <StackPanel Spacing="2" IsVisible="{Binding IsRoleChosen}">
+              <controls:PanelRow Label="Is" IsVisible="{Binding IsLedChosen}">
+                <ComboBox ItemsSource="{Binding Sources}" SelectedIndex="{Binding SourceIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Is" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Carries" ToolTip.Tip="The tag whoever takes the role has to carry; empty takes anybody">
+                <TextBox Text="{Binding Accepts, UpdateSourceTrigger=LostFocus}" PlaceholderText="Anybody" AutomationProperties.Name="Carries" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="May miss" IsVisible="{Binding IsLedChosen}" ToolTip.Tip="It goes on without them">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding IsOptional}" HorizontalAlignment="Left" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="When gone" IsVisible="{Binding IsLedChosen}">
+                <ComboBox ItemsSource="{Binding Leaves}" SelectedIndex="{Binding LeaveIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="When gone" />
+              </controls:PanelRow>
+            </StackPanel>
+            <controls:PanelRow Label="Of" IsVisible="{Binding IsMeetChosen}" ToolTip.Tip="A point of a thing goes with it">
+              <ComboBox ItemsSource="{Binding Holders}" SelectedItem="{Binding Holder}" HorizontalAlignment="Stretch" AutomationProperties.Name="Of" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Right" IsVisible="{Binding !Stays}" ToolTip.Tip="From the spot; drag it on the ground">
+              <inspector:DragNumberBox Value="{Binding PlaceRight}" Unit="cm" Minimum="-2000" Maximum="2000" Step="1" Format="0.#" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Ahead" IsVisible="{Binding !Stays}" ToolTip.Tip="From the spot; drag it on the ground">
+              <inspector:DragNumberBox Value="{Binding PlaceAhead}" Unit="cm" Minimum="-2000" Maximum="2000" Step="1" Format="0.#" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Height" IsVisible="{Binding HasHeight}" ToolTip.Tip="Over the ground, or over the joint a point is measured by">
+              <inspector:DragNumberBox Value="{Binding PlaceHeight}" Unit="cm" Minimum="-300" Maximum="300" Step="1" Format="0.#" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="By joint" IsVisible="{Binding IsMeetChosen}" ToolTip.Tip="The joint whose height it takes, so it suits whoever stands there">
+              <TextBox Text="{Binding Joint, UpdateSourceTrigger=LostFocus}" PlaceholderText="The ground" AutomationProperties.Name="By joint" />
+            </controls:PanelRow>
+            <StackPanel Spacing="2" IsVisible="{Binding HasMark}">
+              <controls:PanelRow Label="Faces" IsVisible="{Binding !Stays}" ToolTip.Tip="From the spot's way; drag the mark's end">
+                <inspector:DragNumberBox Value="{Binding Facing}" Unit="°" Minimum="-360" Maximum="360" Step="1" Format="0.#" />
+              </controls:PanelRow>
+              <StackPanel Spacing="2" IsVisible="{Binding IsPersonChosen}">
+                <controls:PanelRow Label="Reaches" IsVisible="{Binding !Stays}" ToolTip.Tip="The mark moves nearer or further, so the hand gets there">
+                  <ComboBox ItemsSource="{Binding Fits}" SelectedItem="{Binding Fit}" HorizontalAlignment="Stretch" AutomationProperties.Name="Reaches" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Stays put" ToolTip.Tip="They stay where they are, as one who sits">
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Stays}" HorizontalAlignment="Left" />
+                </controls:PanelRow>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Cast" Icon="{x:Static shell:LucideIcons.People}">
+          <controls:PanelCard.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="icon small" Command="{Binding AddRoleCommand}" ToolTip.Tip="Add a role" AutomationProperties.Name="Add a role">
+                <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              </Button>
+              <Button Classes="icon small" Command="{Binding AddThingCommand}" ToolTip.Tip="Add a thing" AutomationProperties.Name="Add a thing">
+                <PathIcon Data="{x:Static shell:LucideIcons.Prop}" />
+              </Button>
+            </StackPanel>
+          </controls:PanelCard.Actions>
+          <ItemsControl ItemsSource="{Binding Roles}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="acts:ActRoleRow">
+                <Grid ColumnDefinitions="88,*,62" ColumnSpacing="4" Margin="0,0,0,3">
+                  <Button Classes="quiet" Classes.chosen="{Binding IsChosen}" Command="{Binding ChooseCommand}" Padding="2,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Width="9" Height="9" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding StandIns}" SelectedIndex="{Binding StandInIndex}" HorizontalAlignment="Stretch" ToolTip.Tip="Who stands in here" AutomationProperties.Name="Stands in" />
+                  <inspector:DragNumberBox Grid.Column="2" Value="{Binding Size}" Minimum="0.85" Maximum="1.15" Step="0.01" Format="0.00" IsVisible="{Binding !IsThing}" ToolTip.Tip="How tall they are tried; the file doesn't keep it" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Version" Icon="{x:Static shell:LucideIcons.Layers}">
+          <controls:PanelCard.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="icon small" Command="{Binding AddMeetCommand}" ToolTip.Tip="Add a point where hands meet" AutomationProperties.Name="Add a point where hands meet">
+                <PathIcon Data="{x:Static shell:LucideIcons.Hand}" />
+              </Button>
+              <Button Classes="icon small" Command="{Binding AddVersionCommand}" ToolTip.Tip="Another version like this one, tried before it" AutomationProperties.Name="Another version like this one">
+                <PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" />
+              </Button>
+              <Button Classes="icon small delete" Command="{Binding RemoveVersionCommand}" IsVisible="{Binding CanRemoveVersion}" ToolTip.Tip="Leave this version out" AutomationProperties.Name="Leave this version out">
+                <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+              </Button>
+            </StackPanel>
+          </controls:PanelCard.Actions>
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Called">
+              <TextBox Text="{Binding VersionName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="The version's name" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Lasts" ToolTip.Tip="A part between that goes round until somebody ends it">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasHold}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Leaves" ToolTip.Tip="A part that ends it">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasLeave}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Act" Icon="{Binding Icon}">
+          <StackPanel Spacing="2">
+            <controls:PanelRow Label="Tag" ToolTip.Tip="Everybody in it carries it while it lasts">
+              <TextBox Text="{Binding Tag, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Tag" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Waits" ToolTip.Tip="How long the first waits for the last; 0 waits as long as it takes">
+              <inspector:DragNumberBox Value="{Binding Patience}" Unit="s" Minimum="0" Maximum="3600" Step="1" Format="0.#" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Spot">
+              <ComboBox ItemsSource="{Binding SpotChoices}" SelectedItem="{Binding SpotAt}" HorizontalAlignment="Stretch" AutomationProperties.Name="Spot" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="To the view" ToolTip.Tip="How far it may turn so they are seen better">
+              <inspector:DragNumberBox Value="{Binding TurnToPicture}" Unit="°" Minimum="0" Maximum="90" Step="1" Format="0" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Quarters" ToolTip.Tip="Turned a quarter where it doesn't fit, as around a crate">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Turns}" HorizontalAlignment="Left" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
