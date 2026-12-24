@@ -320,6 +320,9 @@ public sealed class Renderer : IDisposable
     /// </summary>
     public Vector3? Focus { get; set; }
 
+    /// <summary>How far from <see cref="Focus"/>, in metres across the picture, what it is about reaches, so far nothing before it hides it.</summary>
+    public float FocusReach { get; set; } = 1;
+
     /// <summary>Whether the scene's water is drawn; on by default.</summary>
     public bool Water { get; set; } = true;
 
@@ -655,7 +658,8 @@ public sealed class Renderer : IDisposable
         Vector3? focus = Focus;
         context.HasFocus = focus.HasValue;
         context.Focus = focus.GetValueOrDefault();
-        if (!Finite.Is(context.Focus))
+        context.FocusReach = FocusReach;
+        if (!Finite.Is(context.Focus) || !(FocusReach > 0) || !float.IsFinite(FocusReach))
         {
             context.HasFocus = false;
             odd.Settings++;

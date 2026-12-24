@@ -40,7 +40,7 @@ internal static class PlantHabits
                 FillCrown(file, CrownShapeType.Flame, -0.2f, true, StrokeType.Pointed, 170, 0.8f, 5);
                 file.LeafColor = new Vector3(0.3f, 0.42f, 0.1f);
                 file.BarkColor = new Vector3(0.72f, 0.7f, 0.64f);
-                file.Fade = 0.3f;
+                file.Fade = 0.1f;
                 break;
             case PlantHabitType.Weeping:
                 FillWood(file, 8, 0.72f, 0.3f, 0.5f, 0.05f, 0.5f);
@@ -71,7 +71,7 @@ internal static class PlantHabits
 
                 file.BarkColor = new Vector3(0.3f, 0.27f, 0.24f);
                 file.Flutter = 0;
-                file.Fade = 0.5f;
+                file.Fade = 0.1f;
                 break;
             case PlantHabitType.Bush:
                 FillWood(file, 1.4f, 0.15f, 0.03f, 0, 0.1f, 0.12f);
@@ -135,7 +135,7 @@ internal static class PlantHabits
         file.Bend = bend;
         file.Branch = branch;
         file.Flutter = 0.04f;
-        file.Fade = 0.25f;
+        file.Fade = 0.1f;
         file.Detail = 2;
         file.ShadowDensity = 0.35f;
         file.Blocks = true;

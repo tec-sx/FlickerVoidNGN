@@ -1,7 +1,11 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage.Placing;
@@ -191,6 +195,30 @@ public sealed class FoliageTableTestsBuilder : IDisposable
             Game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
             Game.RunFrame();
         }
+    }
+
+    /// <summary>The main view's pixels, row by row.</summary>
+    public uint[] ReadPicture()
+    {
+        GraphicsDevice device = Game.Engine.Graphics!.Device;
+        GpuTexture texture = Game.Graphics!.MainView.Target!;
+        int size = texture.Description.Width;
+        int pitch = texture.Description.Format.GetCopyRowPitch(size);
+        using GpuBuffer readback = device.CreateBuffer(new BufferDescription((long)pitch * size, BufferUsage.CopyDestination, MemoryLocation.Readback));
+        using CommandList commands = device.CreateCommandList();
+        commands.Begin();
+        commands.Barrier(texture, ResourceState.CopySource);
+        commands.CopyTextureToBuffer(texture, readback, 0, 0);
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        uint[] pixels = new uint[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            readback.Read(MemoryMarshal.AsBytes(pixels.AsSpan(y * size, size)), (long)y * pitch);
+        }
+
+        return pixels;
     }
 
     /// <summary>The places of all plants in a disc, by their names.</summary>

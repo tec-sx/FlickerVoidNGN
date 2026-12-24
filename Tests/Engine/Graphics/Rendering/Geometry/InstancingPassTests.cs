@@ -151,7 +151,6 @@ public sealed class InstancingPassTests : IDisposable
         SwayProfile sway = SwayProfile.Still;
         sway.Bend = bend;
         sway.Height = 1;
-        sway.Radius = 0.1f;
         return sway;
     }
 

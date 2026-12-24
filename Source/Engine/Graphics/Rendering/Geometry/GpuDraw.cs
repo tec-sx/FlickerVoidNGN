@@ -47,9 +47,9 @@ internal struct GpuDraw
     public Half Flutter;
     public Half Touch;
     public Half Height;
-    public Half Radius;
     public Half FadeTo;
     public Half Facing;
+    public Half SwayPadding0;
     public uint Sway;
     public uint SwayPadding1;
     public uint SwayPadding2;
@@ -62,7 +62,6 @@ internal struct GpuDraw
         Flutter = (Half)sway.Flutter;
         Touch = (Half)sway.Touch;
         Height = (Half)sway.Height;
-        Radius = (Half)sway.Radius;
         FadeTo = (Half)sway.FadeTo;
         Facing = (Half)sway.Facing;
     }

@@ -75,7 +75,7 @@ internal sealed class PlantFile
         }
     }
 
-    public SwayProfile MakeSway(float radius)
+    public SwayProfile MakeSway()
     {
         SwayProfile sway = new SwayProfile();
         sway.Bend = Bend;
@@ -83,7 +83,6 @@ internal sealed class PlantFile
         sway.Flutter = Flutter;
         sway.Touch = Touch;
         sway.Height = Height;
-        sway.Radius = radius;
         sway.FadeTo = Fade;
         sway.Facing = Leaves.Facing;
         if (IsTuft)

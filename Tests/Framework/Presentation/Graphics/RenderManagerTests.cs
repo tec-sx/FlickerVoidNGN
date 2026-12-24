@@ -64,6 +64,34 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void WhoIsCarriedIsShownWithTheLargestPartOfWhatCarriesThem()
+    {
+        Game game = _builder.Build();
+        Entity car = _builder.AddEntity(new Vector3(0, 0, 0.5f));
+        Entity ada = _builder.AddEntity(new Vector3(0.2f, 0, 0));
+        Renderer renderer = game.Graphics!.MainView.Renderer;
+        game.Player = ada;
+        _builder.Run(1);
+        float alone = renderer.FocusReach;
+        string[] names = new string[] { "Wheel", "Body", "Wheel 2" };
+        Vector3[] sizes = new Vector3[] { new Vector3(0.6f), new Vector3(1.8f, 1.4f, 4), new Vector3(0.6f) };
+        for (int i = 0; i < names.Length; i++)
+        {
+            Entity part = _builder.AddEntity(new Vector3(0, 0, i));
+            Mesh box = _builder.MakeBox(names[i], sizes[i], 1);
+            game.Graphics.Meshes.Add(part, box, ReadOnlySpan<Material>.Empty, MeshFlags.None);
+            game.Transforms.SetParent(part, car);
+        }
+
+        game.Transforms.SetParent(ada, car);
+        _builder.Run(2);
+
+        alone.Should().Be(1);
+        renderer.Focus!.Value.Z.Should().BeApproximately(1.5f, 0.01f);
+        renderer.FocusReach.Should().BeApproximately(sizes[1].Length() / 2, 0.05f);
+    }
+
+    [Fact]
     public void ResizesTheMainViewDrawnOffScreen()
     {
         Game game = _builder.Build();

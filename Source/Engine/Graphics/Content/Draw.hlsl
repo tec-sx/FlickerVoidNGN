@@ -25,7 +25,6 @@ struct SwayProfile
     float Flutter;
     float Touch;
     float Height;
-    float Radius;
     float FadeTo;
     float Facing;
     uint Vertices;
@@ -105,9 +104,8 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.Sway.Flutter = f16tof32(sway.y);
     draw.Sway.Touch = f16tof32(sway.y >> 16);
     draw.Sway.Height = f16tof32(sway.z);
-    draw.Sway.Radius = f16tof32(sway.z >> 16);
-    draw.Sway.FadeTo = f16tof32(sway.w);
-    draw.Sway.Facing = f16tof32(sway.w >> 16);
+    draw.Sway.FadeTo = f16tof32(sway.z >> 16);
+    draw.Sway.Facing = f16tof32(sway.w);
     draw.Sway.Vertices = buffer.Load<uint>(offset + 256);
     return draw;
 }

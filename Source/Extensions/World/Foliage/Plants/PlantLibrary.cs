@@ -145,7 +145,7 @@ public sealed class PlantLibrary : IDisposable
             }
         }
 
-        plant.Sway = file.MakeSway(plant.Radius);
+        plant.Sway = file.MakeSway();
         return plant;
     }
 

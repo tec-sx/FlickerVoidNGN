@@ -138,7 +138,7 @@ struct FrameData
     // then 1 over its width.
     uint TouchMap;
     float4 TouchRect;
-    // The point the view is about, its w 0 without one.
+    // The point the view is about and how far what it is about reaches, 0 without one.
     float4 Focus;
 
     // The sine and cosine of the cutaway's turn, the height a house is cut at and the metres over it in which it thins out.

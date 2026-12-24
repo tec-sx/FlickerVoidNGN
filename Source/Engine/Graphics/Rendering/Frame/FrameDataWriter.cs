@@ -370,7 +370,7 @@ internal sealed class FrameDataWriter : IDisposable
         data.TouchRect = context.TouchRect;
         if (context.HasFocus)
         {
-            data.Focus = new Vector4(context.Focus, 1);
+            data.Focus = new Vector4(context.Focus, context.FocusReach);
         }
     }
 

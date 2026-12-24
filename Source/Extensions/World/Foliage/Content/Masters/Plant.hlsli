@@ -25,23 +25,21 @@ float3 VaryPlant(float3 color, float chance, float variation)
     return color * lerp(1, varied, saturate(variation * 3));
 }
 
-// Leaves out a share of the pixels, by interleaved gradient noise (Jimenez 2014), of a plant that stands between the camera and the
-// focus with the focus inside its outline on screen.
+// Leaves out a share of the pixels, by interleaved gradient noise (Jimenez 2014), of what a plant has between the camera and the
+// focus, as far across the picture as what the view is about reaches, and fewer and fewer over the 1.5 m round that.
 void FadeBeforeFocus(FrameData frame, Draw draw, VertexOutput input)
 {
-    if (frame.Focus.w == 0 || draw.Sway.FadeTo >= 1 || draw.Sway.Height <= 0)
+    if (frame.Focus.w == 0 || draw.Sway.FadeTo >= 1)
     {
         return;
     }
 
-    float3 view = -ToCamera(frame, frame.Focus.xyz);
-    float3 right = normalize(cross(float3(0, 1, 0), view) + float3(1e-5, 0, 0));
-    float3 over = cross(view, right);
-    float3 gap = frame.Focus.xyz - input.Center;
-    float nearer = smoothstep(0.2, 1, dot(gap, view));
-    float2 across = float2(dot(gap, right) / (1.2 * max(draw.Sway.Radius, 0.01)), dot(gap, over) / (0.6 * draw.Sway.Height));
-    float hides = 1 - smoothstep(0.7, 1, length(across));
-    float shown = lerp(1, draw.Sway.FadeTo, hides * nearer);
+    float3 gap = frame.Focus.xyz - input.WorldPosition;
+    float3 view = -ToCamera(frame, input.WorldPosition);
+    float nearer = dot(gap, view);
+    float past = length(gap - view * nearer) - frame.Focus.w;
+    float hides = (1 - smoothstep(0, 1.5, past)) * smoothstep(0, 0.5, nearer);
+    float shown = lerp(1, draw.Sway.FadeTo, hides);
     float2 pixel = input.Position.xy;
     if (frame.NoiseFrame != None)
     {

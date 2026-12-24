@@ -199,6 +199,8 @@ public sealed class RenderContext
 
     public Vector3 Focus { get; internal set; }
 
+    public float FocusReach { get; internal set; }
+
     /// <summary>The renderer's time in seconds, which rain ripples and other moving looks follow.</summary>
     public float Time { get; internal set; }
 

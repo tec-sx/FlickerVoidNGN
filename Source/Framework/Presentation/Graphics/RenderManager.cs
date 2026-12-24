@@ -31,9 +31,9 @@ namespace Straylight.Framework.Graphics;
 /// </summary>
 public sealed class RenderManager : IDisposable
 {
-    // A person's middle over their feet, and how far out of the picture they still count as in it.
-    private const float HeroMiddle = 1;
-    private const float HeroReach = 2;
+    // In metres, from the middle: how far a person reaches, and the most of what carries them that is kept in sight.
+    private const float HeroReach = 1;
+    private const float CarrierReach = 5;
 
     public readonly MeshLookTable Meshes;
     public readonly LightTable Lights;
@@ -50,8 +50,8 @@ public sealed class RenderManager : IDisposable
     public readonly RenderView MainView;
 
     /// <summary>
-    /// Whom the main view is about while it shows them, as the game's player: plants fade before them, rain falls round them, and what is
-    /// near them is drawn finest.
+    /// Whom the main view is about while it shows them, as the game's player, or what carries them, as a car: plants thin out before them,
+    /// rain falls round them, and what is near them is drawn finest.
     /// </summary>
     public Entity Hero;
 
@@ -358,7 +358,7 @@ public sealed class RenderManager : IDisposable
 
         if (MainView.Enabled)
         {
-            MainView.Renderer.Focus = FindHero(target);
+            FindHero(target);
             Draw(commands, MainView, target);
         }
         else
@@ -367,24 +367,53 @@ public sealed class RenderManager : IDisposable
         }
     }
 
-    // The middle of the hero while the picture shows them.
-    private Vector3? FindHero(GpuTexture target)
+    // The hero while the picture shows them, or what carries them, as a car does.
+    private void FindHero(GpuTexture target)
     {
+        Renderer renderer = MainView.Renderer;
+        renderer.Focus = null;
         if (!_entities.IsActive(Hero) || !MainView.Camera.IsWhole)
         {
-            return null;
+            return;
         }
 
         Matrix4x4 place = _transforms.GetWorld(Hero);
-        Vector3 middle = place.Translation + (Vector3.UnitY * HeroMiddle);
-        CameraView view = CameraView.Create(in MainView.Camera, target.Description.Width, target.Description.Height);
-        Frustum picture = new Frustum(in view.ViewProjection);
-        if (!picture.Intersects(middle, HeroReach))
+        Vector3 middle = place.Translation + Vector3.UnitY;
+        float reach = HeroReach;
+        Entity carrier = _transforms.GetParent(Hero);
+        if (!carrier.IsNone)
         {
-            return null;
+            TakeLarger(carrier, ref middle, ref reach);
+            for (Entity part = _transforms.GetFirstChild(carrier); !part.IsNone; part = _transforms.GetNextSibling(part))
+            {
+                TakeLarger(part, ref middle, ref reach);
+            }
+
+            reach = MathF.Min(reach, CarrierReach);
         }
 
-        return middle;
+        CameraView view = CameraView.Create(in MainView.Camera, target.Description.Width, target.Description.Height);
+        Frustum picture = new Frustum(in view.ViewProjection);
+        if (picture.Intersects(middle, reach))
+        {
+            renderer.Focus = middle;
+            renderer.FocusReach = reach;
+        }
+    }
+
+    private void TakeLarger(Entity part, ref Vector3 middle, ref float reach)
+    {
+        if (Meshes.GetRow(part) < 0)
+        {
+            return;
+        }
+
+        BoundingSphere bounds = Meshes.GetBounds(part);
+        if (bounds.Radius > reach)
+        {
+            middle = bounds.Center;
+            reach = bounds.Radius;
+        }
     }
 
     private RenderView MakeView(in RenderViewDescription description)

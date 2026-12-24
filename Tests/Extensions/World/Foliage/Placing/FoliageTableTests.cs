@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Foliage.Placing;
@@ -356,6 +357,53 @@ public sealed class FoliageTableTests : IDisposable
         rows.ShadowMesh[1].Should().Be(spruce.GetShadow(0, 0)!.Handle);
         rows.Version[0].Should().Be(version, "no copy is sent again");
         table.Changes.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void ACrownThinsOutBeforeWhatThePictureIsAboutAndNowhereElse()
+    {
+        _builder.WithoutGround().Drawing().Build();
+        _builder.AddPlant(Oak, Vector3.Zero);
+        RenderView view = _builder.Game.Graphics!.MainView;
+        view.Camera = CameraSetup.FromPose(CameraProjection.Orthographic(16, 0.1f, 60), new Vector3(0, 7, 30), Quaternion.Identity);
+        view.Renderer.RayTracing = false;
+        Entity lamp = _builder.AddEntity(new Vector3(0, 7, 20));
+        PointLight light = PointLight.Default();
+        light.Range = 60;
+        light.Intensity = 20000;
+        _builder.Game.Graphics.Lights.AddPoint(lamp, in light);
+        _builder.Run(2);
+        uint[] whole = _builder.ReadPicture();
+
+        _builder.Game.Player = _builder.AddEntity(new Vector3(0, 6, -8));
+        _builder.Run(1);
+        uint[] behind = _builder.ReadPicture();
+        _builder.Game.Transforms.SetWorld(_builder.Game.Player, new Vector3(0, 6, 8), Quaternion.Identity);
+        _builder.Run(1);
+        uint[] before = _builder.ReadPicture();
+
+        // The wind moves a few pixels from one picture to the next.
+        CountOther(whole, behind, 0, 1).Should().BeGreaterThan(0.6f, "it is seen through the crown");
+        CountOther(whole, behind, 2.7f, 16).Should().BeLessThan(0.06f);
+        CountOther(whole, before, 0, 16).Should().BeLessThan(0.06f, "nothing is before it");
+    }
+
+    // The share of the pixels between two distances from the picture's middle, in metres, that are another colour.
+    private static float CountOther(uint[] first, uint[] second, float from, float to)
+    {
+        int all = 0;
+        int other = 0;
+        for (int i = 0; i < first.Length; i++)
+        {
+            float distance = Vector2.Distance(new Vector2(i % 64, i / 64), new Vector2(31.5f)) * 16 / 64;
+            if (distance >= from && distance < to)
+            {
+                all++;
+                other += first[i] != second[i] ? 1 : 0;
+            }
+        }
+
+        return other / (float)all;
     }
 
     // Whether a ray at a height from the south meets the plant at (3, 4).

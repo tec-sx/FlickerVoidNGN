@@ -1,8 +1,8 @@
 namespace Straylight.Engine.Graphics.Scene;
 
 /// <summary>
-/// How an instance batch's copies move in the wind, give way to what touches them and fade while they hide the view's focus, the same
-/// for every copy; lengths are metres at a copy's scale of 1. How far each vertex goes along is in the mesh's own stream
+/// How an instance batch's copies move in the wind, give way to what touches them and thin out where they hide what the view is about,
+/// the same for every copy; lengths are metres at a copy's scale of 1. How far each vertex goes along is in the mesh's own stream
 /// (<see cref="Meshes.VertexSway"/>), and only a master that sways reads either.
 /// </summary>
 public struct SwayProfile
@@ -22,10 +22,7 @@ public struct SwayProfile
     /// <summary>How high the mesh stands; 0 for a batch that does not sway.</summary>
     public float Height;
 
-    /// <summary>How far the mesh reaches from its middle.</summary>
-    public float Radius;
-
-    /// <summary>The share of its pixels drawn while a copy stands between the camera and the focus; 1 never fades.</summary>
+    /// <summary>The share of its pixels drawn where a copy hides what the view is about; 1 never thins out.</summary>
     public float FadeTo;
 
     /// <summary>How far a card turns to face the camera, from 0 to 1.</summary>
