@@ -20,7 +20,7 @@ The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the leve
 ## Stack
 
 - .NET 10, C#. Release builds are NativeAOT for x86-64-v3 (AVX2, nothing older than 2016), so avoid reflection and use source-generated JSON.
-- Vulkan 1.3 through Silk.NET, on Windows and Linux. Shaders are HLSL compiled by DXC to SPIR-V by the content build, and every `.hlsl` needs a `.slshader` beside it.
+- Vulkan 1.3 through Silk.NET, on Windows and Linux. Shaders are HLSL compiled by DXC to SPIR-V by the content build, and a `.hlsl` is compiled only through a `.slshader` beside it.
 - Jolt (JoltPhysicsSharp), Recast (DotRecast), NoesisGUI for the game's interface, Dear ImGui (Hexa.NET.ImGui) for debug panels, Steam Audio, and DLSS (`Source/Native/Dlss`).
 - File types use `sl` extensions (`.slscene`, `.slcharacter`, `.slenv`…). Text files are JSON.
 - Reuse .NET, these libraries and open source (Stride, MIT) before writing our own. List what you copy in `THIRD-PARTY-NOTICES.md`.
@@ -40,13 +40,13 @@ The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the leve
 - Work TDD: write the tests first, as the spec. Use xUnit v3, AwesomeAssertions and NSubstitute. Each class under test is built by `<Class>TestsBuilder.cs` beside its tests.
 - Tests follow the performance rules where they measure; the style rules don't bind them.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
-- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/Straylight.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
-- `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off by default, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) `--carry` (a hand that takes the yard's crate, puts it down and throws it, by clicks), `--drive` (a hand that gets into the yard's car, hitches the trailer, drives and leaves it, for a run with nobody at the keys), `--watch` (a night in which a keeper must miss the player in the dark and notice it under a lamp), `--picture sheet.png` (drawn off screen, `--width 1920`, after the hand of `--press`: keys and entities to click, in order), `--profile` (per-pass CPU and GPU ms) and `--check` (all the content read, failing when any of it is wrong).
+- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/Straylight.Samples.slnx` (list every project a sample references, or Visual Studio stops on NU1105).
+- `Samples/Courtyard` is the gate sample: a small game on every kit and every extension but Terrain, Water, Foliage and Architect, headless by default, with `--window`, `--sound`, `--debug`, `--vsync` (off, to show the headroom), `--stress` (the yard grown by `--lights`, `--shadowed`, `--props`, `--crowd`, `--fog`, `--hour`; `Scenes/Stress.slscene` for the editor) `--carry` (a hand that takes the yard's crate, puts it down and throws it, by clicks), `--drive` (a hand that gets into the yard's car, hitches the trailer, drives and leaves it), `--watch` (a night in which a keeper must miss the player in the dark and notice it under a lamp), `--picture sheet.png` (drawn off screen, `--width 1920`, after the hand of `--press`: keys and entities to click, in order), `--profile` (per-pass CPU and GPU ms) and `--check` (all the content read, failing when any of it is wrong).
 - `Samples/Showcase` is the world to look at: eleven levels made of scene files alone (Valley, River, Wood through its seasons, Meadow, Lake, Sea, Canal, Pool, Street, House, Tavern) on Terrain, Water, Foliage, Vehicles, Architect, Props and Atmosphere, headless by default, with `--window` (PageDown and PageUp change level, C the camera, W, A, S and D move it, the comma and the full stop turn the hour), `--scene Wood`, `--camera Low`, `--hour 15`, `--picture wood.png` (drawn off screen, `--width 960`), `--edges Msaa4x` (Off, Cmaa2, Msaa4x, Dlaa, DlssQuality), `--profile` and `--check`.
 
 ## Work
 
 - Plan first: before any fix or feature, explain the design or plan and wait for the owner's go, unless the request says to start right away. Build nothing the owner didn't ask for; what the owner tells about their own work is context, and gaps found on the way are reported, not built.
 - Branches: `feature/`, `improvement/` or `bug/` plus what the work does. Open a PR only after the owner has tested locally.
-- Keep the level's doc (`Docs/Engine.md`, `Framework.md`, `Extensions.md`) in step with the code in the same commit.
+- Keep the level's doc (`Docs/<Level>.md`, `Editor.md`) in step with the code in the same commit.
 - Effort follows the step: medium for mechanical work, high for design and engine logic, max only for the hardest.
