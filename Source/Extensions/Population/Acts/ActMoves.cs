@@ -30,6 +30,9 @@ internal sealed class ActMoves
     // How far from a mark ground is looked for: beside a wall the nearest is stood on.
     private const float GroundRange = 1.2f;
 
+    // How near to a prop somebody walks past it on the way to their mark, as a share of how far the mark is from it.
+    private const float WayClear = 0.8f;
+
     // What one pair of hands lifts, in newtons.
     private const float Strength = 600;
     private const float Gravity = 9.81f;
@@ -171,9 +174,17 @@ internal sealed class ActMoves
             return ActRefusalType.None;
         }
 
+        // Who was told to walk to the mark goes there, however near the prop their steps lead them.
+        Vector3 aim = stand;
+        if (run.Parts[role] == ActPartType.Asked || Vector3.Distance(run.Ways[role], stand) > 0.05f)
+        {
+            aim = FindWay(run, role, stand);
+        }
+
         if (run.Parts[role] == ActPartType.Asked)
         {
-            Movers.MoveTo(who, stand, false);
+            Movers.MoveTo(who, aim, false);
+            run.Ways[role] = aim;
             run.Parts[role] = ActPartType.Walking;
             return ActRefusalType.None;
         }
@@ -184,15 +195,17 @@ internal sealed class ActMoves
         }
 
         // What somebody's own mind told them meanwhile waits; the player's word counts.
-        bool isElsewhere = state == MoverStateType.Steered || Vector3.Distance(Movers.GetDestination(who), stand) > 0.05f;
+        bool isElsewhere = state == MoverStateType.Steered || Vector3.Distance(Movers.GetDestination(who), run.Ways[role]) > 0.05f;
         if (isElsewhere && isPlayer && run.State == ActStateType.Approach)
         {
             return ActRefusalType.Withdrawn;
         }
 
-        if (isElsewhere || state == MoverStateType.Idle)
+        bool isNext = Vector3.Distance(aim, run.Ways[role]) > 0.05f;
+        if (isElsewhere || isNext || state == MoverStateType.Idle)
         {
-            Movers.MoveTo(who, stand, false);
+            Movers.MoveTo(who, aim, false);
+            run.Ways[role] = aim;
         }
 
         return ActRefusalType.None;
@@ -384,6 +397,23 @@ internal sealed class ActMoves
         }
     }
 
+    /// <summary>Takes hold of the prop the act moves where it lies, so that nobody who comes pushes it from under the marks.</summary>
+    public void HoldThings(ActRun run)
+    {
+        PropTable? props = Props;
+        for (int i = 0; props is not null && i < run.Version.Enter.Tracks.Count; i++)
+        {
+            TimelineTrack track = run.Version.Enter.Tracks[i];
+            int role = track.Binding;
+            bool isMoved = track.Lane.Kind == TimelineLaneKind.Warp && role >= run.File.People && role < run.File.Roles.Length;
+            if (isMoved && props.Has(run.Cast[role]))
+            {
+                Bring(run, role, run.Places[role], run.Rotations[role]);
+                return;
+            }
+        }
+    }
+
     /// <summary>Puts the things back where they were kept; a prop is let go where it is.</summary>
     public void PutBackThings(ActRun run)
     {
@@ -438,8 +468,14 @@ internal sealed class ActMoves
 
                 float share = Math.Clamp((time - window.Start) / MathF.Max(window.Length, 0.01f), 0, 1);
                 share = share * share * (3 - (2 * share));
+                Quaternion facing = place.Rotation;
+                if (on == run.Spot)
+                {
+                    facing *= Quaternion.CreateFromAxisAngle(Vector3.UnitY, -run.Layout.Turned);
+                }
+
                 Vector3 position = Vector3.Lerp(run.Places[role], place.Position, share);
-                Quaternion rotation = Quaternion.Slerp(run.Rotations[role], place.Rotation, share);
+                Quaternion rotation = Quaternion.Slerp(run.Rotations[role], facing, share);
                 Bring(run, role, position, rotation);
             }
         }
@@ -448,8 +484,8 @@ internal sealed class ActMoves
         {
             if (run.Version.Marks[role].IsSet && _game.Entities.IsAlive(run.Cast[role]))
             {
-                Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, run.Layout.GetFacing(role));
-                Bring(run, role, run.Layout.GetMark(role), facing);
+                Quaternion upright = Quaternion.CreateFromAxisAngle(Vector3.UnitY, run.Layout.GetFacing(role));
+                Bring(run, role, run.Layout.GetMark(role), upright);
             }
         }
     }
@@ -479,6 +515,55 @@ internal sealed class ActMoves
         }
 
         props.Holds.SetTarget(run.Spot, position, rotation);
+    }
+
+    // Straight to the mark, or first to the side of the prop that is between, twice as far from it as the mark is: from there the way is free.
+    private Vector3 FindWay(ActRun run, int role, Vector3 stand)
+    {
+        PropTable? props = Props;
+        PathFinder paths = _game.Navigation.Paths;
+        if (props is null || !run.IsCarrying || !paths.IsReady)
+        {
+            return stand;
+        }
+
+        Entity thing = props.Holds.FindHeld(run.Spot);
+        if (thing.IsNone)
+        {
+            return stand;
+        }
+
+        Vector3 middle = _game.Transforms.GetWorldPosition(thing);
+        middle.Y = stand.Y;
+        Vector3 apart = stand - middle;
+        Vector3 from = Movers.GetGround(run.Cast[role]);
+        from.Y = stand.Y;
+        Vector3 way = stand - from;
+        float along = Math.Clamp(Vector3.Dot(middle - from, way) / MathF.Max(way.LengthSquared(), 0.01f), 0, 1);
+        float clear = Vector3.Distance(from + (way * along), middle);
+        if (clear > WayClear * apart.Length())
+        {
+            return stand;
+        }
+
+        Vector3 side = new Vector3(apart.Z, 0, -apart.X) * 2;
+        if (Vector3.Dot(from - middle, side) < 0)
+        {
+            side = -side;
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 ground;
+            if (paths.FindNearest(middle + side, GroundRange, out ground) && Vector3.Distance(ground, middle + side) < LastStep / 2)
+            {
+                return ground;
+            }
+
+            side = -side;
+        }
+
+        return stand;
     }
 
     // The mark on the ground there, which is not quite as high as the spot's.

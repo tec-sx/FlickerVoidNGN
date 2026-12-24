@@ -157,6 +157,7 @@ internal sealed class ActFileReader
         }
 
         spot.Place = fields.Text("place"u8, string.Empty);
+        spot.Turns = fields.Switch("turns"u8, false);
         spot.TurnToPicture = fields.Number("turnToPicture"u8, 0, 0, 90);
         string follows = fields.Text("follows"u8, string.Empty);
         if (follows.Length > 0)

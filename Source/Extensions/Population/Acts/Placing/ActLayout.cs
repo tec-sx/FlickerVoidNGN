@@ -20,6 +20,9 @@ public sealed class ActLayout
     /// <summary>The way ahead of it, in radians about the vertical.</summary>
     public float Yaw;
 
+    /// <summary>By how much that is turned from the way of the thing it is at, in radians; the things keep their own.</summary>
+    public float Turned;
+
     public Quaternion Rotation
     {
         get
@@ -78,6 +81,7 @@ public sealed class ActLayout
     {
         Spot = other.Spot;
         Yaw = other.Yaw;
+        Turned = other.Turned;
         Array.Copy(other._marks, _marks, _marks.Length);
         Array.Copy(other._facings, _facings, _facings.Length);
         Array.Copy(other._meets, _meets, _meets.Length);

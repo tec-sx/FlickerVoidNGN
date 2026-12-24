@@ -128,6 +128,7 @@ public sealed class ActTable
         }
 
         _moves.KeepThings(run);
+        _moves.HoldThings(run);
         return run.Id;
     }
 
@@ -320,6 +321,7 @@ public sealed class ActTable
         _moves.KeepThings(run);
         if (run.State == ActStateType.Approach)
         {
+            _moves.HoldThings(run);
             return;
         }
 

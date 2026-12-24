@@ -46,10 +46,20 @@ internal sealed class ActChooser
     {
         for (int version = 0; version < file.Versions.Length; version++)
         {
-            ActRefusal refusal = Try(file, version, cast, taken, true, layout);
+            ActRefusal refusal = Try(file, version, cast, taken, true, 0, layout);
             if (refusal.Type != ActRefusalType.None && file.Spot.TurnToPicture > 0)
             {
-                refusal = Try(file, version, cast, taken, false, layout);
+                refusal = Try(file, version, cast, taken, false, 0, layout);
+            }
+
+            // What it says is lacking is what is as the thing stands.
+            for (int quarters = 1; quarters < 4 && file.Spot.Turns && refusal.Type != ActRefusalType.None; quarters++)
+            {
+                ActRefusal other = Try(file, version, cast, taken, false, quarters, layout);
+                if (other.Type == ActRefusalType.None)
+                {
+                    refusal = other;
+                }
             }
 
             if (refusal.Type == ActRefusalType.None)
@@ -64,7 +74,7 @@ internal sealed class ActChooser
         return -1;
     }
 
-    private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, ActLayout layout)
+    private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, int quarters, ActLayout layout)
     {
         ActVersion version = file.Versions[index];
         for (int role = 0; role < file.Roles.Length; role++)
@@ -87,7 +97,7 @@ internal sealed class ActChooser
             }
         }
 
-        _placer.Place(file, version, cast, turned, layout);
+        _placer.Place(file, version, cast, turned, quarters, layout);
         SetOnGround(file, layout);
         for (int i = 0; i < version.Needs.Length; i++)
         {

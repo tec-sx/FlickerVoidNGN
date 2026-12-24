@@ -464,6 +464,50 @@ public sealed class ActTableTests
     }
 
     [Fact]
+    public void BesideAWallTheSpotIsTurnedAQuarterAndTheCrateKeepsItsWay()
+    {
+        using ActTableTestsBuilder stiff = Porters().WithBox(new Vector3(0.7f, 1, 0), new Vector3(0.1f, 1, 0.7f)).Build();
+        using ActTableTestsBuilder builder = Porters(spot: ", \"turns\": true").WithBox(new Vector3(0.7f, 1, 0), new Vector3(0.1f, 1, 0.7f)).Build();
+        string refused = stiff.Refuse(given: Give(stiff, 2));
+        int run = builder.Start(given: Give(builder, 2));
+        builder.RunTo(run, ActStateType.Hold);
+        builder.Run(0.5f);
+        Vector3 ada = builder.Place(Ada);
+        Vector3 bram = builder.Place(Bram);
+        float lifted = MathF.Abs(builder.Game.Transforms.GetWorldRotation(builder.Find(Crate)).W);
+        builder.Acts.End(run);
+        builder.Run(4);
+        float down = MathF.Abs(builder.Game.Transforms.GetWorldRotation(builder.Find(Crate)).W);
+
+        refused.Should().EndWith("for Bram.");
+        MathF.Abs(ada.Z).Should().BeApproximately(0.5f, 0.05f, "they stand before and behind it");
+        (ada.Z + bram.Z).Should().BeApproximately(0, 0.05f);
+        ada.X.Should().BeApproximately(0, 0.05f);
+        lifted.Should().BeGreaterThan(0.999f);
+        down.Should().BeGreaterThan(0.999f);
+    }
+
+    [Fact]
+    public void WhoComesFromTheOtherSideWalksRoundTheCrateWhichIsHeldWhereItLies()
+    {
+        using ActTableTestsBuilder builder = Porters(ada: new Vector3(3, 0, 0)).Build();
+        int run = builder.Start(given: Give(builder, 2));
+        bool isHeld = builder.Props.Holds.IsHeld(builder.Find(Crate));
+        float nearest = 10;
+        for (int i = 0; i < 600 && builder.Acts.GetState(run) == ActStateType.Approach; i++)
+        {
+            builder.Run();
+            nearest = MathF.Min(nearest, builder.Place(Ada).Length());
+        }
+
+        isHeld.Should().BeTrue("nobody can push it from under the marks");
+        builder.Acts.GetState(run).Should().Be(ActStateType.Enter);
+        builder.Place(Ada).X.Should().BeApproximately(-0.5f, 0.05f);
+        nearest.Should().BeGreaterThan(0.38f, "nobody walks through it");
+        builder.Place(Crate).Length().Should().BeLessThan(0.02f);
+    }
+
+    [Fact]
     public void APropThatSlipsFromTheirHandsEndsTheAct()
     {
         using ActTableTestsBuilder builder = Porters().Build();
@@ -495,16 +539,16 @@ public sealed class ActTableTests
     }
 
     // Two to four beside a crate that is lifted 0.6 m, held while they walk and put down again.
-    private static ActTableTestsBuilder Porters(float mass = 14)
+    private static ActTableTestsBuilder Porters(float mass = 14, string spot = "", Vector3? ada = null)
     {
         string warp = "{ \"binding\": \"Crate\", \"kind\": \"warp\", \"clips\": [ { \"type\": \"warp\", \"start\": 0.2, \"length\": 0.8, \"target\": { \"binding\": \"";
         string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" }, { \"name\": \"Third\", \"from\": \"given\", \"optional\": true }, { \"name\": \"Fourth\", \"from\": \"given\", \"optional\": true } ], "
-            + "\"things\": [ { \"name\": \"Crate\" } ], \"spot\": { \"at\": \"Crate\", \"follows\": \"Lead\" }, \"versions\": [ { \"name\": \"Usual\", "
+            + "\"things\": [ { \"name\": \"Crate\" } ], \"spot\": { \"at\": \"Crate\", \"follows\": \"Lead\"" + spot + " }, \"versions\": [ { \"name\": \"Usual\", "
             + "\"marks\": { \"Lead\": { \"at\": [0.5, 0] }, \"Other\": { \"at\": [-0.5, 0] }, \"Third\": { \"at\": [0.5, -0.6] }, \"Fourth\": { \"at\": [-0.5, -0.6] }, \"Crate\": { \"height\": 0.6 } }, "
             + "\"meets\": { \"Down\": { \"at\": [0, 0] } }, \"enter\": { \"lanes\": [ " + Play("Lead", "Give.slclip", 1.2f) + ", " + warp + "Crate\", \"place\": \"Mark\" } } ] } ] }"
             + Part("hold", Events("Lead", "{ \"name\": \"Round\", \"time\": 0.5 }"), Play("Third", "Take.slclip", 0.5f), Play("Fourth", "Take.slclip", 0.5f), Play("Other", "Take.slclip", 0.5f))
             + Part("leave", Play("Lead", "Give.slclip", 1.2f), warp + "Spot\", \"place\": \"Down\" } } ] }") + " } ] }";
-        return new ActTableTestsBuilder().WithPerson(Ada, new Vector3(-1.5f, 0, -1), "Ada").WithPerson(Bram, new Vector3(1.5f, 0, -1), "Bram")
+        return new ActTableTestsBuilder().WithPerson(Ada, ada ?? new Vector3(-1.5f, 0, -1), "Ada").WithPerson(Bram, new Vector3(1.5f, 0, -1), "Bram")
             .WithPerson(Cato, new Vector3(-1.5f, 0, -2), "Cato").WithPerson(Daan, new Vector3(1.5f, 0, -2), "Daan").WithCrate(Vector3.Zero, mass).WithAct(act);
     }
 

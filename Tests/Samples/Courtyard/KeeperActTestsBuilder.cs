@@ -54,6 +54,19 @@ public sealed class KeeperActTestsBuilder : IDisposable
         return WithPlace(id, x, y, z);
     }
 
+    /// <summary>A wall along Z, a quarter of a metre thick, its middle there.</summary>
+    public KeeperActTestsBuilder WithWall(float x, float z, float length)
+    {
+        JsonNode wall = Find(7).DeepClone();
+        wall["id"] = 0x7b.ToString("x16");
+        wall["name"] = "Wall";
+        wall["rigidBody"]!["shape"]!["box"] = new JsonArray(0.125f, 1.2f, length / 2);
+        wall["transform"]!["scale"] = new JsonArray(0.1f, 2, length);
+        wall.AsObject().Remove("mapMarker");
+        _scene["entities"]!.AsArray().Add(wall);
+        return WithPlace(0x7b, x, 1.2f, z);
+    }
+
     public KeeperActTestsBuilder WithView(Vector3 from, Vector3 to, int width)
     {
         JsonObject camera = Find(10);
