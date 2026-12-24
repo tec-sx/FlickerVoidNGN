@@ -38,6 +38,9 @@ internal sealed class WheelMarks
     private const float StraightCosine = 0.9962f;
     private const float TooWet = 0.35f;
 
+    // Of the ground's direction and the vehicle's up, 15 degrees: a wheel against a kerb touches its edge, where no mark can lie.
+    private const float FlatCosine = 0.966f;
+
     private readonly Game _game;
     private readonly RenderManager? _graphics;
     private readonly Entity[] _pieces = new Entity[Most];
@@ -67,6 +70,7 @@ internal sealed class WheelMarks
         }
 
         ref readonly Matrix4x4 place = ref _game.Transforms.GetWorld(vehicle.Entity);
+        Vector3 up = new Vector3(place.M21, place.M22, place.M23);
         for (int i = 0; i < vehicle.Marks.Length; i++)
         {
             ref WheelMark mark = ref vehicle.Marks[i];
@@ -84,7 +88,8 @@ internal sealed class WheelMarks
                 least = SlidesTo;
             }
 
-            bool marks = wheel.HasContact && slip > least && rain < TooWet && IsStill(wheel.Ground);
+            bool isFlat = Vector3.Dot(wheel.ContactNormal, up) > FlatCosine;
+            bool marks = wheel.HasContact && isFlat && slip > least && rain < TooWet && IsStill(wheel.Ground);
             if (!marks)
             {
                 End(ref mark);

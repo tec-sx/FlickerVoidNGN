@@ -84,6 +84,30 @@ public class WheelMarksTests
     }
 
     [Fact]
+    public void AWheelThatStrikesAKerbLeavesNoMarkAcrossItsEdge()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar")
+            .WithWall(new Vector3(-52, 0, 60), new Vector3(100, 0.12f, 200), "00000000000000d1");
+        builder.Build();
+        builder.SitDown();
+        builder.SpeedUp(14);
+
+        builder.Drive(0, 1, 0, 1);
+        builder.Run(0.5f);
+        builder.Drive(0, 0, 0, 1);
+        builder.RunUntilSlower(0.1f);
+
+        builder.Place.X.Should().BeLessThan(-1.2f, "it went against the kerb");
+        List<Entity> marks = Marks(builder);
+        marks.Count.Should().BeGreaterThan(8);
+        foreach (Entity mark in marks)
+        {
+            Matrix4x4 place = builder.Game.Transforms.GetWorld(mark);
+            place.M22.Should().BeGreaterThan(0.99f, "it lies flat");
+        }
+    }
+
+    [Fact]
     public void ThereAreNeverMoreThanTheMostAndTheyGoWithTheGame()
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
