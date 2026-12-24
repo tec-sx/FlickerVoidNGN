@@ -79,7 +79,7 @@ People and the props about them, listed after the Props extension. It reads no k
 
 ## Interaction
 
-Ported from the Unreal FVInteractionSystem.
+What a person can do with a thing: who finds which thing (an interactor and its focus), what the thing offers, and the locks and switches on it.
 
 - **Interactors** (`"interactor": { "definition": "Interactor.Person", "focus": "pointer" }`) find their focus each frame: what the pointer is over (an interactable or a part under one), the nearest interactable in front within the definition's `range` and `angle` (`nearest`), or only what a script names (`script`, the default, which costs nothing a frame; `SetFocus`). An `occluded` interactable is not found through a static body between the interactor's eyes and its point. A player's interactor reads the game's actions; any interactor is driven by `Press`, `Release`, `Request` and `Cancel`. Playing, its entity carries the definition's `grantedTags`. The game is heard from the player's interactor, at its eyes' height.
 - **Interactables** (`"interactable": { "definition": "Interactable.Bell", "enabled": true }`) offer up to six things (`InteractionOffer`): an input (the kit's default, `Input.Use`, when none), an action under `Interaction.Action`, a gesture (`press`, `hold` and `mash` for `seconds`, `presses`; `hover`, done by resting the focus on it for its seconds; `automatic`, done in reach; neither is done by itself again until the interactor left the thing's reach, or its focus for a hover, a save laid back between them or not), a display text, conditions (asked with the interactor as instigator; a failing one's `failureText`, or the offer's own `needs`, is what it says it needs, or `hideWhenFailed`), a `check` rolled once it is done, which says whether its `effects` or its `failedEffects` follow (either way it was done: a use is counted, and a failed one ends as `RequirementFailed`), a weight (the heavier of two on one input is done) and its uses (-1 for no end). The definition adds a cooldown after each use, the interactor kinds it `accepts` (none: any), its `reach` (0: the interactor's) and the height it is looked at by. An interactor's `blockedActions` keep it from a branch of actions.
@@ -99,7 +99,7 @@ The bodies a game's characters start from: templates the character editor extend
 
 ## Inventory
 
-Grid footprints, charges and loot tables are left for the discussion.
+What people carry, wear and pay with: items, stacks, money and pickups. It has no grid, charges or loot tables.
 
 - **Items** (`"type": "item"`): a category tag, kilograms of one, how many a stack holds (`maxStack`, 0 for no end), what it is worth, `questItem`, what using one does (`useEffects`, with the owner as instigator and target) and whether it is used up (`consumed`), and the slot it is worn in (`slot`).
 - **Inventories** (`"inventory": { "capacity": 20, "maxWeight": 0, "money": 5, "items": [ { "item": "Item.Ale", "count": 2 } ], "worn": [ "Item.Coat" ] }`) on the protagonist, a chest, a shopkeeper: an `Inventory` object each (they are few), its stacks in the order they came, limits in stacks and kilograms (0 for none), its money and what it wears, a slot to an item. `Inventories` gives, takes, moves (one item, or everything with the money: `MoveAll`), changes money (never below none nor over a thousand million), uses, equips (taking off what the slot held) and picks up (`"pickup": { "item": "Item.Ale", "count": 1 }` lying in the world; taken whole, its entity is destroyed, which the scene's save keeps).
@@ -128,6 +128,8 @@ One conversation at a time, its graph a flow file made of lines and choices.
 - Not ported: barks, the speaker's mood and animation, the save block during a conversation (a save in one loses its place).
 
 ## Story
+
+Quests and their objectives, as facts the rules move and saves keep; the kit draws nothing.
 
 - **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`; one with no `id` is left out and told), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
 - **State in facts**: a quest's id holds its `QuestStateType`, an objective's id is true once done, `Story.Tracked` names the tracked quest; saves keep them with the facts.
