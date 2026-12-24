@@ -495,7 +495,13 @@ internal sealed class ElementBinder
             return _library.FindPlan(control.View);
         }
 
-        return _library.FindPlanFor(control.Model!.ModelType);
+        string? path = _library.FindViewFor(control.Model!.ModelType);
+        if (path == null)
+        {
+            return null;
+        }
+
+        return _library.FindPlan(path);
     }
 
     private void AddShown(ShowControl control, ViewPlan? plan)

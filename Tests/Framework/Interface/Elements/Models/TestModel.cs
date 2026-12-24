@@ -38,6 +38,9 @@ public sealed class TestModel : ViewModel
         return this;
     }
 
+    /// <summary>Changes a property without saying so, as what a key stands for does in another language.</summary>
+    public void SetSilently(string property, object? value) => _values[property] = value;
+
     private sealed class TestModelType(string name, Dictionary<string, object?> values) : ViewModelType(name, values.Select(Describe).ToArray())
     {
         public override void Read(ViewModel model, int property, ref ViewValue value)

@@ -612,7 +612,7 @@ internal sealed class ElementPainter
         StageControl stage = (StageControl)_tree.GetActing(node);
         stage.Row = context.Row;
         PaintPicture picture;
-        if (stage.Picture == null || !stage.Picture.Find(out picture))
+        if (!stage.Find(out picture))
         {
             return;
         }

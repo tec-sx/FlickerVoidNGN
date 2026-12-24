@@ -280,9 +280,9 @@ public sealed class ViewScreenTests
     public void AViewThatFollowsAPointIsAsLargeAsItsContentAndMovesAlone()
     {
         _screen.Build("""<Box/>""");
-        _screen.With("Sign.slview", """<Row padding="5"><Box size="30 10" fill="#FFFFFF"/></Row>""".Replace("size=\"30 10\"", "width=\"30\" height=\"10\""));
+        _screen.With("Sign.slview", """<Row align="center bottom" padding="5"><Box width="30" height="10" fill="#FFFFFF"/></Row>""");
         View sign = _screen.Screen.Show("Sign.slview", null, 5);
-        sign.Follow(new Vector2(100, 80), new Vector2(0.5f, 1), 2, 0.5f);
+        sign.Follow(new Vector2(100, 80), 2, 0.5f);
         _screen.Update();
 
         PaintList list = _screen.Screen.List;
@@ -291,13 +291,58 @@ public sealed class ViewScreenTests
         list.Groups[^1].Opacity.Should().Be(0.5f);
 
         int version = list.Version;
-        sign.Follow(new Vector2(110, 80), new Vector2(0.5f, 1), 2, 0.5f);
+        sign.Follow(new Vector2(110, 80), 2, 0.5f);
         _screen.Update();
         list.Groups[^1].Place.M31.Should().Be(70);
         list.Version.Should().BeGreaterThan(version);
         version = list.Version;
         _screen.Update();
         list.Version.Should().Be(version, "nothing changed");
+    }
+
+    [Fact]
+    public void AViewHeldInsideStaysOnTheScreenHoweverFarItsPointIs()
+    {
+        _screen.Build("""<Box/>""");
+        _screen.With("Sign.slview", """<Box align="center bottom" width="30" height="10" fill="#FFFFFF"/>""");
+        View sign = _screen.Screen.Show("Sign.slview", null, 5);
+        sign.Follow(new Vector2(995, -20), 2, 1);
+        _screen.Update();
+        Vector2 Place() => Vector2.Transform(Vector2.Zero, _screen.Screen.List.Groups[^1].Place);
+        Place().Should().Be(new Vector2(965, -40));
+
+        sign.IsHeldInside = true;
+        _screen.Update();
+
+        Place().Should().Be(new Vector2(940, 0));
+    }
+
+    [Fact]
+    public void AModelIsShownByTheViewMadeForItsKind()
+    {
+        _screen.With("Sign.slview", """<Text model="Sign" text="{Name}"/>""").Build("""<Box/>""");
+
+        _screen.Screen.Show(new TestModel("Game.Sign").With("Name", "Inn"), 5);
+        _screen.Screen.Show(new TestModel("Game.Nobody"), 6);
+        _screen.Update();
+
+        _screen.Screen.List.ShapeCount.Should().Be(3, "the inn's sign has three letters");
+        _screen.Library.Problems.Messages.Should().ContainSingle().Which.Should().Contain("No view is made for Game.Nobody");
+    }
+
+    [Fact]
+    public void AllIsSaidAgainWhenTheLanguageChanged()
+    {
+        TestModel model = new TestModel().With("Name", "Ale");
+        _screen.Build("""<Text text="{Name}"/>""", model);
+        model.SetSilently("Name", "Bier");
+        _screen.Update();
+        _screen.Texts().Should().Equal("Ale");
+
+        _screen.Screen.Refresh();
+        _screen.Update();
+
+        _screen.Texts().Should().Equal("Bier");
     }
 
     [Fact]

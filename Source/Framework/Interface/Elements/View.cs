@@ -11,7 +11,8 @@ namespace Straylight.Framework.Elements;
 /// </summary>
 public sealed class View
 {
-    public readonly string Path;
+    /// <summary>Its file; null for the one that is made for its model.</summary>
+    public readonly string? Path;
     public readonly ViewModel? Model;
 
     /// <summary>Views are drawn lowest first, those of one order as they were added.</summary>
@@ -28,12 +29,12 @@ public sealed class View
 
     private bool _isVisible = true;
     private bool _followsPoint;
+    private bool _isHeldInside;
     private Vector2 _point;
-    private Vector2 _anchor;
     private float _scale = 1;
     private float _opacity = 1;
 
-    internal View(string path, ViewModel? model, int order)
+    internal View(string? path, ViewModel? model, int order)
     {
         Path = path;
         Model = model;
@@ -64,17 +65,32 @@ public sealed class View
         }
     }
 
+    /// <summary>Whether all of a view that follows a point is held on the screen, however near the edge the point is.</summary>
+    public bool IsHeldInside
+    {
+        get
+        {
+            return _isHeldInside;
+        }
+
+        set
+        {
+            IsMoved |= value != _isHeldInside;
+            _isHeldInside = value;
+        }
+    }
+
     /// <summary>
-    /// Has it stand at a point of the screen, in the screen's units: the anchor is the part of its box that lies there, (0.5, 1) for the
-    /// middle of its lower edge, and it is drawn at a scale and as solid as said. Moving it costs neither a layout nor a painting.
+    /// Has it stand at a point of the screen, in the screen's units, drawn at a scale and as solid as said. Its first element's align
+    /// says which part of it lies there, <c>center bottom</c> for the middle of its lower edge. Moving it costs neither a layout nor a
+    /// painting.
     /// </summary>
-    public void Follow(Vector2 point, Vector2 anchor, float scale, float opacity)
+    public void Follow(Vector2 point, float scale, float opacity)
     {
         IsShownOtherwise |= !_followsPoint;
-        IsMoved |= point != _point || anchor != _anchor || scale != _scale || opacity != _opacity;
+        IsMoved |= point != _point || scale != _scale || opacity != _opacity;
         _followsPoint = true;
         _point = point;
-        _anchor = anchor;
         _scale = scale;
         _opacity = opacity;
     }
@@ -87,15 +103,21 @@ public sealed class View
         }
     }
 
-    /// <summary>Its place on the screen, in the screen's units.</summary>
-    internal Matrix3x2 FindPlace(Vector2 size)
+    /// <summary>Its place on a screen of a size, by its own size and the part of it that lies at its point.</summary>
+    internal Matrix3x2 FindPlace(Vector2 size, Vector2 anchor, Vector2 screen)
     {
         if (!_followsPoint)
         {
             return Matrix3x2.Identity;
         }
 
-        Vector2 position = _point - (size * _anchor * _scale);
+        Vector2 drawn = size * _scale;
+        Vector2 position = _point - (drawn * anchor);
+        if (_isHeldInside)
+        {
+            position = Vector2.Max(Vector2.Min(position, screen - drawn), Vector2.Zero);
+        }
+
         return Matrix3x2.CreateScale(_scale) * Matrix3x2.CreateTranslation(position);
     }
 }

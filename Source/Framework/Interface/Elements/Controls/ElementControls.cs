@@ -164,6 +164,15 @@ internal sealed class ElementControls
         }
     }
 
+    /// <summary>Has the views painted again where a scene's picture came, went or was made anew.</summary>
+    public void CheckStages()
+    {
+        for (int i = 0; i < _stages.Count; i++)
+        {
+            _stages[i].Check();
+        }
+    }
+
     /// <summary>Tells the scenes that are on the screen how large they are there, and the others that they are not.</summary>
     public void ShowStages()
     {

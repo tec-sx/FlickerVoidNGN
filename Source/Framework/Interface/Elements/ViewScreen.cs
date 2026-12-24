@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
+using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Texts;
 using Straylight.Framework.Elements.Tree;
 using Straylight.Framework.Painting.Shapes;
@@ -70,6 +71,23 @@ public sealed class ViewScreen
         }
     }
 
+    /// <summary>Whether any view shows.</summary>
+    public bool HasVisibleViews
+    {
+        get
+        {
+            for (int i = 0; i < _views.Count; i++)
+            {
+                if (_views[i].IsVisible)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>The target's size in the views' units.</summary>
     public Vector2 Size
     {
@@ -99,19 +117,16 @@ public sealed class ViewScreen
         }
     }
 
+    /// <summary>Shows a model by the view made for it, over the views of a lower order and those of its own shown before.</summary>
+    public View Show(ViewModel model, int order)
+    {
+        return Add(null, model, order);
+    }
+
     /// <summary>Shows a view's file with a model, over the views of a lower order and those of its own shown before.</summary>
     public View Show(string path, ViewModel? model, int order)
     {
-        View view = new View(path, model, order);
-        int place = _views.Count;
-        while (place > 0 && _views[place - 1].Order > order)
-        {
-            place--;
-        }
-
-        _views.Insert(place, view);
-        Make(view);
-        return view;
+        return Add(path, model, order);
     }
 
     /// <summary>Takes a view off the screen.</summary>
@@ -121,6 +136,12 @@ public sealed class ViewScreen
         {
             Unmake(view);
         }
+    }
+
+    /// <summary>Has the views say everything again, as after the language changed.</summary>
+    public void Refresh()
+    {
+        Binder.Refresh(_blocks);
     }
 
     /// <summary>Brings the views up to date after a time: what the models say, where things lie and what is to be painted.</summary>
@@ -147,6 +168,7 @@ public sealed class ViewScreen
         Styler.EndNew();
         Styler.Advance(seconds);
         Controls.Advance(seconds);
+        Controls.CheckStages();
 
         bool isAgain = true;
         for (int i = 0; i < MostTurns && isAgain; i++)
@@ -317,9 +339,34 @@ public sealed class ViewScreen
         return ElementTree.None;
     }
 
+    private View Add(string? path, ViewModel? model, int order)
+    {
+        View view = new View(path, model, order);
+        int place = _views.Count;
+        while (place > 0 && _views[place - 1].Order > order)
+        {
+            place--;
+        }
+
+        _views.Insert(place, view);
+        Make(view);
+        return view;
+    }
+
     private void Make(View view)
     {
-        view.Plan = _library.FindPlan(view.Path);
+        string? path = view.Path;
+        if (path == null)
+        {
+            path = _library.FindViewFor(view.Model!.ModelType);
+        }
+
+        view.Plan = null;
+        if (path != null)
+        {
+            view.Plan = _library.FindPlan(path);
+        }
+
         if (view.Plan == null)
         {
             return;
@@ -391,7 +438,24 @@ public sealed class ViewScreen
 
     private Matrix3x2 FindPlace(View view, int root)
     {
-        return view.FindPlace(Tree.Sizes[root]) * Matrix3x2.CreateScale(_scale);
+        ref LayoutStyle layout = ref Tree.Styles.Layouts[Tree.StyleOf[root]];
+        Vector2 anchor = new Vector2(FindAnchor(layout.AlignAcross), FindAnchor(layout.AlignDown));
+        return view.FindPlace(Tree.Sizes[root], anchor, _size) * Matrix3x2.CreateScale(_scale);
+    }
+
+    private static float FindAnchor(StyleAlignType align)
+    {
+        if (align == StyleAlignType.Start)
+        {
+            return 0;
+        }
+
+        if (align == StyleAlignType.End)
+        {
+            return 1;
+        }
+
+        return 0.5f;
     }
 
     private void ForgetTexts()

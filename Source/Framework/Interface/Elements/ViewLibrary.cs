@@ -100,8 +100,8 @@ public sealed class ViewLibrary
         return plan;
     }
 
-    /// <summary>The view made for a kind of model: the one whose file names it, with its namespace or without.</summary>
-    internal ViewPlan? FindPlanFor(ViewModelType type)
+    /// <summary>The path of the view made for a kind of model: the one whose file names it, with its namespace or without; null for none.</summary>
+    internal string? FindViewFor(ViewModelType type)
     {
         if (_viewsOfModels == null)
         {
@@ -126,7 +126,7 @@ public sealed class ViewLibrary
             Problems.Add("More than one view is made for " + type.Name + ", " + made[0] + " and " + made[1] + ": a Show says which with its view.");
         }
 
-        return FindPlan(made[0]);
+        return made[0];
     }
 
     internal string GetText(string key)

@@ -1,4 +1,7 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using Straylight.Engine.Graphics.Samplers;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Tests.Models;
@@ -119,16 +122,36 @@ public sealed class PanZoomControlTests
         _screen.Screen.IsLive.Should().BeFalse();
     }
 
+    [Fact]
+    public void AStageIsPaintedAgainOnceItsPictureCame()
+    {
+        TestPicture picture = new TestPicture();
+        _screen.Build("""<Stage id="stage" scene="{Stage}"/>""", new TestModel().With("Stage", picture));
+        int version = _screen.Screen.List.Version;
+        _screen.Update();
+        _screen.Screen.List.Version.Should().Be(version);
+
+        picture.Texture = (GpuTexture)RuntimeHelpers.GetUninitializedObject(typeof(GpuTexture));
+        _screen.Update();
+
+        _screen.Screen.List.Version.Should().BeGreaterThan(version);
+        version = _screen.Screen.List.Version;
+        _screen.Update();
+        _screen.Screen.List.Version.Should().Be(version);
+    }
+
     private sealed class TestPicture : StagePicture
     {
+        public GpuTexture? Texture { get; set; }
+
         public Vector2 Size { get; private set; }
 
         public Vector2 Dragged { get; private set; }
 
         public override bool Find(out PaintPicture picture)
         {
-            picture = default;
-            return false;
+            picture = new PaintPicture(Texture!, (GpuSampler)RuntimeHelpers.GetUninitializedObject(typeof(GpuSampler)));
+            return Texture != null;
         }
 
         public override void Show(int width, int height) => Size = new Vector2(width, height);

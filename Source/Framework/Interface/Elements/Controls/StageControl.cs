@@ -1,8 +1,10 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Templates;
 using Straylight.Framework.Elements.Tree;
+using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.Elements.Controls;
 
@@ -10,6 +12,7 @@ namespace Straylight.Framework.Elements.Controls;
 internal sealed class StageControl : ActingControl
 {
     private Vector2 _from;
+    private GpuTexture? _painted;
     private bool _isShown;
 
     public StageControl(ElementControls controls, int node)
@@ -55,6 +58,27 @@ internal sealed class StageControl : ActingControl
         {
             _isShown = false;
             Picture!.Hide();
+        }
+    }
+
+    /// <summary>What to paint of the picture now; false while there is nothing.</summary>
+    public bool Find(out PaintPicture picture)
+    {
+        picture = default;
+        bool isFound = Picture != null && Picture.Find(out picture);
+        _painted = picture.Texture;
+        return isFound;
+    }
+
+    /// <summary>Has the views painted again when the picture is another than was painted.</summary>
+    public void Check()
+    {
+        GpuTexture? painted = _painted;
+        PaintPicture picture;
+        Find(out picture);
+        if (!ReferenceEquals(_painted, painted) && Tree.IsPainted(Node))
+        {
+            Tree.IsPaintStale = true;
         }
     }
 
