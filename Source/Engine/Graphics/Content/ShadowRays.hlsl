@@ -24,7 +24,8 @@
 // Most of a picture is wholly lit or wholly dark, so SortMain goes between the two: TraceMain leaves beside the occlusion what
 // the pixel's five rays said, a bit each in one channel, SortMain gathers them four pixels a fetch and marks each tile of eight
 // pixels a side where they all say the same, to four pixels round it, and in such a tile FilterMain reads the pixel's own
-// sample alone.
+// sample alone. Elsewhere it asks the bits first, a fetch a tap, and a sample itself only where the blocked ray of a light whose
+// rays differ tells how wide its half shadow is.
 
 #include "Frame.hlsl"
 #include "GBuffer.hlsl"
@@ -405,7 +406,7 @@ void SortMain(uint3 id : SV_DispatchThreadID)
 }
 
 // Where the mean's tap lies from the pixel, the nearest first: the pixel, the eight beside it, then the rest of five by five
-// two pixels apart. So a mean that reaches less far ends its loops sooner.
+// two pixels apart. So a mean that reaches less far ends its loops sooner. The taps lie in rings, each equally far off.
 static const int2 Taps[33] = {
     int2(0, 0),
     int2(-1, 0), int2(1, 0), int2(0, -1), int2(0, 1),
@@ -416,24 +417,24 @@ static const int2 Taps[33] = {
     int2(-4, -2), int2(4, -2), int2(-4, 2), int2(4, 2), int2(-2, -4), int2(2, -4), int2(-2, 4), int2(2, 4),
     int2(-4, -4), int2(4, -4), int2(-4, 4), int2(4, 4) };
 
-// How far each ring of taps lies, and the count of taps to its end.
+// How far each ring lies, and the count of taps to its end.
 static const float RingFar[8] = { 0, 1, 1.41422, 2, 2.82843, 4, 4.47214, 5.65686 };
 
 static const uint RingEnd[8] = { 1, 5, 9, 13, 17, 21, 29, 33 };
 
-// How many of the taps, from the first, lie within the reach.
-uint TapsWithin(float reach)
+// How many of the rings, from the pixel itself, lie within the reach.
+uint RingsWithin(float reach)
 {
-    uint taps = 0;
-    for (uint ring = 0; ring < 8; ring++)
+    uint rings = 1;
+    for (uint ring = 1; ring < 8; ring++)
     {
         if (RingFar[ring] <= reach)
         {
-            taps = RingEnd[ring];
+            rings = ring + 1;
         }
     }
 
-    return taps;
+    return rings;
 }
 
 // The history at the place the pixel's surface had in the frame before, between its four pixels, of those that then showed the
@@ -487,6 +488,13 @@ void ReadHistory(FrameData frame, float2 previousPixel, float depthThen, out flo
     count /= weights;
 }
 
+// Which of the four lights' rays reached their light, by the bits TraceMain left: what the sample itself says, without its fetch.
+float4 LitOf(float said)
+{
+    uint bits = uint(said * 255 + 0.5);
+    return float4(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1, (bits >> 3) & 1);
+}
+
 [numthreads(8, 8, 1)]
 void FilterMain(uint3 id : SV_DispatchThreadID)
 {
@@ -523,23 +531,25 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     ReadHistory(frame, previousPixel, depthThen, previous, previousOcclusion, count);
     float occlusionReach = max(Reach * saturate(1 - count / OcclusionHistory), OcclusionNarrowest);
 
+    // A tap as far off as the occlusion's mean reaches weighs nothing in it, so the taps end just short of there.
+    float occlusionNeeds = occlusionReach + 0.49;
+
     // In a tile SortMain marked, the pixel's own sample stands for all of them and no other is fetched, and in one where the
     // occlusion's rays alone differ, those within its mean's reach: the loop's end is the tile's, so that a GPU, and a
     // processor drawing eight pixels at once, leaves it for the whole tile.
-    float4 samples[33];
-    float occlusions[33];
+    float saids[33];
     float2 sorted = Textures[Pass.Tiles].Load(int3(id.xy / TileSize, 0)).rg;
-    float4 own = raw.Load(texel);
     float4 follow = rawOcclusion.Load(texel);
+    float ownSaid = follow.g;
     float ownOcclusion = follow.r;
-    float4 least = step(0.75, own);
-    float4 most = least;
+    float4 ownLit = LitOf(ownSaid);
+    float4 least = ownLit;
+    float4 most = ownLit;
     float2 occlusionRange = ownOcclusion;
-    float4 widestNear = (1 - least) * own / WidthSteps;
     uint fetched = 33;
     if (sorted.g > 0.5)
     {
-        fetched = TapsWithin(occlusionReach + 0.5);
+        fetched = RingEnd[RingsWithin(occlusionNeeds) - 1];
     }
 
     if (sorted.r > 0.5)
@@ -550,7 +560,6 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     for (uint first = 0; first < fetched; first++)
     {
         int2 at = clamp(int2(id.xy) + Taps[first], 0, last);
-        float4 value = raw.Load(int3(at, 0));
         float4 beside = rawOcclusion.Load(int3(at, 0));
         float there = beside.r;
         if (follow.b <= 0)
@@ -559,12 +568,10 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
             follow = beside;
         }
 
-        samples[first] = value;
-        occlusions[first] = there;
-        float4 lit = step(0.75, value);
+        saids[first] = beside.g;
+        float4 lit = LitOf(beside.g);
         least = min(least, lit);
         most = max(most, lit);
-        widestNear = max(widestNear, (1 - lit) * value / WidthSteps);
         occlusionRange = float2(min(occlusionRange.x, there), max(occlusionRange.y, there));
     }
 
@@ -578,10 +585,27 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    for (uint rest = fetched; rest < 33; rest++)
+    // A light whose rays all say the same comes out as they say however far its mean reaches, so only a light whose rays differ
+    // asks how wide its half shadow is, and only a ray of it that was blocked knows: the samples are fetched there alone.
+    float4 differing = most - least;
+    float4 widths[33];
+    float4 widestNear = 0;
+    uint looked = fetched;
+    if (!any(differing > 0))
     {
-        samples[rest] = own;
-        occlusions[rest] = ownOcclusion;
+        looked = 0;
+    }
+
+    for (uint wide = 0; wide < looked; wide++)
+    {
+        float4 asked = differing * (1 - LitOf(saids[wide]));
+        if (any(asked > 0))
+        {
+            int2 at = clamp(int2(id.xy) + Taps[wide], 0, last);
+            float4 width = asked * raw.Load(int3(at, 0)) / WidthSteps;
+            widths[wide] = width;
+            widestNear = max(widestNear, width);
+        }
     }
 
     float3 normal = DecodeNormal(Textures[frame.GBufferNormal].Load(texel).xy);
@@ -611,39 +635,84 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     }
 
     // Those on the pixel's own surface, and the widest half shadow any blocked ray among them tells of. A sample farther off
-    // than the widest half shadow of them all and the occlusion's mean reach weighs nothing and is not looked at.
+    // than the widest half shadow of them all and the occlusion's mean reach weighs nothing and is not looked at. A ring's taps
+    // lie equally far off, so each ring keeps what its taps said together, and the means weigh the rings.
     float4 reachNear = min(widestNear * 0.5, Reach) + 1.5;
-    float needed = max(max(max(reachNear.r, reachNear.g), max(reachNear.b, reachNear.a)), occlusionReach + 0.5);
-    uint taps = TapsWithin(needed);
-    float reaches[33];
-    float4 widest = 0;
-    for (uint tap = 0; tap < taps; tap++)
+    float needed = max(max(max(reachNear.r, reachNear.g), max(reachNear.b, reachNear.a)), occlusionNeeds);
+    uint rings = RingsWithin(needed);
+    for (uint rest = fetched; rest < RingEnd[rings - 1]; rest++)
     {
-        int2 offset = Taps[tap];
-        int2 at = int2(id.xy) + offset;
-        float far = length(float2(offset));
-        reaches[tap] = -1;
-        if (any(at < 0) || any(at > last) || far > needed)
-        {
-            continue;
-        }
-
-        float depthThere = Textures[frame.Depth].Load(int3(at, 0)).r;
-        float3 there = WorldAtPixel(frame, float2(at) + 0.5, depthThere);
-        float3 normalThere = DecodeNormal(Textures[frame.GBufferNormal].Load(int3(at, 0)).xy);
-        float off = abs(dot(there - position, normal));
-        if (depthThere >= 1 || off > perPixel * (1 + far) * 0.5 + 0.002 * viewDepth || dot(normalThere, normal) < 0.9)
-        {
-            continue;
-        }
-
-        reaches[tap] = far;
-        float4 value = samples[tap];
-        float4 blocked = step(value, 0.75);
-        widest = max(widest, blocked * value / WidthSteps);
+        saids[rest] = ownSaid;
     }
 
-    // The centre is the first tap. A mean draws in as the frames gather, so what stands still ends as sharp as its samples.
+    float4 ringLit[8];
+    float4 ringLeast[8];
+    float4 ringMost[8];
+    float ringTaps[8];
+    ringLit[0] = ownLit;
+    ringLeast[0] = ownLit;
+    ringMost[0] = ownLit;
+    ringTaps[0] = 1;
+    float4 widest = 0;
+    if (any(differing * (1 - ownLit) > 0))
+    {
+        widest = widths[0];
+    }
+
+    float4 agreeing = 1;
+    float occlusionFall = 1 / (occlusionReach + 0.5);
+    float occlusionSum = ownOcclusion;
+    float occlusionWeights = 1;
+    uint tap = 1;
+    for (uint ring = 1; ring < rings; ring++)
+    {
+        float far = RingFar[ring];
+        float occlusionWeight = saturate(1 - far * occlusionFall);
+        float nearby = step(far, 1.5);
+        float4 lits = 0;
+        float4 low = 1;
+        float4 high = 0;
+        float on = 0;
+        for (; tap < RingEnd[ring]; tap++)
+        {
+            int2 at = int2(id.xy) + Taps[tap];
+            if (any(at < 0) || any(at > last))
+            {
+                continue;
+            }
+
+            float depthThere = Textures[frame.Depth].Load(int3(at, 0)).r;
+            float3 there = WorldAtPixel(frame, float2(at) + 0.5, depthThere);
+            float3 normalThere = DecodeNormal(Textures[frame.GBufferNormal].Load(int3(at, 0)).xy);
+            float off = abs(dot(there - position, normal));
+            if (depthThere >= 1 || off > perPixel * (1 + far) * 0.5 + 0.002 * viewDepth || dot(normalThere, normal) < 0.9)
+            {
+                continue;
+            }
+
+            uint bits = uint(saids[tap] * 255 + 0.5);
+            float4 lit = float4(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1, (bits >> 3) & 1);
+            if (any(differing * (1 - lit) > 0))
+            {
+                widest = max(widest, widths[tap]);
+            }
+
+            lits += lit;
+            low = min(low, lit);
+            high = max(high, lit);
+            on += 1;
+            agreeing += (1 - abs(lit - ownLit)) * nearby;
+            occlusionSum += ((bits >> 4) & 1) * occlusionWeight;
+            occlusionWeights += occlusionWeight;
+        }
+
+        ringLit[ring] = lits;
+        ringLeast[ring] = low;
+        ringMost[ring] = high;
+        ringTaps[ring] = on;
+    }
+
+    // A mean draws in as the frames gather, so what stands still ends as sharp as its samples.
     float gathered = saturate((count - 1) / (MaxHistory - 1));
     float4 widthReach = min(widest * 0.5, Reach);
     float4 shadowReach = widthReach * lerp(1, 0.35, gathered);
@@ -651,38 +720,26 @@ void FilterMain(uint3 id : SV_DispatchThreadID)
     // The mean a history is measured against reaches a pixel farther under a half shadow of two pixels or more, to be of enough
     // samples there too.
     float4 wideReach = widthReach + saturate(widest - 1);
+    float4 shadowFall = 1 / (shadowReach + 0.5);
+    float4 wideFall = 1 / (wideReach + 0.5);
     least = 1;
     most = 0;
-    float4 ownLit = step(0.75, samples[0]);
-    float4 agreeing = 0;
     float4 sum = 0;
     float4 sumWeights = 0;
     float4 wideSum = 0;
     float4 wideWeights = 0;
-    float occlusionSum = 0;
-    float occlusionWeights = 0;
-    for (uint tap = 0; tap < taps; tap++)
+    for (uint ring = 0; ring < rings; ring++)
     {
-        float far = reaches[tap];
-        if (far < 0)
-        {
-            continue;
-        }
-
-        float4 weight = saturate(1 - far / (shadowReach + 0.5));
-        float4 lit = step(0.75, samples[tap]);
+        float far = RingFar[ring];
         float4 near = step(far, widthReach + 1.5);
-        least = min(least, lerp(1, lit, near));
-        most = max(most, lit * near);
-        agreeing += (1 - abs(lit - ownLit)) * step(far, 1.5);
-        sum += lit * weight;
-        sumWeights += weight;
-        float4 wideWeight = saturate(1 - far / (wideReach + 0.5));
-        wideSum += lit * wideWeight;
-        wideWeights += wideWeight;
-        float occlusionWeight = saturate(1 - far / (occlusionReach + 0.5));
-        occlusionSum += occlusions[tap] * occlusionWeight;
-        occlusionWeights += occlusionWeight;
+        least = min(least, lerp(1, ringLeast[ring], near));
+        most = max(most, ringMost[ring] * near);
+        float4 weight = saturate(1 - far * shadowFall);
+        sum += ringLit[ring] * weight;
+        sumWeights += ringTaps[ring] * weight;
+        float4 wideWeight = saturate(1 - far * wideFall);
+        wideSum += ringLit[ring] * wideWeight;
+        wideWeights += ringTaps[ring] * wideWeight;
     }
 
     float4 mean = sum / max(sumWeights, 1e-4);
