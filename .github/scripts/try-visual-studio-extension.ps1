@@ -22,12 +22,22 @@ for ($i = 0; $i -lt 18 -and $told.Count -eq 0; $i++) {
     Start-Sleep 10
     try {
         $dte = [System.Runtime.InteropServices.Marshal]::GetActiveObject("VisualStudio.DTE.$version.0")
-        $items = $dte.ToolWindows.ErrorList.ErrorItems
+        $list = $dte.ToolWindows.ErrorList
+        $list.Parent.Activate()
+        $list.ShowErrors = $true
+        $items = $list.ErrorItems
         for ($item = 1; $item -le $items.Count; $item++) { $told += "$($items.Item($item).Line): $($items.Item($item).Description)" }
     }
     catch { "Visual Studio is busy: $($_.Exception.Message)" }
 }
 
+"The document: $($dte.ActiveDocument.FullName), $($dte.ActiveDocument.Language)"
+foreach ($pane in $dte.ToolWindows.OutputWindow.OutputWindowPanes) {
+    $document = $pane.TextDocument
+    "== $($pane.Name)"
+    $document.StartPoint.CreateEditPoint().GetText($document.EndPoint)
+}
+Get-CimInstance Win32_Process -Filter "Name = 'dotnet.exe'" | ForEach-Object { "$($_.ProcessId) $($_.CreationDate) $($_.CommandLine)" }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
