@@ -43,6 +43,14 @@ for ($i = 0; $i -lt 18 -and -not $told; $i++) {
     try { $told = [ErrorListText]::Read("VisualStudio.DTE.$version.0") } catch { "Not yet: $($_.Exception.Message)" }
 }
 
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$of = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $studio.Id
+foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $of)) {
+    "== $($window.Current.Name) ($($window.Current.ClassName))"
+    foreach ($inner in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $of) | Select-Object -First 150) {
+        if ($inner.Current.Name) { "  $($inner.Current.ControlType.ProgrammaticName): $($inner.Current.Name)" }
+    }
+}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
