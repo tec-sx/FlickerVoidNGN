@@ -146,12 +146,13 @@ public sealed class ActRehearsal
     {
         ActRun run = _run!;
         _game.Animation.Timelines.Stop(run.Cast[0]);
-        // A planted foot stays where it is in the world until it is far from there, so all are stood somewhere else first.
+        // A planted foot stays where it is until it is far from there, and a short way to the mark would be walked: so all are stood
+        // so far off first that they are put there, not moved, each time in a frame that lasts, as one that doesn't measures nothing.
         StandAll(run, new Vector3(0, 0, Elsewhere));
-        _game.Animation.Update(0);
+        _game.Animation.Update(Step);
         StandAll(run, Vector3.Zero);
         _moves.KeepThings(run);
-        _game.Animation.Update(0);
+        _game.Animation.Update(Step);
         Timeline? part = run.Version.Enter;
         if (run.State == ActStateType.Hold)
         {
