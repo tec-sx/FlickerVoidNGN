@@ -54,7 +54,7 @@ public sealed class ActTable
             _runs[i] = new ActRun();
         }
 
-        Finder = new ActFinder(_runs);
+        Finder = new ActFinder(game.Transforms, _runs);
     }
 
     internal readonly ActFinder Finder;
@@ -111,8 +111,10 @@ public sealed class ActTable
         run.Waited = 0;
         run.IsEnding = false;
         run.IsUsed = false;
+        run.IsCarrying = false;
         run.Given.Clear();
         Array.Clear(run.IsHeld);
+        Array.Clear(run.IsWatching);
         Array.Clear(run.IsLeaving);
         Array.Clear(run.Parts);
         Array.Copy(_cast, run.Cast, _cast.Length);
@@ -378,6 +380,14 @@ public sealed class ActTable
             return;
         }
 
+        if (_moves.HasSlipped(run))
+        {
+            _log.Write(LogLevel.Information, run.File.Path + " ends: what they carried slipped from their hands.");
+            _game.Animation.Timelines.Stop(run.Cast[0]);
+            Finish(run, ActEventType.Cut);
+            return;
+        }
+
         if (run.Id == 0 || !StepPart(run))
         {
             return;
@@ -421,6 +431,14 @@ public sealed class ActTable
             }
 
             areThere &= run.Parts[role] == ActPartType.There;
+        }
+
+        for (int role = 0; role < run.File.People; role++)
+        {
+            if (run.Parts[role] == ActPartType.There)
+            {
+                _moves.Watch(run, role);
+            }
         }
 
         if (areThere)
@@ -529,6 +547,7 @@ public sealed class ActTable
             }
         }
 
+        _moves.SetPace(run);
         if (isJoined)
         {
             timelines.Stop(lead);
@@ -577,6 +596,7 @@ public sealed class ActTable
         if (role >= 0 && !run.Cast[role].IsNone)
         {
             _moves.PutDown(run, role);
+            _moves.SetPace(run);
         }
     }
 
@@ -678,6 +698,7 @@ public sealed class ActTable
 
     private void Free(ActRun run)
     {
+        _moves.DropThings(run);
         for (int role = 0; role < run.File.Roles.Length; role++)
         {
             if (!run.Cast[role].IsNone)
@@ -714,6 +735,7 @@ public sealed class ActTable
         Entity who = run.Cast[role];
         if (_game.Entities.IsAlive(who))
         {
+            _moves.Unwatch(run, role);
             _moves.PutDown(run, role);
             _game.EntityTags.LetGo(who, _engaged);
             if (!run.File.Tag.IsNone)
@@ -762,6 +784,12 @@ public sealed class ActTable
             {
                 return -1;
             }
+        }
+
+        why = _moves.AskThings(file, _cast);
+        if (why.Type != ActRefusalType.None)
+        {
+            return -1;
         }
 
         int count = 0;

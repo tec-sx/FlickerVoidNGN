@@ -2,6 +2,8 @@ using System;
 using System.Numerics;
 using Straylight.Extensions.Acts.Files;
 using Straylight.Extensions.Acts.Placing;
+using Straylight.Extensions.Props;
+using Straylight.Extensions.Props.Holding;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Animation.Timelines;
@@ -28,6 +30,10 @@ internal sealed class ActMoves
     // How far from a mark ground is looked for: beside a wall the nearest is stood on.
     private const float GroundRange = 1.2f;
 
+    // What one pair of hands lifts, in newtons.
+    private const float Strength = 600;
+    private const float Gravity = 9.81f;
+
     private readonly Game _game;
     private readonly ActPlacer _placer;
 
@@ -43,6 +49,76 @@ internal sealed class ActMoves
         {
             return _game.Navigation.Movers;
         }
+    }
+
+    // The props of the game; null for one without them.
+    private PropTable? Props
+    {
+        get
+        {
+            PropsExtension? extension;
+            if (!_game.Modules.TryGet(out extension))
+            {
+                return null;
+            }
+
+            return extension!.Props;
+        }
+    }
+
+    /// <summary>What keeps those who are there from lifting a prop of the act.</summary>
+    public ActRefusal AskThings(ActFile file, ReadOnlySpan<Entity> cast)
+    {
+        PropTable? props = Props;
+        int people = 0;
+        for (int role = 0; role < file.Roles.Length; role++)
+        {
+            Entity one = cast[role];
+            if (role < file.People)
+            {
+                people += one.IsNone ? 0 : 1;
+                continue;
+            }
+
+            if (props is null || one.IsNone || !props.Has(one))
+            {
+                continue;
+            }
+
+            if ((props.GetFlags(one) & (PropFlags.Held | PropFlags.Broken | PropFlags.Seated)) != 0)
+            {
+                return ActRefusal.Of(ActRefusalType.InUse, role, one);
+            }
+
+            if (props.GetMass(one) * Gravity > people * Strength)
+            {
+                return ActRefusal.Of(ActRefusalType.TooHeavy, role, one);
+            }
+        }
+
+        return default;
+    }
+
+    /// <summary>Has whom the spot follows walk no faster than the slowest of those who are there.</summary>
+    public void SetPace(ActRun run)
+    {
+        int leads = run.File.Spot.Follows;
+        if (leads < 0 || !Movers.Has(run.Cast[leads]))
+        {
+            return;
+        }
+
+        float own = Movers.GetDescription(run.Cast[leads]).Speed;
+        float slowest = own;
+        for (int role = 0; role < run.File.People; role++)
+        {
+            if (Movers.Has(run.Cast[role]))
+            {
+                slowest = MathF.Min(slowest, Movers.GetDescription(run.Cast[role]).Speed);
+            }
+        }
+
+        Movers.SetBurden(run.Cast[leads], slowest / MathF.Max(own, 0.01f));
     }
 
     /// <summary>
@@ -122,6 +198,58 @@ internal sealed class ActMoves
         return ActRefusalType.None;
     }
 
+    /// <summary>Has who waits on their mark look at the nearest of those still on the way; what the act plays looks elsewhere.</summary>
+    public void Watch(ActRun run, int role)
+    {
+        Entity who = run.Cast[role];
+        AnimatorTable animators = _game.Animation.Animators;
+        if (!animators.Has(who))
+        {
+            return;
+        }
+
+        int comes = -1;
+        float nearest = float.MaxValue;
+        Vector3 ground = _placer.GetGround(who);
+        for (int other = 0; other < run.File.People; other++)
+        {
+            if (run.Cast[other].IsNone || run.Parts[other] == ActPartType.There)
+            {
+                continue;
+            }
+
+            Vector3 there = _placer.GetGround(run.Cast[other]);
+            float distance = Vector3.DistanceSquared(there, ground);
+            if (distance < nearest)
+            {
+                nearest = distance;
+                comes = other;
+            }
+        }
+
+        float height;
+        if (comes < 0 || !_placer.TryMeasureHeight(run.Cast[comes], out height))
+        {
+            Unwatch(run, role);
+            return;
+        }
+
+        Vector3 face = _placer.GetGround(run.Cast[comes]) + new Vector3(0, height, 0);
+        AnimationTarget target = AnimationTarget.At(face);
+        animators.SetTarget(who, AnimationTargets.Look, in target);
+        run.IsWatching[role] = true;
+    }
+
+    public void Unwatch(ActRun run, int role)
+    {
+        if (run.IsWatching[role] && _game.Animation.Animators.Has(run.Cast[role]))
+        {
+            _game.Animation.Animators.ClearTarget(run.Cast[role], AnimationTargets.Look);
+        }
+
+        run.IsWatching[role] = false;
+    }
+
     /// <summary>Takes somebody off the ground where they are, so that what they are told waits until they are put down.</summary>
     public void Take(ActRun run, int role)
     {
@@ -153,6 +281,29 @@ internal sealed class ActMoves
         }
 
         run.IsHeld[role] = false;
+        if (role == run.File.Spot.Follows && Movers.Has(who))
+        {
+            Movers.SetBurden(who, 1);
+        }
+    }
+
+    /// <summary>Opens everybody's hands: a prop that was carried is a loose thing again, where it is.</summary>
+    public void DropThings(ActRun run)
+    {
+        PropTable? props = Props;
+        if (props is not null && run.IsCarrying)
+        {
+            props.Holds.Release(run.Spot, Vector3.Zero);
+        }
+
+        run.IsCarrying = false;
+    }
+
+    /// <summary>Whether what was carried was lost on the way: broken, taken away or held back by something in its way.</summary>
+    public bool HasSlipped(ActRun run)
+    {
+        PropTable? props = Props;
+        return run.IsCarrying && props is not null && props.Holds.FindHeld(run.Spot).IsNone;
     }
 
     /// <summary>Whether somebody was told to go elsewhere while the act has them.</summary>
@@ -233,14 +384,18 @@ internal sealed class ActMoves
         }
     }
 
-    /// <summary>Puts the things back where they were kept.</summary>
+    /// <summary>Puts the things back where they were kept; a prop is let go where it is.</summary>
     public void PutBackThings(ActRun run)
     {
         for (int role = run.File.People; role < run.File.Roles.Length; role++)
         {
             if (_game.Entities.IsAlive(run.Cast[role]) && _game.Transforms.Has(run.Cast[role]))
             {
-                _game.Transforms.SetWorld(run.Cast[role], run.Places[role], run.Rotations[role]);
+                PropTable? props = Props;
+                if (props is null || !props.Has(run.Cast[role]))
+                {
+                    _game.Transforms.SetWorld(run.Cast[role], run.Places[role], run.Rotations[role]);
+                }
             }
         }
     }
@@ -285,7 +440,7 @@ internal sealed class ActMoves
                 share = share * share * (3 - (2 * share));
                 Vector3 position = Vector3.Lerp(run.Places[role], place.Position, share);
                 Quaternion rotation = Quaternion.Slerp(run.Rotations[role], place.Rotation, share);
-                _game.Transforms.SetWorld(run.Cast[role], position, rotation);
+                Bring(run, role, position, rotation);
             }
         }
 
@@ -294,9 +449,36 @@ internal sealed class ActMoves
             if (run.Version.Marks[role].IsSet && _game.Entities.IsAlive(run.Cast[role]))
             {
                 Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, run.Layout.GetFacing(role));
-                _game.Transforms.SetWorld(run.Cast[role], run.Layout.GetMark(role), facing);
+                Bring(run, role, run.Layout.GetMark(role), facing);
             }
         }
+    }
+
+    // A prop is held as whatever is carried is, by the act for all of its people, so a wall stops it; anything else is put there.
+    private void Bring(ActRun run, int role, Vector3 position, Quaternion rotation)
+    {
+        Entity thing = run.Cast[role];
+        PropTable? props = Props;
+        if (props is null || !props.Has(thing))
+        {
+            _game.Transforms.SetWorld(thing, position, rotation);
+            return;
+        }
+
+        if (!run.IsCarrying)
+        {
+            HoldDescription hold = HoldDescription.Default();
+            int people = 0;
+            for (int i = 0; i < run.File.People; i++)
+            {
+                people += run.Cast[i].IsNone ? 0 : 1;
+            }
+
+            hold.MaxForce = people * Strength;
+            run.IsCarrying = props.Holds.Hold(run.Spot, thing, in hold);
+        }
+
+        props.Holds.SetTarget(run.Spot, position, rotation);
     }
 
     // The mark on the ground there, which is not quite as high as the spot's.

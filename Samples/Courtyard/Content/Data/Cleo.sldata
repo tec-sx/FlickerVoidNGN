@@ -1,0 +1,6 @@
+{ "type": "interactable", "id": "Interactable.Cleo", "name": { "key": "Interactable.Cleo.Name", "text": "Cleo" }, "kind": "Thing.Keeper",
+  "offers": [
+    { "action": "Interaction.Action.OfferArm", "display": { "key": "Interactable.Cleo.OfferArm", "text": "Offer your arm" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canAct", "act": "Acts/Lead.slact" } ], "effects": [ { "type": "startAct", "act": "Acts/Lead.slact" } ] },
+    { "action": "Interaction.Action.LetGo", "display": { "key": "Interactable.Cleo.LetGo", "text": "Let go of her arm" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "inAct", "act": "Acts/Lead.slact", "state": "hold", "on": "target" } ], "effects": [ { "type": "endAct", "on": "target" } ] } ] }

@@ -27,7 +27,7 @@ public sealed class HandoverTests : IDisposable
         Entity apple = game.Names.Find(new EntityId(0x1a));
 
         bool asked = game.Modules.Get<InteractionKit>().Interactions.Request(ada, bram, game.Tags.Get("Input.Ask"));
-        int run = RunUntil(game, acts, ada, ActStateType.Enter);
+        int run = KeeperActTestsBuilder.RunUntil(game, acts, ada, ActStateType.Enter);
 
         // Her last step lands as the act begins; from then on the foot is planted.
         KeeperActTestsBuilder.Run(game, 0.4f);
@@ -55,20 +55,5 @@ public sealed class HandoverTests : IDisposable
         Inventories bags = game.Modules.Get<InventoryKit>().Inventories;
         bags.Count(ada, bags.FindItem(game.Tags.Get("Item.Apple"))!).Should().Be(1);
         acts.TryFindRun(ada, out _, out _).Should().BeFalse();
-    }
-
-    private static int RunUntil(Game game, ActTable acts, Entity who, ActStateType state)
-    {
-        for (int frame = 0; frame < 900; frame++)
-        {
-            KeeperActTestsBuilder.Run(game, 1 / 60f);
-            int run;
-            if (acts.TryFindRun(who, out run, out _) && acts.GetState(run) == state)
-            {
-                return run;
-            }
-        }
-
-        return 0;
     }
 }

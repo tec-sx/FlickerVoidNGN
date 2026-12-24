@@ -22,7 +22,7 @@
       "hold": {
         "lanes": [
           { "binding": "Leader", "kind": "reach",
-            "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Led", "place": "lowerarm_r" }, "start": 0, "length": 4 } ] },
+            "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Led", "place": "lowerarm_r" }, "start": 0, "length": 4, "blendIn": 0 } ] },
           { "binding": "Third", "kind": "reach",
             "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Leader", "place": "lowerarm_r" }, "start": 0, "length": 4, "blendIn": 0.5 } ] },
           { "binding": "Leader", "kind": "look",

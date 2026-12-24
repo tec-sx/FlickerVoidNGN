@@ -9,6 +9,7 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Acts;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Kits.Interaction;
 using Straylight.Samples.Showcase;
 
 namespace Straylight.Samples.Courtyard.Tests;
@@ -19,6 +20,7 @@ public sealed class KeeperActTestsBuilder : IDisposable
     private readonly CourtyardSetup _setup = new CourtyardSetup();
     private readonly JsonNode _scene;
     private readonly GameOptions _options = new GameOptions();
+    private readonly List<ulong> _keepers = new List<ulong> { 2, 3, 4 };
     private Game? _game;
 
     public KeeperActTestsBuilder()
@@ -33,6 +35,23 @@ public sealed class KeeperActTestsBuilder : IDisposable
     {
         Find(id)["transform"]!["position"] = new JsonArray(x, y, z);
         return this;
+    }
+
+    /// <summary>Puts one of the yard's props elsewhere.</summary>
+    public KeeperActTestsBuilder WithProp(ulong id, float x, float y, float z)
+    {
+        return WithPlace(id, x, y, z);
+    }
+
+    /// <summary>Another keeper beside the yard's three, who does as Cleo does.</summary>
+    public KeeperActTestsBuilder WithKeeper(ulong id, float x, float y, float z)
+    {
+        JsonNode keeper = Find(4).DeepClone();
+        keeper["id"] = id.ToString("x16");
+        keeper["name"] = "Daan";
+        _scene["entities"]!.AsArray().Add(keeper);
+        _keepers.Add(id);
+        return WithPlace(id, x, y, z);
     }
 
     public KeeperActTestsBuilder WithView(Vector3 from, Vector3 to, int width)
@@ -72,7 +91,7 @@ public sealed class KeeperActTestsBuilder : IDisposable
         }
 
         Run(_game, 0.1f);
-        for (ulong id = 2; id <= 4; id++)
+        foreach (ulong id in _keepers)
         {
             Entity keeper = _game.Names.Find(new EntityId(id));
             _game.Behaviour.Remove(keeper);
@@ -86,6 +105,12 @@ public sealed class KeeperActTestsBuilder : IDisposable
     public static ActTable ActsOf(Game game)
     {
         return game.Modules.Get<ActsExtension>().Acts;
+    }
+
+    /// <summary>Has the player ask whom or what it is for the offer of an input.</summary>
+    public static bool Ask(Game game, Entity whom, string input)
+    {
+        return game.Modules.Get<InteractionKit>().Interactions.Request(game.Player, whom, game.Tags.Get(input));
     }
 
     public static Vector3 Joint(Game game, Entity who, string joint)
@@ -111,6 +136,22 @@ public sealed class KeeperActTestsBuilder : IDisposable
             game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
             game.RunFrame();
         }
+    }
+
+    /// <summary>Runs until whoever it is has an act that is so far, for a quarter of a minute at most; the act, 0 for none.</summary>
+    public static int RunUntil(Game game, ActTable acts, Entity who, ActStateType state)
+    {
+        for (int frame = 0; frame < 900; frame++)
+        {
+            Run(game, 1 / 60f);
+            int run;
+            if (acts.TryFindRun(who, out run, out _) && acts.GetState(run) == state)
+            {
+                return run;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>Runs the seconds, drawing only the last frames of them, enough for the smoothing over frames to settle, and writes the last one.</summary>

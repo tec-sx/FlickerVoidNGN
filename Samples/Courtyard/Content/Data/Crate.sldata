@@ -1,0 +1,15 @@
+{ "type": "interactable", "id": "Interactable.Crate", "name": { "key": "Interactable.Crate.Name", "text": "Crate" }, "kind": "Thing.Crate",
+  "offers": [
+    { "action": "Interaction.Action.SetDown", "display": { "key": "Interactable.Crate.SetDown", "text": "Set it down together" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "inAct", "act": "Acts/Carry.slact", "state": "hold" } ], "effects": [ { "type": "endAct" } ] },
+    { "input": "Input.Ask", "action": "Interaction.Action.CarryTogether", "display": { "key": "Interactable.Crate.CarryTogether", "text": "Carry it together" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canAct", "act": "Acts/Carry.slact", "cast": { "Crate": "target" } } ],
+      "effects": [ { "type": "startAct", "act": "Acts/Carry.slact", "cast": { "Crate": "target" } } ] },
+    { "action": "Interaction.Action.PickUp", "display": { "key": "Interactable.Crate.PickUp", "text": "Pick up" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle" } ], "effects": [ { "type": "pickUpProp" } ] },
+    { "action": "Interaction.Action.PutDown", "display": { "key": "Interactable.Crate.PutDown", "text": "Put down" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "propState", "is": "held" }, { "type": "inAct", "not": true } ], "effects": [ { "type": "putDown" } ] },
+    { "action": "Interaction.Action.Throw", "input": "Input.Throw", "display": { "key": "Interactable.Crate.Throw", "text": "Throw" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle", "by": "throw" } ], "effects": [ { "type": "throwAt" } ] },
+    { "action": "Interaction.Action.Turn", "input": "Input.Turn", "display": { "key": "Interactable.Crate.Turn", "text": "Turn" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle", "by": "throw" } ], "effects": [ { "type": "turnHeld", "degrees": 45 } ] } ] }

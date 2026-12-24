@@ -91,6 +91,9 @@ public sealed class TimelinePlay
 
     internal bool Started;
 
+    /// <summary>Whether it has gone round, so what lasts from its end to its start again has blended in already.</summary>
+    internal bool IsRound;
+
     /// <summary>Whether it came back from a save, so a scope already playing its lane's clip is kept, not played again.</summary>
     internal bool Restored;
 

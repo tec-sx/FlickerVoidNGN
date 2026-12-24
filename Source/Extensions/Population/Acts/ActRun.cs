@@ -20,6 +20,9 @@ internal sealed class ActRun
     /// <summary>Whether the act took them off the ground and puts them down again; somebody seated is another's to put down.</summary>
     public readonly bool[] IsHeld = new bool[ActFile.MostRoles];
 
+    /// <summary>Whether they look at somebody who is still on the way.</summary>
+    public readonly bool[] IsWatching = new bool[ActFile.MostRoles];
+
     /// <summary>Whether they leave when the act comes round.</summary>
     public readonly bool[] IsLeaving = new bool[ActFile.MostRoles];
 
@@ -54,6 +57,9 @@ internal sealed class ActRun
     public bool IsEnding;
 
     public bool IsUsed;
+
+    /// <summary>Whether the act holds its prop.</summary>
+    public bool IsCarrying;
 
     public ReadOnlySpan<Entity> People
     {

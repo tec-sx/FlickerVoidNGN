@@ -311,6 +311,9 @@
       "animator": {
         "actor": "Characters/Keeper.slcharacter"
       },
+      "interactable": {
+        "definition": "Interactable.Cleo"
+      },
       "meshLook": {}
     },
     {
@@ -384,7 +387,7 @@
         "file": "Extensions/Props/Crate.slprop"
       },
       "interactable": {
-        "definition": "Interactable.Loose"
+        "definition": "Interactable.Crate"
       }
     },
     {

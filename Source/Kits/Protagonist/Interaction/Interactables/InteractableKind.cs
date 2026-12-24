@@ -52,7 +52,7 @@ public sealed class InteractableKind : ComponentKind
 
             if (definition.Offers.Length > InteractableDefinition.MaxOffers)
             {
-                context.Problem(i, "its interactable has more than four offers; the rest are left out.");
+                context.Problem(i, "its interactable has more than six offers; the rest are left out.");
             }
 
             bool enabled = fields.Switch("enabled"u8, true);

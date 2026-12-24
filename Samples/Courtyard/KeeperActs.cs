@@ -14,6 +14,11 @@ internal static class KeeperActs
 {
     public const string Give = "Clips/Give.slclip";
     public const string Take = "Clips/Take.slclip";
+    public const string Lift = "Clips/Lift.slclip";
+    public const string Lower = "Clips/Lower.slclip";
+
+    // Not a joint: how far down the hips are, from 0 to 1.
+    private const string Haunches = "haunches";
 
     /// <summary>One joint's turn from rest at a time, in degrees: nodding forward (x), to its left (y) and leaning to its right (z).</summary>
     private readonly struct Key
@@ -36,8 +41,8 @@ internal static class KeeperActs
         Key[] give = new Key[]
         {
             new Key("pelvis", 0, 0, 0, 0), new Key("pelvis", 1.1f, 2, 6, 0), new Key("pelvis", 1.6f, 2, 6, 0), new Key("pelvis", 2.6f, 0, 0, 0),
-            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.35f, -2, 0, 0), new Key("spine", 1.1f, 9, 6, 0), new Key("spine", 1.6f, 9, 6, 0), new Key("spine", 2.5f, 0, 0, 0),
-            new Key("chest", 0, 0, 0, 0), new Key("chest", 1.1f, 4, 8, 0), new Key("chest", 1.6f, 4, 8, 0), new Key("chest", 2.5f, -2, 0, 0), new Key("chest", 3, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.35f, -2, 0, 0), new Key("spine", 1.1f, 5, 6, 0), new Key("spine", 1.6f, 5, 6, 0), new Key("spine", 2.5f, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 1.1f, 2, 8, 0), new Key("chest", 1.6f, 2, 8, 0), new Key("chest", 2.5f, -2, 0, 0), new Key("chest", 3, 0, 0, 0),
             new Key("upperarm_r", 0, 0, 0, 0), new Key("upperarm_r", 0.5f, -25, 0, 0), new Key("upperarm_r", 1.6f, -40, 0, 0), new Key("upperarm_r", 2.6f, 0, 0, 0),
             new Key("lowerarm_r", 0, 0, 0, 0), new Key("lowerarm_r", 0.5f, -70, 0, 0), new Key("lowerarm_r", 1.6f, -40, 0, 0), new Key("lowerarm_r", 2.6f, 0, 0, 0),
             new Key("upperarm_l", 0, 0, 0, 0), new Key("upperarm_l", 1.1f, 10, 0, 6), new Key("upperarm_l", 2.6f, 0, 0, 0),
@@ -49,15 +54,66 @@ internal static class KeeperActs
         Key[] take = new Key[]
         {
             new Key("pelvis", 0, 0, 0, 0), new Key("pelvis", 1.3f, 2, 5, 0), new Key("pelvis", 2.1f, 0, 0, 0),
-            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.5f, 0, 0, 0), new Key("spine", 1.3f, 8, 5, 0), new Key("spine", 2, -2, 0, 0), new Key("spine", 3, 0, 0, 0),
-            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.5f, 0, 0, 0), new Key("chest", 1.3f, 4, 8, 0), new Key("chest", 2, 2, 0, 0), new Key("chest", 3, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.5f, 0, 0, 0), new Key("spine", 1.3f, 4, 5, 0), new Key("spine", 2, -2, 0, 0), new Key("spine", 3, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.5f, 0, 0, 0), new Key("chest", 1.3f, 2, 8, 0), new Key("chest", 2, 2, 0, 0), new Key("chest", 3, 0, 0, 0),
             new Key("upperarm_r", 0, 0, 0, 0), new Key("upperarm_r", 0.6f, 0, 0, 0), new Key("upperarm_r", 1.3f, -35, 0, 0), new Key("upperarm_r", 2, -22, 0, 0), new Key("upperarm_r", 2.5f, -22, 0, 0), new Key("upperarm_r", 3.2f, 0, 0, 0),
             new Key("lowerarm_r", 0, 0, 0, 0), new Key("lowerarm_r", 0.6f, -10, 0, 0), new Key("lowerarm_r", 1.3f, -50, 0, 0), new Key("lowerarm_r", 2, -98, 0, 0), new Key("lowerarm_r", 2.5f, -98, 0, 0), new Key("lowerarm_r", 3.2f, 0, 0, 0),
             new Key("upperarm_l", 0, 0, 0, 0), new Key("upperarm_l", 1.3f, 8, 0, 5), new Key("upperarm_l", 2.4f, 0, 0, 0),
             new Key("lowerarm_l", 0, 0, 0, 0), new Key("lowerarm_l", 1.3f, -12, 0, 0), new Key("lowerarm_l", 2.4f, 0, 0, 0),
         };
         Write(skeleton, files, Take, 3.2f, take);
+
+        // Down on the haunches with the back held straight, and up again from the knees; putting down is the same the other way round.
+        Key[] lift = new Key[]
+        {
+            new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 0.9f, 1, 0, 0), new Key(Haunches, 1.2f, 1, 0, 0), new Key(Haunches, 2.2f, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.9f, 16, 0, 0), new Key("spine", 1.2f, 16, 0, 0), new Key("spine", 2.1f, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.9f, 8, 0, 0), new Key("chest", 1.2f, 6, 0, 0), new Key("chest", 1.7f, -3, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
+        };
+        Write(skeleton, files, Lift, 2.4f, lift);
+        Key[] lower = new Key[]
+        {
+            new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 1, 1, 0, 0), new Key(Haunches, 1.3f, 1, 0, 0), new Key(Haunches, 2.2f, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 1, 16, 0, 0), new Key("spine", 1.3f, 16, 0, 0), new Key("spine", 2.2f, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.4f, -3, 0, 0), new Key("chest", 1, 6, 0, 0), new Key("chest", 1.3f, 6, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
+        };
+        Write(skeleton, files, Lower, 2.4f, lower);
     }
+
+    // The hips so far down over feet that stay flat where they are, 1 for all the way: the shins and the thighs fold, as long as they are.
+    private static void Crouch(Skeleton skeleton, RawClip clip, int frame, float share)
+    {
+        const float deepest = 0.42f;
+        int pose = frame * skeleton.JointCount;
+        int pelvis = skeleton.Find("pelvis");
+        Vector3 hips = clip.Rest[pelvis].Translation - new Vector3(0, deepest * share, 0);
+        clip.Frames[pose + pelvis] = new JointTransform(clip.Rest[pelvis].Rotation, hips, clip.Rest[pelvis].Scale);
+        Fold(skeleton, clip, pose, "l", deepest * share);
+        Fold(skeleton, clip, pose, "r", deepest * share);
+    }
+
+    private static void Fold(Skeleton skeleton, RawClip clip, int pose, string side, float down)
+    {
+        int thigh = skeleton.Find("thigh_" + side);
+        int calf = skeleton.Find("calf_" + side);
+        int foot = skeleton.Find("foot_" + side);
+        float upper = clip.Rest[calf].Translation.Length();
+        float lower = clip.Rest[foot].Translation.Length();
+        float reach = upper + lower - down;
+        float atHip = MathF.Acos(Math.Clamp(((upper * upper) + (reach * reach) - (lower * lower)) / (2 * upper * reach), -1, 1));
+        float atKnee = MathF.PI - MathF.Acos(Math.Clamp(((upper * upper) + (lower * lower) - (reach * reach)) / (2 * upper * lower), -1, 1));
+        Bend(clip, pose, thigh, -atHip);
+        Bend(clip, pose, calf, atKnee);
+        Bend(clip, pose, foot, atHip - atKnee);
+    }
+
+    private static void Bend(RawClip clip, int pose, int joint, float angle)
+    {
+        JointTransform rest = clip.Rest[joint];
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, angle);
+        clip.Frames[pose + joint] = new JointTransform(Quaternion.Normalize(rest.Rotation * turn), rest.Translation, rest.Scale);
+    }
+
     private static void Write(Skeleton skeleton, MemoryFileSource files, string path, float seconds, Key[] keys)
     {
         RawClip clip = KeeperBody.MakeRest(skeleton, path, seconds);
@@ -71,7 +127,6 @@ internal static class KeeperActs
             }
 
             int joint = skeleton.Find(to.Joint);
-            JointTransform rest = clip.Rest[joint];
             bool isLast = next + 1 == keys.Length || keys[next + 1].Joint != to.Joint;
             for (int frame = 0; frame < clip.FrameCount; frame++)
             {
@@ -84,6 +139,13 @@ internal static class KeeperActs
                 float share = Math.Clamp((time - from.Time) / (to.Time - from.Time), 0, 1);
                 float eased = share * share * (3 - 2 * share);
                 Vector3 degrees = Vector3.Lerp(from.Degrees, to.Degrees, eased);
+                if (to.Joint == Haunches)
+                {
+                    Crouch(skeleton, clip, frame, degrees.X);
+                    continue;
+                }
+
+                JointTransform rest = clip.Rest[joint];
                 Vector3 turn = degrees * (MathF.PI / 180);
                 Quaternion rotation = Quaternion.CreateFromYawPitchRoll(turn.Y, turn.X, turn.Z);
                 Quaternion turned = Quaternion.Normalize(rest.Rotation * rotation);
