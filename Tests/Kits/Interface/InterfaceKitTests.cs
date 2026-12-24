@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Input;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
@@ -340,7 +341,7 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
-    public void TheAntiAliasingRowListsItsFiveChoicesAndSetsMsaa()
+    public void TheAntiAliasingRowListsItsFiveChoicesAndSetsEachTheMomentItIsChosen()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
         builder.WithoutGamePage().Build();
@@ -363,12 +364,20 @@ public sealed class InterfaceKitTests
             }
         }
 
-        antiAliasing!.Value = 2;
-        builder.Frame();
+        ConfigVariable variable = builder.Game.Engine.Configuration.FindVariable("r.AntiAliasing")!;
+        List<string> set = new List<string>();
+        List<string> shown = new List<string>();
+        for (int choice = 0; choice < 5; choice++)
+        {
+            antiAliasing!.Value = choice;
+            set.Add(variable.Text);
+            builder.Frame();
+            shown.Add(antiAliasing.ValueText);
+        }
 
-        antiAliasing.Row.Choices.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
-        antiAliasing.ValueText.Should().Be("MSAA 4x");
-        builder.Game.Engine.Configuration.FindVariable("r.AntiAliasing")!.Text.Should().Be("Msaa4x");
+        antiAliasing!.Row.Choices.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
+        set.Should().Equal(new string[] { "Off", "Cmaa2", "Msaa4x", "Dlaa", "DlssQuality" }, "the variable holds a choice the moment its row does, and the renderer follows the variable at once, so no frame is drawn with the old choice");
+        shown.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
     }
 
     [Fact]
