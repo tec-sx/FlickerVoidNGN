@@ -35,9 +35,9 @@ public static class CourtyardLooks
         // The cart's body is its bed and four wheels, inside its box of 2.4 by 1.2 by 1 m about its place.
         BlockModel cart = new BlockModel();
         cart.Begin(Wood);
-        cart.Box(new Vector3(0, 0.2f, 0), new Vector3(2.4f, 0.5f, 1), -1);
-        cart.Box(new Vector3(-1.15f, 0.65f, 0), new Vector3(0.1f, 0.4f, 1), -1);
-        cart.Box(new Vector3(1.15f, 0.65f, 0), new Vector3(0.1f, 0.4f, 1), -1);
+        cart.Box(new Vector3(0, 0.2f, 0), new Vector3(2.4f, 0.5f, 0.9f), -1);
+        cart.Box(new Vector3(-1.15f, 0.65f, 0), new Vector3(0.1f, 0.4f, 0.9f), -1);
+        cart.Box(new Vector3(1.15f, 0.65f, 0), new Vector3(0.1f, 0.4f, 0.9f), -1);
         cart.Begin(Iron);
         cart.Box(new Vector3(-0.7f, -0.25f, 0.45f), new Vector3(0.7f, 0.7f, 0.1f), -1);
         cart.Box(new Vector3(0.7f, -0.25f, 0.45f), new Vector3(0.7f, 0.7f, 0.1f), -1);
