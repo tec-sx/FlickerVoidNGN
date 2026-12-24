@@ -19,7 +19,7 @@ internal sealed class MeshStructuresTestsBuilder : IDisposable
     {
         _renderer.Build();
         _renderer.TraceRays();
-        _structures = new MeshStructures(_renderer.Graphics.Device, 1);
+        _structures = new MeshStructures(_renderer.Graphics.Device, _renderer.Graphics.Meshes, 1);
         _commands = _renderer.Graphics.Device.CreateCommandList();
         return _structures;
     }
@@ -57,6 +57,12 @@ internal sealed class MeshStructuresTestsBuilder : IDisposable
         _renderer.Graphics.Meshes.Update(changed, data);
     }
 
+    public void Remove(MeshHandle mesh)
+    {
+        Mesh removed = _meshes.Find(each => each.Handle == mesh)!;
+        removed.Dispose();
+    }
+
     /// <summary>Uses the mesh's first part this frame, as a draw of it does.</summary>
     public GpuAccelerationStructure? Use(MeshHandle mesh)
     {
@@ -72,7 +78,7 @@ internal sealed class MeshStructuresTestsBuilder : IDisposable
         MeshTable meshes = _renderer.Graphics.Meshes;
         ReadOnlySpan<MeshPart> parts = meshes.GetParts(mesh);
         ref readonly MeshPlace place = ref meshes.GetPlace(mesh);
-        return _structures!.GetPosed(id, 0, parts[0], place.Vertices, place);
+        return _structures!.GetPosed(id, mesh, 0, parts[0], place.Vertices, place);
     }
 
     public void Dispose()
