@@ -170,6 +170,22 @@ public sealed class ViewScreenTests
     }
 
     [Fact]
+    public void AnythingGivenShowsAndNothingHides()
+    {
+        TestModel model = new TestModel().With("Name", "Ale").With("Thing", Item("A")).With("Count", 0).With("Items", new List<TestModel>());
+
+        _screen.Build("""<Column><Text text="1" visible="{Name}"/><Text text="2" visible="{Thing}"/><Text text="3" visible="{Count}"/><Text text="4" visible="{Items}"/></Column>""", model);
+        _screen.Texts().Should().Equal("1", "2");
+
+        model["Name"] = null;
+        model["Thing"] = null;
+        model["Count"] = 2;
+        model["Items"] = new List<TestModel> { Item("B") };
+        _screen.Update();
+        _screen.Texts().Should().Equal("3", "4");
+    }
+
+    [Fact]
     public void WordsOfAnElementAreThoseOfTheTextsInIt()
     {
         TestModel model = new TestModel().With("IsBig", false);
@@ -180,6 +196,14 @@ public sealed class ViewScreenTests
         _screen.Tree.Texts.Rows[0].Style.Size.Should().Be(12);
         _screen.Tree.Texts.Rows[0].Style.Color.Should().Be(new PaintColor(255, 0, 0, 255));
         _screen.Library.Problems.Messages.Should().ContainSingle().Which.Should().Contain("Page.slview(1,").And.Contain("no icon 'No'");
+    }
+
+    [Fact]
+    public void AWordsColourPaintsTheLineAroundThem()
+    {
+        _screen.WithStyle(".cap { line: 1 text 50%; } .ink { color: #0A0B0C; }").Build("""<Row class="ink"><Box class="cap" size="10"/></Row>""");
+
+        _screen.Screen.List.Shapes[0].Line.Should().Be(new PaintColor(10, 11, 12, 128).Packed);
     }
 
     [Fact]

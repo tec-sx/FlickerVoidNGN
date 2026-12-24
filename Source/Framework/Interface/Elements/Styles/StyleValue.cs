@@ -17,6 +17,9 @@ public struct StyleValue
     /// <summary>Whether the colour is given; a line may say its widths alone.</summary>
     public bool HasColor;
 
+    /// <summary>Whether the colour is that of the words around, as solid as the colour given.</summary>
+    public bool IsOfText;
+
     /// <summary>Whether the numbers are given; a line may say its colour alone.</summary>
     public bool HasNumbers;
 
@@ -43,6 +46,7 @@ public struct StyleValue
         Word = 0;
         SecondWord = 0;
         HasColor = false;
+        IsOfText = false;
         HasNumbers = true;
         Color = 0;
         Number = number;

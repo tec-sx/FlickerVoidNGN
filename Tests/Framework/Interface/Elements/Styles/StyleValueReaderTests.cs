@@ -80,6 +80,18 @@ public sealed class StyleValueReaderTests
     }
 
     [Fact]
+    public void AFillAndALineCanBeInTheColourOfTheWords()
+    {
+        StyleValue line = Read("line", "2 text 50%");
+
+        line.IsOfText.Should().BeTrue();
+        line.Color.Should().Be(0x80FFFFFF);
+        line.Number.Should().Be(2);
+        Read("fill", "text").IsOfText.Should().BeTrue();
+        Read("fill", "white").IsOfText.Should().BeFalse();
+    }
+
+    [Fact]
     public void CornersAreRoundOrCut()
     {
         StyleValue round = Read("corners", "round 4");
@@ -87,6 +99,8 @@ public sealed class StyleValueReaderTests
 
         round.Fourth.Should().Be(4);
         new[] { cut.Number, cut.Second, cut.Third, cut.Fourth }.Should().Equal(-14, 0, -10, 0);
+        StyleValue across = Read("corners", "cut 14 2");
+        new[] { across.Number, across.Second, across.Third, across.Fourth }.Should().Equal(-14, -2, -14, -2);
     }
 
     [Fact]

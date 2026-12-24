@@ -12,6 +12,10 @@ internal struct LookStyle
 
     public PaintColor Fill;
     public PaintColor Line;
+
+    /// <summary>Whether the fill and the line are in the colour of the words around, as solid as their own.</summary>
+    public bool IsFillOfText;
+    public bool IsLineOfText;
     public PaintSides LineWidths;
     public PaintCorners Corners;
 
@@ -76,6 +80,8 @@ internal struct LookStyle
         return ReferenceEquals(left.FillData, right.FillData)
             && left.Fill == right.Fill
             && left.Line == right.Line
+            && left.IsFillOfText == right.IsFillOfText
+            && left.IsLineOfText == right.IsLineOfText
             && left.LineWidths.Equals(right.LineWidths)
             && left.Corners.Equals(right.Corners)
             && left.IsHidden == right.IsHidden

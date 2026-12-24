@@ -175,11 +175,13 @@ internal sealed class StyleTable
             case StylePropertyType.Fill:
                 look.FillData = value.Data;
                 look.Fill = new PaintColor(value.Color);
+                look.IsFillOfText = value.IsOfText;
                 break;
             case StylePropertyType.Line:
                 if (value.HasColor)
                 {
                     look.Line = new PaintColor(value.Color);
+                    look.IsLineOfText = value.IsOfText;
                 }
 
                 if (value.HasNumbers)

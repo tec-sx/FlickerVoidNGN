@@ -180,11 +180,11 @@ internal sealed class ElementPainter
         switch (plan.Type)
         {
             case ElementType.Text:
-                PaintBox(look, context.Group, position, size);
+                PaintBox(look, context, position, size);
                 PaintText(node, style, context, position, size);
                 return;
             case ElementType.Icon:
-                PaintBox(look, context.Group, position, size);
+                PaintBox(look, context, position, size);
                 PaintIcon(node, style, context, position, size);
                 return;
             case ElementType.Shape:
@@ -195,7 +195,7 @@ internal sealed class ElementPainter
                 PaintPicture(node, look, context, position, size);
                 return;
             default:
-                PaintBox(look, context.Group, position, size);
+                PaintBox(look, context, position, size);
                 break;
         }
 
@@ -236,7 +236,7 @@ internal sealed class ElementPainter
         return look.FillData != null || look.Fill.Alpha > 0;
     }
 
-    private void PaintBox(in LookStyle look, int group, Vector2 position, Vector2 size)
+    private void PaintBox(in LookStyle look, in PaintContext context, Vector2 position, Vector2 size)
     {
         bool hasLine = look.Line.Alpha > 0 && !look.LineWidths.IsZero;
         if (look.FillData == null && look.Fill.Alpha == 0 && !hasLine)
@@ -244,11 +244,11 @@ internal sealed class ElementPainter
             return;
         }
 
-        PaintBox box = new PaintBox(position, size, look.Fill);
+        PaintBox box = new PaintBox(position, size, GetFill(look, context));
         box.Corners = look.Corners;
         if (hasLine)
         {
-            box.Line = look.Line;
+            box.Line = GetLine(look, context);
             box.LineWidths = look.LineWidths;
         }
 
@@ -261,7 +261,27 @@ internal sealed class ElementPainter
             }
         }
 
-        _list.AddBox(group, box);
+        _list.AddBox(context.Group, box);
+    }
+
+    private static PaintColor GetFill(in LookStyle look, in PaintContext context)
+    {
+        if (look.IsFillOfText)
+        {
+            return context.Color.Fade(look.Fill.Alpha / 255f);
+        }
+
+        return look.Fill;
+    }
+
+    private static PaintColor GetLine(in LookStyle look, in PaintContext context)
+    {
+        if (look.IsLineOfText)
+        {
+            return context.Color.Fade(look.Line.Alpha / 255f);
+        }
+
+        return look.Line;
     }
 
     private int AddFill(object data, Vector2 size)
@@ -334,7 +354,7 @@ internal sealed class ElementPainter
 
         float width = look.LineWidths.Top;
         bool hasLine = width > 0 && look.Line.Alpha > 0;
-        PaintColor fill = look.Fill;
+        PaintColor fill = GetFill(look, context);
         if (!hasLine && fill.Alpha == 0)
         {
             // One that says neither is a sign, in the colour of the words.
@@ -350,7 +370,8 @@ internal sealed class ElementPainter
         {
             Stroke stroke = new Stroke(width, (LineEndType)look.LineEnds, (LineJoinType)look.LineJoins);
             int line = _library.Shapes.GetLine(shape, stroke);
-            _list.AddOutline(context.Group, line, position, Vector2.One, look.Line, false, false);
+            PaintColor color = GetLine(look, context);
+            _list.AddOutline(context.Group, line, position, Vector2.One, color, false, false);
         }
     }
 
@@ -361,7 +382,7 @@ internal sealed class ElementPainter
         Vector2 itsSize = Vector2.Zero;
         if (source == null || !_library.FindPicture(source, out picture, out itsSize) || itsSize.X <= 0 || itsSize.Y <= 0)
         {
-            PaintBox(look, context.Group, position, size);
+            PaintBox(look, context, position, size);
             return;
         }
 
@@ -371,7 +392,7 @@ internal sealed class ElementPainter
             Vector2 scale = size / itsSize;
             if (look.Fit == StyleFitType.Whole)
             {
-                PaintBox(look, context.Group, position, size);
+                PaintBox(look, context, position, size);
                 box.Size = itsSize * MathF.Min(scale.X, scale.Y);
                 box.Position = position + ((size - box.Size) * 0.5f);
             }
@@ -389,7 +410,7 @@ internal sealed class ElementPainter
         if (look.Fit != StyleFitType.Whole)
         {
             box.Corners = look.Corners;
-            box.Line = look.Line;
+            box.Line = GetLine(look, context);
             box.LineWidths = look.LineWidths;
         }
 

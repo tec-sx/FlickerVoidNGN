@@ -19,16 +19,19 @@ internal sealed class WordValues
         _read = new Dictionary<string, StyleValue>[(int)StylePropertyType.Trim + 1];
     }
 
-    /// <summary>The style's value, or false where the model says nothing.</summary>
+    /// <summary>The style's value, or false where the model says nothing; what is true or false is so by whether it says anything.</summary>
     public bool TryConvert(in ViewValue value, PlanBinding binding, out StyleValue style)
     {
         style = default;
         style.Property = binding.Property;
+        if (StyleProperties.IsSwitch(binding.Property))
+        {
+            style.Word = value.IsGiven ? (byte)1 : (byte)0;
+            return true;
+        }
+
         switch (value.Type)
         {
-            case ViewValueType.Switch:
-                style.Word = (byte)value.Number;
-                return true;
             case ViewValueType.Number:
                 SetNumber(value, ref style);
                 return true;

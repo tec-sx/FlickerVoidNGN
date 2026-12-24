@@ -579,7 +579,7 @@ public static class StyleValueReader
         value.SecondWord = (byte)down;
     }
 
-    // round 4, cut 14, or with a number for each corner: top left, top right, bottom right, bottom left.
+    // round 4, cut 14 0, or with a number for each corner: top left, top right, bottom right, bottom left.
     private static void ReadCorners(StyleDeclaration declaration, List<string> words, ref StyleValue value)
     {
         value.HasNumbers = true;
@@ -599,15 +599,15 @@ public static class StyleValueReader
         }
 
         int count = words.Count - 1;
-        if (count != 1 && count != 4)
+        if (count != 1 && count != 2 && count != 4)
         {
-            throw Wrong(declaration, "corners takes one number after " + words[0] + ", or four (top left, top right, bottom right, bottom left).");
+            throw Wrong(declaration, "corners takes one number after " + words[0] + ", two (one corner and the one across from it, the others), or four (top left, top right, bottom right, bottom left).");
         }
 
         float[] numbers = new float[4];
         for (int i = 0; i < 4; i++)
         {
-            string word = words[1 + Math.Min(i, count - 1)];
+            string word = words[1 + (i % count)];
             numbers[i] = ReadNumber(declaration, word) * sign;
         }
 
@@ -642,8 +642,7 @@ public static class StyleValueReader
 
         if (count < words.Count)
         {
-            value.Color = ReadColor(declaration, words, count);
-            value.HasColor = true;
+            ReadColorOrText(declaration, words, count, ref value);
         }
     }
 
@@ -676,6 +675,19 @@ public static class StyleValueReader
     }
 
     // A colour and the parts it is faded by, #FFFFFF 62%, from a word to the last.
+    // A colour, or "text" for that of the words around, each with how solid it is after it.
+    private static void ReadColorOrText(StyleDeclaration declaration, List<string> words, int from, ref StyleValue value)
+    {
+        if (words[from] == "text")
+        {
+            value.IsOfText = true;
+            words[from] = "white";
+        }
+
+        value.Color = ReadColor(declaration, words, from);
+        value.HasColor = true;
+    }
+
     private static uint ReadColor(StyleDeclaration declaration, List<string> words, int from)
     {
         uint color;
@@ -777,8 +789,7 @@ public static class StyleValueReader
             }
         }
 
-        value.Color = ReadColor(declaration, words, 0);
-        value.HasColor = true;
+        ReadColorOrText(declaration, words, 0, ref value);
     }
 
     // linear(90, #000000, #00000000 60%): the way it runs in degrees, 0 to the right and 90 down, then its colours and where they lie.
