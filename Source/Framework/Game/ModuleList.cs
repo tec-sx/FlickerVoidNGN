@@ -26,7 +26,7 @@ public sealed class ModuleList
         T? module;
         if (!TryGet(out module))
         {
-            throw new InvalidOperationException("The game has no module of that class.");
+            throw new InvalidOperationException("The game has no " + typeof(T).Name + ": its extension or module isn't listed in Config/Build.props.");
         }
 
         return module!;

@@ -134,18 +134,18 @@ public sealed class LevelSystem : GameSystem
             return;
         }
 
-        ReadOnlySpan<string> levels = LevelsModule.Levels;
+        ReadOnlySpan<string> levels = ShowcaseGame.Levels;
         int at = 0;
         for (int i = 0; i < levels.Length; i++)
         {
-            if (LevelsModule.GetPath(levels[i]) == scene.Path)
+            if (ShowcaseGame.GetPath(levels[i]) == scene.Path)
             {
                 at = i;
             }
         }
 
         int to = (at + step + levels.Length) % levels.Length;
-        _wanted = LevelsModule.GetPath(levels[to]);
+        _wanted = ShowcaseGame.GetPath(levels[to]);
         _fade = _director.FadeScreen(Vector3.Zero, 1, FadeSeconds);
     }
 

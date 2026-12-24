@@ -1,6 +1,0 @@
-{
-  "name": "Courtyard",
-  "game": "Straylight.Samples.Courtyard.csproj",
-  "content": "Content",
-  "startScene": "Scenes/Courtyard.slscene"
-}

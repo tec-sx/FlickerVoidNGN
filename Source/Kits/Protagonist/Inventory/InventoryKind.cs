@@ -40,7 +40,7 @@ public sealed class InventoryKind : ComponentKind
     }
 
     /// <summary>The entity's inventory; null when it has none.</summary>
-    public Inventory? Get(Entity entity)
+    public ItemBag? Get(Entity entity)
     {
         int at;
         if (!Table.TryGetRow(entity, out at))
@@ -52,16 +52,16 @@ public sealed class InventoryKind : ComponentKind
     }
 
     /// <summary>Gives the entity an empty inventory, or gives back the one it has.</summary>
-    public Inventory Add(Entity entity)
+    public ItemBag Add(Entity entity)
     {
-        Inventory? found = Get(entity);
+        ItemBag? found = Get(entity);
         if (found is not null)
         {
             return found;
         }
 
         ref InventoryRow row = ref Table.Add(entity);
-        row.Items = new Inventory();
+        row.Items = new ItemBag();
         return row.Items;
     }
 
@@ -73,10 +73,10 @@ public sealed class InventoryKind : ComponentKind
             FieldReader fields = FieldReader.ForRow(item, this, context, i);
 
             Table.Remove(entities[i]);
-            Inventory inventory = Add(entities[i]);
+            ItemBag inventory = Add(entities[i]);
             inventory.Capacity = fields.Int("capacity"u8, 0, 0, int.MaxValue);
             inventory.MaxWeight = fields.Number("maxWeight"u8, 0, 0, FieldReader.MostNumber);
-            inventory.Money = fields.Int("money"u8, 0, 0, Inventory.MostMoney);
+            inventory.Money = fields.Int("money"u8, 0, 0, ItemBag.MostMoney);
             JsonElement items;
             if (fields.TryGetList("items"u8, out items))
             {
@@ -84,7 +84,7 @@ public sealed class InventoryKind : ComponentKind
                 {
                     FieldReader stackFields = fields.Over(stack, "inventory's stack");
                     ItemDefinition? definition = stackFields.Definition<ItemDefinition>("item"u8, _definitions, _tags);
-                    int count = stackFields.Int("count"u8, 1, 1, Inventory.MostCount);
+                    int count = stackFields.Int("count"u8, 1, 1, ItemBag.MostCount);
                     if (definition is not null)
                     {
                         inventory.Add(definition, count);
@@ -121,7 +121,7 @@ public sealed class InventoryKind : ComponentKind
     public override void Write(Entity entity, Utf8JsonWriter writer)
     {
         writer.WriteStartObject();
-        Inventory? inventory = Get(entity);
+        ItemBag? inventory = Get(entity);
         if (inventory is not null)
         {
             if (inventory.Capacity > 0)
@@ -193,7 +193,7 @@ public sealed class InventoryKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            Inventory? inventory = Get(entities[i]);
+            ItemBag? inventory = Get(entities[i]);
             if (inventory is null)
             {
                 continue;
@@ -223,7 +223,7 @@ public sealed class InventoryKind : ComponentKind
         while (!reader.IsAtEnd)
         {
             EntityId id = reader.ReadId();
-            Inventory? inventory = Get(names.Find(id));
+            ItemBag? inventory = Get(names.Find(id));
             int capacity = 0;
             float maxWeight = 0;
             if (inventory is not null)

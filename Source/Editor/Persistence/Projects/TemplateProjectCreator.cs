@@ -1,3 +1,5 @@
+using Straylight.Framework;
+
 namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
@@ -13,6 +15,6 @@ public sealed class TemplateProjectCreator : IProjectCreator
         DotnetCli.Run("new", "install", template, "--force");
         string output = Path.Combine(folder, name);
         DotnetCli.Run("new", "flickervoid", "-n", name, "--engine", engine, "-o", output);
-        return Path.Combine(output, name + EditorProject.Extension);
+        return Path.Combine(output, name + ProjectFile.Extension);
     }
 }

@@ -8,14 +8,11 @@ using Straylight.Editor.Core.Tags;
 namespace Straylight.Editor.Assets.Tags;
 
 /// <summary>
-/// The project's tags: those declared in <see cref="FileName"/> at the content's root (tags added in the picker before anything
-/// uses them), the ids of its definitions and those the content holds. A rename or removal rewrites every file of the project that
+/// The project's tags: those declared in the file beside the project file (tags added in the picker before anything uses them), the ids of its definitions and those the content holds. A rename or removal rewrites every file of the project that
 /// holds the tag, and one that is a definition's id is not removed while the definition is there; the engine's own content is left alone.
 /// </summary>
-public sealed class ProjectTags(UnsavedContent content, Func<string?> busy) : ITagFiles
+public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<string?> busy) : ITagFiles
 {
-    public const string FileName = "Tags.sltags";
-
     /// <summary>The engine's own content in a built folder, which no rename touches.</summary>
     private const string EngineFolder = "Engine";
 
@@ -145,7 +142,7 @@ public sealed class ProjectTags(UnsavedContent content, Func<string?> busy) : IT
             bool hidden = path.Split('/').Any(part => part.StartsWith('.'));
             bool engine = path.StartsWith(EngineFolder + "/", StringComparison.OrdinalIgnoreCase);
             string extension = Path.GetExtension(path);
-            if (!hidden && !engine && path != FileName && ContentNames.IsOwnKind(extension))
+            if (!hidden && !engine && path != tagsFile && ContentNames.IsOwnKind(extension))
             {
                 yield return path;
             }
@@ -206,7 +203,7 @@ public sealed class ProjectTags(UnsavedContent content, Func<string?> busy) : IT
 
     private IReadOnlyList<string> ReadDeclared()
     {
-        string fullPath = content.GetFullPath(FileName);
+        string fullPath = content.GetFullPath(tagsFile);
         if (!File.Exists(fullPath))
         {
             return [];
@@ -214,9 +211,9 @@ public sealed class ProjectTags(UnsavedContent content, Func<string?> busy) : IT
 
         try
         {
-            byte[] json = content.Read(FileName);
-            JsonNode? file = JsonNode.Parse(json);
-            if (file?["tags"] is JsonArray tags)
+            byte[] json = content.Read(tagsFile);
+            JsonNode? read = JsonNode.Parse(json);
+            if (read?["tags"] is JsonArray tags)
             {
                 return [.. tags.Select(tag => tag?.GetValue<string>() ?? "").Where(tag => tag.Length > 0)];
             }
@@ -238,15 +235,15 @@ public sealed class ProjectTags(UnsavedContent content, Func<string?> busy) : IT
         }
 
         JsonArray tags = [.. _catalog.Names.Select(name => JsonValue.Create(name))];
-        JsonObject file = new() { ["tags"] = tags };
-        string text = file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine;
+        JsonObject written = new() { ["tags"] = tags };
+        string text = written.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine;
         byte[] json = Encoding.UTF8.GetBytes(text);
-        string fullPath = content.GetFullPath(FileName);
+        string fullPath = content.GetFullPath(tagsFile);
         if (File.Exists(fullPath) && File.ReadAllBytes(fullPath).AsSpan().SequenceEqual(json))
         {
             return;
         }
 
-        content.Write(FileName, json);
+        content.Write(tagsFile, json);
     }
 }

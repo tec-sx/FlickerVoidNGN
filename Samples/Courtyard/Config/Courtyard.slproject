@@ -1,0 +1,5 @@
+{
+  "name": "Courtyard",
+  "version": "1.0",
+  "startScene": "Scenes/Courtyard.slscene"
+}

@@ -1,32 +1,31 @@
 {
   "profiles": {
-    "Courtyard (window)": {
-      "commandName": "Project",
-      "commandLineArgs": "--window --sound"
+    "Courtyard": {
+      "commandName": "Project"
     },
-    "Courtyard (window, debug page)": {
+    "Courtyard (debug page)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --sound --debug"
+      "commandLineArgs": "--set debug.Page=true"
     },
-    "Courtyard (window, validation)": {
+    "Courtyard (validation)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --sound --validation"
+      "commandLineArgs": "--validation"
     },
     "Courtyard (stress, profile)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --stress --profile"
+      "commandLineArgs": "--stress --profile"
     },
     "Courtyard (stress x2, profile)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --stress --profile --lights 400 --shadowed 16 --props 1200 --crowd 200 --fog 12"
+      "commandLineArgs": "--stress --profile --lights 400 --shadowed 16 --props 1200 --crowd 200 --fog 12"
     },
     "Courtyard (stress, debug page)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --stress --debug"
+      "commandLineArgs": "--stress --set debug.Page=true"
     },
     "Courtyard (headless)": {
       "commandName": "Project",
-      "commandLineArgs": "--frames 600"
+      "commandLineArgs": "--headless"
     }
   }
 }

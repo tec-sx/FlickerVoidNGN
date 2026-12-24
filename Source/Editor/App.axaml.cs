@@ -14,6 +14,7 @@ using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
 using Straylight.Editor.Viewports;
 using Straylight.Engine.Services.Logging;
+using Straylight.Framework;
 
 namespace Straylight.Editor;
 
@@ -89,7 +90,7 @@ public sealed partial class App : Application
 
     private Window CreateEditor(EditorProject project, string? scene)
     {
-        ContentManager disk = new ContentManager(project.ContentFolder, project.SourceContent);
+        ContentManager disk = new ContentManager(project.ContentFolder);
         UnsavedContent unsaved = new UnsavedContent(disk);
         _content = unsaved;
         _builder = ContentBuildProcess.Start(project.ContentFolder);
@@ -116,7 +117,7 @@ public sealed partial class App : Application
         }
 
         ContentFileFinder files = new ContentFileFinder(unsaved);
-        LoadTags(unsaved, viewport);
+        LoadTags(project, unsaved, viewport);
         InspectorViewModel inspector = new InspectorViewModel(_scene, files.Find);
         string? codeFolder = null;
         if (Directory.Exists(project.CodeFolder))
@@ -137,9 +138,11 @@ public sealed partial class App : Application
     /// Gives the tag pickers the project's tags; a rename or removal waits for unsaved work to be saved, as it rewrites files, and
     /// the open scene opens again when it was rewritten.
     /// </summary>
-    private void LoadTags(UnsavedContent unsaved, ViewportViewModel viewport)
+    private void LoadTags(EditorProject project, UnsavedContent unsaved, ViewportViewModel viewport)
     {
-        ProjectTags tags = new ProjectTags(unsaved, FindTagsBusy);
+        string source = project.GetBeside(ProjectFile.TagsExtension);
+        string file = ProjectFile.Folder + "/" + Path.GetFileName(source);
+        ProjectTags tags = new ProjectTags(unsaved, file, FindTagsBusy);
         TagsRewritten rewritten = new TagsRewritten(_scene!, viewport);
         tags.Rewritten += rewritten.Handle;
         TagCatalog catalog = new TagCatalog();

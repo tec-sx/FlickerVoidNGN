@@ -159,7 +159,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         problems.Should().BeEmpty();
         settings.AntiAliasing.Text.Should().Be("Dlaa");
         settings.ViewportAntiAliasing.Text.Should().Be("DlssQuality");
-        string written = configuration.Write(null);
+        string written = configuration.Write();
         written.Should().Contain("r.AntiAliasing").And.NotContain("Upscaling", "the old names are read, never written");
     }
 

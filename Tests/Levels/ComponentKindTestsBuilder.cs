@@ -111,7 +111,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         {
             new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new BoidsExtension(), new SensesExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new ArchitectExtension(), new PropsExtension(), new VehiclesExtension(),
             new CreaturesKit(), new DebugExtension(), new InteractionKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(),
-            new StoryKit(), new InterfaceKit(false, "0.1"),
+            new StoryKit(), new InterfaceKit(),
         };
         try
         {

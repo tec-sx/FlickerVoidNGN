@@ -1,23 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <ImplicitUsings>disable</ImplicitUsings>
-  </PropertyGroup>
+  <Import Project="../../Source/Straylight.Game.targets" />
   <ItemGroup>
-    <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
-    <ProjectReference Include="../../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
-    <ProjectReference Include="../../Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
-    <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
-    <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
-    <ProjectReference Include="../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <StraylightContent Include="Content" />
     <InternalsVisibleTo Include="Straylight.Samples.Showcase.Tests" />
   </ItemGroup>
 </Project>

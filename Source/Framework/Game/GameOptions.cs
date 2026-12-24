@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using Straylight.Engine;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Graphics.Views;
@@ -10,6 +9,13 @@ namespace Straylight.Framework;
 /// <summary>The recipe for a game: how the Engine is made, which modules, where it starts. Plain fields, filled in before <see cref="Game.Create"/>.</summary>
 public sealed class GameOptions
 {
+    /// <summary>What the game is called and which version it is, as its project file says.</summary>
+    public string Name;
+    public string Version;
+
+    /// <summary>What the program was started with, which a <see cref="GameSetup"/> reads its own options from; empty in the editor.</summary>
+    public CommandLine Arguments;
+
     /// <summary>How the Engine is made, when the game makes it.</summary>
     public EngineOptions Engine;
 
@@ -72,6 +78,9 @@ public sealed class GameOptions
 
     public GameOptions()
     {
+        Name = string.Empty;
+        Version = string.Empty;
+        Arguments = new CommandLine(Array.Empty<string>());
         Engine = new EngineOptions();
         Modules = Array.Empty<GameModule>();
         StartPlaying = true;
@@ -79,40 +88,5 @@ public sealed class GameOptions
         Presentation = true;
         MainView = new RenderViewDescription(1280, 720, RenderLayers.World);
         Interface = true;
-    }
-
-    /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--mood</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
-    public static GameOptions FromArguments(string[] arguments, GameOptions defaults)
-    {
-        GameOptions options = (GameOptions)defaults.MemberwiseClone();
-        for (int i = 0; i + 1 < arguments.Length; i++)
-        {
-            string value = arguments[i + 1];
-            switch (arguments[i])
-            {
-                case "--scene":
-                    options.StartScene = value;
-                    i++;
-                    break;
-                case "--mood":
-                    options.Mood = value;
-                    i++;
-                    break;
-                case "--frames":
-                    options.FrameLimit = int.Parse(value, CultureInfo.InvariantCulture);
-                    i++;
-                    break;
-                case "--saves":
-                    options.SavesFolder = value;
-                    i++;
-                    break;
-                case "--seed":
-                    options.Seed = ulong.Parse(value, CultureInfo.InvariantCulture);
-                    i++;
-                    break;
-            }
-        }
-
-        return options;
     }
 }

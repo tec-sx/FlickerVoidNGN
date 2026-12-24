@@ -12,23 +12,23 @@ namespace Straylight.Samples.Courtyard;
 /// </summary>
 public sealed class PickPointTask : BehaviourTask
 {
-    private readonly CourtyardKit _kit;
+    private readonly CourtyardGame _yard;
 
-    public PickPointTask(CourtyardKit kit)
+    public PickPointTask(CourtyardGame yard)
     {
-        _kit = kit;
+        _yard = yard;
     }
 
     public override void Enter(ReadOnlySpan<Entity> agents, in BehaviourContext context)
     {
-        ref SeededRandom random = ref _kit.Game.Random.Get(_kit.RandomStream);
+        ref SeededRandom random = ref _yard.Game.Random.Get(_yard.RandomStream);
         for (int i = 0; i < agents.Length; i++)
         {
-            Walker walker = _kit.Walkers.Get(agents[i]);
+            Walker walker = _yard.Walkers.Get(agents[i]);
             float angle = random.NextSingle() * MathF.Tau;
             float distance = random.NextSingle() * walker.Radius;
             Vector3 goal = walker.Home + new Vector3(MathF.Cos(angle) * distance, 0, MathF.Sin(angle) * distance);
-            context.Behaviour.SetValue(agents[i], _kit.GoalKey, BehaviourValue.From(goal));
+            context.Behaviour.SetValue(agents[i], _yard.GoalKey, BehaviourValue.From(goal));
         }
     }
 

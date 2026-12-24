@@ -22,7 +22,7 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
         Directory.CreateDirectory(Folder);
         string recentFile = Path.Combine(_root, "RecentProjects.json");
         Recent = new RecentProjects(recentFile);
-        _builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(call => Path.ChangeExtension(call.ArgAt<string>(0), ".dll"));
+        _builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(call => TestProject.Build(call.ArgAt<string>(0)));
         _creator.When(creator => creator.Create(Arg.Any<string>(), Arg.Any<string>())).Do(call =>
         {
             string name = call.ArgAt<string>(0);
@@ -40,15 +40,13 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
 
     public ProjectPickerViewModelTestsBuilder WithProject(string name, string? splash = null)
     {
-        string file = ProjectFile(name);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        string splashProperty = "";
+        string json = "{ }";
         if (splash is not null)
         {
-            splashProperty = $$""", "splash": "{{splash}}" """;
+            json = "{ \"splash\": \"" + splash + "\" }";
         }
 
-        File.WriteAllText(file, $$"""{ "game": "Source/Launcher/{{name}}.Launcher.csproj"{{splashProperty}} }""");
+        TestProject.Write(Path.Combine(Folder, name), name, json);
         return this;
     }
 
@@ -56,9 +54,7 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
     public string WithRememberedProject(string name)
     {
         string folder = Path.Combine(_root, "Elsewhere", name);
-        Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, name + EditorProject.Extension);
-        File.WriteAllText(file, $$"""{ "game": "Source/Launcher/{{name}}.Launcher.csproj" }""");
+        string file = TestProject.Write(folder, name);
         Recent.Add(file);
         return file;
     }
@@ -86,7 +82,7 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
         {
             IProgress<BuildProgress>? reported = call.ArgAt<IProgress<BuildProgress>?>(1);
             reported?.Report(progress);
-            return Path.ChangeExtension(call.ArgAt<string>(0), ".dll");
+            return TestProject.Build(call.ArgAt<string>(0));
         });
         return this;
     }
@@ -97,7 +93,7 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
         _builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(call =>
         {
             finish.Wait(TimeSpan.FromSeconds(30));
-            return Path.ChangeExtension(call.ArgAt<string>(0), ".dll");
+            return TestProject.Build(call.ArgAt<string>(0));
         });
         return this;
     }
@@ -123,5 +119,5 @@ internal sealed class ProjectPickerViewModelTestsBuilder : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    public string ProjectFile(string name) => Path.Combine(Folder, name, name + EditorProject.Extension);
+    public string ProjectFile(string name) => Path.Combine(Folder, name, "Source", "Game", "Config", name + ".slproject");
 }

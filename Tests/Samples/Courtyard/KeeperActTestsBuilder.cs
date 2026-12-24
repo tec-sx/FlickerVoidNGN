@@ -10,14 +10,13 @@ using Straylight.Extensions.Acts;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Kits.Interaction;
-using Straylight.Samples.Showcase;
 
 namespace Straylight.Samples.Courtyard.Tests;
 
 /// <summary>The yard with its keepers standing where a test puts them, minds of their own taken away, seen by a camera close to them when it is drawn.</summary>
 public sealed class KeeperActTestsBuilder : IDisposable
 {
-    private readonly CourtyardSetup _setup = new CourtyardSetup();
+    private readonly CourtyardGame _setup = new CourtyardGame();
     private readonly JsonNode _scene;
     private readonly GameOptions _options = new GameOptions();
     private readonly List<ulong> _keepers = new List<ulong> { 2, 3, 4 };

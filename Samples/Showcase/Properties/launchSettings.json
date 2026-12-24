@@ -1,16 +1,15 @@
 {
   "profiles": {
-    "Showcase (window)": {
-      "commandName": "Project",
-      "commandLineArgs": "--window"
+    "Showcase": {
+      "commandName": "Project"
     },
-    "Showcase (window, the wood)": {
+    "Showcase (the wood)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --scene Wood"
+      "commandLineArgs": "--scene Wood"
     },
-    "Showcase (window, profile)": {
+    "Showcase (profile)": {
       "commandName": "Project",
-      "commandLineArgs": "--window --profile"
+      "commandLineArgs": "--profile"
     },
     "Showcase (check)": {
       "commandName": "Project",

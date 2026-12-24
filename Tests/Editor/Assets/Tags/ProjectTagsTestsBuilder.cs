@@ -10,6 +10,8 @@ namespace Straylight.Editor.Assets.Tests.Tags;
 /// <summary>A content folder of a scene whose trigger areas hold tags, and the project's tags over it.</summary>
 internal sealed class ProjectTagsTestsBuilder : IDisposable
 {
+    public const string TagsFile = "Config/Town.sltags";
+
     public const string Scene = """
         { "entities": [
           { "id": "0000000000000001", "name": "Inn Room", "trigger": { "requiredTags": ["Character.Fox", "Music.Drums"] } },
@@ -51,7 +53,7 @@ internal sealed class ProjectTagsTestsBuilder : IDisposable
     {
         ContentManager manager = new ContentManager(_folder);
         UnsavedContent content = new UnsavedContent(manager);
-        ProjectTags tags = new ProjectTags(content, GetBusy);
+        ProjectTags tags = new ProjectTags(content, TagsFile, GetBusy);
         tags.Rewritten += HandleRewritten;
         tags.Load(Catalog);
         return tags;

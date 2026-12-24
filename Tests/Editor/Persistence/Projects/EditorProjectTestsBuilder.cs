@@ -1,4 +1,5 @@
 using Straylight.Editor.Persistence.Projects;
+using Straylight.Editor.Tests;
 
 namespace Straylight.Editor.Persistence.Tests.Projects;
 
@@ -13,37 +14,40 @@ internal sealed class EditorProjectTestsBuilder : IDisposable
         string folderName = Path.GetRandomFileName();
         Folder = Path.Combine(Path.GetTempPath(), folderName);
         Directory.CreateDirectory(Folder);
-        OutputFolder = Path.Combine(Folder, "bin");
-        Program = Path.Combine(OutputFolder, "Hollow.Launcher.dll");
         _builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(call =>
         {
             _built.Add(call.ArgAt<string>(0));
             Progress = call.ArgAt<IProgress<BuildProgress>?>(1);
-            return Program;
+            return TestProject.Build(call.ArgAt<string>(0));
         });
     }
 
     public string Folder { get; }
-
-    public string OutputFolder { get; }
-
-    public string Program { get; }
 
     public IReadOnlyList<string> Built => _built;
 
     /// <summary>The progress the last build was given to report to.</summary>
     public IProgress<BuildProgress>? Progress { get; private set; }
 
-    public string WithProjectFile(string name, string json)
+    /// <summary>A project file in the folder's own Config, with no C# project beside it.</summary>
+    public string WithConfig(string json)
     {
-        string path = Path.Combine(Folder, name);
-        File.WriteAllText(path, json);
-        return path;
+        string file = Path.Combine(Folder, "Config", "Hollow.slproject");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, json);
+        return file;
+    }
+
+    /// <summary>A project with its game in Source.</summary>
+    public string WithProject(string json = "{ }")
+    {
+        return TestProject.Write(Folder, "Hollow", json);
     }
 
     public EditorProjectTestsBuilder WithFile(string name)
     {
         string path = Path.Combine(Folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "");
         return this;
     }

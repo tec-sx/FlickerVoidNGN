@@ -171,8 +171,7 @@ public sealed partial class ProjectPickerViewModel : ObservableObject
         {
             foreach (string projectFolder in Directory.EnumerateDirectories(folder))
             {
-                IEnumerable<string> found = Directory.EnumerateFiles(projectFolder, "*" + EditorProject.Extension);
-                files.AddRange(found.Select(Path.GetFullPath));
+                files.AddRange(EditorProject.FindIn(projectFolder));
             }
         }
 

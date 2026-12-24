@@ -10,7 +10,7 @@ public sealed class ProjectTagsTests : IDisposable
     [Fact]
     public void FillsTheCatalogWithTheDeclaredTagsAndTheTagsInUseWithTheirCounts()
     {
-        _builder.WithFile(ProjectTags.FileName, """{ "tags": ["Ambience.Rain"] }""");
+        _builder.WithFile(ProjectTagsTestsBuilder.TagsFile, """{ "tags": ["Ambience.Rain"] }""");
 
         _builder.Build();
 
@@ -26,7 +26,7 @@ public sealed class ProjectTagsTests : IDisposable
 
         _builder.Catalog.Add("Music.Chase");
 
-        _builder.ReadFile(ProjectTags.FileName).Should().Contain("\"Music.Chase\"");
+        _builder.ReadFile(ProjectTagsTestsBuilder.TagsFile).Should().Contain("\"Music.Chase\"");
     }
 
     [Fact]

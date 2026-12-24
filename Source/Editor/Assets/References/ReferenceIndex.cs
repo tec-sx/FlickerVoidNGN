@@ -1,7 +1,4 @@
-using System.Text.Json;
-
 using Straylight.Tools.Builder.Formats;
-
 
 namespace Straylight.Editor.Assets.References;
 
@@ -13,16 +10,11 @@ namespace Straylight.Editor.Assets.References;
 public sealed class ReferenceIndex : IDisposable
 {
     private readonly IContentManager _content;
-    private const string ProjectExtension = ".slproject";
-
-    private static readonly JsonDocumentOptions ProjectReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private readonly string? _codeFolder;
     private readonly Dictionary<string, Named> _files = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _ids = new(StringComparer.Ordinal);
     private Dictionary<string, List<ContentLink>>? _users;
     private List<AssetCatalog> _catalogs = [];
-    private string? _projectFile;
 
     /// <param name="codeFolder">The project's source folder, whose code is listed under <see cref="AssetCatalog.CodePrefix"/>; null for none.</param>
     public ReferenceIndex(IContentManager content, string? codeFolder = null)
@@ -51,13 +43,6 @@ public sealed class ReferenceIndex : IDisposable
             }
         }
 
-        _projectFile = FindProjectFile();
-        if (_projectFile is not null)
-        {
-            string name = Path.GetFileName(_projectFile);
-            _files[name] = ReadProject(_projectFile);
-        }
-
         Reindex();
         IsBuilt = true;
     }
@@ -68,11 +53,6 @@ public sealed class ReferenceIndex : IDisposable
     /// <summary>The file's full path on disk, or null when the project holds no folder for it.</summary>
     public string? GetFullPath(string path)
     {
-        if (_projectFile is not null && path == Path.GetFileName(_projectFile))
-        {
-            return _projectFile;
-        }
-
         AssetCatalog? catalog = FindCatalog(path);
         return catalog?.GetFullPath(path);
     }
@@ -176,75 +156,6 @@ public sealed class ReferenceIndex : IDisposable
         }
 
         return catalogs;
-    }
-
-    /// <summary>The project file beside the content's source folder (the built content's, by its manifest), or beside the content; null for none.</summary>
-    private string? FindProjectFile()
-    {
-        List<string> sources = [];
-        ContentBuildManifest? manifest = ContentBuildManifest.Find(_content.RootDirectory);
-        foreach (ContentBuildFolder folder in manifest?.Folders ?? [])
-        {
-            if (!folder.Engine)
-            {
-                sources.Add(folder.Source);
-            }
-        }
-
-        sources.Add(_content.RootDirectory);
-        foreach (string source in sources)
-        {
-            string trimmed = Path.TrimEndingDirectorySeparator(source);
-            string? folder = Path.GetDirectoryName(trimmed);
-            if (folder is null || !Directory.Exists(folder))
-            {
-                continue;
-            }
-
-            string? found = Directory.EnumerateFiles(folder, "*" + ProjectExtension).FirstOrDefault();
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>The content files a project file names at its top, such as its startup scene, by the property naming each.</summary>
-    private static Named ReadProject(string file)
-    {
-        List<ContentName> found = [];
-        try
-        {
-            byte[] json = File.ReadAllBytes(file);
-            using JsonDocument document = JsonDocument.Parse(json, ProjectReadOptions);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return Named.Nothing;
-            }
-
-            foreach (JsonProperty property in document.RootElement.EnumerateObject())
-            {
-                if (property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is { } value && IsContentFile(value))
-                {
-                    found.Add(new ContentName(value, property.Name));
-                }
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return Named.Nothing;
-        }
-
-        return new Named(new NamedContent(null, found, []), ContentLinkKind.Path);
-    }
-
-    /// <summary>Whether a project file's value names a content file of the engine's own kinds, rather than code or a picture beside it.</summary>
-    private static bool IsContentFile(string value)
-    {
-        string extension = Path.GetExtension(value);
-        return ContentNames.IsContentPath(value) && extension.StartsWith(".sl", StringComparison.OrdinalIgnoreCase);
     }
 
     private Named Read(AssetCatalog catalog, string path)

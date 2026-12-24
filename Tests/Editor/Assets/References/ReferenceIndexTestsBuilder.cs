@@ -29,13 +29,6 @@ internal sealed class ReferenceIndexTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>The project file beside the content folder, as a project keeps it.</summary>
-    public ReferenceIndexTestsBuilder WithProject(string name, string contents)
-    {
-        Write(_root, name, contents);
-        return this;
-    }
-
     public ReferenceIndexTestsBuilder WithCode(string path, string contents)
     {
         Write(CodeFolder, path, contents);

@@ -63,14 +63,14 @@ public sealed class ProjectPickerViewModelTests : IDisposable
     [Fact]
     public async Task OpeningShowsTheProjectsSplashWhileItBuilds()
     {
-        ProjectPickerViewModel picker = _builder.WithProject("Hollow", splash: "Splash.jpg").Build();
+        ProjectPickerViewModel picker = _builder.WithProject("Hollow", splash: "../Splash.jpg").Build();
         SplashViewModel? splash = null;
         picker.Opening += shown => splash = shown;
 
         await picker.OpenCommand.ExecuteAsync(picker.Projects[0]);
 
         splash!.Project.Should().Be("Hollow");
-        splash.Image.Should().Be(Path.Combine(_builder.Folder, "Hollow", "Splash.jpg"));
+        splash.Image.Should().Be(Path.Combine(_builder.Folder, "Hollow", "Source", "Game", "Splash.jpg"));
     }
 
     [Fact]

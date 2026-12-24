@@ -26,7 +26,7 @@ public sealed class LevelSystemTests : IDisposable
         LevelTestsBuilder.Run(game, 2);
 
         Press(game, key);
-        _builder.RunUntil(game, LevelsModule.GetPath(level));
+        _builder.RunUntil(game, ShowcaseGame.GetPath(level));
 
         game.Clock.Hour.Should().BeApproximately(hour, 0.01f);
     }

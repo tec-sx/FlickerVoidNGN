@@ -92,11 +92,9 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
 
     private EditorScene Build()
     {
-        string file = Path.Combine(_folder, ProjectName + EditorProject.Extension);
-        File.WriteAllText(file, "{ \"game\": \"Source/Hollow.csproj\" }");
+        string file = TestProject.Write(_folder, ProjectName);
         IProjectBuilder builder = Substitute.For<IProjectBuilder>();
-        string program = typeof(TestGameSetup).Assembly.Location;
-        builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(program);
+        builder.Build(Arg.Any<string>(), Arg.Any<IProgress<BuildProgress>?>()).Returns(call => TestProject.Build(call.ArgAt<string>(0)));
         EditorProject project = EditorProject.Open(file, builder, null);
         string built = Path.Combine(AppContext.BaseDirectory, "Content");
         GameCode code = _code is null ? GameCode.FromType(typeof(TestGameSetup), built) : _code;

@@ -8,7 +8,7 @@ namespace Straylight.Kits.Inventory;
 /// What one entity carries: its stacks in the order they came, its money, its limits (stacks and kilograms; 0 for none) and what
 /// it wears, a slot to an item. One object an owner, as inventories are few.
 /// </summary>
-public sealed class Inventory
+public sealed class ItemBag
 {
     /// <summary>The most of an item one row or rule names.</summary>
     public const int MostCount = 100000;

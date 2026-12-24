@@ -1,3 +1,4 @@
+using System;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
@@ -34,12 +35,16 @@ public sealed class EngineOptions
     /// <summary>The player's settings, read over the game's; null for none.</summary>
     public string? UserSettingsFile;
 
+    /// <summary>Settings for this run alone, laid over both files as they are given: <c>r.VSync=true</c>, a variable's name and its value.</summary>
+    public string[] RunSettings;
+
     public EngineOptions()
     {
         Log = new LogOptions();
         Log.RecordCrashes = true;
         Memory = new MemoryOptions();
         Resources = new ResourceOptions();
+        RunSettings = Array.Empty<string>();
         Workers = -1;
     }
 }

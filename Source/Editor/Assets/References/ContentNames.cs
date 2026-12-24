@@ -131,7 +131,7 @@ public static partial class ContentNames
     /// <summary>Whether the text looks like a content path: a file name with one of the kinds content names.</summary>
     public static bool IsContentPath(string text)
     {
-        if (text.Length < 4 || text.Contains('{') || text.Contains('\\') || text.Contains(':'))
+        if (text.Length < 4 || text.StartsWith("..", StringComparison.Ordinal) || text.Contains('{') || text.Contains('\\') || text.Contains(':'))
         {
             return false;
         }

@@ -15,10 +15,9 @@ public sealed class SittingTests
     public void AClickOnTheBenchSitsThePlayerDownAndAWalkGetsThemUp()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
-        using CourtyardSetup setup = new CourtyardSetup();
+        using CourtyardGame setup = new CourtyardGame();
         GameOptions options = new GameOptions();
         setup.Configure(options, content);
-        options.StartScene = "Scenes/Courtyard.slscene";
         options.Engine.ManualTime = true;
 
         // The paths' ground is built within the frames it takes, however fast they run.
@@ -33,7 +32,7 @@ public sealed class SittingTests
         bool sent = false;
         for (int i = 0; i < 20 && !sent; i++)
         {
-            Program.Click(game, game.Transforms.GetWorldPosition(bench) + new Vector3(0, 0.44f, 0));
+            Hand.Click(game, game.Transforms.GetWorldPosition(bench) + new Vector3(0, 0.44f, 0));
             Run(game, 0.1f);
             game.Engine.Input!.Events.Add(InputEvent.ButtonUp(MouseButton.Left));
             Run(game, 0.4f);

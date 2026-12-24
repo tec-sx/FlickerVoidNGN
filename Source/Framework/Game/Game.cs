@@ -48,6 +48,12 @@ public sealed class Game : IDisposable
     /// <summary>What a game in a window does while another is in front, a choice of <see cref="BackgroundType"/>.</summary>
     public const string BackgroundVariable = "game.Background";
 
+    /// <summary>What the game is called and which version it is, as its project file says; empty without one.</summary>
+    public readonly string Name;
+    public readonly string Version;
+
+    /// <summary>Whether the game plays from its first frame, as when it is run; in the editor it waits for Play.</summary>
+    public readonly bool StartsPlaying;
     public readonly EngineCore Engine;
     public readonly EntityManager Entities;
     public readonly ComponentKinds Components;
@@ -125,6 +131,9 @@ public sealed class Game : IDisposable
 
     private Game(GameOptions options)
     {
+        Name = options.Name;
+        Version = options.Version;
+        StartsPlaying = options.StartPlaying;
         if (options.ExistingEngine is not null)
         {
             Engine = options.ExistingEngine;
@@ -314,7 +323,7 @@ public sealed class Game : IDisposable
             }
 
             _clockSection.CaptureStart();
-            if (options.StartPlaying)
+            if (StartsPlaying)
             {
                 Play();
             }

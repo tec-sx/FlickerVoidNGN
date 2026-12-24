@@ -54,6 +54,20 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
+    public void LaysWhatTheRunWasGivenOverBothFiles()
+    {
+        EngineCore engine = _builder.WithSettings("""{ "test.Speed": 2 }""", """{ "test.Speed": 3 }""").WithRunSettings("test.Speed=4", "test.Name=a=b").Build();
+        ConfigVariable speed = ConfigVariable.CreateNumber("test.Speed", "How fast.", 1);
+        ConfigVariable name = ConfigVariable.CreateText("test.Name", "What it is called.", "Default");
+
+        engine.Configuration.Add(speed);
+        engine.Configuration.Add(name);
+
+        speed.Number.Should().Be(4);
+        name.Text.Should().Be("a=b");
+    }
+
+    [Fact]
     public void AppliesTheFramesInputWhenTheFrameBegins()
     {
         EngineCore engine = _builder.WithInput().Build();
