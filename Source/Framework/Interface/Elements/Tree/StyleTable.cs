@@ -78,9 +78,9 @@ internal sealed class StyleTable
                 break;
             case StylePropertyType.Size:
                 layout.WidthType = (StyleSizeType)value.Word;
-                layout.HeightType = (StyleSizeType)value.Word;
+                layout.HeightType = (StyleSizeType)value.SecondWord;
                 layout.Width = value.Number;
-                layout.Height = value.Number;
+                layout.Height = value.Second;
                 break;
             case StylePropertyType.MinWidth:
                 layout.MinWidth = value.Number;

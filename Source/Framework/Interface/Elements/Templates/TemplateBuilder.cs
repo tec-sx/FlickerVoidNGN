@@ -534,8 +534,54 @@ public sealed class TemplateBuilder
         Add(binding);
     }
 
+    private void SetPart(TemplateNode node, ReadAttribute attribute)
+    {
+        int whole = node.Parent;
+        while (whole != TemplateNode.None && _template.Nodes[whole].Type != ElementType.Slider && _template.Nodes[whole].Type != ElementType.Scroll)
+        {
+            if (_template.Nodes[whole].Type == ElementType.Each)
+            {
+                throw new MarkupException(attribute.Place, "a part is there once, not for each item of a list.");
+            }
+
+            whole = _template.Nodes[whole].Parent;
+        }
+
+        if (whole == TemplateNode.None)
+        {
+            throw new MarkupException(attribute.Place, "a part lies in a Slider or in a Scroll.");
+        }
+
+        ElementType type = _template.Nodes[whole].Type;
+        string word = GetWords(attribute, "'part' stays as the file writes it.");
+        ElementPartType part = ElementNames.FindPart(word, type);
+        if (part == ElementPartType.None && type == ElementType.Slider)
+        {
+            throw new MarkupException(attribute.Place, "a Slider's part is its track, fill, thumb, less or more.");
+        }
+
+        if (part == ElementPartType.None)
+        {
+            throw new MarkupException(attribute.Place, "a Scroll's part is its bar or, in that, its thumb.");
+        }
+
+        if (part == ElementPartType.Bar && node.Parent != whole)
+        {
+            throw new MarkupException(attribute.Place, "a bar stands in its Scroll itself, beside what is scrolled.");
+        }
+
+        node.Part = part;
+        node.PartOf = whole;
+    }
+
     private void SetOwn(TemplateNode node, ElementAttributeType type, ReadAttribute attribute)
     {
+        if (type == ElementAttributeType.Part)
+        {
+            SetPart(node, attribute);
+            return;
+        }
+
         bool needsModel = type == ElementAttributeType.Press
             || type == ElementAttributeType.Accept
             || type == ElementAttributeType.Focused
@@ -548,7 +594,7 @@ public sealed class TemplateBuilder
             || type == ElementAttributeType.Focusable
             || type == ElementAttributeType.First
             || type == ElementAttributeType.HoldsFocus;
-        bool isFixed = type == ElementAttributeType.Id || type == ElementAttributeType.Part || type == ElementAttributeType.View;
+        bool isFixed = type == ElementAttributeType.Id || type == ElementAttributeType.View;
         Remove(node, type);
         if (!attribute.IsBound)
         {

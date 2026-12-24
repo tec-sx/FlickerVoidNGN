@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Drawings;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Templates;
@@ -41,6 +42,7 @@ internal sealed class ElementPainter
     public void Begin()
     {
         _list.Clear();
+        _tree.Paintings++;
         _groupCount = 0;
         _clipCount = 0;
         HitCount = 0;
@@ -51,7 +53,7 @@ internal sealed class ElementPainter
     public int Paint(int root, in Matrix3x2 place, float opacity)
     {
         PaintContext context = default;
-        context.Row = AddGroup(ElementTree.None, ElementTree.None, default, default, place, opacity, PaintList.None);
+        context.Row = AddGroup(ElementTree.None, null, 0, ElementTree.None, default, default, place, opacity, PaintList.None);
         context.Group = _groups[context.Row].Group;
         context.Clip = PaintList.None;
         context.Color = PaintColor.White;
@@ -127,6 +129,23 @@ internal sealed class ElementPainter
         most = corner + Vector2.Max(across, Vector2.Zero) + Vector2.Max(down, Vector2.Zero);
     }
 
+    /// <summary>A point of the target in an element's units, from its own corner; false when the element stops no pointer.</summary>
+    public bool TryFindInside(int node, Vector2 point, out Vector2 at)
+    {
+        for (int i = HitCount - 1; i >= 0; i--)
+        {
+            ref HitRow hit = ref Hits[i];
+            if (hit.Element.Node == node)
+            {
+                at = ToGroup(hit.Group, point) - hit.Position;
+                return true;
+            }
+        }
+
+        at = Vector2.Zero;
+        return false;
+    }
+
     /// <summary>A point of the target among a group's own units.</summary>
     public Vector2 ToGroup(int row, Vector2 point)
     {
@@ -192,11 +211,20 @@ internal sealed class ElementPainter
         Vector2 position = context.Origin + _tree.Positions[node];
         Vector2 size = _tree.Sizes[node];
         context.Origin = position;
-        ElementFlags flags = (_tree.Flags[node] | ElementFlags.Seen) & ~ElementFlags.Grouped;
+        _tree.PaintedIn[node] = _tree.Paintings;
+        if (plan.Part == ElementPartType.Thumb)
+        {
+            // Its control moves it, whatever moves it besides.
+            ActingControl control = _tree.GetActing(node - plan.Local + plan.PartOf);
+            context.Row = AddGroup(ElementTree.None, control, ActingControl.Thumb, context.Row, position, size, default, 1, context.Clip);
+            context.Group = _groups[context.Row].Group;
+        }
+
+        ElementFlags flags = _tree.Flags[node] & ~ElementFlags.Grouped;
         if (plan.IsMover || look.IsMoved)
         {
             flags |= ElementFlags.Grouped;
-            context.Row = AddGroup(node, context.Row, position, size, default, 1, context.Clip);
+            context.Row = AddGroup(node, null, 0, context.Row, position, size, default, 1, context.Clip);
             context.Group = _groups[context.Row].Group;
         }
 
@@ -226,8 +254,10 @@ internal sealed class ElementPainter
                 PaintShape(node, look, context, position);
                 return;
             case ElementType.Picture:
-            case ElementType.Stage:
                 PaintPicture(node, look, context, position, size);
+                return;
+            case ElementType.Stage:
+                PaintStage(node, look, context, position, size);
                 return;
             default:
                 PaintBox(look, context, position, size);
@@ -239,16 +269,57 @@ internal sealed class ElementPainter
             return;
         }
 
-        if (look.IsClipped)
+        ActingControl? acting = null;
+        if (plan.IsActing)
+        {
+            acting = _tree.GetActing(node);
+        }
+
+        if (look.IsClipped || (acting != null && acting.IsCut))
         {
             context.Clip = AddClip(context, position, size, look.Corners);
 
             // What is cut off is in a group of its own, as a group is cut off as one.
-            context.Row = AddGroup(ElementTree.None, context.Row, default, default, default, 1, context.Clip);
+            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context.Clip);
             context.Group = _groups[context.Row].Group;
         }
 
+        if (acting != null)
+        {
+            PaintMoved(node, acting, context, position, size);
+            return;
+        }
+
         PaintInside(node, context);
+    }
+
+    // What a control moves is in a group for each way it moves it.
+    private void PaintMoved(int node, ActingControl control, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        PaintContext moved = context;
+        int last = ActingControl.InPlace;
+        for (int child = _tree.Firsts[node]; child != ElementTree.None; child = _tree.Nexts[child])
+        {
+            int group = control.FindGroup(child);
+            if (group == ActingControl.NotShown)
+            {
+                continue;
+            }
+
+            if (group != last)
+            {
+                last = group;
+                moved = context;
+                if (group != ActingControl.InPlace)
+                {
+                    moved.Row = AddGroup(ElementTree.None, control, group, context.Row, position, size, default, 1, context.Clip);
+                    moved.Group = _groups[moved.Row].Group;
+                    moved.IsThrough |= group == ActingControl.Leaving;
+                }
+            }
+
+            PaintNode(child, moved);
+        }
     }
 
     private void PaintInside(int node, in PaintContext context)
@@ -263,7 +334,7 @@ internal sealed class ElementPainter
 
     private static bool StopsPointer(PlanNode plan, in LookStyle look, ElementFlags flags)
     {
-        if (look.Hits == StyleHitsType.All || plan.IsControl || (flags & ElementFlags.Focusable) != 0)
+        if (look.Hits == StyleHitsType.All || plan.IsControl || plan.TakesPointer || (flags & ElementFlags.Focusable) != 0)
         {
             return true;
         }
@@ -452,7 +523,24 @@ internal sealed class ElementPainter
         _list.AddBox(context.Group, box);
     }
 
-    private int AddGroup(int node, int around, Vector2 position, Vector2 size, in Matrix3x2 place, float opacity, int clip)
+    private void PaintStage(int node, in LookStyle look, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        PaintBox(look, context, position, size);
+        StageControl stage = (StageControl)_tree.GetActing(node);
+        stage.Row = context.Row;
+        PaintPicture picture;
+        if (stage.Picture == null || !stage.Picture.Find(out picture))
+        {
+            return;
+        }
+
+        PaintBox box = new PaintBox(position, size, PaintColor.Clear);
+        box.Corners = look.Corners;
+        box.FillEntry = _list.AddPicture(picture);
+        _list.AddBox(context.Group, box);
+    }
+
+    private int AddGroup(int node, ActingControl? control, int part, int around, Vector2 position, Vector2 size, in Matrix3x2 place, float opacity, int clip)
     {
         if (_groupCount == _groups.Length)
         {
@@ -463,6 +551,8 @@ internal sealed class ElementPainter
         _groupCount++;
         ref GroupRow made = ref _groups[row];
         made.Node = node;
+        made.Control = control;
+        made.Part = part;
         made.Around = around;
         made.Position = position;
         made.Size = size;
@@ -487,6 +577,13 @@ internal sealed class ElementPainter
             row.Opacity = around.Opacity;
             row.Place = around.Place;
             row.IsStill = around.IsStill;
+            if (row.Control != null)
+            {
+                Matrix3x2 inside = row.Control.FindPlace(row.Part);
+                row.Place = Matrix3x2.CreateTranslation(-row.Position) * inside * Matrix3x2.CreateTranslation(row.Position) * around.Place;
+                row.IsStill &= !row.Control.IsMoving;
+            }
+
             return;
         }
 

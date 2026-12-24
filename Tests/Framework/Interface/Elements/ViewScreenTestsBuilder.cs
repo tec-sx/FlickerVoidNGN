@@ -51,8 +51,17 @@ internal sealed class ViewScreenTestsBuilder
         Screen.Update(seconds);
     }
 
-    /// <summary>The middle of an element on the target.</summary>
-    public Vector2 Middle(string id)
+    /// <summary>Brings the screen up to date picture by picture for a time.</summary>
+    public void Play(float seconds)
+    {
+        for (float left = seconds; left > 0.0001f; left -= 0.02f)
+        {
+            Screen.Update(0.02f);
+        }
+    }
+
+    /// <summary>The box on the target where an element was painted.</summary>
+    public (Vector2 Least, Vector2 Most) Bounds(string id)
     {
         int node = Node(id);
         foreach (HitRow hit in Screen.Painter.Hits.AsSpan(0, Screen.Painter.HitCount))
@@ -60,11 +69,31 @@ internal sealed class ViewScreenTestsBuilder
             if (hit.Element.Node == node)
             {
                 Screen.Painter.GetBounds(hit, out Vector2 least, out Vector2 most);
-                return (least + most) * 0.5f;
+                return (least, most);
             }
         }
 
         throw new InvalidOperationException("'" + id + "' stops no pointer.");
+    }
+
+    public bool IsPainted(string id) => Tree.IsPainted(Node(id));
+
+    /// <summary>Drags from one point of the target to another.</summary>
+    public void Drag(Vector2 from, Vector2 to)
+    {
+        Screen.MovePointer(from);
+        Screen.PressPointer();
+        Screen.MovePointer(to);
+        Screen.Update(0);
+        Screen.ReleasePointer();
+        Screen.Update(0);
+    }
+
+    /// <summary>The middle of an element on the target.</summary>
+    public Vector2 Middle(string id)
+    {
+        (Vector2 least, Vector2 most) = Bounds(id);
+        return (least + most) * 0.5f;
     }
 
     /// <summary>Moves the pointer onto an element and brings the screen up to date.</summary>
@@ -98,7 +127,7 @@ internal sealed class ViewScreenTestsBuilder
     public int Node(string id)
     {
         int node = Screen.Find(View, id);
-        node.Should().NotBe(ElementTree.None, "the view has an element '{0}'", id);
+        node.Should().NotBe(ElementTree.None, "the view has an element '{0}'. {1}", id, string.Join(" ", Library.Problems.Messages));
         return node;
     }
 

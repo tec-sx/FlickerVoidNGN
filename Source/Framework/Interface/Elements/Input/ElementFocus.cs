@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Tree;
@@ -15,6 +16,7 @@ internal sealed class ElementFocus
     private readonly ElementTree _tree;
     private readonly ElementStyler _styler;
     private readonly ElementPainter _painter;
+    private readonly ElementControls _controls;
     private readonly ElementCalls _calls;
     private readonly StateChain _within;
     private readonly List<HolderRow> _holders = new List<HolderRow>();
@@ -24,11 +26,12 @@ internal sealed class ElementFocus
     private Vector2 _least;
     private Vector2 _most;
 
-    public ElementFocus(ElementTree tree, ElementStyler styler, ElementPainter painter, ElementCalls calls)
+    public ElementFocus(ElementTree tree, ElementStyler styler, ElementPainter painter, ElementControls controls, ElementCalls calls)
     {
         _tree = tree;
         _styler = styler;
         _painter = painter;
+        _controls = controls;
         _calls = calls;
         _within = new StateChain(tree, styler, ElementStates.FocusWithin);
     }
@@ -59,7 +62,13 @@ internal sealed class ElementFocus
     /// <summary>Whether an element can be acted on: it takes the focus, is of use and lies in no part behind the one that holds the focus.</summary>
     public bool CanTake(int node)
     {
-        if ((_tree.Flags[node] & ElementFlags.Focusable) == 0 || (_tree.States[node] & ElementStates.Disabled) != 0)
+        return (_tree.Flags[node] & ElementFlags.Focusable) != 0 && CanReach(node);
+    }
+
+    /// <summary>Whether an element is of use and lies in no part behind the one that holds the focus.</summary>
+    public bool CanReach(int node)
+    {
+        if ((_tree.States[node] & ElementStates.Disabled) != 0)
         {
             return false;
         }
@@ -147,6 +156,7 @@ internal sealed class ElementFocus
         }
 
         Set(best);
+        _controls.Reveal(best, false);
         return true;
     }
 
@@ -174,12 +184,13 @@ internal sealed class ElementFocus
             }
         }
 
-        if (first != ElementTree.None)
+        if (first == ElementTree.None)
         {
-            Set(first);
+            return false;
         }
 
-        return first != ElementTree.None;
+        SetShown(first);
+        return true;
     }
 
     /// <summary>After the views were painted: hands the focus to a part that came and holds it, back once that went, and on from what is gone.</summary>
@@ -187,6 +198,7 @@ internal sealed class ElementFocus
     {
         LeaveHolders();
         EnterHolders();
+        EnterPages();
         int node = Node;
         if (node != ElementTree.None && CanTake(node) && _tree.IsShown(node))
         {
@@ -218,7 +230,7 @@ internal sealed class ElementFocus
                 bool canReturn = back != ElementTree.None && CanTake(back) && _tree.IsShown(back);
                 if (canReturn)
                 {
-                    Set(back);
+                    SetShown(back);
                 }
                 else if (Holder == ElementTree.None || !SetFirst(Holder))
                 {
@@ -285,8 +297,42 @@ internal sealed class ElementFocus
             return false;
         }
 
-        Set(nearest);
+        SetShown(nearest);
         return true;
+    }
+
+    // What nobody pointed at is brought where it is seen.
+    private void SetShown(int node)
+    {
+        Set(node);
+        _controls.Reveal(node, true);
+    }
+
+    // A page that came takes the focus where the page before had it: what had it when the page went, or its first.
+    private void EnterPages()
+    {
+        List<PagesControl> arrived = _controls.Arrived;
+        for (int i = 0; i < arrived.Count; i++)
+        {
+            PagesControl pages = arrived[i];
+            int holder = Holder;
+            if (holder == ElementTree.None || pages.Showing == ElementTree.None || !_tree.IsInside(pages.Node, holder))
+            {
+                continue;
+            }
+
+            int before = pages.FindFocused();
+            if (before != ElementTree.None && CanTake(before) && _tree.IsShown(before))
+            {
+                SetShown(before);
+            }
+            else
+            {
+                SetFirst(pages.Node);
+            }
+        }
+
+        arrived.Clear();
     }
 
     private void RememberPlace(int node)

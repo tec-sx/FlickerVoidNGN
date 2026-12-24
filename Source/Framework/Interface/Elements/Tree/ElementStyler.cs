@@ -310,7 +310,7 @@ internal sealed class ElementStyler
 
         bool wasVisible = layoutNow.IsVisible;
         bool isShown = layout.IsVisible;
-        bool isSeen = (_tree.Flags[node] & ElementFlags.Seen) != 0;
+        bool isSeen = _tree.IsPainted(node);
         bool takesTime = look.TransitionSeconds > 0 && isSeen && wasVisible && isShown;
         if (takesTime)
         {
@@ -338,11 +338,6 @@ internal sealed class ElementStyler
         else
         {
             _tree.StyleOf[node] = to;
-        }
-
-        if (!isShown)
-        {
-            _tree.Flags[node] &= ~ElementFlags.Seen;
         }
 
         HasShown |= isShown && !wasVisible;

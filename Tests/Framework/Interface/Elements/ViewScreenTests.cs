@@ -223,13 +223,13 @@ public sealed class ViewScreenTests
     public void AChangeTakesTheTimeItsStyleSays()
     {
         TestModel model = new TestModel().With("IsOn", false);
-        _screen.WithStyle(".lamp { fill: #000000; width: 100; transition: 0.2s even; &.on { fill: #FFFFFF; width: 200; x: 50; } }")
+        _screen.WithStyle(".lamp { fill: #000000; width: 100; transition: 0.08s even; &.on { fill: #FFFFFF; width: 200; x: 50; } }")
             .Build("""<Row><Box id="lamp" class="lamp" class.on="{IsOn}"/></Row>""", model);
 
         model["IsOn"] = true;
         _screen.Update();
         _screen.Look("lamp").Fill.Red.Should().Be(0);
-        _screen.Update(0.1f);
+        _screen.Update(0.04f);
 
         _screen.Look("lamp").Fill.Red.Should().BeInRange(127, 128);
         _screen.Look("lamp").Offset.X.Should().BeApproximately(25, 0.01f);
@@ -237,12 +237,25 @@ public sealed class ViewScreenTests
 
         model["IsOn"] = false;
         _screen.Update();
-        _screen.Update(0.1f);
+        _screen.Update(0.04f);
         _screen.Look("lamp").Fill.Red.Should().BeInRange(63, 65, "it turns back from where it is");
-        _screen.Update(0.11f);
+        _screen.Update(0.05f);
         _screen.Look("lamp").Fill.Red.Should().Be(0);
         _screen.Screen.Styler.MotionCount.Should().Be(0);
         _screen.Tree.Sizes[_screen.Node("lamp")].X.Should().Be(100);
+    }
+
+    [Fact]
+    public void ASlowPictureSkipsNoMotion()
+    {
+        TestModel model = new TestModel().With("Place", 0f);
+        _screen.WithStyle(".lamp { x: 0; transition: 0.1s even; }").Build("""<Box class="lamp" id="lamp" x="{Place}"/>""", model);
+
+        model["Place"] = 100f;
+        _screen.Update();
+        _screen.Update(3);
+
+        _screen.Look("lamp").Offset.X.Should().BeApproximately(50, 0.01f, "one update goes on by a twentieth of a second at most");
     }
 
     [Fact]

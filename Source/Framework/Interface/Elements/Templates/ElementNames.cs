@@ -130,6 +130,39 @@ public static class ElementNames
         }
     }
 
+    /// <summary>What a word says an element is of the slider or scroll it lies in, or none.</summary>
+    public static ElementPartType FindPart(string word, ElementType whole)
+    {
+        if (word == "thumb")
+        {
+            return ElementPartType.Thumb;
+        }
+
+        if (whole == ElementType.Scroll)
+        {
+            if (word == "bar")
+            {
+                return ElementPartType.Bar;
+            }
+
+            return ElementPartType.None;
+        }
+
+        switch (word)
+        {
+            case "track":
+                return ElementPartType.Track;
+            case "fill":
+                return ElementPartType.Fill;
+            case "less":
+                return ElementPartType.Less;
+            case "more":
+                return ElementPartType.More;
+            default:
+                return ElementPartType.None;
+        }
+    }
+
     private static ElementAttributeType Match(string name, string wanted, ElementAttributeType attribute)
     {
         if (name == wanted)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework.Elements.Controls;
 
 namespace Straylight.Framework.Elements.Tree;
 
@@ -10,6 +11,10 @@ internal struct GroupRow
 
     /// <summary>The row of the one they lie in.</summary>
     public int Around;
+
+    /// <summary>The control that moves them, and which of what lies in it they are; null for what no control moves.</summary>
+    public ActingControl? Control;
+    public int Part;
 
     /// <summary>The element's place and size among what it lies in.</summary>
     public Vector2 Position;

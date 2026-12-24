@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Templates;
 
@@ -158,16 +159,29 @@ internal sealed class ElementLayout
 
     private Vector2 MeasureContent(int node, in LayoutStyle style, Vector2 room)
     {
-        if (_tree.Plans[node].Type == ElementType.Text)
+        PlanNode plan = _tree.Plans[node];
+        if (plan.Type == ElementType.Text)
         {
             return _tree.Texts.Measure(_tree.Rows[node], room.X);
         }
 
-        if (ElementTree.IsDrawing(_tree.Plans[node].Type))
+        if (ElementTree.IsDrawing(plan.Type))
         {
             return MeasureDrawing(node, style, room);
         }
 
+        if (plan.IsActing)
+        {
+            ActingControl control = _tree.GetActing(node);
+            return control.Measure(style, room);
+        }
+
+        return MeasureChildren(node, style, room);
+    }
+
+    /// <summary>What the elements in one want of a room, as its style lays them out.</summary>
+    public Vector2 MeasureChildren(int node, in LayoutStyle style, Vector2 room)
+    {
         switch (style.Layout)
         {
             case StyleLayoutType.Row:
@@ -185,18 +199,30 @@ internal sealed class ElementLayout
 
     private void PlaceContent(int node, in LayoutStyle style, Vector2 start, Vector2 room)
     {
-        if (_tree.Plans[node].Type == ElementType.Text)
+        PlanNode plan = _tree.Plans[node];
+        if (plan.Type == ElementType.Text)
         {
             // The lines it is painted with are the ones of the width it has.
             _tree.Texts.Measure(_tree.Rows[node], room.X);
             return;
         }
 
-        if (_tree.Firsts[node] == ElementTree.None)
+        if (plan.IsActing)
         {
+            ActingControl control = _tree.GetActing(node);
+            control.Place(style, start, room);
             return;
         }
 
+        if (_tree.Firsts[node] != ElementTree.None)
+        {
+            PlaceChildren(node, style, start, room);
+        }
+    }
+
+    /// <summary>Gives the elements in one their places in a room, as its style lays them out.</summary>
+    public void PlaceChildren(int node, in LayoutStyle style, Vector2 start, Vector2 room)
+    {
         switch (style.Layout)
         {
             case StyleLayoutType.Row:

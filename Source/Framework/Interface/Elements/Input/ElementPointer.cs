@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Tree;
 
@@ -60,10 +61,11 @@ internal sealed class ElementPointer
         int pressed = _tree.Find(_pressed);
         if (pressed != ElementTree.None)
         {
-            ElementControl? control = FindControl(pressed);
-            if (control != null)
+            ActingControl? control = FindControl(pressed);
+            Vector2 at;
+            if (control != null && _painter.TryFindInside(pressed, point, out at))
             {
-                control.Drag(point);
+                control.Drag(at);
             }
 
             return;
@@ -97,18 +99,11 @@ internal sealed class ElementPointer
         LetGo();
         int over = _painter.FindHit(_point);
         FocusOver(over);
-        int target = FindTarget(over);
-        if (target == ElementTree.None)
+        int target = FindPressed(over);
+        if (target != ElementTree.None)
         {
-            return;
-        }
-
-        _pressed = _tree.GetHandle(target);
-        _styler.SetStates(target, ElementStates.Pressed, true);
-        ElementControl? control = FindControl(target);
-        if (control != null)
-        {
-            control.Press(_point);
+            _pressed = _tree.GetHandle(target);
+            _styler.SetStates(target, ElementStates.Pressed, true);
         }
     }
 
@@ -136,8 +131,9 @@ internal sealed class ElementPointer
         int node = _painter.FindHit(_point);
         while (node != ElementTree.None)
         {
-            ElementControl? control = FindControl(node);
-            if (control != null && control.Wheel(_point, notches))
+            ActingControl? control = FindControl(node);
+            Vector2 at;
+            if (control != null && _focus.CanReach(node) && _painter.TryFindInside(node, _point, out at) && control.Wheel(at, notches))
             {
                 return true;
             }
@@ -173,6 +169,28 @@ internal sealed class ElementPointer
         return node;
     }
 
+    // The innermost element around a point that a press is something to: one that is acted on, or a control that takes it.
+    private int FindPressed(int node)
+    {
+        while (node != ElementTree.None)
+        {
+            ActingControl? control = FindControl(node);
+            Vector2 at;
+            bool isTaken = control != null
+                && _focus.CanReach(node)
+                && _painter.TryFindInside(node, _point, out at)
+                && control.Press(at);
+            if (isTaken || _focus.CanTake(node))
+            {
+                return node;
+            }
+
+            node = _tree.Parents[node];
+        }
+
+        return node;
+    }
+
     private void LetGo()
     {
         int pressed = _tree.Find(_pressed);
@@ -183,20 +201,20 @@ internal sealed class ElementPointer
         }
 
         _styler.SetStates(pressed, ElementStates.Pressed, false);
-        ElementControl? control = FindControl(pressed);
+        ActingControl? control = FindControl(pressed);
         if (control != null)
         {
             control.LetGo();
         }
     }
 
-    private ElementControl? FindControl(int node)
+    private ActingControl? FindControl(int node)
     {
-        if (!_tree.Plans[node].IsActing)
+        if (!_tree.Plans[node].TakesPointer)
         {
             return null;
         }
 
-        return _tree.Controls[_tree.Rows[node]];
+        return _tree.GetActing(node);
     }
 }

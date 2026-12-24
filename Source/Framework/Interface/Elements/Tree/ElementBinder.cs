@@ -22,17 +22,19 @@ internal sealed class ElementBinder
     private readonly ElementTree _tree;
     private readonly ElementModels _models;
     private readonly ElementStyler _styler;
+    private readonly ElementControls _controls;
     private readonly ViewLibrary _library;
     private readonly List<int> _next = new List<int>();
     private char[] _letters = new char[256];
     private int _letterCount;
     private int _seenChanges;
 
-    public ElementBinder(ElementTree tree, ElementModels models, ElementStyler styler, ViewLibrary library)
+    public ElementBinder(ElementTree tree, ElementModels models, ElementStyler styler, ElementControls controls, ViewLibrary library)
     {
         _tree = tree;
         _models = models;
         _styler = styler;
+        _controls = controls;
         _library = library;
     }
 
@@ -61,26 +63,40 @@ internal sealed class ElementBinder
         for (int i = 0; i < plan.Hosts.Count; i++)
         {
             int host = start + plan.Hosts[i];
-            ElementControl control = GetControl(host);
-            if (_tree.Plans[host].Type == ElementType.Show)
+            switch (_tree.Plans[host].Type)
             {
-                RemoveShown((ShowControl)control);
+                case ElementType.Show:
+                    RemoveShown((ShowControl)GetControl(host));
+                    break;
+                case ElementType.Pages:
+                    PagesControl pages = (PagesControl)GetControl(host);
+                    RemoveAll(pages.Blocks);
+                    break;
+                default:
+                    ListControl list = (ListControl)GetControl(host);
+                    RemoveAll(list.Blocks);
+                    break;
             }
-            else
-            {
-                ListControl list = (ListControl)control;
-                for (int item = 0; item < list.Blocks.Count; item++)
-                {
-                    Remove(list.Blocks[item]);
-                }
+        }
 
-                list.Blocks.Clear();
-            }
+        for (int i = 0; i < plan.Acting.Count; i++)
+        {
+            _controls.Remove(start + plan.Acting[i]);
         }
 
         _styler.Forget(block);
         _models.Remove(block);
         _tree.RemoveBlock(block);
+    }
+
+    private void RemoveAll(List<int> blocks)
+    {
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            Remove(blocks[i]);
+        }
+
+        blocks.Clear();
     }
 
     /// <summary>Brings the views up to date, each block by the block it was given; nothing is read while no model has changed.</summary>
@@ -125,6 +141,11 @@ internal sealed class ElementBinder
             AddControl(start + plan.Hosts[i]);
         }
 
+        for (int i = 0; i < plan.Acting.Count; i++)
+        {
+            _controls.Add(start + plan.Acting[i]);
+        }
+
         SayOwn(block);
         int host = _tree.Blocks[block].Host;
         if (host != ElementTree.None && (_tree.States[host] & ElementStates.Disabled) != 0)
@@ -158,7 +179,7 @@ internal sealed class ElementBinder
         {
             _tree.AddControl(node, new ShowControl());
         }
-        else
+        else if (_tree.Plans[node].Type == ElementType.Each)
         {
             _tree.AddControl(node, new ListControl());
         }
@@ -191,22 +212,31 @@ internal sealed class ElementBinder
         for (int i = 0; i < plan.Hosts.Count; i++)
         {
             int host = _tree.Blocks[block].Start + plan.Hosts[i];
-            ListControl? list = GetControl(host) as ListControl;
-            if (list != null)
+            switch (_tree.Plans[host].Type)
             {
-                for (int item = 0; item < list.Blocks.Count; item++)
-                {
-                    RefreshBlock(list.Blocks[item]);
-                }
+                case ElementType.Show:
+                    ShowControl shown = (ShowControl)GetControl(host);
+                    if (shown.Block != ElementTree.None)
+                    {
+                        RefreshBlock(shown.Block);
+                    }
+
+                    break;
+                case ElementType.Pages:
+                    RefreshAll(((PagesControl)GetControl(host)).Blocks);
+                    break;
+                default:
+                    RefreshAll(((ListControl)GetControl(host)).Blocks);
+                    break;
             }
-            else
-            {
-                ShowControl shown = (ShowControl)GetControl(host);
-                if (shown.Block != ElementTree.None)
-                {
-                    RefreshBlock(shown.Block);
-                }
-            }
+        }
+    }
+
+    private void RefreshAll(List<int> blocks)
+    {
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            RefreshBlock(blocks[i]);
         }
     }
 
@@ -236,13 +266,17 @@ internal sealed class ElementBinder
                 continue;
             }
 
-            if (_tree.Plans[host].Type == ElementType.Show)
+            switch (_tree.Plans[host].Type)
             {
-                UpdateShown((ShowControl)GetControl(host));
-            }
-            else
-            {
-                UpdateList((ListControl)GetControl(host));
+                case ElementType.Show:
+                    UpdateShown((ShowControl)GetControl(host));
+                    break;
+                case ElementType.Pages:
+                    UpdatePages((PagesControl)GetControl(host));
+                    break;
+                default:
+                    UpdateList((ListControl)GetControl(host));
+                    break;
             }
         }
     }
@@ -269,7 +303,7 @@ internal sealed class ElementBinder
         bool isSame = count == blocks.Count;
         for (int i = 0; i < count && isSame; i++)
         {
-            isSame = IsItem(blocks[i], ViewList.GetItem(control.List!, i));
+            isSame = ViewList.IsSame(_tree.Blocks[blocks[i]].Item, ViewList.GetItem(control.List!, i));
         }
 
         if (isSame)
@@ -331,14 +365,14 @@ internal sealed class ElementBinder
     // The block that shows an item already: most often the one in its place.
     private int FindBlock(List<int> blocks, int index, object? item)
     {
-        if (index < blocks.Count && !_tree.Blocks[blocks[index]].IsKept && IsItem(blocks[index], item))
+        if (index < blocks.Count && !_tree.Blocks[blocks[index]].IsKept && ViewList.IsSame(_tree.Blocks[blocks[index]].Item, item))
         {
             return blocks[index];
         }
 
         for (int i = 0; i < blocks.Count; i++)
         {
-            if (!_tree.Blocks[blocks[i]].IsKept && IsItem(blocks[i], item))
+            if (!_tree.Blocks[blocks[i]].IsKept && ViewList.IsSame(_tree.Blocks[blocks[i]].Item, item))
             {
                 return blocks[i];
             }
@@ -347,16 +381,83 @@ internal sealed class ElementBinder
         return ElementTree.None;
     }
 
-    private bool IsItem(int block, object? item)
+    private void UpdatePages(PagesControl control)
     {
-        object? shown = _tree.Blocks[block].Item;
-        if (ReferenceEquals(shown, item))
+        if (control.IsChanged)
         {
-            return true;
+            control.IsChanged = false;
+            MatchPages(control);
         }
 
-        string? text = item as string;
-        return text != null && string.Equals(shown as string, text, StringComparison.Ordinal);
+        if (control.Going != ElementTree.None)
+        {
+            UpdateBlock(control.Going);
+        }
+
+        if (control.Showing != ElementTree.None)
+        {
+            UpdateBlock(control.Showing);
+        }
+    }
+
+    // Drops the pages the list has no longer and shows the one it is to, made now if it never showed.
+    private void MatchPages(PagesControl control)
+    {
+        int count = ViewList.GetCount(control.List);
+        for (int i = control.Blocks.Count - 1; i >= 0; i--)
+        {
+            int block = control.Blocks[i];
+            if (!IsListed(control.List, count, _tree.Blocks[block].Item))
+            {
+                control.RemoveAt(i);
+                Remove(block);
+            }
+        }
+
+        int shown = ElementTree.None;
+        bool isNew = false;
+        if (control.Shown != null && IsListed(control.List, count, control.Shown))
+        {
+            for (int i = 0; i < control.Blocks.Count; i++)
+            {
+                if (ViewList.IsSame(_tree.Blocks[control.Blocks[i]].Item, control.Shown))
+                {
+                    shown = control.Blocks[i];
+                }
+            }
+
+            isNew = shown == ElementTree.None;
+        }
+
+        int node = control.Node;
+        if (isNew)
+        {
+            int around = _tree.BlockOf[node];
+            shown = _tree.AddBlock(_tree.Blocks[around].View, _tree.Plans[node].Items, around, node);
+            control.Add(shown);
+        }
+
+        ReadOnlySpan<int> linked = CollectionsMarshal.AsSpan(control.Blocks);
+        _tree.Link(node, linked);
+        if (isNew)
+        {
+            Begin(shown, control.Shown);
+        }
+
+        control.Turn(shown);
+    }
+
+    private static bool IsListed(object? list, int count, object? item)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (ViewList.IsSame(ViewList.GetItem(list!, i), item))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void UpdateShown(ShowControl control)
@@ -462,9 +563,12 @@ internal sealed class ElementBinder
                 SetFlag(node, ElementFlags.HoldsFocus, IsYes(value));
                 break;
             case ElementAttributeType.In:
-                ListControl list = (ListControl)GetControl(node);
-                list.List = value.Object;
-                list.IsStale = true;
+                SetList(GetControl(node), value.Object);
+                break;
+            case ElementAttributeType.Shown:
+                PagesControl pages = (PagesControl)GetControl(node);
+                pages.IsChanged |= !ReferenceEquals(pages.Shown, value.Object);
+                pages.Shown = value.Object;
                 break;
             case ElementAttributeType.Model:
                 ShowControl shown = (ShowControl)GetControl(node);
@@ -480,10 +584,27 @@ internal sealed class ElementBinder
             case ElementAttributeType.Name:
             case ElementAttributeType.Path:
             case ElementAttributeType.Source:
-            case ElementAttributeType.Scene:
                 SetDrawing(node, binding, value.Object);
                 break;
+            default:
+                _tree.GetActing(node).Say(binding.Attribute, value);
+                break;
         }
+    }
+
+    private static void SetList(ElementControl control, object? items)
+    {
+        PagesControl? pages = control as PagesControl;
+        if (pages != null)
+        {
+            pages.List = items;
+            pages.IsChanged = true;
+            return;
+        }
+
+        ListControl list = (ListControl)control;
+        list.List = items;
+        list.IsStale = true;
     }
 
     private static bool IsYes(in ViewValue value)

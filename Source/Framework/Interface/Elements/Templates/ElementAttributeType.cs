@@ -59,7 +59,7 @@ public enum ElementAttributeType : byte
     Most,
     Step,
 
-    /// <summary>What a box in a Slider is of it: its fill, thumb, less or more.</summary>
+    /// <summary>What an element in a Slider or a Scroll is of it, an <see cref="ElementPartType"/>.</summary>
     Part,
 
     Zoom,

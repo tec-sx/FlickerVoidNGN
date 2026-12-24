@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Texts;
@@ -23,11 +24,15 @@ public sealed class ViewScreen
     internal readonly ElementBinder Binder;
     internal readonly ElementLayout Layout;
     internal readonly ElementPainter Painter;
+    internal readonly ElementControls Controls;
     internal readonly ElementFocus Focus;
     internal readonly ElementPointer Pointer;
 
     // A picture can show what takes the focus and that what is told of it, so it is drawn again; more than this is a ring.
     private const int MostTurns = 4;
+
+    // The most of a second that what moves goes on in one update.
+    private const float LongestStep = 0.05f;
 
     private readonly ViewLibrary _library;
     private readonly TextTable _texts;
@@ -45,11 +50,12 @@ public sealed class ViewScreen
         Tree = new ElementTree(library.Styles, _texts);
         ElementModels models = new ElementModels(Tree, library.Problems);
         Styler = new ElementStyler(Tree, models, library.Problems);
-        Binder = new ElementBinder(Tree, models, Styler, library);
         Layout = new ElementLayout(Tree);
         Painter = new ElementPainter(Tree, library, List);
         _calls = new ElementCalls(Tree, models, library.Problems);
-        Focus = new ElementFocus(Tree, Styler, Painter, _calls);
+        Controls = new ElementControls(Tree, Styler, Layout, Painter, _calls);
+        Binder = new ElementBinder(Tree, models, Styler, Controls, library);
+        Focus = new ElementFocus(Tree, Styler, Painter, Controls, _calls);
         Pointer = new ElementPointer(Tree, Styler, Painter, Focus, _calls);
     }
 
@@ -133,16 +139,27 @@ public sealed class ViewScreen
             ForgetTexts();
         }
 
-        if (Styler.MotionCount > 0)
-        {
-            Styler.Advance(seconds);
-        }
+        // A picture that took long skips no motion.
+        seconds = MathF.Min(seconds, LongestStep);
+        Styler.Advance(seconds);
+        Controls.Advance(seconds);
 
         bool isAgain = true;
         for (int i = 0; i < MostTurns && isAgain; i++)
         {
             Binder.Update(_blocks);
             isAgain = Draw();
+        }
+
+        Controls.ShowStages();
+    }
+
+    /// <summary>Whether a scene shows that looks different each frame, so the screen is drawn again though its list stays the same.</summary>
+    public bool IsLive
+    {
+        get
+        {
+            return Controls.IsLive;
         }
     }
 
@@ -196,7 +213,7 @@ public sealed class ViewScreen
         int node = Focus.Node;
         if (node != ElementTree.None && Tree.Plans[node].IsActing)
         {
-            ElementControl control = Binder.GetControl(node);
+            ActingControl control = Tree.GetActing(node);
             if (control.Step(direction))
             {
                 return true;
@@ -228,7 +245,7 @@ public sealed class ViewScreen
     // Lays out and paints what changed; true when that changed what is to be seen once more.
     private bool Draw()
     {
-        bool isMoved = Tree.IsPlaceStale;
+        bool isMoved = false;
         for (int i = 0; i < _views.Count; i++)
         {
             View view = _views[i];
@@ -245,6 +262,8 @@ public sealed class ViewScreen
             }
         }
 
+        Controls.Fit();
+        isMoved |= Tree.IsPlaceStale;
         bool isPainted = Tree.IsPaintStale;
         if (isPainted)
         {

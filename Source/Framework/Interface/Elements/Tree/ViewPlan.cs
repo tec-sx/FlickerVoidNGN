@@ -180,6 +180,19 @@ internal sealed class ViewPlan
         {
             block.Hosts.Add(node.Local);
         }
+
+        if (node.IsActing)
+        {
+            block.Acting.Add(node.Local);
+        }
+
+        if (template.Part != ElementPartType.None)
+        {
+            PlanNode whole = Nodes[template.PartOf];
+            node.Part = template.Part;
+            node.PartOf = whole.Local;
+            whole.Parts[(int)template.Part] = node.Local;
+        }
     }
 
     private void AddSteps(PlanNode node)
@@ -281,12 +294,6 @@ internal sealed class ViewPlan
                 continue;
             }
 
-            if (attribute.Attribute == ElementAttributeType.Part)
-            {
-                node.Part = attribute.Words;
-                continue;
-            }
-
             PlanBinding binding = new PlanBinding();
             binding.Local = node.Local;
             binding.Attribute = attribute.Attribute;
@@ -351,6 +358,15 @@ internal sealed class ViewPlan
             case ElementAttributeType.Focused:
                 node.Focused = planned;
                 return;
+            case ElementAttributeType.Value:
+                node.Value = planned;
+                break;
+            case ElementAttributeType.Zoom:
+                node.Zoom = planned;
+                break;
+            case ElementAttributeType.Center:
+                node.Center = planned;
+                break;
             case ElementAttributeType.Style:
                 node.IsMover |= IsPlace(binding.Property);
                 AddLast(ref node.BoundStyles, planned);

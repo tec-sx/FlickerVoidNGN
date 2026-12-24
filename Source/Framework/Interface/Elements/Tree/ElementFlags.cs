@@ -30,9 +30,6 @@ internal enum ElementFlags : ushort
     /// <summary>It was painted in a group of its own.</summary>
     Grouped = 1 << 7,
 
-    /// <summary>It was painted.</summary>
-    Seen = 1 << 8,
-
     /// <summary>It is said itself to be of no use now; what lies in it is not either.</summary>
-    Off = 1 << 9,
+    Off = 1 << 8,
 }

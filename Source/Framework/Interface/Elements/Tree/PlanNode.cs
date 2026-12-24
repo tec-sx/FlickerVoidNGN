@@ -43,10 +43,19 @@ internal sealed class PlanNode
     public PlanBinding? Accept;
     public PlanBinding? Focused;
 
+    /// <summary>What a slider's value, and a map's scale and middle, come from and are told to.</summary>
+    public PlanBinding? Value;
+    public PlanBinding? Zoom;
+    public PlanBinding? Center;
+
     public string? Id;
 
-    /// <summary>What a box in a slider is of it.</summary>
-    public string? Part;
+    /// <summary>What it is of the slider or scroll it lies in, and that one, as the block counts them.</summary>
+    public ElementPartType Part;
+    public int PartOf = None;
+
+    /// <summary>What lies in a slider or scroll as a part of it, by the kind of part; none for one it hasn't.</summary>
+    public int[] Parts = Array.Empty<int>();
 
     public ElementStates Watched;
     public bool IsWatchedFromInside;
@@ -60,8 +69,9 @@ internal sealed class PlanNode
     /// <summary>Whether it takes the focus unless told otherwise.</summary>
     public bool IsControl;
 
-    /// <summary>Whether it has a control of its own that the pointer and the keys act on.</summary>
+    /// <summary>Whether it has a control of its own that places what lies in it, and whether the pointer acts on that.</summary>
     public bool IsActing;
+    public bool TakesPointer;
 
     public PlanNode(TemplateNode template)
     {
@@ -70,6 +80,12 @@ internal sealed class PlanNode
         Watched = template.Watched;
         IsWatchedFromInside = template.IsWatchedFromInside;
         IsControl = Type == ElementType.Button || Type == ElementType.Slider;
-        IsActing = Type == ElementType.Slider || Type == ElementType.Scroll || Type == ElementType.PanZoom || Type == ElementType.Stage;
+        TakesPointer = Type == ElementType.Slider || Type == ElementType.Scroll || Type == ElementType.PanZoom || Type == ElementType.Stage;
+        IsActing = TakesPointer || Type == ElementType.Pages;
+        if (IsActing)
+        {
+            Parts = new int[(int)ElementPartType.Bar + 1];
+            Array.Fill(Parts, None);
+        }
     }
 }

@@ -20,6 +20,9 @@ internal sealed class PlanBlock
     /// <summary>Those of its elements that hold other blocks.</summary>
     public readonly List<int> Hosts = new List<int>();
 
+    /// <summary>Those that act by themselves.</summary>
+    public readonly List<int> Acting = new List<int>();
+
     public PlanBlock(int host, int around)
     {
         Host = host;

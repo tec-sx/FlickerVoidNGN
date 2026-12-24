@@ -29,10 +29,12 @@ public static class StyleValueReader
                 break;
             case StylePropertyType.Width:
             case StylePropertyType.Height:
+                StyleTrack length = ReadTrack(declaration, One(declaration, words), true);
+                value.Word = (byte)length.Type;
+                value.Number = length.Amount;
+                break;
             case StylePropertyType.Size:
-                StyleTrack size = ReadTrack(declaration, One(declaration, words), true);
-                value.Word = (byte)size.Type;
-                value.Number = size.Amount;
+                ReadSize(declaration, words, ref value);
                 break;
             case StylePropertyType.Margin:
             case StylePropertyType.Padding:
@@ -291,6 +293,22 @@ public static class StyleValueReader
         }
 
         throw Wrong(declaration, word, "it takes true or false");
+    }
+
+    // One for both, or across and down.
+    private static void ReadSize(StyleDeclaration declaration, List<string> words, ref StyleValue value)
+    {
+        if (words.Count != 1 && words.Count != 2)
+        {
+            throw Wrong(declaration, string.Join(" ", words), "it takes one length for both sides, or the width and the height");
+        }
+
+        StyleTrack width = ReadTrack(declaration, words[0], true);
+        StyleTrack height = ReadTrack(declaration, words[words.Count - 1], true);
+        value.Word = (byte)width.Type;
+        value.Number = width.Amount;
+        value.SecondWord = (byte)height.Type;
+        value.Second = height.Amount;
     }
 
     private static StyleLayoutType ReadLayout(StyleDeclaration declaration, List<string> words)

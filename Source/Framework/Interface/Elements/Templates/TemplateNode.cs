@@ -23,6 +23,10 @@ public sealed class TemplateNode
     /// <summary>The scope of what lies in it, for an Each or Pages.</summary>
     public int ItemScope = TemplateScope.None;
 
+    /// <summary>What it is of the slider or scroll it lies in, and that one.</summary>
+    public ElementPartType Part;
+    public int PartOf = None;
+
     /// <summary>Its tag, and those of the components it is the outermost element of.</summary>
     public readonly List<string> Tags = new List<string>();
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Drawings;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Templates;
@@ -47,6 +49,9 @@ internal sealed class ElementTree
     /// <summary>In a grid, its column in the low half and its row in the high one, from 0.</summary>
     public int[] Cells = Array.Empty<int>();
 
+    /// <summary>The painting that painted it last.</summary>
+    public int[] PaintedIn = Array.Empty<int>();
+
     public BlockRow[] Blocks = new BlockRow[16];
 
     public readonly StyleTable Styles;
@@ -68,6 +73,9 @@ internal sealed class ElementTree
         Styles = styles;
         Texts = texts;
     }
+
+    /// <summary>Counts how often the views were painted.</summary>
+    public int Paintings { get; set; } = 1;
 
     /// <summary>The elements there are, for the statistics.</summary>
     public int Count { get; private set; }
@@ -117,6 +125,7 @@ internal sealed class ElementTree
             Wanted[node] = Vector2.Zero;
             Positions[node] = Vector2.Zero;
             Sizes[node] = Vector2.Zero;
+            PaintedIn[node] = 0;
             if (made.IsControl)
             {
                 Flags[node] |= ElementFlags.Focusable;
@@ -199,6 +208,18 @@ internal sealed class ElementTree
 
         Rows[node] = Controls.Count;
         Controls.Add(control);
+    }
+
+    /// <summary>The control of an element that acts by itself.</summary>
+    public ActingControl GetActing(int node)
+    {
+        return Unsafe.As<ActingControl>(Controls[Rows[node]])!;
+    }
+
+    /// <summary>Whether an element is in the picture as it was painted last.</summary>
+    public bool IsPainted(int node)
+    {
+        return PaintedIn[node] == Paintings;
     }
 
     /// <summary>Puts the elements of blocks into the one they lie in, in the order of the blocks.</summary>
@@ -351,7 +372,7 @@ internal sealed class ElementTree
     /// <summary>Whether what an element of a type shows is a row of <see cref="Drawings"/>.</summary>
     public static bool IsDrawing(ElementType type)
     {
-        return type == ElementType.Icon || type == ElementType.Shape || type == ElementType.Picture || type == ElementType.Stage;
+        return type == ElementType.Icon || type == ElementType.Shape || type == ElementType.Picture;
     }
 
     // Goes into lists until something that is laid out, past those with nothing in them.
@@ -409,5 +430,6 @@ internal sealed class ElementTree
         Array.Resize(ref Positions, length);
         Array.Resize(ref Sizes, length);
         Array.Resize(ref Cells, length);
+        Array.Resize(ref PaintedIn, length);
     }
 }

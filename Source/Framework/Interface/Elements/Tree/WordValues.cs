@@ -33,11 +33,13 @@ internal sealed class WordValues
         switch (value.Type)
         {
             case ViewValueType.Number:
-                SetNumber(value, ref style);
+                SetNumber(value, binding.Parts[0].Format, ref style);
                 return true;
             case ViewValueType.Point:
                 style.Number = (float)value.Number;
                 style.Second = value.Second;
+                style.Word = (byte)StyleSizeType.Number;
+                style.SecondWord = (byte)StyleSizeType.Number;
                 return true;
             case ViewValueType.Color:
                 style.HasColor = true;
@@ -51,7 +53,8 @@ internal sealed class WordValues
         }
     }
 
-    private static void SetNumber(in ViewValue value, ref StyleValue style)
+    // A number is a length; one asked for as a percentage, {Share:0%}, is that part of the room.
+    private static void SetNumber(in ViewValue value, string? format, ref StyleValue style)
     {
         float number = (float)value.Number;
         style.Number = number;
@@ -65,6 +68,12 @@ internal sealed class WordValues
             case StylePropertyType.Height:
             case StylePropertyType.Size:
                 style.Word = (byte)StyleSizeType.Number;
+                if (format != null && format.EndsWith('%'))
+                {
+                    style.Word = (byte)StyleSizeType.Percent;
+                }
+
+                style.SecondWord = style.Word;
                 break;
         }
     }
