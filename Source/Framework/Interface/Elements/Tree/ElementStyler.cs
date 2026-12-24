@@ -20,7 +20,9 @@ internal sealed class ElementStyler
     private readonly ElementModels _models;
     private readonly ViewProblems _problems;
     private readonly WordValues _words;
+    private readonly List<ElementHandle> _new = new List<ElementHandle>();
     private MotionRow[] _motions = new MotionRow[16];
+    private bool _isOldNews;
 
     public ElementStyler(ElementTree tree, ElementModels models, ViewProblems problems)
     {
@@ -150,14 +152,40 @@ internal sealed class ElementStyler
         {
             ref MotionRow motion = ref _motions[i];
             motion.Time += seconds;
-            if (motion.Time >= motion.Seconds)
+            if (motion.Time >= motion.Wait + motion.Seconds)
             {
                 Finish(i);
-                continue;
             }
-
-            Show(motion);
+            else if (motion.Time > motion.Wait)
+            {
+                Show(motion);
+            }
         }
+    }
+
+    /// <summary>Has an element that is about to be painted, and wasn't in the picture before, look as its style says it does at first.</summary>
+    public void Greet(int node)
+    {
+        ElementHandle handle = _tree.GetHandle(node);
+        _new.Add(handle);
+        SetStates(node, ElementStates.New, true);
+    }
+
+    /// <summary>Has what was new in the last picture change to what it is, in the time its look at first says.</summary>
+    public void EndNew()
+    {
+        _isOldNews = true;
+        for (int i = 0; i < _new.Count; i++)
+        {
+            int node = _tree.Find(_new[i]);
+            if (node != ElementTree.None)
+            {
+                SetStates(node, ElementStates.New, false);
+            }
+        }
+
+        _isOldNews = false;
+        _new.Clear();
     }
 
     /// <summary>Ends what a block's elements are on their way to, before they are taken away.</summary>
@@ -311,10 +339,20 @@ internal sealed class ElementStyler
         bool wasVisible = layoutNow.IsVisible;
         bool isShown = layout.IsVisible;
         bool isSeen = _tree.IsPainted(node);
-        bool takesTime = look.TransitionSeconds > 0 && isSeen && wasVisible && isShown;
+        MotionRow way = default;
+        SetTime(ref way, node, look);
+        if (_isOldNews)
+        {
+            SetTime(ref way, node, lookNow);
+        }
+
+        bool takesTime = way.Wait + way.Seconds > 0 && isSeen && wasVisible && isShown;
         if (takesTime)
         {
-            Begin(node, isMoving, !isLayoutSame, !isLookSame, !isColorSame, look.TransitionSeconds);
+            way.MovesLayout = !isLayoutSame;
+            way.MovesLook = !isLookSame;
+            way.MovesColor = !isColorSame;
+            Begin(node, isMoving, way);
         }
         else if (isMoving)
         {
@@ -376,7 +414,7 @@ internal sealed class ElementStyler
     }
 
     // A motion begins from what shows, which may be a place on the way of another.
-    private void Begin(int node, bool isMoving, bool movesLayout, bool movesLook, bool movesColor, float seconds)
+    private void Begin(int node, bool isMoving, in MotionRow way)
     {
         int shown = _tree.StyleOf[node];
         LayoutStyle layout = _styles.Layouts[shown];
@@ -412,18 +450,37 @@ internal sealed class ElementStyler
 
         ref MotionRow motion = ref _motions[index];
         motion.Time = 0;
-        motion.Seconds = seconds;
-        motion.MovesLayout |= movesLayout;
-        motion.MovesLook |= movesLook;
-        motion.MovesColor |= movesColor;
+        motion.Wait = way.Wait;
+        motion.Seconds = way.Seconds;
+        motion.IsEven = way.IsEven;
+        motion.MovesLayout |= way.MovesLayout;
+        motion.MovesLook |= way.MovesLook;
+        motion.MovesColor |= way.MovesColor;
+    }
+
+    // How long a style says that a change takes.
+    private void SetTime(ref MotionRow way, int node, in LookStyle look)
+    {
+        way.Seconds = look.TransitionSeconds;
+        way.IsEven = look.IsEven;
+        way.Wait = look.TransitionAfter;
+        if (look.TransitionEach > 0)
+        {
+            way.Wait += look.TransitionEach * _tree.FindItemIndex(node);
+        }
     }
 
     // Works out what a motion shows now.
     private void Show(in MotionRow motion)
     {
         LookStyle look = _styles.Looks[motion.To];
-        float amount = motion.Time / motion.Seconds;
-        if (!look.IsEven)
+        float amount = 0;
+        if (motion.Time > motion.Wait)
+        {
+            amount = (motion.Time - motion.Wait) / motion.Seconds;
+        }
+
+        if (!motion.IsEven)
         {
             // Quickly first and gently last.
             float left = 1 - amount;

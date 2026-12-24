@@ -107,7 +107,12 @@ internal static class StyleOrder
         switch (late.Property)
         {
             case StylePropertyType.Line:
+            case StylePropertyType.Glow:
                 return (late.HasColor || !early.HasColor) && (late.HasNumbers || !early.HasNumbers);
+            case StylePropertyType.Sweep:
+                return late.Word != StyleEffectReader.Part;
+            case StylePropertyType.Reveal:
+                return late.HasNumbers || !early.HasNumbers;
             case StylePropertyType.Align:
             case StylePropertyType.Items:
                 return (late.Word != 0 || early.Word == 0) && (late.SecondWord != 0 || early.SecondWord == 0);

@@ -86,6 +86,18 @@ public static class StyleValueReader
             case StylePropertyType.Fit:
                 value.Word = (byte)ReadFit(declaration, words);
                 break;
+            case StylePropertyType.Glow:
+                StyleEffectReader.ReadGlow(declaration, words, ref value);
+                break;
+            case StylePropertyType.Sweep:
+                StyleEffectReader.ReadSweep(declaration, words, ref value);
+                break;
+            case StylePropertyType.Segments:
+                StyleEffectReader.ReadSegments(declaration, words, ref value);
+                break;
+            case StylePropertyType.Reveal:
+                StyleEffectReader.ReadReveal(declaration, words, ref value);
+                break;
             case StylePropertyType.Transition:
                 ReadTransition(declaration, words, ref value);
                 break;
@@ -195,12 +207,12 @@ public static class StyleValueReader
         }
     }
 
-    private static MarkupException Wrong(StyleDeclaration declaration, string problem)
+    internal static MarkupException Wrong(StyleDeclaration declaration, string problem)
     {
         return new MarkupException(declaration.Path, declaration.Line, declaration.Column, problem);
     }
 
-    private static MarkupException Wrong(StyleDeclaration declaration, string word, string wanted)
+    internal static MarkupException Wrong(StyleDeclaration declaration, string word, string wanted)
     {
         return Wrong(declaration, "'" + word + "' is no " + declaration.Name + ": " + wanted + ".");
     }
@@ -216,14 +228,14 @@ public static class StyleValueReader
         return words[0];
     }
 
-    private static bool TryReadNumber(string word, out float number)
+    internal static bool TryReadNumber(string word, out float number)
     {
         return float.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out number)
             && !float.IsNaN(number)
             && !float.IsInfinity(number);
     }
 
-    private static float ReadNumber(StyleDeclaration declaration, string word)
+    internal static float ReadNumber(StyleDeclaration declaration, string word)
     {
         float number;
         if (!TryReadNumber(word, out number))
@@ -247,7 +259,7 @@ public static class StyleValueReader
         return TryReadNumber(word, out part);
     }
 
-    private static float ReadPart(StyleDeclaration declaration, string word)
+    internal static float ReadPart(StyleDeclaration declaration, string word)
     {
         float part;
         if (!TryReadPart(word, out part) || part < 0 || part > 1)
@@ -258,7 +270,7 @@ public static class StyleValueReader
         return part;
     }
 
-    private static float ReadCount(StyleDeclaration declaration, string word)
+    internal static float ReadCount(StyleDeclaration declaration, string word)
     {
         int count;
         if (!int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out count) || count < 1 || count > 1000)
@@ -664,37 +676,54 @@ public static class StyleValueReader
         }
     }
 
-    // 0.12s, with ease or even after it.
+    // 0.12s, then ease or even, after 0.1s for what it waits, and each 0.03s for what each item of a list waits more than the one before.
     private static void ReadTransition(StyleDeclaration declaration, List<string> words, ref StyleValue value)
     {
-        const string Wanted = "it takes the seconds it lasts, 0.12s, and how it moves, ease or even; or none";
+        const string Wanted = "it takes the seconds it lasts, 0.12s, how it moves, ease or even, and what it waits, after 0.1s or each 0.03s; or none";
         if (words.Count == 1 && words[0] == "none")
         {
             return;
         }
 
-        string time = words[0];
-        float seconds;
-        if (words.Count > 2 || !Letters.EndsWith(time, 's') || !TryReadNumber(time.Substring(0, time.Length - 1), out seconds) || seconds < 0)
+        if (!TryReadSeconds(words[0], out value.Number))
         {
             throw Wrong(declaration, string.Join(" ", words), Wanted);
         }
 
-        value.Number = seconds;
-        if (words.Count == 2 && words[1] != "ease")
+        for (int i = 1; i < words.Count; i++)
         {
-            if (words[1] != "even")
+            bool isRead = words[i] == "ease" || words[i] == "even";
+            if (words[i] == "even")
             {
-                throw Wrong(declaration, words[1], Wanted);
+                value.Word = 1;
+            }
+            else if (words[i] == "after" && i + 1 < words.Count)
+            {
+                i++;
+                isRead = TryReadSeconds(words[i], out value.Second);
+            }
+            else if (words[i] == "each" && i + 1 < words.Count)
+            {
+                i++;
+                isRead = TryReadSeconds(words[i], out value.Third);
             }
 
-            value.Word = 1;
+            if (!isRead)
+            {
+                throw Wrong(declaration, string.Join(" ", words), Wanted);
+            }
         }
+    }
+
+    private static bool TryReadSeconds(string word, out float seconds)
+    {
+        seconds = 0;
+        return Letters.EndsWith(word, 's') && TryReadNumber(word.Substring(0, word.Length - 1), out seconds) && seconds >= 0;
     }
 
     // A colour and the parts it is faded by, #FFFFFF 62%, from a word to the last.
     // A colour, or "text" for that of the words around, each with how solid it is after it.
-    private static void ReadColorOrText(StyleDeclaration declaration, List<string> words, int from, ref StyleValue value)
+    internal static void ReadColorOrText(StyleDeclaration declaration, List<string> words, int from, ref StyleValue value)
     {
         if (words[from] == "text")
         {
@@ -706,7 +735,7 @@ public static class StyleValueReader
         value.HasColor = true;
     }
 
-    private static uint ReadColor(StyleDeclaration declaration, List<string> words, int from)
+    internal static uint ReadColor(StyleDeclaration declaration, List<string> words, int from)
     {
         uint color;
         if (from >= words.Count || !TryReadColor(words[from], out color))
@@ -803,6 +832,12 @@ public static class StyleValueReader
                     case "picture":
                         value.Data = ReadPicture(declaration, arguments);
                         return;
+                }
+
+                value.Data = StyleEffectReader.ReadPattern(declaration, function, arguments);
+                if (value.Data != null)
+                {
+                    return;
                 }
             }
         }

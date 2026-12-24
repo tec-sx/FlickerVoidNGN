@@ -18,6 +18,11 @@ internal struct LookStyle
     public bool IsLineOfText;
     public PaintSides LineWidths;
     public PaintCorners Corners;
+    public PaintGlow Glow;
+    public bool IsGlowOfText;
+
+    /// <summary>What is left of it and of all in it.</summary>
+    public PaintCut Cut;
 
     /// <summary>How far from its place it is drawn.</summary>
     public Vector2 Offset;
@@ -33,6 +38,10 @@ internal struct LookStyle
 
     /// <summary>How long it takes to look otherwise, in seconds; 0 for at once.</summary>
     public float TransitionSeconds;
+
+    /// <summary>How long it waits before, and how much longer than the item before it in a list.</summary>
+    public float TransitionAfter;
+    public float TransitionEach;
 
     /// <summary>Whether it changes evenly, instead of quickly first and gently last.</summary>
     public bool IsEven;
@@ -52,6 +61,7 @@ internal struct LookStyle
         style.Opacity = 1;
         style.Scale = Vector2.One;
         style.Origin = new Vector2(0.5f, 0.5f);
+        style.Cut = PaintCut.CreateWhole();
         return style;
     }
 
@@ -84,6 +94,9 @@ internal struct LookStyle
             && left.IsLineOfText == right.IsLineOfText
             && left.LineWidths.Equals(right.LineWidths)
             && left.Corners.Equals(right.Corners)
+            && left.Glow.Equals(right.Glow)
+            && left.IsGlowOfText == right.IsGlowOfText
+            && left.Cut.Equals(right.Cut)
             && left.IsHidden == right.IsHidden
             && left.IsClipped == right.IsClipped
             && left.Hits == right.Hits
@@ -99,6 +112,8 @@ internal struct LookStyle
         Line = PaintColor.Mix(from.Line, Line, amount);
         LineWidths = PaintSides.Mix(from.LineWidths, LineWidths, amount);
         Corners = PaintCorners.Mix(from.Corners, Corners, amount);
+        Glow = PaintGlow.Mix(from.Glow, Glow, amount);
+        Cut = PaintCut.Mix(from.Cut, Cut, amount);
         Offset = Vector2.Lerp(from.Offset, Offset, amount);
         Scale = Vector2.Lerp(from.Scale, Scale, amount);
         Origin = Vector2.Lerp(from.Origin, Origin, amount);

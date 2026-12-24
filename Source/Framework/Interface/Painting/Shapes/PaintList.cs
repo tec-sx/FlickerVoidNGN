@@ -18,6 +18,11 @@ public sealed class PaintList
     /// <summary>Groups a list holds at most, as a shape names its own in 16 bits.</summary>
     public const int MostGroups = 1 << 16;
 
+    private const float Radians = MathF.PI / 180;
+
+    // Half the size of a box no target reaches past.
+    private const float Everywhere = 1e6f;
+
     private ShapeRecord[] _shapes = new ShapeRecord[256];
     private GroupRecord[] _groups = new GroupRecord[16];
     private ClipRecord[] _clips = new ClipRecord[4];
@@ -134,6 +139,108 @@ public sealed class PaintList
     /// <summary>Gives a clip another place, inside the same one as before.</summary>
     public void SetClip(int clip, in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners)
     {
+        Vector2 scale = PlaceClip(clip, place, position, size);
+        ref ClipRecord record = ref _clips[clip];
+        record.Half = size * scale * 0.5f;
+        record.Corners = Pack(corners, MathF.Min(scale.X, scale.Y));
+        record.Cuts = 0;
+        Version++;
+    }
+
+    /// <summary>
+    /// Adds a clip that keeps what a cut leaves of a box, and what lies past its sides, inside another clip or <see cref="None"/>, and
+    /// returns its number.
+    /// </summary>
+    public int AddCut(in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCut cut, int inside)
+    {
+        int clip = AddClip(place, position, size, default, inside);
+        SetCut(clip, place, position, size, cut);
+        return clip;
+    }
+
+    /// <summary>Gives a cut another place, or has it leave more or less.</summary>
+    public void SetCut(int clip, in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCut cut)
+    {
+        Vector2 scale = PlaceClip(clip, place, position, size);
+        ref ClipRecord record = ref _clips[clip];
+        record.Half = new Vector2(Everywhere);
+        record.Corners = 0;
+        record.Cuts = 0;
+        Vector2 half = size * scale * 0.5f;
+        float swept = cut.SweepTo - cut.SweepFrom;
+        if (swept <= 0 || cut.Reveal <= 0)
+        {
+            record.Cuts = ClipRecord.NothingBit;
+        }
+
+        if (swept < PaintCut.WholeTurn)
+        {
+            record.Cuts |= ClipRecord.SweepBit;
+            if (swept > PaintCut.WholeTurn / 2)
+            {
+                record.Cuts |= ClipRecord.WideBit;
+            }
+
+            Vector2 from = FindWay(cut.SweepFrom);
+            Vector2 to = FindWay(cut.SweepTo);
+            record.Sweep = new Vector4(from, -to.X, -to.Y);
+        }
+
+        if (cut.Segments > 1)
+        {
+            SetSegments(ref record, cut, half, MathF.Min(scale.X, scale.Y));
+        }
+
+        if (cut.Reveal < 1)
+        {
+            Vector2 way = FindWay(cut.RevealTurn);
+            float reach = (MathF.Abs(way.X) * half.X) + (MathF.Abs(way.Y) * half.Y);
+            record.Cuts |= ClipRecord.RevealBit;
+            record.Reveal = new Vector3(way, reach * ((cut.Reveal * 2) - 1));
+        }
+
+        Version++;
+    }
+
+    private static void SetSegments(ref ClipRecord record, in PaintCut cut, Vector2 half, float scale)
+    {
+        float gap = cut.Gap * scale * 0.5f;
+        if (cut.Way == PaintSegmentType.Around)
+        {
+            // Those of a whole turn have a gap where it begins, those of a part of one only between them.
+            float swept = MathF.Min(cut.SweepTo - cut.SweepFrom, PaintCut.WholeTurn);
+            int gaps = cut.Segments - 1;
+            if (swept == PaintCut.WholeTurn)
+            {
+                gaps = cut.Segments;
+            }
+
+            record.Cuts |= ClipRecord.AroundBit;
+            record.Segments = new Vector4(swept * Radians / cut.Segments, gap, cut.SweepFrom * Radians, gaps);
+            return;
+        }
+
+        float length = half.X;
+        record.Cuts |= ClipRecord.AcrossBit;
+        if (cut.Way == PaintSegmentType.Down)
+        {
+            length = half.Y;
+            record.Cuts ^= ClipRecord.AcrossBit | ClipRecord.DownBit;
+        }
+
+        float lean = MathF.Tan(cut.Lean * Radians);
+        record.Segments = new Vector4(length * 2 / cut.Segments, gap, lean, -length);
+    }
+
+    // The way an angle points, 0 to the right and 90 down; for one from the top it is the way a sweep goes on there.
+    private static Vector2 FindWay(float degrees)
+    {
+        return new Vector2(MathF.Cos(degrees * Radians), MathF.Sin(degrees * Radians));
+    }
+
+    // Says where a clip's box lies, and gives the pixels in a unit across and down.
+    private Vector2 PlaceClip(int clip, in Matrix3x2 place, Vector2 position, Vector2 size)
+    {
         float across = new Vector2(place.M11, place.M12).Length();
         float down = new Vector2(place.M21, place.M22).Length();
         Vector2 middle = position + (size * 0.5f);
@@ -146,11 +253,8 @@ public sealed class PaintList
         // Back to the box's units, to its middle, and to pixels along its sides.
         Matrix3x2 toMiddle = back * Matrix3x2.CreateTranslation(-middle);
         Matrix3x2 toPixels = toMiddle * Matrix3x2.CreateScale(across, down);
-        ref ClipRecord record = ref _clips[clip];
-        record.ToBox = toPixels;
-        record.Half = size * new Vector2(across, down) * 0.5f;
-        record.Corners = Pack(corners, MathF.Min(across, down));
-        Version++;
+        _clips[clip].ToBox = toPixels;
+        return new Vector2(across, down);
     }
 
     /// <summary>Adds a gradient to fill boxes with and returns its number.</summary>
@@ -192,6 +296,44 @@ public sealed class PaintList
         record.Way = new Vector4(picture.Start, picture.End.X, picture.End.Y);
         record.Color0 = picture.Tint.Packed;
         return FillCount - 1;
+    }
+
+    /// <summary>Adds a pattern to fill a box of a size with and returns its number.</summary>
+    public int AddPattern(in PaintPattern pattern, Vector2 size)
+    {
+        ref FillRecord record = ref AddFill();
+        record.Kind = FillRecord.Pattern | ((uint)pattern.Type << FillRecord.PatternShift);
+        record.Way = new Vector4(size, pattern.Cell, pattern.Width);
+        record.Color0 = pattern.Color.Packed;
+        record.Color1 = pattern.Behind.Packed;
+        record.Stops = new Vector4(FindWay(pattern.Turn), 0, 0);
+        return FillCount - 1;
+    }
+
+    /// <summary>
+    /// Adds the glow of a box, by its place, its size and its corners: outside it, where the box itself doesn't lie, or inside its edge.
+    /// A box of a line alone, with nothing to fill it, glows on both sides of the line.
+    /// </summary>
+    public void AddGlow(int group, in PaintBox box, in PaintGlow glow)
+    {
+        ref ShapeRecord record = ref AddShape();
+        record.Place = new Vector4(box.Position, box.Size.X, box.Size.Y);
+        record.Kind = ((uint)group << ShapeRecord.GroupShift) | ShapeRecord.GlowBit;
+        float frame = 0;
+        if (glow.IsInside)
+        {
+            record.Kind |= ShapeRecord.InsideBit;
+        }
+        else if (box.Fill.Alpha == 0 && box.FillEntry < 0 && box.Line.Alpha > 0)
+        {
+            frame = MathF.Min(MathF.Min(box.LineWidths.Left, box.LineWidths.Top), MathF.Min(box.LineWidths.Right, box.LineWidths.Bottom));
+        }
+
+        record.Fill = glow.Color.Packed;
+        record.Line = 0;
+        record.Outline = 0;
+        record.Corners = Pack(box.Corners, 1);
+        record.LineWidths = Pack(glow.Reach, glow.Offset.X, glow.Offset.Y, frame);
     }
 
     public void AddBox(int group, in PaintBox box)
@@ -251,6 +393,23 @@ public sealed class PaintList
         record.Outline = (uint)outline;
         record.Corners = 0;
         record.LineWidths = 0;
+    }
+
+    /// <summary>
+    /// Adds the glow of an outline, by its curves (<see cref="Outlines.OutlineTable.FindCurves"/>); one after another they lie over each
+    /// other as light does, so those of a word's letters come before the letters.
+    /// </summary>
+    public void AddOutlineGlow(int group, int curves, Vector2 position, Vector2 scale, in PaintGlow glow, bool isWholeX, bool isWholeY)
+    {
+        if (curves < 0)
+        {
+            return;
+        }
+
+        AddOutline(group, curves, position + glow.Offset, scale, glow.Color, isWholeX, isWholeY);
+        ref ShapeRecord record = ref _shapes[ShapeCount - 1];
+        record.Kind |= ShapeRecord.GlowBit;
+        record.LineWidths = Pack(glow.Reach, 0, 0, 0);
     }
 
     /// <summary>Whether a place neither turns nor slants, so boxes' edges run along the pixels.</summary>

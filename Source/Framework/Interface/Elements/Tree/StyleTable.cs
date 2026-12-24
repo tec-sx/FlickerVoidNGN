@@ -202,12 +202,73 @@ internal sealed class StyleTable
             case StylePropertyType.Fit:
                 look.Fit = (StyleFitType)value.Word;
                 break;
+            case StylePropertyType.Glow:
+                ApplyGlow(value, ref look);
+                break;
+            case StylePropertyType.Sweep:
+            case StylePropertyType.Segments:
+            case StylePropertyType.Reveal:
+                ApplyCut(value, ref look.Cut);
+                break;
             case StylePropertyType.Transition:
                 look.TransitionSeconds = value.Number;
+                look.TransitionAfter = value.Second;
+                look.TransitionEach = value.Third;
                 look.IsEven = value.Word != 0;
                 break;
             default:
                 ApplyWords(value, ref words);
+                break;
+        }
+    }
+
+    private static void ApplyGlow(in StyleValue value, ref LookStyle look)
+    {
+        if (value.HasNumbers)
+        {
+            look.Glow.Reach = value.Number;
+            look.Glow.Offset = new Vector2(value.Second, value.Third);
+            look.Glow.IsInside = value.Word != 0;
+        }
+
+        if (value.HasColor)
+        {
+            look.Glow.Color = new PaintColor(value.Color);
+            look.IsGlowOfText = value.IsOfText;
+        }
+    }
+
+    private static void ApplyCut(in StyleValue value, ref PaintCut cut)
+    {
+        switch (value.Property)
+        {
+            case StylePropertyType.Sweep:
+                if (value.Word == StyleEffectReader.Part)
+                {
+                    cut.SweepTo = cut.SweepFrom + ((cut.SweepTo - cut.SweepFrom) * Math.Clamp(value.Number, 0, 1));
+                    break;
+                }
+
+                cut.SweepFrom = value.Number;
+                cut.SweepTo = value.Second;
+                break;
+            case StylePropertyType.Segments:
+                cut.Segments = GetCount(value.Number, 0);
+                if (value.HasNumbers)
+                {
+                    cut.Gap = value.Second;
+                    cut.Lean = value.Third;
+                    cut.Way = (PaintSegmentType)value.Word;
+                }
+
+                break;
+            default:
+                cut.Reveal = Math.Clamp(value.Number, 0, 1);
+                if (value.HasNumbers)
+                {
+                    cut.RevealTurn = value.Second;
+                }
+
                 break;
         }
     }

@@ -40,6 +40,7 @@ internal sealed class WordValues
                 style.Second = value.Second;
                 style.Word = (byte)StyleSizeType.Number;
                 style.SecondWord = (byte)StyleSizeType.Number;
+                style.HasNumbers = true;
                 return true;
             case ViewValueType.Color:
                 style.HasColor = true;
@@ -74,6 +75,25 @@ internal sealed class WordValues
                 }
 
                 style.SecondWord = style.Word;
+                break;
+            case StylePropertyType.Glow:
+                style.Second = 0;
+                style.Third = 0;
+                break;
+            case StylePropertyType.Sweep:
+                // Degrees to go to, or a part of the sweep its style says.
+                if (format != null && format.EndsWith('%'))
+                {
+                    style.Word = StyleEffectReader.Part;
+                    break;
+                }
+
+                style.Number = 0;
+                break;
+            case StylePropertyType.Segments:
+            case StylePropertyType.Reveal:
+                // The gap and the way are its style's.
+                style.HasNumbers = false;
                 break;
         }
     }

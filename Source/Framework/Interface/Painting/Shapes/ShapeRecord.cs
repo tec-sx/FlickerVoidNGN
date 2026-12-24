@@ -17,6 +17,10 @@ internal struct ShapeRecord
     public const uint WholeXBit = 4;
     public const uint WholeYBit = 8;
 
+    /// <summary>The light round a shape instead of the shape, and one inside a box's edge.</summary>
+    public const uint GlowBit = 16;
+    public const uint InsideBit = 32;
+
     public const int GroupShift = 16;
 
     /// <summary>A box's position and size; an outline's position and its scales across and down.</summary>
@@ -26,10 +30,10 @@ internal struct ShapeRecord
     public uint Fill;
     public uint Line;
 
-    /// <summary>An outline's first word.</summary>
+    /// <summary>An outline's first word, or that of its curves for a glow.</summary>
     public uint Outline;
 
-    /// <summary>A box's four corners, then its four line widths, each half a number long.</summary>
+    /// <summary>A box's four corners, then its four line widths, or a glow's reach, its offset and the width of a frame it is of; each half a number long.</summary>
     public ulong Corners;
     public ulong LineWidths;
 }

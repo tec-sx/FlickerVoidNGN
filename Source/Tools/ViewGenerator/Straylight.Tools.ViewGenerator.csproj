@@ -17,6 +17,7 @@
     <Compile Include="../../Framework/Interface/Elements/Markup/*.cs" LinkBase="Markup" />
     <Compile Include="../../Framework/Interface/Elements/Styles/*.cs" LinkBase="Styles" />
     <Compile Include="../../Framework/Interface/Elements/Templates/*.cs" LinkBase="Templates" />
+    <Compile Include="../../Framework/Interface/Painting/Shapes/PaintPatternType.cs;../../Framework/Interface/Painting/Shapes/PaintSegmentType.cs" LinkBase="Styles" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Straylight.Tools.ViewGenerator.Tests" />

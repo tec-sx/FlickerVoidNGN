@@ -47,6 +47,8 @@ public sealed class StyleReader
                 return ElementStates.Checked;
             case "disabled":
                 return ElementStates.Disabled;
+            case "new":
+                return ElementStates.New;
             default:
                 return ElementStates.None;
         }

@@ -17,6 +17,7 @@ namespace Straylight.Framework.Elements.Tree;
 internal sealed class ElementPainter
 {
     private readonly ElementTree _tree;
+    private readonly ElementStyler _styler;
     private readonly ViewLibrary _library;
     private readonly PaintList _list;
     private GroupRow[] _groups = new GroupRow[16];
@@ -29,9 +30,10 @@ internal sealed class ElementPainter
     /// <summary>The elements painted that hold the focus, the one in front last.</summary>
     public readonly List<int> Holders = new List<int>();
 
-    public ElementPainter(ElementTree tree, ViewLibrary library, PaintList list)
+    public ElementPainter(ElementTree tree, ElementStyler styler, ViewLibrary library, PaintList list)
     {
         _tree = tree;
+        _styler = styler;
         _library = library;
         _list = list;
     }
@@ -85,7 +87,15 @@ internal sealed class ElementPainter
         for (int i = 0; i < _clipCount; i++)
         {
             ref ClipRow clip = ref _clips[i];
-            _list.SetClip(i, _groups[clip.Group].Place, clip.Position, clip.Size, clip.Corners);
+            ref Matrix3x2 place = ref _groups[clip.Group].Place;
+            if (clip.IsCut)
+            {
+                _list.SetCut(i, place, clip.Position, clip.Size, clip.Cut);
+            }
+            else
+            {
+                _list.SetClip(i, place, clip.Position, clip.Size, clip.Corners);
+            }
         }
     }
 
@@ -175,7 +185,7 @@ internal sealed class ElementPainter
         while (clip != PaintList.None)
         {
             ref ClipRow row = ref _clips[clip];
-            if (!IsIn(row.Group, row.Position, row.Size, point))
+            if (!row.IsCut && !IsIn(row.Group, row.Position, row.Size, point))
             {
                 return true;
             }
@@ -193,6 +203,11 @@ internal sealed class ElementPainter
         {
             PaintInside(node, context);
             return;
+        }
+
+        if ((plan.Watched & ElementStates.New) != 0 && _tree.PaintedIn[node] < _tree.Paintings - 1)
+        {
+            _styler.Greet(node);
         }
 
         int style = _tree.StyleOf[node];
@@ -228,6 +243,13 @@ internal sealed class ElementPainter
             context.Group = _groups[context.Row].Group;
         }
 
+        if (!look.Cut.IsWhole)
+        {
+            context.Clip = AddCut(context, position, size, look.Cut);
+            context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context.Clip);
+            context.Group = _groups[context.Row].Group;
+        }
+
         _tree.Flags[node] = flags;
         if ((flags & ElementFlags.HoldsFocus) != 0)
         {
@@ -243,11 +265,11 @@ internal sealed class ElementPainter
         switch (plan.Type)
         {
             case ElementType.Text:
-                PaintBox(look, context, position, size);
+                PaintBox(look, context, position, size, false);
                 PaintText(node, style, context, position, size);
                 return;
             case ElementType.Icon:
-                PaintBox(look, context, position, size);
+                PaintBox(look, context, position, size, false);
                 PaintIcon(node, style, context, position, size);
                 return;
             case ElementType.Shape:
@@ -260,7 +282,7 @@ internal sealed class ElementPainter
                 PaintStage(node, look, context, position, size);
                 return;
             default:
-                PaintBox(look, context, position, size);
+                PaintBox(look, context, position, size, true);
                 break;
         }
 
@@ -342,14 +364,10 @@ internal sealed class ElementPainter
         return look.FillData != null || look.Fill.Alpha > 0;
     }
 
-    private void PaintBox(in LookStyle look, in PaintContext context, Vector2 position, Vector2 size)
+    // The box behind what an element shows; the glow of one that shows letters or a sign is theirs.
+    private void PaintBox(in LookStyle look, in PaintContext context, Vector2 position, Vector2 size, bool glows)
     {
         bool hasLine = look.Line.Alpha > 0 && !look.LineWidths.IsZero;
-        if (look.FillData == null && look.Fill.Alpha == 0 && !hasLine)
-        {
-            return;
-        }
-
         PaintBox box = new PaintBox(position, size, GetFill(look, context));
         box.Corners = look.Corners;
         if (hasLine)
@@ -361,13 +379,35 @@ internal sealed class ElementPainter
         if (look.FillData != null)
         {
             box.FillEntry = AddFill(look.FillData, size);
-            if (box.FillEntry == PaintList.None && !hasLine)
-            {
-                return;
-            }
         }
 
-        _list.AddBox(context.Group, box);
+        PaintGlow glow = GetGlow(look, context);
+        bool hasGlow = glows && glow.Color.Alpha > 0;
+        if (hasGlow && !glow.IsInside)
+        {
+            _list.AddGlow(context.Group, box, glow);
+        }
+
+        if (hasLine || box.FillEntry != PaintList.None || box.Fill.Alpha > 0)
+        {
+            _list.AddBox(context.Group, box);
+        }
+
+        if (hasGlow && glow.IsInside)
+        {
+            _list.AddGlow(context.Group, box, glow);
+        }
+    }
+
+    private static PaintGlow GetGlow(in LookStyle look, in PaintContext context)
+    {
+        PaintGlow glow = look.Glow;
+        if (look.IsGlowOfText)
+        {
+            glow.Color = context.Color.Fade(glow.Color.Alpha / 255f);
+        }
+
+        return glow;
     }
 
     private static PaintColor GetFill(in LookStyle look, in PaintContext context)
@@ -407,6 +447,19 @@ internal sealed class ElementPainter
             return _list.AddGradient(fill);
         }
 
+        StylePattern? repeated = data as StylePattern;
+        if (repeated != null)
+        {
+            PaintPattern pattern = default;
+            pattern.Type = repeated.Type;
+            pattern.Turn = repeated.Turn;
+            pattern.Cell = repeated.Cell;
+            pattern.Width = repeated.Width;
+            pattern.Color = new PaintColor(repeated.Color);
+            pattern.Behind = new PaintColor(repeated.Behind);
+            return _list.AddPattern(pattern, size);
+        }
+
         StylePicture tiled = (StylePicture)data;
         PaintPicture picture;
         Vector2 itsSize;
@@ -429,6 +482,12 @@ internal sealed class ElementPainter
         ref LayoutStyle layout = ref _tree.Styles.Layouts[style];
         Vector2 inside = position + new Vector2(layout.Padding.Left, layout.Padding.Top);
         float width = size.X - layout.Padding.Left - layout.Padding.Right;
+        PaintGlow glow = GetGlow(_tree.Styles.Looks[style], context);
+        if (glow.Color.Alpha > 0)
+        {
+            _tree.Texts.PaintGlow(_tree.Rows[node], _list, _library.Outlines, context.Group, inside, width, glow);
+        }
+
         _tree.Texts.Paint(_tree.Rows[node], _list, context.Group, inside, width, context.Color);
     }
 
@@ -447,7 +506,10 @@ internal sealed class ElementPainter
         float side = MathF.Min(room.X, room.Y);
         Vector2 at = start + ((room - new Vector2(side)) * 0.5f);
         int outline = _library.Icons.GetOutline(icon);
-        _list.AddOutline(context.Group, outline, at, new Vector2(side / icon.Box), context.Color, false, false);
+        Vector2 scale = new Vector2(side / icon.Box);
+        PaintGlow glow = GetGlow(_tree.Styles.Looks[style], context);
+        AddGlow(context.Group, outline, at, scale, glow);
+        _list.AddOutline(context.Group, outline, at, scale, context.Color, false, false);
     }
 
     private void PaintShape(int node, in LookStyle look, in PaintContext context, Vector2 position)
@@ -467,8 +529,10 @@ internal sealed class ElementPainter
             fill = context.Color;
         }
 
+        PaintGlow glow = GetGlow(look, context);
         if (fill.Alpha > 0)
         {
+            AddGlow(context.Group, shape.Outline, position, Vector2.One, glow);
             _list.AddOutline(context.Group, shape.Outline, position, Vector2.One, fill, false, false);
         }
 
@@ -477,7 +541,21 @@ internal sealed class ElementPainter
             Stroke stroke = new Stroke(width, (LineEndType)look.LineEnds, (LineJoinType)look.LineJoins);
             int line = _library.Shapes.GetLine(shape, stroke);
             PaintColor color = GetLine(look, context);
+            if (fill.Alpha == 0)
+            {
+                AddGlow(context.Group, line, position, Vector2.One, glow);
+            }
+
             _list.AddOutline(context.Group, line, position, Vector2.One, color, false, false);
+        }
+    }
+
+    private void AddGlow(int group, int outline, Vector2 position, Vector2 scale, in PaintGlow glow)
+    {
+        if (glow.Color.Alpha > 0)
+        {
+            int curves = _library.Outlines.FindCurves(outline);
+            _list.AddOutlineGlow(group, curves, position, scale, glow, false, false);
         }
     }
 
@@ -488,7 +566,7 @@ internal sealed class ElementPainter
         Vector2 itsSize = Vector2.Zero;
         if (source == null || !_library.FindPicture(source, out picture, out itsSize) || itsSize.X <= 0 || itsSize.Y <= 0)
         {
-            PaintBox(look, context, position, size);
+            PaintBox(look, context, position, size, true);
             return;
         }
 
@@ -498,7 +576,7 @@ internal sealed class ElementPainter
             Vector2 scale = size / itsSize;
             if (look.Fit == StyleFitType.Whole)
             {
-                PaintBox(look, context, position, size);
+                PaintBox(look, context, position, size, true);
                 box.Size = itsSize * MathF.Min(scale.X, scale.Y);
                 box.Position = position + ((size - box.Size) * 0.5f);
             }
@@ -518,6 +596,11 @@ internal sealed class ElementPainter
             box.Corners = look.Corners;
             box.Line = GetLine(look, context);
             box.LineWidths = look.LineWidths;
+            PaintGlow glow = GetGlow(look, context);
+            if (glow.Color.Alpha > 0)
+            {
+                _list.AddGlow(context.Group, box, glow);
+            }
         }
 
         _list.AddBox(context.Group, box);
@@ -525,7 +608,7 @@ internal sealed class ElementPainter
 
     private void PaintStage(int node, in LookStyle look, in PaintContext context, Vector2 position, Vector2 size)
     {
-        PaintBox(look, context, position, size);
+        PaintBox(look, context, position, size, true);
         StageControl stage = (StageControl)_tree.GetActing(node);
         stage.Row = context.Row;
         PaintPicture picture;
@@ -606,19 +689,34 @@ internal sealed class ElementPainter
 
     private int AddClip(in PaintContext context, Vector2 position, Vector2 size, in PaintCorners corners)
     {
+        ref ClipRow row = ref AddClipRow(context, position, size);
+        row.Corners = corners;
+        return _list.AddClip(_groups[context.Row].Place, position, size, corners, context.Clip);
+    }
+
+    private int AddCut(in PaintContext context, Vector2 position, Vector2 size, in PaintCut cut)
+    {
+        ref ClipRow row = ref AddClipRow(context, position, size);
+        row.Cut = cut;
+        row.IsCut = true;
+        return _list.AddCut(_groups[context.Row].Place, position, size, cut, context.Clip);
+    }
+
+    private ref ClipRow AddClipRow(in PaintContext context, Vector2 position, Vector2 size)
+    {
         if (_clipCount == _clips.Length)
         {
             Array.Resize(ref _clips, _clipCount * 2);
         }
 
         ref ClipRow row = ref _clips[_clipCount];
+        row = default;
         row.Group = context.Row;
         row.Position = position;
         row.Size = size;
-        row.Corners = corners;
         row.Inside = context.Clip;
         _clipCount++;
-        return _list.AddClip(_groups[context.Row].Place, position, size, corners, context.Clip);
+        return ref row;
     }
 
     private void AddHit(int node, in PaintContext context, Vector2 position, Vector2 size)

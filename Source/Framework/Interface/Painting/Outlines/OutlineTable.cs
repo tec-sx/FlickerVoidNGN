@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 
@@ -37,6 +38,7 @@ public sealed class OutlineTable
 
     private uint[] _words = new uint[4096];
     private int _wordCount;
+    private readonly Dictionary<int, int> _curves = new Dictionary<int, int>();
     private int[] _order = new int[64];
     private float[] _reach = new float[64];
 
@@ -56,6 +58,54 @@ public sealed class OutlineTable
     {
         least = new Vector2(ReadNumber(outline), ReadNumber(outline + 1));
         most = new Vector2(ReadNumber(outline + 2), ReadNumber(outline + 3));
+    }
+
+    /// <summary>
+    /// The first word of all an outline's curves in one list, which a glow is measured from: its corners, how many there are and the
+    /// curves. It is made the first time.
+    /// </summary>
+    public int FindCurves(int outline)
+    {
+        if (outline < 0)
+        {
+            return None;
+        }
+
+        int start;
+        if (_curves.TryGetValue(outline, out start))
+        {
+            return start;
+        }
+
+        start = _wordCount;
+        Grow(HeaderWords);
+        Array.Copy(_words, outline, _words, start, HeaderWords);
+        _wordCount += HeaderWords;
+        uint shape = _words[outline + 6];
+        int lists = (int)(shape & 255) + (int)((shape >> 8) & 255);
+        int count = 0;
+        for (int list = 0; list < lists; list++)
+        {
+            uint word = _words[outline + HeaderWords + list];
+            int curve = outline + (int)(word >> CountBits);
+            int end = curve + ((int)(word & MostCurves) * CurveWords);
+            while (curve < end)
+            {
+                if (!IsListed(start + HeaderWords, count, curve))
+                {
+                    Grow(CurveWords);
+                    Array.Copy(_words, curve, _words, _wordCount, CurveWords);
+                    _wordCount += CurveWords;
+                    count++;
+                }
+
+                curve += CurveWords;
+            }
+        }
+
+        _words[start + 6] = (uint)count;
+        _curves.Add(outline, start);
+        return start;
     }
 
     /// <summary>Keeps an outline and returns what it is known by, its first word; <see cref="None"/> for one that fills nothing.</summary>
@@ -107,6 +157,22 @@ public sealed class OutlineTable
 
         Count++;
         return start;
+    }
+
+    // Whether a curve is among those of a list, as one that crosses many rows is in each of theirs.
+    private bool IsListed(int list, int count, int curve)
+    {
+        ReadOnlySpan<uint> asked = new ReadOnlySpan<uint>(_words, curve, CurveWords);
+        for (int i = 0; i < count; i++)
+        {
+            ReadOnlySpan<uint> listed = new ReadOnlySpan<uint>(_words, list + (i * CurveWords), CurveWords);
+            if (listed.SequenceEqual(asked))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The line that brings an open contour home, of no length for a closed one.</summary>

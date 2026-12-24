@@ -45,6 +45,10 @@ public enum StylePropertyType : byte
     LineEnds,
     LineJoins,
     Corners,
+    Glow,
+    Sweep,
+    Segments,
+    Reveal,
     Fit,
     Transition,
 

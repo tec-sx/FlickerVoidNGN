@@ -97,6 +97,7 @@ public sealed class StyleBook
                 for (int index = 0; index < values.Length; index++)
                 {
                     values[index] = Read(declarations[index]);
+                    CheckNew(rule, declarations[index], values[index].Property);
                 }
 
                 last = declarations;
@@ -107,6 +108,23 @@ public sealed class StyleBook
         }
 
         StyleOrder.Check(Rules, Values, first);
+    }
+
+    // What is new is met as it is drawn, when all have their places.
+    private static void CheckNew(StyleRule rule, StyleDeclaration declaration, StylePropertyType property)
+    {
+        if (StyleProperties.IsLook(property))
+        {
+            return;
+        }
+
+        for (int i = 0; i < rule.Way.Length; i++)
+        {
+            if ((rule.Way[i].States & ElementStates.New) != 0)
+            {
+                throw new MarkupException(declaration.Path, declaration.Line, declaration.Column, ":new says how an element is drawn at first, which '" + declaration.Name + "' is no part of; x, y, scale, opacity, reveal and the colours are.");
+            }
+        }
     }
 
     private StyleDeclaration? FindVariable(string name)

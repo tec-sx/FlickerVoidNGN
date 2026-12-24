@@ -41,6 +41,12 @@ public static class StyleProperties
         }
     }
 
+    /// <summary>Whether a property says only how an element is drawn, which moves nothing around it.</summary>
+    public static bool IsLook(StylePropertyType property)
+    {
+        return (property >= StylePropertyType.X && property <= StylePropertyType.Transition) || property == StylePropertyType.Color;
+    }
+
     private static string[] MakeNames()
     {
         string[] names = new string[(int)StylePropertyType.Count];
@@ -80,6 +86,10 @@ public static class StyleProperties
         names[(int)StylePropertyType.LineEnds] = "line-ends";
         names[(int)StylePropertyType.LineJoins] = "line-joins";
         names[(int)StylePropertyType.Corners] = "corners";
+        names[(int)StylePropertyType.Glow] = "glow";
+        names[(int)StylePropertyType.Sweep] = "sweep";
+        names[(int)StylePropertyType.Segments] = "segments";
+        names[(int)StylePropertyType.Reveal] = "reveal";
         names[(int)StylePropertyType.Fit] = "fit";
         names[(int)StylePropertyType.Transition] = "transition";
         names[(int)StylePropertyType.Color] = "color";

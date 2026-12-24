@@ -53,7 +53,7 @@ public sealed class ViewScreen
         ElementModels models = new ElementModels(Tree, library.Problems);
         Styler = new ElementStyler(Tree, models, library.Problems);
         Layout = new ElementLayout(Tree);
-        Painter = new ElementPainter(Tree, library, List);
+        Painter = new ElementPainter(Tree, Styler, library, List);
         _calls = new ElementCalls(Tree, models, library.Problems);
         Controls = new ElementControls(Tree, Styler, Layout, Painter, _calls);
         Binder = new ElementBinder(Tree, models, Styler, Controls, library);
@@ -144,6 +144,7 @@ public sealed class ViewScreen
 
         // A picture that took long skips no motion.
         seconds = MathF.Min(seconds, LongestStep);
+        Styler.EndNew();
         Styler.Advance(seconds);
         Controls.Advance(seconds);
 

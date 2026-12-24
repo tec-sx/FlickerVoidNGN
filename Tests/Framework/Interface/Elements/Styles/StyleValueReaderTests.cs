@@ -1,5 +1,6 @@
 using Straylight.Framework.Elements.Markup;
 using Straylight.Framework.Elements.Styles;
+using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.Elements.Tests.Styles;
 
@@ -159,6 +160,67 @@ public sealed class StyleValueReaderTests
         Read("transition", "0.12s").Word.Should().Be(0);
         Read("transition", "1s even").Word.Should().Be(1);
         Read("transition", "none").Number.Should().Be(0);
+        StyleValue late = Read("transition", "0.2s after 0.1s even each 0.03s");
+        new[] { late.Number, late.Second, late.Third }.Should().Equal(0.2f, 0.1f, 0.03f);
+        late.Word.Should().Be(1);
+    }
+
+    [Fact]
+    public void AGlowSaysItsReachWhereItLiesAndItsColour()
+    {
+        StyleValue plain = Read("glow", "12 white");
+        StyleValue aside = Read("glow", "1 6 24 black 50%");
+        StyleValue inside = Read("glow", "inside 8 text 60%");
+        StyleValue color = Read("glow", "white");
+        StyleValue none = Read("glow", "none");
+
+        plain.Number.Should().Be(12);
+        plain.Word.Should().Be(0);
+        new[] { aside.Number, aside.Second, aside.Third }.Should().Equal(24, 1, 6);
+        aside.Color.Should().Be(0x80000000);
+        inside.Word.Should().Be(1);
+        inside.IsOfText.Should().BeTrue();
+        color.HasNumbers.Should().BeFalse("its reach stays what it was");
+        none.HasColor.Should().BeTrue();
+        none.Color.Should().Be(0);
+    }
+
+    [Fact]
+    public void ACutSaysItsSweepItsSegmentsAndWhatShows()
+    {
+        StyleValue part = Read("sweep", "75%");
+        StyleValue to = Read("sweep", "270");
+        StyleValue both = Read("sweep", "225 495");
+        StyleValue segments = Read("segments", "12 4 around lean 20");
+        StyleValue reveal = Read("reveal", "40% 90");
+
+        part.Word.Should().Be(1);
+        part.Number.Should().Be(0.75f);
+        new[] { to.Number, to.Second }.Should().Equal(0, 270);
+        new[] { both.Number, both.Second }.Should().Equal(225, 495);
+        new[] { segments.Number, segments.Second, segments.Third }.Should().Equal(12, 4, 20);
+        ((PaintSegmentType)segments.Word).Should().Be(PaintSegmentType.Around);
+        ((PaintSegmentType)Read("segments", "5 2 down").Word).Should().Be(PaintSegmentType.Down);
+        Read("segments", "none").Number.Should().Be(1);
+        reveal.Number.Should().Be(0.4f);
+        reveal.Second.Should().Be(90);
+        Read("reveal", "40%").HasNumbers.Should().BeFalse("the way it grows stays what it was");
+    }
+
+    [Theory]
+    [InlineData("stripes(-45, 12, 4, white, black)", PaintPatternType.Stripes, -45, 12, 4, 0xFF000000)]
+    [InlineData("grid(32, 1, white)", PaintPatternType.Grid, 0, 32, 1, 0)]
+    [InlineData("dots(12, 3, white, black 50%)", PaintPatternType.Dots, 0, 12, 3, 0x80000000)]
+    [InlineData("hexagons(24, 1, white)", PaintPatternType.Hexagons, 0, 24, 1, 0)]
+    [InlineData("halftone(90, 10, white)", PaintPatternType.Halftone, 90, 10, 0, 0)]
+    public void AFillCanBeAPattern(string text, PaintPatternType type, float turn, float cell, float width, uint behind)
+    {
+        StylePattern pattern = (StylePattern)Read("fill", text).Data!;
+
+        pattern.Type.Should().Be(type);
+        new[] { pattern.Turn, pattern.Cell, pattern.Width }.Should().Equal(turn, cell, width);
+        pattern.Color.Should().Be(0xFFFFFFFF);
+        pattern.Behind.Should().Be(behind);
     }
 
     [Theory]
@@ -175,6 +237,18 @@ public sealed class StyleValueReaderTests
     [InlineData("column", "0", "*from 1 up*")]
     [InlineData("corners", "4", "*round 4 or cut 14*")]
     [InlineData("transition", "fast", "*the seconds it lasts*")]
+    [InlineData("transition", "0.1s after", "*after 0.1s or each 0.03s*")]
+    [InlineData("glow", "4 5 white", "*how far it reaches*")]
+    [InlineData("glow", "-4 white", "*how far it reaches*")]
+    [InlineData("glow", "inside white", "*inside before them*")]
+    [InlineData("sweep", "1 2 3", "*from the top*")]
+    [InlineData("sweep", "120%", "*from 0*")]
+    [InlineData("segments", "12", "*the gap between them*")]
+    [InlineData("segments", "4 2 up", "*down, around or lean 20*")]
+    [InlineData("reveal", "2", "*from 0*")]
+    [InlineData("fill", "grid(32, white)", "*it is written grid(32, 1, $rule)*")]
+    [InlineData("fill", "dots(0, 1, white)", "*more than 0*")]
+    [InlineData("fill", "waves(3, white)", "*")]
     [InlineData("fill", "linear(90, black)", "*two to four colours*")]
     [InlineData("layout", "stack", "*overlay, row, column, wrap or grid*")]
     [InlineData("font-weight", "heavy", "*400*")]

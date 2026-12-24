@@ -222,6 +222,34 @@ internal sealed class ElementTree
         return PaintedIn[node] == Paintings;
     }
 
+    /// <summary>Which item of the nearest list around an element it lies in, from 0; 0 for one in no list.</summary>
+    public int FindItemIndex(int node)
+    {
+        int block = BlockOf[node];
+        while (Blocks[block].Around != None && Plans[Blocks[block].Host].Type != ElementType.Each)
+        {
+            block = Blocks[block].Around;
+        }
+
+        if (Blocks[block].Around == None)
+        {
+            return 0;
+        }
+
+        int index = 0;
+        int last = None;
+        for (int item = Firsts[Blocks[block].Host]; item != None && BlockOf[item] != block; item = Nexts[item])
+        {
+            if (BlockOf[item] != last)
+            {
+                last = BlockOf[item];
+                index++;
+            }
+        }
+
+        return index;
+    }
+
     /// <summary>Puts the elements of blocks into the one they lie in, in the order of the blocks.</summary>
     public void Link(int host, ReadOnlySpan<int> blocks)
     {

@@ -3,6 +3,7 @@ using System.Numerics;
 using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Tree;
 using Straylight.Framework.Painting.Fonts;
+using Straylight.Framework.Painting.Outlines;
 using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.Elements.Texts;
@@ -160,6 +161,18 @@ internal sealed class TextTable
     /// </summary>
     public void Paint(int row, PaintList list, int group, Vector2 position, float width, PaintColor color)
     {
+        Paint(row, list, null, group, position, width, color, default);
+    }
+
+    /// <summary>Paints the glow of a text's letters, all of it before the letters.</summary>
+    public void PaintGlow(int row, PaintList list, OutlineTable outlines, int group, Vector2 position, float width, in PaintGlow glow)
+    {
+        Paint(row, list, outlines, group, position, width, glow.Color, glow);
+    }
+
+    // The letters, or their glow where the table their curves are found in is given.
+    private void Paint(int row, PaintList list, OutlineTable? outlines, int group, Vector2 position, float width, PaintColor color, in PaintGlow glow)
+    {
         ref TextRow text = ref Rows[row];
         FontFace? face = text.Face;
         if (face == null || !text.IsShaped)
@@ -199,7 +212,7 @@ internal sealed class TextTable
                 if (place.Outline >= 0)
                 {
                     Vector2 at = new Vector2(x + place.X - start, baseline);
-                    list.AddOutline(group, place.Outline, at, scale, color, false, true);
+                    AddGlyph(list, outlines, group, place.Outline, at, scale, color, glow);
                 }
             }
 
@@ -208,7 +221,7 @@ internal sealed class TextTable
                 int dots = face.Font.FindGlyph(Dots);
                 int outline = face.GetOutline(dots);
                 Vector2 at = new Vector2(x + end, baseline);
-                list.AddOutline(group, outline, at, scale, color, false, true);
+                AddGlyph(list, outlines, group, outline, at, scale, color, glow);
             }
 
             if (text.Style.IsUnderlined)
@@ -217,11 +230,30 @@ internal sealed class TextTable
                 float middle = baseline + (face.Font.UnderlineDepth * size);
                 Vector2 from = new Vector2(x, middle - (thickness * 0.5f));
                 PaintBox under = new PaintBox(from, new Vector2(line.Width, thickness), color);
-                list.AddBox(group, under);
+                if (outlines == null)
+                {
+                    list.AddBox(group, under);
+                }
+                else
+                {
+                    list.AddGlow(group, under, glow);
+                }
             }
 
             baseline += lineHeight;
         }
+    }
+
+    private static void AddGlyph(PaintList list, OutlineTable? outlines, int group, int outline, Vector2 at, Vector2 scale, PaintColor color, in PaintGlow glow)
+    {
+        if (outlines == null)
+        {
+            list.AddOutline(group, outline, at, scale, color, false, true);
+            return;
+        }
+
+        int curves = outlines.FindCurves(outline);
+        list.AddOutlineGlow(group, curves, at, scale, glow, false, true);
     }
 
     private static float GetLineHeight(in TextRow text)
