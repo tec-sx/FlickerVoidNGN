@@ -107,6 +107,68 @@ public sealed class MainWindowViewModelDataTests : IDisposable
     }
 
     [Fact]
+    public void AColumnIsAddedForANumberNoLineChangesYet()
+    {
+        MainWindowViewModel main = _builder.WithFile("Data/Manners.sldata", Modifier("Perk.Manners", "Manners", "")).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("modifier");
+        int before = table.Columns.Count;
+        DefinitionColumn levels = table.Columns.Single(column => column.Label == "Levels");
+        DefinitionCell known = table.Rows[0].Cells[levels.Index];
+
+        table.Others.Select(other => other.Name).Should().Equal("Persuasion");
+        table.Others[0].Command.Execute(null);
+        ((NumberFieldViewModel)table.Rows[0].Cells[0].Field).Value = 3;
+        main.SaveAssets();
+
+        table.Columns.Should().HaveCount(before + 1);
+        table.Columns[1].Label.Should().Be("Persuasion");
+        table.Others.Should().BeEmpty();
+        table.Rows[0].Cells[levels.Index].Should().BeSameAs(known, "a column keeps its cells");
+        ReadText("Data/Manners.sldata").Should().Contain("\"attribute\": \"Skill.Persuasion\"").And.Contain("\"value\": 3");
+    }
+
+    [Fact]
+    public void ACellTellsWhetherItsLineAddsMultipliesOrSets()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"op\": \"set\", \"value\": 9 }, { \"attribute\": \"Skill.Persuasion\", \"op\": \"times\", \"value\": 1.5 }"))
+            .WithFile("Data/Manners.sldata", Modifier("Perk.Manners", "Manners", "")).ViewModel;
+        DefinitionTableViewModel table = main.CreateTable("modifier");
+        DefinitionCell manners = table.Rows[0].Cells[0];
+        DefinitionCell tongue = table.Rows[1].Cells[0];
+        string? nothing = manners.Words;
+
+        ((NumberFieldViewModel)manners.Field).Value = -3;
+
+        tongue.Signs.Should().Be("=×");
+        tongue.Words.Should().Be("Persuasion = 9\nPersuasion ×1.5");
+        nothing.Should().BeNull();
+        manners.Signs.Should().Be("+");
+        manners.Words.Should().Be("Persuasion -3");
+    }
+
+    [Fact]
+    public void ALineIsCalledByWhatItDoes()
+    {
+        MainWindowViewModel main = _builder.WithFile(Perk, Modifier("Perk.SilverTongue", "Silver tongue", "{ \"attribute\": \"Skill.Persuasion\", \"value\": 2 }")).ViewModel;
+        _builder.OpenInBrowser(Perk, AssetTypes.Data);
+        DataListViewModel lines = ((DataObjectViewModel)main.DataContent!).Lists[0];
+        DataListItemViewModel line = lines.Items[0];
+        string first = line.Title;
+        List<string?> told = new List<string?>();
+        line.PropertyChanged += (sender, change) => told.Add(change.PropertyName);
+
+        NumberField(line.Form, "Value").Value = 1.5;
+        EnumFieldViewModel op = (EnumFieldViewModel)line.Form.Fields.Single(field => field.Label == "Op");
+        op.Value = op.Options[1];
+        lines.Add(lines.Choices[0]);
+
+        first.Should().Be("Persuasion +2");
+        line.Title.Should().Be("Persuasion ×1.5");
+        told.Should().Contain(nameof(DataListItemViewModel.Title));
+        lines.Items[1].Title.Should().Be("Modifier Line", "it names nothing yet");
+    }
+
+    [Fact]
     public void AValueIsCopiedFromTheFirstChosenRowDownToTheOthers()
     {
         MainWindowViewModel main = _builder.WithFile("Data/Persuasion.sldata", Skill("Skill.Persuasion", "Persuasion", 10))

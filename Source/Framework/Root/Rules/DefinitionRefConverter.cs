@@ -47,4 +47,15 @@ public sealed class DefinitionRefConverter<T> : JsonConverter<DefinitionRef<T>>,
             into.Add(_library.Tags.GetName(definitions[i].Id));
         }
     }
+
+    public string GetTitle(Tag id)
+    {
+        Definition? named;
+        if (_library.TryGet(id, out named) && named!.Name.Text.Length > 0)
+        {
+            return named.Name.Text;
+        }
+
+        return _library.Tags.GetName(id);
+    }
 }

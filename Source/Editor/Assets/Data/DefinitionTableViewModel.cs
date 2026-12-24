@@ -4,6 +4,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Core.Data;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Framework.Rules;
 
@@ -11,7 +12,7 @@ namespace Straylight.Editor.Assets.Data;
 
 /// <summary>
 /// Every definition of a kind in the project as a table to compare, sort and change: a row each, a column for each definition their
-/// lines give a number (each attribute the modifiers change), then one for each plain value of the kind. An edit in a chosen row is
+/// lines give a number (each attribute the modifiers change) or is asked for, then one for each plain value. An edit in a chosen row is
 /// made in every chosen row that is shown, and a value is copied from the first of them to the others.
 /// </summary>
 public sealed partial class DefinitionTableViewModel : ObservableObject
@@ -19,12 +20,16 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
     private static readonly string[] Extensions = new string[] { DefinitionLibrary.Extension };
 
     private readonly List<DefinitionRowViewModel> _all = new List<DefinitionRowViewModel>();
+    private readonly List<Tag> _named = new List<Tag>();
+    private readonly TagRegistry _tags;
+    private readonly LineShape? _lines;
     private readonly Action<string> _open;
     private DefinitionColumn _sorted;
 
     public DefinitionTableViewModel(UnsavedContent content, DefinitionLibrary definitions, TagRegistry tags, string kind, Action<string> open)
     {
         _open = open;
+        _tags = tags;
         Title = DisplayNames.FromIdentifier(kind);
         ContentFileFinder files = new ContentFileFinder(content);
         IReadOnlyList<string> paths = files.Find(Extensions, kind);
@@ -42,24 +47,36 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
             }
         }
 
-        AddLines(definitions, tags);
         _sorted = new DefinitionColumn("Name", -1);
-        List<DefinitionColumn> columns = new List<DefinitionColumn>();
-        columns.Add(_sorted);
+        Columns.Add(_sorted);
         for (int i = 0; _all.Count > 0 && i < _all[0].Cells.Count; i++)
         {
             DefinitionColumn column = new DefinitionColumn(_all[0].Cells[i].Field.Label, i);
-            columns.Add(column);
+            Columns.Add(column);
         }
 
-        Columns = columns;
+        if (_all.Count > 0)
+        {
+            _lines = _all[0].FindLines();
+        }
+
+        if (_lines is not null)
+        {
+            AddNamed(_lines);
+            ListOthers(_lines);
+        }
+
         Sort(_sorted);
     }
 
     public string Title { get; }
 
     /// <summary>The names first, then a column for each value.</summary>
-    public IReadOnlyList<DefinitionColumn> Columns { get; }
+    public ObservableCollection<DefinitionColumn> Columns { get; } = new ObservableCollection<DefinitionColumn>();
+
+    /// <summary>What no line names yet, each with the command that gives it a column.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<DataChoice> Others { get; private set; } = Array.Empty<DataChoice>();
 
     /// <summary>The rows the search leaves, in the order of the column they are sorted by.</summary>
     public ObservableCollection<DefinitionRowViewModel> Rows { get; } = new ObservableCollection<DefinitionRowViewModel>();
@@ -166,40 +183,75 @@ public sealed partial class DefinitionTableViewModel : ObservableObject
         }
     }
 
-    // A column for each definition the lines of any row name, by name.
-    private void AddLines(DefinitionLibrary definitions, TagRegistry tags)
+    // A column for each definition the lines of any row name.
+    private void AddNamed(LineShape lines)
     {
-        if (_all.Count == 0)
-        {
-            return;
-        }
-
-        LineShape? shape = _all[0].FindLines();
-        if (shape is null)
-        {
-            return;
-        }
-
         List<Tag> ids = new List<Tag>();
         for (int i = 0; i < _all.Count; i++)
         {
-            _all[i].AddNamed(shape, ids);
+            _all[i].AddNamed(lines, ids);
         }
 
         for (int i = 0; i < ids.Count; i++)
         {
-            string label = tags.GetName(ids[i]);
-            Definition? named;
-            if (definitions.TryGet(ids[i], out named) && named is not null && named.Name.Text.Length > 0)
-            {
-                label = named.Name.Text;
-            }
+            AddColumn(lines, ids[i]);
+        }
+    }
 
-            for (int r = 0; r < _all.Count; r++)
+    // Behind those the lines have, before the plain values.
+    private void AddColumn(LineShape lines, Tag id)
+    {
+        int at = _named.Count;
+        string label = lines.GetTitle(id);
+        for (int i = 0; i < _all.Count; i++)
+        {
+            _all[i].InsertLine(at, lines, id, label);
+        }
+
+        for (int i = 0; i < Columns.Count; i++)
+        {
+            if (Columns[i].Index >= at)
             {
-                _all[r].InsertLine(i, shape, ids[i], label);
+                Columns[i].Index++;
             }
         }
+
+        DefinitionColumn column = new DefinitionColumn(label, at);
+        Columns.Insert(at + 1, column);
+        _named.Add(id);
+    }
+
+    private void ListOthers(LineShape lines)
+    {
+        List<string> names = lines.FindNames();
+        List<DataChoice> others = new List<DataChoice>();
+        for (int i = 0; i < names.Count; i++)
+        {
+            Tag id = _tags.Get(names[i]);
+            if (_named.Contains(id))
+            {
+                continue;
+            }
+
+            string title = lines.GetTitle(id);
+            RelayCommand add = new RelayCommand(Add);
+            DataChoice other = new DataChoice(title, add);
+            others.Add(other);
+
+            void Add()
+            {
+                AddColumn(lines, id);
+                ListOthers(lines);
+            }
+        }
+
+        others.Sort(CompareTitles);
+        Others = others;
+    }
+
+    private static int CompareTitles(DataChoice first, DataChoice second)
+    {
+        return string.Compare(first.Name, second.Name, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ShowRows()

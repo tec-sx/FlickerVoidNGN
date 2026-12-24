@@ -7,7 +7,7 @@
   <!-- One condition or effect: its kind and its buttons in a row, then its fields. -->
   <StackPanel Spacing="1" Margin="0,2,0,6">
     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" IsEnabled="{Binding !IsReadOnly}">
-      <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Kind" />
+      <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Kind}" AutomationProperties.Name="Kind" />
       <Button Grid.Column="1" Classes="icon small" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up">
         <PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" />
       </Button>

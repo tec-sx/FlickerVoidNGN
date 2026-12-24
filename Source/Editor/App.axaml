@@ -74,7 +74,7 @@
         <ItemsControl ItemsSource="{Binding Items}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="data:DataListItemViewModel">
-              <controls:PanelCard Header="{Binding Form.Title}">
+              <controls:PanelCard Header="{Binding Title}">
                 <controls:PanelCard.Actions>
                   <Button Classes="icon small delete" ToolTip.Tip="Remove" Command="{Binding List.RemoveCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
@@ -100,7 +100,7 @@
       <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Value}" IsEnabled="{Binding !IsReadOnly}" HorizontalAlignment="Left" />
     </DataTemplate>
     <DataTemplate DataType="inspector:TextFieldViewModel">
-      <TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding !IsReadOnly}" />
+      <TextBox Classes="whole" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding !IsReadOnly}" />
     </DataTemplate>
     <DataTemplate DataType="inspector:TagsFieldViewModel">
       <tags:TagChipsView />
@@ -187,11 +187,11 @@
     </DataTemplate>
     <DataTemplate DataType="inspector:ChoiceFieldViewModel">
       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" IsEnabled="{Binding !IsReadOnly}"
-                HorizontalAlignment="Stretch" />
+                HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Value}" />
     </DataTemplate>
     <DataTemplate DataType="inspector:EnumFieldViewModel">
       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" IsEnabled="{Binding !IsReadOnly}"
-                HorizontalAlignment="Stretch" />
+                HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Value}" />
     </DataTemplate>
     <DataTemplate DataType="inspector:VectorFieldViewModel">
       <controls:NumberStrip IsEnabled="{Binding !IsReadOnly}">

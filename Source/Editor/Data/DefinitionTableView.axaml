@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:data="using:Straylight.Editor.Assets.Data"
+             xmlns:core="using:Straylight.Editor.Core.Data"
              xmlns:views="using:Straylight.Editor.Data"
              xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:shell="using:Straylight.Editor"
@@ -24,6 +25,9 @@
     </Style>
     <Style Selector="ContentControl.unsaid:pointerover, ContentControl.unsaid:focus-within">
       <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="TextBox.whole">
+      <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
   </UserControl.Styles>
   <DockPanel Background="{StaticResource EditorPanelBrush}">
@@ -49,20 +53,33 @@
                         <PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" />
                       </Button>
                     </Panel>
-                    <Button Classes="quiet" Padding="6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="Sort by it"
+                    <Button Classes="quiet" Padding="6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Label, StringFormat='{}{0}: sort by it'}"
                             Command="{Binding $parent[views:DefinitionTableView].((data:DefinitionTableViewModel)DataContext).SortCommand}" CommandParameter="{Binding}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
-                        <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsFalling}" />
-                        <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsRising}">
+                      <DockPanel HorizontalAlignment="Left" HorizontalSpacing="4">
+                        <PathIcon DockPanel.Dock="Right" Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsFalling}" />
+                        <PathIcon DockPanel.Dock="Right" Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsRising}">
                           <PathIcon.RenderTransform><ScaleTransform ScaleY="-1" /></PathIcon.RenderTransform>
                         </PathIcon>
-                      </StackPanel>
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
                     </Button>
                   </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Button Classes="icon small" ToolTip.Tip="A column for another one" AutomationProperties.Name="A column for another one" IsVisible="{Binding !!Others.Count}">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Others}">
+                  <MenuFlyout.ItemContainerTheme>
+                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="core:DataChoice">
+                      <Setter Property="Header" Value="{Binding Name}" />
+                      <Setter Property="Command" Value="{Binding Command}" />
+                    </ControlTheme>
+                  </MenuFlyout.ItemContainerTheme>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
         </Border>
         <ItemsControl ItemsSource="{Binding Rows}">
@@ -79,7 +96,11 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="data:DefinitionCell">
-                        <ContentControl Classes.unsaid="{Binding IsUnsaid}" Width="136" Margin="6,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{Binding Field}" />
+                        <DockPanel Width="148" ToolTip.Tip="{Binding Words}">
+                          <TextBlock DockPanel.Dock="Left" Classes="muted" Margin="6,0,0,0" Text="{Binding Signs}" VerticalAlignment="Center"
+                                     IsVisible="{Binding Signs, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <ContentControl Classes.unsaid="{Binding IsUnsaid}" Margin="6,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{Binding Field}" />
+                        </DockPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

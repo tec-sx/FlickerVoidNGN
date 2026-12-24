@@ -1584,6 +1584,14 @@
     <Setter Property="CornerRadius" Value="{StaticResource EditorFieldCornerRadius}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <!-- A text of a definition or a component, on as many lines as it needs. -->
+  <Style Selector="TextBox.whole">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A choice too long for its box ends in an ellipsis. -->
+  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter TextBlock">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
   <Style Selector="AutoCompleteBox">
     <Setter Property="MinHeight" Value="20" />
     <Setter Property="Padding" Value="6,1" />

@@ -38,4 +38,9 @@ public sealed class TagJsonConverter : JsonConverter<Tag>, INamedValues
             into.Add(_tags.GetName(new Tag(i)));
         }
     }
+
+    public string GetTitle(Tag id)
+    {
+        return _tags.GetName(id);
+    }
 }

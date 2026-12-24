@@ -19,6 +19,7 @@ public sealed partial class DataListViewModel
     private readonly Action _edited;
     private readonly FindContentFiles? _files;
     private readonly Dictionary<string, Type> _choices = [];
+    private readonly LineShape? _lines;
 
     public DataListViewModel(ObjectProperty list, JsonTypeInfo elementType, Action edited, FindContentFiles? files = null)
     {
@@ -27,6 +28,7 @@ public sealed partial class DataListViewModel
         _elementType = elementType;
         _edited = edited;
         _files = files;
+        _lines = LineShape.Read(list.Info, elementType);
         if (elementType.PolymorphismOptions is { } polymorphism)
         {
             foreach (JsonDerivedType derived in polymorphism.DerivedTypes)
@@ -93,12 +95,22 @@ public sealed partial class DataListViewModel
         EditableList.RemoveAt(_list, index);
     }
 
+    /// <summary>What an item says in short, for a list whose items give numbers; empty for any other.</summary>
+    internal string Write(object item)
+    {
+        if (_lines is null)
+        {
+            return string.Empty;
+        }
+
+        return _lines.Write(item);
+    }
+
     private DataListItemViewModel CreateItem(object item)
     {
         Type type = item.GetType();
         string title = _choices.FirstOrDefault(pair => pair.Value == type).Key ?? DisplayNames.FromIdentifier(type.Name);
         JsonTypeInfo typeInfo = _elementType.Options.GetTypeInfo(type);
-        DataObjectViewModel form = new(title, item, typeInfo, _edited, _files);
-        return new DataListItemViewModel(this, form);
+        return new DataListItemViewModel(this, title, item, typeInfo, _edited, _files);
     }
 }
