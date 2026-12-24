@@ -65,6 +65,12 @@ public sealed partial class ActStage
             float yaw = GetWrittenFacing(file, role);
             float size = _editing.GetSize(role);
             JsonObject kinds = (JsonObject)standIn.Kinds.DeepClone();
+            if (!file.Roles[role].Accepts.IsNone)
+            {
+                string accepted = Scene.Game.Tags.GetName(file.Roles[role].Accepts);
+                ActStandIns.Carry(kinds, accepted);
+            }
+
             AddWho(entities, IdOf(role), file.Roles[role].Name, start, yaw, size, kinds);
             if (hasGhost)
             {

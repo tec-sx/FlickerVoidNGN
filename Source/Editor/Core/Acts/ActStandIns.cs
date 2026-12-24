@@ -86,6 +86,24 @@ public static class ActStandIns
         return sorted;
     }
 
+    /// <summary>Gives the one of the kinds the tag its role takes, if they don't carry it, so what a version asks of them can be tried with anybody.</summary>
+    public static void Carry(JsonObject kinds, string tag)
+    {
+        if (Carries(kinds, tag))
+        {
+            return;
+        }
+
+        JsonArray? tags = kinds["tags"] as JsonArray;
+        if (tags is null)
+        {
+            tags = new JsonArray();
+            kinds["tags"] = tags;
+        }
+
+        tags.Add(tag);
+    }
+
     /// <summary>The one most like what the act calls it first, a prop before what is only a shape, then the plain box and the others.</summary>
     public static List<ActStandIn> SortThings(List<ActStandIn> things, string name)
     {
@@ -109,6 +127,7 @@ public static class ActStandIns
         return sorted;
     }
 
+    // What a name ends in is what the thing is: an apple crate is a crate, not an apple.
     private static int Compare(ActStandIn thing, string name)
     {
         if (!thing.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
@@ -116,7 +135,12 @@ public static class ActStandIns
             return 0;
         }
 
-        int likeness = thing.Name == name ? 2 : 1;
+        if (!thing.Name.EndsWith(name, StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        int likeness = thing.Name == name ? 3 : 2;
         return thing.Kinds.ContainsKey("prop") ? likeness + 2 : likeness;
     }
 
