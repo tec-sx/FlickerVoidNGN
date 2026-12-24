@@ -250,7 +250,7 @@ float TraceSun(FrameData frame, float3 origin, float3 normal, uint2 pixel, float
     float3 offset = FaceAlong(toSun, disk);
     float3 direction = normalize(toSun + offset);
     float3 moved;
-    float blocker = TraceBlocker(frame, origin, direction, 1e6, moved);
+    float blocker = TraceBlocker(frame, origin, direction, 1e6, RAY_FLAG_NONE, moved);
     slide = SlideOnSurface(moved, direction, normal, 1);
     return ShadowSample(blocker, 2 * Pass.SunRadius * blocker, perPixel);
 }
@@ -280,14 +280,16 @@ float TraceLamp(FrameData frame, uint index, float3 origin, float3 position, flo
     float3 toTarget = target - origin;
     float span = sqrt(dot(toTarget, toTarget));
     float3 moved;
-    float blocker = TraceBlocker(frame, origin, toTarget / span, max(span - LampClearance, 0), moved);
+    float blocker = TraceBlocker(frame, origin, toTarget / span, max(span - LampClearance, 0), RAY_FLAG_NONE, moved);
     float behind = max(span - blocker, 0.01);
     slide = SlideOnSurface(moved, toTarget / span, normal, span / behind);
     float width = 2 * light.SourceRadius * blocker / behind;
     return ShadowSample(blocker, width, perPixel);
 }
 
-// 1 when the ray leaving the surface over its hemisphere meets nothing within the occlusion radius, else 0; 1 without occlusion.
+// 1 when the ray leaving the surface over its hemisphere meets nothing within the occlusion radius, else 0; 1 without
+// occlusion. It meets fronts alone, and the backs of what is two-sided: from within a closed shape, such as the solids that
+// throw a tree's shadow, every ray would meet a back and the ground there be black.
 float TraceOcclusion(FrameData frame, float3 origin, float3 normal, uint2 pixel)
 {
     if (frame.AmbientOcclusion <= 0 || frame.AmbientOcclusionRadius <= 0)
@@ -301,7 +303,7 @@ float TraceOcclusion(FrameData frame, float3 origin, float3 normal, uint2 pixel)
     float lift = sqrt(saturate(1 - dot(disk, disk)));
     float3 sideways = FaceAlong(normal, disk);
     float3 direction = normalize(sideways + normal * lift);
-    return TraceVisibility(frame, origin, direction, frame.AmbientOcclusionRadius);
+    return TraceVisibility(frame, origin, direction, frame.AmbientOcclusionRadius, RAY_FLAG_CULL_BACK_FACING_TRIANGLES);
 }
 
 [numthreads(8, 8, 1)]

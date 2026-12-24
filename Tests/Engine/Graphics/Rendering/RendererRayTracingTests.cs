@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -354,6 +355,18 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
+    public void OnlyTheFrontOfAThingTakesTheAmbientLight()
+    {
+        // Seen from its back a face is not there, so what lies within a closed shape, such as the ground under a bough's solid, is not black.
+        int without = SeeUnderAPlank(false, false);
+        int backTurned = SeeUnderAPlank(true, false);
+        int twoSided = SeeUnderAPlank(true, true);
+
+        backTurned.Should().BeCloseTo(without, 2);
+        twoSided.Should().BeLessThan(without - 20, "a leaf has no back");
+    }
+
+    [Fact]
     public void AMovingThingsShadowIsAsDarkAsAStillOnes()
     {
         MeshHandle floor = PlaceTheFilteredYard();
@@ -556,6 +569,32 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     /// <summary>The mean red of the columns, both counted, on the six rows round the middle.</summary>
+    /// <summary>The red of a floor in ambient light alone under a plank none sees, its back to the floor.</summary>
+    private static int SeeUnderAPlank(bool placed, bool twoSided)
+    {
+        using RendererTestsBuilder builder = new RendererTestsBuilder();
+        Renderer renderer = builder.Build();
+        builder.TraceRays();
+        TurnOffTheSky(renderer);
+        renderer.Mood.Ambient = 1;
+        renderer.Mood.AmbientOcclusion = 1;
+        renderer.Mood.AmbientOcclusionRadius = 0.5f;
+        MeshHandle floor = builder.AddFloorMesh("Floor", false);
+        builder.Place(floor, 1, Vector3.Zero);
+        if (placed)
+        {
+            int plank = builder.Place(floor, 2, new Vector3(0.5f, 0.3f, 0), 0.25f);
+            builder.Scene.Meshes.Flags[plank] = MeshFlags.ShadowOnly;
+            if (twoSided)
+            {
+                MaterialHandle[] materials = new MaterialHandle[] { builder.Resources.Load<Material>("Engine/Rendering/Materials/Cloth Banner.slmat").Handle };
+                builder.Scene.Meshes.SetMaterials(plank, materials);
+            }
+        }
+
+        return RedAt(builder.RenderFrames(16), BehindBlocker);
+    }
+
     private static double MeanRed(uint[] pixels, int first, int last)
     {
         double sum = 0;

@@ -111,7 +111,8 @@ internal sealed class RayTracingPass : IDisposable
             }
 
             bool opaque = (draws.MaterialFlags[index] & MaterialFlags.Cutout) == 0;
-            _placed[count] = new AccelerationStructureInstance(meshes.World[row], (uint)index, structure, 0xFF, opaque);
+            bool twoSided = (draws.MaterialFlags[index] & MaterialFlags.TwoSided) != 0;
+            _placed[count] = new AccelerationStructureInstance(meshes.World[row], (uint)index, structure, 0xFF, opaque, twoSided);
             count++;
         }
 
@@ -237,12 +238,13 @@ internal sealed class RayTracingPass : IDisposable
             }
 
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
+            bool twoSided = (draws.MaterialFlags[draw] & MaterialFlags.TwoSided) != 0;
             SkinnedCopyDraw drawn = skinned[at];
             int end = drawn.First + drawn.Count;
             for (int copy = drawn.First; copy < end; copy++)
             {
                 Matrix4x4 world = copies[copy].GetWorld();
-                _placed[count] = new AccelerationStructureInstance(world, (uint)draw, structure, 0xFF, opaque);
+                _placed[count] = new AccelerationStructureInstance(world, (uint)draw, structure, 0xFF, opaque, twoSided);
                 count++;
             }
         }
@@ -277,13 +279,14 @@ internal sealed class RayTracingPass : IDisposable
             }
 
             bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
+            bool twoSided = (draws.MaterialFlags[draw] & MaterialFlags.TwoSided) != 0;
             ReadOnlySpan<Instance> placed = batches.GetCopies(batch.Row);
             float minScale = batches.MinScale[batch.Row];
             float maxScale = batches.MaxScale[batch.Row];
             for (int copy = 0; copy < copies; copy++)
             {
                 Matrix4x4 world = placed[copy].ToMatrix(minScale, maxScale);
-                _placed[count] = new AccelerationStructureInstance(world, (uint)draw, structure, 0xFF, opaque);
+                _placed[count] = new AccelerationStructureInstance(world, (uint)draw, structure, 0xFF, opaque, twoSided);
                 count++;
             }
         }

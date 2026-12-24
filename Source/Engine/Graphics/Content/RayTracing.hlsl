@@ -58,8 +58,8 @@ bool IsPainted(FrameData frame, uint drawIndex, uint triangleIndex, float2 baryc
 
 // How far along the ray from the origin, along the unit direction, something the scene draws blocks it within the distance:
 // the first found, not the nearest; under 0 when nothing does. `moved` is how far from there the blocker's point lay the frame
-// before, by its draw's two places: nothing for a batch's copy, which stands.
-float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance, out float3 moved)
+// before, by its draw's two places: nothing for a batch's copy, which stands. The flags are the ray's (RAY_FLAG).
+float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance, uint flags, out float3 moved)
 {
     RayDesc ray;
     ray.Origin = origin;
@@ -67,7 +67,7 @@ float TraceBlocker(FrameData frame, float3 origin, float3 direction, float dista
     ray.TMin = 0;
     ray.TMax = distance;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
-    query.TraceRayInline(AccelerationStructures[frame.AccelerationStructure], RAY_FLAG_NONE, 0xFF, ray);
+    query.TraceRayInline(AccelerationStructures[frame.AccelerationStructure], flags, 0xFF, ray);
     while (query.Proceed())
     {
         uint drawIndex = query.CandidateInstanceID();
@@ -95,16 +95,11 @@ float TraceBlocker(FrameData frame, float3 origin, float3 direction, float dista
     return reached;
 }
 
-float TraceBlocker(FrameData frame, float3 origin, float3 direction, float distance)
+// 1 when nothing the scene draws blocks the ray from the origin along the unit direction within the distance, else 0.
+float TraceVisibility(FrameData frame, float3 origin, float3 direction, float distance, uint flags = RAY_FLAG_NONE)
 {
     float3 moved;
-    return TraceBlocker(frame, origin, direction, distance, moved);
-}
-
-// 1 when nothing the scene draws blocks the ray from the origin along the unit direction within the distance, else 0.
-float TraceVisibility(FrameData frame, float3 origin, float3 direction, float distance)
-{
-    float blocker = TraceBlocker(frame, origin, direction, distance);
+    float blocker = TraceBlocker(frame, origin, direction, distance, flags, moved);
     return blocker < 0 ? 1 : 0;
 }
 
