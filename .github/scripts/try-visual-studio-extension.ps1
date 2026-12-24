@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $try = "$env:RUNNER_TEMP\try"
 New-Item -ItemType Directory -Force "$try\game\.schemas", "$try\out" | Out-Null
 Set-Content "$try\game\.schemas\settings.schema.json" '{ "type": "object", "additionalProperties": false, "properties": { "r.VSync": { "type": "boolean" } } }'
-Set-Content -NoNewline "$try\game\Try.slsettings" "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}"
+[System.IO.File]::WriteAllText("$try\game\Try.slsettings", "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}")
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $ide = "$(& $vswhere -latest -property installationPath)\Common7\IDE"
