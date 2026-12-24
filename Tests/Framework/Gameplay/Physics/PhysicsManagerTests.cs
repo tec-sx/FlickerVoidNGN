@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
@@ -517,6 +518,45 @@ public sealed class PhysicsManagerTests : IDisposable
         moving.Should().Be(1);
         physics.Overlap(new Bounds(new Vector3(-1, -0.2f, -1), new Vector3(1, 0.2f, 1)), LayerMask.Of(PhysicsLayerType.Static), found).Should().Be(1);
         found[0].Should().Be(floor);
+    }
+
+    [Fact]
+    public void AnOverlapLeavesOutABodyWhoseBoundsAloneAreInTheBox()
+    {
+        PhysicsManager physics = _builder.Build();
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4);
+        Entity bar = _builder.Place(new Vector3(0, 5, 0), turn, Entity.None);
+        ShapeHandle shape = physics.Shapes.AddBox(new Vector3(4, 1, 0.2f));
+        BodyDescription description = BodyDescription.Of(BodyKindType.Static, shape);
+        physics.AddBody(bar, description);
+        Entity[] found = new Entity[4];
+
+        // The bar runs from the corner at -x, +z to the one at +x, -z.
+        physics.Overlap(new Bounds(new Vector3(0.8f, 4.8f, 0.8f), new Vector3(1.2f, 5.2f, 1.2f)), LayerMask.All, found).Should().Be(0);
+        physics.Overlap(new Bounds(new Vector3(0.8f, 4.8f, -1.2f), new Vector3(1.2f, 5.2f, -0.8f)), LayerMask.All, found).Should().Be(1);
+        found[0].Should().Be(bar);
+    }
+
+    [Fact]
+    public void AnOverlapWithAWideGroundCostsNoMoreThanItsFirstTouch()
+    {
+        PhysicsManager physics = _builder.Build();
+        ShapeHandle field = physics.Shapes.AddHeightField(new float[257 * 257], 257, 0.5f);
+        Entity ground = _builder.Place(new Vector3(-64, 5, -64));
+        physics.AddBody(ground, BodyDescription.Of(BodyKindType.Static, field));
+        Entity[] found = new Entity[4];
+        double least = double.MaxValue;
+
+        for (int i = 0; i < 5; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            int count = physics.Overlap(new Bounds(new Vector3(-64, 2, -64), new Vector3(64, 6, 64)), LayerMask.All, found);
+            least = Math.Min(least, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            count.Should().Be(1);
+        }
+
+        found[0].Should().Be(ground);
+        least.Should().BeLessThan(5, "it is met once, not for each of its 131,072 triangles");
     }
 
     [Fact]

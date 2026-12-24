@@ -60,6 +60,9 @@ public sealed class PhysicsManager : IDisposable
     private const float WakeMargin = 0.05f;
     private const float WheelMargin = 0.5f;
 
+    // An overlap looks this far round a body's bounds, so the part of the box it tests is never flat.
+    private const float OverlapMargin = 0.01f;
+
     /// <summary>Jolt's C API steps every world with one scratch allocator, so only one world in a process steps at a time.</summary>
     private static readonly Lock StepLock = new Lock();
 
@@ -87,6 +90,7 @@ public sealed class PhysicsManager : IDisposable
     private readonly List<Jolt.RayCastResult> _rayHits = new List<Jolt.RayCastResult>();
     private readonly List<Jolt.ShapeCastResult> _castHits = new List<Jolt.ShapeCastResult>();
     private readonly List<Jolt.CollideShapeResult> _overlaps = new List<Jolt.CollideShapeResult>();
+    private readonly NearFilter _near = new NearFilter();
     private readonly Dictionary<float, Jolt.SphereShape> _castSpheres = new Dictionary<float, Jolt.SphereShape>();
     private readonly Jolt.BoxShape _unitBox;
     private readonly Jolt.RayCastSettings _raySettings;
@@ -827,22 +831,29 @@ public sealed class PhysicsManager : IDisposable
             return 0;
         }
 
-        Matrix4x4 place = Matrix4x4.CreateTranslation(within.Center);
-        Vector3 offset = Vector3.Zero;
+        // The tree gives the bodies whose bounds meet the box. Each is then met by the part of the box round it, for its first touch
+        // alone, as a ground gives a hit for every triangle in the box.
         LayerMaskFilter? filter = FilterFor(layers);
-        _overlaps.Clear();
-        Query.CollideShape(_unitBox, in scale, in place, in offset, Jolt.CollisionCollectorType.AllHit, _overlaps, null, filter, null, null);
+        _near.Gather();
+        CollideBox(in within, filter);
         int count = 0;
-        for (int i = 0; i < _overlaps.Count && count < found.Length; i++)
+        for (int i = 0; i < _near.Count && count < found.Length; i++)
         {
-            Entity entity = EntityOf(_overlaps[i].BodyID2.ID);
-            if (entity.IsNone || found.Slice(0, count).Contains(entity))
+            uint id = _near.Let(i);
+            int row = RowOfBody(id);
+            if (row < 0)
             {
                 continue;
             }
 
-            found[count] = entity;
-            count++;
+            Jolt.BoundingBox bounds = _table.Bodies[row]!.WorldSpaceBounds;
+            Vector3 margin = new Vector3(OverlapMargin);
+            Bounds part = new Bounds(Vector3.Max(low, bounds.Min - margin), Vector3.Min(high, bounds.Max + margin));
+            if (CollideBox(in part, filter))
+            {
+                found[count] = _table.Map.GetEntity(row);
+                count++;
+            }
         }
 
         return count;
@@ -936,6 +947,7 @@ public sealed class PhysicsManager : IDisposable
         _jobs.Dispose();
         ClearCastSpheres();
         _unitBox.Dispose();
+        _near.Dispose();
         for (int bits = 0; bits < _layerFilters.Length; bits++)
         {
             _layerFilters[bits].Dispose();
@@ -1685,6 +1697,19 @@ public sealed class PhysicsManager : IDisposable
         hit.Normal = _table.Bodies[row]!.GetWorldSpaceSurfaceNormal(in subShape, in point);
         hit.Distance = along;
         return true;
+    }
+
+    private bool CollideBox(in Bounds box, LayerMaskFilter? layers)
+    {
+        Vector3 scale = box.Extents;
+        Matrix4x4 place = Matrix4x4.CreateTranslation(box.Center);
+        Vector3 offset = Vector3.Zero;
+
+        // A ground seen from below is touched as well: the box's middle may lie under it.
+        Jolt.CollideShapeSettings settings = new Jolt.CollideShapeSettings();
+        settings.BackFaceMode = Jolt.BackFaceMode.CollideWithBackFaces;
+        _overlaps.Clear();
+        return Query.CollideShape(_unitBox, in scale, in place, in settings, in offset, Jolt.CollisionCollectorType.AnyHit, _overlaps, null, layers, _near, null);
     }
 
     private LayerMaskFilter? FilterFor(LayerMask layers)
