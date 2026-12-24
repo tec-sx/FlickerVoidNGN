@@ -74,10 +74,16 @@ internal sealed class ActChooser
         return -1;
     }
 
-    /// <summary>What the version lacks with the cast as they stand; none for one that could play.</summary>
+    /// <summary>What the version lacks about the spot of the layout, with the cast as they stand; none for one that could play.</summary>
     public ActRefusal Ask(ActFile file, int version, ReadOnlySpan<Entity> cast, ActLayout layout)
     {
-        ActRefusal refusal = Try(file, version, cast, ReadOnlySpan<Vector3>.Empty, true, 0, layout);
+        ActRefusal refusal = AskWhen(file, file.Versions[version], cast);
+        if (refusal.Type == ActRefusalType.None)
+        {
+            _placer.Lay(file, file.Versions[version], cast, layout);
+            refusal = AskPlaces(file, file.Versions[version], cast, ReadOnlySpan<Vector3>.Empty, layout);
+        }
+
         refusal.Version = version;
         return refusal;
     }
@@ -85,6 +91,20 @@ internal sealed class ActChooser
     private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, int quarters, ActLayout layout)
     {
         ActVersion version = file.Versions[index];
+        ActRefusal refusal = AskWhen(file, version, cast);
+        if (refusal.Type != ActRefusalType.None)
+        {
+            return refusal;
+        }
+
+        _placer.Place(file, version, cast, turned, quarters, layout);
+        SetOnGround(file, layout);
+        return AskPlaces(file, version, cast, taken, layout);
+    }
+
+    // What each role has to be or do.
+    private ActRefusal AskWhen(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast)
+    {
         for (int role = 0; role < file.Roles.Length; role++)
         {
             ConditionSet when = version.When[role];
@@ -98,22 +118,29 @@ internal sealed class ActChooser
                 continue;
             }
 
-            RuleContext context = new RuleContext(cast[role], cast[0], _game.Facts, _game.EntityTags, _game.Entities);
+            // Asked of the role as its rules' target, with the one who leads as their instigator.
+            RuleContext context = new RuleContext(cast[0], cast[role], _game.Facts, _game.EntityTags, _game.Entities);
             if (!when.Evaluate(in context))
             {
-                return ActRefusal.Of(ActRefusalType.Condition, role, cast[role]);
+                ActRefusal refusal = ActRefusal.Of(ActRefusalType.Condition, role, cast[role]);
+                refusal.Failed = when.FindFailed(in context);
+                return refusal;
             }
         }
 
-        _placer.Place(file, version, cast, turned, quarters, layout);
-        SetOnGround(file, layout);
+        return default;
+    }
+
+    // What the version asks of where they stand and of the marks.
+    private ActRefusal AskPlaces(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, ActLayout layout)
+    {
         for (int i = 0; i < version.Needs.Length; i++)
         {
             ActNeed need = version.Needs[i];
-            ActRefusalType lacks = Ask(in need, cast, layout);
-            if (lacks != ActRefusalType.None)
+            ActRefusal refusal = Ask(in need, cast, layout);
+            if (refusal.Type != ActRefusalType.None)
             {
-                return ActRefusal.Of(lacks, need.Role, cast[need.Role]);
+                return refusal;
             }
         }
 
@@ -124,10 +151,14 @@ internal sealed class ActChooser
                 continue;
             }
 
-            ActRefusalType lacks = AskRoom(layout.Spot, layout.GetMark(role), version.Level, cast, taken);
+            float uneven;
+            ActRefusalType lacks = AskRoom(layout.Spot, layout.GetMark(role), version.Level, cast, taken, out uneven);
             if (lacks != ActRefusalType.None)
             {
-                return ActRefusal.Of(lacks, role, cast[role]);
+                ActRefusal refusal = ActRefusal.Of(lacks, role, cast[role]);
+                refusal.Is = uneven;
+                refusal.To = version.Level;
+                return refusal;
             }
         }
 
@@ -145,28 +176,52 @@ internal sealed class ActChooser
         }
     }
 
-    private ActRefusalType Ask(in ActNeed need, ReadOnlySpan<Entity> cast, ActLayout layout)
+    private ActRefusal Ask(in ActNeed need, ReadOnlySpan<Entity> cast, ActLayout layout)
     {
         Entity who = cast[need.Role];
         Entity other = cast[need.Other];
+        ActRefusal refusal = ActRefusal.Of(ActRefusalType.None, need.Role, who);
+        refusal.From = need.From;
+        refusal.To = need.To;
         if (need.Type != ActNeedType.Beside && (who.IsNone || other.IsNone))
         {
-            return ActRefusalType.Missing;
+            refusal.Type = ActRefusalType.Missing;
+            return refusal;
         }
 
+        bool isMet;
+        ActRefusalType lacks;
         switch (need.Type)
         {
             case ActNeedType.Distance:
-                return Vector3.Distance(_placer.GetGround(who), _placer.GetGround(other)) <= need.To ? ActRefusalType.None : ActRefusalType.TooFar;
+                refusal.Is = Vector3.Distance(_placer.GetGround(who), _placer.GetGround(other));
+                isMet = refusal.Is <= need.To;
+                lacks = ActRefusalType.TooFar;
+                break;
             case ActNeedType.Side:
-                return IsOnSide(who, other, need.From, need.To) ? ActRefusalType.None : ActRefusalType.WrongSide;
+                isMet = IsOnSide(who, other, need.From, need.To);
+                lacks = ActRefusalType.WrongSide;
+                break;
             case ActNeedType.Heights:
-                return IsTaller(who, other, need.From, need.To) ? ActRefusalType.None : ActRefusalType.WrongHeight;
+                isMet = TryCompare(who, other, out refusal.Is) && refusal.Is >= need.From && refusal.Is <= need.To;
+                lacks = ActRefusalType.WrongHeight;
+                break;
             case ActNeedType.Backed:
-                return IsBacked(layout, need.Role, need.To, cast) ? ActRefusalType.None : ActRefusalType.NothingBehind;
+                isMet = IsBacked(layout, need.Role, need.To, cast);
+                lacks = ActRefusalType.NothingBehind;
+                break;
             default:
-                return IsBeside(layout.Spot, need.Tag, need.To) ? ActRefusalType.None : ActRefusalType.NothingBeside;
+                isMet = IsBeside(layout.Spot, need.Tag, need.To);
+                lacks = ActRefusalType.NothingBeside;
+                break;
         }
+
+        if (!isMet)
+        {
+            refusal.Type = lacks;
+        }
+
+        return refusal;
     }
 
     private bool IsOnSide(Entity who, Entity other, float side, float within)
@@ -179,17 +234,15 @@ internal sealed class ActChooser
         return MathF.Abs(off) <= float.DegreesToRadians(within);
     }
 
-    private bool IsTaller(Entity who, Entity other, float from, float to)
+    // By how much the one is taller than the other.
+    private bool TryCompare(Entity who, Entity other, out float taller)
     {
         float first;
         float second;
-        if (!_placer.TryMeasureHeight(who, out first) || !_placer.TryMeasureHeight(other, out second))
-        {
-            return false;
-        }
-
-        float taller = first - second;
-        return taller >= from && taller <= to;
+        bool isKnown = _placer.TryMeasureHeight(who, out first);
+        isKnown &= _placer.TryMeasureHeight(other, out second);
+        taller = first - second;
+        return isKnown;
     }
 
     private bool IsBacked(ActLayout layout, int role, float within, ReadOnlySpan<Entity> cast)
@@ -216,23 +269,26 @@ internal sealed class ActChooser
         return false;
     }
 
-    private ActRefusalType AskRoom(Vector3 spot, Vector3 mark, float level, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken)
+    private ActRefusalType AskRoom(Vector3 spot, Vector3 mark, float level, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, out float uneven)
     {
+        uneven = 0;
         PathFinder paths = _game.Navigation.Paths;
         if (paths.TileCount == 0)
         {
             // No ways are worked out where nobody plays, as in the editor: there the ground is what is under the mark.
-            Ray down = new Ray(mark + new Vector3(0, EyeLine, 0), -Vector3.UnitY);
-            RayHit hit;
-            if (!_game.Physics.Raycast(in down, 2 * EyeLine, LayerMask.Of(PhysicsLayerType.Static), out hit))
+            Vector3 ground;
+            if (!_placer.TryFindGround(mark, out ground))
             {
                 return ActRefusalType.NoGround;
             }
 
-            if (MathF.Abs(hit.Point.Y - spot.Y) > level)
+            uneven = MathF.Abs(ground.Y - spot.Y);
+            if (uneven > level)
             {
                 return ActRefusalType.Uneven;
             }
+
+            mark.Y = ground.Y;
         }
         else if (paths.IsReady)
         {
@@ -242,7 +298,8 @@ internal sealed class ActChooser
                 return ActRefusalType.NoGround;
             }
 
-            if (MathF.Abs(ground.Y - spot.Y) > level)
+            uneven = MathF.Abs(ground.Y - spot.Y);
+            if (uneven > level)
             {
                 return ActRefusalType.Uneven;
             }

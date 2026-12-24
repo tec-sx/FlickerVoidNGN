@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Extensions.Acts;
 using Straylight.Extensions.Acts.Files;
 
 namespace Straylight.Editor.Core.Acts;
@@ -14,7 +15,7 @@ public interface IActEditing
     /// <summary>The number of the version shown in <see cref="File"/>; -1 for one that can't be played.</summary>
     int Shown { get; }
 
-    /// <summary>The lanes of the version's parts, which tell the part and the time shown.</summary>
+    /// <summary>The lanes of the version's parts, one after the other, which tell the time shown.</summary>
     SetupTimelinesViewModel Lanes { get; }
 
     /// <summary>The number of the role or thing chosen, or -1.</summary>
@@ -31,6 +32,20 @@ public interface IActEditing
 
     /// <summary>How tall who stands in is shown, 1 as they are.</summary>
     float GetSize(int role);
+
+    /// <summary>The size of the role's ghost, played beside whoever stands in; 0 for none.</summary>
+    float GetGhost(int role);
+
+    /// <summary>The part of the version that plays at the time of the lanes, and how long it has by then.</summary>
+    ActStateType FindPart(double time, out float from);
+
+    void ToggleGhost();
+
+    /// <summary>Shows the lanes of the role alone, or all again.</summary>
+    void ShowAlone(int role);
+
+    /// <summary>Shows the list of what the versions lack, or puts it away.</summary>
+    void ToggleLacks();
 
     void ChooseRole(int role);
 

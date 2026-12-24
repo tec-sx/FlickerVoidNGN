@@ -106,7 +106,7 @@ public abstract class CreationStage : IViewportMode, IDisposable
     }
 
     /// <summary>A key the viewport would else use; true when the stage took it. Escape leaves the stage unless it is taken.</summary>
-    public virtual bool KeyPressed(ViewportKey key)
+    public virtual bool KeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
         return false;
     }
@@ -150,7 +150,7 @@ public abstract class CreationStage : IViewportMode, IDisposable
     protected abstract void WriteEntities(JsonArray entities);
 
     /// <summary>Shows the scene as <see cref="WriteEntities"/> writes it now; the same again loads nothing.</summary>
-    protected void Show()
+    public void Show()
     {
         JsonArray entities = new JsonArray();
         WriteEntities(entities);

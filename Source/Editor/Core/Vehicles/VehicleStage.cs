@@ -138,8 +138,13 @@ public sealed class VehicleStage : CreationStage
         DriveChanged?.Invoke();
     }
 
-    public override bool KeyPressed(ViewportKey key)
+    public override bool KeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
+        if (modifiers != ChordModifiers.None)
+        {
+            return false;
+        }
+
         if (_driving)
         {
             if (key == ViewportKey.Escape)

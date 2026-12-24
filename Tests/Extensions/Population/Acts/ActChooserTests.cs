@@ -10,7 +10,7 @@ public sealed class ActChooserTests
     [Fact]
     public void TheFirstVersionThatFitsPlays()
     {
-        string wall = PairVersion("Wall", version: ", \"needs\": [ { \"need\": \"backed\", \"of\": \"Other\", \"to\": 1.4 } ]");
+        string wall = PairVersion("Wall", version: ", \"needs\": [ { \"type\": \"backed\", \"of\": \"Other\", \"to\": 1.4 } ]");
         string act = Versions(wall, PairVersion("Open"));
         using ActTableTestsBuilder open = Two().WithAct(act).Build();
         using ActTableTestsBuilder backed = Two().WithBox(new Vector3(0, 1, 1.4f), new Vector3(2, 1, 0.2f)).WithAct(act).Build();
@@ -25,7 +25,7 @@ public sealed class ActChooserTests
     [Fact]
     public void AVersionAsksOfEachRoleWhatItIs()
     {
-        string seated = PairVersion("Seated", version: ", \"when\": { \"Other\": [ { \"type\": \"hasTag\", \"on\": \"instigator\", \"tag\": \"Posture.Seated\" } ] }");
+        string seated = PairVersion("Seated", version: ", \"when\": { \"Other\": [ { \"type\": \"hasTag\", \"tag\": \"Posture.Seated\" } ] }");
         using ActTableTestsBuilder builder = Two().WithAct(Versions(seated, PairVersion("Standing"))).Build();
         int standing = builder.Start();
         builder.Acts.GetVersion(standing).Should().Be("Standing");
@@ -47,15 +47,15 @@ public sealed class ActChooserTests
 
         loose.Refuse().Should().Be("Usual: no room for Bram.");
         edge.Refuse().Should().Be("Usual: no ground to stand on for Bram.");
-        step.Refuse().Should().Be("Usual: the ground is too uneven for Bram.");
+        step.Refuse().Should().Be("Usual: the ground under Bram is 0.40 m off, wants at most 0.25.");
     }
 
     [Fact]
     public void TheSpotIsAsksWhereSomebodyStandsAndHowTallTheyAre()
     {
-        string behind = PairVersion("Behind", version: ", \"needs\": [ { \"need\": \"side\", \"of\": \"Lead\", \"against\": \"Other\", \"at\": \"behind\" } ]");
-        string child = PairVersion("Child", version: ", \"needs\": [ { \"need\": \"heights\", \"of\": \"Other\", \"against\": \"Lead\", \"from\": -1.2, \"to\": -0.3 } ]");
-        string near = PairVersion("Near", version: ", \"needs\": [ { \"need\": \"distance\", \"of\": \"Lead\", \"against\": \"Other\", \"to\": 3 } ]");
+        string behind = PairVersion("Behind", version: ", \"needs\": [ { \"type\": \"side\", \"of\": \"Lead\", \"against\": \"Other\", \"at\": \"behind\" } ]");
+        string child = PairVersion("Child", version: ", \"needs\": [ { \"type\": \"heights\", \"of\": \"Other\", \"against\": \"Lead\", \"from\": -1.2, \"to\": -0.3 } ]");
+        string near = PairVersion("Near", version: ", \"needs\": [ { \"type\": \"distance\", \"of\": \"Lead\", \"against\": \"Other\", \"to\": 3 } ]");
         string act = Versions(behind, child, near);
         using ActTableTestsBuilder small = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, -1), "Ada").WithPerson(Bram, new Vector3(0, 0, 1), "Bram", scale: 0.6f, yaw: 180).WithAct(act).Build();
         using ActTableTestsBuilder away = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, -1), "Ada").WithPerson(Bram, new Vector3(0, 0, 1), "Bram").WithAct(act).Build();
@@ -66,6 +66,21 @@ public sealed class ActChooserTests
         away.Acts.GetVersion(away.Start()).Should().Be("Behind");
         near2.Acts.GetVersion(near2.Start()).Should().Be("Near");
         far.Start().Should().Be(-1);
+    }
+
+    [Fact]
+    public void ARefusalSaysWhatWasMeasuredAndWhatIsWanted()
+    {
+        string near = PairVersion("Near", version: ", \"needs\": [ { \"type\": \"distance\", \"of\": \"Lead\", \"against\": \"Other\", \"to\": 1.5 } ]");
+        string child = PairVersion("Child", version: ", \"needs\": [ { \"type\": \"heights\", \"of\": \"Other\", \"against\": \"Lead\", \"from\": -0.9, \"to\": -0.3 } ]");
+        string seated = PairVersion("Seated", version: ", \"when\": { \"Other\": [ { \"type\": \"hasTag\", \"tag\": \"Posture.Seated\" } ] }");
+        using ActTableTestsBuilder far = Two().WithAct(Versions(near)).Build();
+        using ActTableTestsBuilder tall = Two().WithAct(Versions(child)).Build();
+        using ActTableTestsBuilder standing = Two().WithAct(Versions(seated)).Build();
+
+        far.Refuse().Should().Be("Near: Ada is 3.00 m away, wants at most 1.50.");
+        tall.Refuse().Should().Be("Child: Bram is 0.00 m taller, wants -0.90 to -0.30.");
+        standing.Refuse().Should().Be("Seated: Bram is not Posture.Seated.");
     }
 
     [Fact]

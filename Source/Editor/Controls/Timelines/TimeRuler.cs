@@ -115,7 +115,8 @@ public sealed class TimeRuler : TimelineControl
         TimelineDrawing.ShadeOutsidePeriod(context, timeline, bounds, ThemeColors.Fade(colors.Deep, 0.6));
         double time = TimelineDrawing.PositionOf(timeline);
         double x = timeline.Range.ToX(time);
-        bool showChip = ShowsPosition && x >= 0 && x <= bounds.Width;
+        // A strip in the ruler's own unit tells the time already.
+        bool showChip = ShowsPosition && SecondsPerUnit != 1 && x >= 0 && x <= bounds.Width;
         double left = showChip ? TimelineDrawing.ChipLeft(x, bounds.Width) : double.NegativeInfinity;
         DrawTicks(context, timeline, bounds, colors, left);
         if (ShowsRegions)

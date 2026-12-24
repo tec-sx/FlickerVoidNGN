@@ -137,7 +137,7 @@ public sealed class CarryTogetherTests : IDisposable
 
         taken.Should().BeTrue();
         can.Should().BeFalse();
-        why.Describe(file, game.Names).Should().Be("Apple Crate is in somebody's hands, sat on or broken.");
+        why.Describe(file, game).Should().Be("Apple Crate is in somebody's hands, sat on or broken.");
     }
 
     // The way between a hand and the place it reaches for, the longest of all that reach.

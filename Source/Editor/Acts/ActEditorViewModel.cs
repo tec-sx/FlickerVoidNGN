@@ -29,6 +29,9 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
     public const float Smallest = 0.85f;
     public const float Tallest = 1.15f;
 
+    /// <summary>What is picked from a list that changes with what is shown.</summary>
+    private static readonly string[] Picked = new string[] { nameof(Fit), nameof(Holder), nameof(SpotAt), nameof(CutUntil), nameof(Asked), nameof(VersionIndex) };
+
     private readonly ActLibrary _library;
     private readonly SetupTypes _types;
     private readonly FindContentFiles _files;
@@ -39,6 +42,7 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
     private ActFile? _file;
     private ActStage? _stage;
     private SetupTimelinesViewModel? _lanes;
+    private bool _isShowing;
     private int _version;
     private int _shown = -1;
     private int _revision;
@@ -99,12 +103,14 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
     public void Attach(ActStage stage)
     {
         _stage = stage;
-        _lanes = new SetupTimelinesViewModel(Path, _parts, KeepPart, _types, _files, stage)
+        _lanes = new SetupTimelinesViewModel(Path, _parts, KeepParts, _types, _files, stage)
         {
             ChecksSetup = false,
         };
+        _lanes.PropertyChanged += HandleLanesChanged;
+        _lanes.Timeline.SelectionChanged += HandleBandChosen;
         ShowTints();
-        OpenParts();
+        ShowBands();
         _lanes.IsShown = true;
         OnPropertyChanged(nameof(Lanes));
     }
@@ -131,6 +137,42 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
         return row is null ? 1 : (float)row.Size;
     }
 
+    public float GetGhost(int role)
+    {
+        ActRoleRow? row = FindRow(role);
+        return row is null || !row.HasGhost ? 0 : (float)row.GhostSize;
+    }
+
+    /// <summary>Shows the ghost of whoever is chosen, else the last person's, or takes away those that show.</summary>
+    public void ToggleGhost()
+    {
+        ActRoleRow? row = IsPersonChosen ? ChosenRow : null;
+        bool isShown = false;
+        for (int i = 0; i < Roles.Count; i++)
+        {
+            isShown |= Roles[i].HasGhost;
+            if (!IsPersonChosen && !Roles[i].IsThing)
+            {
+                row = Roles[i];
+            }
+        }
+
+        for (int i = 0; isShown && i < Roles.Count; i++)
+        {
+            Roles[i].HasGhost = false;
+        }
+
+        if (!isShown && row is not null)
+        {
+            row.HasGhost = true;
+        }
+    }
+
+    public void ToggleLacks()
+    {
+        ShowsLacks = !ShowsLacks;
+    }
+
     /// <summary>Others stand in, or as tall as they are shown now.</summary>
     public void ShowCast()
     {
@@ -141,6 +183,13 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
     public void MoveMark(int role, Vector2 at, float degrees)
     {
         string name = _file!.Roles[role].Name;
+        if (IsOnRing(name))
+        {
+            WriteRadius(at.Length());
+            Hold();
+            return;
+        }
+
         JsonObject mark = Inside(Inside(Version!, "marks"), name);
         WriteAt(mark, at);
         WriteDegrees(mark, degrees);
@@ -185,24 +234,27 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
         _revision++;
         string text = Fields.ToJsonString();
         _problems.Clear();
+        ListRoles();
+        ListVersions();
+        JsonObject? version = Version;
         using (JsonDocument document = JsonDocument.Parse(text))
         {
+            // While the version shown can't be read, as with a condition whose tag is still to come, it is shown as it last could.
             ActFile? file = _library.Read(document.RootElement, Path, _problems);
-            if (file is not null)
+            bool isWhole = file is not null && version is not null && file.FindVersion(NameOf(version, "Usual")) >= 0;
+            if (file is not null && (isWhole || _file is null || _file.Roles.Length != file.Roles.Length))
             {
                 _file = file;
             }
         }
 
-        ListRoles();
-        ListVersions();
-        JsonObject? version = Version;
         _shown = _file is null || version is null ? -1 : _file.FindVersion(NameOf(version, "Usual"));
         ListParts();
         ReadParts();
+        ReadRules();
         // Those who stand in are the scene's: it is written anew when a role came or went.
         _stage?.ShowCast();
-        OnPropertyChanged(string.Empty);
+        ShowAll();
     }
 
     protected override void ShowPart()
@@ -212,14 +264,39 @@ public sealed partial class ActEditorViewModel : CreationViewModel, IActEditing
             Roles[i].Show();
         }
 
-        // A new lane goes to whoever is chosen.
+        // A new lane goes to whoever is chosen, and the conditions shown are theirs.
         ActRoleRow? row = ChosenRow;
+        if (row is not null && row.Name != _asked)
+        {
+            _asked = row.Name;
+            ReadRules();
+        }
+
         if (row is not null && _lanes is not null)
         {
             _lanes.PickBinding(row.Name);
         }
 
+        ShowAll();
+    }
+
+    // A box whose list is another picks what it showed before in it, which is nobody's choice: what is written meanwhile is not taken,
+    // and what is chosen is told once more after the lists.
+    private void ShowAll()
+    {
+        if (_isShowing)
+        {
+            return;
+        }
+
+        _isShowing = true;
         OnPropertyChanged(string.Empty);
+        for (int i = 0; i < Picked.Length; i++)
+        {
+            OnPropertyChanged(Picked[i]);
+        }
+
+        _isShowing = false;
     }
 
     // The object under the name, made when the file has none.

@@ -1,9 +1,14 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Acts;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Extensions.Acts;
 using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Tests.Acts;
@@ -11,6 +16,15 @@ namespace Straylight.Editor.Tests.Acts;
 [Collection(GameCollection.Name)]
 public sealed class ActEditorViewModelTests : IDisposable
 {
+    // One second in, two that go round and one out.
+    private const string LastingAct = """
+        { "roles": [ { "name": "Lead" }, { "name": "Other" } ], "versions": [ { "name": "Standing",
+          "marks": { "Lead": { "at": [0, -0.45] }, "Other": { "at": [0, 0.45], "facing": 180 } },
+          "enter": { "lanes": [ { "binding": "Lead", "kind": "look", "clips": [ { "type": "look", "target": { "binding": "Other", "place": "head" }, "length": 1 } ] } ] },
+          "hold": { "lanes": [ { "binding": "Lead", "kind": "look", "clips": [ { "type": "look", "target": { "binding": "Other", "place": "head" }, "length": 2 } ] } ] },
+          "leave": { "lanes": [ { "binding": "Lead", "kind": "look", "clips": [ { "type": "look", "target": { "binding": "Other", "place": "head" }, "length": 1 } ] } ] } } ] }
+        """;
+
     private readonly ActEditorViewModelTestsBuilder _builder = new ActEditorViewModelTestsBuilder();
 
     public void Dispose()
@@ -27,7 +41,7 @@ public sealed class ActEditorViewModelTests : IDisposable
         editor.File!.People.Should().Be(2);
         editor.Shown.Should().Be(0);
         _builder.Main.Docks.Lanes.IsShown.Should().BeTrue();
-        editor.Lanes.Chosen.Should().Be("Enter");
+        editor.Lanes.Chosen.Should().Be("Mine");
         editor.Lanes.File!.Lanes.Count.Should().Be(5);
     }
 
@@ -132,5 +146,123 @@ public sealed class ActEditorViewModelTests : IDisposable
         ((JsonArray)enter["lanes"]![0]!["clips"]!).Count.Should().Be(2);
         _builder.Undo();
         editor.Lanes.File!.Lanes[0].Clips.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void ThePartsAreBandsOneAfterTheOtherAndEachIsKeptFromItsOwnStart()
+    {
+        ActEditorViewModel editor = _builder.BuildFrom(LastingAct);
+        SetupTimelinesViewModel lanes = editor.Lanes;
+
+        lanes.Timeline.Regions.Select(static band => band.Name).Should().Equal("Enter", "Hold", "Leave");
+        lanes.Timeline.Regions.Select(static band => band.Start).Should().Equal(0, 1, 3);
+        lanes.File!.Lanes.Should().ContainSingle("the same lane of all three parts is one");
+        lanes.File.Lanes[0].Clips.Select(static clip => clip.Start).Should().Equal(0, 1, 3);
+
+        lanes.AddAt(lanes.File.Lanes[0], 2.5);
+        lanes.ClipLength = 1;
+
+        JsonObject version = _builder.ReadVersion();
+        ((JsonArray)version["hold"]!["lanes"]![0]!["clips"]!).Count.Should().Be(2);
+        ((JsonArray)version["enter"]!["lanes"]![0]!["clips"]!).Count.Should().Be(1);
+        version["hold"]!["lanes"]![0]!["clips"]![1]!["start"]!.GetValue<double>().Should().BeApproximately(1.5, 1e-3);
+        double end = lanes.Timeline.Regions[2].Start;
+        end.Should().BeGreaterThan(3, "the hold has grown, so the leave moves along");
+        lanes.File.Lanes[0].Clips[2].Start.Should().BeApproximately((float)end, 1e-3f);
+        ((JsonArray)version["leave"]!["lanes"]![0]!["clips"]!)[0]!["start"].Should().BeNull("it is where it was in its part");
+    }
+
+    [Fact]
+    public void ThePartAndItsTimeAreThoseOfTheBandAtTheTimeShown()
+    {
+        ActEditorViewModel editor = _builder.BuildFrom(LastingAct);
+
+        float time;
+        editor.FindPart(0.5, out time).Should().Be(ActStateType.Enter);
+        editor.FindPart(1.25, out time).Should().Be(ActStateType.Hold);
+        time.Should().BeApproximately(0.25f, 1e-4f);
+        editor.FindPart(3.5, out time).Should().Be(ActStateType.Leave);
+        time.Should().BeApproximately(0.5f, 1e-4f);
+    }
+
+    [Fact]
+    public void WhatAVersionNeedsIsAddedByItsKindWithTheActsRolesToPickFrom()
+    {
+        ActEditorViewModel editor = _builder.Build();
+
+        editor.Needs!.AddKind("distance");
+        RuleFieldViewModel need = (RuleFieldViewModel)editor.Needs.Items[0];
+        ChoiceFieldViewModel of = (ChoiceFieldViewModel)need.Fields[0];
+        of.Value = of.Options[1];
+
+        editor.Problems.Should().BeEmpty();
+        editor.File!.Versions[0].Needs[0].Role.Should().Be(1);
+        _builder.ReadVersion()["needs"]!.ToJsonString().Should().Be("[{\"type\":\"distance\",\"of\":\"Other\"}]");
+        editor.Needs.Remove(editor.Needs.Items[0]);
+        _builder.ReadVersion().ContainsKey("needs").Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhatIsAskedOfARoleIsWrittenUnderTheRoleChosen()
+    {
+        ActEditorViewModel editor = _builder.Build();
+        editor.ChooseRole(1);
+
+        editor.When!.AddKind("hasTag");
+
+        RuleFieldViewModel rule = (RuleFieldViewModel)editor.When.Items[0];
+        AssetFieldViewModel tag = rule.Fields.OfType<AssetFieldViewModel>().Single();
+        tag.Picker.Choose("Role.Porter");
+        editor.When.Problem.Should().BeEmpty();
+        _builder.ReadVersion()["when"]!["Other"]!.ToJsonString().Should().Be("[{\"type\":\"hasTag\",\"tag\":\"Role.Porter\"}]");
+        editor.Asked = "Lead";
+        editor.When!.Items.Should().BeEmpty();
+        editor.AskedOfOthers.Should().Be("Other");
+    }
+
+    [Fact]
+    public void SomebodyPutInTheRingGivesUpTheirMarkAndTheRingIsMadeWiderByThem()
+    {
+        ActEditorViewModel editor = _builder.Build();
+        editor.ChooseRole(1);
+
+        editor.OnRing = true;
+        editor.MoveMark(1, new Vector2(0.6f, 0.8f), 0);
+
+        editor.Problems.Should().BeEmpty();
+        editor.RingRadius.Should().Be(100);
+        JsonObject version = _builder.ReadVersion();
+        ((JsonObject)version["marks"]!).ContainsKey("Other").Should().BeFalse();
+        editor.OnRing = false;
+        editor.Problems.Should().BeEmpty();
+        editor.HasMark.Should().BeTrue();
+        _builder.ReadVersion().ContainsKey("ring").Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheKeysOverTheStageStepTheLanesAndShowAGhost()
+    {
+        ActEditorViewModel editor = _builder.Build();
+        editor.Lanes.Time = 1;
+
+        Press(ViewportKey.Comma);
+        editor.Lanes.Time.Should().BeApproximately(1 - (1 / SetupTimelinesViewModel.FramesPerSecond), 1e-6);
+        Press(ViewportKey.Period);
+        editor.Lanes.Time.Should().BeApproximately(1, 1e-6);
+        Press(ViewportKey.End);
+        editor.Lanes.Time.Should().BeApproximately(2.4, 1e-3);
+        Press(ViewportKey.Home);
+        editor.Lanes.Time.Should().Be(0);
+        Press(ViewportKey.G);
+        editor.GetGhost(1).Should().Be(0.85f, "with nobody chosen it is the last person's");
+        Press(ViewportKey.G);
+        editor.GetGhost(1).Should().Be(0);
+        Press(ViewportKey.V, ChordModifiers.Shift);
+        editor.ShowsLacks.Should().BeFalse();
+    }
+
+    private void Press(ViewportKey key, ChordModifiers modifiers = ChordModifiers.None)
+    {
+        _builder.Main.Viewport.KeyPressed(key, ViewportButtons.None, modifiers).Should().BeTrue();
     }
 }

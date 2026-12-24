@@ -55,6 +55,13 @@ public sealed class ActLibrary : IDisposable
         return file;
     }
 
+    /// <summary>The fields each kind of need takes in a version of the act, by its name, for tools.</summary>
+    public Dictionary<string, RuleForm> ReadNeedForms(ActFile file)
+    {
+        ActNeedReader reader = new ActNeedReader(file, _rules.Tags);
+        return reader.ReadForms();
+    }
+
     public void Dispose()
     {
         _resources.Changed -= HandleChanged;

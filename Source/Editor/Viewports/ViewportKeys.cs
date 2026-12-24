@@ -112,8 +112,12 @@ public static class ViewportKeys
                 return ViewportKey.Space;
             case Key.Home:
                 return ViewportKey.Home;
+            case Key.End:
+                return ViewportKey.End;
             case Key.OemPeriod:
                 return ViewportKey.Period;
+            case Key.OemComma:
+                return ViewportKey.Comma;
             case Key.OemMinus:
             case Key.Subtract:
                 return ViewportKey.Minus;

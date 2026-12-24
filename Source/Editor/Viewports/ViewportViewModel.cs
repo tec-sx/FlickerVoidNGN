@@ -463,7 +463,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             return PressTransformKey(transform, key, modifiers);
         }
 
-        if (Creation is not null && modifiers == ChordModifiers.None && Creation.KeyPressed(key))
+        if (Creation is not null && Creation.KeyPressed(key, modifiers))
         {
             return true;
         }

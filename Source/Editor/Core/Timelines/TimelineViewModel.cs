@@ -57,6 +57,9 @@ public sealed partial class TimelineViewModel : ObservableObject
     /// <summary>What the ruler says over the time before the first region, such as "once" for bars that play before the first cue; null for nothing.</summary>
     public string? LeadLabel { get; set; }
 
+    /// <summary>The time up to which the lanes are shaded, such as while an act can still be cut; 0 for none.</summary>
+    public double ShadedUntil { get; set; }
+
     /// <summary>The region being drawn on the ruler, before it is made, or null.</summary>
     public TimelineRegion? Draft { get; set; }
 

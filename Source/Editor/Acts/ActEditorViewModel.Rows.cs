@@ -16,6 +16,8 @@ public sealed partial class ActEditorViewModel
     private const string OnSpot = "The spot";
     private const string Between = "Between them";
 
+    private bool _showsLacks = true;
+
     private static readonly string[] SourceWords = new string[] { "instigator", "target", "given", "found" };
     private static readonly string[] LeaveWords = new string[] { "stop", "carryOn", "close" };
 
@@ -61,6 +63,8 @@ public sealed partial class ActEditorViewModel
             {
                 renamed.StandInIndex = row.StandInIndex;
                 renamed.Size = row.Size;
+                renamed.GhostSize = row.GhostSize;
+                renamed.HasGhost = row.HasGhost;
             }
 
             Choose(RoleStart + name);
@@ -160,7 +164,13 @@ public sealed partial class ActEditorViewModel
     /// <summary>Whether the version says where the role chosen stands.</summary>
     public bool HasMark
     {
-        get { return IsRoleChosen && ChosenPlace is not null; }
+        get { return IsRoleChosen && ChosenPlace is not null && !OnRing; }
+    }
+
+    /// <summary>Whether the mark or the point chosen has a place of its own: not where one stays, nor in the ring.</summary>
+    public bool HasPlace
+    {
+        get { return (IsMeetChosen || HasMark) && !Stays; }
     }
 
     /// <summary>The place of the mark or the point chosen to the right of the spot, in centimetres.</summary>
@@ -269,7 +279,7 @@ public sealed partial class ActEditorViewModel
         }
         set
         {
-            if (value is null || ChosenPlace is null || value == Fit)
+            if (_isShowing || value is null || ChosenPlace is null || value == Fit)
             {
                 return;
             }
@@ -316,7 +326,7 @@ public sealed partial class ActEditorViewModel
         get { return ChosenPlace is null ? OnSpot : ReadText(ChosenPlace, "on", OnSpot); }
         set
         {
-            if (value is not null && IsMeetChosen && value != Holder)
+            if (!_isShowing && value is not null && IsMeetChosen && value != Holder)
             {
                 WriteText(ChosenPlace!, "on", value, OnSpot);
                 Hold();
@@ -388,7 +398,7 @@ public sealed partial class ActEditorViewModel
         }
         set
         {
-            if (value is not null && value != SpotAt)
+            if (!_isShowing && value is not null && value != SpotAt)
             {
                 JsonObject spot = Inside(Fields, "spot");
                 WriteText(spot, "at", value, Between);
@@ -452,7 +462,19 @@ public sealed partial class ActEditorViewModel
 
     public bool HasLacks
     {
-        get { return Lacks.Length > 0; }
+        get { return _showsLacks && Lacks.Length > 0; }
+    }
+
+    /// <summary>Whether the reasons are listed over the stage; they are until they are put away.</summary>
+    public bool ShowsLacks
+    {
+        get { return _showsLacks; }
+        set
+        {
+            _showsLacks = value;
+            OnPropertyChanged(nameof(ShowsLacks));
+            OnPropertyChanged(nameof(HasLacks));
+        }
     }
 
     private JsonObject? ChosenFields

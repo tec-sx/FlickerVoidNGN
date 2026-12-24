@@ -9,6 +9,9 @@ public sealed class ActLayout
 {
     public const int MostMeets = 8;
 
+    /// <summary>How near to a mark, in metres, the last step is taken straight onto it, without a way found.</summary>
+    public const float LastStep = 0.5f;
+
     /// <summary>The marks from the spot: right (x), over the ground (y) and ahead (z).</summary>
     private readonly Vector3[] _marks = new Vector3[ActFile.MostRoles];
     private readonly float[] _facings = new float[ActFile.MostRoles];

@@ -20,11 +20,26 @@
           </timelines:ButtonGroup.ItemTemplate>
         </timelines:ButtonGroup>
         <Border Classes="vsep" />
-        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding HasWall}" ToolTip.Tip="A wall to try the versions beside; drag it" AutomationProperties.Name="Wall">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{x:Static shell:LucideIcons.Wall}" />
-            <TextBlock Text="Wall" VerticalAlignment="Center" />
-          </StackPanel>
+        <ItemsControl ItemsSource="{Binding Pieces}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="acts:ActPieceRow">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsThere}" ToolTip.Tip="Try the versions on it; drag it" AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{Binding Icon}" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding Editor.ShowsLacks}" ToolTip.Tip="Why the versions can't play (Shift+V)" AutomationProperties.Name="Why the versions can't play">
+          <PathIcon Data="{x:Static shell:LucideIcons.Warning}" />
         </ToggleButton>
       </StackPanel>
     </Border>

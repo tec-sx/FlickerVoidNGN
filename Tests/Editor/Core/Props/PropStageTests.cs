@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Props;
 using Straylight.Editor.Props;
@@ -28,12 +29,12 @@ public sealed class PropStageTests : IDisposable
         PropEditorViewModel editor = _builder.Build();
         PropStage stage = _builder.Stage;
 
-        stage.KeyPressed(ViewportKey.F).Should().BeTrue();
+        stage.KeyPressed(ViewportKey.F, ChordModifiers.None).Should().BeTrue();
         _builder.Drag(new Vector3(-0.38f, 0.88f, 0.21f), new Vector3(0.38f, 0.68f, 0.21f));
         int drawer = editor.ChosenPart;
         editor.Slides.Should().BeTrue();
         stage.Tool.Should().Be(PropToolType.Move, "a front is made once and the hand is free again");
-        stage.KeyPressed(ViewportKey.D).Should().BeTrue();
+        stage.KeyPressed(ViewportKey.D, ChordModifiers.None).Should().BeTrue();
         _builder.Click(new Vector3(0, 0.3f, 0.21f));
 
         editor.Swings.Should().BeTrue();
@@ -52,7 +53,7 @@ public sealed class PropStageTests : IDisposable
     {
         PropEditorViewModel editor = _builder.Build();
 
-        _builder.Stage.KeyPressed(ViewportKey.D);
+        _builder.Stage.KeyPressed(ViewportKey.D, ChordModifiers.None);
         _builder.Click(new Vector3(0, 0.45f, 0.21f));
         editor.File.Parts.Length.Should().BeGreaterThan(5);
 
@@ -80,7 +81,7 @@ public sealed class PropStageTests : IDisposable
         PropEditorViewModel editor = _builder.Build();
         PropStage stage = _builder.Stage;
 
-        stage.KeyPressed(ViewportKey.B);
+        stage.KeyPressed(ViewportKey.B, ChordModifiers.None);
         _builder.Drag(new Vector3(-0.2f, 0.9f, 0.1f), new Vector3(0.1f, 0.9f, -0.1f));
         Vector2 foot = _builder.Find(new Vector3(0.1f, 0.9f, -0.1f));
         Vector2 up = _builder.Find(new Vector3(0.1f, 1.1f, -0.1f));
@@ -103,7 +104,7 @@ public sealed class PropStageTests : IDisposable
         _builder.Click(new Vector3(0, 0.5f, 0.21f));
         editor.IsPartChosen.Should().BeTrue();
 
-        _builder.Stage.KeyPressed(ViewportKey.S);
+        _builder.Stage.KeyPressed(ViewportKey.S, ChordModifiers.None);
         _builder.Drag(new Vector3(0.4f, 0.45f, 0), new Vector3(0.6f, 0.45f, 0));
 
         editor.SizeAcross.Should().BeApproximately(100, 2);
@@ -117,7 +118,7 @@ public sealed class PropStageTests : IDisposable
     {
         PropEditorViewModel editor = _builder.Build("Wardrobe");
 
-        _builder.Stage.KeyPressed(ViewportKey.L);
+        _builder.Stage.KeyPressed(ViewportKey.L, ChordModifiers.None);
         _builder.Click(new Vector3(0.2f, 0.7f, 0.3f));
 
         editor.IsLightChosen.Should().BeTrue();
@@ -135,7 +136,7 @@ public sealed class PropStageTests : IDisposable
         string before = _builder.ReadText();
         _builder.Show();
 
-        stage.KeyPressed(ViewportKey.T).Should().BeTrue();
+        stage.KeyPressed(ViewportKey.T, ChordModifiers.None).Should().BeTrue();
         stage.Trial.IsRunning.Should().BeTrue();
         _builder.Run(0.3f);
         stage.Trial.Knock();
@@ -157,7 +158,7 @@ public sealed class PropStageTests : IDisposable
         _builder.Show();
         stage.Trial.IsRunning.Should().BeTrue();
         stage.Trial.IsBroken.Should().BeFalse();
-        stage.KeyPressed(ViewportKey.Escape).Should().BeTrue("it ends the trial and not the creator");
+        stage.KeyPressed(ViewportKey.Escape, ChordModifiers.None).Should().BeTrue("it ends the trial and not the creator");
         _builder.Show();
 
         stage.Trial.FindProps(out prop);
@@ -174,7 +175,7 @@ public sealed class PropStageTests : IDisposable
         PropStage stage = _builder.Stage;
         _builder.Show();
 
-        stage.KeyPressed(ViewportKey.T);
+        stage.KeyPressed(ViewportKey.T, ChordModifiers.None);
         _builder.Run(0.2f);
         _builder.Click(new Vector3(-0.2f, 0.7f, 0.3f));
         _builder.Run(2);

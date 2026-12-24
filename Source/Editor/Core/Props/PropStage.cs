@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Gizmos;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
@@ -165,8 +166,13 @@ public sealed class PropStage : CreationStage
         Trial.Stop();
     }
 
-    public override bool KeyPressed(ViewportKey key)
+    public override bool KeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
+        if (modifiers != ChordModifiers.None)
+        {
+            return false;
+        }
+
         if (Trial.IsRunning)
         {
             if (key == ViewportKey.Escape || key == ViewportKey.T)

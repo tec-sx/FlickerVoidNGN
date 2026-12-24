@@ -209,7 +209,7 @@ public sealed class ActTableTestsBuilder : IDisposable
     {
         ActRefusal why;
         Acts.CanStart(Act, Find(lead), Find(target), given, out why).Should().BeFalse();
-        return why.Describe(Extension.Library.Find(Act), _game!.Names);
+        return why.Describe(Extension.Library.Find(Act), _game!);
     }
 
     public bool WasTold(ActEventType type)

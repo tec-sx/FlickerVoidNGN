@@ -57,6 +57,7 @@ public partial class SetupTimelinesView : UserControl
             AddBinding.IsVisible = false;
             TallToggle.IsVisible = false;
             Grip.IsVisible = false;
+            Ruler.SecondsPerUnit = 1;
         }
     }
 
@@ -80,11 +81,27 @@ public partial class SetupTimelinesView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key == Key.Space && Timelines is { } timelines && e.Source is not TextBox)
+        if (Timelines is not { } timelines || e.Source is TextBox || e.KeyModifiers != KeyModifiers.None)
         {
-            timelines.TogglePlay();
-            e.Handled = true;
+            return;
         }
+
+        switch (e.Key)
+        {
+            case Key.Space:
+                timelines.TogglePlay();
+                break;
+            case Key.OemComma:
+                timelines.StepFrames(-1);
+                break;
+            case Key.OemPeriod:
+                timelines.StepFrames(1);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>Plays on while playing, by the time that passed since the last frame.</summary>

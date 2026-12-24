@@ -19,6 +19,8 @@ public sealed class ActRoleRow : ObservableObject
     private readonly IReadOnlyList<ActStandIn> _choices;
     private int _standIn;
     private float _size = 1;
+    private float _ghostSize = ActEditorViewModel.Smallest;
+    private bool _hasGhost;
 
     public ActRoleRow(ActEditorViewModel editor, string name, int index, bool isThing, IReadOnlyList<ActStandIn> choices, int standIn)
     {
@@ -87,6 +89,32 @@ public sealed class ActRoleRow : ObservableObject
         {
             float size = Math.Clamp((float)value, ActEditorViewModel.Smallest, ActEditorViewModel.Tallest);
             if (SetProperty(ref _size, size))
+            {
+                _editor.ShowCast();
+            }
+        }
+    }
+
+    /// <summary>Whether they are played a second time beside the first, at another size, to see what a hand does then.</summary>
+    public bool HasGhost
+    {
+        get { return _hasGhost; }
+        set
+        {
+            if (SetProperty(ref _hasGhost, value))
+            {
+                _editor.ShowCast();
+            }
+        }
+    }
+
+    public double GhostSize
+    {
+        get { return Math.Round(_ghostSize, 2); }
+        set
+        {
+            float size = Math.Clamp((float)value, ActEditorViewModel.Smallest, ActEditorViewModel.Tallest);
+            if (SetProperty(ref _ghostSize, size) && _hasGhost)
             {
                 _editor.ShowCast();
             }

@@ -64,7 +64,7 @@ public sealed class VehicleStageTests : IDisposable
         LookFromTheSide();
         Vector3 pivot = _builder.Main.Viewport.Camera.Pivot;
 
-        stage.KeyPressed(ViewportKey.T).Should().BeTrue();
+        stage.KeyPressed(ViewportKey.T, ChordModifiers.None).Should().BeTrue();
         HashSet<ViewportKey> keys = new HashSet<ViewportKey>() { ViewportKey.W };
         ViewportInput input = new ViewportInput(ViewportButtons.None, false, keys, Vector2.Zero, 0);
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 30);
@@ -78,7 +78,7 @@ public sealed class VehicleStageTests : IDisposable
         stage.IsDriving.Should().BeTrue();
         stage.Reading.Speed.Should().BeGreaterThan(15);
         _builder.Main.Viewport.Camera.Pivot.Z.Should().BeGreaterThan(pivot.Z + 4, "the view goes along");
-        stage.KeyPressed(ViewportKey.Escape).Should().BeTrue("it ends the drive and not the creator");
+        stage.KeyPressed(ViewportKey.Escape, ChordModifiers.None).Should().BeTrue("it ends the drive and not the creator");
         stage.IsDriving.Should().BeFalse();
         _builder.Main.Viewport.Camera.Pivot.Z.Should().BeApproximately(pivot.Z, 0.5f);
         _builder.ReadFile().ToJsonString().Should().Be(before);
@@ -118,8 +118,8 @@ public sealed class VehicleStageTests : IDisposable
 
         bar.StartKey.Should().Be("J");
         bar.Tip.Should().Be("Test drive (J): I, A, S, D drive, Space is the hand brake, Esc puts it back");
-        stage.KeyPressed(ViewportKey.T).Should().BeFalse();
-        stage.KeyPressed(ViewportKey.J).Should().BeTrue();
+        stage.KeyPressed(ViewportKey.T, ChordModifiers.None).Should().BeFalse();
+        stage.KeyPressed(ViewportKey.J, ChordModifiers.None).Should().BeTrue();
         HashSet<ViewportKey> keys = new HashSet<ViewportKey>() { ViewportKey.I };
         ViewportInput input = new ViewportInput(ViewportButtons.None, false, keys, Vector2.Zero, 0);
         VehicleDriveKeys.Read(stage.Keys, VehicleDriveKeys.Forward, in input).Should().Be(1);
@@ -132,7 +132,7 @@ public sealed class VehicleStageTests : IDisposable
         _builder.Build("MotorBoat");
 
         _builder.Stage.CanDrive.Should().BeFalse();
-        _builder.Stage.KeyPressed(ViewportKey.T).Should().BeFalse();
+        _builder.Stage.KeyPressed(ViewportKey.T, ChordModifiers.None).Should().BeFalse();
     }
 
     private void LookFromTheSide()

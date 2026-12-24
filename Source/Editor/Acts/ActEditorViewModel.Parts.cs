@@ -47,7 +47,7 @@ public sealed partial class ActEditorViewModel
         get { return _version; }
         set
         {
-            if (value < 0 || value >= Versions.Count || value == _version)
+            if (_isShowing || value < 0 || value >= Versions.Count || value == _version)
             {
                 return;
             }
@@ -209,18 +209,24 @@ public sealed partial class ActEditorViewModel
             standIn = 0;
         }
 
-        double size = 1;
+        ActRoleRow? before = null;
         for (int i = 0; i < Roles.Count; i++)
         {
             if (Roles[i].Name == name && Roles[i].StandIn is not null)
             {
                 standIn = choices.IndexOf(Roles[i].StandIn!);
-                size = Roles[i].Size;
+                before = Roles[i];
             }
         }
 
         ActRoleRow row = new ActRoleRow(this, name, index, isThing, choices, standIn);
-        row.Size = size;
+        if (before is not null)
+        {
+            row.Size = before.Size;
+            row.GhostSize = before.GhostSize;
+            row.HasGhost = before.HasGhost;
+        }
+
         return row;
     }
 

@@ -215,6 +215,35 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         ShowLanes();
     }
 
+    /// <summary>Folds the lanes of all but the binding, or opens all again when it is alone already.</summary>
+    public void ToggleAlone(string binding)
+    {
+        HashSet<string> others = new HashSet<string>(StringComparer.Ordinal);
+        foreach (TimelineHeaderRow row in Rows)
+        {
+            if (row.IsBinding && row.Binding != binding)
+            {
+                others.Add(row.Binding);
+            }
+        }
+
+        bool isAlone = _folded.SetEquals(others);
+        _folded.Clear();
+        if (!isAlone)
+        {
+            _folded.UnionWith(others);
+        }
+
+        ShowLanes();
+    }
+
+    /// <summary>Draws the lanes again where the clips were moved in the file by its owner, keeping what is picked.</summary>
+    public void ShowMoved()
+    {
+        ShowLanes();
+        ShowTimes();
+    }
+
     /// <summary>Picks a binding, which a new lane goes under.</summary>
     public void PickBinding(string binding)
     {

@@ -47,6 +47,8 @@ public sealed partial class ViewportViewModel
     public void EnterCreator(CreationStage creator, string file, object? bar = null)
     {
         LeaveCreator();
+        // One that was open has left the level showing.
+        creator.Show();
         CreationBar = bar;
         CreatorFile = file;
         creator.ToolsChanged += ToolRail.Refresh;

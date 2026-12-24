@@ -43,6 +43,11 @@ public sealed class TimelineOverlay : TimelineControl
         Rect bounds = new(Bounds.Size);
         StyledColors colors = StyledColors.Read(this);
         double pulse = Pulse;
+        if (timeline.ShadedUntil > 0)
+        {
+            DrawShade(context, timeline, bounds, colors);
+        }
+
         foreach (TimelineRegion region in timeline.Regions)
         {
             Rect band = GetBand(timeline, region.Start, region.End, bounds);
@@ -70,6 +75,16 @@ public sealed class TimelineOverlay : TimelineControl
         double time = TimelineDrawing.PositionOf(timeline);
         double x = timeline.Range.ToX(time);
         TimelineDrawing.Position(context, x, bounds.Height, 0, null, colors.Accent, colors.AccentInk);
+    }
+
+    /// <summary>The shaded stretch with a line where it ends.</summary>
+    private static void DrawShade(DrawingContext context, TimelineViewModel timeline, Rect bounds, StyledColors colors)
+    {
+        Rect shade = GetBand(timeline, 0, timeline.ShadedUntil, bounds);
+        Color wash = ThemeColors.Fade(colors.Accent, 0.07);
+        Color edge = ThemeColors.Fade(colors.Accent, 0.7);
+        context.DrawRectangle(TimelineDrawing.Brush(wash), null, shade);
+        TimelineDrawing.VerticalLine(context, edge, shade.Right, 0, bounds.Height);
     }
 
     private static Rect GetBand(TimelineViewModel timeline, double start, double end, Rect bounds)

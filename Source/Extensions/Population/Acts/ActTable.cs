@@ -686,7 +686,7 @@ public sealed class ActTable
 
     private void Withdraw(ActRun run, ActRefusal why)
     {
-        _log.Write(LogLevel.Information, run.File.Path + " is called off: " + why.Describe(run.File, _game.Names));
+        _log.Write(LogLevel.Information, run.File.Path + " is called off: " + why.Describe(run.File, _game));
         Tell(ActEventType.Withdrawn, run.Id, run.File.Path, run.Cast[0], why);
         StopTheWalkers(run);
         Free(run);
@@ -926,13 +926,13 @@ public sealed class ActTable
     {
         if (file is null || why.Version < 0)
         {
-            _log.Write(LogLevel.Information, act + " does not start: " + why.Describe(file, _game.Names));
+            _log.Write(LogLevel.Information, act + " does not start: " + why.Describe(file, _game));
             return;
         }
 
         for (int version = 0; version < file.Versions.Length; version++)
         {
-            _log.Write(LogLevel.Information, act + " does not start: " + _why[version].Describe(file, _game.Names));
+            _log.Write(LogLevel.Information, act + " does not start: " + _why[version].Describe(file, _game));
         }
     }
 

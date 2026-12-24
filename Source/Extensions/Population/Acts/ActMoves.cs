@@ -19,9 +19,6 @@ namespace Straylight.Extensions.Acts;
 /// </summary>
 internal sealed class ActMoves
 {
-    // From here the last step is taken straight to the mark, without a way found.
-    private const float LastStep = 0.5f;
-
     private const float FollowSpeed = 1.7f;
     private const float LeastFollowSpeed = 0.9f;
     private const float FollowTurn = 5;
@@ -164,7 +161,7 @@ internal sealed class ActMoves
         float height = MathF.Abs(way.Y);
         way.Y = 0;
         MoverStateType state = Movers.GetState(who);
-        if (way.Length() <= LastStep && height < LastStep && state != MoverStateType.Off)
+        if (way.Length() <= ActLayout.LastStep && height < ActLayout.LastStep && state != MoverStateType.Off)
         {
             Movers.Stop(who);
             float yaw = run.Layout.GetFacing(role);
@@ -555,7 +552,7 @@ internal sealed class ActMoves
         for (int i = 0; i < 2; i++)
         {
             Vector3 ground;
-            if (paths.FindNearest(middle + side, GroundRange, out ground) && Vector3.Distance(ground, middle + side) < LastStep / 2)
+            if (paths.FindNearest(middle + side, GroundRange, out ground) && Vector3.Distance(ground, middle + side) < ActLayout.LastStep / 2)
             {
                 return ground;
             }

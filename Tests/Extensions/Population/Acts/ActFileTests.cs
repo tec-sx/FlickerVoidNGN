@@ -56,7 +56,7 @@ public sealed class ActFileTests
     [Fact]
     public void NoWrongValueStopsTheGame()
     {
-        string act = "{ \"tag\": 5, \"roles\": [ { \"name\": \"Lead\", \"leave\": \"never\", \"optional\": \"yes\" }, { \"name\": \"Other\", \"from\": 3 }, 7, { \"name\": \"Lead\" } ], \"things\": {}, \"spot\": { \"at\": \"Moon\", \"turnToPicture\": -5 }, \"versions\": [ 3, { \"needs\": [ { \"need\": \"luck\" }, 4 ], \"marks\": 6, \"meets\": [], \"enter\": [] } ] }";
+        string act = "{ \"tag\": 5, \"roles\": [ { \"name\": \"Lead\", \"leave\": \"never\", \"optional\": \"yes\" }, { \"name\": \"Other\", \"from\": 3 }, 7, { \"name\": \"Lead\" } ], \"things\": {}, \"spot\": { \"at\": \"Moon\", \"turnToPicture\": -5 }, \"versions\": [ 3, { \"needs\": [ { \"type\": \"luck\" }, 4 ], \"marks\": 6, \"meets\": [], \"enter\": [] } ] }";
         using ActTableTestsBuilder builder = new ActTableTestsBuilder().AllowingProblems().WithPerson(Ada, default, "Ada").WithPerson(Bram, new System.Numerics.Vector3(2, 0, 0), "Bram").WithAct(act).Build();
 
         int run = builder.Start();

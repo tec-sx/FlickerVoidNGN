@@ -19,10 +19,6 @@ internal sealed class ActFileReader
 
     private static readonly string[] Leaves = new string[] { "stop", "carryOn", "close" };
 
-    private static readonly string[] Needs = new string[] { "distance", "side", "heights", "backed", "beside" };
-
-    private static readonly string[] Sides = new string[] { "front", "right", "behind", "left" };
-
     private readonly RuleTypes _rules;
     private readonly AnimationReader _animations;
     private readonly List<string> _problems;
@@ -316,24 +312,11 @@ internal sealed class ActFileReader
         }
 
         List<ActNeed> needs = new List<ActNeed>();
+        ActNeedReader reader = new ActNeedReader(_file, _rules.Tags);
         foreach (JsonElement item in list.EnumerateArray())
         {
             FieldReader inside = fields.Over(item, fields.Where + "'s need");
-            ActNeed need = new ActNeed();
-            need.Type = (ActNeedType)inside.Word("need"u8, Needs, 0);
-            string of = inside.Text("of"u8, _file.Roles[0].Name);
-            string against = inside.Text("against"u8, _file.Roles[1].Name);
-            need.Role = FindRole(of, "a need is of");
-            need.Other = FindRole(against, "a need is against");
-            need.From = inside.Number("from"u8, -MostMetres, -MostMetres, MostMetres);
-            need.To = inside.Number("to"u8, need.Type == ActNeedType.Backed ? 0.6f : 2, -MostMetres, MostMetres);
-            need.Tag = inside.Tag("tag"u8, _rules.Tags);
-            if (need.Type == ActNeedType.Side)
-            {
-                need.From = 90 * inside.Word("at"u8, Sides, 0);
-                need.To = inside.Number("within"u8, 45, 1, 180);
-            }
-
+            ActNeed need = reader.Read(inside);
             needs.Add(need);
         }
 

@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Creations;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Setups.Timelines;
@@ -23,16 +24,19 @@ using Straylight.Framework.Entities;
 namespace Straylight.Editor.Core.Acts;
 
 /// <summary>
-/// An act on the workshop's ground: whoever stands in for its roles on their marks, posed at the time the lanes show. Marks and the
-/// points where hands meet are dragged on the ground, a mark is turned by its handle, and one that can't be stood on tells why.
+/// An act on the workshop's ground: whoever stands in for its roles on their marks, posed at the time the lanes show, and as ghosts
+/// others of another size. Marks, the points where hands meet and where everybody comes from are dragged on the ground, a mark is
+/// turned by its handle, and one that can't be stood on tells why.
 /// </summary>
-public sealed class ActStage : CreationStage, ITimelinePreview
+public sealed partial class ActStage : CreationStage, ITimelinePreview
 {
     /// <summary>The path the stage's scene is shown under; no file has it.</summary>
     public const string ScenePath = "Editor/Act/Stage.slscene";
 
     private const string GroundMaterial = "Engine/Rendering/Materials/Concrete.slmat";
     private const ulong FirstId = 0x5E1EC7ED00000510;
+    private const ulong FirstGhostId = 0x5E1EC7ED00000530;
+    private const ulong FirstPieceId = 0x5E1EC7ED00000550;
     private const float GroundSize = 60;
     private const float Over = 0.012f;
     private const float Radius = 0.26f;
@@ -40,12 +44,10 @@ public sealed class ActStage : CreationStage, ITimelinePreview
     private const float NearPixels = 14;
     private const float Snap = 0.05f;
     private const float SnapDegrees = 5;
-    private const float WallHalf = 1.2f;
     private const int AskAfter = 4;
 
     private static readonly EntityId GroundId = new EntityId(0x5E1EC7ED00000501);
     private static readonly EntityId LampId = new EntityId(0x5E1EC7ED00000502);
-    private static readonly EntityId WallId = new EntityId(0x5E1EC7ED00000503);
     private static readonly Vector4 SpotColor = new Vector4(1, 0.72f, 0.22f, 0.95f);
     private static readonly Vector4 WrongColor = new Vector4(0.95f, 0.28f, 0.2f, 1);
     private static readonly Vector4 Lit = new Vector4(1, 0.9f, 0.5f, 1);
@@ -56,28 +58,29 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         Mark,
         Facing,
         Meet,
-        Wall,
+        Start,
+        Piece,
     }
 
     private readonly IActEditing _editing;
     private readonly Entity[] _cast = new Entity[ActFile.MostRoles];
-    private readonly Entity[] _now = new Entity[ActFile.MostRoles];
+    private readonly Entity[] _others = new Entity[ActFile.MostRoles];
+    private readonly Entity[] _now = new Entity[2 * ActFile.MostRoles];
+    private readonly IReadOnlyList<ActPiece> _pieces = ActPiece.MakeAll();
     private readonly ActRefusal[] _why = new ActRefusal[ActFile.MostVersions];
     private readonly List<CharacterLabel> _labels = new List<CharacterLabel>();
     private ActRehearsal? _rehearsal;
     private int _revision = -1;
-    private string _part = string.Empty;
     private float _time;
     private int _waits;
-    private ActStateType _state;
     private bool _isShown;
-    private bool _hasWall;
-    private Vector3 _wall = new Vector3(0, 0, -1.1f);
+    private bool _hidesMarks;
     private GripType _held;
     private GripType _met;
     private int _heldIndex;
     private int _metIndex = -1;
     private Vector3 _pressed;
+    private float _level;
     private Vector2 _from;
     private float _fromDegrees;
 
@@ -88,15 +91,29 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         Show();
     }
 
-    /// <summary>Whether a wall stands on the stage, to try the versions beside one.</summary>
-    public bool HasWall
+    /// <summary>What can be put on the stage to try the versions on.</summary>
+    public IReadOnlyList<ActPiece> Pieces
     {
-        get { return _hasWall; }
-        set
+        get { return _pieces; }
+    }
+
+    /// <summary>The role's mark as it is laid now: to the right of the spot and ahead of it.</summary>
+    public Vector2 GetOffset(int role)
+    {
+        ActLayout? layout = _rehearsal?.Layout;
+        if (layout is null)
         {
-            _hasWall = value;
-            Show();
+            return Vector2.Zero;
         }
+
+        Vector3 offset = layout.GetOffset(role);
+        return new Vector2(offset.X, offset.Z);
+    }
+
+    public void PutPiece(ActPiece piece, bool isThere)
+    {
+        piece.IsThere = isThere;
+        StandAnew();
     }
 
     public override IReadOnlyList<CharacterLabel> Labels
@@ -110,10 +127,13 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         high = new Vector3(0.6f, 1.8f, 0.6f);
     }
 
-    /// <summary>Stands those in who are chosen now.</summary>
+    /// <summary>Stands those in who are chosen now; what a drag changes is stood there when it is let go, as a scene is loaded for it.</summary>
     public void ShowCast()
     {
-        Show();
+        if (_held == GripType.None)
+        {
+            Show();
+        }
     }
 
     /// <summary>A binding of an act is its role, or the spot.</summary>
@@ -141,10 +161,9 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         return names;
     }
 
-    /// <summary>Shows the part of the act at the request's time; the picture is the viewport's, so the shot only says who is a character.</summary>
+    /// <summary>Shows the act at the request's time; the picture is the viewport's, so the shot only says who is a character.</summary>
     public TimelineShot? Show(TimelinePreviewRequest request)
     {
-        _part = request.Timeline;
         _time = request.Time;
         Follow();
         ActFile? file = _editing.File;
@@ -179,30 +198,59 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         AskWhy();
     }
 
-    public override bool KeyPressed(ViewportKey key)
+    public override bool KeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
-        switch (key)
+        if (key == ViewportKey.Escape)
         {
-            case ViewportKey.Space:
-                _editing.Lanes.TogglePlay();
-                return true;
-            case ViewportKey.Home:
-                _editing.Lanes.ToStart();
-                return true;
-            case ViewportKey.Period:
-                _editing.Lanes.Time += 1 / SetupTimelinesViewModel.FramesPerSecond;
-                return true;
-            case ViewportKey.L:
-                _editing.Lanes.IsLooping = !_editing.Lanes.IsLooping;
-                return true;
-            case ViewportKey.V:
-                _editing.ShowNextVersion();
-                return true;
-            case ViewportKey.Escape:
-                return LetGo();
-            default:
-                return false;
+            return LetGo();
         }
+
+        KeyBinding? binding = Scene.Tools.Bindings.Find(ActKeys.Section, key, modifiers);
+        if (binding is null)
+        {
+            return false;
+        }
+
+        SetupTimelinesViewModel lanes = _editing.Lanes;
+        switch (binding.Id)
+        {
+            case ActKeys.Play:
+                lanes.TogglePlay();
+                break;
+            case ActKeys.Back:
+                lanes.StepFrames(-1);
+                break;
+            case ActKeys.On:
+                lanes.StepFrames(1);
+                break;
+            case ActKeys.Start:
+                lanes.ToStart();
+                break;
+            case ActKeys.End:
+                lanes.ToEnd();
+                break;
+            case ActKeys.Round:
+                lanes.IsLooping = !lanes.IsLooping;
+                break;
+            case ActKeys.Ghost:
+                _editing.ToggleGhost();
+                break;
+            case ActKeys.Marks:
+                _hidesMarks = !_hidesMarks;
+                break;
+            case ActKeys.Version:
+                _editing.ShowNextVersion();
+                break;
+            case ActKeys.Lacks:
+                _editing.ToggleLacks();
+                break;
+            default:
+                // The number from 1 the role's key ends with.
+                _editing.ShowAlone(binding.Id[binding.Id.Length - 1] - '1');
+                break;
+        }
+
+        return true;
     }
 
     public override void PointerPressed(Vector2 pixel, int width, int height)
@@ -222,16 +270,22 @@ public sealed class ActStage : CreationStage, ITimelinePreview
             _from = _editing.File!.Versions[_editing.Shown].Meets[_heldIndex].At;
             History.BeginGroup("Move " + _editing.File.Versions[_editing.Shown].Meets[_heldIndex].Name);
         }
-        else if (_held != GripType.Wall)
+        else if (_held == GripType.Mark || _held == GripType.Facing)
         {
             _editing.ChooseRole(_heldIndex);
-            ActMark mark = _editing.File!.Versions[_editing.Shown].Marks[_heldIndex];
-            _from = mark.At;
+            ActVersion version = _editing.File!.Versions[_editing.Shown];
+            ActMark mark = version.Marks[_heldIndex];
+            _from = IsOnRing(version, _heldIndex) ? GetOffset(_heldIndex) : mark.At;
             _fromDegrees = float.RadiansToDegrees(mark.Facing);
             History.BeginGroup("Move " + _editing.File.Roles[_heldIndex].Name);
         }
+        else if (_held == GripType.Start)
+        {
+            _editing.ChooseRole(_heldIndex);
+        }
 
-        TryMeetGround(pixel, width, height, GetHeldHeight(), out _pressed);
+        _level = GetHeldHeight(pixel, width, height);
+        TryMeetGround(pixel, width, height, _level, out _pressed);
     }
 
     public override void PointerMoved(Vector2 pixel, int width, int height)
@@ -243,16 +297,23 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         }
 
         Vector3 at;
-        if (!TryMeetGround(pixel, width, height, GetHeldHeight(), out at))
+        if (!TryMeetGround(pixel, width, height, _level, out at))
         {
             return;
         }
 
-        if (_held == GripType.Wall)
+        if (_held == GripType.Piece || _held == GripType.Start)
         {
-            _wall += at - _pressed;
+            if (_held == GripType.Piece)
+            {
+                _pieces[_heldIndex].Place += at - _pressed;
+            }
+            else
+            {
+                MoveStart(_heldIndex, at);
+            }
+
             _pressed = at;
-            Show();
             return;
         }
 
@@ -286,139 +347,28 @@ public sealed class ActStage : CreationStage, ITimelinePreview
 
     public override void PointerReleased()
     {
-        if (_held != GripType.None && _held != GripType.Wall)
+        GripType held = _held;
+        _held = GripType.None;
+        if (held == GripType.Mark || held == GripType.Facing || held == GripType.Meet)
         {
             History.EndGroup();
         }
 
-        _held = GripType.None;
-    }
-
-    public override void Draw(OverlayBuilder overlay)
-    {
-        _labels.Clear();
-        ActFile? file = _editing.File;
-        ActLayout? layout = _rehearsal?.Layout;
-        if (!_isShown || file is null || layout is null)
+        if (held != GripType.None)
         {
-            return;
-        }
-
-        Vector3 up = new Vector3(0, Over, 0);
-        overlay.AddLine(new Vector3(-0.09f, Over, 0), new Vector3(0.09f, Over, 0), SpotColor, 2);
-        overlay.AddLine(new Vector3(0, Over, -0.09f), new Vector3(0, Over, 0.16f), SpotColor, 2);
-        ActVersion version = file.Versions[_editing.Shown];
-        ActRefusal why = _why[_editing.Shown];
-        for (int role = 0; role < file.People; role++)
-        {
-            bool isWrong = why.Type != ActRefusalType.None && why.Role == role;
-            bool isThere = !_cast[role].IsNone;
-            DrawMark(overlay, layout, role, isThere, isWrong);
-            string note = isWrong ? why.GetText().Text : string.Empty;
-            if (isWrong || role == _editing.ChosenRole || (_met != GripType.None && _met != GripType.Meet && _metIndex == role))
-            {
-                _labels.Add(new CharacterLabel(layout.GetMark(role) + up, file.Roles[role].Name, CharacterLabelKind.Joint, note));
-            }
-        }
-
-        for (int i = 0; i < version.Meets.Length && i < ActLayout.MostMeets; i++)
-        {
-            Vector3 place = GetMeet(version, i);
-            bool isLit = i == _editing.ChosenMeet || (_met == GripType.Meet && _metIndex == i);
-            Vector4 color = isLit ? Lit : new Vector4(1, 1, 1, 0.85f);
-            Vector3 foot = new Vector3(place.X, Over, place.Z);
-            overlay.AddDashedLine(foot, place, color with { W = 0.4f }, 1);
-            overlay.AddHandle(place, 4, color, new Vector4(0.08f, 0.07f, 0.06f, 1));
-            if (isLit)
-            {
-                _labels.Add(new CharacterLabel(place, version.Meets[i].Name, CharacterLabelKind.Joint));
-            }
+            StandAnew();
         }
     }
 
     public override void Dispose()
     {
-        PointerReleased();
+        if (_held != GripType.None)
+        {
+            PointerReleased();
+        }
+
         EndRehearsal();
         base.Dispose();
-    }
-
-    protected override void WriteEntities(JsonArray entities)
-    {
-        JsonObject ground = new JsonObject();
-        ground["box"] = new JsonArray(GroundSize, 1, GroundSize);
-        ground["material"] = GroundMaterial;
-        JsonObject solid = new JsonObject();
-        solid["solid"] = ground;
-        Add(entities, GroundId, "Ground", new Vector3(0, -1, 0), 1, solid);
-        JsonObject lamp = new JsonObject();
-        lamp["range"] = 16;
-        lamp["intensity"] = 24;
-        lamp["castsShadows"] = true;
-        JsonObject light = new JsonObject();
-        light["pointLight"] = lamp;
-        Add(entities, LampId, "Lamp", new Vector3(2.6f, 4.2f, 2.8f), 1, light);
-        if (_hasWall)
-        {
-            JsonObject box = new JsonObject();
-            box["box"] = new JsonArray(2 * WallHalf, 2.2f, 0.16f);
-            box["material"] = GroundMaterial;
-            JsonObject wall = new JsonObject();
-            wall["solid"] = box;
-            Add(entities, WallId, "Wall", _wall, 1, wall);
-        }
-
-        ActFile? file = _editing.File;
-        for (int role = 0; file is not null && role < file.Roles.Length; role++)
-        {
-            ActStandIn? standIn = _editing.GetStandIn(role);
-            if (standIn is null)
-            {
-                continue;
-            }
-
-            float size = _editing.GetSize(role);
-            JsonObject kinds = (JsonObject)standIn.Kinds.DeepClone();
-            JsonObject? mover = kinds["mover"] as JsonObject;
-            float lift = 0;
-            if (mover is not null)
-            {
-                lift = ReadNumber(mover["groundOffset"]) * size;
-                mover["groundOffset"] = lift;
-            }
-
-            Add(entities, IdOf(role), file.Roles[role].Name, new Vector3(0, lift, 0), size, kinds);
-        }
-    }
-
-    private static EntityId IdOf(int role)
-    {
-        return new EntityId(FirstId + (ulong)role);
-    }
-
-    private static float ReadNumber(JsonNode? number)
-    {
-        return number is null ? 0 : (float)number;
-    }
-
-    private static Vector2 ToSnap(Vector2 at)
-    {
-        return new Vector2(MathF.Round(at.X / Snap) * Snap, MathF.Round(at.Y / Snap) * Snap);
-    }
-
-    private static void Add(JsonArray entities, EntityId id, string name, Vector3 position, float size, JsonObject kinds)
-    {
-        JsonObject place = new JsonObject();
-        place["position"] = new JsonArray(position.X, position.Y, position.Z);
-        if (size != 1)
-        {
-            place["scale"] = new JsonArray(size, size, size);
-        }
-
-        kinds["id"] = id.ToString();
-        kinds["name"] = name;
-        kinds["transform"] = place;
-        entities.Add(kinds);
     }
 
     // Stands the cast again where the file, the part or the scene is another, and plays on to the time shown.
@@ -433,31 +383,24 @@ public sealed class ActStage : CreationStage, ITimelinePreview
             return;
         }
 
-        bool isAnother = !_isShown || _rehearsal!.Layout is null || _revision != _editing.Revision || !ReferenceEquals(_rehearsal, extension!.Acts.Rehearsal);
-        for (int role = 0; role < _now.Length; role++)
+        ActsExtension acts = extension!;
+        bool isAnother = !_isShown || _rehearsal!.Layout is null || _revision != _editing.Revision || !ReferenceEquals(_rehearsal, acts.Acts.Rehearsal);
+        for (int role = 0; role < ActFile.MostRoles; role++)
         {
-            _now[role] = role < file.Roles.Length ? game.Names.Find(IdOf(role)) : Entity.None;
-            isAnother |= _now[role] != _cast[role];
+            bool isRole = role < file.Roles.Length;
+            _now[role] = isRole ? game.Names.Find(IdOf(role)) : Entity.None;
+            _now[ActFile.MostRoles + role] = isRole ? game.Names.Find(GhostIdOf(role)) : Entity.None;
+            isAnother |= _now[role] != _cast[role] || _now[ActFile.MostRoles + role] != _others[role];
         }
 
-        ActStateType state = ActStateType.Enter;
-        if (_part == "Hold")
-        {
-            state = ActStateType.Hold;
-        }
-        else if (_part == "Leave")
-        {
-            state = ActStateType.Leave;
-        }
-
-        if (isAnother || _state != state)
+        if (isAnother)
         {
             EndRehearsal();
-            _now.CopyTo(_cast, 0);
-            _state = state;
+            _now.AsSpan(0, ActFile.MostRoles).CopyTo(_cast);
+            _now.AsSpan(ActFile.MostRoles).CopyTo(_others);
             _revision = _editing.Revision;
-            _rehearsal = extension!.Acts.Rehearsal;
-            _isShown = _rehearsal.Show(file, _editing.Shown, _cast, state);
+            _rehearsal = acts.Acts.Rehearsal;
+            _isShown = _rehearsal.Show(file, _editing.Shown, _cast, _others);
             if (_isShown)
             {
                 _waits = AskAfter;
@@ -467,7 +410,9 @@ public sealed class ActStage : CreationStage, ITimelinePreview
 
         if (_isShown)
         {
-            _rehearsal!.PlayTo(_time);
+            float time;
+            ActStateType part = _editing.FindPart(_time, out time);
+            _rehearsal!.PlayTo(part, time);
         }
     }
 
@@ -495,7 +440,7 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         string[] lacks = new string[file.Versions.Length];
         for (int version = 0; version < lacks.Length; version++)
         {
-            lacks[version] = _why[version].Type == ActRefusalType.None ? string.Empty : _why[version].Describe(file, Scene.Game.Names);
+            lacks[version] = _why[version].Type == ActRefusalType.None ? string.Empty : _why[version].Describe(file, Scene.Game);
         }
 
         _editing.Tell(lacks);
@@ -525,96 +470,6 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         _isShown = false;
     }
 
-    private void DrawMark(OverlayBuilder overlay, ActLayout layout, int role, bool isThere, bool isWrong)
-    {
-        Vector3 up = new Vector3(0, Over, 0);
-        Vector3 place = layout.GetMark(role) + up;
-        float yaw = layout.GetFacing(role);
-        Vector3 ahead = new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw));
-        bool isMet = _metIndex == role && (_met == GripType.Mark || _met == GripType.Facing);
-        bool isLit = role == _editing.ChosenRole || isMet;
-        Vector4 color = isWrong ? WrongColor : ActColors.Get(role, isThere ? 1 : 0.5f);
-        Span<Vector3> disc = stackalloc Vector3[24];
-        for (int i = 0; i < disc.Length; i++)
-        {
-            float angle = MathF.Tau * i / disc.Length;
-            disc[i] = place + (Radius * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle)));
-        }
-
-        overlay.AddFill(disc, color with { W = isLit ? 0.45f : 0.25f });
-        overlay.AddLoop(disc, color, isLit ? 3 : 2, !isThere);
-        overlay.AddLine(place + (ahead * Radius), place + (ahead * Handle), color, 2);
-        overlay.AddDot(place + (ahead * Handle), _met == GripType.Facing && isMet ? 6 : 4, color);
-    }
-
-    // What the pointer is over: the points where hands meet first, then a mark's handle, then the mark itself.
-    private void Find(Vector2 pixel, int width, int height)
-    {
-        _met = GripType.None;
-        _metIndex = -1;
-        ActFile? file = _editing.File;
-        ActLayout? layout = _rehearsal?.Layout;
-        if (!_isShown || file is null || layout is null)
-        {
-            return;
-        }
-
-        ActVersion version = file.Versions[_editing.Shown];
-        float least = NearPixels;
-        for (int i = 0; i < version.Meets.Length && i < ActLayout.MostMeets; i++)
-        {
-            Take(GripType.Meet, i, GetMeet(version, i), pixel, width, height, ref least);
-        }
-
-        for (int role = 0; role < file.People && _met == GripType.None; role++)
-        {
-            if (!version.Marks[role].IsSet || version.Marks[role].Stays)
-            {
-                continue;
-            }
-
-            float yaw = layout.GetFacing(role);
-            Vector3 ahead = new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw));
-            Take(GripType.Facing, role, layout.GetMark(role) + (ahead * Handle), pixel, width, height, ref least);
-        }
-
-        Vector3 at;
-        if (_met != GripType.None || !TryMeetGround(pixel, width, height, 0, out at))
-        {
-            return;
-        }
-
-        float nearest = Radius;
-        for (int role = 0; role < file.People; role++)
-        {
-            Vector3 way = at - layout.GetMark(role);
-            way.Y = 0;
-            if (way.Length() < nearest && version.Marks[role].IsSet && !version.Marks[role].Stays)
-            {
-                nearest = way.Length();
-                _met = GripType.Mark;
-                _metIndex = role;
-            }
-        }
-
-        if (_met == GripType.None && _hasWall && MathF.Abs(at.X - _wall.X) < WallHalf && MathF.Abs(at.Z - _wall.Z) < Radius)
-        {
-            _met = GripType.Wall;
-        }
-    }
-
-    private void Take(GripType grip, int index, Vector3 place, Vector2 pixel, int width, int height, ref float least)
-    {
-        Vector2 shown = Camera.Project(place, width, height);
-        float far = Vector2.Distance(shown, pixel);
-        if (far < least)
-        {
-            least = far;
-            _met = grip;
-            _metIndex = index;
-        }
-    }
-
     // A point of a thing is where the thing has it now.
     private Vector3 GetMeet(ActVersion version, int index)
     {
@@ -627,14 +482,25 @@ public sealed class ActStage : CreationStage, ITimelinePreview
         return _rehearsal.Layout!.GetMeet(index);
     }
 
-    private float GetHeldHeight()
+    // How high over the ground it is taken hold of: what is dragged stays under the pointer at that height.
+    private float GetHeldHeight(Vector2 pixel, int width, int height)
     {
-        if (_held != GripType.Meet)
+        switch (_held)
         {
-            return 0;
+            case GripType.Meet:
+                return GetMeet(_editing.File!.Versions[_editing.Shown], _heldIndex).Y;
+            case GripType.Mark:
+            case GripType.Facing:
+                return _rehearsal!.GetStand(_heldIndex).Y;
+            case GripType.Piece:
+                ActPiece piece = _pieces[_heldIndex];
+                Ray ray = Camera.GetRay(pixel, width, height);
+                float distance;
+                ray.IntersectBox(piece.Place + piece.Low, piece.Place + piece.High, out distance);
+                return ray.Origin.Y + (distance * ray.Direction.Y);
+            default:
+                return 0;
         }
-
-        return GetMeet(_editing.File!.Versions[_editing.Shown], _heldIndex).Y;
     }
 
     private bool TryMeetGround(Vector2 pixel, int width, int height, float level, out Vector3 at)

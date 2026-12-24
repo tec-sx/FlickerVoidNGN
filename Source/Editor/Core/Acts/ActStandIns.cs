@@ -86,34 +86,38 @@ public static class ActStandIns
         return sorted;
     }
 
-    /// <summary>The one called as the act calls it first, then the plain box and those with the name in theirs.</summary>
+    /// <summary>The one most like what the act calls it first, a prop before what is only a shape, then the plain box and the others.</summary>
     public static List<ActStandIn> SortThings(List<ActStandIn> things, string name)
     {
         List<ActStandIn> sorted = new List<ActStandIn>(things);
-        ActStandIn box = things[things.Count - 1];
-        sorted.Remove(box);
-        sorted.Insert(0, box);
+        ActStandIn first = things[things.Count - 1];
+        sorted.Remove(first);
+        sorted.Insert(0, first);
+        int best = 0;
         for (int i = 0; i < things.Count; i++)
         {
-            if (things[i].Name == name)
+            int likeness = Compare(things[i], name);
+            if (likeness > best)
             {
-                sorted.Remove(things[i]);
-                sorted.Insert(0, things[i]);
-                return sorted;
+                best = likeness;
+                first = things[i];
             }
         }
 
-        for (int i = 0; i < things.Count; i++)
-        {
-            if (things[i].Name.Contains(name, StringComparison.OrdinalIgnoreCase))
-            {
-                sorted.Remove(things[i]);
-                sorted.Insert(0, things[i]);
-                return sorted;
-            }
-        }
-
+        sorted.Remove(first);
+        sorted.Insert(0, first);
         return sorted;
+    }
+
+    private static int Compare(ActStandIn thing, string name)
+    {
+        if (!thing.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        int likeness = thing.Name == name ? 2 : 1;
+        return thing.Kinds.ContainsKey("prop") ? likeness + 2 : likeness;
     }
 
     // A tag is carried by who has it or one under it.

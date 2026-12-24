@@ -1,5 +1,8 @@
+using System.Globalization;
 using Straylight.Extensions.Acts.Files;
+using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Extensions.Acts.Placing;
@@ -16,6 +19,14 @@ public struct ActRefusal
     public int Role;
 
     public Entity Who;
+
+    /// <summary>The condition that fails, for a reason that is one.</summary>
+    public Condition? Failed;
+
+    /// <summary>What was measured and the least and the most that is wanted, in metres, for a reason that is about a number.</summary>
+    public float Is;
+    public float From;
+    public float To;
 
     public static ActRefusal Of(ActRefusalType type, int role, Entity who)
     {
@@ -62,7 +73,7 @@ public struct ActRefusal
     }
 
     /// <summary>The reason as a designer reads it: <c>Standing: no room for Bram.</c> Makes text, so it is not for every frame.</summary>
-    public string Describe(ActFile? file, EntityNames names)
+    public string Describe(ActFile? file, Game game)
     {
         string role = string.Empty;
         string version = string.Empty;
@@ -75,16 +86,16 @@ public struct ActRefusal
             }
         }
 
-        string who = names.GetName(Who);
+        string who = game.Names.GetName(Who);
         if (who.Length == 0)
         {
             who = role;
         }
 
-        return version + Say(role, who);
+        return version + Say(role, who, game.Tags);
     }
 
-    private string Say(string role, string who)
+    private string Say(string role, string who, TagRegistry tags)
     {
         switch (Type)
         {
@@ -105,13 +116,19 @@ public struct ActRefusal
             case ActRefusalType.TooHeavy:
                 return who + " is too heavy for those who are there.";
             case ActRefusalType.Condition:
-                return who + " is not as " + role + " has to be.";
+                HasTag? carries = Failed as HasTag;
+                if (carries is null || carries.Tag.IsNone)
+                {
+                    return who + " does not meet what is asked of them.";
+                }
+
+                return who + " is not " + tags.GetName(carries.Tag) + ".";
             case ActRefusalType.TooFar:
-                return who + " is too far away.";
+                return who + " is " + Write(Is) + " m away, wants at most " + Write(To) + ".";
             case ActRefusalType.WrongSide:
                 return who + " stands on the wrong side.";
             case ActRefusalType.WrongHeight:
-                return who + " is too tall or too short.";
+                return who + " is " + Write(Is) + " m taller, wants " + Write(From) + " to " + Write(To) + ".";
             case ActRefusalType.NothingBehind:
                 return "nothing to lean on behind " + who + ".";
             case ActRefusalType.NothingBeside:
@@ -119,7 +136,7 @@ public struct ActRefusal
             case ActRefusalType.NoGround:
                 return "no ground to stand on for " + who + ".";
             case ActRefusalType.Uneven:
-                return "the ground is too uneven for " + who + ".";
+                return "the ground under " + who + " is " + Write(Is) + " m off, wants at most " + Write(To) + ".";
             case ActRefusalType.NoRoom:
                 return "no room for " + who + ".";
             case ActRefusalType.InTheWay:
@@ -131,5 +148,10 @@ public struct ActRefusal
             default:
                 return who + " walked away.";
         }
+    }
+
+    private static string Write(float metres)
+    {
+        return metres.ToString("0.00", CultureInfo.InvariantCulture);
     }
 }

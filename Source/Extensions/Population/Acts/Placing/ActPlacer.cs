@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Acts.Files;
 using Straylight.Extensions.Character.Stances;
 using Straylight.Framework;
@@ -8,6 +9,8 @@ using Straylight.Framework.Animation.Skeletons;
 using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Navigation.Movers;
+using Straylight.Framework.Physics;
+using Straylight.Framework.Physics.Layers;
 
 namespace Straylight.Extensions.Acts.Placing;
 
@@ -18,6 +21,9 @@ namespace Straylight.Extensions.Acts.Placing;
 internal sealed class ActPlacer
 {
     private const float Near = 1e-3f;
+
+    // How far over and under a mark its ground is looked for where no ways are worked out.
+    private const float GroundRange = 1;
 
     private readonly Game _game;
     private readonly StanceFinder _stances;
@@ -130,6 +136,21 @@ internal sealed class ActPlacer
         }
 
         return _game.Transforms.GetWorldPosition(who);
+    }
+
+    /// <summary>What is under the mark where no ways are worked out, as in a tool; false for nothing.</summary>
+    public bool TryFindGround(Vector3 mark, out Vector3 ground)
+    {
+        ground = mark;
+        Ray down = new Ray(mark + new Vector3(0, GroundRange, 0), -Vector3.UnitY);
+        RayHit hit;
+        if (!_game.Physics.Raycast(in down, 2 * GroundRange, LayerMask.Of(PhysicsLayerType.Static), out hit))
+        {
+            return false;
+        }
+
+        ground = hit.Point;
+        return true;
     }
 
     public float GetYaw(Entity who)

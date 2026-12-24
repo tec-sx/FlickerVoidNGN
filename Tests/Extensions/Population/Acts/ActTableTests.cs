@@ -509,36 +509,85 @@ public sealed class ActTableTests
     }
 
     [Fact]
-    public void AToolStandsTheCastOnTheirMarksAndPlaysAPartToAnyTimeForwardAndBack()
+    public void AToolStandsTheCastOnTheirMarksAndPlaysThePartsToAnyTimeForwardAndBack()
     {
         using ActTableTestsBuilder builder = Porters().Build();
         ActFile file = builder.Extension.Library.Find(ActTableTestsBuilder.Act)!;
         Entity[] cast = new Entity[] { builder.Find(Ada), builder.Find(Bram), Entity.None, Entity.None, builder.Find(Crate) };
         ActRehearsal rehearsal = builder.Acts.Rehearsal;
 
-        bool isShown = rehearsal.Show(file, 0, cast, ActStateType.Enter);
+        bool isShown = rehearsal.Show(file, 0, cast, ReadOnlySpan<Entity>.Empty);
         Vector3 stands = builder.Place(Ada);
-        rehearsal.PlayTo(1.2f);
+        rehearsal.PlayTo(ActStateType.Enter, 1.2f);
         float lifted = builder.Place(Crate).Y;
         builder.Run(0.5f);
         float after = builder.Place(Crate).Y;
-        rehearsal.PlayTo(0.1f);
+        rehearsal.PlayTo(ActStateType.Leave, 1.1f);
+        float down = builder.Place(Crate).Y;
+        rehearsal.PlayTo(ActStateType.Hold, 0.4f);
+        float held = builder.Place(Crate).Y;
+        rehearsal.PlayTo(ActStateType.Hold, 0.1f);
+        float round = builder.Place(Crate).Y;
+        rehearsal.PlayTo(ActStateType.Enter, 0.1f);
         float back = builder.Place(Crate).Y;
         ActRefusal[] why = new ActRefusal[1];
         rehearsal.Ask(why);
-        bool isHolding = rehearsal.Show(file, 0, cast, ActStateType.Hold);
-        float held = builder.Place(Crate).Y;
         rehearsal.End();
 
         isShown.Should().BeTrue();
         Vector3.Distance(stands, new Vector3(-0.5f, 0, 0)).Should().BeLessThan(0.001f, "nobody walks there");
         lifted.Should().BeApproximately(0.6f, 0.01f);
         after.Should().BeApproximately(lifted, 0.01f, "it does not go on by itself");
+        down.Should().BeApproximately(0, 0.01f, "the last part puts down what the first one lifted");
+        held.Should().BeApproximately(0.6f, 0.001f);
+        round.Should().BeApproximately(0.6f, 0.001f);
         back.Should().BeApproximately(0, 0.001f);
         why[0].Type.Should().Be(ActRefusalType.None);
-        isHolding.Should().BeTrue();
-        held.Should().BeApproximately(0.6f, 0.001f);
         builder.Acts.TryFindRun(builder.Find(Ada), out _, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASecondCastPlaysTheSameBesideTheFirstOnTheMarksThatFitIt()
+    {
+        string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" } ], \"versions\": [ { \"name\": \"Usual\", \"marks\": { \"Lead\": { \"at\": [0, -0.4] }, \"Other\": { \"at\": [0, 0.4], \"facing\": 180 } }, "
+            + "\"meets\": { \"Hands\": { \"joint\": \"upperarm_r\", \"of\": [\"Other\"] } }, \"enter\": { \"lanes\": [ " + Play("Lead", "Give.slclip") + " ] } } ] }";
+        using ActTableTestsBuilder builder = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, -2), "Ada").WithPerson(Bram, new Vector3(0, 0, 2), "Bram")
+            .WithPerson(Cato, new Vector3(2, 0, -2), "Cato").WithPerson(Daan, new Vector3(2, 0, 2), "Daan", scale: 0.85f).WithAct(act).Build();
+        ActFile file = builder.Extension.Library.Find(ActTableTestsBuilder.Act)!;
+        ActRehearsal rehearsal = builder.Acts.Rehearsal;
+
+        rehearsal.Show(file, 0, new Entity[] { builder.Find(Ada), builder.Find(Bram) }, new Entity[] { builder.Find(Cato), builder.Find(Daan) });
+        rehearsal.PlayTo(ActStateType.Enter, 0.5f);
+        string first = builder.Playing(Ada);
+        string second = builder.Playing(Cato);
+
+        Vector3.Distance(builder.Place(Bram), builder.Place(Daan)).Should().BeLessThan(0.001f);
+        first.Should().NotBeEmpty();
+        second.Should().Be(first);
+        rehearsal.End();
+        builder.Playing(Cato).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AToolIsToldWhatAVersionLacksWhereItShowsItAndStandsThemOnTheGroundThere()
+    {
+        string act = "{ \"roles\": [ { \"name\": \"Lead\" }, { \"name\": \"Other\" } ], \"versions\": [ "
+            + PairVersion("Near", version: ", \"needs\": [ { \"type\": \"distance\", \"of\": \"Lead\", \"against\": \"Other\", \"to\": 1 } ]") + ", " + PairVersion("Usual") + " ] }";
+        using ActTableTestsBuilder builder = new ActTableTestsBuilder().WithPerson(Ada, new Vector3(0, 0, -2), "Ada").WithPerson(Bram, new Vector3(0, 0, 2), "Bram")
+            .WithBox(new Vector3(0, 0.05f, 1.2f), new Vector3(1, 0.05f, 1)).WithAct(act).Build();
+        ActFile file = builder.Extension.Library.Find(ActTableTestsBuilder.Act)!;
+        ActRehearsal rehearsal = builder.Acts.Rehearsal;
+        ActRefusal[] why = new ActRefusal[2];
+
+        rehearsal.Show(file, 1, new Entity[] { builder.Find(Ada), builder.Find(Bram) }, ReadOnlySpan<Entity>.Empty);
+        rehearsal.Ask(why);
+
+        why[0].Type.Should().Be(ActRefusalType.TooFar, "they came from four metres apart");
+        why[1].Type.Should().Be(ActRefusalType.None);
+        rehearsal.GetStand(0).Y.Should().BeApproximately(0, 0.001f);
+        rehearsal.GetStand(1).Y.Should().BeApproximately(0.1f, 0.001f);
+        builder.Place(Bram).Y.Should().BeApproximately(0.1f, 0.001f);
+        rehearsal.End();
     }
 
     [Fact]
