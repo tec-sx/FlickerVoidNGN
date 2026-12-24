@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
@@ -12,7 +13,6 @@ namespace Straylight.Framework.Direction;
 /// <summary>What Direction's files and kinds share beyond <see cref="FieldReader"/>: parsing, curves and writing.</summary>
 internal static class DirectionReading
 {
-    private static readonly JsonDocumentOptions Options = CreateOptions();
     private static readonly string[] EaseNames = new string[] { "smooth", "linear", "constant", "free" };
 
     /// <summary>Parses a whole file, comments and trailing commas allowed; a file that is not JSON throws <see cref="InvalidDataException"/>.</summary>
@@ -20,7 +20,7 @@ internal static class DirectionReading
     {
         try
         {
-            return JsonDocument.Parse(file, Options);
+            return JsonDocument.Parse(file, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -108,13 +108,5 @@ internal static class DirectionReading
         }
 
         return FieldReader.TryReadNumbers(value, values);
-    }
-
-    private static JsonDocumentOptions CreateOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 }

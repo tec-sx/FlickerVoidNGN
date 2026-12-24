@@ -43,12 +43,9 @@ public sealed class ProjectFile
     /// <summary>Reads a project file; a broken one throws a <see cref="ResourceException"/> that names it.</summary>
     public static ProjectFile Read(Stream file, string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
-            using JsonDocument document = JsonDocument.Parse(file, options);
+            using JsonDocument document = JsonDocument.Parse(file, JsonFiles.DocumentOptions);
             List<string> problems = new List<string>();
             FieldReader fields = FieldReader.ForFile(document.RootElement, path, problems);
             if (!fields.IsObject)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Flow;
@@ -12,8 +13,6 @@ namespace Straylight.Framework.Flow;
 /// </summary>
 public sealed class FlowGraph
 {
-    private static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
-
     public readonly string Path;
     public readonly FlowNode[] Nodes;
 
@@ -70,7 +69,7 @@ public sealed class FlowGraph
     {
         try
         {
-            Utf8JsonReader reader = new Utf8JsonReader(json, ReaderOptions);
+            Utf8JsonReader reader = new Utf8JsonReader(json, JsonFiles.ReaderOptions);
             JsonElement root = JsonElement.ParseValue(ref reader);
             return Read(root, path, types);
         }
@@ -237,13 +236,5 @@ public sealed class FlowGraph
         }
 
         return text;
-    }
-
-    private static JsonReaderOptions CreateReaderOptions()
-    {
-        JsonReaderOptions options = new JsonReaderOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 }

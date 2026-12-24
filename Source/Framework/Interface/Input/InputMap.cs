@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Input;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
@@ -27,8 +28,6 @@ public sealed class InputMap
 
     /// <summary>The longest an action is held before it counts as held, in seconds.</summary>
     public const float MostHold = 60;
-
-    private static readonly JsonDocumentOptions Options = CreateOptions();
 
     public readonly List<ActionBindings> Actions;
     public readonly List<InputContext> Contexts;
@@ -196,7 +195,7 @@ public sealed class InputMap
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(json, Options);
+            document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -435,13 +434,5 @@ public sealed class InputMap
         }
 
         Contexts.Add(context);
-    }
-
-    private static JsonDocumentOptions CreateOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.AllowTrailingCommas = true;
-        options.CommentHandling = JsonCommentHandling.Skip;
-        return options;
     }
 }

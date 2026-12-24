@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.Tags;
 
@@ -12,8 +13,6 @@ namespace Straylight.Editor.Assets.Tags;
 /// </summary>
 public sealed class ContentTags
 {
-    private static readonly JsonDocumentOptions ParseOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private static readonly JsonSerializerOptions WriteOptions = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly IReadOnlySet<string> _known;
@@ -219,7 +218,7 @@ public sealed class ContentTags
     {
         try
         {
-            return JsonNode.Parse(json, null, ParseOptions);
+            return JsonNode.Parse(json, null, JsonFiles.DocumentOptions);
         }
         catch (JsonException)
         {

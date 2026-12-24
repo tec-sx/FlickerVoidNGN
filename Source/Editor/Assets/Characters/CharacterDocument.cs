@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Animation.Actors;
 
 namespace Straylight.Editor.Assets.Characters;
@@ -11,8 +12,6 @@ namespace Straylight.Editor.Assets.Characters;
 /// </summary>
 public sealed class CharacterDocument
 {
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent _content;
@@ -172,7 +171,7 @@ public sealed class CharacterDocument
 
         try
         {
-            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: JsonFiles.DocumentOptions);
             if (node is not null and not JsonObject)
             {
                 throw new InvalidDataException($"{path} is not a JSON object.");

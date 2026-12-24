@@ -269,7 +269,7 @@ public class PropTableTests
         using PropTableTestsBuilder builder = new PropTableTestsBuilder().WithFloor()
             .WithPreset("Crate", default, PropTableTestsBuilder.PropId, ", \"variant\": \"Red\", \"wear\": 0.5, \"body\": \"still\", \"broke\": [{ \"type\": \"igniteProp\" }]").Build();
 
-        builder.Write(builder.Prop).Should().Be("{\"file\":\"Extensions/Props/Crate.slprop\",\"variant\":\"Red\",\"wear\":0.5,\"body\":\"still\",\"broke\":[{ \"type\": \"igniteProp\" }]}");
+        builder.Write(builder.Prop).Should().Be("{\"file\":\"Extensions/Props/Crate.slprop\",\"variant\":\"Red\",\"wear\":0.5,\"body\":\"still\",\"broke\":[{\"type\":\"igniteProp\"}]}");
         builder.Physics.GetKind(builder.Prop).Should().Be(BodyKindType.Static);
         builder.LogText().Should().BeEmpty();
     }

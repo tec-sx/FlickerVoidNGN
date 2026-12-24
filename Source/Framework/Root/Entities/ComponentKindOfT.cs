@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -41,7 +42,7 @@ public class ComponentKind<T> : ComponentKind where T : struct
             T value;
             try
             {
-                value = data[i].Deserialize(_json);
+                value = JsonFiles.Read(data[i], _json);
             }
             catch (JsonException exception)
             {

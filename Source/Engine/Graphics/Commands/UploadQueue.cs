@@ -67,6 +67,9 @@ internal sealed class UploadQueue : IDisposable
         if (_open && _waiting + size > MostWaiting)
         {
             _device.FlushUploads();
+            // The next list waits here until its last turn is read, whose pages are then given back before new ones are made.
+            Open();
+            _device.RunCompletedReleases();
         }
 
         Open();

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Undo;
+using Straylight.Engine.Services.Resources;
 using Straylight.Tools.Builder.Formats;
 using Straylight.Framework.Animation.Clips;
 
@@ -10,8 +11,6 @@ namespace Straylight.Editor.Assets.Clips;
 /// <summary>A clip file being edited: each edit changes its JSON and is kept unsaved as one undo step of the file.</summary>
 public sealed class ClipDocument
 {
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent _content;
@@ -89,7 +88,7 @@ public sealed class ClipDocument
         byte[] bytes = _content.Read(Path);
         try
         {
-            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject() ?? [];
+            return JsonNode.Parse(bytes, documentOptions: JsonFiles.DocumentOptions)?.AsObject() ?? [];
         }
         catch (JsonException exception)
         {

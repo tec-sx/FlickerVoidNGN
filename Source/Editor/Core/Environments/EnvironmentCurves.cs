@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Curves;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Direction.Moods;
 
 namespace Straylight.Editor.Core.Environments;
@@ -30,10 +31,7 @@ public sealed class EnvironmentCurves
     public static EnvironmentCurves Read(string text)
     {
         EnvironmentCurves curves = new EnvironmentCurves();
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        JsonNode? root = JsonNode.Parse(text, null, options);
+        JsonNode? root = JsonNode.Parse(text, null, JsonFiles.DocumentOptions);
         JsonObject? file = root as JsonObject;
         if (file is null)
         {

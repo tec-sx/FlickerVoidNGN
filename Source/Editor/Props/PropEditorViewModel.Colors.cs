@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Props.Files;
 
 namespace Straylight.Editor.Props;
@@ -393,16 +394,13 @@ public sealed partial class PropEditorViewModel
     // As edited where it is the project's, else as the game has it, such as the extension's own.
     private JsonObject? ReadMaterial(string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             string full = Content.GetFullPath(path);
             if (Content.IsUnsaved(path) || System.IO.File.Exists(full))
             {
                 byte[] contents = Content.Read(path);
-                return JsonNode.Parse(contents, null, options) as JsonObject;
+                return JsonNode.Parse(contents, null, JsonFiles.DocumentOptions) as JsonObject;
             }
 
             if (path.Length == 0 || !Resources.Exists(path))
@@ -411,7 +409,7 @@ public sealed partial class PropEditorViewModel
             }
 
             using Stream stream = Resources.Open(path);
-            return JsonNode.Parse(stream, null, options) as JsonObject;
+            return JsonNode.Parse(stream, null, JsonFiles.DocumentOptions) as JsonObject;
         }
         catch (Exception exception) when (exception is IOException || exception is JsonException)
         {

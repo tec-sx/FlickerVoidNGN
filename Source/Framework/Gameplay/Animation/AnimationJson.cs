@@ -1,20 +1,19 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Framework.Animation;
 
 /// <summary>Reading the animation files' JSON by hand: the text of a file and the few fields that say how the rest is read.</summary>
 internal static class AnimationJson
 {
-    public static readonly JsonDocumentOptions Options = CreateOptions();
-
     /// <summary>Parses a whole file, comments and trailing commas allowed; a file that is not JSON throws <see cref="InvalidDataException"/>.</summary>
     public static JsonDocument Parse(Stream file, string path)
     {
         try
         {
-            return JsonDocument.Parse(file, Options);
+            return JsonDocument.Parse(file, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -26,7 +25,7 @@ internal static class AnimationJson
     {
         try
         {
-            return JsonDocument.Parse(text, Options);
+            return JsonDocument.Parse(text, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -78,13 +77,5 @@ internal static class AnimationJson
         }
 
         return fallback;
-    }
-
-    private static JsonDocumentOptions CreateOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 }

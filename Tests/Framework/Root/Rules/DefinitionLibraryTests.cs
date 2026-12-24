@@ -90,6 +90,18 @@ public class DefinitionLibraryTests
     }
 
     [Fact]
+    public void AFileMayHoldCommentsAndTrailingCommas()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        Tag ale = builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+
+        library.Read("{\n  // What the innkeeper pours.\n" + Ale.TrimStart().Substring(1).TrimEnd().TrimEnd('}') + ",\n}");
+
+        library.Get<ItemDefinition>(ale).Id.Should().Be(ale);
+    }
+
+    [Fact]
     public void ADefinitionOfAnotherKindIsNotGiven()
     {
         using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();

@@ -15,6 +15,7 @@ using SkiaSharp;
 using Straylight.Editor.Assets.Materials;
 using Straylight.Editor.Core.Environments;
 using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets;
 
@@ -23,8 +24,6 @@ internal sealed class ThumbnailSource
 {
     internal const int Width = 128;
     internal const int Height = 96;
-
-    private static readonly JsonDocumentOptions PlantOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private readonly string _path;
     private readonly CancellationToken _stop;
@@ -134,7 +133,7 @@ internal sealed class ThumbnailSource
         {
             using StreamReader reader = new StreamReader(stream);
             string text = reader.ReadToEnd();
-            using JsonDocument document = JsonDocument.Parse(text, PlantOptions);
+            using JsonDocument document = JsonDocument.Parse(text, JsonFiles.DocumentOptions);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 throw new InvalidDataException("Expected a plant.");

@@ -170,6 +170,16 @@ public class TagRegistryTests
     }
 
     [Fact]
+    public void AFileMayHoldCommentsAndTrailingCommas()
+    {
+        TagRegistry tags = new TagRegistry();
+
+        tags.Read("{\n  // What a door is.\n  \"tags\": [ \"Kind.Door\", ],\n}");
+
+        tags.TryGet("Kind.Door", out Tag _).Should().BeTrue();
+    }
+
+    [Fact]
     public void TagsDeclaredAfterTheTreeIsLaidOutAreFoundUnderTheirAncestors()
     {
         TagRegistry tags = new TagRegistry();

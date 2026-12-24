@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets;
 
@@ -7,8 +8,6 @@ public static class DataFileType
 {
     /// <summary>The property naming a data file's type.</summary>
     public const string TypeProperty = "type";
-
-    private static readonly JsonReaderOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>The <c>type</c> of the data file's object; null when it names none or can't be read.</summary>
     public static string? Read(string fullPath)
@@ -30,7 +29,7 @@ public static class DataFileType
 
     public static string? Read(ReadOnlySpan<byte> json)
     {
-        Utf8JsonReader reader = new(json, Options);
+        Utf8JsonReader reader = new(json, JsonFiles.ReaderOptions);
         try
         {
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)

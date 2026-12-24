@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Vehicles;
 
@@ -34,10 +35,7 @@ public static class VehiclePresets
     public static JsonObject Read(int preset)
     {
         string text = ReadText(preset);
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        JsonNode file = JsonNode.Parse(text, null, options)!;
+        JsonNode file = JsonNode.Parse(text, null, JsonFiles.DocumentOptions)!;
         return file.AsObject();
     }
 

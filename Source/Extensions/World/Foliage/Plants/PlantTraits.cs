@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Extensions.Foliage.Plants;
 
@@ -40,10 +41,7 @@ public struct PlantTraits
 
     public static PlantTraits Read(string text, List<string> problems)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        using JsonDocument document = JsonDocument.Parse(text, options);
+        using JsonDocument document = JsonDocument.Parse(text, JsonFiles.DocumentOptions);
         PlantFile file = PlantFileReader.Read(document.RootElement, "The plant", problems);
         PlantTraits traits = new PlantTraits();
         traits.Habit = file.Habit;

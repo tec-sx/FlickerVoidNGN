@@ -83,7 +83,7 @@ public sealed class TagRegistry
     /// <summary>Declares every tag a tags file's text names.</summary>
     public void Read(string json)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
+        using JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         FieldReader fields = FieldReader.ForRule(document.RootElement, "the file");
         List<string> names = new List<string>();
         fields.Texts("tags"u8, names);

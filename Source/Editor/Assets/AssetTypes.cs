@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Straylight.Engine.Services.Resources;
 using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets;
@@ -11,9 +12,6 @@ public static class AssetTypes
     private const string FlowGroup = "Flow";
     private const string SoundGroup = "Sound";
     private const string TempoProperty = "tempo";
-
-
-    private static readonly JsonReaderOptions ReaderOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>A file of no type the editor knows.</summary>
     public static AssetType Other { get; } = new("Other", "File", "#9C9A88");
@@ -215,7 +213,7 @@ public static class AssetTypes
             return false;
         }
 
-        Utf8JsonReader reader = new(bytes, ReaderOptions);
+        Utf8JsonReader reader = new(bytes, JsonFiles.ReaderOptions);
         try
         {
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)

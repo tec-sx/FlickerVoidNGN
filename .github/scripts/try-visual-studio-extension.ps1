@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $try = "$env:RUNNER_TEMP\try"
 New-Item -ItemType Directory -Force "$try\game\.schemas", "$try\out" | Out-Null
 Set-Content "$try\game\.schemas\settings.schema.json" '{ "type": "object", "additionalProperties": false, "properties": { "r.VSync": { "type": "boolean" } } }'
-Set-Content "$try\game\Try.slsettings" "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}"
+[System.IO.File]::WriteAllText("$try\game\Try.slsettings", "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}")
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $ide = "$(& $vswhere -latest -property installationPath)\Common7\IDE"
@@ -17,15 +17,30 @@ if ($install.ExitCode -ne 0) { Get-Content "$env:TEMP\install.log"; throw "The e
 $first = Start-Process "$ide\devenv.exe" -ArgumentList "/resetsettings", "General.vssettings", "/command", "File.Exit" -PassThru
 if (-not $first.WaitForExit(240000)) { $first | Stop-Process -Force; throw "The first start did not end." }
 $studio = Start-Process "$ide\devenv.exe" -ArgumentList "`"$try\game\Try.slsettings`"" -PassThru
-$told = @()
-for ($i = 0; $i -lt 18 -and $told.Count -eq 0; $i++) {
-    Start-Sleep 10
-    try {
-        $dte = [System.Runtime.InteropServices.Marshal]::GetActiveObject("VisualStudio.DTE.$version.0")
-        $items = $dte.ToolWindows.ErrorList.ErrorItems
-        for ($item = 1; $item -le $items.Count; $item++) { $told += "$($items.Item($item).Line): $($items.Item($item).Description)" }
+
+# The error list is reached by Visual Studio's own interfaces alone, which PowerShell can't call by itself.
+$interop = "$ide\PublicAssemblies\Microsoft.VisualStudio.Interop.dll"
+[System.Reflection.Assembly]::LoadFrom($interop) | Out-Null
+Add-Type -ReferencedAssemblies $interop -TypeDefinition @"
+public static class ErrorListText
+{
+    public static string Read(string program)
+    {
+        EnvDTE80.DTE2 studio = (EnvDTE80.DTE2)System.Runtime.InteropServices.Marshal.GetActiveObject(program);
+        EnvDTE80.ErrorItems items = studio.ToolWindows.ErrorList.ErrorItems;
+        string text = "";
+        for (int i = 1; i <= items.Count; i++)
+        {
+            text += items.Item(i).Line + ": " + items.Item(i).Description + "\n";
+        }
+        return text;
     }
-    catch { "Visual Studio is busy: $($_.Exception.Message)" }
+}
+"@
+$told = ""
+for ($i = 0; $i -lt 18 -and -not $told; $i++) {
+    Start-Sleep 10
+    try { $told = [ErrorListText]::Read("VisualStudio.DTE.$version.0") } catch { "Not yet: $($_.Exception.Message)" }
 }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing

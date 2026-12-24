@@ -64,13 +64,10 @@ public sealed class SceneDocument
     public static SceneDocument Parse(string path, string text)
     {
         JsonNodeOptions nodeOptions = new JsonNodeOptions();
-        JsonDocumentOptions documentOptions = new JsonDocumentOptions();
-        documentOptions.AllowTrailingCommas = true;
-        documentOptions.CommentHandling = JsonCommentHandling.Skip;
         JsonNode? parsed;
         try
         {
-            parsed = JsonNode.Parse(text, nodeOptions, documentOptions);
+            parsed = JsonNode.Parse(text, nodeOptions, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {

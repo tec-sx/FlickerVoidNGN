@@ -16,8 +16,6 @@ namespace Straylight.Extensions.Senses;
 /// </summary>
 internal static class SensesFile
 {
-    private static readonly JsonDocumentOptions Options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     public static void Load(ResourceManager resources, string path, TagRegistry tags, SensesSettings settings, List<string> problems)
     {
         if (!resources.Exists(path))
@@ -29,7 +27,7 @@ internal static class SensesFile
         try
         {
             using Stream stream = resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, Options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             Read(document.RootElement, path, tags, settings, problems);
         }
         catch (Exception exception) when (exception is JsonException || exception is IOException)

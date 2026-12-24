@@ -68,13 +68,10 @@ public sealed class VehicleLibrary : IDisposable
             return null;
         }
 
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             using Stream stream = _resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             _problems.Clear();
             VehicleFile? file = VehicleFile.Read(document.RootElement, path, _problems);
             for (int i = 0; i < _problems.Count; i++)

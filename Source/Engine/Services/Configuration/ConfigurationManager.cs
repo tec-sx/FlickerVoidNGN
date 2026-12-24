@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Services.Configuration;
 
@@ -322,7 +323,7 @@ public sealed class ConfigurationManager
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(json, SettingsJson.ReadOptions);
+            document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {

@@ -169,16 +169,13 @@ public sealed partial class VehicleEditorViewModel
     // As edited where it is the project's, else as the game has it, such as the extension's own.
     private JsonObject? ReadMaterial(string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             string full = Content.GetFullPath(path);
             if (Content.IsUnsaved(path) || System.IO.File.Exists(full))
             {
                 byte[] contents = Content.Read(path);
-                return JsonNode.Parse(contents, null, options) as JsonObject;
+                return JsonNode.Parse(contents, null, JsonFiles.DocumentOptions) as JsonObject;
             }
 
             ResourceManager resources = _scene.Game.Engine.Resources;
@@ -188,7 +185,7 @@ public sealed partial class VehicleEditorViewModel
             }
 
             using Stream stream = resources.Open(path);
-            return JsonNode.Parse(stream, null, options) as JsonObject;
+            return JsonNode.Parse(stream, null, JsonFiles.DocumentOptions) as JsonObject;
         }
         catch (Exception exception) when (exception is IOException || exception is JsonException)
         {

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.Flows;
 
@@ -31,13 +32,10 @@ public sealed class FlowDocument
     /// <summary>The file's JSON object, comments and trailing commas allowed as the game's reader allows them.</summary>
     public static JsonObject Read(byte[] contents, string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         JsonNode? root;
         try
         {
-            root = JsonNode.Parse(contents, null, options);
+            root = JsonNode.Parse(contents, null, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {

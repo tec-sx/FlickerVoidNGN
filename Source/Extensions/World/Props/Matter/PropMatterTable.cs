@@ -61,15 +61,12 @@ public sealed class PropMatterTable
     /// <summary>Lays a file's rows over those there are; false, and told, when it can't be read.</summary>
     internal bool Read(ResourceManager resources, string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         List<string> problems = new List<string>();
         bool isRead = false;
         try
         {
             using Stream stream = resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             FieldReader fields = FieldReader.ForFile(document.RootElement, path, problems);
             JsonElement list;
             if (fields.TryGetList("matter"u8, out list))

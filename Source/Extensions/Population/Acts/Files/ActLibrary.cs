@@ -89,13 +89,10 @@ public sealed class ActLibrary : IDisposable
             return null;
         }
 
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             using Stream stream = _resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             _problems.Clear();
             AnimationReader reader = _animations.CreateReader(path);
             ActFile? file = ActFileReader.Read(document.RootElement, path, _rules, reader, _problems);

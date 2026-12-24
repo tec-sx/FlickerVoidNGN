@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
+using Straylight.Engine.Services.Resources;
 using Straylight.Tools.Builder.Formats;
 
 using Straylight.Framework.Animation.Actors;
@@ -30,8 +31,6 @@ public static class PrototypeCharacter
 
     /// <summary>Where a character's clips go when its settings name no folder: <c>Animations/</c> and its name.</summary>
     public const string ClipsRoot = "Animations";
-
-    private static readonly JsonDocumentOptions ReadOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private static readonly JsonWriterOptions WriterOptions = new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -277,7 +276,7 @@ public static class PrototypeCharacter
         try
         {
             string text = File.ReadAllText(fullPath);
-            JsonNode? node = JsonNode.Parse(text, null, ReadOptions);
+            JsonNode? node = JsonNode.Parse(text, null, JsonFiles.DocumentOptions);
             return node as JsonObject;
         }
         catch (IOException)

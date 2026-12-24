@@ -1561,7 +1561,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return info;
     }
 
-    private void RunCompletedReleases()
+    internal void RunCompletedReleases()
     {
         if (_releases.Count == 0)
         {

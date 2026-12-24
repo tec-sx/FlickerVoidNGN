@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Services.Configuration;
 
@@ -12,8 +13,6 @@ namespace Straylight.Engine.Services.Configuration;
 internal static class SettingsJson
 {
     public const string SchemaProperty = "$schema";
-
-    public static readonly JsonDocumentOptions ReadOptions = CreateReadOptions();
 
     private static readonly JsonWriterOptions WriteOptions = CreateWriteOptions();
 
@@ -179,14 +178,6 @@ internal static class SettingsJson
         {
             writer.WriteStringValue(text);
         }
-    }
-
-    private static JsonDocumentOptions CreateReadOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.AllowTrailingCommas = true;
-        options.CommentHandling = JsonCommentHandling.Skip;
-        return options;
     }
 
     private static JsonWriterOptions CreateWriteOptions()
