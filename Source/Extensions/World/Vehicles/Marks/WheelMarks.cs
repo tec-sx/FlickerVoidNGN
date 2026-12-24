@@ -12,8 +12,9 @@ using Straylight.Framework.Physics.Wheels;
 namespace Straylight.Extensions.Vehicles.Marks;
 
 /// <summary>
-/// The rubber that sliding wheels leave on still ground: flat pieces laid one after another along a wheel's way, the last of them
-/// drawn out as the wheel goes. The meshes are shared, so a mark costs an entity and no upload. The oldest is taken for a new one.
+/// The rubber that sliding wheels leave on still ground, but not those the engine spins: flat pieces laid one after another along a
+/// wheel's way, the last of them drawn out as the wheel goes. The meshes are shared, so a mark costs an entity and no upload. The
+/// oldest is taken for a new one.
 /// </summary>
 internal sealed class WheelMarks
 {
@@ -65,11 +66,18 @@ internal sealed class WheelMarks
             return;
         }
 
+        ref readonly Matrix4x4 place = ref _game.Transforms.GetWorld(vehicle.Entity);
         for (int i = 0; i < vehicle.Marks.Length; i++)
         {
             ref WheelMark mark = ref vehicle.Marks[i];
             ref readonly WheelState wheel = ref wheels[i];
-            float slip = MathF.Max(MathF.Abs(wheel.SlipAlong), MathF.Abs(wheel.SlipAcross));
+            float slip = MathF.Abs(wheel.SlipAcross);
+            bool isSpun = wheel.SlipAlong * wheel.SpinSpeed > 0;
+            if (!isSpun)
+            {
+                slip = MathF.Max(slip, MathF.Abs(wheel.SlipAlong));
+            }
+
             float least = SlidesFrom;
             if (mark.IsLaid)
             {
@@ -83,7 +91,10 @@ internal sealed class WheelMarks
                 continue;
             }
 
-            Vector3 point = wheel.ContactPoint + (wheel.ContactNormal * Over);
+            // Under the wheel's middle: the point it touches at jumps from one edge of the tyre to the other.
+            Vector3 middle = Vector3.Transform(wheel.Position, place);
+            float height = Vector3.Dot(middle - wheel.ContactPoint, wheel.ContactNormal);
+            Vector3 point = middle - (wheel.ContactNormal * (height - Over));
             if (!mark.IsLaid)
             {
                 mark.IsLaid = true;
