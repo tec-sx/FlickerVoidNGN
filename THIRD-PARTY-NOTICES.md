@@ -108,12 +108,6 @@ https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyrig
 
 Used in: `Source/Framework/Interface/UI` (the Framework's interface: its views, layout, bindings and drawing through the Engine's opening for libraries with their own Vulkan code) and the programs built on it. A commercial licence; the Indie licence covers this project below its revenue threshold. Its name and key are read from the `NOESIS_LICENSE_NAME` and `NOESIS_LICENSE_KEY` environment variables; without them Noesis runs as an evaluation, which stops drawing ten minutes into a session.
 
-## Rajdhani (font)
-
-Rajdhani by the Indian Type Foundry, Copyright (c) 2014, under the SIL Open Font License 1.1; the licence text is beside the font.
-
-Used in: `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text) and `Samples/Courtyard/Interface/Fonts` (the courtyard's notes, marker and portrait).
-
 ## Dear ImGui and Hexa.NET.ImGui
 
 `Source/Extensions/Interface/Debug` draw the debug page with Dear ImGui through the Hexa.NET.ImGui package, which ships its native `cimgui` library.
@@ -124,9 +118,9 @@ Used in: `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text)
 
 ## Glitch Goblin and Rajdhani (fonts)
 
-Glitch Goblin by GGBotNet and Rajdhani by the Indian Type Foundry, both under the SIL Open Font License 1.1; the licence texts are beside the fonts.
+Glitch Goblin by GGBotNet and Rajdhani by the Indian Type Foundry (Copyright (c) 2014), both under the SIL Open Font License 1.1; the licence texts are beside the fonts.
 
-Used in: `Source/Kits/Interface/Views/Fonts`
+Used in: `Source/Kits/Interface/Views/Fonts`; Rajdhani also in `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text) and `Samples/Courtyard/Interface/Fonts` (the courtyard's notes, marker and portrait).
 
 ## Lucide (line icons)
 
