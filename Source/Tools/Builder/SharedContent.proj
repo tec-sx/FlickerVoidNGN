@@ -1,0 +1,6 @@
+<Project DefaultTargets="Build">
+  <!-- Builds one folder of the engine's content for every project that asks: MSBuild runs a project once for the same properties. -->
+  <Target Name="Build">
+    <Exec Command="&quot;$(Dotnet)&quot; &quot;$(Builder)&quot; &quot;$(ContentSource)&quot; &quot;$(ContentOutput)&quot;" />
+  </Target>
+</Project>

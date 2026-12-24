@@ -16,6 +16,7 @@ public sealed class BuildCache
 
     private readonly string _filePath;
     private readonly Dictionary<string, BuildCacheEntry> _entries;
+    private bool _isChanged;
 
     private BuildCache(string filePath, Dictionary<string, BuildCacheEntry> entries)
     {
@@ -50,7 +51,6 @@ public sealed class BuildCache
         return new BuildCache(filePath, entries);
     }
 
-    /// <summary>Hashes the importer's name and version, then the source and each dependency's path and content.</summary>
     /// <summary>
     /// Hashes the importer, the source and the files it read; a dependency on every file of a kind
     /// (<see cref="AssetImportContext.AddDependencyOnEvery"/>) hashes each of <paramref name="sources"/> of that kind, so a new one
@@ -87,15 +87,23 @@ public sealed class BuildCache
     public void Set(string sourcePath, BuildCacheEntry entry)
     {
         _entries[sourcePath] = entry;
+        _isChanged = true;
     }
 
     public void Remove(string sourcePath)
     {
         _entries.Remove(sourcePath);
+        _isChanged = true;
     }
 
+    /// <summary>Writes the file when anything was built or removed; an untouched one stays as it is for those who copy it.</summary>
     public void Save()
     {
+        if (!_isChanged && File.Exists(_filePath))
+        {
+            return;
+        }
+
         string folder = Path.GetDirectoryName(_filePath)!;
         Directory.CreateDirectory(folder);
         BuildCacheData data = new(_entries);

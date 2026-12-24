@@ -4,7 +4,8 @@
     obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
     Example: <StraylightContent Include="Content" />, or <StraylightContent Include="../Shared" OutputFolder="Shared" />.
     The shaders and content of the engine modules the project references are added as Content/Engine/<module>, and the content of
-    the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>.
+    the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>. They are built once for every
+    project and game on this engine, into the engine's artifacts/content (SharedContent.proj).
     The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
     so the running game keeps them built (ContentBuildProcess); publish folders get neither.
   -->
@@ -39,22 +40,29 @@
     </PropertyGroup>
     <ItemGroup>
       <_StraylightEngineContentToBuild Include="@(StraylightEngineContent)" Condition="$(_StraylightReferences.Contains(';%(StraylightEngineContent.Assembly);'))" />
-      <_StraylightContentToBuild Include="@(StraylightContent);@(_StraylightEngineContentToBuild)" />
     </ItemGroup>
     <MSBuild Projects="$(MSBuildThisFileDirectory)Straylight.Tools.Builder.csproj"
              Targets="GetTargetPath"
              Properties="Configuration=$(Configuration)"
              RemoveProperties="TargetFramework"
-             Condition="'@(_StraylightContentToBuild)' != ''">
+             Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''">
       <Output TaskParameter="TargetOutputs" PropertyName="_StraylightBuilderPath" />
     </MSBuild>
     <PropertyGroup>
       <_StraylightDotnet>$(DOTNET_HOST_PATH)</_StraylightDotnet>
       <_StraylightDotnet Condition="'$(_StraylightDotnet)' == ''">dotnet</_StraylightDotnet>
       <_StraylightBuiltContent>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), "Content"))/</_StraylightBuiltContent>
+      <_StraylightSharedContent>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)../../../artifacts/content"))/</_StraylightSharedContent>
     </PropertyGroup>
-    <Exec Command="&quot;$(_StraylightDotnet)&quot; &quot;$(_StraylightBuilderPath)&quot; &quot;%(_StraylightContentToBuild.FullPath)&quot; &quot;$(_StraylightBuiltContent)%(_StraylightContentToBuild.OutputFolder)&quot;"
-          Condition="'@(_StraylightContentToBuild)' != ''" />
+    <!-- One build runs this once for each folder, however many projects ask for it. -->
+    <MSBuild Projects="$(MSBuildThisFileDirectory)SharedContent.proj"
+             Properties="Dotnet=$(_StraylightDotnet);Builder=$(_StraylightBuilderPath);ContentSource=%(_StraylightEngineContentToBuild.FullPath);ContentOutput=$(_StraylightSharedContent)%(_StraylightEngineContentToBuild.OutputFolder)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained"
+             Condition="'@(_StraylightEngineContentToBuild)' != ''" />
+    <Exec Command="&quot;$(_StraylightDotnet)&quot; &quot;$(_StraylightBuilderPath)&quot; &quot;%(StraylightContent.FullPath)&quot; &quot;$(_StraylightBuiltContent)%(StraylightContent.OutputFolder)&quot;"
+          Condition="'@(StraylightContent)' != ''" />
+    <!-- Older builds kept the engine's content in each project. -->
+    <RemoveDir Directories="$(_StraylightBuiltContent)%(StraylightEngineContent.OutputFolder)" />
     <ItemGroup>
       <_StraylightManifestLine Include="dotnet=$(_StraylightDotnet)" />
       <_StraylightManifestLine Include="builder=$(_StraylightBuilderPath)" />
@@ -65,19 +73,23 @@
                       Lines="@(_StraylightManifestLine)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true"
-                      Condition="'@(_StraylightContentToBuild)' != ''" />
+                      Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''" />
     <ItemGroup>
-      <_StraylightDevelopmentFile Include="$(_StraylightBuiltContent)**/.build-cache.json;$(_StraylightBuiltContent).content-build" Condition="'@(_StraylightContentToBuild)' != ''" />
-      <_StraylightCacheFile Include="$(_StraylightBuiltContent).texture-cache/**" />
-      <_StraylightBuiltFile Include="$(_StraylightBuiltContent)**" Exclude="@(_StraylightDevelopmentFile);@(_StraylightCacheFile)" />
+      <_StraylightBuiltFile Include="$(_StraylightBuiltContent)**"
+                            Exclude="$(_StraylightBuiltContent)**/.texture-cache/**;$(_StraylightBuiltContent)**/.build-lock"
+                            Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''"
+                            Publish="PreserveNewest" />
+      <_StraylightBuiltFile Include="$(_StraylightSharedContent)%(_StraylightEngineContentToBuild.OutputFolder)/**"
+                            Exclude="$(_StraylightSharedContent)**/.texture-cache/**;$(_StraylightSharedContent)**/.build-lock"
+                            Condition="'@(_StraylightEngineContentToBuild)' != ''"
+                            Under="%(_StraylightEngineContentToBuild.OutputFolder)/"
+                            Publish="PreserveNewest" />
+      <_StraylightBuiltFile Condition="'%(Filename)%(Extension)' == '.build-cache.json' Or '%(Filename)%(Extension)' == '.content-build'"
+                            Publish="Never" />
       <ContentWithTargetPath Include="@(_StraylightBuiltFile)"
-                             TargetPath="Content/%(RecursiveDir)%(Filename)%(Extension)"
+                             TargetPath="Content/%(_StraylightBuiltFile.Under)%(RecursiveDir)%(Filename)%(Extension)"
                              CopyToOutputDirectory="PreserveNewest"
-                             CopyToPublishDirectory="PreserveNewest" />
-      <ContentWithTargetPath Include="@(_StraylightDevelopmentFile)"
-                             TargetPath="Content/%(RecursiveDir)%(Filename)%(Extension)"
-                             CopyToOutputDirectory="PreserveNewest"
-                             CopyToPublishDirectory="Never" />
+                             CopyToPublishDirectory="%(_StraylightBuiltFile.Publish)" />
     </ItemGroup>
   </Target>
 </Project>
