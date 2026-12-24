@@ -9,13 +9,13 @@ New code goes in four levels. Each one may use only the levels below it, which t
 1. **Engine** (`Source/Engine`, `Straylight.Engine.*`): the only way to the machine (files, memory, time, threads, input, GPU, window, sound), with services and managers under one `EngineCore`. Optimized to the limit. Read `Docs/Engine.md` first.
 2. **Framework** (`Source/Framework`, `Straylight.Framework.*`): the kit for making kits. Entities are ids, and their data lives in tables owned by managers (Physics, Navigation, Animation, Graphics, Audio, Direction, Input, UI), with `Game` and `GameModule` at the top. It names nothing the player meets and knows no module. Read `Docs/Framework.md` first.
 3. **Extensions** (`Source/Extensions/<Group>/<Name>`, `Straylight.Extensions.<Name>`): systems a game switches on by listing them in its `Config/Build.props`, grouped as Population (Character, Boids, Senses, Acts), World (Architect, Atmosphere, Terrain, Water, Foliage, Props, Vehicles), Presentation (Camera, Music) and Interface (Debug). Read `Docs/Extensions.md` first.
-4. **Kits** (`Source/Kits/<Group>/<Name>`, `Straylight.Kits.<Name>`): templates copied into a game and changed there, grouped as Protagonist (Interaction, Inventory, Attributes, Abilities, Driving, Handling), World (Creatures, Map) and Narrative (Dialogue, Story), beside Interface. Read `Docs/Kits.md` first.
+4. **Kits** (`Source/Kits/<Group>/<Name>`, `Straylight.Kits.<Name>`): templates copied into a game by its build and changed there, grouped as Protagonist (Interaction, Inventory, Attributes, Abilities, Driving, Handling), World (Creatures, Map) and Narrative (Dialogue, Story), beside Interface. Read `Docs/Kits.md` first.
 
 Folders sort the projects (the Framework's are Gameplay, Presentation and Interface) and are in no name: a project is its level and its own name, `Straylight.Framework.Animation` in `Source/Framework/Gameplay/Animation`. Sort by what a reader looks for: World is what is around you, Protagonist what the player can do. Tests and the solutions' folders follow the same tree.
 
 The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` through the game's `GameSetup`. Read `Docs/Editor.md` first.
 
-The tools (`Source/Tools`: Builder, ShaderCompiler, Blender) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
+The tools (`Source/Tools`: Builder, ShaderCompiler, Blender, and Project, the command `straylight` that copies and compares kits) sit beside the levels: they use them as a game does, no level uses them, and the C# ones follow the same code rules.
 
 ## Stack
 

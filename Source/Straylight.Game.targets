@@ -1,9 +1,11 @@
-<Project>
+<Project InitialTargets="CopyKits">
   <!--
-    What makes a C# project a game: the names in its Config/Build.props. An Extension is one of the engine's, a Module one of its kits.
-    Each name is written there once; from it come the reference and the row in GameModules.Create(), which the game's own class
-    returns, the extensions first and then the modules, in the order they are listed. The game's content is its Content folder (the
-    project's, beside the Source folder that holds the C# project, or the C# project's own) and its Config folder.
+    What makes a C# project a game: the names in its Config/Build.props. An Extension is one of the engine's. A Module is a project
+    of the game's own in Source; one that isn't there yet is copied from the engine's kit of that name, and one that is there is
+    never written to (Docs/Kits.md). Each name is written there once: from it come the reference and the row in GameModules.Create(),
+    which the game's own class returns, the extensions first and then the modules, in the order they are listed. The game's content is
+    its Content folder and Config; its solution, with the engine's projects in it, is written beside them.
+    A sample of the engine's isn't in a Source folder: it uses the engine's kits where they are and has its content beside it.
     A game's project file imports this and holds nothing else it doesn't need for itself.
   -->
   <Import Project="$(MSBuildProjectDirectory)/Config/Build.props" />
@@ -17,8 +19,9 @@
     <AssemblyName>$(GameName)</AssemblyName>
     <RootNamespace>$(GameName)</RootNamespace>
     <_GameParent>$([System.IO.Directory]::GetParent($(MSBuildProjectDirectory)).Name)</_GameParent>
+    <_IsSample Condition="'$(_GameParent)' != 'Source'">true</_IsSample>
     <GameFolder>$(MSBuildProjectDirectory)/</GameFolder>
-    <GameFolder Condition="'$(_GameParent)' == 'Source'">$(MSBuildProjectDirectory)/../../</GameFolder>
+    <GameFolder Condition="'$(_IsSample)' != 'true'">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)/../../'))</GameFolder>
     <!-- Libraries' trim and AOT warnings stay warnings when publishing, and so do those of Silk.NET's native library loader, which
          probes paths that single-file apps don't have (IL3000, IL3002). Our own assemblies are checked when they build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000;IL3002</WarningsNotAsErrors>
@@ -30,8 +33,8 @@
 
   <!-- Of all the engine has, the listed ones: a list can't be turned into a path itself, as the names don't say the group's folder. -->
   <ItemGroup>
-    <_Listed Include="@(Extension->'Straylight.Extensions.%(Identity)')" Class="Extension" />
-    <_Listed Include="@(Module->'Straylight.Kits.%(Identity)')" Class="Kit" />
+    <_Listed Include="@(Extension->'Straylight.Extensions.%(Identity)')" />
+    <_Listed Include="@(Module->'Straylight.Kits.%(Identity)')" Condition="'$(_IsSample)' == 'true'" />
     <_Offered Include="$(MSBuildThisFileDirectory)Extensions/*/*/Straylight.Extensions.*.csproj" />
     <_Offered Include="$(MSBuildThisFileDirectory)Kits/*/Straylight.Kits.*.csproj;$(MSBuildThisFileDirectory)Kits/*/*/Straylight.Kits.*.csproj" />
     <_Unlisted Include="@(_Offered->'%(Filename)')" />
@@ -39,14 +42,45 @@
     <_UnlistedFile Include="@(_Unlisted->'%(Identity).csproj')" />
     <_Offered Remove="@(_UnlistedFile)" MatchOnMetadata="Filename" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)Framework/Game/Straylight.Framework.Game.csproj;@(_Offered)" />
+    <ProjectReference Include="@(Module->'../%(Identity)/$(GameName).%(Identity).csproj')" Condition="'$(_IsSample)' != 'true'" />
   </ItemGroup>
 
-  <Target Name="WriteGameModules" BeforeTargets="BeforeCompile;CoreCompile">
+  <!-- Before anything else, as the restore already reads the modules' projects. The command is built and run only when one is missing. -->
+  <Target Name="CopyKits" Condition="'$(_IsSample)' != 'true'">
     <ItemGroup>
-      <_Unknown Include="@(_Listed)" />
-      <_Unknown Remove="@(_Offered->'%(Filename)')" />
+      <_MissingModule Include="@(Module)" Condition="!Exists('../%(Identity)')" />
     </ItemGroup>
-    <Error Condition="'@(_Unknown)' != ''" File="$(MSBuildProjectDirectory)/Config/Build.props" Text="The engine has no @(_Unknown, ', ')." />
+    <PropertyGroup>
+      <_Dotnet>$(DOTNET_HOST_PATH)</_Dotnet>
+      <_Dotnet Condition="'$(_Dotnet)' == ''">dotnet</_Dotnet>
+    </PropertyGroup>
+    <Exec Command="&quot;$(_Dotnet)&quot; run --project &quot;$(MSBuildThisFileDirectory)Tools/Project&quot; -- kit copy @(_MissingModule, ' ')" StandardOutputImportance="High" Condition="'@(_MissingModule)' != ''" />
+  </Target>
+
+  <!-- The class of each module, in the order they load. A module that another one uses, listed by nobody, comes along before them. -->
+  <Target Name="FindModules" AfterTargets="ResolveReferences" BeforeTargets="BuildStraylightContent">
+    <ItemGroup>
+      <_Listed Remove="@(_Offered->'%(Filename)')" />
+      <_Fault Include="@(_Listed->'The engine has no %(Identity).')" />
+      <_ModuleClass Include="@(Extension->'Straylight.Extensions.%(Identity).%(Identity)Extension')" />
+      <_ModuleClass Include="@(Module->'Straylight.Kits.%(Identity).%(Identity)Kit')" Condition="'$(_IsSample)' == 'true'" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_IsSample)' != 'true'">
+      <_OwnAssembly Include="@(ReferencePath->'%(Filename)')" Condition="$([System.String]::Copy('%(Filename)').StartsWith('$(GameName).'))" />
+      <_Module Include="$([System.String]::Copy('%(_OwnAssembly.Identity)').Replace('$(GameName).', ''))" />
+      <_Module Remove="@(Module)" />
+      <_Module Include="@(Module)" Listed="true" />
+      <_Module Class="%(Identity)Kit" Condition="Exists('../%(Identity)/%(Identity)Kit.cs')" />
+      <_Module Class="%(Identity)Module" Condition="Exists('../%(Identity)/%(Identity)Module.cs')" />
+      <_Fault Include="@(_Module->'Source/%(Identity) has no %(Identity)Kit.cs or %(Identity)Module.cs, the module%27s class.')" Condition="'%(_Module.Listed)%(_Module.Class)' == 'true'" />
+      <_ModuleClass Include="@(_Module->'$(GameName).%(Identity).%(Class)')" Condition="'%(_Module.Class)' != ''" />
+      <!-- A module's own content is found under the names it had in the engine. -->
+      <StraylightContent Include="../%(_Module.Identity)/Content" OutputFolder="Kits/%(_Module.Identity)" Condition="Exists('../%(_Module.Identity)/Content')" />
+    </ItemGroup>
+    <Error Condition="'@(_Fault)' != ''" File="$(MSBuildProjectDirectory)/Config/Build.props" Text="@(_Fault, ' ')" />
+  </Target>
+
+  <Target Name="WriteGameModules" BeforeTargets="BeforeCompile;CoreCompile">
     <PropertyGroup>
       <_GameModules>// Written by the build from Config/Build.props.
 using Straylight.Framework%3b
@@ -60,7 +94,7 @@ internal static class GameModules
     {
         return new GameModule[]
         {
-            @(_Listed->'new global::%(Identity)%(Extension)%(Class)()', ',%0A            '),
+            @(_ModuleClass->'new global::%(Identity)()', ',%0A            '),
         }%3b
     }
 }
@@ -71,6 +105,30 @@ internal static class GameModules
       <Compile Include="$(IntermediateOutputPath)GameModules.cs" />
       <FileWrites Include="$(IntermediateOutputPath)GameModules.cs" />
     </ItemGroup>
+  </Target>
+
+  <!-- The solution an IDE opens: the game and what it is built from, the engine's projects among them, as an IDE rebuilds only what
+       its solution lists. It stays out of git. -->
+  <Target Name="WriteSolution" AfterTargets="FindModules" Condition="'$(_IsSample)' != 'true' And '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_Built Include="$(MSBuildProjectFullPath);@(ReferencePath->'%(MSBuildSourceProjectFile)');$(GameFolder)Tests/*/*.csproj" />
+      <_Built Include="$(MSBuildThisFileDirectory)Tools/Builder/*.csproj;$(MSBuildThisFileDirectory)Tools/ShaderCompiler/*.csproj" />
+      <_Built Path="$([MSBuild]::MakeRelative('$(GameFolder)', '%(FullPath)').Replace('\', '/'))" />
+      <_GameBuilt Include="@(_Built)" Condition="$([System.String]::Copy('%(FullPath)').StartsWith('$(GameFolder)'))" />
+      <_Built Remove="@(_GameBuilt)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_Solution>&lt;Solution&gt;
+  &lt;!-- Written by the build of $(MSBuildProjectName) from its references. --&gt;
+  &lt;Folder Name="/Game/"&gt;
+    @(_GameBuilt->'&lt;Project Path="%(Path)" /&gt;', '%0A    ')
+  &lt;/Folder&gt;
+  &lt;Folder Name="/Engine/"&gt;
+    @(_Built->'&lt;Project Path="%(Path)" /&gt;', '%0A    ')
+  &lt;/Folder&gt;
+&lt;/Solution&gt;</_Solution>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(GameFolder)$(GameName).slnx" Lines="$(_Solution)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <Import Project="Tools/Builder/Straylight.Tools.Builder.targets" />

@@ -1,6 +1,6 @@
 # The kits
 
-The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups for one kind of game, each a `GameModule` a game lists, its data kinds, scene kinds, conditions, effects and systems. A kit here is the pristine copy: a game copies it into its own source and changes it there. Copying is not built: until a second game exists, a game references the kit's project, as the courtyard and Bleeders do.
+The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups for one kind of game, each a `GameModule` a game lists, its data kinds, scene kinds, conditions, effects and systems. A kit here is a template: a game gets a copy, which from then on is the game's own module, to be built inside of. The engine's samples alone use the kits where they are.
 
 ## Kits
 
@@ -18,6 +18,13 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 | Map | `Straylight.Kits.Map` | `MapKit`, `Maps`, `MapSystem`, `MapSection`, `MapDefinition`, `MapLayer`, `MapEvent`, `MapEventType`, `MapEffect`, `MapRuleType`; `Markers`: `MarkerDefinition`, `MapMarker`, `MapMarkerView`, `CompassMark`, `DiscoveredCondition`; the data `map` and `marker`; the scene kind `mapMarker`; the condition `discovered`; the effects `discoverMarker`, `trackMarker` and `clearWaypoint` |
 | Story | `Straylight.Kits.Story` | `StoryKit`, `Quests`, `StorySystem`, `StoryEventsSystem`, `QuestDefinition`, `QuestObjective`, `QuestStateType`, `QuestIsCondition`, `QuestEffect`, `QuestRuleType`, `QuestEvent`, `QuestEventType`; the data `quest`; the condition `questIs`; the effects `startQuest`, `completeQuest`, `failQuest`, `trackQuest` and `completeObjective` |
 
+## In a game
+
+- **Listing copies.** A name under `Module` in the game's `Config/Build.props` (`Docs/Framework.md`) is its project `Source/<Name>/<Game>.<Name>.csproj`. When that folder isn't there, the build first copies the engine's kit of the name, and the kits it needs, under the game's name: `Straylight.Kits.Story` becomes `Bleeders.Story`, in code, XAML and project files. A folder that is there is never written to, whoever made it. A name taken out of the list is no longer built, and its folder stays.
+- **One folder, one module**: the class `<Name>Kit` of a copied kit, or `<Name>Module` of one the game starts by hand. The game's code goes into the module it is about: its HUD and pages into its Interface, beside the kit's own files. Modules use each other one way only, and what ties several together goes in `Source/Game`. A module that a listed one uses comes along when it isn't listed itself.
+- **The engine's later changes** don't come by themselves. A copy's project names the engine's commit it is from (`KitCommit`), and two commands, run anywhere in the game's folder, tell the rest: `straylight kit compare` lists the copies with how many files changed since in the engine and in the game, and `straylight kit compare Story` writes the engine's changes as a patch in the game's names (`git apply` takes it, whole or by hand). Whether a change is worth taking is the game's choice; once taken, `KitCommit` is set to the engine's commit by hand.
+- `straylight` stands in the engine's folder (`Source/Tools/Project`): add that to the `PATH`, or call it as `%FLICKERVOID_ENGINE%\straylight`.
+
 ## Rules
 
 - **One level above the extensions.** A kit references the Framework's projects, the extensions it builds on and other kits; nothing below references a kit.
@@ -28,7 +35,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 ## Layout
 
 - `Source/Kits/<Group>/<Name>/Straylight.Kits.<Name>.csproj`, tests under `Tests/Kits/<Group>/<Name>`. The group only sorts the folders and is in no name: `Protagonist` is what the player's character can do (Abilities, Attributes, Driving, Handling, Interaction, Inventory), `World` who and what it meets (Creatures, Map), `Narrative` what is told (Dialogue, Story). The Interface kit is in `Source/Kits/Interface`.
-- A kit's content goes under `Content/Kits/<Name>` for any program that references it, as an extension's goes under `Content/Extensions/<Name>` (`Source/Tools/Builder/Straylight.Tools.Builder.targets`).
+- A kit's content goes under `Content/Kits/<Name>`, in a game that copied it too (there from `Source/<Name>/Content`), as an extension's goes under `Content/Extensions/<Name>` (`Source/Tools/Builder/Straylight.Tools.Builder.targets`).
 - **Folders by subject**, as in the Engine (`Docs/Engine.md`, Layout); the table above gives each kit's.
 
 ## Abilities

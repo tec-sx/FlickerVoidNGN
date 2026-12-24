@@ -51,27 +51,15 @@ public sealed class EditorProject
 
     public string? StartupScene { get; }
 
-    /// <summary>The solution in the project's folder that Visual Studio opens: the one named after the project, else the first there; null without one.</summary>
+    /// <summary>The solution the game's build writes into the project's folder, with the engine's projects in it; null before a build wrote it.</summary>
     public string? Solution
     {
         get
         {
-            foreach (string extension in (string[])[".slnx", ".sln"])
+            string solution = Path.Combine(Folder, Name + ".slnx");
+            if (System.IO.File.Exists(solution))
             {
-                string named = Path.Combine(Folder, Name + extension);
-                if (System.IO.File.Exists(named))
-                {
-                    return named;
-                }
-            }
-
-            foreach (string extension in (string[])["*.slnx", "*.sln"])
-            {
-                string? first = Directory.EnumerateFiles(Folder, extension).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-                if (first is not null)
-                {
-                    return first;
-                }
+                return solution;
             }
 
             return null;

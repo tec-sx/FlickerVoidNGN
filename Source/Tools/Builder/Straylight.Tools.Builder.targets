@@ -62,8 +62,6 @@
              Condition="'$(DesignTimeBuild)' != 'true' And '@(_StraylightEngineContentToBuild)' != ''" />
     <Exec Command="&quot;$(_StraylightDotnet)&quot; &quot;$(_StraylightBuilderPath)&quot; &quot;%(StraylightContent.FullPath)&quot; &quot;$(_StraylightBuiltContent)%(StraylightContent.OutputFolder)&quot;"
           Condition="'$(DesignTimeBuild)' != 'true' And '@(StraylightContent)' != ''" />
-    <!-- Older builds kept the engine's content in each project. -->
-    <RemoveDir Directories="$(_StraylightBuiltContent)%(StraylightEngineContent.OutputFolder)" />
     <ItemGroup>
       <_StraylightManifestLine Include="dotnet=$(_StraylightDotnet)" />
       <_StraylightManifestLine Include="builder=$(_StraylightBuilderPath)" />

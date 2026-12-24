@@ -301,17 +301,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Opens the project's solution in Visual Studio, as its local solution with the engine's projects the game builds (<see cref="LocalSolution"/>).</summary>
+    /// <summary>Opens the solution the game's build writes, with the engine's projects in it, in Visual Studio.</summary>
     [RelayCommand(CanExecute = nameof(CanOpenInVisualStudio))]
     public void OpenInVisualStudio()
     {
         try
         {
-            string solution = LocalSolution.Write(_solution!);
-            VisualStudio.Open(solution);
-            Viewport.Status = "Opening " + Path.GetFileName(solution) + " in Visual Studio.";
+            VisualStudio.Open(_solution!);
+            Viewport.Status = "Opening " + Path.GetFileName(_solution) + " in Visual Studio.";
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or System.Xml.XmlException)
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             Viewport.Status = "Can't open " + _solution + ": " + exception.Message;
         }

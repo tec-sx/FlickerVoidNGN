@@ -105,9 +105,9 @@ public sealed class EditorProjectTests : IDisposable
     }
 
     [Fact]
-    public void FindsTheSolutionNamedAfterTheProjectBeforeAnyOther()
+    public void FindsTheSolutionTheBuildWrote()
     {
-        string file = _builder.WithFile("Other.sln").WithFile("Hollow.slnx").WithProject();
+        string file = _builder.WithFile("Other.slnx").WithFile("Hollow.slnx").WithProject();
 
         EditorProject project = _builder.Open(file);
 
@@ -115,19 +115,9 @@ public sealed class EditorProjectTests : IDisposable
     }
 
     [Fact]
-    public void FindsAnySolutionOfTheProjectsFolder()
+    public void HasNoSolutionBeforeTheBuildWroteOne()
     {
-        string file = _builder.WithFile("Game.sln").WithProject();
-
-        EditorProject project = _builder.Open(file);
-
-        project.Solution.Should().Be(Path.Combine(_builder.Folder, "Game.sln"));
-    }
-
-    [Fact]
-    public void HasNoSolutionWhenTheProjectsFolderHoldsNone()
-    {
-        string file = _builder.WithProject();
+        string file = _builder.WithFile("Other.slnx").WithProject();
 
         EditorProject project = _builder.Open(file);
 
