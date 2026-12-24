@@ -235,7 +235,7 @@ public sealed class ItemsContent : MenuContent
         get
         {
             ItemDefinition? item = SelectedItem;
-            Kits.Inventory.Inventory? inventory = _inventories.Get(_owner);
+            ItemBag? inventory = _inventories.Get(_owner);
             if (item is not null && inventory is not null && inventory.IsWearing(item))
             {
                 return _game.Texts.Get(in CourtyardTexts.TakeOff);
@@ -329,7 +329,7 @@ public sealed class ItemsContent : MenuContent
     private void ToggleWorn()
     {
         ItemDefinition? item = SelectedItem;
-        Kits.Inventory.Inventory? inventory = _inventories.Get(_owner);
+        ItemBag? inventory = _inventories.Get(_owner);
         if (item is null || inventory is null)
         {
             return;
@@ -347,7 +347,7 @@ public sealed class ItemsContent : MenuContent
         Fill(_inventories.Get(_owner));
     }
 
-    private void Fill(Kits.Inventory.Inventory? inventory)
+    private void Fill(ItemBag? inventory)
     {
         string weight = string.Empty;
         string money = string.Empty;

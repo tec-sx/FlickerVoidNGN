@@ -28,7 +28,7 @@ public sealed class InventoryCondition : Condition
     public override bool Evaluate(in RuleContext context)
     {
         Entity owner = context.Get(On);
-        Inventory? inventory = _inventories.Get(owner);
+        ItemBag? inventory = _inventories.Get(owner);
         if (inventory is null)
         {
             return false;

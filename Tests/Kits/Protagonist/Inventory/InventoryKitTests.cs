@@ -21,7 +21,7 @@ public sealed class InventoryKitTests : IDisposable
     {
         _builder.WithAda("\"inventory\": { \"money\": 4, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 7 } ] }").Build();
 
-        Inventory ada = _builder.Inventories.Get(_builder.Find(Ada))!;
+        ItemBag ada = _builder.Inventories.Get(_builder.Find(Ada))!;
 
         ada.StackCount.Should().Be(2);
         ada.Stacks[0].Count.Should().Be(5);
@@ -128,7 +128,7 @@ public sealed class InventoryKitTests : IDisposable
         _builder.Inventories.ChangeMoney(ada, -9);
 
         _builder.Load();
-        Inventory loaded = _builder.Inventories.Get(_builder.Find(Ada))!;
+        ItemBag loaded = _builder.Inventories.Get(_builder.Find(Ada))!;
 
         loaded.Count(_builder.Item("Item.Ale")).Should().Be(3);
         loaded.Money.Should().Be(9);
@@ -185,10 +185,10 @@ public sealed class InventoryKitTests : IDisposable
         _builder.Apply("{ \"type\": \"takeAll\" }");
         _builder.Inventories.ChangeMoney(ada, int.MaxValue);
 
-        full.Should().Be(Inventory.MostCount);
+        full.Should().Be(ItemBag.MostCount);
         _builder.Count(Ada, "Item.Key").Should().Be(1);
-        _builder.Count(Ada, "Item.Coat").Should().Be(Inventory.MostCount);
-        _builder.Inventories.GetMoney(ada).Should().Be(Inventory.MostMoney);
+        _builder.Count(Ada, "Item.Coat").Should().Be(ItemBag.MostCount);
+        _builder.Inventories.GetMoney(ada).Should().Be(ItemBag.MostMoney);
         _builder.Inventories.GetMoney(_builder.Find(Chest)).Should().Be(0);
     }
 
@@ -197,7 +197,7 @@ public sealed class InventoryKitTests : IDisposable
     {
         _builder.WithAda("\"inventory\": { \"capacity\": 2 }")
             .WithChest("\"inventory\": { \"items\": [ { \"item\": \"Item.Ale\", \"count\": 12 }, { \"item\": \"Item.Coat\" } ], \"worn\": [ \"Item.Coat\" ] }").Build();
-        Inventory chest = _builder.Inventories.Get(_builder.Find(Chest))!;
+        ItemBag chest = _builder.Inventories.Get(_builder.Find(Chest))!;
 
         int moved = _builder.Inventories.MoveAll(_builder.Find(Chest), _builder.Find(Ada));
 

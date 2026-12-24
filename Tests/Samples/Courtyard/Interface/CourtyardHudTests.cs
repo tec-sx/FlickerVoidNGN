@@ -160,7 +160,7 @@ public sealed class CourtyardHudTests
         builder.Frame();
 
         Entity ada = builder.Find(CourtyardHudTestsBuilder.Ada);
-        Kits.Inventory.Inventory carried = builder.Inventory.Inventories.Get(ada)!;
+        ItemBag carried = builder.Inventory.Inventories.Get(ada)!;
         ItemDefinition coat = items.Cells[1].Item!;
         carried.IsWearing(coat).Should().BeTrue();
         items.WearLabel.Should().Be("Take off");

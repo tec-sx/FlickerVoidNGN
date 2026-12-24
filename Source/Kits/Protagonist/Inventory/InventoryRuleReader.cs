@@ -109,10 +109,10 @@ internal sealed class InventoryRuleReader
         bool money = type == InventoryRuleType.HasMoney || type == InventoryRuleType.GiveMoney || type == InventoryRuleType.TakeMoney;
         if (money)
         {
-            return fields.Int("amount"u8, 1, 0, Inventory.MostMoney);
+            return fields.Int("amount"u8, 1, 0, ItemBag.MostMoney);
         }
 
-        return fields.Int("count"u8, 1, 0, Inventory.MostCount);
+        return fields.Int("count"u8, 1, 0, ItemBag.MostCount);
     }
 
     private DefinitionRef<ItemDefinition> ReadItem(FieldReader fields, bool needed)

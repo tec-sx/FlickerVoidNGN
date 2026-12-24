@@ -29,7 +29,7 @@ public sealed class Inventories
         Events = events;
     }
 
-    public Inventory? Get(Entity owner)
+    public ItemBag? Get(Entity owner)
     {
         return Owners.Get(owner);
     }
@@ -44,7 +44,7 @@ public sealed class Inventories
 
     public int Count(Entity owner, ItemDefinition item)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null)
         {
             return 0;
@@ -56,7 +56,7 @@ public sealed class Inventories
     /// <summary>Gives the owner as many of the item as it can carry; returns how many it took.</summary>
     public int Give(Entity owner, ItemDefinition item, int count)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null || count <= 0)
         {
             return 0;
@@ -74,7 +74,7 @@ public sealed class Inventories
     /// <summary>Takes up to so many of the item from the owner; returns how many came.</summary>
     public int Take(Entity owner, ItemDefinition item, int count)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null || count <= 0)
         {
             return 0;
@@ -89,8 +89,8 @@ public sealed class Inventories
     /// <summary>Moves up to so many of the item from one owner to another, as many as the other can carry; returns how many moved.</summary>
     public int Move(Entity from, Entity to, ItemDefinition item, int count)
     {
-        Inventory? source = Owners.Get(from);
-        Inventory? target = Owners.Get(to);
+        ItemBag? source = Owners.Get(from);
+        ItemBag? target = Owners.Get(to);
         if (source is null || target is null)
         {
             return 0;
@@ -105,7 +105,7 @@ public sealed class Inventories
     /// <summary>Moves everything one owner has, and its money, to another, as far as the other can carry: a chest looted.</summary>
     public int MoveAll(Entity from, Entity to)
     {
-        Inventory? source = Owners.Get(from);
+        ItemBag? source = Owners.Get(from);
         if (source is null || Owners.Get(to) is null || from == to)
         {
             return 0;
@@ -139,7 +139,7 @@ public sealed class Inventories
 
     public int GetMoney(Entity owner)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null)
         {
             return 0;
@@ -148,16 +148,16 @@ public sealed class Inventories
         return inventory.Money;
     }
 
-    /// <summary>Adds money (or takes it, below zero, never past none), up to <see cref="Inventory.MostMoney"/>; false when the owner has no inventory or too little.</summary>
+    /// <summary>Adds money (or takes it, below zero, never past none), up to <see cref="ItemBag.MostMoney"/>; false when the owner has no inventory or too little.</summary>
     public bool ChangeMoney(Entity owner, int amount)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null || (long)inventory.Money + amount < 0)
         {
             return false;
         }
 
-        inventory.Money = (int)Math.Min((long)inventory.Money + amount, Inventory.MostMoney);
+        inventory.Money = (int)Math.Min((long)inventory.Money + amount, ItemBag.MostMoney);
         Tell(InventoryEventType.MoneyChanged, owner, null, amount);
         return true;
     }
@@ -184,7 +184,7 @@ public sealed class Inventories
     /// <summary>Wears a carried item that has a slot, taking off what was there; false when it can't be worn.</summary>
     public bool Equip(Entity owner, ItemDefinition item)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null || item.Slot.IsNone || inventory.Count(item) == 0 || inventory.IsWearing(item))
         {
             return false;
@@ -202,7 +202,7 @@ public sealed class Inventories
 
     public bool Unequip(Entity owner, ItemDefinition item)
     {
-        Inventory? inventory = Owners.Get(owner);
+        ItemBag? inventory = Owners.Get(owner);
         if (inventory is null || !inventory.Unequip(item))
         {
             return false;
@@ -242,7 +242,7 @@ public sealed class Inventories
         return taken;
     }
 
-    private void TellRemoved(Entity owner, Inventory inventory, ItemDefinition item, int count, bool worn)
+    private void TellRemoved(Entity owner, ItemBag inventory, ItemDefinition item, int count, bool worn)
     {
         if (count > 0)
         {
