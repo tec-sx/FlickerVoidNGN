@@ -65,15 +65,15 @@ internal sealed class GeometryPass : IDisposable
         commands.SetViewport(viewport);
         commands.SetScissor(0, 0, context.RenderWidth, context.RenderHeight);
         commands.SetPipeline(_pipeline);
-        _drawnMasterCount = 0;
-        DrawParts(context, MaterialTable.NoMaster);
+        Sort(context);
+        context.Runs.SendGroup(context, MaterialTable.NoMaster);
         for (int index = 0; index < _drawnMasterCount; index++)
         {
             int master = _drawnMasters[index];
             _masterSeen[master] = false;
             GpuPipeline pipeline = _masters.Get(master);
             commands.SetPipeline(pipeline);
-            DrawParts(context, master);
+            context.Runs.SendGroup(context, master);
         }
 
         commands.EndRendering();
@@ -85,73 +85,30 @@ internal sealed class GeometryPass : IDisposable
         _pipeline.Dispose();
     }
 
-    /// <summary>Draws the parts whose material has the master, or none; without one, notes the masters it passes over.</summary>
-    private void DrawParts(RenderContext context, int master)
+    /// <summary>Sorts each draw into its material's master, or none, leaves out what the pass does not draw, and notes the masters there are.</summary>
+    private void Sort(RenderContext context)
     {
-        CommandList commands = context.Commands;
         DrawList draws = context.Draws;
         MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
-        SceneConstants constants = new SceneConstants(context.FrameBuffer);
-        commands.PushConstants(constants);
-        for (int draw = 0; draw < context.SkinDrawStart; draw++)
+        int[] groups = draws.Group;
+        _drawnMasterCount = 0;
+        for (int draw = 0; draw < draws.Count; draw++)
         {
-            if ((meshFlags[draws.Row[draw]] & Unseen) == 0 && IsDrawn(draws, draw, master))
-            {
-                context.Statistics.Drawn++;
-                context.Runs.Add(draws, draw);
-            }
-        }
-
-        context.Runs.Send(commands);
-        for (int draw = context.SkinDrawStart; draw < draws.Count; draw++)
-        {
-            if (!IsDrawn(draws, draw, master))
+            bool single = draw < context.SkinDrawStart;
+            groups[draw] = DrawList.Left;
+            if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0 || (single && (meshFlags[draws.Row[draw]] & Unseen) != 0))
             {
                 continue;
             }
 
+            int master = draws.Master[draw];
+            groups[draw] = master;
             context.Statistics.Drawn++;
-            constants.Draw = (uint)draw;
-            commands.SetIndexBuffer(draws.Indices[draw]!, IndexFormat.UInt32);
-            if (draw < context.BatchDrawStart)
+            if (master != MaterialTable.NoMaster)
             {
-                // A part's instanced skins: the copies the camera sees, which lie first.
-                SkinnedCopyDraw skinned = context.SkinnedCopies[draw - context.SkinDrawStart];
-                constants.Copies = skinned.Copies.BindlessIndex;
-                commands.PushConstants(constants);
-                commands.DrawIndexed(draws.IndexCount[draw], skinned.InView, draws.FirstIndex[draw]);
-                continue;
+                NoteMaster(master);
             }
-
-            // The copies the view's cull kept, as many as it wrote into the part's arguments.
-            BatchDraw batch = context.Batches[draws.Batch[draw]];
-            constants.Copies = batch.Copies.BindlessIndex;
-            constants.Visible = batch.Visible.BindlessIndex;
-            commands.PushConstants(constants);
-            long offset = BatchBuffers.ArgumentsOffset(draws.Part[draw]);
-            commands.DrawIndexedIndirect(batch.Arguments, offset);
         }
-    }
-
-    private bool IsDrawn(DrawList draws, int draw, int master)
-    {
-        if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
-        {
-            return false;
-        }
-
-        int drawMaster = draws.Master[draw];
-        if (drawMaster == master)
-        {
-            return true;
-        }
-
-        if (master == MaterialTable.NoMaster)
-        {
-            NoteMaster(drawMaster);
-        }
-
-        return false;
     }
 
     private void NoteMaster(int master)

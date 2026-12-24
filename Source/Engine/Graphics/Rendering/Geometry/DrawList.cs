@@ -13,6 +13,9 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// </summary>
 public sealed class DrawList
 {
+    /// <summary>The <see cref="Group"/> of a draw the geometry pass leaves out.</summary>
+    public const int Left = int.MinValue;
+
     public int Count;
 
     /// <summary>The mesh's row in the scene's <c>MeshInstances</c>, or -1 for an instance batch's draw.</summary>
@@ -29,6 +32,9 @@ public sealed class DrawList
     /// <summary>The material's master by number, or <see cref="MaterialTable.NoMaster"/>.</summary>
     public int[] Master = Array.Empty<int>();
     public MaterialFlags[] MaterialFlags = Array.Empty<MaterialFlags>();
+
+    /// <summary>What the pass drawing now draws the draw with: the geometry pass its master, the coverage pass after it its kind.</summary>
+    public int[] Group = Array.Empty<int>();
     public GpuBuffer?[] Indices = Array.Empty<GpuBuffer?>();
 
     /// <summary>The part's first index, counted from its buffer's start.</summary>
@@ -100,6 +106,7 @@ public sealed class DrawList
         Array.Resize(ref Material, capacity);
         Array.Resize(ref Master, capacity);
         Array.Resize(ref MaterialFlags, capacity);
+        Array.Resize(ref Group, capacity);
         Array.Resize(ref Indices, capacity);
         Array.Resize(ref FirstIndex, capacity);
         Array.Resize(ref IndexCount, capacity);
