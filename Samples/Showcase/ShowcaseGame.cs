@@ -1,18 +1,12 @@
 using System;
 using Straylight.Extensions.Architect;
-using Straylight.Extensions.Atmosphere;
 using Straylight.Extensions.Camera;
 using Straylight.Extensions.Camera.Transitions;
-using Straylight.Extensions.Character;
 using Straylight.Extensions.Debug;
-using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Props;
-using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Vehicles;
-using Straylight.Extensions.Water;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
-using Straylight.Kits.Creatures;
 
 namespace Straylight.Samples.Showcase;
 
@@ -57,12 +51,7 @@ public sealed class ShowcaseGame : GameSetup
 
     protected override GameModule[] CreateModules()
     {
-        return new GameModule[]
-        {
-            new CameraExtension(), new CharacterExtension(), new CreaturesKit(), new AtmosphereExtension(), new TerrainExtension(),
-            new WaterExtension(), new FoliageExtension(), new VehiclesExtension(), new PropsExtension(), new ArchitectExtension(),
-            new DebugExtension(),
-        };
+        return GameModules.Create();
     }
 
     public override void Configure(GameOptions options, string contentFolder)

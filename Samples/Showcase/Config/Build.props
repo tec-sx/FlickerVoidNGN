@@ -1,0 +1,7 @@
+<Project>
+  <!-- What the Showcase is made of, each name once, in the order they load. -->
+  <ItemGroup>
+    <Extension Include="Camera;Character;Atmosphere;Terrain;Water;Foliage;Vehicles;Props;Architect;Debug" />
+    <Module Include="Creatures" />
+  </ItemGroup>
+</Project>

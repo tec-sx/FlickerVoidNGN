@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <ImplicitUsings>disable</ImplicitUsings>
+    <!-- As in Source/Straylight.Game.targets. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL3000;IL3002</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Source/Engine/Core/Straylight.Engine.csproj" />
   </ItemGroup>
+  <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

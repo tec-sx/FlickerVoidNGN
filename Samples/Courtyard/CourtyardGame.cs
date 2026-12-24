@@ -1,33 +1,18 @@
 using System;
-using System.Globalization;
-using System.Numerics;
 using Straylight.Engine.Services.Resources;
-using Straylight.Extensions.Acts;
-using Straylight.Extensions.Atmosphere;
-using Straylight.Extensions.Boids;
-using Straylight.Extensions.Camera;
-using Straylight.Extensions.Character;
-using Straylight.Extensions.Character.Feet;
-using Straylight.Extensions.Debug;
-using Straylight.Extensions.Music;
-using Straylight.Extensions.Music.Playing;
 using Straylight.Extensions.Props;
-using Straylight.Extensions.Senses;
 using Straylight.Extensions.Vehicles;
 using Straylight.Framework;
 using Straylight.Framework.Animation.Skeletons;
-using Straylight.Framework.Audio;
+using Straylight.Framework.Behaviour;
 using Straylight.Framework.Direction;
 using Straylight.Framework.Direction.Sequences;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
-using Straylight.Framework.UI;
-using Straylight.Framework.UI.Markers;
-using Straylight.Framework.UI.Stages;
 using Straylight.Kits.Abilities;
 using Straylight.Kits.Attributes;
-using Straylight.Kits.Creatures;
 using Straylight.Kits.Dialogue;
 using Straylight.Kits.Driving;
 using Straylight.Kits.Handling;
@@ -36,12 +21,13 @@ using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
 using Straylight.Kits.Story;
+using Straylight.Samples.Courtyard.Interface;
 
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The first game on the Straylight Framework: every kit, the extensions but Terrain, Water, Foliage and Architect, and one small kit of
-/// its own (<see cref="CourtyardKit"/>) in a courtyard whose keepers decide and walk, their feet stood on the yard's ground. Their rig,
+/// The first game on the Straylight Framework: every kit, the extensions but Terrain, Water, Foliage and Architect
+/// (<c>Config/Build.props</c>), and a few things of its own in a courtyard whose keepers decide and walk, their feet stood on the yard's ground. Their rig,
 /// clips and models are made in memory before the game starts (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). A bell rings
 /// after four seconds and they gather and bow. The yard is seen through the scene's camera, held on a boom from above at an angle and swung slowly
 /// by a sequence, in the evening's light, and heard from its middle, turned as the camera looks. A click tells what is under the
@@ -50,9 +36,23 @@ namespace Straylight.Samples.Courtyard;
 /// </summary>
 public sealed class CourtyardGame : GameSetup
 {
+    public const string TreePath = "Trees/Keeper.slstates";
+
     /// <summary>The frames a run of the car or of the crate takes.</summary>
     private const int HandFrames = 1200;
 
+    public readonly ComponentTable<Walker> Walkers = new ComponentTable<Walker>();
+
+    public Game Game = null!;
+
+    /// <summary>The yard's own interface; null where the game has none.</summary>
+    public CourtyardInterface? Interface;
+    public StateTree Tree = null!;
+    public Tag GatherKey;
+    public Tag GoalKey;
+    public Tag RandomStream;
+
+    private ReportSystem _report = null!;
     private string? _presses;
     private bool _drives;
     private bool _carries;
@@ -80,13 +80,7 @@ public sealed class CourtyardGame : GameSetup
 
     protected override GameModule[] CreateModules()
     {
-        return new GameModule[]
-        {
-            new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new ActsExtension(),
-            new BoidsExtension(), new SensesExtension(), new PropsExtension(), new VehiclesExtension(), new CreaturesKit(),
-            new DebugExtension(), new InteractionKit(), new DrivingKit(), new HandlingKit(), new InventoryKit(), new AttributesKit(),
-            new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit(),
-        };
+        return GameModules.Create();
     }
 
     public override void Configure(GameOptions options, string contentFolder)
@@ -129,6 +123,57 @@ public sealed class CourtyardGame : GameSetup
         }
     }
 
+    /// <summary>
+    /// Declares what is the yard's own, each thing to the part that owns that kind: a component kind (<c>walker</c>), a task
+    /// (<c>pickPoint</c>), a flow node (<c>ring</c>) and systems, the player's hand among them where the game reads input.
+    /// </summary>
+    public override void Load(Game game)
+    {
+        Game = game;
+        game.Components.Register(new WalkerKind(this));
+        game.Behaviour.Tasks.Register("pickPoint", ReadPickPoint);
+        game.Flow.Nodes.Register("ring", ReadRing);
+        game.Flow.Nodes.SetStart("ring", "{ \"signal\": \"\" }");
+        _report = new ReportSystem(this);
+        game.Frame.Add(FramePhaseType.Presentation, _report);
+        RideSystem rides = new RideSystem(game, game.Modules.Get<VehiclesExtension>().Vehicles, game.Modules.Get<DrivingKit>().Boardings);
+        game.Frame.Add(FramePhaseType.Logic, rides);
+        HandSystem hands = new HandSystem(game, game.Modules.Get<PropsExtension>().Props, game.Modules.Get<HandlingKit>().Hands);
+        game.Frame.Add(FramePhaseType.Logic, hands);
+        if (game.Input is not null)
+        {
+            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input, rides, hands));
+        }
+
+        GatherKey = game.Tags.Declare("Keeper.Gather");
+        GoalKey = game.Tags.Declare("Keeper.Goal");
+        RandomStream = game.Tags.Declare("Random.Courtyard");
+    }
+
+    /// <summary>With an interface, the yard's own (<see cref="CourtyardInterface"/>) and what it pushes into the Interface kit (<see cref="CourtyardHud"/>).</summary>
+    public override void Start(Game game)
+    {
+        Tree = game.Behaviour.LoadTree(TreePath);
+        InterfaceKit kit = game.Modules.Get<InterfaceKit>();
+        if (game.UI is null || kit.Hud is null)
+        {
+            return;
+        }
+
+        Interface = new CourtyardInterface(game, game.UI);
+        game.Frame.Add(FramePhaseType.Interface, Interface);
+        Interactions interactions = game.Modules.Get<InteractionKit>().Interactions;
+        Inventories inventories = game.Modules.Get<InventoryKit>().Inventories;
+        Maps maps = game.Modules.Get<MapKit>().Maps;
+        Conversations conversations = game.Modules.Get<DialogueKit>().Conversations;
+        Quests quests = game.Modules.Get<StoryKit>().Quests;
+        AttributesKit attributes = game.Modules.Get<AttributesKit>();
+        AbilitiesKit abilities = game.Modules.Get<AbilitiesKit>();
+        DrivingKit driving = game.Modules.Get<DrivingKit>();
+        CourtyardHud hud = new CourtyardHud(game, kit, interactions, inventories, maps, conversations, quests, attributes, abilities, driving);
+        game.Frame.Add(FramePhaseType.Interface, hud);
+    }
+
     /// <summary>The sequence that swings the camera and the bell start, and so does the hand the options name, or the gate's with no window.</summary>
     public override void Begin(Game game)
     {
@@ -164,7 +209,7 @@ public sealed class CourtyardGame : GameSetup
 
         if (!_stressed)
         {
-            PrintEnd(game);
+            _report.PrintEnd();
         }
 
         if (_hand is not null)
@@ -213,91 +258,14 @@ public sealed class CourtyardGame : GameSetup
         }
     }
 
-    private static void PrintEnd(Game game)
+    private PickPointTask ReadPickPoint(FieldReader fields)
     {
-        CourtyardKit kit = game.Modules.Get<CourtyardKit>();
-        CharacterTrait trait = game.Modules.Get<CharacterExtension>().Trait!;
-        Console.WriteLine();
-        ReadOnlySpan<Entity> walkers = kit.Walkers.Entities;
-        for (int i = 0; i < walkers.Length; i++)
-        {
-            Entity walker = walkers[i];
-            Vector3 place = game.Transforms.GetWorldPosition(walker);
-            string at = place.X.ToString("0.00", CultureInfo.InvariantCulture) + ", " + place.Z.ToString("0.00", CultureInfo.InvariantCulture);
-            string state = game.Tags.GetName(game.Behaviour.GetState(walker));
-            string body = game.Animation.Animators.GetState(walker, ReportSystem.BodyMachine);
-            int steps = kit.Report.GetSteps(walker);
-            Vector3 head;
-            Quaternion facing;
-            game.Animation.Animators.TryGetJoint(walker, "head", out head, out facing);
-            string height = head.Y.ToString("0.00", CultureInfo.InvariantCulture);
-            string ground = "no ground found";
-            FeetState? feet = game.Animation.Animators.GetTrait(walker, trait.Slot) as FeetState;
-            if (feet is not null && feet.Ground[FeetState.Left].Found && feet.Ground[FeetState.Right].Found)
-            {
-                float under = place.Y + feet.Ground[FeetState.Left].Point.Y;
-                ground = "feet on the ground at " + under.ToString("0.00", CultureInfo.InvariantCulture) + " m";
-            }
+        return new PickPointTask(this);
+    }
 
-            Console.WriteLine("  " + game.Names.GetName(walker).PadRight(5) + " at " + at + " in " + state + ", " + body + ", " + steps + " steps, head at " + height + " m, " + ground);
-        }
-
-        Tag bows = game.Tags.Get("Keeper.Bows");
-        Console.WriteLine("Bows counted by the timeline's effect: " + game.Facts.GetInt(bows));
-
-        if (game.Audio is not null)
-        {
-            AudioStatistics heard = new AudioStatistics();
-            game.Audio.GetStatistics(ref heard);
-            MusicStatistics music = new MusicStatistics();
-            MusicPlayer? player = game.Modules.Get<MusicExtension>().Player;
-            if (player is not null)
-            {
-                player.GetStatistics(ref music);
-            }
-
-            Console.WriteLine("Sounds started: " + heard.Started + "; playing now " + heard.Sounds + " (" + heard.Placed + " placed), " + heard.Emitters + " emitter, " + music.Voices + " ambience voice");
-        }
-
-        if (game.Direction is not null)
-        {
-            DirectionStatistics directed = new DirectionStatistics();
-            game.Direction.GetStatistics(ref directed);
-            float yaw = 0;
-            if (game.Direction.Booms.Has(game.Direction.Shown))
-            {
-                yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
-            }
-
-            string turned = yaw.ToString("0.0", CultureInfo.InvariantCulture);
-            Console.WriteLine("Direction: " + directed.Cameras + " cameras, " + directed.Booms + " booms, the shown one turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
-        }
-
-        CameraDirector? director = game.Modules.Get<CameraExtension>().Director;
-        if (director is not null)
-        {
-            Console.WriteLine("Camera: " + game.Names.GetName(director.Live) + " live, " + director.Count + " on the stack, " + director.Switches + " switches");
-        }
-
-        DayLight? light = game.Modules.Get<AtmosphereExtension>().Light;
-        if (light is not null)
-        {
-            string hour = game.Clock.Hour.ToString("0.00", CultureInfo.InvariantCulture);
-            Console.WriteLine("Environment: day " + game.Clock.Day + " at " + hour + " h, the light written " + light.Writes + " times");
-        }
-
-        if (game.UI is not null && kit.Interface is not null)
-        {
-            UIStatistics shown = game.UI.Statistics;
-            string bell = "not seen";
-            MarkerPlace place;
-            if (kit.Interface.TryGetBellPlace(out place) && place.IsShown)
-            {
-                bell = "at " + place.Position.X.ToString("0", CultureInfo.InvariantCulture) + ", " + place.Position.Y.ToString("0", CultureInfo.InvariantCulture);
-            }
-
-            Stage stage = kit.Interface.Stage;
-            Console.WriteLine("Interface: " + shown.Layers + " layers, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown, " + stage.Width + " by " + stage.Height + " pixels");
-        }
+    private FlowNode ReadRing(FieldReader fields)
+    {
+        Tag tag = fields.KnownTag("signal"u8, Game.Tags);
+        return new RingNode(this, tag);
     }
 }

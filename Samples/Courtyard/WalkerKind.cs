@@ -13,13 +13,13 @@ namespace Straylight.Samples.Courtyard;
 /// </summary>
 public sealed class WalkerKind : ComponentKind
 {
-    private readonly CourtyardKit _kit;
+    private readonly CourtyardGame _yard;
 
-    public WalkerKind(CourtyardKit kit)
+    public WalkerKind(CourtyardGame yard)
         : base("walker", 50)
     {
         BelongsToWorld = true;
-        _kit = kit;
+        _yard = yard;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
@@ -27,7 +27,7 @@ public sealed class WalkerKind : ComponentKind
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement row = data[i];
-            ref Walker walker = ref _kit.Walkers.Add(entities[i]);
+            ref Walker walker = ref _yard.Walkers.Add(entities[i]);
             walker.Radius = ReadNumber(row, "radius", 1);
             JsonElement gather;
             if (row.TryGetProperty("gather", out gather))
@@ -48,8 +48,8 @@ public sealed class WalkerKind : ComponentKind
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
     {
-        Walker walker = _kit.Walkers.Get(entity);
-        EntityId gather = _kit.Game.Names.GetId(walker.Gather);
+        Walker walker = _yard.Walkers.Get(entity);
+        EntityId gather = _yard.Game.Names.GetId(walker.Gather);
         writer.WriteStartObject();
         writer.WriteNumber("radius", walker.Radius);
         writer.WriteString("gather", gather.ToString());
@@ -58,39 +58,39 @@ public sealed class WalkerKind : ComponentKind
 
     public override bool Has(Entity entity)
     {
-        return _kit.Walkers.Has(entity);
+        return _yard.Walkers.Has(entity);
     }
 
     public override void Remove(Entity entity)
     {
-        _kit.Walkers.Remove(entity);
+        _yard.Walkers.Remove(entity);
     }
 
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         for (int i = 0; i < destroyed.Length; i++)
         {
-            _kit.Walkers.Remove(destroyed[i]);
+            _yard.Walkers.Remove(destroyed[i]);
         }
     }
 
     public override void Activate(ReadOnlySpan<Entity> entities)
     {
-        BehaviourManager behaviour = _kit.Game.Behaviour;
-        TransformManager transforms = _kit.Game.Transforms;
+        BehaviourManager behaviour = _yard.Game.Behaviour;
+        TransformManager transforms = _yard.Game.Transforms;
         for (int i = 0; i < entities.Length; i++)
         {
-            ref Walker walker = ref _kit.Walkers.Get(entities[i]);
+            ref Walker walker = ref _yard.Walkers.Get(entities[i]);
             walker.Home = transforms.GetWorldPosition(entities[i]);
 
             // Who is the player goes where the player's hand sends them, and nowhere of their own.
-            if (entities[i] == _kit.Game.Player)
+            if (entities[i] == _yard.Game.Player)
             {
                 continue;
             }
 
-            behaviour.Add(entities[i], _kit.Tree);
-            behaviour.SetValue(entities[i], _kit.GatherKey, BehaviourValue.From(walker.Gather));
+            behaviour.Add(entities[i], _yard.Tree);
+            behaviour.SetValue(entities[i], _yard.GatherKey, BehaviourValue.From(walker.Gather));
         }
     }
 
@@ -98,7 +98,7 @@ public sealed class WalkerKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            _kit.Game.Behaviour.Remove(entities[i]);
+            _yard.Game.Behaviour.Remove(entities[i]);
         }
     }
 
