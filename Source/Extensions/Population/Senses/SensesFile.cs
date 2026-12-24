@@ -52,7 +52,6 @@ internal static class SensesFile
 
     private static void ReadSettings(FieldReader fields, TagRegistry tags, SensesSettings settings)
     {
-        settings.RoomKind = ReadTag(fields, "roomKind"u8, tags, settings.RoomKind);
         settings.DarkLight = fields.Number("darkLight"u8, settings.DarkLight, 0, 10);
         settings.FullLight = fields.Number("fullLight"u8, settings.FullLight, 0.001f, 10);
         if (settings.FullLight <= settings.DarkLight)
@@ -87,8 +86,6 @@ internal static class SensesFile
         }
 
         settings.NearStrength = fields.Number("nearStrength"u8, settings.NearStrength, 0, 1);
-        settings.SampleInterval = fields.Number("sampleInterval"u8, settings.SampleInterval, 0.02f, 10);
-        settings.SamplesPerFrame = (int)fields.Number("samplesPerFrame"u8, settings.SamplesPerFrame, 1, 100000);
         settings.Occluded = fields.Number("occluded"u8, settings.Occluded, 1, 100);
         settings.ThroughWalls = fields.Number("throughWalls"u8, settings.ThroughWalls, 1, 100);
         settings.RainMask = fields.Number("rainMask"u8, settings.RainMask, 0, 1);
@@ -96,7 +93,6 @@ internal static class SensesFile
         settings.ImpactSpeed = fields.Number("impactSpeed"u8, settings.ImpactSpeed, 0.1f, 100);
         settings.ImpactLoudness = fields.Number("impactLoudness"u8, settings.ImpactLoudness, 0, 4);
         settings.SmellSeconds = fields.Number("smellSeconds"u8, settings.SmellSeconds, 0.05f, 600);
-        settings.TellInterval = fields.Number("tellInterval"u8, settings.TellInterval, 0.05f, 60);
         settings.TellSeconds = fields.Number("tellSeconds"u8, settings.TellSeconds, 0, 60);
         settings.MostHops = fields.Int("mostHops"u8, settings.MostHops, 0, 100);
     }
@@ -128,14 +124,8 @@ internal static class SensesFile
             FieldReader item = fields.Over(row, where + index);
             index++;
             Tag tag;
-            if (!TryReadNew(item, key, tags, named, out tag))
+            if (!TryReadNew(item, key, tags, named, mostRows, out tag))
             {
-                continue;
-            }
-
-            if (into.Count == mostRows)
-            {
-                item.TellWhole("is one more than the " + mostRows + " there may be, so it is left out.");
                 continue;
             }
 
@@ -173,7 +163,7 @@ internal static class SensesFile
             FieldReader item = fields.Over(row, path + "'s wear " + index);
             index++;
             Tag tag;
-            if (!TryReadNew(item, "tag"u8, tags, named, out tag))
+            if (!TryReadNew(item, "tag"u8, tags, named, SubjectTable.MostWear, out tag))
             {
                 continue;
             }
@@ -187,12 +177,18 @@ internal static class SensesFile
         }
     }
 
-    private static bool TryReadNew(FieldReader item, ReadOnlySpan<byte> key, TagRegistry tags, HashSet<Tag> named, out Tag tag)
+    private static bool TryReadNew(FieldReader item, ReadOnlySpan<byte> key, TagRegistry tags, HashSet<Tag> named, int most, out Tag tag)
     {
         tag = item.KnownTag(key, tags);
         if (tag.IsNone)
         {
             item.TellWhole("names no known tag, so it is left out.");
+            return false;
+        }
+
+        if (named.Count == most)
+        {
+            item.TellWhole("is one more than the " + most + " there may be, so it is left out.");
             return false;
         }
 

@@ -205,9 +205,7 @@ internal sealed class SensesKind : ComponentKind
         writer.Write(IdOf(names, record.Subject));
         writer.Write(IdOf(names, record.From));
         writer.Write(record.Kind);
-        writer.Write(record.Point.X);
-        writer.Write(record.Point.Y);
-        writer.Write(record.Point.Z);
+        writer.Write(record.Point);
         writer.Write(record.Level);
         writer.Write(record.Unsensed);
         writer.Write(record.Hours);
@@ -235,9 +233,7 @@ internal sealed class SensesKind : ComponentKind
         record.Subject = names.Find(reader.ReadId());
         record.From = names.Find(reader.ReadId());
         record.Kind = reader.ReadTag();
-        record.Point.X = reader.ReadNumber();
-        record.Point.Y = reader.ReadNumber();
-        record.Point.Z = reader.ReadNumber();
+        record.Point = reader.ReadVector();
         record.Level = reader.ReadNumber();
         record.Unsensed = reader.ReadNumber();
         record.Hours = reader.ReadDouble();

@@ -57,7 +57,7 @@ internal sealed class AttributeRuleReader
 
     private Condition ReadAttribute(FieldReader fields)
     {
-        AttributeCondition condition = MakeCondition(fields, AttributeRuleType.Attribute);
+        AttributeCondition condition = MakeCondition(AttributeRuleType.Attribute);
         ReadPerson(fields, out condition.On, out condition.Person);
         condition.Attribute = ReadNeeded<AttributeDefinition>(fields, "attribute"u8);
         condition.Compare = fields.Compare(CompareType.GreaterOrEqual);
@@ -68,7 +68,7 @@ internal sealed class AttributeRuleReader
 
     private Condition ReadHasModifier(FieldReader fields)
     {
-        AttributeCondition condition = MakeCondition(fields, AttributeRuleType.HasModifier);
+        AttributeCondition condition = MakeCondition(AttributeRuleType.HasModifier);
         ReadPerson(fields, out condition.On, out condition.Person);
         condition.Modifier = ReadNeeded<ModifierDefinition>(fields, "modifier"u8);
         condition.Level = fields.Int("level"u8, 1, 1, ModifierDefinition.MostLevels);
@@ -77,7 +77,7 @@ internal sealed class AttributeRuleReader
 
     private Condition ReadCanTake(FieldReader fields)
     {
-        AttributeCondition condition = MakeCondition(fields, AttributeRuleType.CanTake);
+        AttributeCondition condition = MakeCondition(AttributeRuleType.CanTake);
         ReadPerson(fields, out condition.On, out condition.Person);
         condition.Modifier = ReadNeeded<ModifierDefinition>(fields, "modifier"u8);
         return condition;
@@ -85,14 +85,14 @@ internal sealed class AttributeRuleReader
 
     private Condition ReadCheck(FieldReader fields)
     {
-        AttributeCondition condition = MakeCondition(fields, AttributeRuleType.Check);
+        AttributeCondition condition = MakeCondition(AttributeRuleType.Check);
         condition.Check = ReadNeeded<CheckDefinition>(fields, "check"u8);
         return condition;
     }
 
     private Condition ReadCheckIs(FieldReader fields)
     {
-        AttributeCondition condition = MakeCondition(fields, AttributeRuleType.CheckIs);
+        AttributeCondition condition = MakeCondition(AttributeRuleType.CheckIs);
         condition.Check = ReadNeeded<CheckDefinition>(fields, "check"u8);
         condition.State = (CheckStateType)fields.Word("state"u8, StateNames, (int)CheckStateType.Passed);
         return condition;
@@ -166,11 +166,10 @@ internal sealed class AttributeRuleReader
         return effect;
     }
 
-    private AttributeCondition MakeCondition(FieldReader fields, AttributeRuleType type)
+    private AttributeCondition MakeCondition(AttributeRuleType type)
     {
         AttributeCondition condition = new AttributeCondition(_sheets, _checks);
         condition.Type = type;
-        condition.FailureText = fields.Localized("failureText"u8);
         return condition;
     }
 

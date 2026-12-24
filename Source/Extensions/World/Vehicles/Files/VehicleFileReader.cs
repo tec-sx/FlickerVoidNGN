@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Extensions.Vehicles.Making;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Vehicles.Files;
@@ -15,8 +16,8 @@ internal static class VehicleFileReader
     // How deep a vehicle wades whose file does not say.
     private const float WadeOfRadius = 1.6f;
 
-    private static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper", "oar" };
-    private static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
+    public static readonly string[] MoveNames = new string[] { "", "door", "steer", "wiper", "oar" };
+    public static readonly string[] LampNames = new string[] { "", "head", "tail", "indicator" };
 
     public static VehicleFile? Read(JsonElement root, string path, List<string> problems)
     {
@@ -174,7 +175,7 @@ internal static class VehicleFileReader
         {
             piece.Type = VehiclePieceType.Profile;
             Vector2[]? outline = ReadPoints(value);
-            if (outline is null || outline.Length < VehiclePiece.LeastPoints || outline.Length > VehiclePiece.MostPoints || MathF.Abs(GetArea(outline)) < 1e-6f)
+            if (outline is null || outline.Length < VehiclePiece.LeastPoints || outline.Length > VehiclePiece.MostPoints || MathF.Abs(PieceMaker.GetArea(outline)) < 1e-6f)
             {
                 fields.Tell("profile"u8, "takes 3 to 64 points of two numbers round some ground, so the piece is left out.");
                 return false;
@@ -586,7 +587,7 @@ internal static class VehicleFileReader
             numbers[3] = 0;
             if (!FieldReader.TryReadNumbers(property.Value, numbers) && !FieldReader.TryReadNumbers(property.Value, numbers.Slice(0, 3)))
             {
-                all.TellWhole("' " + property.Name + " takes a place of three numbers, or four with its yaw, so it is left out.");
+                all.TellWhole(property.Name + " takes a place of three numbers, or four with its yaw, so it is left out.");
                 continue;
             }
 
@@ -636,19 +637,6 @@ internal static class VehicleFileReader
         sounds.Crash = fields.Text("crash"u8, string.Empty);
         sounds.Stroke = fields.Text("stroke"u8, string.Empty);
         return sounds;
-    }
-
-    private static float GetArea(Vector2[] outline)
-    {
-        float area = 0;
-        for (int i = 0; i < outline.Length; i++)
-        {
-            Vector2 point = outline[i];
-            Vector2 next = outline[(i + 1) % outline.Length];
-            area += (point.X * next.Y) - (next.X * point.Y);
-        }
-
-        return area / 2;
     }
 
     private static bool IsWithin(ReadOnlySpan<float> numbers, float least, float most)

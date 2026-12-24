@@ -40,11 +40,6 @@ public sealed class VehicleSeats
         _exits = new ExitFinder(game.Physics, game.Transforms);
     }
 
-    public int GetSeatCount(Entity vehicle)
-    {
-        return _vehicles.Get(vehicle).File.Seats.Length;
-    }
-
     /// <summary>The seat of the name, or -1.</summary>
     public int FindSeat(Entity vehicle, string id)
     {

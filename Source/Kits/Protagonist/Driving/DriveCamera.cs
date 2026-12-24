@@ -40,14 +40,6 @@ internal sealed class DriveCamera
         _direction = direction;
     }
 
-    public Entity Camera
-    {
-        get
-        {
-            return _camera;
-        }
-    }
-
     public void Begin(Entity vehicle)
     {
         Entity live = _director.Live;

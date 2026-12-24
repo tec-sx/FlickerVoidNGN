@@ -4,7 +4,7 @@ using Straylight.Framework.Texts;
 namespace Straylight.Kits.Interface.Settings;
 
 /// <summary>
-/// How the game lays out KEY BINDINGS before the kit starts: up to three columns, each a title and the actions the player may bind
+/// How the game lays out KEY BINDINGS before the kit starts: columns, each a title and the actions the player may bind
 /// there, by id, and the names it gives actions in place of their ids in words.
 /// </summary>
 public sealed class BindingLayout

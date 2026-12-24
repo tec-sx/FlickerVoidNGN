@@ -116,19 +116,6 @@ public sealed class Sheets
         return attribute;
     }
 
-    /// <summary>The standing modifiers that come from the source, such as what an item gives while it is worn.</summary>
-    public void FindBySource(Tag source, List<ModifierDefinition> into)
-    {
-        ReadOnlySpan<ModifierDefinition> modifiers = _game.Definitions.All<ModifierDefinition>();
-        for (int i = 0; i < modifiers.Length; i++)
-        {
-            if (modifiers[i].Source == source)
-            {
-                into.Add(modifiers[i]);
-            }
-        }
-    }
-
     /// <summary>Adds to the attribute's base, inside its range; returns what was really added.</summary>
     public float Change(Sheet sheet, AttributeDefinition attribute, float amount)
     {

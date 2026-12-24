@@ -48,9 +48,7 @@ internal sealed class VehicleRules
     {
         VehicleSubject subject = new VehicleSubject(_vehicles, _names, fields);
         int state = fields.Word("is"u8, StateNames, (int)VehicleStateType.Driven);
-        VehicleStateCondition condition = new VehicleStateCondition(_vehicles, subject, (VehicleStateType)state);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new VehicleStateCondition(_vehicles, subject, (VehicleStateType)state);
     }
 
     private Condition ReadWear(FieldReader fields)
@@ -58,18 +56,14 @@ internal sealed class VehicleRules
         VehicleSubject subject = new VehicleSubject(_vehicles, _names, fields);
         VehicleSideType side = ReadSide(fields);
         float below = fields.Number("below"u8, 1, 0, 1);
-        VehicleWearCondition condition = new VehicleWearCondition(_vehicles, subject, side, below);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new VehicleWearCondition(_vehicles, subject, side, below);
     }
 
     private Condition ReadSeat(FieldReader fields)
     {
         VehicleSubject subject = new VehicleSubject(_vehicles, _names, fields);
         string seat = fields.Text("seat"u8, string.Empty);
-        VehicleSeatCondition condition = new VehicleSeatCondition(_vehicles, subject, seat);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new VehicleSeatCondition(_vehicles, subject, seat);
     }
 
     // Only what it names is set; the rest stays as it is.

@@ -435,6 +435,20 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void KeyBindingsHaveAsManyColumnsAsTheGameLaysOut()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        string[] actions = new string[] { "Input.Hub", "Input.Accept", "Input.NextPage", "Input.PreviousPage", "Input.Section.1" };
+        builder.WithoutGamePage().WithColumns(actions).Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        MenuNode node = builder.Kit.PauseMenu!.Pages[1].Children[1].Children[0];
+        KeyBindingsContent bindings = (KeyBindingsContent)node.Content!;
+
+        bindings.Groups.Select(group => group.Title.Text).Should().Equal(actions);
+    }
+
+    [Fact]
     public void ASpeedometerTellsWholeKilometresAndItsShareOfTheDialAndOnlyWhatChanged()
     {
         SpeedModel speed = new SpeedModel(200);

@@ -217,20 +217,6 @@ public sealed class Checks : CheckRoller
         }
     }
 
-    /// <summary>What the roller must reach: the check's own difficulty and what the target adds to it.</summary>
-    public void ExplainDifficulty(CheckDefinition check, in RuleContext context, List<BreakdownLine> into)
-    {
-        BreakdownLine own = new BreakdownLine(AttributeTexts.Difficulty, ModifierOpType.Add, check.Difficulty);
-        into.Add(own);
-        AttributeDefinition? against = check.Against.Value;
-        Sheet? target = _sheets.Find(context.Target);
-        if (against is not null && target is not null)
-        {
-            BreakdownLine line = new BreakdownLine(against.Name, ModifierOpType.Add, target.Get(against));
-            into.Add(line);
-        }
-    }
-
     /// <summary>Opens the check again as if it was never tried, but for its count, so the next try has dice of its own.</summary>
     public void Forget(CheckDefinition check, in RuleContext context)
     {

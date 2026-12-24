@@ -125,17 +125,13 @@ public sealed class HandlingKit : GameModule
     private Condition ReadCanHandle(FieldReader fields)
     {
         int by = fields.Word("by"u8, CanHandleCondition.Ways, 0);
-        CanHandleCondition condition = new CanHandleCondition(_hands!, _props!, _game!.Names, fields.Id("entity"u8), by);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new CanHandleCondition(_hands!, _props!, _game!.Names, fields.Id("entity"u8), by);
     }
 
     private Condition ReadHolding(FieldReader fields)
     {
         RuleSubjectType on = fields.Subject(RuleSubjectType.Instigator);
-        HoldingCondition condition = new HoldingCondition(_hands!, _game!.Names, on, fields.Id("entity"u8));
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new HoldingCondition(_hands!, _game!.Names, on, fields.Id("entity"u8));
     }
 
     private HandleEffect Make(HandleEffectType type)

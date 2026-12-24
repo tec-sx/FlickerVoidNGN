@@ -84,27 +84,21 @@ public sealed class VehicleLamps
     /// <summary>How a lens shines now, were it whole.</summary>
     internal LampGlowType GetGlow(Vehicle vehicle, VehicleLampType lamp, bool isLeft)
     {
+        if (lamp == VehicleLampType.Tail && vehicle.IsBraking)
+        {
+            return LampGlowType.Bright;
+        }
+
         switch (lamp)
         {
             case VehicleLampType.Head:
-                if (vehicle.HeadOn)
-                {
-                    return LampGlowType.Lit;
-                }
-
-                return LampGlowType.Dark;
             case VehicleLampType.Tail:
-                if (vehicle.IsBraking)
-                {
-                    return LampGlowType.Bright;
-                }
-
                 if (vehicle.HeadOn)
                 {
                     return LampGlowType.Lit;
                 }
 
-                return LampGlowType.Dark;
+                break;
             case VehicleLampType.Indicator:
                 IndicatorType own = IndicatorType.Right;
                 if (isLeft)
@@ -118,10 +112,10 @@ public sealed class VehicleLamps
                     return LampGlowType.Lit;
                 }
 
-                return LampGlowType.Dark;
-            default:
-                return LampGlowType.Dark;
+                break;
         }
+
+        return LampGlowType.Dark;
     }
 
     /// <summary>Has the lenses and the lights of the vehicle shine as they do now.</summary>

@@ -191,6 +191,7 @@ public sealed class RuleTypes
 
         if (condition is not null)
         {
+            fields.Localized("failureText"u8);
             fields.Switch("not"u8, false);
         }
 
@@ -236,6 +237,7 @@ public sealed class RuleTypes
         FieldReader fields = FieldReader.ForRule(data, type);
         fields.Skip("type"u8);
         Condition condition = read(fields);
+        condition.FailureText = fields.Localized("failureText"u8);
         if (fields.Switch("not"u8, false))
         {
             condition = new NotCondition(condition);

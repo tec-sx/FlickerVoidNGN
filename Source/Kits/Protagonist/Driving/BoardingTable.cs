@@ -41,6 +41,24 @@ public sealed class BoardingTable
         _vehicles = vehicles;
     }
 
+    /// <summary>Whether a door stands open for someone, until they are in or out: a game saved then would have it open for good.</summary>
+    internal bool HoldsDoor
+    {
+        get
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                BoardingStateType state = _rows[i].State;
+                if (state != BoardingStateType.Walking && state != BoardingStateType.Stopping)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>How many are on their way.</summary>
     public int Count
     {
@@ -57,13 +75,7 @@ public sealed class BoardingTable
     public bool Enter(Entity who, Entity vehicle, int seat, bool run)
     {
         VehicleSeats seats = _vehicles.Seats;
-        if (!_vehicles.Has(vehicle) || !_game.Transforms.Has(who) || seats.IsSeated(who) || _vehicles.IsLocked(vehicle) || _vehicles.IsOverturned(vehicle))
-        {
-            return false;
-        }
-
-        float speed = _vehicles.GetSpeed(vehicle);
-        if (MathF.Abs(speed) > Drives)
+        if (!_vehicles.Has(vehicle) || !_game.Transforms.Has(who) || seats.IsSeated(who))
         {
             return false;
         }
@@ -73,7 +85,7 @@ public sealed class BoardingTable
             seat = FindSeat(who, vehicle);
         }
 
-        if (seat < 0 || !seats.GetOccupant(vehicle, seat).IsNone)
+        if (seat < 0 || !CanBoard(vehicle, seat))
         {
             return false;
         }
@@ -121,6 +133,7 @@ public sealed class BoardingTable
             }
 
             _vehicles.Seats.Slide(who, in _rows[at].Beside, 1);
+            _vehicles.OpenDoor(vehicle, _rows[at].Door, false);
             _rows.RemoveAt(at);
         }
 
@@ -145,12 +158,12 @@ public sealed class BoardingTable
 
         if (row.State == BoardingStateType.Opening)
         {
-            SetDoor(row, false);
+            _vehicles.OpenDoor(row.Vehicle, row.Door, false);
         }
 
-        if (row.State != BoardingStateType.Stopping && _game.Navigation.Movers.Has(who))
+        if (row.State != BoardingStateType.Stopping)
         {
-            _game.Navigation.Movers.Stop(who);
+            Stay(who);
         }
 
         _rows.RemoveAt(at);
@@ -193,19 +206,34 @@ public sealed class BoardingTable
         for (int i = _rows.Count - 1; i >= 0; i--)
         {
             Boarding row = _rows[i];
-            if (!_game.Entities.IsAlive(row.Who) || !_vehicles.Has(row.Vehicle))
-            {
-                _rows.RemoveAt(i);
-                continue;
-            }
-
             row.Seconds += seconds;
-            bool goesOn = Step(row);
+            bool goesOn = IsUnderWay(row) && Step(row);
             if (!goesOn)
             {
                 _rows.RemoveAt(i);
             }
         }
+    }
+
+    // False, and the door shut, once who it is about or their vehicle is gone, or somebody else put them in or out.
+    private bool IsUnderWay(Boarding row)
+    {
+        if (!_vehicles.Has(row.Vehicle))
+        {
+            return false;
+        }
+
+        Entity vehicle;
+        int seat;
+        _vehicles.Seats.TryFindSeatOf(row.Who, out vehicle, out seat);
+        bool sits = row.State != BoardingStateType.Walking && row.State != BoardingStateType.Opening;
+        if (_game.Entities.IsAlive(row.Who) && (vehicle == row.Vehicle) == sits)
+        {
+            return true;
+        }
+
+        _vehicles.OpenDoor(row.Vehicle, row.Door, false);
+        return false;
     }
 
     // False once there is nothing left to do.
@@ -228,14 +256,14 @@ public sealed class BoardingTable
                 }
 
                 _vehicles.Seats.Unseat(row.Who, row.Stand, row.Facing);
-                SetDoor(row, false);
+                _vehicles.OpenDoor(row.Vehicle, row.Door, false);
                 return false;
         }
     }
 
     private bool Walk(Boarding row)
     {
-        if (!CanBoard(row))
+        if (!CanBoard(row.Vehicle, row.Seat))
         {
             Stay(row.Who);
             return false;
@@ -273,7 +301,7 @@ public sealed class BoardingTable
 
     private bool Reach(Boarding row)
     {
-        SetDoor(row, true);
+        _vehicles.OpenDoor(row.Vehicle, row.Door, true);
         row.State = BoardingStateType.Opening;
         row.Seconds = 0;
         return true;
@@ -281,9 +309,9 @@ public sealed class BoardingTable
 
     private bool Open(Boarding row)
     {
-        if (!CanBoard(row))
+        if (!CanBoard(row.Vehicle, row.Seat))
         {
-            SetDoor(row, false);
+            _vehicles.OpenDoor(row.Vehicle, row.Door, false);
             Stay(row.Who);
             return false;
         }
@@ -296,7 +324,7 @@ public sealed class BoardingTable
         Matrix4x4 world = _game.Transforms.GetWorld(row.Who);
         if (!_vehicles.Seats.Seat(row.Vehicle, row.Seat, row.Who))
         {
-            SetDoor(row, false);
+            _vehicles.OpenDoor(row.Vehicle, row.Door, false);
             return false;
         }
 
@@ -327,7 +355,7 @@ public sealed class BoardingTable
         }
 
         row.Door = FindDoor(row.Vehicle, row.Seat, row.Stand);
-        SetDoor(row, true);
+        _vehicles.OpenDoor(row.Vehicle, row.Door, true);
         Vector3 place = row.Stand;
         place.Y += _game.Navigation.Movers.GetGroundOffset(row.Who);
         Matrix4x4 world = Matrix4x4.CreateFromQuaternion(row.Facing) * Matrix4x4.CreateTranslation(place);
@@ -366,7 +394,7 @@ public sealed class BoardingTable
 
         if (row.State == BoardingStateType.Entering)
         {
-            SetDoor(row, false);
+            _vehicles.OpenDoor(row.Vehicle, row.Door, false);
         }
 
         return false;
@@ -383,10 +411,11 @@ public sealed class BoardingTable
         return place;
     }
 
-    private bool CanBoard(Boarding row)
+    private bool CanBoard(Entity vehicle, int seat)
     {
-        float speed = _vehicles.GetSpeed(row.Vehicle);
-        return MathF.Abs(speed) <= Drives && !_vehicles.IsLocked(row.Vehicle) && _vehicles.Seats.GetOccupant(row.Vehicle, row.Seat).IsNone;
+        float speed = _vehicles.GetSpeed(vehicle);
+        bool stands = MathF.Abs(speed) <= Drives && !_vehicles.IsOverturned(vehicle);
+        return stands && !_vehicles.IsLocked(vehicle) && _vehicles.Seats.GetOccupant(vehicle, seat).IsNone;
     }
 
     private void Stay(Entity who)
@@ -394,14 +423,6 @@ public sealed class BoardingTable
         if (_game.Navigation.Movers.Has(who))
         {
             _game.Navigation.Movers.Stop(who);
-        }
-    }
-
-    private void SetDoor(Boarding row, bool open)
-    {
-        if (row.Door.Length > 0 && !_vehicles.FindPart(row.Vehicle, row.Door).IsNone)
-        {
-            _vehicles.OpenDoor(row.Vehicle, row.Door, open);
         }
     }
 

@@ -18,8 +18,6 @@ namespace Straylight.Kits.Attributes;
 /// </summary>
 public sealed class AttributesKit : GameModule
 {
-    /// <summary>The branch of what a person does or goes through that may end modifiers.</summary>
-    public const string PersonEvents = "Person";
     public const string Rested = "Person.Rested";
 
     /// <summary>Told by the kit to every kept person as the game travels to another scene.</summary>

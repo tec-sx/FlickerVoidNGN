@@ -259,6 +259,135 @@ public class DrivingKitTests
         builder.LogText().Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(BoardingStateType.Entering)]
+    [InlineData(BoardingStateType.Stopping)]
+    [InlineData(BoardingStateType.Leaving)]
+    public void WhoIsPutElsewhereByAStoryOnTheWayInOrOutStaysThere(BoardingStateType state)
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder();
+        builder.Build();
+        builder.GoTo(state);
+
+        builder.Vehicles.Seats.Unseat(builder.Player, new Vector3(9, 0, 9), Quaternion.Identity).Should().BeTrue();
+        builder.Run(1);
+
+        builder.Boardings.GetState(builder.Player).Should().Be(BoardingStateType.None);
+        builder.PlaceOf(builder.Player).Should().Be(new Vector3(9, 0.9f, 9));
+        builder.HasDrivingKeys.Should().BeFalse();
+        builder.Vehicles.IsDoorOpen(builder.Car, "door.1L").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(BoardingStateType.Opening)]
+    [InlineData(BoardingStateType.Entering)]
+    [InlineData(BoardingStateType.Leaving)]
+    public void TheDoorOfOneDestroyedOnTheWayIsShut(BoardingStateType state)
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder();
+        builder.Build();
+        builder.GoTo(state);
+        builder.Vehicles.IsDoorOpen(builder.Car, "door.1L").Should().BeTrue();
+
+        builder.Game.Entities.Destroy(builder.Player);
+        builder.Run(1);
+
+        builder.Boardings.Count.Should().Be(0);
+        builder.Vehicles.IsDoorOpen(builder.Car, "door.1L").Should().BeFalse();
+        builder.Vehicles.Seats.GetOccupant(builder.Car, 0).IsNone.Should().BeTrue();
+        builder.HasDrivingKeys.Should().BeFalse();
+    }
+
+    [Fact]
+    public void NothingIsSavedWhileADoorStandsOpenForSomeone()
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder();
+        builder.Build();
+        builder.Game.Saves.CanSave.Should().BeTrue();
+        foreach (BoardingStateType state in new[] { BoardingStateType.Opening, BoardingStateType.Entering, BoardingStateType.Leaving })
+        {
+            builder.GoTo(state);
+            builder.Game.Saves.CanSave.Should().BeFalse("the door would stand open for good in a save made while {0}", state);
+        }
+
+        builder.RunUntil(() => builder.Boardings.GetState(builder.Player) == BoardingStateType.None, 2);
+        builder.Run();
+        builder.Game.Saves.CanSave.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(BoardingStateType.Walking)]
+    [InlineData(BoardingStateType.Entering)]
+    [InlineData(BoardingStateType.Seated)]
+    [InlineData(BoardingStateType.Leaving)]
+    public void WhoeverTheSceneIsLeftWithIsOnTheirOwnFeetInTheNext(BoardingStateType state)
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder();
+        builder.Files.Add("Next.slscene", "{ \"entities\": [ { \"id\": \"0000000000000021\", \"name\": \"Floor\", \"transform\": { \"position\": [0, -1, 0] }, \"rigidBody\": { \"shape\": { \"box\": [30, 1, 30] } } } ] }");
+        builder.Build();
+        builder.GoTo(state);
+        Entity player = builder.Player;
+        builder.Game.Scenes.SetTraveller(player, true);
+
+        builder.Game.Scenes.Travel("Next.slscene", Tag.None);
+        builder.Run(1);
+
+        builder.Game.Entities.IsAlive(player).Should().BeTrue("the player travels");
+        builder.Boardings.Count.Should().Be(0);
+        builder.Vehicles.Count.Should().Be(0);
+        builder.Boardings.GetState(player).Should().Be(BoardingStateType.None);
+        builder.Game.Transforms.GetParent(player).IsNone.Should().BeTrue();
+        builder.Game.Physics.HasBody(player).Should().BeTrue();
+        builder.HasDrivingKeys.Should().BeFalse();
+        builder.Game.Saves.CanSave.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AVehicleDestroyedAtTheWheelGivesTheKeysAndThePictureBack()
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder().WithTrailerBehind(5);
+        builder.Build();
+        builder.GetIn();
+        builder.Press(Key.T);
+        builder.Vehicles.Towing.GetTrailer(builder.Car).Should().Be(builder.Trailer);
+        builder.Hold(Key.W);
+        builder.Run(2);
+
+        builder.Game.Entities.Destroy(builder.Car);
+        builder.Run(3);
+
+        builder.HasDrivingKeys.Should().BeFalse();
+        builder.Vehicles.Towing.GetTractor(builder.Trailer).IsNone.Should().BeTrue();
+        builder.Vehicles.IsParked(builder.Trailer).Should().BeTrue();
+        builder.Boardings.GetState(builder.Player).Should().Be(BoardingStateType.None);
+        builder.Game.Transforms.GetParent(builder.Player).IsNone.Should().BeTrue();
+        builder.Director.Live.Should().Be(builder.Find(DrivingKitTestsBuilder.CameraId));
+        builder.LogText().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ASceneLeftAndEnteredTenTimesLeavesNothingBehind()
+    {
+        using DrivingKitTestsBuilder builder = new DrivingKitTestsBuilder().WithTrailerBehind(5);
+        builder.Build();
+        builder.GetIn();
+        builder.Press(Key.T);
+        builder.Vehicles.Wear.Detach(builder.Car, "bumper.front");
+        builder.SaveAndLoad();
+        int entities = builder.Game.Entities.Count;
+        int shapes = builder.Game.Physics.Shapes.Count;
+        for (int i = 0; i < 10; i++)
+        {
+            builder.SaveAndLoad();
+        }
+
+        builder.Game.Entities.Count.Should().Be(entities);
+        builder.Game.Physics.Shapes.Count.Should().Be(shapes);
+        builder.Vehicles.Count.Should().Be(2);
+        builder.HasDrivingKeys.Should().BeTrue();
+        builder.Vehicles.Towing.GetTrailer(builder.Car).Should().Be(builder.Trailer);
+    }
+
     [Fact]
     public void DrivingAllocatesNothing()
     {

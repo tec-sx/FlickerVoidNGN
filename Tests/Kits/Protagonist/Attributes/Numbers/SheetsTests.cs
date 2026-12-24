@@ -220,9 +220,6 @@ public sealed class SheetsTests : IDisposable
         _builder.Run();
 
         _builder.Get("Skill.Charisma").Should().Be(6);
-        List<ModifierDefinition> given = new List<ModifierDefinition>();
-        _builder.Sheets.FindBySource(_builder.Tag("Item.Coat"), given);
-        given.Should().Equal(_builder.Modifier("Modifier.Coat"));
     }
 
     [Fact]

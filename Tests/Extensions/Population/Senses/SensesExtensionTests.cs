@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using Straylight.Extensions.Senses.Awareness;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -79,6 +80,26 @@ public sealed class SensesExtensionTests : IDisposable
         _builder.Senses.Settings.Clear.Should().BeGreaterThan(_builder.Senses.Settings.Faint);
         SensesSettings.Find(_builder.Senses.Settings.Noises, _builder.Game.Tags, _builder.Tag("Noise.Shout"), 0).Should().Be(0.9f);
         _builder.Warnings().Count.Should().BeGreaterThanOrEqualTo(3);
+    }
+
+    [Fact]
+    public void MoreWearThanASubjectHasRoomForIsToldAndLeftOut()
+    {
+        TagRegistry tags = new TagRegistry();
+        List<string> rows = new List<string>();
+        for (int i = 0; i < 65; i++)
+        {
+            tags.Declare("Worn.Hat" + i);
+            rows.Add("{ \"tag\": \"Worn.Hat" + i + "\", \"sight\": 0.5 }");
+        }
+
+        using JsonDocument document = JsonDocument.Parse("{ \"wear\": [" + string.Join(", ", rows) + "] }");
+        SensesSettings settings = new SensesSettings();
+        List<string> problems = new List<string>();
+        SensesFile.Read(document.RootElement, "Game.slsenses", tags, settings, problems);
+
+        settings.Wear.Count.Should().Be(64);
+        problems.Should().ContainSingle().Which.Should().Contain("wear 64");
     }
 
     [Fact]

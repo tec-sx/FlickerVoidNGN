@@ -129,8 +129,6 @@ public sealed class DrivingKit : GameModule
     {
         RuleSubjectType on = fields.Subject(RuleSubjectType.Instigator);
         bool driving = fields.Switch("driving"u8, false);
-        InVehicleCondition condition = new InVehicleCondition(_vehicles!.Seats, on, driving);
-        condition.FailureText = fields.Localized("failureText"u8);
-        return condition;
+        return new InVehicleCondition(_vehicles!.Seats, on, driving);
     }
 }
