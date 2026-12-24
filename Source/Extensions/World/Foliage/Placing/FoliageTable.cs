@@ -377,8 +377,6 @@ public sealed class FoliageTable
     // The nearest first; a wanted state of Cleared asks for every plant that was not cleared.
     private int Find(Vector3 point, float radius, Tag species, PlantStateType wanted, Span<PlantHit> found)
     {
-        Span<float> distances = stackalloc float[Math.Min(found.Length, 64)];
-        int most = distances.Length;
         int count = 0;
         int lastColumn = ToCell(point.X + radius);
         int lastRow = ToCell(point.Z + radius);
@@ -402,24 +400,22 @@ public sealed class FoliageTable
                     }
 
                     int at = count;
-                    while (at > 0 && distances[at - 1] > distance)
+                    while (at > 0 && Vector3.DistanceSquared(found[at - 1].Position, point) > distance)
                     {
                         at--;
                     }
 
-                    if (at == most)
+                    if (at == found.Length)
                     {
                         continue;
                     }
 
-                    count = Math.Min(count + 1, most);
+                    count = Math.Min(count + 1, found.Length);
                     for (int k = count - 1; k > at; k--)
                     {
-                        distances[k] = distances[k - 1];
                         found[k] = found[k - 1];
                     }
 
-                    distances[at] = distance;
                     found[at] = ToHit(in plant);
                 }
             }

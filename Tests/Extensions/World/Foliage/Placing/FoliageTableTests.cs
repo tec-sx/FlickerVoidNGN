@@ -117,6 +117,28 @@ public sealed class FoliageTableTests : IDisposable
     }
 
     [Fact]
+    public void AsManyPlantsAreFoundAsThereIsRoomForTheNearestFirst()
+    {
+        FoliageTable table = _builder.Build();
+        _builder.AddScatter(60, Rule(Grass, 1, 1));
+        _builder.Run(1);
+        PlantHit[] all = new PlantHit[1000];
+        PlantHit[] some = new PlantHit[100];
+
+        int count = table.FindNear(Vector3.Zero, 10, all);
+        int room = table.FindNear(Vector3.Zero, 10, some);
+
+        count.Should().BeGreaterThan(200);
+        room.Should().Be(100);
+        for (int i = 1; i < count; i++)
+        {
+            all[i].Position.LengthSquared().Should().BeGreaterThanOrEqualTo(all[i - 1].Position.LengthSquared());
+        }
+
+        some.Should().Equal(all[..100]);
+    }
+
+    [Fact]
     public void NothingGrowsUnderARoofNorWithoutGround()
     {
         FoliageTable table = _builder.Build();
