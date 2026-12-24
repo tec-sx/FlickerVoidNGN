@@ -17,6 +17,10 @@ internal sealed class PlanNode
     public int Local;
     public int Parent = None;
 
+    /// <summary>The first that lies in it and the next in the same, of its block.</summary>
+    public int First = None;
+    public int Next = None;
+
     /// <summary>The block made for each item of its list, or none.</summary>
     public int Items = None;
 

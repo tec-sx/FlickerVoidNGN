@@ -120,6 +120,12 @@ internal sealed class TextTable
         return !isSame;
     }
 
+    /// <summary>Whether a row has a text.</summary>
+    public bool IsUsed(int row)
+    {
+        return row < _count && Rows[row].Node >= 0;
+    }
+
     /// <summary>Has every text written again, as after a font was added.</summary>
     public void Forget()
     {

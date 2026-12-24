@@ -80,6 +80,7 @@ public static class StyleProperties
         names[(int)StylePropertyType.LineEnds] = "line-ends";
         names[(int)StylePropertyType.LineJoins] = "line-joins";
         names[(int)StylePropertyType.Corners] = "corners";
+        names[(int)StylePropertyType.Fit] = "fit";
         names[(int)StylePropertyType.Transition] = "transition";
         names[(int)StylePropertyType.Color] = "color";
         names[(int)StylePropertyType.Font] = "font";

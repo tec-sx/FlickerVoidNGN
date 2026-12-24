@@ -42,6 +42,10 @@ internal sealed class ViewPlan
         }
 
         AddBindings();
+        for (int i = 0; i < Blocks.Count; i++)
+        {
+            Link(Blocks[i]);
+        }
     }
 
     /// <summary>Gives back the styles its elements had.</summary>
@@ -113,6 +117,27 @@ internal sealed class ViewPlan
         for (int i = 0; i < values.Length; i++)
         {
             StyleTable.Apply(values[i], ref layout, ref look, ref words);
+        }
+    }
+
+    // Backwards, so each is put before those that come after it.
+    private static void Link(PlanBlock block)
+    {
+        int top = PlanNode.None;
+        for (int i = block.Nodes.Count - 1; i >= 0; i--)
+        {
+            PlanNode node = block.Nodes[i];
+            if (node.Parent == PlanNode.None)
+            {
+                node.Next = top;
+                top = i;
+            }
+            else
+            {
+                PlanNode parent = block.Nodes[node.Parent];
+                node.Next = parent.First;
+                parent.First = i;
+            }
         }
     }
 
@@ -308,7 +333,7 @@ internal sealed class ViewPlan
         List<int> read = new List<int>();
         for (int i = 0; i < planned.Parts.Length; i++)
         {
-            planned.Parts[i] = CreatePart(node.Block, binding.Parts[i]);
+            planned.Parts[i] = CreatePart(node.Block, binding.Parts[i], binding.Place);
             if (planned.Parts[i].Scope >= 0 && !read.Contains(planned.Parts[i].Scope))
             {
                 read.Add(planned.Parts[i].Scope);
@@ -386,7 +411,7 @@ internal sealed class ViewPlan
         return part;
     }
 
-    private PlanPart CreatePart(int block, TemplatePart template)
+    private PlanPart CreatePart(int block, TemplatePart template, MarkupAttribute place)
     {
         if (template.Words != null)
         {
@@ -398,7 +423,9 @@ internal sealed class ViewPlan
         part.Test = template.Test;
         part.Compared = template.Compared;
         part.Format = template.Format;
-        AddPart(block, FindScope(block, template.Scope), part);
+        part.Place = place;
+        int scope = FindScope(block, template.Scope, place);
+        AddPart(block, scope, part);
         return part;
     }
 
@@ -411,7 +438,7 @@ internal sealed class ViewPlan
     }
 
     // The place of a model the template reads among those a block's elements do, and of the ones it comes from before it.
-    private int FindScope(int block, int scope)
+    private int FindScope(int block, int scope, MarkupAttribute place)
     {
         int found;
         if (scope == 0 && block == 0)
@@ -429,15 +456,16 @@ internal sealed class ViewPlan
         if (home == block)
         {
             TemplateScope template = Template.Scopes[scope];
-            int source = FindScope(block, template.Parent);
+            int source = FindScope(block, template.Parent, place);
             PlanPart part = new PlanPart();
             part.Property = template.Property;
+            part.Place = place;
             AddPart(block, source, part);
             planned = new PlanScope(ScopeType.Property, 0, source, part);
         }
         else
         {
-            int source = FindScope(home, scope);
+            int source = FindScope(home, scope, place);
             int outward = CountOutward(block, home);
             planned = new PlanScope(ScopeType.Outer, outward, source, null);
         }

@@ -36,6 +36,9 @@ internal struct LookStyle
     public bool IsHidden;
     public bool IsClipped;
     public StyleHitsType Hits;
+
+    /// <summary>How a picture is fitted into its box.</summary>
+    public StyleFitType Fit;
     public byte LineEnds;
     public byte LineJoins;
 
@@ -55,5 +58,46 @@ internal struct LookStyle
         {
             return Offset != Vector2.Zero || Scale != Vector2.One || Turn != 0 || Opacity != 1;
         }
+    }
+
+    /// <summary>Whether two are drawn in the same place and as solid.</summary>
+    public static bool IsSamePlace(in LookStyle left, in LookStyle right)
+    {
+        return left.Offset == right.Offset
+            && left.Scale == right.Scale
+            && left.Turn == right.Turn
+            && left.Origin == right.Origin
+            && left.Opacity == right.Opacity;
+    }
+
+    /// <summary>Whether two look the same but for where they are drawn and how solid.</summary>
+    public static bool IsSameLook(in LookStyle left, in LookStyle right)
+    {
+        return ReferenceEquals(left.FillData, right.FillData)
+            && left.Fill == right.Fill
+            && left.Line == right.Line
+            && left.LineWidths.Equals(right.LineWidths)
+            && left.Corners.Equals(right.Corners)
+            && left.IsHidden == right.IsHidden
+            && left.IsClipped == right.IsClipped
+            && left.Hits == right.Hits
+            && left.Fit == right.Fit
+            && left.LineEnds == right.LineEnds
+            && left.LineJoins == right.LineJoins;
+    }
+
+    /// <summary>Puts it part of the way from another; what is hidden at one end shows on the way.</summary>
+    public void Mix(in LookStyle from, float amount)
+    {
+        Fill = PaintColor.Mix(from.Fill, Fill, amount);
+        Line = PaintColor.Mix(from.Line, Line, amount);
+        LineWidths = PaintSides.Mix(from.LineWidths, LineWidths, amount);
+        Corners = PaintCorners.Mix(from.Corners, Corners, amount);
+        Offset = Vector2.Lerp(from.Offset, Offset, amount);
+        Scale = Vector2.Lerp(from.Scale, Scale, amount);
+        Origin = Vector2.Lerp(from.Origin, Origin, amount);
+        Turn = from.Turn + ((Turn - from.Turn) * amount);
+        Opacity = from.Opacity + ((Opacity - from.Opacity) * amount);
+        IsHidden = IsHidden && from.IsHidden;
     }
 }

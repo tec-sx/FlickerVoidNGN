@@ -124,6 +124,16 @@ public sealed class PaintList
             Array.Resize(ref _clips, _clips.Length * 2);
         }
 
+        int clip = ClipCount;
+        ClipCount++;
+        _clips[clip].Next = (uint)(inside + 1);
+        SetClip(clip, place, position, size, corners);
+        return clip;
+    }
+
+    /// <summary>Gives a clip another place, inside the same one as before.</summary>
+    public void SetClip(int clip, in Matrix3x2 place, Vector2 position, Vector2 size, in PaintCorners corners)
+    {
         float across = new Vector2(place.M11, place.M12).Length();
         float down = new Vector2(place.M21, place.M22).Length();
         Vector2 middle = position + (size * 0.5f);
@@ -136,14 +146,11 @@ public sealed class PaintList
         // Back to the box's units, to its middle, and to pixels along its sides.
         Matrix3x2 toMiddle = back * Matrix3x2.CreateTranslation(-middle);
         Matrix3x2 toPixels = toMiddle * Matrix3x2.CreateScale(across, down);
-        ref ClipRecord record = ref _clips[ClipCount];
+        ref ClipRecord record = ref _clips[clip];
         record.ToBox = toPixels;
         record.Half = size * new Vector2(across, down) * 0.5f;
         record.Corners = Pack(corners, MathF.Min(across, down));
-        record.Next = (uint)(inside + 1);
-        ClipCount++;
         Version++;
-        return ClipCount - 1;
     }
 
     /// <summary>Adds a gradient to fill boxes with and returns its number.</summary>

@@ -197,6 +197,9 @@ internal sealed class StyleTable
             case StylePropertyType.Corners:
                 look.Corners = new PaintCorners(value.Number, value.Second, value.Third, value.Fourth);
                 break;
+            case StylePropertyType.Fit:
+                look.Fit = (StyleFitType)value.Word;
+                break;
             case StylePropertyType.Transition:
                 look.TransitionSeconds = value.Number;
                 look.IsEven = value.Word != 0;

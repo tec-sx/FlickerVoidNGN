@@ -18,6 +18,17 @@ public sealed class MemoryFiles : ViewFiles
         return _files.GetValueOrDefault(path);
     }
 
+    public override byte[]? ReadBytes(string path)
+    {
+        string file = Path.Combine(AppContext.BaseDirectory, path);
+        return File.Exists(file) ? File.ReadAllBytes(file) : null;
+    }
+
+    public override IReadOnlyList<string> GetViews()
+    {
+        return _files.Keys.Where(path => path.EndsWith(ViewExtension, StringComparison.Ordinal)).ToArray();
+    }
+
     public override string? FindView(string tag, string usedIn)
     {
         return _files.Keys.FirstOrDefault(path => path == tag + ViewExtension || path.EndsWith("/" + tag + ViewExtension, StringComparison.Ordinal));

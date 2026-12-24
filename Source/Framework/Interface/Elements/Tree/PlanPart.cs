@@ -21,4 +21,7 @@ internal sealed class PlanPart
     public BindingTestType Test;
     public string? Compared;
     public string? Format;
+
+    /// <summary>Where the file says it; null for words.</summary>
+    public MarkupAttribute? Place;
 }

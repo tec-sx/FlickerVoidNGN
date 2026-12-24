@@ -21,4 +21,17 @@ internal static class ViewList
 
         return 0;
     }
+
+    /// <summary>The model or the text at a place of a list.</summary>
+    public static object? GetItem(object list, int index)
+    {
+        IReadOnlyList<ViewModel>? models = list as IReadOnlyList<ViewModel>;
+        if (models != null)
+        {
+            return models[index];
+        }
+
+        IReadOnlyList<string> texts = (IReadOnlyList<string>)list;
+        return texts[index];
+    }
 }

@@ -45,6 +45,7 @@ public enum StylePropertyType : byte
     LineEnds,
     LineJoins,
     Corners,
+    Fit,
     Transition,
 
     // What it says to every text and icon in it.

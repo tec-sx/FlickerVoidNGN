@@ -46,6 +46,12 @@ public abstract class ViewFiles
     /// <summary>What a file holds, or null when there is none.</summary>
     public abstract string? ReadText(string path);
 
+    /// <summary>What a file of another kind holds, such as a font, or null when there is none.</summary>
+    public abstract byte[]? ReadBytes(string path);
+
+    /// <summary>The paths of all views there are.</summary>
+    public abstract IReadOnlyList<string> GetViews();
+
     /// <summary>The file of the view a tag names, looked for from the folder of the file that uses it, or null.</summary>
     public abstract string? FindView(string tag, string usedIn);
 

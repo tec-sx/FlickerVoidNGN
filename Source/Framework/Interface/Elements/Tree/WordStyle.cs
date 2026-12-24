@@ -45,6 +45,15 @@ internal struct WordStyle
         return (ushort)(1 << ((int)property - (int)StylePropertyType.Color));
     }
 
+    /// <summary>Whether it says a colour itself.</summary>
+    public readonly bool HasColor
+    {
+        get
+        {
+            return (Said & GetBit(StylePropertyType.Color)) != 0;
+        }
+    }
+
     /// <summary>Takes from the element around it what is not said yet.</summary>
     public void Inherit(in WordStyle around)
     {
@@ -105,5 +114,21 @@ internal struct WordStyle
         }
 
         Said |= (ushort)missing;
+    }
+
+    /// <summary>Whether two say the same of how texts are written, whatever their colour.</summary>
+    public static bool IsSameWriting(in WordStyle left, in WordStyle right)
+    {
+        ushort color = GetBit(StylePropertyType.Color);
+        return (left.Said | color) == (right.Said | color)
+            && ReferenceEquals(left.Family, right.Family)
+            && left.Size == right.Size
+            && left.Weight == right.Weight
+            && left.Spacing == right.Spacing
+            && left.LineHeight == right.LineHeight
+            && left.Align == right.Align
+            && left.IsUnderlined == right.IsUnderlined
+            && left.IsWrapped == right.IsWrapped
+            && left.IsTrimmed == right.IsTrimmed;
     }
 }

@@ -1,0 +1,486 @@
+using System;
+using System.Numerics;
+using Straylight.Framework.Elements.Drawings;
+using Straylight.Framework.Elements.Styles;
+using Straylight.Framework.Elements.Templates;
+using Straylight.Framework.Painting.Outlines;
+using Straylight.Framework.Painting.Shapes;
+
+namespace Straylight.Framework.Elements.Tree;
+
+/// <summary>
+/// Puts the elements on a paint list, each over those before it, and remembers where they were put for the pointer. What only moves is
+/// moved on the list as it is.
+/// </summary>
+internal sealed class ElementPainter
+{
+    private readonly ElementTree _tree;
+    private readonly ViewLibrary _library;
+    private readonly PaintList _list;
+    private GroupRow[] _groups = new GroupRow[16];
+    private ClipRow[] _clips = new ClipRow[8];
+    private int _groupCount;
+    private int _clipCount;
+
+    public HitRow[] Hits = new HitRow[64];
+
+    public ElementPainter(ElementTree tree, ViewLibrary library, PaintList list)
+    {
+        _tree = tree;
+        _library = library;
+        _list = list;
+    }
+
+    /// <summary>The elements that stop the pointer, the one in front last.</summary>
+    public int HitCount { get; private set; }
+
+    public void Begin()
+    {
+        _list.Clear();
+        _groupCount = 0;
+        _clipCount = 0;
+        HitCount = 0;
+    }
+
+    /// <summary>Paints a view's outermost element and all in it, at a place on the target, and returns the row of that place.</summary>
+    public int Paint(int root, in Matrix3x2 place, float opacity)
+    {
+        PaintContext context = default;
+        context.Row = AddGroup(ElementTree.None, ElementTree.None, default, default, place, opacity, PaintList.None);
+        context.Group = _groups[context.Row].Group;
+        context.Clip = PaintList.None;
+        context.Color = PaintColor.White;
+        PaintNode(root, context);
+        return context.Row;
+    }
+
+    /// <summary>Gives a view painted before, by the row its place had, another place.</summary>
+    public void SetPlace(int row, in Matrix3x2 place, float opacity)
+    {
+        _groups[row].Place = place;
+        _groups[row].Opacity = opacity;
+    }
+
+    /// <summary>Puts every group where its element's style and those around it have it now, without painting anything again.</summary>
+    public void Move()
+    {
+        for (int i = 0; i < _groupCount; i++)
+        {
+            ref GroupRow row = ref _groups[i];
+            if (row.Around != ElementTree.None)
+            {
+                FindPlace(ref row, _groups[row.Around]);
+            }
+
+            _list.SetGroup(row.Group, row.Place, row.Opacity, row.Clip, row.IsStill);
+        }
+
+        for (int i = 0; i < _clipCount; i++)
+        {
+            ref ClipRow clip = ref _clips[i];
+            _list.SetClip(i, _groups[clip.Group].Place, clip.Position, clip.Size, clip.Corners);
+        }
+    }
+
+    /// <summary>The element in front at a point of the target, or none.</summary>
+    public int FindHit(Vector2 point)
+    {
+        for (int i = HitCount - 1; i >= 0; i--)
+        {
+            ref HitRow hit = ref Hits[i];
+            if (IsIn(hit.Group, hit.Position, hit.Size, point) && !IsCutOff(hit.Clip, point))
+            {
+                return hit.Node;
+            }
+        }
+
+        return ElementTree.None;
+    }
+
+    /// <summary>A point of the target among a group's own units.</summary>
+    public Vector2 ToGroup(int row, Vector2 point)
+    {
+        Matrix3x2 back;
+        if (!Matrix3x2.Invert(_groups[row].Place, out back))
+        {
+            return new Vector2(float.NaN);
+        }
+
+        return Vector2.Transform(point, back);
+    }
+
+    /// <summary>The place a group's units have on the target.</summary>
+    public Matrix3x2 GetPlace(int row)
+    {
+        return _groups[row].Place;
+    }
+
+    private bool IsIn(int group, Vector2 position, Vector2 size, Vector2 point)
+    {
+        Vector2 at = ToGroup(group, point) - position;
+        return at.X >= 0 && at.Y >= 0 && at.X < size.X && at.Y < size.Y;
+    }
+
+    private bool IsCutOff(int clip, Vector2 point)
+    {
+        while (clip != PaintList.None)
+        {
+            ref ClipRow row = ref _clips[clip];
+            if (!IsIn(row.Group, row.Position, row.Size, point))
+            {
+                return true;
+            }
+
+            clip = row.Inside;
+        }
+
+        return false;
+    }
+
+    private void PaintNode(int node, PaintContext context)
+    {
+        PlanNode plan = _tree.Plans[node];
+        if (plan.Type == ElementType.Each)
+        {
+            PaintInside(node, context);
+            return;
+        }
+
+        int style = _tree.StyleOf[node];
+        ref LookStyle look = ref _tree.Styles.Looks[style];
+        if (look.IsHidden || !_tree.Styles.Layouts[style].IsVisible)
+        {
+            return;
+        }
+
+        ref WordStyle words = ref _tree.Styles.Words[style];
+        if (words.HasColor)
+        {
+            context.Color = words.Color;
+        }
+
+        Vector2 position = context.Origin + _tree.Positions[node];
+        Vector2 size = _tree.Sizes[node];
+        context.Origin = position;
+        ElementFlags flags = (_tree.Flags[node] | ElementFlags.Seen) & ~ElementFlags.Grouped;
+        if (plan.IsMover || look.IsMoved)
+        {
+            flags |= ElementFlags.Grouped;
+            context.Row = AddGroup(node, context.Row, position, size, default, 1, context.Clip);
+            context.Group = _groups[context.Row].Group;
+        }
+
+        _tree.Flags[node] = flags;
+        context.IsThrough |= look.Hits == StyleHitsType.None;
+        if (!context.IsThrough && StopsPointer(plan, look, flags))
+        {
+            AddHit(node, context, position, size);
+        }
+
+        switch (plan.Type)
+        {
+            case ElementType.Text:
+                PaintBox(look, context.Group, position, size);
+                PaintText(node, style, context, position, size);
+                return;
+            case ElementType.Icon:
+                PaintBox(look, context.Group, position, size);
+                PaintIcon(node, style, context, position, size);
+                return;
+            case ElementType.Shape:
+                PaintShape(node, look, context, position);
+                return;
+            case ElementType.Picture:
+            case ElementType.Stage:
+                PaintPicture(node, look, context, position, size);
+                return;
+            default:
+                PaintBox(look, context.Group, position, size);
+                break;
+        }
+
+        if (_tree.Firsts[node] == ElementTree.None)
+        {
+            return;
+        }
+
+        if (look.IsClipped)
+        {
+            context.Clip = AddClip(context, position, size, look.Corners);
+
+            // What is cut off is in a group of its own, as a group is cut off as one.
+            context.Row = AddGroup(ElementTree.None, context.Row, default, default, default, 1, context.Clip);
+            context.Group = _groups[context.Row].Group;
+        }
+
+        PaintInside(node, context);
+    }
+
+    private void PaintInside(int node, in PaintContext context)
+    {
+        int child = _tree.Firsts[node];
+        while (child != ElementTree.None)
+        {
+            PaintNode(child, context);
+            child = _tree.Nexts[child];
+        }
+    }
+
+    private static bool StopsPointer(PlanNode plan, in LookStyle look, ElementFlags flags)
+    {
+        if (look.Hits == StyleHitsType.All || plan.IsControl || (flags & ElementFlags.Focusable) != 0)
+        {
+            return true;
+        }
+
+        return look.FillData != null || look.Fill.Alpha > 0;
+    }
+
+    private void PaintBox(in LookStyle look, int group, Vector2 position, Vector2 size)
+    {
+        bool hasLine = look.Line.Alpha > 0 && !look.LineWidths.IsZero;
+        if (look.FillData == null && look.Fill.Alpha == 0 && !hasLine)
+        {
+            return;
+        }
+
+        PaintBox box = new PaintBox(position, size, look.Fill);
+        box.Corners = look.Corners;
+        if (hasLine)
+        {
+            box.Line = look.Line;
+            box.LineWidths = look.LineWidths;
+        }
+
+        if (look.FillData != null)
+        {
+            box.FillEntry = AddFill(look.FillData, size);
+            if (box.FillEntry == PaintList.None && !hasLine)
+            {
+                return;
+            }
+        }
+
+        _list.AddBox(group, box);
+    }
+
+    private int AddFill(object data, Vector2 size)
+    {
+        StyleGradient? gradient = data as StyleGradient;
+        if (gradient != null)
+        {
+            PaintGradient fill = default;
+            fill.IsRound = gradient.IsRound;
+            fill.Start = new Vector2(gradient.StartX, gradient.StartY);
+            fill.End = new Vector2(gradient.EndX, gradient.EndY);
+            fill.Color0 = new PaintColor(gradient.Colors[0]);
+            fill.Color1 = new PaintColor(gradient.Colors[1]);
+            fill.Color2 = new PaintColor(gradient.Colors[2]);
+            fill.Color3 = new PaintColor(gradient.Colors[3]);
+            fill.Stops = new Vector4(gradient.Stops);
+            return _list.AddGradient(fill);
+        }
+
+        StylePicture tiled = (StylePicture)data;
+        PaintPicture picture;
+        Vector2 itsSize;
+        if (!_library.FindPicture(tiled.Path, out picture, out itsSize))
+        {
+            return PaintList.None;
+        }
+
+        if (tiled.TileWidth > 0)
+        {
+            picture.End = size / new Vector2(tiled.TileWidth, tiled.TileHeight);
+        }
+
+        picture.Tint = picture.Tint.Fade(tiled.Opacity);
+        return _list.AddPicture(picture);
+    }
+
+    private void PaintText(int node, int style, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        ref LayoutStyle layout = ref _tree.Styles.Layouts[style];
+        Vector2 inside = position + new Vector2(layout.Padding.Left, layout.Padding.Top);
+        float width = size.X - layout.Padding.Left - layout.Padding.Right;
+        _tree.Texts.Paint(_tree.Rows[node], _list, context.Group, inside, width, context.Color);
+    }
+
+    // As large as fits in its box, in the middle.
+    private void PaintIcon(int node, int style, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        Icon? icon = _tree.Drawings.Rows[_tree.Rows[node]].Source as Icon;
+        if (icon == null)
+        {
+            return;
+        }
+
+        ref LayoutStyle layout = ref _tree.Styles.Layouts[style];
+        Vector2 start = position + new Vector2(layout.Padding.Left, layout.Padding.Top);
+        Vector2 room = position + size - new Vector2(layout.Padding.Right, layout.Padding.Bottom) - start;
+        float side = MathF.Min(room.X, room.Y);
+        Vector2 at = start + ((room - new Vector2(side)) * 0.5f);
+        int outline = _library.Icons.GetOutline(icon);
+        _list.AddOutline(context.Group, outline, at, new Vector2(side / icon.Box), context.Color, false, false);
+    }
+
+    private void PaintShape(int node, in LookStyle look, in PaintContext context, Vector2 position)
+    {
+        ShapePath? shape = _tree.Drawings.Rows[_tree.Rows[node]].Source as ShapePath;
+        if (shape == null)
+        {
+            return;
+        }
+
+        float width = look.LineWidths.Top;
+        bool hasLine = width > 0 && look.Line.Alpha > 0;
+        PaintColor fill = look.Fill;
+        if (!hasLine && fill.Alpha == 0)
+        {
+            // One that says neither is a sign, in the colour of the words.
+            fill = context.Color;
+        }
+
+        if (fill.Alpha > 0)
+        {
+            _list.AddOutline(context.Group, shape.Outline, position, Vector2.One, fill, false, false);
+        }
+
+        if (hasLine)
+        {
+            Stroke stroke = new Stroke(width, (LineEndType)look.LineEnds, (LineJoinType)look.LineJoins);
+            int line = _library.Shapes.GetLine(shape, stroke);
+            _list.AddOutline(context.Group, line, position, Vector2.One, look.Line, false, false);
+        }
+    }
+
+    private void PaintPicture(int node, in LookStyle look, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        object? source = _tree.Drawings.Rows[_tree.Rows[node]].Source;
+        PaintPicture picture = default;
+        Vector2 itsSize = Vector2.Zero;
+        if (source == null || !_library.FindPicture(source, out picture, out itsSize) || itsSize.X <= 0 || itsSize.Y <= 0)
+        {
+            PaintBox(look, context.Group, position, size);
+            return;
+        }
+
+        PaintBox box = new PaintBox(position, size, PaintColor.Clear);
+        if (look.Fit != StyleFitType.Stretch)
+        {
+            Vector2 scale = size / itsSize;
+            if (look.Fit == StyleFitType.Whole)
+            {
+                PaintBox(look, context.Group, position, size);
+                box.Size = itsSize * MathF.Min(scale.X, scale.Y);
+                box.Position = position + ((size - box.Size) * 0.5f);
+            }
+            else
+            {
+                // The part of it that shows, its middle in the box's.
+                Vector2 part = scale / MathF.Max(scale.X, scale.Y);
+                Vector2 way = picture.End - picture.Start;
+                picture.Start += way * (Vector2.One - part) * 0.5f;
+                picture.End = picture.Start + (way * part);
+            }
+        }
+
+        box.FillEntry = _list.AddPicture(picture);
+        if (look.Fit != StyleFitType.Whole)
+        {
+            box.Corners = look.Corners;
+            box.Line = look.Line;
+            box.LineWidths = look.LineWidths;
+        }
+
+        _list.AddBox(context.Group, box);
+    }
+
+    private int AddGroup(int node, int around, Vector2 position, Vector2 size, in Matrix3x2 place, float opacity, int clip)
+    {
+        if (_groupCount == _groups.Length)
+        {
+            Array.Resize(ref _groups, _groupCount * 2);
+        }
+
+        int row = _groupCount;
+        _groupCount++;
+        ref GroupRow made = ref _groups[row];
+        made.Node = node;
+        made.Around = around;
+        made.Position = position;
+        made.Size = size;
+        made.Place = place;
+        made.Opacity = opacity;
+        made.Clip = clip;
+        made.IsStill = true;
+        if (around != ElementTree.None)
+        {
+            FindPlace(ref made, _groups[around]);
+        }
+
+        made.Group = _list.AddGroup(made.Place, made.Opacity, clip, made.IsStill);
+        return row;
+    }
+
+    // What an element's style says of its place, over the place of what it lies in.
+    private void FindPlace(ref GroupRow row, in GroupRow around)
+    {
+        if (row.Node == ElementTree.None)
+        {
+            row.Opacity = around.Opacity;
+            row.Place = around.Place;
+            row.IsStill = around.IsStill;
+            return;
+        }
+
+        // What stays where it is for more than this picture stands on whole pixels.
+        row.IsStill = around.IsStill && (_tree.Flags[row.Node] & ElementFlags.InMotion) == 0;
+        ref LookStyle look = ref _tree.Styles.Looks[_tree.StyleOf[row.Node]];
+        row.Opacity = around.Opacity * look.Opacity;
+        if (look.Scale == Vector2.One && look.Turn == 0)
+        {
+            row.Place = Matrix3x2.CreateTranslation(look.Offset) * around.Place;
+        }
+        else
+        {
+            Vector2 pivot = row.Position + (row.Size * look.Origin);
+            Matrix3x2 grown = Matrix3x2.CreateTranslation(-pivot) * Matrix3x2.CreateScale(look.Scale);
+            Matrix3x2 turned = grown * Matrix3x2.CreateRotation(look.Turn * (MathF.PI / 180));
+            row.Place = turned * Matrix3x2.CreateTranslation(pivot + look.Offset) * around.Place;
+        }
+    }
+
+    private int AddClip(in PaintContext context, Vector2 position, Vector2 size, in PaintCorners corners)
+    {
+        if (_clipCount == _clips.Length)
+        {
+            Array.Resize(ref _clips, _clipCount * 2);
+        }
+
+        ref ClipRow row = ref _clips[_clipCount];
+        row.Group = context.Row;
+        row.Position = position;
+        row.Size = size;
+        row.Corners = corners;
+        row.Inside = context.Clip;
+        _clipCount++;
+        return _list.AddClip(_groups[context.Row].Place, position, size, corners, context.Clip);
+    }
+
+    private void AddHit(int node, in PaintContext context, Vector2 position, Vector2 size)
+    {
+        if (HitCount == Hits.Length)
+        {
+            Array.Resize(ref Hits, HitCount * 2);
+        }
+
+        ref HitRow hit = ref Hits[HitCount];
+        hit.Node = node;
+        hit.Group = context.Row;
+        hit.Clip = context.Clip;
+        hit.Position = position;
+        hit.Size = size;
+        HitCount++;
+    }
+}

@@ -81,6 +81,9 @@ public static class StyleValueReader
             case StylePropertyType.Corners:
                 ReadCorners(declaration, words, ref value);
                 break;
+            case StylePropertyType.Fit:
+                value.Word = (byte)ReadFit(declaration, words);
+                break;
             case StylePropertyType.Transition:
                 ReadTransition(declaration, words, ref value);
                 break;
@@ -341,6 +344,22 @@ public static class StyleValueReader
                 return StyleHitsType.None;
             default:
                 throw Wrong(declaration, word, "it takes auto, all or none");
+        }
+    }
+
+    private static StyleFitType ReadFit(StyleDeclaration declaration, List<string> words)
+    {
+        string word = One(declaration, words);
+        switch (word)
+        {
+            case "whole":
+                return StyleFitType.Whole;
+            case "cover":
+                return StyleFitType.Cover;
+            case "stretch":
+                return StyleFitType.Stretch;
+            default:
+                throw Wrong(declaration, word, "it takes whole, cover or stretch");
         }
     }
 
