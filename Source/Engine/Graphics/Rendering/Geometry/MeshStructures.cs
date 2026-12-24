@@ -17,7 +17,8 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// one for each posed part of each posed row, refitted whenever its pose was skinned into other positions. A frame builds up to
 /// <see cref="BuildLimit"/> triangles, what is over it waits for the frames to come. A structure no draw uses any more is kept, so a
 /// mesh that comes back is traced without a build, until those kept so take more memory than <see cref="Budget"/>: then the longest
-/// unused are released first. Those of a mesh that is gone, or has other contents, go at once.
+/// unused are released first. Those of a mesh that is gone, or has other contents, go at once, and so do those of a posed row, whose id
+/// may never come back and whose pose is another when it does.
 /// </summary>
 internal sealed class MeshStructures : IDisposable
 {
@@ -172,7 +173,7 @@ internal sealed class MeshStructures : IDisposable
             }
 
             ref readonly MeshPlace place = ref _meshes.GetPlace(held.Mesh);
-            if (place.Version != held.Version)
+            if (held.Posed || place.Version != held.Version)
             {
                 Release(held);
                 continue;

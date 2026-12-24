@@ -98,6 +98,32 @@ public sealed class LevelTests : IDisposable
         _builder.Told.Should().BeEmpty();
     }
 
+    /// <summary>Goes between a level of ground, plants and water and one of rooms, drawn: each round leaves on the GPU what the first did.</summary>
+    [Fact]
+    public void ALevelThatWasDrawnLeavesNothingOnTheGpu()
+    {
+        const int Rounds = 3;
+        string[] levels = new string[] { "House", "River" };
+        Game game = _builder.Build(levels[1], true);
+        LevelTestsBuilder.Run(game, 5);
+        string[] left = new string[Rounds];
+        for (int round = 0; round < Rounds; round++)
+        {
+            foreach (string level in levels)
+            {
+                string path = LevelsModule.GetPath(level);
+                game.Scenes.Travel(path, Tag.None);
+                _builder.RunUntil(game, path);
+                LevelTestsBuilder.Run(game, 5);
+            }
+
+            left[round] = LevelTestsBuilder.CountOnGpu(game);
+        }
+
+        left.Should().AllBe(left[0]);
+        _builder.Told.Should().BeEmpty();
+    }
+
     [Fact]
     public void EachLevelHasACameraToStartWith()
     {

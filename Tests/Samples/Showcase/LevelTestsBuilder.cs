@@ -75,6 +75,16 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
         return "entities " + game.Entities.Count + ", bodies " + game.Physics.BodyCount + ", shapes " + game.Physics.Shapes.Count + ", areas " + game.Navigation.Areas.Count;
     }
 
+    /// <summary>How many things of each sort the GPU holds once it is done with all that was let go.</summary>
+    public static string CountOnGpu(Game game)
+    {
+        GraphicsManager graphics = game.Engine.Graphics!;
+        graphics.Device.WaitIdle();
+        GpuMemoryStatistics memory = new GpuMemoryStatistics();
+        graphics.Device.GetMemory(ref memory);
+        return "meshes " + graphics.Meshes.Count + ", textures " + graphics.Textures.Count + ", materials " + graphics.Materials.Count + ", batches " + game.Graphics!.Batches.Count + ", buffers and pictures " + memory.Objects;
+    }
+
     /// <summary>Runs until the level is the one of the path, which is read in the background.</summary>
     public void RunUntil(Game game, string path)
     {

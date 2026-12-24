@@ -122,6 +122,23 @@ public sealed class MeshStructuresTests : IDisposable
     }
 
     [Fact]
+    public void KeepsNothingOfAPosedRowThatIsNotDrawnAnyMore()
+    {
+        MeshStructures structures = _builder.Build();
+        MeshHandle mesh = _builder.AddMesh();
+        _builder.Begin();
+        _builder.Use(mesh);
+        _builder.UsePosed(7, mesh);
+        _builder.End();
+
+        _builder.Begin();
+        _builder.Use(mesh);
+        _builder.End();
+
+        structures.UnusedCount.Should().Be(0, "the row may never come back, and stands otherwise when it does");
+    }
+
+    [Fact]
     public void LeavesWhatIsOverTheLimitForTheFramesToCome()
     {
         MeshStructures structures = _builder.Build();
