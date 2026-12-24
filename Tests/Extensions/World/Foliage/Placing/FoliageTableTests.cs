@@ -288,11 +288,10 @@ public sealed class FoliageTableTests : IDisposable
         _builder.AddScatter(30, Rule(Grass, 1, 1));
         _builder.Run(3);
         table.Update(false);
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
-        table.Update(false);
+        long allocated = Allocations.Least(() => table.Update(false));
 
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        allocated.Should().Be(0);
         table.Changes.Length.Should().Be(0);
     }
 

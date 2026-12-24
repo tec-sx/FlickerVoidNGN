@@ -221,17 +221,19 @@ public sealed class FeetNode : ProceduralNode
 
     /// <summary>
     /// Holds a planted foot where it was planted in the world, keeping the goal's height, until it lifts or drifts too far from
-    /// the animation; a lifted foot eases back to the animation.
+    /// the animation; then it eases back to the animation, and a foot on the ground is planted anew there.
     /// </summary>
     private Vector3 Lock(NodeContext context, ProceduralInputs inputs, Span<float> slots, Vector3 goal, bool planted, float metre)
     {
         Vector3 locked = inputs.ToSkeleton(new Vector3(slots[LockX], slots[LockY], slots[LockZ]));
         float amount = slots[Locked];
-        if (planted)
+        Vector3 apart = locked - goal;
+        apart.Y = 0;
+        float most = LockDrift * metre;
+        float drift = apart.Length();
+        if (planted && (amount <= 0 || (amount >= 1 && drift <= most)))
         {
-            Vector3 apart = locked - goal;
-            apart.Y = 0;
-            if (amount <= 0 || apart.Length() > LockDrift * metre)
+            if (amount <= 0)
             {
                 Vector3 world = inputs.ToWorld(goal);
                 slots[LockX] = world.X;
@@ -257,6 +259,12 @@ public sealed class FeetNode : ProceduralNode
         if (amount <= 0)
         {
             return goal;
+        }
+
+        // Whoever was put elsewhere at once has no foot left behind.
+        if (drift > most)
+        {
+            amount *= most / drift;
         }
 
         float x = goal.X + ((locked.X - goal.X) * amount);

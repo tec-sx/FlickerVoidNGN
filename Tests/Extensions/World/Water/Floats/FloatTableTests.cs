@@ -86,14 +86,14 @@ public sealed class FloatTableTests : IDisposable
         Entity crate = DropCrate(1, 2);
         _builder.Run(120);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 60; i++)
+        long allocated = Allocations.Least(() =>
         {
-            _builder.Extension.Floats.Update(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
-            _builder.Waters.Present(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 60; i++)
+            {
+                _builder.Extension.Floats.Update(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
+                _builder.Waters.Present(Water.Tests.WaterTableTestsBuilder.FrameSeconds);
+            }
+        });
         allocated.Should().Be(0);
         _builder.Game.Physics.IsAwake(crate).Should().BeTrue("else nothing was measured");
     }

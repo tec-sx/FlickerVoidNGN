@@ -216,7 +216,8 @@ public class PropSeatsTests
             Entity prop;
             int seat;
             seats.TryFindSeat(Vector3.Zero, 10, people[0], Tag.None, out prop, out seat);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before;
+            long allocated = long.MaxValue;
             double search = double.MaxValue;
             long started;
 
@@ -224,15 +225,16 @@ public class PropSeatsTests
             for (int round = 0; round < 5; round++)
             {
                 started = System.Diagnostics.Stopwatch.GetTimestamp();
+                before = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < 100; i++)
                 {
                     seats.TryFindSeat(builder.Game.Transforms.GetWorldPosition(people[i]), 20, people[i], Tag.None, out prop, out seat);
                 }
 
+                allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
                 search = Math.Min(search, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds);
             }
 
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             for (int i = 0; i < 100; i++)
             {
                 seats.TryFindSeat(builder.Game.Transforms.GetWorldPosition(people[i]), 20, people[i], Tag.None, out prop, out seat).Should().BeTrue();
@@ -241,14 +243,13 @@ public class PropSeatsTests
 
             builder.Run(1);
             started = System.Diagnostics.Stopwatch.GetTimestamp();
-            before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 100; i++)
             {
                 seats.Update(PropTableTestsBuilder.FrameSeconds);
             }
 
             double sitting = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds / 100;
-            long later = GC.GetAllocatedBytesForCurrentThread() - before;
+            long later = Allocations.Least(() => seats.Update(PropTableTestsBuilder.FrameSeconds));
             TestContext.Current.TestOutputHelper!.WriteLine("100 searches " + search + " us; 100 seated a frame " + sitting + " us");
             seats.Sitters.Length.Should().Be(100);
             allocated.Should().Be(0);

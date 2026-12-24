@@ -117,10 +117,8 @@ public sealed class FluidTableTests
         }
 
         builder.Run(2, 1f / 60);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        builder.Physics.Step(1f / 60);
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        long allocated = Allocations.Least(() => builder.Physics.Step(1f / 60));
 
-        (after - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 }

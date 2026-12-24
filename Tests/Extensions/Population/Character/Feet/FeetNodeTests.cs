@@ -131,9 +131,13 @@ public sealed class FeetNodeTests
         builder.Run(instance);
         instance.Inputs.Place = new JointTransform(Quaternion.Identity, new Vector3(0, 0, 0.5f), Vector3.One);
 
-        ModelPose pose = builder.Run(instance);
+        float first = LeftFoot.Z - builder.Run(instance, 0.02f).GetPosition(builder.Joint("foot_l")).Z;
+        float second = LeftFoot.Z - builder.Run(instance, 0.02f).GetPosition(builder.Joint("foot_l")).Z;
+        ModelPose there = builder.Run(instance, 0.1f);
 
-        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot, 1e-3f);
+        first.Should().BeInRange(0.15f, 0.3f, "it takes a quick step and does not jump, nor is it left farther behind than it may drift");
+        second.Should().BeInRange(0.05f, first - 0.05f);
+        there.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot, 1e-3f);
     }
 
     [Fact]

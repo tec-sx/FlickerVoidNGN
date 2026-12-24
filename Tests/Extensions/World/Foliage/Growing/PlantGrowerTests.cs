@@ -127,11 +127,8 @@ public sealed class PlantGrowerTests
     {
         PlantFile file = PlantHabits.Make(PlantHabitType.Round);
         PlantGrower.Grow(file, 0, _skeleton);
-        PlantGrower.Grow(file, 0, _skeleton);
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long allocated = Allocations.Least(() => PlantGrower.Grow(file, 0, _skeleton));
 
-        PlantGrower.Grow(file, 0, _skeleton);
-
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 }

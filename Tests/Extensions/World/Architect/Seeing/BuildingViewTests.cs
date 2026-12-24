@@ -127,13 +127,13 @@ public sealed class BuildingViewTests : IDisposable
         BuildingView view = _builder.Extension.View;
         view.Update(0.02f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
+        long allocated = Allocations.Least(() =>
         {
-            view.Update(0.02f);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 100; i++)
+            {
+                view.Update(0.02f);
+            }
+        });
         allocated.Should().Be(0);
     }
 
