@@ -4,7 +4,7 @@
 
 ## Projects
 
-- A project is a `.slproject` JSON file: `name`, `game` (the game's C# project), `content` (its source content folder, `Content` by default), `startScene` and `splash`. Paths are relative to the file. `EditorProject` reads it; `SourceContent` is where scenes are saved, `ContentFolder` the built content beside the game.
+- A project is a `.slproject` JSON file, `{ "name": "Courtyard", "game": "Straylight.Samples.Courtyard.csproj", "content": "Content", "startScene": "Scenes/Courtyard.slscene" }`: `name`, `game` (the game's C# project), `content` (its source content folder, `Content` by default), `startScene` and `splash`. Paths are relative to the file. `EditorProject` reads it; `SourceContent` is where scenes are saved, `ContentFolder` the built content beside the game.
 - Opening a project builds the game (`DotnetProjectBuilder`, `-p:UseAppHost=false`, needs `FLICKERVOID_ENGINE`), then `GameCode` loads the built assembly apart (a collectible `GameLoadContext`, native libraries of its packages loaded first) and finds its `GameSetup`. Each game the editor starts gets a new setup from it. The compile button builds again and replaces the code (`GameCompiler`); edits stay.
 
 ## Saving, discarding and undoing
