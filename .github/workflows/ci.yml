@@ -126,7 +126,7 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --check
-          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --frames 600
       - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
         if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash

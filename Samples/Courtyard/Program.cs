@@ -41,8 +41,8 @@ namespace Straylight.Samples.Courtyard;
 /// ground. A bell rings after four seconds and they gather and bow; the game is
 /// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
 /// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). It is seen through the scene's camera, held on a boom from above at an
-/// angle and swung slowly by a sequence, shaken as the bell rings, in the evening's light laid as a mood. With no window it draws
-/// nothing; <c>--window</c> draws the courtyard in one, and <c>--validation</c> turns the graphics device's checks on. It is heard
+/// angle and swung slowly by a sequence, shaken as the bell rings, in the evening's light laid as a mood. With no option at all it
+/// opens its window and is heard. With no window it draws nothing; <c>--window</c> draws the courtyard in one, and <c>--validation</c> turns the graphics device's checks on. It is heard
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
@@ -76,7 +76,7 @@ public static class Program
         setup.Configure(defaults, content);
         defaults.Engine.Log.Outputs = LogOutputs.ForProgram("Courtyard");
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        bool window = HasSwitch(args, "--window");
+        bool window = args.Length == 0 || HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;
         if (window)
         {
@@ -139,7 +139,7 @@ public static class Program
         }
         defaults.Engine.Input = true;
         defaults.Engine.Sound = new SoundOptions();
-        defaults.Engine.Sound.OpenDevice = HasSwitch(args, "--sound");
+        defaults.Engine.Sound.OpenDevice = args.Length == 0 || HasSwitch(args, "--sound");
         if (window)
         {
             defaults.FrameLimit = 0;
@@ -294,7 +294,7 @@ public static class Program
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, bellEntity));
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
         float[] mixed = new float[FramesPerStep * AudioFormat.Channels];
-        bool mixing = game.Engine.Sound is not null && !game.Engine.Sound.HasDevice;
+        bool mixing = game.Engine.Sound is not null && !game.Engine.Sound.IsPulled;
         bool clicking = game.Engine.Graphics is null && game.Engine.Input is not null;
         bool manual = game.Engine.Time.IsManual;
         TimeSpan before = TimeSpan.Zero;

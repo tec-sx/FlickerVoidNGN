@@ -18,7 +18,7 @@ namespace Straylight.Samples.Showcase;
 /// <summary>
 /// Eleven levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
 /// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool, a street, a house of three storeys beside the same one
-/// cut open, and a tavern by the light of its candles. <c>--window</c> shows them, going from one to the next as
+/// cut open, and a tavern by the light of its candles. <c>--window</c>, or no option at all, shows them, going from one to the next as
 /// <see cref="LevelSystem"/> says, its keys listed on the debug page that F1 hides; with no window it plays 60 frames of the first level and draws nothing.
 /// <c>--scene Wood</c> names the level, <c>--camera Low</c> one of its cameras and <c>--hour 15</c> the hour. <c>--picture wood.png</c>
 /// draws it off screen, <c>--width 960</c> across (1920 when not given, at 16 to 9), and writes the last frame; <c>--edges Msaa4x</c> says how edges are smoothed (Off, Cmaa2,
@@ -38,7 +38,7 @@ public static class Program
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         using ShowcaseSetup setup = new ShowcaseSetup();
-        bool window = HasSwitch(args, "--window");
+        bool window = args.Length == 0 || HasSwitch(args, "--window");
         setup.ShowsKeys = window;
         GameOptions options = new GameOptions();
         setup.Configure(options, content);

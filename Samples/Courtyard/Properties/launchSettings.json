@@ -25,7 +25,8 @@
       "commandLineArgs": "--window --stress --debug"
     },
     "Courtyard (headless)": {
-      "commandName": "Project"
+      "commandName": "Project",
+      "commandLineArgs": "--frames 600"
     }
   }
 }
