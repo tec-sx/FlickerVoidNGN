@@ -1,0 +1,28 @@
+<!-- The GAME page: the three big choices at the left, and on the title the game's version at the bottom right, in a game the card of what is
+     going on now at the right. -->
+<Box class="flow" model="FlowContent">
+  <Column class="choices">
+    <Each in="{Actions}">
+      <Button class="choice" press="{Take}" enabled="{IsEnabled}">
+        <Column class="says">
+          <Row><Text class="index number" text="{Number}" /><Text class="display name" text="{Title}" /></Row>
+          <Text class="small line" text="{Line}" />
+        </Column>
+      </Button>
+    </Each>
+  </Column>
+  <Column class="card" visible="{!IsTitle}">
+    <Text class="label" text="@Interface.Game.Now" />
+    <HudFrame padding="16 22">
+      <Column>
+        <Text class="title" text="{Place}" />
+        <Text class="muted at" text="{PlaceLine}" />
+        <Box class="rule" />
+        <Fact room="150" label="@Interface.Game.Time" value="{Day} · {Hour:00}:{Minute:00}" />
+        <Fact room="150" label="@Interface.Game.Tracked" value="{Tracked}" />
+        <Fact room="150" label="@Interface.Game.Played" value="{HoursPlayed}h {MinutesPlayed:00}m" />
+      </Column>
+    </HudFrame>
+  </Column>
+  <Text class="label version" text="{Version}" visible="{IsTitle}" />
+</Box>

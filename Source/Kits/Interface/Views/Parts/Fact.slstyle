@@ -1,0 +1,1 @@
+.fact { margin: 5 0; items: center; .label { width: 130; } .is { width: fill; } }

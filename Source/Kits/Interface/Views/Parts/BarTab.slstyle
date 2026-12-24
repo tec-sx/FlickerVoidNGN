@@ -1,0 +1,5 @@
+.bar-tab { min-width: 170; height: 50; fill: $accent;
+  Text { font: $heading; font-size: 24; color: $ink-faint; underline: true; wrap: false; align: center; margin: 4 16 6 16; transition: 0.12s; }
+  &:focus Text { color: $ink-muted; }
+  &:checked Text { color: $ink; }
+}

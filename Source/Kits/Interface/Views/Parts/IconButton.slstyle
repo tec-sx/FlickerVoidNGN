@@ -1,0 +1,1 @@
+.icon-button { size: 36; fill: $well-through; line: 1 $faint; Icon { size: 18; align: center; } &:focus { line: $tint; } }

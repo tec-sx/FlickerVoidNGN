@@ -1,0 +1,4 @@
+.cap { min-width: 22; height: 20; padding: 0 5; line: 1 text; corners: round 2; align: center;
+  Text { font-size: 12; font-weight: 600; letter-spacing: 60; align: center; wrap: false; }
+  &.large { min-width: 30; height: 28; padding: 0 8; Text { font-size: 14; } }
+}

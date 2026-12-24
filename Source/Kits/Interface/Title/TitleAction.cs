@@ -1,17 +1,21 @@
+using System;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Texts;
-using Straylight.Framework.UI;
 
 namespace Straylight.Kits.Interface.Title;
 
 /// <summary>One of the big choices of the GAME page: its number, its name, the line under it and what it does.</summary>
-public sealed class TitleAction
+public sealed partial class TitleAction : ViewModel
 {
-    public TitleAction(string number, LocalizedText title, LocalizedText line, UICommand take)
+    private readonly Action _take;
+    private bool _isEnabled = true;
+
+    public TitleAction(string number, LocalizedText title, LocalizedText line, Action take)
     {
         Number = number;
         Title = title;
         Line = line;
-        TakeCommand = take;
+        _take = take;
     }
 
     public string Number { get; }
@@ -20,13 +24,21 @@ public sealed class TitleAction
 
     public LocalizedText Line { get; }
 
-    public UICommand TakeCommand { get; }
-
+    /// <summary>Off, it can't be taken, as Continue without a save.</summary>
     public bool IsEnabled
     {
         get
         {
-            return TakeCommand.IsEnabled;
+            return _isEnabled;
         }
+        set
+        {
+            Set(ref _isEnabled, value);
+        }
+    }
+
+    public void Take()
+    {
+        _take();
     }
 }

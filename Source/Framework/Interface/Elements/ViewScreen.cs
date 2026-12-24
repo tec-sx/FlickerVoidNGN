@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Text;
 using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
@@ -178,6 +179,20 @@ public sealed class ViewScreen
         }
 
         Controls.ShowStages();
+    }
+
+    /// <summary>What a view shows, an element a line, for a test or a log to read.</summary>
+    public string Describe(View view)
+    {
+        if (view.Block == ElementTree.None)
+        {
+            return string.Empty;
+        }
+
+        StringBuilder text = new StringBuilder();
+        int root = Tree.Blocks[view.Block].Start;
+        TreeWriter.Write(Tree, root, 0, text);
+        return text.ToString();
     }
 
     /// <summary>The part of the target where scenes show, which is drawn again each frame though the list stays the same.</summary>

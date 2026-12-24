@@ -35,6 +35,7 @@ public sealed partial class Menu : ViewModel
     /// <summary>On the screen while it is open.</summary>
     internal View? View;
 
+    private readonly List<MenuNode> _way = new List<MenuNode>();
     private MenuStack? _stack;
     private Question? _question;
     private MenuNode? _page;
@@ -58,6 +59,7 @@ public sealed partial class Menu : ViewModel
         root.Owner = this;
         _page = root.Selected;
         _current = root.Leaf;
+        FindWay();
     }
 
     public bool IsOpen
@@ -91,6 +93,15 @@ public sealed partial class Menu : ViewModel
         get
         {
             return _current;
+        }
+    }
+
+    /// <summary>The way down to the content shown: the page, its section and the section's part.</summary>
+    public IReadOnlyList<MenuNode> Way
+    {
+        get
+        {
+            return _way;
         }
     }
 
@@ -292,7 +303,19 @@ public sealed partial class Menu : ViewModel
         if (current != _current)
         {
             _current = current;
+            FindWay();
             Changed();
+        }
+    }
+
+    private void FindWay()
+    {
+        _way.Clear();
+        MenuNode? node = _current;
+        while (node is not null && node != Root)
+        {
+            _way.Insert(0, node);
+            node = node.Parent;
         }
     }
 

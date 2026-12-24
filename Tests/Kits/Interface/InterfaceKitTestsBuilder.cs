@@ -8,6 +8,7 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
+using Straylight.Framework.Elements;
 using Straylight.Framework.Texts;
 using Straylight.Framework.UI.Menus;
 using Straylight.Kits.Interface.Hud;
@@ -17,8 +18,8 @@ namespace Straylight.Kits.Interface.Tests;
 /// <summary>
 /// A playing game with an interface and no window, its screen 1280 by 720, the Interface kit alone and a module of the test's that
 /// pushes a page (NOTES, a <see cref="FakePage"/>) into the hub and a part (a <see cref="FakePart"/>) into the HUD's action bar, with
-/// their templates. Its map binds the hub to Tab, Back to Escape (read in a talk context too), Accept to Enter, the pages to R and F. Disposing it fails the test
-/// on any warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
+/// their views. Its map binds the hub to Tab, Back to Escape (read in a talk context too), Accept to Enter, the pages to R and F. Disposing it fails the test
+/// on any warning or error logged, as what is wrong with a view is.
 /// </summary>
 public sealed class InterfaceKitTestsBuilder : IDisposable
 {
@@ -178,28 +179,22 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         return shown!;
     }
 
-    /// <summary>The texts drawn in the view, one a line.</summary>
-    public static string Drawn(Noesis.Visual visual)
+    /// <summary>What the views on the screen show, an element a line.</summary>
+    public string Drawn()
     {
         StringBuilder drawn = new StringBuilder();
-        AddDrawn(visual, drawn);
+        foreach (View view in Game.UI!.Screen.Views)
+        {
+            drawn.Append(Game.UI.Screen.Describe(view));
+        }
+
         return drawn.ToString();
     }
 
-    private static void AddDrawn(Noesis.Visual visual, StringBuilder drawn)
+    /// <summary>The way down to what the menu shows: JOURNAL / LETTERS / SENT.</summary>
+    public static string WayOf(Menu menu)
     {
-        Noesis.TextBlock? text = visual as Noesis.TextBlock;
-        if (text is not null)
-        {
-            drawn.Append(text.Text);
-            drawn.Append('\n');
-        }
-
-        int count = Noesis.VisualTreeHelper.GetChildrenCount(visual);
-        for (int i = 0; i < count; i++)
-        {
-            AddDrawn((Noesis.Visual)Noesis.VisualTreeHelper.GetChild(visual, i), drawn);
-        }
+        return string.Join(" / ", menu.Way.Select(node => node.Title.Text));
     }
 
     public void Frame()
@@ -257,7 +252,7 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         }
     }
 
-    /// <summary>The test's game code: a page and a HUD part pushed into the kit's shell, their templates (Templates.xaml) from this assembly.</summary>
+    /// <summary>The test's game code: a page and a HUD part pushed into the kit's shell, shown by the views of this assembly.</summary>
     private sealed class PageModule : GameModule
     {
         public InterfaceKit Kit = null!;
@@ -308,8 +303,7 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
 
         public override void Start(Game game)
         {
-            game.UI!.Views.AddSource(typeof(PageModule).Assembly, null);
-            Kit.AddTemplates("Tests/Templates.xaml");
+            game.UI!.AddViews(typeof(PageModule).Assembly);
             Kit.SetHudPart(HudPartType.Bottom, Part);
             Node = Kit.AddHubPage(NotesPage, Page);
             if (LeavesOutGame)

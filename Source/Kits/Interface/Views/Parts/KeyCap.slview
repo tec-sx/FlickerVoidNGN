@@ -1,0 +1,2 @@
+<!-- A key's cap, for hints, in the colour of the words around it. -->
+<Box class="cap"><Text text="{$label}" /></Box>

@@ -1,0 +1,2 @@
+<!-- A square button with an icon, as a map's zoom. -->
+<Button class="icon-button"><Icon name="{$icon}" /></Button>

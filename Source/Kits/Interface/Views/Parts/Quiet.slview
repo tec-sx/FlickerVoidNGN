@@ -1,0 +1,2 @@
+<!-- The quieter button beside a Primary: an outline. -->
+<Button class="quiet"><Text text="{$label}" /></Button>

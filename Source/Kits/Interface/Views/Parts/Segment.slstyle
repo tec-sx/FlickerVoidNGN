@@ -1,0 +1,8 @@
+.segment { height: 32; min-width: 132; padding: 0 10; fill: $well-through; line: 1 $faint;
+  Text { font-weight: 600; font-size: 13; letter-spacing: 154; wrap: false; }
+  .number { color: $faint; align: left center; }
+  .name { color: $muted; align: right center; }
+  &:focus { line: $tint; .name { color: $tint; } }
+  &:checked { fill: $tint; line: $tint; .name { color: $ink; } .number { color: $ink-muted; } }
+  &:disabled { line: $rule; .name { color: $faint; } }
+}

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Kits.Interface.Pages;
 
@@ -7,16 +7,12 @@ namespace Straylight.Kits.Interface.Pages;
 /// A line of a sheet page: an attribute with its number, a perk or an ability with how it stands. Chosen, its card tells the rest:
 /// what it is, blocks of rows that say where it comes from and what it does, and what can be done with it.
 /// </summary>
-public sealed class SheetLine : Model
+public sealed partial class SheetLine : ViewModel
 {
-    private static readonly PropertyChangedEventArgs ChosenChanged = new PropertyChangedEventArgs(nameof(IsChosen));
-
-    private readonly SheetContent _page;
     private bool _chosen;
 
-    internal SheetLine(SheetContent page, object subject, string heading, string name, string value)
+    internal SheetLine(object subject, string heading, string name, string value)
     {
-        _page = page;
         Subject = subject;
         Heading = heading;
         Name = name;
@@ -61,19 +57,16 @@ public sealed class SheetLine : Model
     /// <summary>The card's blocks, two beside each other.</summary>
     public List<SheetBlock> Blocks { get; } = new List<SheetBlock>();
 
+    /// <summary>Whether the card tells of it.</summary>
     public bool IsChosen
     {
         get
         {
             return _chosen;
         }
-
-        set
+        internal set
         {
-            if (value)
-            {
-                _page.Choose(this);
-            }
+            Set(ref _chosen, value);
         }
     }
 
@@ -83,10 +76,5 @@ public sealed class SheetLine : Model
         SheetBlock block = new SheetBlock(heading);
         Blocks.Add(block);
         return block;
-    }
-
-    internal void SetChosen(bool chosen)
-    {
-        Set(ref _chosen, chosen, ChosenChanged);
     }
 }

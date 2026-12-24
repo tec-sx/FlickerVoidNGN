@@ -1,0 +1,2 @@
+<!-- The odds of a check, beside the offer or the choice they are of. -->
+<Chip class="odds" model="OddsModel" label="{Name} {Percent} %" visible="{Name}" />

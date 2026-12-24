@@ -1,0 +1,24 @@
+<!-- A menu over the game (the hub, the title's and the pause menu): the page shown, over it the yellow bar of pages with its strips and
+     Close, a word at its left (PAUSED), and the yellow bottom bar with where the player is and what the keys do; a question asked dims
+     it all but the bottom bar. The pages lie before their tabs, so the focus goes to what they hold as the menu opens. -->
+<Box class="menu" model="MenuShell" holds-focus="true">
+  <Splash visible="{ShowsSplash}" />
+  <Pages class="pages" in="{Menu.Pages}" shown="{Menu.Page}"><MenuPage /></Pages>
+  <Text class="title word" text="{BarLabel}" visible="{BarLabel}" />
+  <Row class="bar">
+    <Box class="lane">
+      <Shape class="strips" path="M 204.87,0 L 361.87,0 L 333,50 L 176,50 Z M 175.87,0 L 198.87,0 L 170,50 L 147,50 Z M 150.87,0 L 167.87,0 L 139,50 L 122,50 Z M 129.87,0 L 143.87,0 L 115,50 L 101,50 Z M 112.87,0 L 125.87,0 L 97,50 L 84,50 Z M 96.87,0 L 107.87,0 L 79,50 L 68,50 Z M 79.87,0 L 89.87,0 L 61,50 L 51,50 Z M 62.87,0 L 71.87,0 L 43,50 L 34,50 Z M 45.87,0 L 53.87,0 L 25,50 L 17,50 Z M 28.87,0 L 34.87,0 L 6,50 L 0,50 Z" />
+      <Box class="solid" />
+    </Box>
+    <Each in="{Menu.Pages}"><BarTab label="{Title}" checked="{IsSelected}" enabled="{IsEnabled}" press="{Choose}" /></Each>
+    <Button class="close" press="{Menu.Close}" visible="{Menu.CanClose}"><Shape path="M 1,1 L 17,17 M 17,1 L 1,17" /></Button>
+    <Box class="end" visible="{!Menu.CanClose}" />
+  </Row>
+  <Box class="foot">
+    <Row class="way">
+      <Each in="{Menu.Way}"><Text class="crumb" text="/" visible="{Parent.Parent}" /><Text class="crumb" text="{Title}" /></Each>
+    </Row>
+    <Row class="hints"><Each in="{Hints}"><KeyHint /></Each></Row>
+  </Box>
+  <Show model="{Menu.Question}" />
+</Box>

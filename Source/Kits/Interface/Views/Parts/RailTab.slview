@@ -1,0 +1,2 @@
+<!-- A section's part in the column at its left: the one shown is boxed, with a yellow pip. -->
+<Button class="rail-tab"><Box class="pip" /><Text class="strong" text="{$label}" /></Button>

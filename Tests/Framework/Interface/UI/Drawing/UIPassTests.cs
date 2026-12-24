@@ -1,4 +1,4 @@
-using Straylight.Framework.Elements.Models;
+using Straylight.Engine.Graphics.Rendering.Post;
 using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.UI.Tests.Drawing;
@@ -85,7 +85,7 @@ public sealed class UIPassTests
         builder.Run(2);
         uint[] file = builder.ReadView();
 
-        model.Picture = new PixelPicture(1, 1, new byte[] { 10, 200, 30 });
+        model.Picture = new SmallPicture(1, 1, new byte[] { 10, 200, 30 });
         builder.Run(2);
 
         uint topLeft = file[(50 * UIPassTestsBuilder.Size) + 50];

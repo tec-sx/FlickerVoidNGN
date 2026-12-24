@@ -1,0 +1,15 @@
+<!-- A question over a menu: all of it dimmed but the bottom bar, whose keys answer, and a frame with the question, a line under it, the
+     seconds left when it answers itself, and the two answers. Yes has the focus. -->
+<Box class="ask" model="Question" holds-focus="true">
+  <HudFrame class="asked" lit="true" padding="24 30">
+    <Column>
+      <Text class="title" text="{Text}" />
+      <Text class="muted detail" text="{Detail}" visible="{Detail}" />
+      <Text class="value left" text="{SecondsLeft}" visible="{SecondsLeft}" />
+      <Row class="answers">
+        <Quiet label="@Interface.Menu.No" press="{Decline}" />
+        <Primary label="@Interface.Menu.Yes" press="{Accept}" first="true" />
+      </Row>
+    </Column>
+  </HudFrame>
+</Box>

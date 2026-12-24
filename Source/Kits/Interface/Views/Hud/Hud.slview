@@ -1,0 +1,28 @@
+<!-- The HUD's frame: a strip along the top, a panel at the top left, one at the top right over the latest notes, one over the action bar
+     at the right, and the action bar along the bottom with the key to the hub. What each holds is the game's. It takes no clicks, so
+     the mouse is the world's. -->
+<Box class="hud" model="HudShell">
+  <HudFrame class="top" padding="0" visible="{Top}"><Show model="{Top}" /></HudFrame>
+  <HudFrame class="panel left" padding="12 14" visible="{TopLeft}"><Show model="{TopLeft}" /></HudFrame>
+  <HudFrame class="panel right" class.filled="{TopRight}" class.telling="{Notes.Notes}" padding="10 18 12 18">
+    <Column>
+      <Show model="{TopRight}" />
+      <Column class="notes" visible="{Notes.Notes}">
+        <Box class="rule" />
+        <Each in="{Notes.Notes}">
+          <Row class="note">
+            <Icon name="{Icon}" visible="{Icon}" />
+            <Icon name="Line.Package" visible="{!Icon}" />
+            <Text class="what" text="{Text}" />
+            <Text class="label" text="{Word}" />
+          </Row>
+        </Each>
+      </Column>
+    </Column>
+  </HudFrame>
+  <HudFrame class="panel over" padding="8 18 14 18" visible="{BottomRight}"><Show model="{BottomRight}" /></HudFrame>
+  <HudFrame class="acts" padding="14 28">
+    <Box class="now"><Show model="{Bottom}" /></Box>
+    <Show class="key" model="{HubHint}" view="Hud/QuietHint.slview" />
+  </HudFrame>
+</Box>

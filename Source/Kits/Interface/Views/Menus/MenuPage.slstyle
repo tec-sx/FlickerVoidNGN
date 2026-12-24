@@ -1,0 +1,6 @@
+.body { margin: 78 48 22 48; }
+.sections { transition: 0.22s; }
+.strip { height: 44; margin: 10 48 0 48; align: stretch top;
+  .rule { align: stretch bottom; }
+  .tabs { gap: 44; align: left; }
+}

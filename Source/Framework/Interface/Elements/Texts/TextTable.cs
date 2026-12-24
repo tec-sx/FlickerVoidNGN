@@ -100,6 +100,11 @@ internal sealed class TextTable
         return true;
     }
 
+    public ReadOnlySpan<char> GetLetters(int row)
+    {
+        return new ReadOnlySpan<char>(Rows[row].Letters, 0, Rows[row].LetterCount);
+    }
+
     /// <summary>Gives a text the style it is written in; false when only its colour, if anything, is another.</summary>
     public bool SetStyle(int row, in WordStyle style)
     {

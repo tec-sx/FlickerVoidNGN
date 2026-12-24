@@ -1,0 +1,13 @@
+<!-- A page: what it shows itself, or the section shown under the strip of its numbered sections. -->
+<Box class="menu-page" model="MenuNode">
+  <Box class="body">
+    <Show model="{Content}" />
+    <Pages class="sections" in="{Children}" shown="{Selected}" visible="{Children}"><MenuSection /></Pages>
+  </Box>
+  <Box class="strip" visible="{Children}">
+    <Box class="rule" />
+    <Row class="tabs">
+      <Each in="{Children}"><SectionTab number="{Number}" label="{Title}" checked="{IsSelected}" enabled="{IsEnabled}" press="{Choose}" /></Each>
+    </Row>
+  </Box>
+</Box>

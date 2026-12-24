@@ -1,0 +1,6 @@
+.pick { size: 260 28;
+  Text { font-weight: 600; font-size: 16; align: center; wrap: false; }
+  .back { align: left; }
+  .on { align: right; }
+  &:disabled Text { color: $faint; }
+}

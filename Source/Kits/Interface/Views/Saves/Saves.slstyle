@@ -1,0 +1,20 @@
+.cards { gap: 36; margin: 30 0 0 0; items: left top; }
+.card { width: 584; &.chosen .chip { color: $accent; } }
+.inside { padding: 1; }
+.picture { height: 328; clip: true; fill: $well;
+  Icon { size: 40; align: center; color: $faint; }
+  Picture { fit: cover; }
+}
+.story { padding: 16 22 18 22;
+  .when { align: right center; }
+  .place { margin: 12 0 0 0; trim: true; }
+  .line { trim: true; }
+  .rule { margin: 14 0 8 0; }
+  .played { height: 22; gap: 14; items: center; }
+}
+.note { margin: 30 0 0 0; }
+.foot { margin: 30 0 0 0;
+  .turns { align: left center; }
+  .acts { align: right; gap: 12; }
+  .take { width: 220; }
+}

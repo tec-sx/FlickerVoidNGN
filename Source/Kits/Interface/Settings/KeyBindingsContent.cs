@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Numerics;
 using Straylight.Framework;
 using Straylight.Framework.Input;
@@ -16,10 +15,8 @@ namespace Straylight.Kits.Interface.Settings;
 /// key another action takes where this one is read too names that action and waits on, and any other is bound at once. The default
 /// action puts the row in focus back to the game's keys, and the player's bindings are saved as it hides.
 /// </summary>
-public sealed class KeyBindingsContent : MenuContent
+public sealed partial class KeyBindingsContent : MenuContent
 {
-    private static readonly PropertyChangedEventArgs FocusedChanged = new PropertyChangedEventArgs(nameof(Focused));
-
     private readonly ActionManager _input;
     private readonly TagRegistry _tags;
     private readonly TextManager _texts;
@@ -82,8 +79,8 @@ public sealed class KeyBindingsContent : MenuContent
         }
     }
 
-    /// <summary>The row in focus in the view, handed over by its focused item; the default action puts it back.</summary>
-    public object? Focused
+    /// <summary>The row in focus last; the default action puts it back.</summary>
+    public BindingLine? Focused
     {
         get
         {
@@ -91,11 +88,9 @@ public sealed class KeyBindingsContent : MenuContent
         }
         set
         {
-            BindingLine? line = value as BindingLine;
-            if (line is not null && line != _focused)
+            if (value is not null)
             {
-                _focused = line;
-                Notify(FocusedChanged);
+                _focused = value;
             }
         }
     }

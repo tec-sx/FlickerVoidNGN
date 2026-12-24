@@ -1,0 +1,9 @@
+.switch { size: 132 28;
+  .half { size: 66 28; Text { font-weight: 600; font-size: 13; letter-spacing: 154; align: center; } }
+  .off { align: left; fill: $tint; line: 1 $tint; Text { color: $ink; } }
+  .set { align: right; line: 1 1 1 0 $faint; Text { color: $faint; } }
+  &.on {
+    .off { fill: none; line: 1 0 1 1 $faint; Text { color: $faint; } }
+    .set { fill: $tint; line: 1 $tint; Text { color: $ink; } }
+  }
+}

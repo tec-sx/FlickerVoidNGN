@@ -1,0 +1,45 @@
+/* The game's colours, fonts and texts. Everything the HUD draws is in $tint, so one colour tints it all; panels are dark and see-through;
+   $accent is the yellow of the hub's striped bar and marks where the player is; $cool is what can be taken or gained, $hot what
+   something costs or lacks. */
+font Rajdhani 400 "Fonts/Rajdhani-Regular.ttf";
+font Rajdhani 600 "Fonts/Rajdhani-SemiBold.ttf";
+font "Glitch Goblin" 400 "Fonts/GlitchGoblin.ttf";
+icons "Icons/Line.slicons";
+icons "Icons/Picture.slicons";
+
+$tint: #FFFFFF;
+$muted: $tint 62%;
+$faint: $tint 35%;
+$rule: $tint 16%;
+$hover: #FFFFFF16;
+$accent: #E8A700;
+$accent-lit: #FFC21A;
+$accent-faint: $accent 14%;
+$ink: #0B0B0D;
+$ink-muted: $ink 72%;
+$ink-faint: $ink 45%;
+$cool: #52E0E6;
+$hot: #FF5470;
+$panel: #080A10C4;
+$void: #060608EE;
+$dim: #060608B4;
+$well: #0B0B0D;
+$well-through: #0B0B0DB4;
+$heading: "Glitch Goblin";
+
+Text { font: Rajdhani; font-size: 17; }
+Icon { size: 20; }
+
+.display { font: $heading; font-size: 44; wrap: false; }
+.title { font: $heading; font-size: 28; wrap: false; }
+.heading { font: $heading; font-size: 18; letter-spacing: 56; }
+.label { font-weight: 600; font-size: 13; letter-spacing: 154; color: $muted; }
+.index { font-weight: 600; font-size: 13; letter-spacing: 154; color: $faint; }
+.section { font-weight: 600; font-size: 20; letter-spacing: 110; wrap: false; }
+.crumb { font-weight: 600; font-size: 13; letter-spacing: 154; color: $ink; wrap: false; align: center; }
+.small { font-size: 14; color: $muted; }
+.muted { font-size: 15; color: $muted; }
+.strong { font-weight: 600; letter-spacing: 60; wrap: false; }
+.value { font-weight: 600; font-size: 20; }
+
+.rule { height: 1; fill: $rule; }

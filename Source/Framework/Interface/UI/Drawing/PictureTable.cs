@@ -5,11 +5,12 @@ using System.Numerics;
 using StbImageSharp;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Rendering.Post;
 using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Elements.Drawings;
-using Straylight.Framework.Elements.Templates;
 using Straylight.Framework.Elements.Models;
+using Straylight.Framework.Elements.Templates;
 using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.UI.Drawing;
@@ -45,7 +46,7 @@ internal sealed class PictureTable : ViewPictures, IDisposable
         size = Vector2.Zero;
         GpuTexture? texture = null;
         string? path = source as string;
-        PixelPicture? pixels = source as PixelPicture;
+        SmallPicture? pixels = source as SmallPicture;
         if (path != null)
         {
             texture = FindFile(path);
@@ -135,11 +136,11 @@ internal sealed class PictureTable : ViewPictures, IDisposable
         return texture;
     }
 
-    private GpuTexture FindGiven(PixelPicture pixels)
+    private GpuTexture FindGiven(SmallPicture pixels)
     {
         for (int i = _given.Count - 1; i >= 0; i--)
         {
-            PixelPicture? source;
+            SmallPicture? source;
             if (!_given[i].Source.TryGetTarget(out source))
             {
                 // Nobody has it any more, so no view shows it.
@@ -162,7 +163,7 @@ internal sealed class PictureTable : ViewPictures, IDisposable
         }
 
         GivenPicture given = default;
-        given.Source = new WeakReference<PixelPicture>(pixels);
+        given.Source = new WeakReference<SmallPicture>(pixels);
         given.Texture = Create("Given picture", pixels.Width, pixels.Height, solid);
         _given.Add(given);
         return given.Texture;
@@ -193,7 +194,7 @@ internal sealed class PictureTable : ViewPictures, IDisposable
 
     private struct GivenPicture
     {
-        public WeakReference<PixelPicture> Source;
+        public WeakReference<SmallPicture> Source;
         public GpuTexture Texture;
     }
 }

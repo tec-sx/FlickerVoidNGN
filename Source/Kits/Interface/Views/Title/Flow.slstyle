@@ -1,0 +1,13 @@
+.choices { gap: 10; align: left top; margin: 88 0 0 82; }
+.choice { size: 640 100; line: 0 0 0 2 $faint; corners: cut 0 0 22 0;
+  .says { padding: 0 26 0 28; align: left center; }
+  .number { align: bottom; margin: 0 16 10 0; }
+  .line { margin: -2 0 0 38; wrap: false; }
+  &:focus { fill: $accent; line: none; .number { color: $ink-muted; } .name { color: $ink; } .line { color: $ink-muted; } }
+  &:disabled { .name { color: $faint; } .line { color: $faint; } }
+}
+.card { width: 560; align: right top; margin: 88 0 0 0; gap: 6;
+  .at { margin: 0 0 12 0; }
+  .rule { margin: 0 0 8 0; }
+}
+.version { align: right bottom; }

@@ -1,0 +1,2 @@
+<!-- A card that is one of several, a save or a sheet's line: outlined in yellow with a tick outside two corners when chosen. -->
+<Button class="slot-card"><Slot /><Box class="tick high" /><Box class="tick low" /></Button>

@@ -1,0 +1,6 @@
+<!-- What a key does: its caps and a word; nothing with no key bound. On the menus' yellow bar as it is, in the HUD quiet, and beside
+     what the player can do now as an act. -->
+<Row class="hint" model="KeyHint" visible="{Keys}">
+  <Each in="{Keys}"><KeyCap label="{.}" /></Each>
+  <Text class="word" text="{Label}" />
+</Row>

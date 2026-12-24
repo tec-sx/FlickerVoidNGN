@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using Straylight.Engine.Graphics.Rendering.Post;
@@ -7,7 +6,6 @@ using Straylight.Framework;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
-using Straylight.Framework.UI;
 using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Saves;
@@ -18,26 +16,19 @@ namespace Straylight.Kits.Interface.Saves;
 /// which DELETE and LOAD or SAVE act on, as a click or Enter on a card does; deleting, saving over a save and loading in a game ask
 /// first. Filled as it shows, and again when the saves write, load or fail.
 /// </summary>
-public sealed class SavesContent : MenuContent
+public sealed partial class SavesContent : MenuContent
 {
     public const int CardsPerPage = 3;
 
     /// <summary>The slots the player saves in by hand, in the SAVE section's order.</summary>
     public static readonly string[] HandSlots = new string[] { "Save1", "Save2", "Save3", "Save4", "Save5", "Save6", "Save7" };
 
-    private static readonly PropertyChangedEventArgs AllChanged = new PropertyChangedEventArgs(string.Empty);
-
     private readonly Game _game;
     private readonly InterfaceKit _kit;
-    private readonly UICommand _take;
-    private readonly UICommand _delete;
-    private readonly UICommand _next;
-    private readonly UICommand _previous;
 
     // An empty slot's save has its slot alone, and was never written.
     private SaveInfo[] _saves = Array.Empty<SaveInfo>();
-    private int _page;
-    private int _pageCount = 1;
+    private SaveCard? _chosen;
     private string _askedSlot = string.Empty;
 
     public SavesContent(Game game, InterfaceKit kit, bool saving)
@@ -51,10 +42,8 @@ public sealed class SavesContent : MenuContent
             Cards[i] = new SaveCard(this);
         }
 
-        _take = new UICommand(TakeChosen);
-        _delete = new UICommand(DeleteChosen);
-        _next = new UICommand(NextPage);
-        _previous = new UICommand(PreviousPage);
+        Pager = new Pager(CardsPerPage);
+        Pager.Turned += FillTurned;
         ActionLabel = SaveTexts.Load;
         if (saving)
         {
@@ -70,65 +59,47 @@ public sealed class SavesContent : MenuContent
 
     public LocalizedText ActionLabel { get; }
 
-    /// <summary>The page shown of how many, between the arrows: 1 / 2.</summary>
-    public string PageText { get; private set; } = string.Empty;
-
-    public bool HasPages { get; private set; }
-
-    public bool IsEmpty { get; private set; }
+    /// <summary>The page of cards shown, of how many.</summary>
+    public Pager Pager { get; }
 
     /// <summary>A line under the cards: that nothing is saved yet, or that the game can't be saved now; empty otherwise.</summary>
-    public string Note { get; private set; } = string.Empty;
+    public LocalizedText Note { get; private set; }
 
-    /// <summary>The card the buttons act on.</summary>
-    public SaveCard? Chosen { get; private set; }
-
-    /// <summary>The card in focus in the view, handed over by its focused item; it becomes the one chosen.</summary>
-    public object? Focused
+    /// <summary>The card the buttons act on: the one in focus last.</summary>
+    public SaveCard? Chosen
     {
         get
         {
-            return Chosen;
+            return _chosen;
         }
         set
         {
-            SaveCard? card = value as SaveCard;
-            if (card is not null && card.IsShown)
+            if (value is not null && value.IsShown)
             {
-                Choose(card);
+                Choose(value);
             }
         }
     }
 
-    public UICommand TakeChosenCommand
+    /// <summary>Whether there is something to load, or a slot the game can be saved in now.</summary>
+    public bool CanTake
     {
         get
         {
-            return _take;
+            if (IsSaving)
+            {
+                return _chosen is not null && _game.Saves.CanSave;
+            }
+
+            return CanDelete;
         }
     }
 
-    public UICommand DeleteChosenCommand
+    public bool CanDelete
     {
         get
         {
-            return _delete;
-        }
-    }
-
-    public UICommand NextPageCommand
-    {
-        get
-        {
-            return _next;
-        }
-    }
-
-    public UICommand PreviousPageCommand
-    {
-        get
-        {
-            return _previous;
+            return _chosen is not null && !_chosen.IsEmpty;
         }
     }
 
@@ -145,23 +116,6 @@ public sealed class SavesContent : MenuContent
         }
     }
 
-    public void Choose(SaveCard card)
-    {
-        if (!card.IsShown)
-        {
-            return;
-        }
-
-        for (int i = 0; i < Cards.Length; i++)
-        {
-            Cards[i].SetChosen(Cards[i] == card);
-        }
-
-        Chosen = card;
-        UpdateCommands();
-        Notify(AllChanged);
-    }
-
     /// <summary>Loads from the card or saves in it, as a click or Enter on it does, asking first where something would be lost.</summary>
     public void Take(SaveCard card)
     {
@@ -170,7 +124,7 @@ public sealed class SavesContent : MenuContent
             return;
         }
 
-        Choose(card);
+        Chosen = card;
         if (IsSaving)
         {
             SaveIn(card);
@@ -181,31 +135,65 @@ public sealed class SavesContent : MenuContent
         }
     }
 
-    private void Fill()
+    /// <summary>Loads the card chosen, or saves in it.</summary>
+    public void TakeChosen()
     {
-        string chosenSlot = string.Empty;
-        if (Chosen is not null)
+        if (_chosen is not null)
         {
-            chosenSlot = Chosen.Slot;
+            Take(_chosen);
+        }
+    }
+
+    /// <summary>Asks to delete the save chosen.</summary>
+    public void Delete()
+    {
+        if (_chosen is null || _chosen.IsEmpty)
+        {
+            return;
         }
 
+        _askedSlot = _chosen.Slot;
+        string format = _game.Texts.Get(in SaveTexts.DeleteLine);
+        string line = string.Format(CultureInfo.InvariantCulture, format, _chosen.Chip, _chosen.Title);
+        LocalizedText detail = new LocalizedText(string.Empty, line, null);
+        Ask(new Question(SaveTexts.DeleteAsk, detail, DeleteAsked, null, 0));
+    }
+
+    private void Choose(SaveCard? card)
+    {
+        _chosen = card;
+        for (int i = 0; i < Cards.Length; i++)
+        {
+            Cards[i].IsChosen = Cards[i] == card;
+        }
+
+        Changed();
+    }
+
+    /// <summary>Lists the saves again, the slot chosen before chosen still.</summary>
+    private void Fill()
+    {
+        int chosen = Pager.First;
         List();
-        _pageCount = Math.Max(1, (_saves.Length + CardsPerPage - 1) / CardsPerPage);
-        HasPages = _pageCount > 1;
-        IsEmpty = _saves.Length == 0;
-        Note = DescribeNote();
-        int page = Math.Clamp(_page, 0, _pageCount - 1);
-        int place = 0;
         for (int i = 0; i < _saves.Length; i++)
         {
-            if (string.Equals(_saves[i].Slot, chosenSlot, StringComparison.Ordinal))
+            if (_chosen is not null && string.Equals(_saves[i].Slot, _chosen.Slot, StringComparison.Ordinal))
             {
-                page = i / CardsPerPage;
-                place = i % CardsPerPage;
+                chosen = i;
             }
         }
 
-        FillPage(page, place);
+        Note = DescribeNote();
+        Pager.Turned -= FillTurned;
+        Pager.Count = _saves.Length;
+        Pager.Page = chosen / CardsPerPage;
+        Pager.Turned += FillTurned;
+        FillPage(chosen % CardsPerPage);
+    }
+
+    private void FillTurned()
+    {
+        FillPage(0);
     }
 
     private void List()
@@ -231,18 +219,15 @@ public sealed class SavesContent : MenuContent
         }
     }
 
-    private void FillPage(int page, int chosenPlace)
+    /// <summary>Fills the cards of the page shown and chooses the one at a place, or the last there is before it.</summary>
+    private void FillPage(int chosenPlace)
     {
         TextManager texts = _game.Texts;
-        _page = page;
-        string shown = (page + 1).ToString(CultureInfo.InvariantCulture);
-        string of = _pageCount.ToString(CultureInfo.InvariantCulture);
-        PageText = shown + " / " + of;
         DateTime now = DateTime.Now;
         for (int place = 0; place < CardsPerPage; place++)
         {
             SaveCard card = Cards[place];
-            int index = (page * CardsPerPage) + place;
+            int index = Pager.First + place;
             if (index >= _saves.Length)
             {
                 card.Hide();
@@ -257,7 +242,7 @@ public sealed class SavesContent : MenuContent
             {
                 string empty = texts.Get(in SaveTexts.Empty);
                 string emptyLine = texts.Get(in SaveTexts.EmptyLine);
-                card.Fill(slot, save, true, chip, string.Empty, empty, emptyLine, string.Empty, null);
+                card.Fill(slot, true, chip, string.Empty, empty, emptyLine, string.Empty, null);
                 continue;
             }
 
@@ -267,12 +252,11 @@ public sealed class SavesContent : MenuContent
             string played = DescribePlayed(save.PlaySeconds);
             string whenShown = when.ToUpperInvariant();
             SmallPicture? picture = PictureSection.Find(_game.Saves, slot);
-            card.Fill(slot, save, false, chip, whenShown, title, line, played, picture);
+            card.Fill(slot, false, chip, whenShown, title, line, played, picture);
         }
 
         SaveCard? chosen = null;
-        int last = Math.Min(chosenPlace, CardsPerPage - 1);
-        for (int place = 0; place <= last; place++)
+        for (int place = 0; place <= chosenPlace; place++)
         {
             if (Cards[place].IsShown)
             {
@@ -280,39 +264,7 @@ public sealed class SavesContent : MenuContent
             }
         }
 
-        if (chosen is null)
-        {
-            Chosen = null;
-            for (int i = 0; i < Cards.Length; i++)
-            {
-                Cards[i].SetChosen(false);
-            }
-
-            UpdateCommands();
-            Notify(AllChanged);
-            return;
-        }
-
         Choose(chosen);
-    }
-
-    private void UpdateCommands()
-    {
-        SaveCard? card = Chosen;
-        bool shown = card is not null && card.IsShown;
-        bool used = shown && !card!.IsEmpty;
-        _delete.IsEnabled = used;
-        if (IsSaving)
-        {
-            _take.IsEnabled = shown && _game.Saves.CanSave;
-        }
-        else
-        {
-            _take.IsEnabled = used;
-        }
-
-        _next.IsEnabled = HasPages;
-        _previous.IsEnabled = HasPages;
     }
 
     private string ChipOf(string slot, SaveInfo save, bool used)
@@ -383,24 +335,19 @@ public sealed class SavesContent : MenuContent
         return string.Format(CultureInfo.InvariantCulture, format, hours, played.Minutes);
     }
 
-    private string DescribeNote()
+    private LocalizedText DescribeNote()
     {
-        if (IsSaving)
+        if (IsSaving && !_game.Saves.CanSave)
         {
-            if (!_game.Saves.CanSave)
-            {
-                return _game.Texts.Get(in SaveTexts.Blocked);
-            }
-
-            return string.Empty;
+            return SaveTexts.Blocked;
         }
 
         if (_saves.Length == 0)
         {
-            return _game.Texts.Get(in SaveTexts.NothingSaved);
+            return SaveTexts.NothingSaved;
         }
 
-        return string.Empty;
+        return LocalizedText.Empty;
     }
 
     private void SaveIn(SaveCard card)
@@ -439,41 +386,6 @@ public sealed class SavesContent : MenuContent
         }
 
         Ask(new Question(SaveTexts.LoadAsk, SaveTexts.LoadLine, LoadAsked, null, 0));
-    }
-
-    private void TakeChosen()
-    {
-        if (Chosen is not null)
-        {
-            Take(Chosen);
-        }
-    }
-
-    private void DeleteChosen()
-    {
-        SaveCard? card = Chosen;
-        if (card is null || !card.IsShown || card.IsEmpty)
-        {
-            return;
-        }
-
-        _askedSlot = card.Slot;
-        string format = _game.Texts.Get(in SaveTexts.DeleteLine);
-        string line = string.Format(CultureInfo.InvariantCulture, format, card.Chip, card.Title);
-        LocalizedText detail = new LocalizedText(string.Empty, line, null);
-        Ask(new Question(SaveTexts.DeleteAsk, detail, DeleteAsked, null, 0));
-    }
-
-    private void NextPage()
-    {
-        int page = (_page + 1) % _pageCount;
-        FillPage(page, 0);
-    }
-
-    private void PreviousPage()
-    {
-        int page = (_page + _pageCount - 1) % _pageCount;
-        FillPage(page, 0);
     }
 
     private void WriteAsked()

@@ -1,0 +1,2 @@
+<!-- Behind the title's menu: the game's picture, which a game's own file of this path adds, under a shade where the menu is. -->
+<Box class="splash"><Box class="shade" /></Box>

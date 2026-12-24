@@ -1,0 +1,2 @@
+<!-- A page's name on the yellow bar, the one shown at full strength. -->
+<Button class="bar-tab"><Text text="{$label}" /></Button>

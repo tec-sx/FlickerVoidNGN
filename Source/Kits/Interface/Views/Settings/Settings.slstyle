@@ -1,0 +1,21 @@
+.settings { gap: 48; items: stretch top; }
+.groups { width: fill; gap: 30; }
+.under { fill: $faint; margin: 6 0 0 0; }
+.line { height: 48; line: 0 0 1 0 $rule;
+  .mark { width: 3; fill: $accent; align: left stretch; hidden: true; }
+  .name { font-size: 18; color: $muted; align: left center; margin: 0 0 0 18; wrap: false; }
+  .set { align: right center; margin: 0 18 0 0; items: center; }
+  .now { width: 58; font-weight: 600; }
+  &:focus-within { fill: $hover; .mark { hidden: false; } .name { color: $tint; } }
+  &:disabled .name { color: $faint; }
+}
+.card { width: 460; gap: 6;
+  .about { margin: 10 0 16 0; color: $muted; }
+  .rule { margin: 0 0 8 0; }
+}
+.cost { margin: 5 0; items: center;
+  .label { width: 130; }
+  .marks { size: 56 6; margin: 0 12 0 0; fill: $faint; segments: 3 4; }
+  .marked { fill: $hot; align: left stretch; }
+  .is { width: fill; }
+}

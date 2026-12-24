@@ -1,0 +1,7 @@
+.plate { margin: 3; fill: $panel; line: 1 $faint; corners: cut 14 0;
+  .tick { size: 18; line: 2 $faint; }
+  &.lit, &:focus { line: 1 $tint; .tick { line: 2 $tint; } }
+  .high { align: right top; margin: -3 -3 0 0; line: 2 2 0 0; }
+  .low { align: left bottom; margin: 0 0 -3 -3; line: 0 0 2 2; }
+}
+.inside { padding: 12 16; }

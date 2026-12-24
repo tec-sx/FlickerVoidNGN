@@ -1,0 +1,2 @@
+<!-- What scrolls when it is higher than its room, with a thin bar at its right while it is. -->
+<Scroll class="scroll-area"><Slot /><Box class="bar" part="bar"><Box class="thumb" part="thumb" /></Box></Scroll>

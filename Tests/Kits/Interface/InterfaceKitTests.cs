@@ -26,7 +26,9 @@ public sealed class InterfaceKitTests
         HudShell hud = builder.Kit.Hud!;
         hud.Bottom.Should().BeSameAs(builder.Part);
         hud.Top.Should().BeNull("the game put nothing in the top strip");
-        hud.ShowsCorner.Should().BeFalse("the top right panel has no part and no notes");
+        string shown = builder.Drawn();
+        shown.Should().Contain("A part of the game's.").And.Contain("Hub");
+        shown.Should().NotContain(".right", "the top right panel has no part and no notes");
         hud.HubHint.Label.Text.Should().Be("Hub");
         hud.HubHint.Keys.Should().ContainSingle().Which.Should().NotBeEmpty();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
@@ -39,11 +41,29 @@ public sealed class InterfaceKitTests
         builder.Build();
         builder.Run(0.1f);
 
-        builder.Game.UI!.Hud.Notes.Post(in InterfaceKitTestsBuilder.NotesPage, null, 1);
+        builder.Game.UI!.Notes.Post(in InterfaceKitTestsBuilder.NotesPage, null, 1);
         builder.Frame();
 
-        builder.Kit.Hud!.HasNotes.Should().BeTrue();
-        builder.Kit.Hud.ShowsCorner.Should().BeTrue();
+        string shown = builder.Drawn();
+        shown.Should().Contain(".right").And.Contain("\"NOTES\"");
+    }
+
+    [Fact]
+    public void NotesWaitUnderAMenu()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.Build();
+        builder.Run(0.1f);
+        builder.Game.UI!.Notes.Post(in InterfaceKitTestsBuilder.NotesPage, null, 0.2f);
+        builder.Kit.OpenHub();
+        builder.Run(1);
+        int waiting = builder.Game.UI.Notes.Notes.Count;
+
+        builder.Kit.HubMenu!.Menu.Close();
+        builder.Run(0.3f);
+
+        waiting.Should().Be(1);
+        builder.Game.UI.Notes.Notes.Should().BeEmpty();
     }
 
     [Fact]
@@ -56,13 +76,13 @@ public sealed class InterfaceKitTests
 
         builder.Tap(Key.Tab);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue();
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeTrue();
         builder.Kit.HudView!.IsVisible.Should().BeFalse("the HUD hides under a menu");
         builder.Game.UI!.Menus.IsPausing(builder.Game.Tags.Get(InterfaceKit.PauseReason)).Should().BeTrue();
-        builder.Kit.HubMenu.Path.Should().Be("NOTES");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("NOTES");
         builder.Shown<FakePage>().Shows.Should().Be(1);
         builder.Tap(Key.F);
-        builder.Kit.HubMenu.Path.Should().Be("GAME");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("GAME");
     }
 
     [Fact]
@@ -75,8 +95,8 @@ public sealed class InterfaceKitTests
         builder.Tap(Key.Tab);
 
         builder.Kit.HasGamePage.Should().BeFalse();
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue();
-        builder.Kit.HubMenu.Path.Should().Be("NOTES");
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeTrue();
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("NOTES");
         builder.Kit.HubMenu.Menu.Root.Children.Count.Should().Be(2);
         builder.JournalNode!.Children.Count.Should().Be(2);
     }
@@ -89,16 +109,16 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
 
         builder.Tap(Key.Escape);
-        bool opened = builder.Kit.PauseMenu!.IsOpen;
-        string path = builder.Kit.PauseMenu.Path;
+        bool opened = builder.Kit.PauseMenu!.Menu.IsOpen;
+        string path = InterfaceKitTestsBuilder.WayOf(builder.Kit.PauseMenu.Menu);
         bool paused = builder.Game.UI!.Menus.IsPausing(builder.Game.Tags.Get(InterfaceKit.PauseReason));
         builder.Tap(Key.Escape);
 
         opened.Should().BeTrue();
         path.Should().Be("GAME");
         paused.Should().BeTrue();
-        builder.Kit.GameFlow.Should().BeSameAs(builder.Kit.PauseMenu.Pages[0].Content);
-        builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
+        builder.Kit.GameFlow.Should().BeSameAs(builder.Kit.PauseMenu.Menu.Pages[0].Content);
+        builder.Kit.PauseMenu.Menu.IsOpen.Should().BeFalse();
         builder.Kit.HubMenu.Should().BeNull("Back opens the pause menu, not the hub");
     }
 
@@ -111,14 +131,14 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode saves = builder.Kit.PauseMenu!.Pages[2];
+        MenuNode saves = builder.Kit.PauseMenu!.Menu.Pages[2];
         builder.Kit.PauseMenu.Menu.Go(saves.Children[1]);
         builder.Frame();
         SavesContent save = (SavesContent)saves.Children[1].Content!;
 
         string chip = save.Cards[0].Chip;
         bool wasEmpty = save.Cards[0].IsEmpty;
-        save.TakeChosenCommand.Execute(null);
+        save.TakeChosen();
         builder.Frame();
         builder.Frame();
         bool written = !save.Cards[0].IsEmpty;
@@ -126,9 +146,9 @@ public sealed class InterfaceKitTests
         builder.Frame();
         SavesContent load = (SavesContent)saves.Children[0].Content!;
         string listed = load.Cards[0].Slot;
-        load.TakeChosenCommand.Execute(null);
-        bool asked = builder.Kit.PauseMenu.Question is not null;
-        builder.Kit.PauseMenu.Question!.AcceptCommand.Execute(null);
+        load.TakeChosen();
+        bool asked = builder.Kit.PauseMenu.Menu.Question is not null;
+        builder.Kit.PauseMenu.Menu.Question!.Accept();
         builder.Frame();
 
         chip.Should().Be("SLOT 01");
@@ -138,7 +158,7 @@ public sealed class InterfaceKitTests
         load.Cards[0].Title.Should().Be("THE INN", "the place has a shown name");
         load.Cards[0].Picture.Should().BeNull("a game without graphics has no picture");
         asked.Should().BeTrue("loading in a game loses what is not saved");
-        builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
+        builder.Kit.PauseMenu.Menu.IsOpen.Should().BeFalse();
         builder.Game.Saves.Events.Length.Should().Be(1, "the save is laid back");
     }
 
@@ -161,20 +181,19 @@ public sealed class InterfaceKitTests
         builder.Kit.HubMenu.Menu.Close();
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
+        MenuNode settings = builder.Kit.PauseMenu!.Menu.Pages[1];
         builder.Kit.PauseMenu.Menu.Go(settings.Children[0].Children[2]);
         builder.Run(0.5f);
-        Noesis.FrameworkElement root = builder.Kit.PauseMenu.Menu.View.Root;
-        string before = InterfaceKitTestsBuilder.Drawn(root);
+        string before = builder.Drawn();
 
         builder.Game.Engine.Configuration.FindVariable(TextManager.CultureVariable)!.Set("pl");
         builder.Run(0.5f);
 
-        string after = InterfaceKitTestsBuilder.Drawn(root);
-        before.Should().ContainAll("PAUSED", "LANGUAGE", "TEXT", "SETTING", "Back");
+        string after = builder.Drawn();
+        before.Should().ContainAll("\"PAUSED\"", "\"LANGUAGE\"", "\"TEXT\"", "\"SETTING\"", "\"Back\"");
         after.Should().ContainAll("PAUZA", "JEZYK", "TEKST", "OPCJA", "Wroc", "USTAWIENIA");
-        after.Should().NotContainAny("PAUSED", "LANGUAGE", "TEXT", "SETTING");
-        InterfaceKitTestsBuilder.Drawn(builder.Kit.HudView!.Root).Should().Contain("Menu");
+        after.Should().NotContainAny("\"PAUSED\"", "\"LANGUAGE\"", "\"TEXT\"", "\"SETTING\"");
+        after.Should().Contain("\"Menu\"", "the HUD under the menu follows too");
         builder.Game.UI!.Menus.Top.Should().BeSameAs(builder.Kit.PauseMenu.Menu);
     }
 
@@ -190,7 +209,7 @@ public sealed class InterfaceKitTests
 
         builder.Tap(Key.Number2);
 
-        builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / NOTES");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("JOURNAL / LETTERS / NOTES");
         builder.Kit.HubMenu.Hints[1].Keys.Should().Equal("1", "2", "3");
     }
 
@@ -226,7 +245,7 @@ public sealed class InterfaceKitTests
         builder.Kit.HubMenu!.Menu.Go(part);
         builder.Run(0.1f);
 
-        builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / SENT");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("JOURNAL / LETTERS / SENT");
     }
 
     [Fact]
@@ -238,18 +257,18 @@ public sealed class InterfaceKitTests
 
         builder.Tap(Key.Escape);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("the press that opened it does not close it again");
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeTrue("the press that opened it does not close it again");
         FlowContent flow = builder.Shown<FlowContent>();
-        flow.ShowsNow.Should().BeTrue();
+        flow.IsTitle.Should().BeFalse();
         flow.Actions[0].Title.Text.Should().Be("Resume");
-        builder.Kit.HubMenu.Path.Should().Be("GAME");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("GAME");
         builder.Kit.GameFlow!.SetNow("Town", "Streets", "Inn");
         flow.Place.Should().Be("Town");
         flow.Tracked.Should().Be("Inn");
         builder.Tap(Key.R);
-        builder.Kit.HubMenu.Path.Should().Be("NOTES");
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("NOTES");
         builder.Tap(Key.Escape);
-        builder.Kit.HubMenu.IsOpen.Should().BeFalse();
+        builder.Kit.HubMenu.Menu.IsOpen.Should().BeFalse();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
     }
 
@@ -291,18 +310,18 @@ public sealed class InterfaceKitTests
         builder.Build();
         builder.Run(0.1f);
 
-        builder.Kit.TitleMenu!.IsOpen.Should().BeTrue();
-        builder.Kit.TitleMenu.CanClose.Should().BeFalse();
+        builder.Kit.TitleMenu!.Menu.IsOpen.Should().BeTrue();
+        builder.Kit.TitleMenu.Menu.CanClose.Should().BeFalse();
         builder.Tap(Key.Escape);
-        builder.Kit.TitleMenu.IsOpen.Should().BeTrue();
+        builder.Kit.TitleMenu.Menu.IsOpen.Should().BeTrue();
         FlowContent flow = (FlowContent)builder.Kit.TitleMenu.Menu.Current.Content!;
         flow.IsTitle.Should().BeTrue();
         flow.Version.Should().Be("0.1");
         flow.Actions[0].IsEnabled.Should().BeFalse("Continue needs a save");
-        builder.Kit.TitleMenu.Pages[2].Children[1].IsEnabled.Should().BeFalse("there is no game to save on the title");
-        flow.Actions[1].TakeCommand.Execute(null);
+        builder.Kit.TitleMenu.Menu.Pages[2].Children[1].IsEnabled.Should().BeFalse("there is no game to save on the title");
+        flow.Actions[1].Take();
         builder.Frame();
-        builder.Kit.TitleMenu.IsOpen.Should().BeFalse();
+        builder.Kit.TitleMenu.Menu.IsOpen.Should().BeFalse();
         builder.Kit.HubMenu.Should().BeNull("the hub is made as it first opens");
     }
 
@@ -314,28 +333,28 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
+        MenuNode settings = builder.Kit.PauseMenu!.Menu.Pages[1];
         MenuNode system = settings.Children[0];
         builder.Kit.PauseMenu.Menu.Go(system.Children[1]);
         builder.Frame();
         SettingsContent sound = (SettingsContent)system.Children[1].Content!;
         SettingLine master = sound.Groups[0].Lines[0];
-        master.Value = 0.5f;
+        master.Row.Value = 0.5f;
         builder.Frame();
         builder.Kit.PauseMenu.Menu.Go(system.Children[0]);
         builder.Frame();
         SettingsContent graphics = (SettingsContent)system.Children[0].Content!;
         SettingLine vSync = graphics.Groups[0].Lines[1];
-        vSync.Value = 0;
+        vSync.Row.Value = 0;
         builder.Frame();
 
         settings.Title.Text.Should().Be("SETTINGS");
-        builder.Kit.PauseMenu.Path.Should().Be("SETTINGS / SYSTEM / GRAPHICS");
-        master.Name.Should().Be("Everything");
-        master.IsAmount.Should().BeTrue();
+        InterfaceKitTestsBuilder.WayOf(builder.Kit.PauseMenu.Menu).Should().Be("SETTINGS / SYSTEM / GRAPHICS");
+        master.Row.Name.Text.Should().Be("Everything");
+        master.Row.IsAmount.Should().BeTrue();
         builder.Game.Engine.Configuration.FindVariable("audio.Master")!.Number.Should().Be(0.5f);
-        vSync.Name.Should().Be("V-sync");
-        vSync.IsSwitch.Should().BeTrue();
+        vSync.Row.Name.Text.Should().Be("V-sync");
+        vSync.Row.IsSwitch.Should().BeTrue();
         builder.Game.Engine.Configuration.FindVariable("r.VSync")!.Boolean.Should().BeFalse();
         system.Children[2].IsEnabled.Should().BeTrue("the text's language is always there to choose");
     }
@@ -348,7 +367,7 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode graphicsNode = builder.Kit.PauseMenu!.Pages[1].Children[0].Children[0];
+        MenuNode graphicsNode = builder.Kit.PauseMenu!.Menu.Pages[1].Children[0].Children[0];
         builder.Kit.PauseMenu.Menu.Go(graphicsNode);
         builder.Frame();
         SettingsContent graphics = (SettingsContent)graphicsNode.Content!;
@@ -357,7 +376,7 @@ public sealed class InterfaceKitTests
         {
             foreach (SettingLine line in group.Lines)
             {
-                if (line.Name == "Anti-aliasing")
+                if (line.Row.Name.Text == "Anti-aliasing")
                 {
                     antiAliasing = line;
                 }
@@ -369,13 +388,13 @@ public sealed class InterfaceKitTests
         List<string> shown = new List<string>();
         for (int choice = 0; choice < 5; choice++)
         {
-            antiAliasing!.Value = choice;
+            antiAliasing!.Row.Value = choice;
             set.Add(variable.Text);
             builder.Frame();
-            shown.Add(antiAliasing.ValueText);
+            shown.Add(antiAliasing.Row.ValueText.Text);
         }
 
-        antiAliasing!.Row.Choices.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
+        antiAliasing!.Row.Maximum.Should().Be(4);
         set.Should().Equal(new string[] { "Off", "Cmaa2", "Msaa4x", "Dlaa", "DlssQuality" }, "the variable holds a choice the moment its row does, and the renderer follows the variable at once, so no frame is drawn with the old choice");
         shown.Should().Equal("Off", "CMAA 2", "MSAA 4x", "DLAA", "DLSS Quality");
     }
@@ -388,16 +407,16 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode graphicsNode = builder.Kit.PauseMenu!.Pages[1].Children[0].Children[0];
+        MenuNode graphicsNode = builder.Kit.PauseMenu!.Menu.Pages[1].Children[0].Children[0];
         builder.Kit.PauseMenu.Menu.Go(graphicsNode);
         builder.Frame();
         SettingsContent graphics = (SettingsContent)graphicsNode.Content!;
         SettingLine window = graphics.Groups[0].Lines[0];
-        window.Value = 1;
+        window.Row.Value = 1;
         builder.Frame();
         string changed = builder.Game.Engine.Configuration.FindVariable("window.Mode")!.Text;
-        bool asked = builder.Kit.PauseMenu.Question is not null;
-        builder.Kit.PauseMenu.Question!.DeclineCommand.Execute(null);
+        bool asked = builder.Kit.PauseMenu.Menu.Question is not null;
+        builder.Kit.PauseMenu.Menu.Question!.Decline();
         builder.Frame();
 
         changed.Should().Be("Borderless");
@@ -413,20 +432,20 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode bindingsNode = builder.Kit.PauseMenu!.Pages[1].Children[1].Children[0];
+        MenuNode bindingsNode = builder.Kit.PauseMenu!.Menu.Pages[1].Children[1].Children[0];
         builder.Kit.PauseMenu.Menu.Go(bindingsNode);
         builder.Frame();
         KeyBindingsContent bindings = (KeyBindingsContent)bindingsNode.Content!;
         BindingLine hub = bindings.Groups[0].Lines[0];
         BindingLine next = bindings.Groups[1].Lines[0];
         string before = hub.Keys[0];
-        hub.ListenCommand.Execute(null);
+        hub.Listen();
         builder.Tap(Key.H);
         string bound = hub.Keys[0];
-        hub.ListenCommand.Execute(null);
+        hub.Listen();
         builder.Tap(Key.Escape);
-        bool keptOpen = builder.Kit.PauseMenu.IsOpen;
-        next.ListenCommand.Execute(null);
+        bool keptOpen = builder.Kit.PauseMenu.Menu.IsOpen;
+        next.Listen();
         builder.Tap(Key.F);
 
         bindings.Groups.Length.Should().Be(2, "the talk context reads only Back, which the world's column has");
@@ -451,26 +470,23 @@ public sealed class InterfaceKitTests
         builder.WithoutGamePage().WithColumns(actions).Build();
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
-        MenuNode node = builder.Kit.PauseMenu!.Pages[1].Children[1].Children[0];
+        MenuNode node = builder.Kit.PauseMenu!.Menu.Pages[1].Children[1].Children[0];
         KeyBindingsContent bindings = (KeyBindingsContent)node.Content!;
 
         bindings.Groups.Select(group => group.Title.Text).Should().Equal(actions);
     }
 
     [Fact]
-    public void ASpeedometerTellsWholeKilometresAndItsShareOfTheDialAndOnlyWhatChanged()
+    public void ASpeedometerTellsWholeKilometresAndItsShareOfTheBar()
     {
         SpeedModel speed = new SpeedModel(200);
-        List<string> told = new List<string>();
-        speed.PropertyChanged += (sender, args) => told.Add(args.PropertyName!);
 
         speed.ShowSpeed(49.6f, false);
-        speed.ShowSpeed(50.2f, false);
         speed.ShowLamps(true, false, false);
 
-        speed.Speed.Should().Be("50");
+        speed.Speed.Should().Be(50);
         speed.Share.Should().BeApproximately(0.25f, 0.001f);
-        told.Should().Equal("Speed", "Share", "IsLit");
+        speed.IsLit.Should().BeTrue();
     }
 
     [Fact]
@@ -479,12 +495,12 @@ public sealed class InterfaceKitTests
         OddsModel odds = new OddsModel();
 
         odds.Show("Persuasion", 0.583f);
-
-        odds.Text.Should().Be("PERSUASION 58 %");
+        string rolled = odds.Name;
         odds.Hide();
-        odds.Text.Should().BeEmpty();
-        odds.Show("Persuasion", 0.583f);
-        odds.Text.Should().Be("PERSUASION 58 %");
+
+        rolled.Should().Be("PERSUASION");
+        odds.Percent.Should().Be(58);
+        odds.Name.Should().BeEmpty();
     }
 
     [Fact]
@@ -496,9 +512,9 @@ public sealed class InterfaceKitTests
         page.Lines[0].Heading.Should().Be("Body");
         page.Lines[1].Heading.Should().BeEmpty("the group's name shows once");
         page.Card.Should().BeSameAs(page.Lines[0]);
-        page.Focused = page.Lines[1];
+        page.Card = page.Lines[1];
 
-        page.ActCommand.Execute(null);
+        page.Act();
 
         source.Acted.Should().Equal("Breath");
         page.Card.Should().BeSameAs(page.Lines[1]);

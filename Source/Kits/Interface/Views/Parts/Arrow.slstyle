@@ -1,0 +1,4 @@
+.arrow { size: 28; line: 1 $faint;
+  Icon { size: 16; align: center; }
+  &:focus { line: $tint; fill: $hover; }
+}

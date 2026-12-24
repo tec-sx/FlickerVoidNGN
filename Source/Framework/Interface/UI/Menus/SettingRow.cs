@@ -17,10 +17,10 @@ public sealed partial class SettingRow : ViewModel
     public readonly LocalizedText Name;
     public readonly LocalizedText About;
 
-    /// <summary>An amount's least, most and step; a whole number's are rounded.</summary>
+    /// <summary>The least, the most and the step of <see cref="Value"/>; an amount's are the kit's to set.</summary>
     public float Minimum;
     public float Maximum = 1;
-    public float Step = 0.1f;
+    public float Step = 1;
 
     private readonly SettingKindType _kind;
     private string[] _values;
@@ -40,10 +40,17 @@ public sealed partial class SettingRow : ViewModel
         _kind = ToKind(variable.Kind);
         _values = variable.Choices;
         _names = Array.Empty<LocalizedText>();
-        if (variable.Kind == ConfigValueKind.Integer)
+        if (_kind == SettingKindType.Choice)
+        {
+            Maximum = Math.Max(0, _values.Length - 1);
+        }
+        else if (variable.Kind == ConfigValueKind.Integer)
         {
             Maximum = 10;
-            Step = 1;
+        }
+        else if (_kind == SettingKindType.Amount)
+        {
+            Step = 0.1f;
         }
 
         Read();
@@ -78,6 +85,43 @@ public sealed partial class SettingRow : ViewModel
         get
         {
             return _kind == SettingKindType.Amount;
+        }
+    }
+
+    /// <summary>What a slider shows of any of them and sets: a switch's 0 or 1, the place of a choice, an amount.</summary>
+    public float Value
+    {
+        get
+        {
+            switch (_kind)
+            {
+                case SettingKindType.Switch:
+                    if (_isOn)
+                    {
+                        return 1;
+                    }
+
+                    return 0;
+                case SettingKindType.Choice:
+                    return Math.Max(0, _choice);
+                default:
+                    return _amount;
+            }
+        }
+        set
+        {
+            switch (_kind)
+            {
+                case SettingKindType.Switch:
+                    IsOn = value >= 0.5f;
+                    break;
+                case SettingKindType.Choice:
+                    Choice = (int)MathF.Round(value);
+                    break;
+                default:
+                    Amount = value;
+                    break;
+            }
         }
     }
 
@@ -204,6 +248,7 @@ public sealed partial class SettingRow : ViewModel
 
         _values = values;
         _names = names;
+        Maximum = Math.Max(0, values.Length - 1);
         Read();
     }
 

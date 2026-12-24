@@ -29,6 +29,19 @@ public sealed class ViewScreenTests
     }
 
     [Fact]
+    public void AViewIsWrittenAsWhatItShowsAnElementALine()
+    {
+        TestModel model = new TestModel().With("Name", "Ale").With("IsSold", false);
+        _screen.Build("""
+            <Box class="card" size="200 100" align="left top"><Text size="50 20" align="left top" margin="4 0 0 8" text="{Name}"/><Text text="sold" visible="{IsSold}"/></Box>
+            """, model);
+
+        string shown = _screen.Screen.Describe(_screen.Screen.Views[0]);
+
+        shown.Should().Be("Box.card 0 0 200 100\n  Text 8 4 50 20 \"Ale\"\n");
+    }
+
+    [Fact]
     public void AChangeOfAModelIsReadOnceItSaysSo()
     {
         TestModel model = new TestModel().With("Name", "Ale");

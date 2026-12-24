@@ -1,30 +1,17 @@
 using System;
-using System.ComponentModel;
-using System.Globalization;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Kits.Interface.Hud;
 
 /// <summary>
-/// A speedometer for the HUD (Views/Hud/SpeedView.xaml), in <see cref="HudPartType.BottomRight"/> while the player drives: the speed
-/// and how far round its dial it is, the lamps, the indicators, the hand brake, a stalled engine and how sound the vehicle is. The
-/// game hands it its vehicle's reading each frame; words are made only as what they say changes.
+/// A speedometer for the HUD (Hud/Speed.slview), in <see cref="HudPartType.BottomRight"/> while the player drives: the speed and how
+/// far along its bar it is, the lamps, the indicators, the hand brake, a stalled engine and how sound the vehicle is. The game hands it
+/// its vehicle's reading each frame.
 /// </summary>
-public sealed class SpeedModel : Model
+public sealed partial class SpeedModel : ViewModel
 {
-    private static readonly PropertyChangedEventArgs SpeedChanged = new PropertyChangedEventArgs(nameof(Speed));
-    private static readonly PropertyChangedEventArgs ShareChanged = new PropertyChangedEventArgs(nameof(Share));
-    private static readonly PropertyChangedEventArgs ReversingChanged = new PropertyChangedEventArgs(nameof(IsReversing));
-    private static readonly PropertyChangedEventArgs LitChanged = new PropertyChangedEventArgs(nameof(IsLit));
-    private static readonly PropertyChangedEventArgs LeftChanged = new PropertyChangedEventArgs(nameof(IsLeftOn));
-    private static readonly PropertyChangedEventArgs RightChanged = new PropertyChangedEventArgs(nameof(IsRightOn));
-    private static readonly PropertyChangedEventArgs BrakeChanged = new PropertyChangedEventArgs(nameof(IsHandBrakeOn));
-    private static readonly PropertyChangedEventArgs StalledChanged = new PropertyChangedEventArgs(nameof(IsStalled));
-    private static readonly PropertyChangedEventArgs ConditionChanged = new PropertyChangedEventArgs(nameof(Condition));
-
     private readonly float _most;
-    private int _shown;
-    private string _speed = "0";
-    private float _share;
+    private int _speed;
     private bool _isReversing;
     private bool _isLit;
     private bool _isLeftOn;
@@ -40,7 +27,7 @@ public sealed class SpeedModel : Model
     }
 
     /// <summary>In whole kilometres an hour.</summary>
-    public string Speed
+    public int Speed
     {
         get
         {
@@ -48,11 +35,12 @@ public sealed class SpeedModel : Model
         }
     }
 
+    /// <summary>How full its bar is, from 0 to 1.</summary>
     public float Share
     {
         get
         {
-            return _share;
+            return Math.Clamp(_speed / _most, 0, 1);
         }
     }
 
@@ -116,27 +104,21 @@ public sealed class SpeedModel : Model
     public void ShowSpeed(float speed, bool isReversing)
     {
         int whole = (int)MathF.Round(speed);
-        if (whole != _shown)
-        {
-            _shown = whole;
-            Set(ref _speed, whole.ToString(CultureInfo.InvariantCulture), SpeedChanged);
-            Set(ref _share, Math.Clamp(whole / _most, 0, 1), ShareChanged);
-        }
-
-        Set(ref _isReversing, isReversing, ReversingChanged);
+        Set(ref _speed, whole);
+        Set(ref _isReversing, isReversing);
     }
 
     public void ShowLamps(bool isLit, bool isLeftOn, bool isRightOn)
     {
-        Set(ref _isLit, isLit, LitChanged);
-        Set(ref _isLeftOn, isLeftOn, LeftChanged);
-        Set(ref _isRightOn, isRightOn, RightChanged);
+        Set(ref _isLit, isLit);
+        Set(ref _isLeftOn, isLeftOn);
+        Set(ref _isRightOn, isRightOn);
     }
 
     public void ShowState(bool isHandBrakeOn, bool isStalled, float condition)
     {
-        Set(ref _isHandBrakeOn, isHandBrakeOn, BrakeChanged);
-        Set(ref _isStalled, isStalled, StalledChanged);
-        Set(ref _condition, condition, ConditionChanged);
+        Set(ref _isHandBrakeOn, isHandBrakeOn);
+        Set(ref _isStalled, isStalled);
+        Set(ref _condition, condition);
     }
 }

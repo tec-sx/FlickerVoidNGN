@@ -1,0 +1,6 @@
+.rail-tab { size: 248 44;
+  .pip { size: 6; fill: $faint; align: left center; margin: 0 0 0 16; }
+  .strong { color: $muted; align: left center; margin: 0 0 0 36; }
+  &:focus .strong { color: $tint; }
+  &:checked { fill: $hover; line: 1 $tint; corners: cut 0 0 10 0; .pip { fill: $accent; } .strong { color: $tint; } }
+}
