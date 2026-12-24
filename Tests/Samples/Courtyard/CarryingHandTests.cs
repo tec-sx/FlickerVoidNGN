@@ -21,7 +21,6 @@ public sealed class CarryingHandTests
         // The paths' ground is built within the frames it takes, however fast they run.
         options.Engine.Workers = 0;
         options.Engine.Input = true;
-        options.InputMap = "Input/Courtyard.slinput";
         using Game game = Game.Create(options);
         CarryingHand hand = new CarryingHand(game, new EntityId(0x13));
         Vector3 start = Vector3.Zero;

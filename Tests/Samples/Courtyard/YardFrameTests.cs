@@ -19,7 +19,6 @@ public sealed class YardFrameTests
         options.Engine.Input = true;
         options.Engine.Sound = new SoundOptions();
         options.Engine.Sound.OpenDevice = false;
-        options.InputMap = "Input/Courtyard.slinput";
         using Game game = Game.Create(options);
         float[] mixed = new float[AudioFormat.SampleRate / 60 * AudioFormat.Channels];
         Run(game, mixed, 300);

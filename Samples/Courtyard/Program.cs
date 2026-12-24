@@ -138,7 +138,6 @@ public static class Program
             defaults.FrameLimit = DriveFrames;
         }
         defaults.Engine.Input = true;
-        defaults.InputMap = "Input/Courtyard.slinput";
         defaults.Engine.Sound = new SoundOptions();
         defaults.Engine.Sound.OpenDevice = HasSwitch(args, "--sound");
         if (window)

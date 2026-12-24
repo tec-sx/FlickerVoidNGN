@@ -96,7 +96,6 @@ public sealed class KeeperActTestsBuilder : IDisposable
         // The paths' ground is built within the frames it takes, however fast they run.
         _options.Engine.Workers = 0;
         _options.Engine.Input = true;
-        _options.InputMap = "Input/Courtyard.slinput";
         _game = Game.Create(_options);
         if (_game.Graphics is not null)
         {

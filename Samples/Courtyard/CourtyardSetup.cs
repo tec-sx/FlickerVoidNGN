@@ -47,6 +47,7 @@ public sealed class CourtyardSetup : GameSetup
         options.TagsFile = "Tags.sltags";
         options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new AtmosphereExtension(), new CharacterExtension(), new ActsExtension(), new BoidsExtension(), new SensesExtension(), new PropsExtension(), new VehiclesExtension(), new CreaturesKit(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new DrivingKit(), new HandlingKit(), new InventoryKit(), new AttributesKit(), new AbilitiesKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
         options.DataFolder = "Data";
+        options.InputMap = "Input/Courtyard.slinput";
         options.Seed = 1;
     }
 

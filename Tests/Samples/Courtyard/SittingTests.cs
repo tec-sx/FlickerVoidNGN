@@ -24,7 +24,6 @@ public sealed class SittingTests
         // The paths' ground is built within the frames it takes, however fast they run.
         options.Engine.Workers = 0;
         options.Engine.Input = true;
-        options.InputMap = "Input/Courtyard.slinput";
         using Game game = Game.Create(options);
         Run(game, 0.5f);
         Entity bench = game.Names.Find(new EntityId(0x18));
