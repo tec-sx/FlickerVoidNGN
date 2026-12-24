@@ -29,18 +29,6 @@ public sealed partial class ToolRailViewModel : ObservableObject
         Groups = Build();
     }
 
-    /// <summary>The key of a binding as the rail's tips show it, or null for none.</summary>
-    private string? GetGesture(string id)
-    {
-        KeyBinding? binding = _viewport.Tools.Bindings.Get(id);
-        if (binding is null)
-        {
-            return null;
-        }
-
-        return binding.Gesture;
-    }
-
     /// <summary>The tools in groups, a hairline between each two.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ToolGroup> Groups { get; private set; }
@@ -71,10 +59,10 @@ public sealed partial class ToolRailViewModel : ObservableObject
         [
             new ToolGroup(
             [
-                new ToolItem("Select", GetGesture(ViewportBindings.Select), nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, !drawing && mode == GizmoMode.Select),
-                new ToolItem("Move", GetGesture(ViewportBindings.Move), nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, !drawing && mode == GizmoMode.Move),
-                new ToolItem("Rotate", GetGesture(ViewportBindings.Rotate), nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, !drawing && mode == GizmoMode.Rotate),
-                new ToolItem("Scale", GetGesture(ViewportBindings.Scale), nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, !drawing && mode == GizmoMode.Scale),
+                new ToolItem("Select", _viewport.GetGesture(ViewportBindings.Select), nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, !drawing && mode == GizmoMode.Select),
+                new ToolItem("Move", _viewport.GetGesture(ViewportBindings.Move), nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, !drawing && mode == GizmoMode.Move),
+                new ToolItem("Rotate", _viewport.GetGesture(ViewportBindings.Rotate), nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, !drawing && mode == GizmoMode.Rotate),
+                new ToolItem("Scale", _viewport.GetGesture(ViewportBindings.Scale), nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, !drawing && mode == GizmoMode.Scale),
             ], false),
         ];
         MeshToolsViewModel tools = _viewport.MeshTools;
@@ -140,10 +128,10 @@ public sealed partial class ToolRailViewModel : ObservableObject
         shaping.Add(CreateMeshItem(tools, "Merge", ViewportBindings.Weld, nameof(LucideIcons.Weld), tools.OpenMergeMenu, MeshDragTool.Weld));
         groups.Add(new ToolGroup(shaping, true));
         List<ToolItem> switches = new List<ToolItem>();
-        ToolItem mirror = new ToolItem("Mirror", GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror);
+        ToolItem mirror = new ToolItem("Mirror", _viewport.GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror);
         mirror.IsEnabled = !tools.IsConfirming;
         switches.Add(mirror);
-        ToolItem seeThrough = new ToolItem("X-ray", GetGesture(ViewportBindings.SeeThrough), nameof(LucideIcons.Scan), tools.ToggleSeeThrough, tools.SeeThrough);
+        ToolItem seeThrough = new ToolItem("X-ray", _viewport.GetGesture(ViewportBindings.SeeThrough), nameof(LucideIcons.Scan), tools.ToggleSeeThrough, tools.SeeThrough);
         switches.Add(seeThrough);
         groups.Add(new ToolGroup(switches, true));
     }
@@ -151,7 +139,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
     private ToolItem CreateMeshItem(MeshToolsViewModel tools, string name, string binding, string icon, Action run, MeshDragTool tool)
     {
         bool isActive = tools.ActiveTool == tool || tools.Armed == tool;
-        ToolItem item = new ToolItem(name, GetGesture(binding), icon, run, isActive);
+        ToolItem item = new ToolItem(name, _viewport.GetGesture(binding), icon, run, isActive);
         item.IsEnabled = !tools.IsConfirming || tools.ActiveTool == tool;
         return item;
     }
@@ -213,7 +201,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
     {
         ArchitectRailTool chosen = new ArchitectRailTool(_viewport, tool);
         Action run = chosen.Run;
-        return new ToolItem(name, GetGesture(binding), icon, run, architect.Tool == tool);
+        return new ToolItem(name, _viewport.GetGesture(binding), icon, run, architect.Tool == tool);
     }
 
     /// <summary>The shapes the tools put on the rail, each added at the camera's pivot.</summary>

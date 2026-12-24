@@ -76,28 +76,6 @@ public sealed partial class ArchitectToolsViewModel
         }
     }
 
-    /// <summary>Whether the Tool tab has a card: the next opening, door or pillar the tool places, or the fittings to choose from.</summary>
-    public bool HasToolCards
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            bool next = mode is not null && ((mode.EditedStairs is not null && mode.SelectedStairs is null) || (mode.EditedRoof is not null && mode.SelectedRoof is null)
-                || (mode.EditedElevator is not null && mode.SelectedElevator is null));
-            return mode is not null && (next || mode.EditsDraft || mode.EditsNewPillar || ShowsFittings);
-        }
-    }
-
-    /// <summary>Whether a part is picked, so Selected has cards.</summary>
-    public bool HasSelectedCards
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && !mode.EditsDraft && GetPicked(mode) is not null;
-        }
-    }
-
     // Brings forward the category of what changed since the last refresh: a newly picked part, or a tool taken that has settings.
     private void FollowMode(ArchitectMode mode)
     {

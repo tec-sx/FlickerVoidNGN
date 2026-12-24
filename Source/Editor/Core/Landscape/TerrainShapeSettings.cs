@@ -77,7 +77,7 @@ public sealed class TerrainShapeSettings : ObservableObject
         set
         {
             _bank = value;
-            _shape.Write("bank", value);
+            _shape.WriteField("bank", value);
             Tell();
         }
     }
@@ -89,7 +89,7 @@ public sealed class TerrainShapeSettings : ObservableObject
         set
         {
             _height = value - _shape.Lift;
-            _shape.Write("height", Math.Round(_height, 2));
+            _shape.WriteField("height", Math.Round(_height, 2));
             Tell();
         }
     }
@@ -107,7 +107,7 @@ public sealed class TerrainShapeSettings : ObservableObject
             if (value >= 0 && value != Mode)
             {
                 _mode = value;
-                _shape.WriteText("mode", _modes[value]);
+                _shape.WriteField("mode", _modes[value]);
                 Tell();
             }
         }
@@ -125,7 +125,7 @@ public sealed class TerrainShapeSettings : ObservableObject
         set
         {
             _isHole = value;
-            _shape.WriteSwitch("hole", value);
+            _shape.WriteField("hole", value);
             Tell();
         }
     }
@@ -206,7 +206,7 @@ public sealed class TerrainShapeSettings : ObservableObject
                 _layer = Layers[value];
             }
 
-            _shape.WriteText("layer", _layer);
+            _shape.WriteField("layer", _layer);
             Tell();
         }
     }

@@ -13,8 +13,6 @@ public static class PlanTagLayout
     private const float Spacing = 6;
     private const float TitleWidth = 6.8f;
     private const float DetailWidth = 6.1f;
-    private const float RoomTitleWidth = 7.6f;
-    private const float RoomHeight = 34;
 
     /// <summary>How big a tag shows, guessed from the length of its title and detail in the small font.</summary>
     public static Vector2 Measure(string title, string detail)
@@ -26,13 +24,6 @@ public static class PlanTagLayout
         }
 
         return new Vector2(width, Height);
-    }
-
-    /// <summary>How big a room's name with its detail under it shows.</summary>
-    public static Vector2 MeasureRoom(string title, string detail)
-    {
-        float width = Math.Max(title.Length * RoomTitleWidth, detail.Length * DetailWidth);
-        return new Vector2(width, RoomHeight);
     }
 
     /// <summary>
