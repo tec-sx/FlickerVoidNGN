@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Animation;
@@ -28,6 +31,10 @@ namespace Straylight.Framework.Graphics;
 /// </summary>
 public sealed class RenderManager : IDisposable
 {
+    // A person's middle over their feet, and how far out of the picture they still count as in it.
+    private const float HeroMiddle = 1;
+    private const float HeroReach = 2;
+
     public readonly MeshLookTable Meshes;
     public readonly LightTable Lights;
     public readonly FogTable Fog;
@@ -41,6 +48,12 @@ public sealed class RenderManager : IDisposable
 
     /// <summary>The game's picture, drawn as the player's settings say (<c>r.</c>) from the moment one is changed.</summary>
     public readonly RenderView MainView;
+
+    /// <summary>
+    /// Whom the main view is about while it shows them, as the game's player: plants fade before them, rain falls round them, and what is
+    /// near them is drawn finest.
+    /// </summary>
+    public Entity Hero;
 
     /// <summary>What the last frame drew and what it cost.</summary>
     public GraphicsStatistics Statistics;
@@ -345,12 +358,33 @@ public sealed class RenderManager : IDisposable
 
         if (MainView.Enabled)
         {
+            MainView.Renderer.Focus = FindHero(target);
             Draw(commands, MainView, target);
         }
         else
         {
             MainView.Renderer.Render(commands, _empty, target);
         }
+    }
+
+    // The middle of the hero while the picture shows them.
+    private Vector3? FindHero(GpuTexture target)
+    {
+        if (!_entities.IsActive(Hero) || !MainView.Camera.IsWhole)
+        {
+            return null;
+        }
+
+        Matrix4x4 place = _transforms.GetWorld(Hero);
+        Vector3 middle = place.Translation + (Vector3.UnitY * HeroMiddle);
+        CameraView view = CameraView.Create(in MainView.Camera, target.Description.Width, target.Description.Height);
+        Frustum picture = new Frustum(in view.ViewProjection);
+        if (!picture.Intersects(middle, HeroReach))
+        {
+            return null;
+        }
+
+        return middle;
     }
 
     private RenderView MakeView(in RenderViewDescription description)

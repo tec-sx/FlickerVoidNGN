@@ -115,8 +115,6 @@ public sealed class RenderSceneTests
         CameraProjection lens = CameraProjection.Orthographic(10, 0.1f, 100);
         CameraSetup camera = CameraSetup.FromPose(lens, new Vector3(0, 5, 10), Quaternion.Identity);
         other.AddCamera(camera);
-        other.HasFocus = true;
-        other.Focus = new Vector3(1, 0, 0);
         other.Cuts = 3;
         other.GroundColorRect = new Vector4(1, 2, 3, 4);
         RenderScene scene = new RenderScene();
@@ -131,8 +129,6 @@ public sealed class RenderSceneTests
         scene.SpotLights.Y[0].Should().Be(3);
         scene.CameraCount.Should().Be(1);
         scene.Cameras[0].Position.Should().Be(new Vector3(0, 5, 10));
-        scene.HasFocus.Should().BeTrue();
-        scene.Focus.Should().Be(new Vector3(1, 0, 0));
         scene.Cuts.Should().Be(3);
         scene.GroundColorRect.Should().Be(new Vector4(1, 2, 3, 4));
     }

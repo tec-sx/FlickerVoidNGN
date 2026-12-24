@@ -314,7 +314,10 @@ public sealed class Renderer : IDisposable
     /// <summary>The depth fade drawn in place of the mood's, such as a camera preview's in an editor; null draws the mood's.</summary>
     public DepthFade? DepthFade { get; set; }
 
-    /// <summary>The world point the depth fade is measured from in place of the scene's; null keeps the scene's.</summary>
+    /// <summary>
+    /// The world point the picture is about: the depth fade is measured from it, plants fade before it, rain falls and fog drifts round it,
+    /// and what is near it is traced and drawn finest. Null takes the camera's place.
+    /// </summary>
     public Vector3? Focus { get; set; }
 
     /// <summary>Whether the scene's water is drawn; on by default.</summary>
@@ -650,15 +653,9 @@ public sealed class Renderer : IDisposable
         }
 
         Vector3? focus = Focus;
-        context.HasFocus = scene.HasFocus;
-        context.Focus = scene.Focus;
-        if (focus.HasValue)
-        {
-            context.HasFocus = true;
-            context.Focus = focus.Value;
-        }
-
-        if (context.HasFocus && !Finite.Is(context.Focus))
+        context.HasFocus = focus.HasValue;
+        context.Focus = focus.GetValueOrDefault();
+        if (!Finite.Is(context.Focus))
         {
             context.HasFocus = false;
             odd.Settings++;

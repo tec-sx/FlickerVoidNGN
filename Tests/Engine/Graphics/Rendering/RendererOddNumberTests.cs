@@ -17,6 +17,21 @@ public sealed class RendererOddNumberTests : IDisposable
 {
     private const string Told = "numbers the picture cannot take";
 
+    private static readonly string[] Doors = new string[]
+    {
+        "mesh.world", "mesh.bounds", "mesh.radius.nan", "mesh.radius.infinite", "camera.view", "camera.position", "lens.height",
+        "lens.height.zero", "lens.near", "lens.far.before.near", "lens.angle", "lens.angle.flat", "lens.near.zero",
+        "mood.exposure", "mood.sun.direction", "mood.sun.nowhere", "mood.moon.nowhere", "mood.ambient", "mood.fog",
+        "mood.fog.wind", "mood.sun.infinite", "mood.haze", "fog.position", "fog.size", "fog.density", "fog.turn", "fog.turn.none",
+        "indoor.min", "indoor.ambient", "batch.copy", "batch.scale", "light.position", "focus", "transition.fade",
+        "transition.dissolve", "depth.fade",
+    };
+
+    private static readonly string[] LastWhole = new string[]
+    {
+        "camera.view", "camera.position", "lens.height.zero", "lens.angle", "mood.exposure", "mood.sun.nowhere", "mood.fog",
+    };
+
     // The most a channel differs between two frames of the same yard, as the fog's light settles.
     private const int Noise = 4;
 
@@ -32,78 +47,44 @@ public sealed class RendererOddNumberTests : IDisposable
         _builder.Dispose();
     }
 
-    [Theory]
-    [InlineData("mesh.world")]
-    [InlineData("mesh.bounds")]
-    [InlineData("mesh.radius.nan")]
-    [InlineData("mesh.radius.infinite")]
-    [InlineData("camera.view")]
-    [InlineData("camera.position")]
-    [InlineData("lens.height")]
-    [InlineData("lens.height.zero")]
-    [InlineData("lens.near")]
-    [InlineData("lens.far.before.near")]
-    [InlineData("lens.angle")]
-    [InlineData("lens.angle.flat")]
-    [InlineData("lens.near.zero")]
-    [InlineData("mood.exposure")]
-    [InlineData("mood.sun.direction")]
-    [InlineData("mood.sun.nowhere")]
-    [InlineData("mood.moon.nowhere")]
-    [InlineData("mood.ambient")]
-    [InlineData("mood.fog")]
-    [InlineData("mood.fog.wind")]
-    [InlineData("mood.sun.infinite")]
-    [InlineData("mood.haze")]
-    [InlineData("fog.position")]
-    [InlineData("fog.size")]
-    [InlineData("fog.density")]
-    [InlineData("fog.turn")]
-    [InlineData("fog.turn.none")]
-    [InlineData("indoor.min")]
-    [InlineData("indoor.ambient")]
-    [InlineData("batch.copy")]
-    [InlineData("batch.scale")]
-    [InlineData("light.position")]
-    [InlineData("focus.scene")]
-    [InlineData("focus.renderer")]
-    [InlineData("transition.fade")]
-    [InlineData("transition.dissolve")]
-    [InlineData("depth.fade")]
-    public void AnOddNumberForAFrameIsToldAndLeavesTheFramesAfterAsTheyWere(string door)
+    // One yard for all the doors: a renderer of its own for each would compile every shader again.
+    [Fact]
+    public void AnOddNumberForAFrameIsToldAndLeavesTheFramesAfterAsTheyWere()
     {
         Renderer renderer = BuildYard();
         uint[] before = _builder.RenderFrames(4);
-        Action restore = Spoil(door);
+        for (int i = 0; i < Doors.Length; i++)
+        {
+            string door = Doors[i];
+            Action restore = Spoil(door);
 
-        Action draw = () => _builder.Render();
+            Action draw = () => _builder.Render();
 
-        draw.Should().NotThrow();
-        renderer.Context.Odd.Total.Should().BeGreaterThan(0, "the frame counts what it could not take");
-        restore();
-        uint[] after = _builder.RenderFrames(6);
-        Worst(after, before).Should().BeLessThanOrEqualTo(Noise, "nothing of the odd frame stays in the fog's light or anywhere else");
-        renderer.Context.Odd.Total.Should().Be(0);
-        _builder.CountLogged(LogLevel.Warning, Told).Should().Be(1);
+            draw.Should().NotThrow(door);
+            renderer.Context.Odd.Total.Should().BeGreaterThan(0, "the frame counts what it could not take: {0}", door);
+            restore();
+            uint[] after = _builder.RenderFrames(6);
+            Worst(after, before).Should().BeLessThanOrEqualTo(Noise, "nothing of the odd frame stays in the fog's light or anywhere else: {0}", door);
+            renderer.Context.Odd.Total.Should().Be(0, door);
+            _builder.CountLogged(LogLevel.Warning, Told).Should().Be(i + 1, door);
+        }
     }
 
-    [Theory]
-    [InlineData("camera.view")]
-    [InlineData("camera.position")]
-    [InlineData("lens.height.zero")]
-    [InlineData("lens.angle")]
-    [InlineData("mood.exposure")]
-    [InlineData("mood.sun.nowhere")]
-    [InlineData("mood.fog")]
-    public void DrawsThroughTheLastWholeCameraAndMood(string door)
+    [Fact]
+    public void DrawsThroughTheLastWholeCameraAndMood()
     {
         BuildYard();
         uint[] before = _builder.RenderFrames(4);
-        Spoil(door);
+        foreach (string door in LastWhole)
+        {
+            Action restore = Spoil(door);
 
-        uint[] odd = _builder.RenderFrames(3);
+            uint[] odd = _builder.RenderFrames(3);
 
-        Worst(odd, before).Should().BeLessThanOrEqualTo(Noise, "the picture stays as the last whole camera and mood drew it");
+            Worst(odd, before).Should().BeLessThanOrEqualTo(Noise, "the picture stays as the last whole camera and mood drew it: {0}", door);
+            restore();
+            _builder.RenderFrames(2);
+        }
     }
 
     [Fact]
@@ -250,8 +231,7 @@ public sealed class RendererOddNumberTests : IDisposable
         Vector3[] spots = new Vector3[] { new Vector3(0.5f, 0.1f, 0.5f), new Vector3(-0.5f, 0.1f, -0.5f) };
         _batch = _builder.AddBatch(floor, 2, 0.2f, spots);
         _builder.Scene.HasSky = true;
-        _builder.Scene.HasFocus = true;
-        _builder.Scene.Focus = Vector3.Zero;
+        renderer.Focus = Vector3.Zero;
         _renderer = renderer;
         return renderer;
     }
@@ -435,12 +415,9 @@ public sealed class RendererOddNumberTests : IDisposable
                     return () => scene.PointLights.X[0] = x;
                 }
 
-            case "focus.scene":
-                scene.Focus = new Vector3(none, 0, 0);
-                return () => scene.Focus = Vector3.Zero;
-            case "focus.renderer":
+            case "focus":
                 renderer.Focus = new Vector3(none, 0, 0);
-                return () => renderer.Focus = null;
+                return () => renderer.Focus = Vector3.Zero;
             case "transition.fade":
                 renderer.Transition.Fade = none;
                 return () => renderer.Transition.Fade = 0;

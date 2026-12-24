@@ -504,9 +504,11 @@ public sealed class Game : IDisposable
         {
             // The weather rests with a paused game; in the editor, where no game plays, it goes on.
             float weather = seconds;
+            Graphics.Hero = _player;
             if (!_playing)
             {
                 weather = unscaled;
+                Graphics.Hero = Entity.None;
             }
 
             Graphics.Render(weather);
@@ -769,7 +771,6 @@ public sealed class Game : IDisposable
         _mark = now;
     }
 
-    /// <summary>Plays the sounds the timelines asked for this frame: Audio does not know Animation, so the game passes them on.</summary>
     private void TurnEars(AudioManager audio)
     {
         CameraSetup picture = default;
@@ -795,6 +796,7 @@ public sealed class Game : IDisposable
         audio.SetPicture(position, turn);
     }
 
+    /// <summary>Plays the sounds the timelines asked for this frame: Audio does not know Animation, so the game passes them on.</summary>
     private void PlayTimelineSounds(AudioManager audio)
     {
         ReadOnlySpan<AnimationSound> sounds = Animation.Timelines.Sounds;

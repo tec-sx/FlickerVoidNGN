@@ -32,10 +32,6 @@ public sealed class RenderScene
     public CameraSetup[] Cameras = new CameraSetup[4];
     public int CameraCount;
 
-    /// <summary>Whether the depth fade is measured from <see cref="Focus"/>, a point in the world, rather than from the camera.</summary>
-    public bool HasFocus;
-    public Vector3 Focus;
-
     /// <summary>Whether the sky is painted by <see cref="Sky"/>'s mask; without one it is the mood's plain gradient.</summary>
     public bool HasSky;
     public RenderSky Sky;
@@ -85,8 +81,6 @@ public sealed class RenderScene
         Touches.Clear();
         Cutaway = new Cutaway();
         CameraCount = 0;
-        HasFocus = false;
-        Focus = Vector3.Zero;
         Cuts = 0;
         Time = 0;
         HasSky = false;
@@ -111,8 +105,6 @@ public sealed class RenderScene
         Skins.CopyFrom(other.Skins);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
         CameraCount = other.CameraCount;
-        HasFocus = other.HasFocus;
-        Focus = other.Focus;
         Cuts = other.Cuts;
         Time = other.Time;
         HasSky = other.HasSky;

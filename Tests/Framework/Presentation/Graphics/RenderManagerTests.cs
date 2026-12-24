@@ -39,6 +39,31 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void TheMainViewIsAboutTheGamesPlayerWhileItShowsThem()
+    {
+        Game game = _builder.Build();
+        Entity ada = _builder.AddEntity(new Vector3(1, 0, 0.5f));
+        Renderer renderer = game.Graphics!.MainView.Renderer;
+
+        _builder.Run(1);
+        Vector3? nobody = renderer.Focus;
+        game.Player = ada;
+        _builder.Run(1);
+        Vector3? shown = renderer.Focus;
+        game.Transforms.SetWorld(ada, new Vector3(40, 0, 0), Quaternion.Identity);
+        _builder.Run(1);
+        Vector3? away = renderer.Focus;
+        game.Transforms.SetWorld(ada, Vector3.Zero, Quaternion.Identity);
+        game.Stop();
+        _builder.Run(1);
+
+        nobody.Should().BeNull();
+        shown.Should().Be(new Vector3(1, 1, 0.5f), "the middle of a person who stands there");
+        away.Should().BeNull("the camera looks at something else");
+        renderer.Focus.Should().BeNull("nobody plays, as in the editor");
+    }
+
+    [Fact]
     public void ResizesTheMainViewDrawnOffScreen()
     {
         Game game = _builder.Build();
