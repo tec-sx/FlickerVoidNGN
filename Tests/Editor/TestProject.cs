@@ -20,7 +20,10 @@ internal static class TestProject
         return file;
     }
 
-    /// <summary>Leaves what a build of the C# project does, a content folder that says the project's Content is its source, and gives the program.</summary>
+    /// <summary>
+    /// Leaves what a build of the C# project does, a content folder that says it is built from the project's Content, the game's Config
+    /// and a copied kit's own content, and gives the program.
+    /// </summary>
     public static string Build(string game)
     {
         string folder = Path.GetDirectoryName(game)!;
@@ -28,7 +31,9 @@ internal static class TestProject
         Directory.CreateDirectory(built);
         string source = Path.GetFullPath(Path.Combine(folder, "..", "..", "Content"));
         string config = Path.Combine(folder, ProjectFile.Folder);
-        File.WriteAllLines(Path.Combine(built, ContentBuildManifest.FileName), new string[] { "folder=" + source + "|", "folder=" + config + "|" + ProjectFile.Folder });
+        string kit = Path.GetFullPath(Path.Combine(folder, "..", "Handling", "Content"));
+        string[] manifest = new string[] { "folder=" + source + "|", "folder=" + config + "|" + ProjectFile.Folder, "folder=" + kit + "|Kits/Handling" };
+        File.WriteAllLines(Path.Combine(built, ContentBuildManifest.FileName), manifest);
         return Path.Combine(folder, "bin", Path.GetFileNameWithoutExtension(game) + ".dll");
     }
 }

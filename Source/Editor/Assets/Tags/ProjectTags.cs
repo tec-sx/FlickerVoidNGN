@@ -13,9 +13,6 @@ namespace Straylight.Editor.Assets.Tags;
 /// </summary>
 public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<string?> busy) : ITagFiles
 {
-    /// <summary>The engine's own content in a built folder, which no rename touches.</summary>
-    private const string EngineFolder = "Engine";
-
     private TagCatalog? _catalog;
 
     /// <summary>Raised with the content paths a rename or removal rewrote, so whatever shows them opens them again.</summary>
@@ -127,7 +124,7 @@ public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<st
         return true;
     }
 
-    /// <summary>The project's content files that may hold tags, as content paths; the engine's folder and hidden folders are left out.</summary>
+    /// <summary>The project's content files that may hold tags, as content paths; the engine's files and hidden folders are left out.</summary>
     private IEnumerable<string> FindFiles()
     {
         string root = content.RootDirectory;
@@ -140,9 +137,8 @@ public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<st
         {
             string path = Path.GetRelativePath(root, file).Replace('\\', '/');
             bool hidden = path.Split('/').Any(part => part.StartsWith('.'));
-            bool engine = path.StartsWith(EngineFolder + "/", StringComparison.OrdinalIgnoreCase);
             string extension = Path.GetExtension(path);
-            if (!hidden && !engine && path != tagsFile && ContentNames.IsOwnKind(extension))
+            if (!hidden && path != tagsFile && ContentNames.IsOwnKind(extension) && content.IsProjectFile(path))
             {
                 yield return path;
             }

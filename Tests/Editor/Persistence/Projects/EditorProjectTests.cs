@@ -30,6 +30,17 @@ public sealed class EditorProjectTests : IDisposable
     }
 
     [Fact]
+    public void FindsWhereAFileIsBuiltFrom()
+    {
+        string file = _builder.WithProject();
+
+        EditorProject project = _builder.Open(file);
+
+        project.GetSourcePath("Scenes/Main.slscene").Should().Be(Path.Combine(_builder.Folder, "Content", "Scenes", "Main.slscene"));
+        project.GetSourcePath("Kits/Handling/Hand.slentity").Should().Be(Path.Combine(_builder.Folder, "Source", "Handling", "Content", "Hand.slentity"));
+    }
+
+    [Fact]
     public void AProjectThatIsItsOwnFolderHasItsConfigBesideItsCSharpProject()
     {
         _builder.WithFile("Yard.csproj");

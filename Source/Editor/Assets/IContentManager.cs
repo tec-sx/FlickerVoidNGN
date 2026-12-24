@@ -45,4 +45,10 @@ public interface IContentManager
     /// <see cref="ContentBuildManifest"/> names a source folder that holds it; its own full path otherwise.
     /// </summary>
     string GetSourcePath(string path);
+
+    /// <summary>
+    /// Whether the content at <paramref name="path"/> is the project's, a copied kit's included, so it can be edited, rather than the
+    /// engine's, an extension's or a kit's that isn't copied, which are only read.
+    /// </summary>
+    bool IsProjectFile(string path);
 }

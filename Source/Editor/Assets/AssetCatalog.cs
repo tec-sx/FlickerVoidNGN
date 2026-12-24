@@ -9,9 +9,9 @@ namespace Straylight.Editor.Assets;
 /// its folder named after it (<see cref="AssetType.IsCreation"/>), which are listed with it rather than on their own. Paths are
 /// content paths: a source folder built into a folder of the content folder lists its files under that folder's path, the
 /// <paramref name="prefix"/>. A code catalog (<see cref="ForCode"/>) lists a game project's source folder instead, without its
-/// build output.
+/// build output and what other catalogs list of it.
 /// </summary>
-public sealed class AssetCatalog(string root, string prefix = "", string? name = null)
+public sealed class AssetCatalog(string root, string prefix = "")
 {
     /// <summary>The path a code catalog lists its files under, which no content path starts with.</summary>
     public const string CodePrefix = "/Code";
@@ -24,11 +24,14 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
     /// <summary>The content path of <see cref="Root"/>, with forward slashes; empty for the content folder itself.</summary>
     public string Prefix { get; } = prefix;
 
-    /// <summary>The visible folders as a tree, sorted by name, under a root named after the folder.</summary>
+    /// <summary>The full folders under <see cref="Root"/> that another catalog lists.</summary>
+    private HashSet<string> ListedElsewhere { get; } = new HashSet<string>(ContentManager.PathComparer);
+
+    /// <summary>The visible folders as a tree, sorted by name, under a root named after the prefix, or the folder without one.</summary>
     public AssetFolder GetFolders()
     {
-        string rootName = name ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(Root));
-        return ReadFolder(Root, Prefix, rootName);
+        string named = Prefix.Length > 0 ? Prefix : Path.TrimEndingDirectorySeparator(Root);
+        return ReadFolder(Root, Prefix, Path.GetFileName(named));
     }
 
     /// <summary>Whether the content path is this catalog's root or below it.</summary>
@@ -112,8 +115,20 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return found;
     }
 
-    /// <summary>A catalog over a game project's source folder, named Code, under <see cref="CodePrefix"/>.</summary>
-    public static AssetCatalog ForCode(string folder) => new(folder, CodePrefix, "Code");
+    /// <summary>
+    /// A catalog over a game project's source folder under <see cref="CodePrefix"/>, without the folders that the content's catalogs
+    /// list, such as a copied kit's content.
+    /// </summary>
+    public static AssetCatalog ForCode(string folder, IReadOnlyList<AssetCatalog> content)
+    {
+        AssetCatalog code = new(folder, CodePrefix);
+        foreach (AssetCatalog catalog in content)
+        {
+            code.ListedElsewhere.Add(Path.TrimEndingDirectorySeparator(catalog.Root));
+        }
+
+        return code;
+    }
 
     /// <summary>One catalog per game source folder the build manifest names, else one over the content folder.</summary>
     public static List<AssetCatalog> ForContent(IContentManager content)
@@ -344,10 +359,10 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return $"{Prefix}/{path}";
     }
 
-    /// <summary>Hidden folders, and in code the build output.</summary>
+    /// <summary>Hidden folders, those another catalog lists, and in code the build output.</summary>
     private bool IsSkipped(string fullFolder)
     {
-        if (IsHidden(fullFolder))
+        if (IsHidden(fullFolder) || ListedElsewhere.Contains(fullFolder))
         {
             return true;
         }

@@ -58,7 +58,7 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
     /// <summary>Writes a scene file into the project's content.</summary>
     public EditorSceneTestsBuilder WithScene(string path, string json)
     {
-        string fullPath = Path.Combine(ContentFolder, path);
+        string fullPath = GetSourcePath(path);
         string folder = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(folder);
         File.WriteAllText(fullPath, json);
@@ -76,7 +76,7 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
 
     public string ReadScene(string path)
     {
-        string fullPath = Path.Combine(ContentFolder, path);
+        string fullPath = GetSourcePath(path);
         return File.ReadAllText(fullPath);
     }
 
@@ -88,6 +88,18 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
         }
 
         Directory.Delete(_folder, true);
+    }
+
+    /// <summary>Where the project keeps the file: a copied kit's own content for what is under Kits, the project's Content for the rest.</summary>
+    private string GetSourcePath(string path)
+    {
+        const string Kit = "Kits/Handling/";
+        if (path.StartsWith(Kit, StringComparison.Ordinal))
+        {
+            return Path.Combine(_folder, "Source", "Handling", "Content", path[Kit.Length..]);
+        }
+
+        return Path.Combine(ContentFolder, path);
     }
 
     private EditorScene Build()

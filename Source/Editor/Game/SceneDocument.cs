@@ -90,13 +90,6 @@ public sealed class SceneDocument
         return new SceneDocument(path, root, entries);
     }
 
-    public static SceneDocument Open(string contentFolder, string path)
-    {
-        string fullPath = System.IO.Path.Combine(contentFolder, path);
-        string text = File.ReadAllText(fullPath);
-        return Parse(path, text);
-    }
-
     public SceneEntity? Find(string id)
     {
         for (int index = 0; index < _entities.Count; index++)
@@ -237,12 +230,11 @@ public sealed class SceneDocument
         return false;
     }
 
-    /// <summary>Writes the scene to its file in the content folder.</summary>
-    public void Save(string contentFolder)
+    /// <summary>Writes the scene to its file, a full path.</summary>
+    public void Save(string file)
     {
-        string fullPath = System.IO.Path.Combine(contentFolder, Path);
         string text = ToText();
-        SafeFile.WriteText(fullPath, text);
+        SafeFile.WriteText(file, text);
         _savedVersion = _version;
     }
 }

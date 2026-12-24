@@ -68,9 +68,10 @@ public sealed class SceneDocumentTests
 
             document.Version.Should().Be(1);
             document.HasChanges.Should().BeTrue();
-            document.Save(folder);
+            string file = Path.Combine(folder, "Scenes", "Yard.slscene");
+            document.Save(file);
             document.HasChanges.Should().BeFalse();
-            SceneDocument read = SceneDocument.Open(folder, "Scenes/Yard.slscene");
+            SceneDocument read = SceneDocument.Parse("Scenes/Yard.slscene", File.ReadAllText(file));
             read.Entities[0].Name.Should().Be("Big Bell");
         }
         finally

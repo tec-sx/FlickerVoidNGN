@@ -26,7 +26,7 @@ public sealed class MainWindowViewModelLandscapeTests : IDisposable
 
         unsaved.Should().BeEquivalentTo([MainWindowViewModelTestsBuilder.Room, "Materials/Ground/Room.slmat", Head]);
         main.HasUnsavedChanges.Should().BeFalse();
-        string content = main.Viewport.Scene.ContentFolder;
+        string content = main.Viewport.Scene.Project.SourceContent;
         File.Exists(Path.Combine(content, Head)).Should().BeTrue();
         File.Exists(Path.Combine(content, Tile)).Should().BeTrue();
         File.ReadAllText(Path.Combine(content, MainWindowViewModelTestsBuilder.Room)).Should().Contain(Head);

@@ -4,6 +4,7 @@ using System.IO;
 
 using Straylight.Editor.Assets.Tags;
 using Straylight.Editor.Core.Tags;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Tags;
 
@@ -19,14 +20,26 @@ internal sealed class ProjectTagsTestsBuilder : IDisposable
         ] }
         """;
 
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly string _root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly string _folder;
     private string? _busy;
 
     public ProjectTagsTestsBuilder()
     {
+        _folder = Path.Combine(_root, "Built");
         Directory.CreateDirectory(_folder);
+        string source = Path.Combine(_root, "Source");
+        string[] manifest = new string[]
+        {
+            "folder=" + source + "|",
+            "folder=" + Path.Combine(_root, "Handling") + "|Kits/Handling",
+            "engine=" + _root + "|Engine",
+            "engine=" + _root + "|Extensions/Props",
+        };
+        WithFile(ContentBuildManifest.FileName, string.Join('\n', manifest));
         WithFile("Main.slscene", Scene);
         WithFile("Engine/Skip.slscene", Scene);
+        WithFile("Extensions/Props/Skip.slscene", Scene);
     }
 
     public TagCatalog Catalog { get; } = new TagCatalog();
@@ -73,7 +86,7 @@ internal sealed class ProjectTagsTestsBuilder : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_folder, true);
+        Directory.Delete(_root, true);
     }
 
     private string? GetBusy()

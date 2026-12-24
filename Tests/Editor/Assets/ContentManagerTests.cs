@@ -79,6 +79,32 @@ public sealed class ContentManagerTests : IDisposable
     }
 
     [Fact]
+    public void WritesAFileOfACopiedKitIntoTheKitsOwnContent()
+    {
+        ContentManager content = _builder.Build();
+        byte[] material = Encoding.UTF8.GetBytes("{ \"parameters\": {} }");
+
+        content.Write("Kits/Handling/Aim.slmat", material);
+
+        File.Exists(Path.Combine(_builder.Module, "Aim.slmat")).Should().BeTrue();
+        Directory.Exists(Path.Combine(_builder.Source, "Kits")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Scenes/Yard.slscene", true)]
+    [InlineData("Config/Hollow.sltags", true)]
+    [InlineData("Kits/Handling/Aim.slmat", true)]
+    [InlineData("Kits/Map/Pin.slmat", false)]
+    [InlineData("Extensions/Props/Crate.slprop", false)]
+    [InlineData("Engine/Rendering/Materials/Brass.slmat", false)]
+    public void KnowsTheProjectsFilesFromTheEnginesByWhereTheyAreBuiltFrom(string path, bool project)
+    {
+        UnsavedContent content = new UnsavedContent(_builder.Build());
+
+        content.IsProjectFile(path).Should().Be(project);
+    }
+
+    [Fact]
     public void LeavesTheEnginesFilesOutOfTheSourceContent()
     {
         ContentManager content = _builder.Build();

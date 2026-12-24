@@ -21,7 +21,6 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     private readonly IContentManager _content;
     private readonly UnsavedContent? _edits;
     private readonly List<AssetCatalog> _catalogs;
-    private readonly AssetCatalog? _code;
     private readonly HashSet<string> _expanded = [];
     private readonly Stack<string> _back = new();
     private bool _goingBack;
@@ -39,8 +38,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {
-            _code = AssetCatalog.ForCode(codeFolder);
-            _catalogs.Add(_code);
+            _catalogs.Add(AssetCatalog.ForCode(codeFolder, _catalogs));
         }
 
         Filters = AssetTypes.Filters;

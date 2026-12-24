@@ -81,6 +81,16 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
         return WithFile(contentPath);
     }
 
+    /// <summary>Makes the content one built from a folder beside it and from the content of a kit copied into the code folder, with a material in it.</summary>
+    public AssetBrowserViewModelTestsBuilder WithCopiedKit()
+    {
+        WithCodeFile("Handling/Hand.cs");
+        WithCodeFile("Handling/Content/Aim.slmat", "{}");
+        string kit = Path.Combine(_folder, CodeFolderName, "Handling", "Content");
+        string[] manifest = new string[] { "folder=" + Path.Combine(_folder, "Content") + "|", "folder=" + kit + "|Kits/Handling" };
+        return WithFile(Path.Combine(ContentFolderName, ContentBuildManifest.FileName), string.Join('\n', manifest));
+    }
+
     public AssetBrowserViewModel Build()
     {
         ContentManager content = new ContentManager(_folder);

@@ -31,7 +31,7 @@ public sealed class MainWindowViewModelSaveTests : IDisposable
         const string hero = "Characters/Hero.slcharacter";
         MainWindowViewModel main = _builder.WithFile(hero, "{ \"skinning\": { \"maxWeights\": 8 } }").ViewModel;
         EditorScene scene = main.Viewport.Scene;
-        string level = Path.Combine(scene.ContentFolder, MainWindowViewModelTestsBuilder.Room);
+        string level = scene.Project.GetSourcePath(MainWindowViewModelTestsBuilder.Room);
         string character = _builder.Content.GetFullPath(hero);
         string before = File.ReadAllText(level);
         scene.RenameEntity(scene.Entities[0], "Changed");
@@ -171,7 +171,7 @@ public sealed class MainWindowViewModelSaveTests : IDisposable
         MainWindowViewModel main = _builder.ViewModel;
         EditorScene scene = main.Viewport.Scene;
         scene.RenameEntity(scene.Entities[0], "Changed");
-        string blocked = Path.Combine(scene.ContentFolder, MainWindowViewModelTestsBuilder.Room + ".tmp");
+        string blocked = Path.Combine(scene.Project.SourceContent, MainWindowViewModelTestsBuilder.Room + ".tmp");
         Directory.CreateDirectory(blocked);
         main.AskUnsaved = ChooseSave;
 

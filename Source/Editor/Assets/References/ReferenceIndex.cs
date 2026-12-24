@@ -152,7 +152,7 @@ public sealed class ReferenceIndex : IDisposable
 
         if (_codeFolder is not null && Directory.Exists(_codeFolder))
         {
-            catalogs.Add(AssetCatalog.ForCode(_codeFolder));
+            catalogs.Add(AssetCatalog.ForCode(_codeFolder, catalogs));
         }
 
         return catalogs;

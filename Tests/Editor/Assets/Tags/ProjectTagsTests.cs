@@ -43,6 +43,17 @@ public sealed class ProjectTagsTests : IDisposable
     }
 
     [Fact]
+    public void RenamesATagInTheFilesOfACopiedKitToo()
+    {
+        _builder.WithFile("Kits/Handling/Cellar.slscene", ProjectTagsTestsBuilder.Scene);
+        _builder.Build();
+
+        _builder.Catalog.Rename("Music.Drums", "Music.Beats", out string? why).Should().BeTrue(why);
+
+        _builder.Rewritten.Should().Equal("Kits/Handling/Cellar.slscene", "Main.slscene");
+    }
+
+    [Fact]
     public void RenamesADefinitionsIdWithEverythingThatNamesIt()
     {
         _builder.WithFile("Data/Strength.sldata", """{ "type": "attribute", "id": "Body.Strength", "name": { "key": "Body.Strength.Name", "text": "Strength" } }""");
