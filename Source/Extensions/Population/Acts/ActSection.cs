@@ -97,6 +97,7 @@ internal sealed class ActSection : SaveSection
         writer.Write(time);
         Write(writer, run.Layout.Spot);
         writer.Write(run.Layout.Yaw);
+        writer.Write(run.Layout.Turned);
         writer.Write(run.File.Roles.Length);
         for (int role = 0; role < run.File.Roles.Length; role++)
         {
@@ -140,6 +141,7 @@ internal sealed class ActSection : SaveSection
         float time = reader.ReadNumber();
         run.Layout.Spot = ReadVector(ref reader);
         run.Layout.Yaw = reader.ReadNumber();
+        run.Layout.Turned = reader.ReadNumber();
         Array.Clear(run.Cast);
         Array.Clear(run.Parts);
         int roles = reader.ReadCount(1);

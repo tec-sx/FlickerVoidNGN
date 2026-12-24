@@ -145,6 +145,7 @@ public sealed partial class MainWindowViewModel
         OutlinerTab = PartsTab;
         WatchHistory();
         NotifyCreator();
+        ShowLanes();
         Viewport.Status = "Making " + creation.Path + ". Press Escape to go back to the scene.";
     }
 
@@ -161,6 +162,7 @@ public sealed partial class MainWindowViewModel
 
         WatchHistory();
         NotifyCreator();
+        ShowLanes();
     }
 
     private void NotifyCreator()

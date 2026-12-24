@@ -47,7 +47,11 @@ public static class AssetTypes
     public static AssetType MotionMap { get; } = new("Motion Map", "Data", "#6FC9A4", ".slmotions");
 
     /// <summary>What a few people do together, as handing something over or leading by the arm: its roles, marks and timelines.</summary>
-    public static AssetType Act { get; } = new("Act", "People", "#E39A6F", ".slact");
+    public static AssetType Act { get; } = new("Act", "People", "#E39A6F", ".slact")
+    {
+        New = new AssetNew("Act", "New Act", "act", Acts.ActPresets.WriteNew),
+        OpensNew = true,
+    };
 
     public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".slmodel");
 

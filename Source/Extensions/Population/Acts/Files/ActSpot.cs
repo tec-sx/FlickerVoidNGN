@@ -12,6 +12,9 @@ public sealed class ActSpot
     /// <summary>The place of the thing, empty for where it stands.</summary>
     public string Place = string.Empty;
 
+    /// <summary>Whether it may be turned by quarters about the thing where there is no room as the thing stands, for one that is as wide as it is deep.</summary>
+    public bool Turns;
+
     /// <summary>By how many degrees it may turn so that the first two roles are seen from the side.</summary>
     public float TurnToPicture;
 

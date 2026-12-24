@@ -55,7 +55,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="*,Auto">
+  <Grid x:Name="Layout" RowDefinitions="*,Auto">
     <shellsetups:SetupTimelineStage x:Name="Stage" Shot="{Binding Shot}" ShowsBones="{Binding ShowsBones}" ShowsPlaces="{Binding ShowsPlaces}"
                                     PicksJoint="{Binding IsPickingJoint}" />
 
@@ -66,9 +66,11 @@
           <!-- The timelines open, the shown one marked, a dot on each with unsaved edits; the cross closes the shown one. -->
           <Border DockPanel.Dock="Top" Classes="dockTabs">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,6,0" Click="HandleCloseTabClick" ToolTip.Tip="Close" IsVisible="{Binding HasTimeline}">
+              <Panel x:Name="CloseArea" DockPanel.Dock="Right">
+              <Button Classes="icon" Margin="0,0,6,0" Click="HandleCloseTabClick" ToolTip.Tip="Close" IsVisible="{Binding HasTimeline}">
                 <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Close}" />
               </Button>
+              </Panel>
               <timelines:ButtonGroup x:Name="Tabs" Classes="timelineTabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding ChosenTab}">
                 <timelines:ButtonGroup.ItemTemplate>
                   <DataTemplate x:DataType="setuptimelines:TimelineTab">
@@ -125,7 +127,7 @@
                     </MenuFlyout>
                   </Button.Flyout>
                 </Button>
-                <Button Classes="quiet" Click="HandleAddBindingClick" IsEnabled="{Binding HasTimeline}">
+                <Button x:Name="AddBinding" Classes="quiet" Click="HandleAddBindingClick" IsEnabled="{Binding HasTimeline}">
                   <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Binding" /></StackPanel>
                 </Button>
                 <Border Classes="vsep" />
@@ -193,7 +195,7 @@
           </Grid>
         </DockPanel>
       </Border>
-      <controls:HeightGrip Value="{Binding PanelHeight}" Minimum="160" Height="5" VerticalAlignment="Top"><Border /></controls:HeightGrip>
+      <controls:HeightGrip x:Name="Grip" Value="{Binding PanelHeight}" Minimum="160" Height="5" VerticalAlignment="Top"><Border /></controls:HeightGrip>
     </Panel>
   </Grid>
 </UserControl>

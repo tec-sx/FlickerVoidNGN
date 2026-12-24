@@ -28,10 +28,20 @@ internal sealed class ActPlacer
         _stances = stances;
     }
 
-    /// <summary>Lays the version out; <paramref name="turned"/> turns a spot nobody keeps to the picture, as far as the file lets it.</summary>
-    public void Place(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast, bool turned, ActLayout layout)
+    /// <summary>
+    /// Lays the version out; <paramref name="turned"/> turns a spot nobody keeps to the picture, as far as the file lets it, and
+    /// <paramref name="quarters"/> one at a thing about it.
+    /// </summary>
+    public void Place(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast, bool turned, int quarters, ActLayout layout)
     {
+        layout.Turned = quarters * MathF.PI / 2;
         FindSpot(file, version, cast, turned, layout);
+        Lay(file, version, cast, layout);
+    }
+
+    /// <summary>Lays the marks and the points where hands meet out from the spot of the layout.</summary>
+    public void Lay(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast, ActLayout layout)
+    {
         for (int i = 0; i < version.Meets.Length && i < ActLayout.MostMeets; i++)
         {
             ActMeet meet = version.Meets[i];
@@ -64,7 +74,13 @@ internal sealed class ActPlacer
                 continue;
             }
 
-            layout.SetMark(role, new Vector3(mark.At.X, mark.Height, mark.At.Y), mark.Facing);
+            float facing = mark.Facing;
+            if (file.Roles[role].IsThing)
+            {
+                facing -= layout.Turned;
+            }
+
+            layout.SetMark(role, new Vector3(mark.At.X, mark.Height, mark.At.Y), facing);
             if (mark.FitLimb.Length > 0 && !cast[role].IsNone)
             {
                 Fit(in mark, role, cast[role], layout);
@@ -192,6 +208,7 @@ internal sealed class ActPlacer
                 layout.Yaw = GetYaw(cast[at]);
             }
 
+            layout.Yaw += layout.Turned;
             return;
         }
 
@@ -281,8 +298,8 @@ internal sealed class ActPlacer
         return sum / count;
     }
 
-    // How far their place is over the ground under their feet: half their height for one placed at their middle.
-    private float GetLift(Entity who)
+    /// <summary>How far their place is over the ground under their feet: half their height for one placed at their middle.</summary>
+    public float GetLift(Entity who)
     {
         MoverTable movers = _game.Navigation.Movers;
         if (!movers.Has(who))

@@ -6,6 +6,7 @@ using NSubstitute;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Projects;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Tests.Scenes;
 using Straylight.Editor.Persistence.Layout;
@@ -38,6 +39,13 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     {
         string path = Path.Combine(_scene.ContentFolder, "Layout.json");
         Layout = new EditorLayout(path);
+        return this;
+    }
+
+    /// <summary>Shows the project by another game than the tests' own.</summary>
+    public MainWindowViewModelTestsBuilder WithGame(GameCode code)
+    {
+        _scene.WithGame(code);
         return this;
     }
 

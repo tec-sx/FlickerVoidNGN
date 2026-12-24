@@ -55,7 +55,11 @@ public sealed class ActTable
         }
 
         Finder = new ActFinder(game.Transforms, _runs);
+        Rehearsal = new ActRehearsal(game, this, _placer, _chooser, _moves);
     }
+
+    /// <summary>Shows an act where nobody plays, for a tool.</summary>
+    public ActRehearsal Rehearsal { get; }
 
     internal readonly ActFinder Finder;
 
@@ -128,6 +132,7 @@ public sealed class ActTable
         }
 
         _moves.KeepThings(run);
+        _moves.HoldThings(run);
         return run.Id;
     }
 
@@ -283,7 +288,7 @@ public sealed class ActTable
     {
         for (int i = 0; i < _runs.Length; i++)
         {
-            if (_runs[i].Id != 0)
+            if (_runs[i].Id != 0 && !_runs[i].IsRehearsed)
             {
                 Update(_runs[i], seconds);
             }
@@ -298,9 +303,7 @@ public sealed class ActTable
     /// <summary>Takes back an act a save kept, everybody on their marks, its part playing on from its time.</summary>
     internal void Resume(ActRun run, float time)
     {
-        _lastId++;
-        run.Id = _lastId;
-        MakeSpot(run);
+        Begin(run);
         for (int role = 0; role < run.File.Roles.Length; role++)
         {
             if (run.Cast[role].IsNone)
@@ -320,6 +323,7 @@ public sealed class ActTable
         _moves.KeepThings(run);
         if (run.State == ActStateType.Approach)
         {
+            _moves.HoldThings(run);
             return;
         }
 
@@ -335,6 +339,21 @@ public sealed class ActTable
         }
 
         Play(run, playing!, time);
+    }
+
+    /// <summary>Gives a run that was filled a number and its spot in the world.</summary>
+    internal void Begin(ActRun run)
+    {
+        _lastId++;
+        run.Id = _lastId;
+        MakeSpot(run);
+    }
+
+    /// <summary>Lets go of a run that was rehearsed.</summary>
+    internal void Close(ActRun run)
+    {
+        Free(run);
+        run.IsRehearsed = false;
     }
 
     /// <summary>A run nothing takes place in, for a save to fill; null when there is none.</summary>
@@ -600,7 +619,7 @@ public sealed class ActTable
         }
     }
 
-    private void Play(ActRun run, Timeline part, float time)
+    internal void Play(ActRun run, Timeline part, float time)
     {
         run.Given.Clear();
         for (int role = 0; role < run.File.Roles.Length; role++)

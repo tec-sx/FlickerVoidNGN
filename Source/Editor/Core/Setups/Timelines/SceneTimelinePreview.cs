@@ -705,7 +705,13 @@ public sealed class SceneTimelinePreview : ITimelinePreview, IDisposable
 
     private ShotFigure? ReadFigure(string binding, Entity entity, bool ghost)
     {
-        FrameworkGame copy = _copy!;
+        string name = NameOf(entity);
+        return ReadFigure(_copy!, name, binding, entity, ghost);
+    }
+
+    /// <summary>A character of the game as it stands and is posed, for a stage; null for what is none.</summary>
+    internal static ShotFigure? ReadFigure(FrameworkGame copy, string name, string binding, Entity entity, bool ghost)
+    {
         AnimatorTable animators = copy.Animation.Animators;
         if (!copy.Transforms.Has(entity) || !animators.Has(entity))
         {
@@ -731,7 +737,6 @@ public sealed class SceneTimelinePreview : ITimelinePreview, IDisposable
         }
 
         int[] parents = skeleton.Parents.ToArray();
-        string name = NameOf(entity);
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, turned);
         List<string> limbs = new List<string>();
         ActorRig? rig = animators.GetRig(entity);

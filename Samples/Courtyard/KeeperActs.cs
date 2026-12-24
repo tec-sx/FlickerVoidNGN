@@ -66,16 +66,16 @@ internal static class KeeperActs
         // Down on the haunches with the back held straight, and up again from the knees; putting down is the same the other way round.
         Key[] lift = new Key[]
         {
-            new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 0.9f, 1, 0, 0), new Key(Haunches, 1.2f, 1, 0, 0), new Key(Haunches, 2.2f, 0, 0, 0),
-            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.9f, 16, 0, 0), new Key("spine", 1.2f, 16, 0, 0), new Key("spine", 2.1f, 0, 0, 0),
-            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.9f, 8, 0, 0), new Key("chest", 1.2f, 6, 0, 0), new Key("chest", 1.7f, -3, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
+            new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 0.9f, 1, 0, 0), new Key(Haunches, 1.25f, 1, 0, 0), new Key(Haunches, 2.3f, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 0.9f, 22, 0, 0), new Key("spine", 1.25f, 22, 0, 0), new Key("spine", 2.3f, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.9f, 9, 0, 0), new Key("chest", 1.25f, 9, 0, 0), new Key("chest", 2.3f, 0, 0, 0),
         };
         Write(skeleton, files, Lift, 2.4f, lift);
         Key[] lower = new Key[]
         {
             new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 1, 1, 0, 0), new Key(Haunches, 1.3f, 1, 0, 0), new Key(Haunches, 2.2f, 0, 0, 0),
-            new Key("spine", 0, 0, 0, 0), new Key("spine", 1, 16, 0, 0), new Key("spine", 1.3f, 16, 0, 0), new Key("spine", 2.2f, 0, 0, 0),
-            new Key("chest", 0, 0, 0, 0), new Key("chest", 0.4f, -3, 0, 0), new Key("chest", 1, 6, 0, 0), new Key("chest", 1.3f, 6, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
+            new Key("spine", 0, 0, 0, 0), new Key("spine", 1, 22, 0, 0), new Key("spine", 1.3f, 22, 0, 0), new Key("spine", 2.2f, 0, 0, 0),
+            new Key("chest", 0, 0, 0, 0), new Key("chest", 1, 9, 0, 0), new Key("chest", 1.3f, 9, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
         };
         Write(skeleton, files, Lower, 2.4f, lower);
     }
@@ -83,7 +83,7 @@ internal static class KeeperActs
     // The hips so far down over feet that stay flat where they are, 1 for all the way: the shins and the thighs fold, as long as they are.
     private static void Crouch(Skeleton skeleton, RawClip clip, int frame, float share)
     {
-        const float deepest = 0.42f;
+        const float deepest = 0.52f;
         int pose = frame * skeleton.JointCount;
         int pelvis = skeleton.Find("pelvis");
         Vector3 hips = clip.Rest[pelvis].Translation - new Vector3(0, deepest * share, 0);

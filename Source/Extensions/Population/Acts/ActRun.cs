@@ -26,6 +26,9 @@ internal sealed class ActRun
     /// <summary>Whether they leave when the act comes round.</summary>
     public readonly bool[] IsLeaving = new bool[ActFile.MostRoles];
 
+    /// <summary>Where those on their way were told to walk: to their mark, or round the thing that stands before it.</summary>
+    public readonly Vector3[] Ways = new Vector3[ActFile.MostRoles];
+
     /// <summary>Where the things were when it began or its last part did, to move them from and to put them back.</summary>
     public readonly Vector3[] Places = new Vector3[ActFile.MostRoles];
     public readonly Quaternion[] Rotations = new Quaternion[ActFile.MostRoles];
@@ -57,6 +60,9 @@ internal sealed class ActRun
     public bool IsEnding;
 
     public bool IsUsed;
+
+    /// <summary>Whether a tool shows it and steps it, so that it does not go on by itself.</summary>
+    public bool IsRehearsed;
 
     /// <summary>Whether the act holds its prop.</summary>
     public bool IsCarrying;

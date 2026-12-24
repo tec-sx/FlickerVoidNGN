@@ -84,6 +84,7 @@ internal sealed class ActFinder : PlaceFinder
         }
 
         Vector3 local = new Vector3(-meet.At.X, meet.Height, meet.At.Y);
+        local = Vector3.Transform(local, Quaternion.CreateFromAxisAngle(Vector3.UnitY, run.Layout.Turned));
         Matrix4x4 world = _transforms.GetWorld(run.Cast[meet.On]);
         Vector3 place = Vector3.Transform(local, world);
         return new AnimationTarget(place, _transforms.GetWorldRotation(run.Cast[meet.On]), true, 1);

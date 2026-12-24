@@ -85,6 +85,18 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         }
     }
 
+    /// <summary>Whether what the lanes play is held against the setup's scopes and nodes; an act's roles have a setup each.</summary>
+    public bool ChecksSetup { get; init; } = true;
+
+    /// <summary>The theme's colour of a binding's header by its name, for an act's roles; none is as plain as a setup's.</summary>
+    public IReadOnlyDictionary<string, string> Tints { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The icon of a binding's header by its name, where it is another than its source's.</summary>
+    public IReadOnlyDictionary<string, string> Icons { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The binding picked by its header, which a new lane goes under.</summary>
+    public string PickedBinding { get; private set; } = "";
+
     /// <summary>The name of the timeline shown, or empty for none.</summary>
     [ObservableProperty]
     public partial string Chosen { get; private set; } = "";
@@ -203,12 +215,22 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         ShowLanes();
     }
 
+    /// <summary>Picks a binding, which a new lane goes under.</summary>
+    public void PickBinding(string binding)
+    {
+        PickedBinding = binding;
+        SelectedLane = null;
+        Timeline.Select(null);
+        MarkHeaders();
+    }
+
     /// <summary>Picks a lane by its header, where a new clip goes; a binding's header picks its first lane.</summary>
     public void SelectHeader(TimelineHeaderRow row)
     {
         TimelineLane? lane = row.Lane ?? File?.Lanes.FirstOrDefault(lane => lane.Binding == row.Binding);
         Timeline.Select(null);
         SelectedLane = lane;
+        PickedBinding = row.Binding;
         MarkHeaders();
     }
 
@@ -253,7 +275,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             return;
         }
 
-        string? binding = SelectedLane?.Binding ?? file.Bindings.FirstOrDefault()?.Name;
+        string? binding = SelectedLane?.Binding ?? file.Bindings.FirstOrDefault(found => found.Name == PickedBinding)?.Name ?? file.Bindings.FirstOrDefault()?.Name;
         if (binding is null)
         {
             return;
@@ -525,8 +547,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         TimelineHeaderRow header = new(row, binding, null)
         {
             Title = binding,
-            Icon = TimelineLabels.Icon(source),
-            Tint = "EditorHintBrush",
+            Icon = Icons.GetValueOrDefault(binding) ?? TimelineLabels.Icon(source),
+            Tint = Tints.GetValueOrDefault(binding) ?? "EditorHintBrush",
             Height = BindingHeight,
             IsFolded = _folded.Contains(binding),
         };
@@ -623,7 +645,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     {
         foreach (TimelineHeaderRow header in Rows)
         {
-            header.IsSelected = header.Lane is not null && header.Lane == SelectedLane;
+            bool isPicked = header.Lane is null && SelectedLane is null && header.Binding == PickedBinding;
+            header.IsSelected = isPicked || (header.Lane is not null && header.Lane == SelectedLane);
         }
     }
 
@@ -720,7 +743,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             return stance.Limb;
         }
 
-        return FindIkLimb();
+        string limb = FindIkLimb();
+        return limb.Length == 0 && _limbs.Count > 0 ? _limbs[0] : limb;
     }
 
     /// <summary>What the setup reports its timeline can't do, without refusing it; nothing for a timeline it refuses, which the preview says.</summary>
@@ -728,7 +752,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     {
         try
         {
-            CompiledTimeline compiled = CompiledTimeline.Compile(Chosen, file, _setup.Scopes, _setup.Nodes);
+            CompiledTimeline compiled = CompiledTimeline.Compile(Chosen, file, ChecksSetup ? _setup.Scopes : null, ChecksSetup ? _setup.Nodes : null);
             return compiled.Problems;
         }
         catch (Exception exception) when (exception is InvalidDataException or KeyNotFoundException)

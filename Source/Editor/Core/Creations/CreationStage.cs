@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
@@ -53,6 +54,12 @@ public abstract class CreationStage : IViewportMode, IDisposable
     public virtual IReadOnlyList<CreationTool> Tools
     {
         get { return Array.Empty<CreationTool>(); }
+    }
+
+    /// <summary>The names shown over the view at points of the stage, as its last draw left them.</summary>
+    public virtual IReadOnlyList<CharacterLabel> Labels
+    {
+        get { return Array.Empty<CharacterLabel>(); }
     }
 
     protected EditorScene Scene { get; }

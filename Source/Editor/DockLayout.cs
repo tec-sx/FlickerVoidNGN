@@ -18,6 +18,7 @@ public sealed partial class DockLayout : ObservableObject
     public DockPane Music { get; } = new DockPane("Music");
     public DockPane Clip { get; } = new DockPane("Clip");
     public DockPane Phases { get; } = new DockPane("Phases");
+    public DockPane Lanes { get; } = new DockPane("Lanes");
     public DockPane Content { get; } = new DockPane("Content");
 
     public ObservableCollection<DockPane> Open { get; } = new ObservableCollection<DockPane>();

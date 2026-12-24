@@ -144,7 +144,7 @@
       </Border>
     </Canvas>
     <!-- The character's names over the view: joints, sockets and IK targets. -->
-    <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCharacter}">
+    <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCreating}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>

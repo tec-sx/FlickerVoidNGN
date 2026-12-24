@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:acts="using:Straylight.Editor.Acts"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Acts.ActBarView"
+             x:DataType="acts:ActBarViewModel">
+  <StackPanel Spacing="6">
+    <Border Classes="viewportBar" HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <timelines:ButtonGroup Classes="segments" ItemsSource="{Binding Editor.Versions}" SelectedIndex="{Binding Editor.VersionIndex, Mode=TwoWay}"
+                               AutomationProperties.Name="Version" ToolTip.Tip="The first version that fits plays (V)">
+          <timelines:ButtonGroup.ItemTemplate>
+            <DataTemplate x:DataType="acts:ActVersionRow">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small warning" Data="{x:Static shell:LucideIcons.Warning}" IsVisible="{Binding IsLacking}" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </timelines:ButtonGroup.ItemTemplate>
+        </timelines:ButtonGroup>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding HasWall}" ToolTip.Tip="A wall to try the versions beside; drag it" AutomationProperties.Name="Wall">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Wall}" />
+            <TextBlock Text="Wall" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+    <Border Classes="viewportBar" HorizontalAlignment="Left" IsVisible="{Binding Editor.HasLacks}">
+      <TextBlock Classes="small" Text="{Binding Editor.Lacks}" Margin="6,2" />
+    </Border>
+  </StackPanel>
+</UserControl>

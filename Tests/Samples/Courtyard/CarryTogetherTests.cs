@@ -4,6 +4,8 @@ using Straylight.Extensions.Acts.Files;
 using Straylight.Extensions.Acts.Placing;
 using Straylight.Extensions.Props;
 using Straylight.Framework;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Timelines;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics;
 using Straylight.Kits.Handling;
@@ -76,6 +78,50 @@ public sealed class CarryTogetherTests : IDisposable
         game.Modules.Get<HandlingKit>().Hands.CanCarry(crate).Should().BeTrue("it is a crate as before");
     }
 
+    // Everybody starts on one side of it, so that some have to go round the crate to their marks.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TheCrateStaysWhereItIsUntilEveryHandIsOnItsGrip(bool isFour, bool isBesideAWall)
+    {
+        _builder.WithPlace(2, 0.2f, 0.9f, 3.4f).WithPlace(3, -0.6f, 0.9f, 4.2f).WithPlace(4, 0.6f, 0.9f, 2.9f).WithProp(0x13, 1.4f, 0, 4.2f);
+        if (isFour)
+        {
+            _builder.WithKeeper(0x7a, -0.4f, 0.9f, 5.1f);
+        }
+
+        if (isBesideAWall)
+        {
+            _builder.WithWall(1.85f, 4.2f, 6);
+        }
+
+        Game game = _builder.Build();
+        ActTable acts = KeeperActTestsBuilder.ActsOf(game);
+        Entity crate = game.Names.Find(new EntityId(0x13));
+        Vector3 stood = game.Transforms.GetWorldPosition(crate);
+
+        bool asked = KeeperActTestsBuilder.Ask(game, crate, "Input.Ask");
+        int run = KeeperActTestsBuilder.RunUntil(game, acts, game.Player, ActStateType.Enter);
+        Vector3 begun = game.Transforms.GetWorldPosition(crate);
+        KeeperActTestsBuilder.Run(game, 1.15f);
+        Vector3 lifts = game.Transforms.GetWorldPosition(crate);
+        float farthest = FarthestFromItsGrip(game, acts, run);
+        KeeperActTestsBuilder.RunUntil(game, acts, game.Player, ActStateType.Hold);
+        KeeperActTestsBuilder.Run(game, 0.5f);
+        float lifted = FarthestFromItsGrip(game, acts, run);
+        float height = game.Transforms.GetWorldPosition(crate).Y;
+
+        asked.Should().BeTrue();
+        run.Should().NotBe(0);
+        Vector3.Distance(stood, begun).Should().BeLessThan(0.02f, "nobody pushes it as they come");
+        Vector3.Distance(stood, lifts).Should().BeLessThan(0.02f, "it is not lifted before they have it");
+        farthest.Should().BeLessThan(0.06f, "every hand is on its grip as they lift");
+        lifted.Should().BeLessThan(0.06f);
+        height.Should().BeInRange(0.45f, 0.6f);
+    }
+
     [Fact]
     public void ACrateInSomebodysHandsIsNotCarriedTogetherAndSaysSo()
     {
@@ -92,6 +138,28 @@ public sealed class CarryTogetherTests : IDisposable
         taken.Should().BeTrue();
         can.Should().BeFalse();
         why.Describe(file, game.Names).Should().Be("Apple Crate is in somebody's hands, sat on or broken.");
+    }
+
+    // The way between a hand and the place it reaches for, the longest of all that reach.
+    private static float FarthestFromItsGrip(Game game, ActTable acts, int run)
+    {
+        float farthest = 0;
+        Timeline part = acts.GetFile(run)!.Versions[acts.GetFile(run)!.FindVersion(acts.GetVersion(run))].Enter;
+        foreach (TimelineTrack track in part.Tracks)
+        {
+            Entity who = track.Binding < 4 ? acts.GetCast(run)[track.Binding] : Entity.None;
+            if (track.Lane.Kind != TimelineLaneKind.Reach || who.IsNone)
+            {
+                continue;
+            }
+
+            ReachClip reach = (ReachClip)track.Clips[0];
+            string hand = reach.Limb == "Arm.Left" ? "hand_l" : "hand_r";
+            game.Animation.Timelines.TryPlace(acts.GetSpot(run), reach.Target!.Place, out AnimationTarget grip).Should().BeTrue();
+            farthest = MathF.Max(farthest, Vector3.Distance(KeeperActTestsBuilder.Joint(game, who, hand), grip.Position));
+        }
+
+        return farthest;
     }
 
     // How far the hand that holds it is from the crate's middle line at the height of the grips, beyond where the grip lies.

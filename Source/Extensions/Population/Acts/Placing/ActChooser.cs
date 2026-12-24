@@ -46,10 +46,20 @@ internal sealed class ActChooser
     {
         for (int version = 0; version < file.Versions.Length; version++)
         {
-            ActRefusal refusal = Try(file, version, cast, taken, true, layout);
+            ActRefusal refusal = Try(file, version, cast, taken, true, 0, layout);
             if (refusal.Type != ActRefusalType.None && file.Spot.TurnToPicture > 0)
             {
-                refusal = Try(file, version, cast, taken, false, layout);
+                refusal = Try(file, version, cast, taken, false, 0, layout);
+            }
+
+            // What it says is lacking is what is as the thing stands.
+            for (int quarters = 1; quarters < 4 && file.Spot.Turns && refusal.Type != ActRefusalType.None; quarters++)
+            {
+                ActRefusal other = Try(file, version, cast, taken, false, quarters, layout);
+                if (other.Type == ActRefusalType.None)
+                {
+                    refusal = other;
+                }
             }
 
             if (refusal.Type == ActRefusalType.None)
@@ -64,7 +74,15 @@ internal sealed class ActChooser
         return -1;
     }
 
-    private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, ActLayout layout)
+    /// <summary>What the version lacks with the cast as they stand; none for one that could play.</summary>
+    public ActRefusal Ask(ActFile file, int version, ReadOnlySpan<Entity> cast, ActLayout layout)
+    {
+        ActRefusal refusal = Try(file, version, cast, ReadOnlySpan<Vector3>.Empty, true, 0, layout);
+        refusal.Version = version;
+        return refusal;
+    }
+
+    private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, int quarters, ActLayout layout)
     {
         ActVersion version = file.Versions[index];
         for (int role = 0; role < file.Roles.Length; role++)
@@ -87,7 +105,7 @@ internal sealed class ActChooser
             }
         }
 
-        _placer.Place(file, version, cast, turned, layout);
+        _placer.Place(file, version, cast, turned, quarters, layout);
         SetOnGround(file, layout);
         for (int i = 0; i < version.Needs.Length; i++)
         {
@@ -201,7 +219,22 @@ internal sealed class ActChooser
     private ActRefusalType AskRoom(Vector3 spot, Vector3 mark, float level, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken)
     {
         PathFinder paths = _game.Navigation.Paths;
-        if (paths.IsReady)
+        if (paths.TileCount == 0)
+        {
+            // No ways are worked out where nobody plays, as in the editor: there the ground is what is under the mark.
+            Ray down = new Ray(mark + new Vector3(0, EyeLine, 0), -Vector3.UnitY);
+            RayHit hit;
+            if (!_game.Physics.Raycast(in down, 2 * EyeLine, LayerMask.Of(PhysicsLayerType.Static), out hit))
+            {
+                return ActRefusalType.NoGround;
+            }
+
+            if (MathF.Abs(hit.Point.Y - spot.Y) > level)
+            {
+                return ActRefusalType.Uneven;
+            }
+        }
+        else if (paths.IsReady)
         {
             Vector3 ground;
             if (!paths.FindNearest(mark, Slack + EyeLine, out ground) || Vector2.Distance(new Vector2(ground.X, ground.Z), new Vector2(mark.X, mark.Z)) > Slack)
