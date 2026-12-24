@@ -192,13 +192,11 @@ public sealed class TemplateBuilderTests
     public void TheThemeSpeaksFirstThenTheComponentThenItsUserThenTheTag()
     {
         _files
-            .With("Theme.slstyle", "$gap: 1; .mark { gap: $gap; }")
-            .With("Game.slstyle", "$gap: 9; .mark { gap: 2; }")
+            .With("Themes/Theme.slstyle", "$gap: 1; .mark { gap: $gap; }")
+            .With("Themes/Game.slstyle", "$gap: 9; .mark { gap: 2; }")
             .With("Mark.slview", """<Row class="mark"/>""")
             .With("Mark.slstyle", ".mark { gap: 3; }")
-            .With("View.slstyle", ".mark { gap: 4; }")
-            .AddTheme("Theme.slstyle");
-        _files.AddTheme("Game.slstyle");
+            .With("View.slstyle", ".mark { gap: 4; }");
 
         ViewTemplate view = Build("""<Row><Mark gap="5"/></Row>""");
 

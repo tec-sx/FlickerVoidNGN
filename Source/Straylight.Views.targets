@@ -1,0 +1,22 @@
+<Project>
+  <!--
+    What a project with views of its own imports. The files in its folder Views (another in ViewFolder), its views, styles, icons, fonts
+    and pictures, ship inside its assembly by their path in it, Pages/Items.slview. The build writes what its view models need to be
+    shown and checks the views; a project whose views use another's names that one's folder in UsedViewFolder. A Debug build also says
+    where the folder is, so a running game reads the files there and shows one again as it is saved.
+  -->
+  <PropertyGroup>
+    <ViewFolder Condition="'$(ViewFolder)' == ''">Views</ViewFolder>
+    <ViewFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(ViewFolder)'))</ViewFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(ViewFolder)**" Exclude="$(ViewFolder)**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The project's own last, as they stand in for those of the same path. -->
+    <AdditionalFiles Include="$(UsedViewFolder)/**/*.slview;$(UsedViewFolder)/**/*.slstyle" Condition="'$(UsedViewFolder)' != ''" />
+    <AdditionalFiles Include="$(ViewFolder)**/*.slview;$(ViewFolder)**/*.slstyle" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Tools/ViewGenerator/Straylight.Tools.ViewGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyMetadata Include="ViewFolder" Value="$(ViewFolder)" />
+  </ItemGroup>
+</Project>

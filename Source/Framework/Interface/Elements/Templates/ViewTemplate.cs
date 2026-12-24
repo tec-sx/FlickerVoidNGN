@@ -14,7 +14,7 @@ public sealed class ViewTemplate
     public readonly List<TemplateNode> Nodes = new List<TemplateNode>();
     public readonly List<TemplateScope> Scopes = new List<TemplateScope>();
 
-    /// <summary>Every file it was made from, so a change to one is known to be a change to it.</summary>
+    /// <summary>The view's file and those of the components in it, each once.</summary>
     public readonly List<string> Files = new List<string>();
 
     internal ViewTemplate(string path, string? model)

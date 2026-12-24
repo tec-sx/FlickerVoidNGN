@@ -48,25 +48,6 @@ internal sealed class ViewPlan
         }
     }
 
-    /// <summary>Gives back the styles its elements had.</summary>
-    public void Release()
-    {
-        for (int i = 0; i < Nodes.Length; i++)
-        {
-            PlanNode node = Nodes[i];
-            _styles.Remove(node.Style);
-            for (int variant = 0; variant < node.Variants.Length; variant++)
-            {
-                if (node.Variants[variant].Style != node.Style)
-                {
-                    _styles.Remove(node.Variants[variant].Style);
-                }
-            }
-
-            node.Variants = Array.Empty<StyleVariant>();
-        }
-    }
-
     /// <summary>The style an element has while some of its rules hold, worked out the first time they do.</summary>
     public int FindStyle(PlanNode node, ulong holding)
     {

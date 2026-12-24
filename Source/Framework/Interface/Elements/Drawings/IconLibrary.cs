@@ -29,9 +29,6 @@ internal sealed class IconLibrary
         _problems = problems;
     }
 
-    /// <summary>Counts the files read, as icons may be others after it.</summary>
-    public int Version { get; private set; }
-
     public Icon? Find(string name)
     {
         Icon? icon;
@@ -80,8 +77,6 @@ internal sealed class IconLibrary
         {
             AddIcon(root.Children[i], set, box, line);
         }
-
-        Version++;
     }
 
     /// <summary>An icon's number in the table of outlines; none for one that draws nothing.</summary>

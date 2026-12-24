@@ -34,7 +34,6 @@ public sealed class TemplateBuilder
         _template = new ViewTemplate(path, modelName);
         _template.Files.Add(path);
         _book = files.FindBook(path);
-        AddFiles(_book);
         TemplateScope view = new TemplateScope(TemplateScope.None, TemplateNode.None, null);
         _template.Scopes.Add(view);
         AddElement(root, TemplateNode.None, 0, null, null);
@@ -49,22 +48,6 @@ public sealed class TemplateBuilder
     {
         TemplateBuilder builder = new TemplateBuilder(files, path);
         return builder._template;
-    }
-
-    private void AddFiles(StyleBook? book)
-    {
-        if (book == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < book.Files.Count; i++)
-        {
-            if (!_template.Files.Contains(book.Files[i]))
-            {
-                _template.Files.Add(book.Files[i]);
-            }
-        }
     }
 
     // An element of a file, with what the tag that uses it as a component adds to it.
@@ -135,7 +118,7 @@ public sealed class TemplateBuilder
 
     private void AddComponent(MarkupElement element, int parent, int scope, ComponentUse? use, List<ReadAttribute> attributes, List<ReadAttribute>? added)
     {
-        string? path = _files.FindView(element.Name, element.Path);
+        string? path = _files.FindView(element);
         if (path == null)
         {
             throw new MarkupException(element, "there is no element '" + element.Name + "', nor a view " + element.Name + ViewFiles.ViewExtension + ".");
@@ -159,7 +142,6 @@ public sealed class TemplateBuilder
         if (!_template.Files.Contains(path))
         {
             _template.Files.Add(path);
-            AddFiles(book);
         }
 
         ComponentUse inner = new ComponentUse(element, path, root, book, scope, use);

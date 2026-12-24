@@ -42,10 +42,12 @@ public sealed class ViewScreen
     private Vector2 _size = new Vector2(1920, 1080);
     private float _scale = 1;
     private int _fontVersion;
+    private int _fileVersion;
 
     public ViewScreen(ViewLibrary library)
     {
         _library = library;
+        _fileVersion = library.Version;
         _texts = new TextTable(library.Fonts);
         Tree = new ElementTree(library.Styles, _texts);
         ElementModels models = new ElementModels(Tree, library.Problems);
@@ -115,19 +117,10 @@ public sealed class ViewScreen
     /// <summary>Takes a view off the screen.</summary>
     public void Close(View view)
     {
-        if (!_views.Remove(view))
+        if (_views.Remove(view))
         {
-            return;
+            Unmake(view);
         }
-
-        if (view.Block != ElementTree.None)
-        {
-            _blocks.Remove(view.Block);
-            Binder.Remove(view.Block);
-            view.Block = ElementTree.None;
-        }
-
-        Tree.IsPaintStale = true;
     }
 
     /// <summary>Brings the views up to date after a time: what the models say, where things lie and what is to be painted.</summary>
@@ -137,6 +130,16 @@ public sealed class ViewScreen
         {
             _fontVersion = _library.Fonts.Version;
             ForgetTexts();
+        }
+
+        if (_fileVersion != _library.Version)
+        {
+            _fileVersion = _library.Version;
+            for (int i = 0; i < _views.Count; i++)
+            {
+                Unmake(_views[i]);
+                Make(_views[i]);
+            }
         }
 
         // A picture that took long skips no motion.
@@ -324,6 +327,18 @@ public sealed class ViewScreen
         view.Block = Binder.Add(view.Plan, view.Model);
         _blocks.Add(view.Block);
         view.IsShownOtherwise = true;
+    }
+
+    private void Unmake(View view)
+    {
+        if (view.Block != ElementTree.None)
+        {
+            _blocks.Remove(view.Block);
+            Binder.Remove(view.Block);
+            view.Block = ElementTree.None;
+        }
+
+        Tree.IsPaintStale = true;
     }
 
     private void PlaceView(View view)

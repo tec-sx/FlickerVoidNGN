@@ -36,9 +36,8 @@ internal sealed class ViewScreenTestsBuilder
     public ViewScreenTestsBuilder Build(string view, ViewModel? model = null)
     {
         Files.With("Page.slview", view);
-        Files.With("Theme.slstyle", """font Rajdhani 400 "Fonts/Rajdhani-Regular.ttf"; Text { font: Rajdhani; font-size: 20; }""");
+        Files.With("Themes/Theme.slstyle", """font Rajdhani 400 "Fonts/Rajdhani-Regular.ttf"; Text { font: Rajdhani; font-size: 20; }""");
         Library = new ViewLibrary(Files, new OutlineTable(), null, null);
-        Library.AddTheme("Theme.slstyle");
         Screen = new ViewScreen(Library);
         Screen.Resize(new Vector2(1000, 500), 1);
         View = Screen.Show("Page.slview", model, 0);
@@ -134,6 +133,16 @@ internal sealed class ViewScreenTestsBuilder
     public ref LayoutStyle Layout(string id) => ref Tree.Styles.Layouts[Tree.StyleOf[Node(id)]];
 
     public ref LookStyle Look(string id) => ref Tree.Styles.Looks[Tree.StyleOf[Node(id)]];
+
+    /// <summary>How large the layout made an element.</summary>
+    public Vector2 Size(string id) => Tree.Sizes[Node(id)];
+
+    /// <summary>The words of a text.</summary>
+    public string Text(string id)
+    {
+        var row = Tree.Texts.Rows[Tree.Rows[Node(id)]];
+        return new string(row.Letters, 0, row.LetterCount);
+    }
 
     /// <summary>The words of the texts that show, in the order written.</summary>
     public string[] Texts()

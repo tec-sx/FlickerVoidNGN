@@ -5,43 +5,23 @@ using Straylight.Framework.Elements.Styles;
 
 namespace Straylight.Framework.Elements.Templates;
 
-/// <summary>Where the files of views and styles are read from; each is read once until it is said to have changed.</summary>
+/// <summary>
+/// Where the files of views and styles are read from; each is read once until it is said to have changed. The styles in the folder
+/// <c>Themes</c> are every view's: <c>Theme.slstyle</c>, then the others by their names, the later having the last word.
+/// </summary>
 public abstract class ViewFiles
 {
     public const string ViewExtension = ".slview";
     public const string StyleExtension = ".slstyle";
 
+    private const string ThemeFolder = "Themes/";
+    private const string FirstTheme = ThemeFolder + "Theme" + StyleExtension;
+
     private readonly Dictionary<string, MarkupElement> _views = new Dictionary<string, MarkupElement>(StringComparer.Ordinal);
     private readonly Dictionary<string, StyleSheet> _sheets = new Dictionary<string, StyleSheet>(StringComparer.Ordinal);
     private readonly Dictionary<string, StyleBook> _books = new Dictionary<string, StyleBook>(StringComparer.Ordinal);
-    private readonly List<string> _themes = new List<string>();
+    private List<string>? _paths;
     private StyleBook? _theme;
-
-    /// <summary>The styles every view is drawn with, the later having the last word, and their variables, which a later one can change for all.</summary>
-    public IReadOnlyList<string> Themes
-    {
-        get
-        {
-            return _themes;
-        }
-    }
-
-    public void AddTheme(string path)
-    {
-        if (!_themes.Contains(path))
-        {
-            _themes.Add(path);
-            ForgetStyles();
-        }
-    }
-
-    public void RemoveTheme(string path)
-    {
-        if (_themes.Remove(path))
-        {
-            ForgetStyles();
-        }
-    }
 
     /// <summary>What a file holds, or null when there is none.</summary>
     public abstract string? ReadText(string path);
@@ -49,18 +29,67 @@ public abstract class ViewFiles
     /// <summary>What a file of another kind holds, such as a font, or null when there is none.</summary>
     public abstract byte[]? ReadBytes(string path);
 
-    /// <summary>The paths of all views there are.</summary>
-    public abstract IReadOnlyList<string> GetViews();
+    /// <summary>Adds the paths of all files there are, such as <c>Pages/Items.slview</c>, one more than once too.</summary>
+    protected abstract void List(List<string> paths);
 
-    /// <summary>The file of the view a tag names, looked for from the folder of the file that uses it, or null.</summary>
-    public abstract string? FindView(string tag, string usedIn);
+    /// <summary>The paths of all views there are, by the alphabet.</summary>
+    public List<string> GetViews()
+    {
+        List<string> views = new List<string>();
+        List<string> paths = GetPaths();
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (paths[i].EndsWith(ViewExtension, StringComparison.Ordinal))
+            {
+                views.Add(paths[i]);
+            }
+        }
+
+        return views;
+    }
+
+    /// <summary>
+    /// The file of the view a tag names, or null: the one beside the file that uses it, or the one there is in any folder. More than one
+    /// elsewhere is a <see cref="MarkupException"/>.
+    /// </summary>
+    public string? FindView(MarkupElement tag)
+    {
+        string file = tag.Name + ViewExtension;
+        string beside = tag.Path.Remove(tag.Path.LastIndexOf('/') + 1) + file;
+        List<string> paths = GetPaths();
+        if (paths.BinarySearch(beside, StringComparer.Ordinal) >= 0)
+        {
+            return beside;
+        }
+
+        string end = "/" + file;
+        string? found = null;
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (paths[i] != file && !paths[i].EndsWith(end, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (found != null)
+            {
+                throw new MarkupException(tag, "there are two views called " + tag.Name + ", " + found + " and " + paths[i] + ".");
+            }
+
+            found = paths[i];
+        }
+
+        return found;
+    }
 
     /// <summary>Reads everything again at its next use.</summary>
     public void Forget()
     {
         _views.Clear();
         _sheets.Clear();
-        ForgetStyles();
+        _books.Clear();
+        _paths = null;
+        _theme = null;
     }
 
     /// <summary>A view's file, read; a <see cref="MarkupException"/> when there is none.</summary>
@@ -96,7 +125,8 @@ public abstract class ViewFiles
     {
         if (_theme == null)
         {
-            _theme = new StyleBook(this, _themes, null);
+            List<string> themes = FindThemes();
+            _theme = new StyleBook(this, themes, null);
         }
 
         return _theme;
@@ -149,9 +179,44 @@ public abstract class ViewFiles
         throw new MarkupException(path, 1, 1, "there is no such file.");
     }
 
-    private void ForgetStyles()
+    private List<string> FindThemes()
     {
-        _books.Clear();
-        _theme = null;
+        List<string> themes = new List<string>();
+        List<string> paths = GetPaths();
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (paths[i].StartsWith(ThemeFolder, StringComparison.Ordinal) && paths[i].EndsWith(StyleExtension, StringComparison.Ordinal))
+            {
+                themes.Add(paths[i]);
+            }
+        }
+
+        if (themes.Remove(FirstTheme))
+        {
+            themes.Insert(0, FirstTheme);
+        }
+
+        return themes;
+    }
+
+    private List<string> GetPaths()
+    {
+        if (_paths == null)
+        {
+            List<string> listed = new List<string>();
+            List(listed);
+            listed.Sort(StringComparer.Ordinal);
+            _paths = new List<string>(listed.Count);
+            for (int i = 0; i < listed.Count; i++)
+            {
+                // More than one source can have a file of the same path.
+                if (i == 0 || listed[i] != listed[i - 1])
+                {
+                    _paths.Add(listed[i]);
+                }
+            }
+        }
+
+        return _paths;
     }
 }

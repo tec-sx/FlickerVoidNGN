@@ -39,7 +39,7 @@ public sealed class ViewLibrary
     private readonly TextManager? _texts;
     private readonly Dictionary<string, ViewPlan?> _plans = new Dictionary<string, ViewPlan?>(StringComparer.Ordinal);
     private readonly List<string> _broughtIn = new List<string>();
-    private Dictionary<string, string>? _viewOfModel;
+    private Dictionary<string, List<string>>? _viewsOfModels;
 
     /// <summary>Reads views from files; pictures and the player's language can be left out where nothing shows them, as in a test.</summary>
     public ViewLibrary(ViewFiles files, OutlineTable outlines, ViewPictures? pictures, TextManager? texts)
@@ -51,21 +51,39 @@ public sealed class ViewLibrary
         Fonts = new FontLibrary(outlines);
         Icons = new IconLibrary(outlines, Problems);
         Shapes = new ShapeLibrary(outlines, Problems);
+        BringInTheme();
     }
 
-    /// <summary>Adds a style every view is drawn with, over those before it.</summary>
-    public void AddTheme(string path)
+    /// <summary>Goes up as files are read again, so what was made of them is made again.</summary>
+    internal int Version { get; private set; }
+
+    /// <summary>
+    /// Reads the files again after some were saved, as a game in development does; every screen shows them from its next update on. A
+    /// view that is wrong now stays as it was, and what is wrong with it is told.
+    /// </summary>
+    public void Reload(IReadOnlyList<string> saved)
     {
-        Files.AddTheme(path);
-        try
+        Files.Forget();
+        Problems.Clear();
+        _viewsOfModels = null;
+        for (int i = 0; i < saved.Count; i++)
         {
-            StyleBook theme = Files.GetTheme();
-            BringIn(theme);
+            _broughtIn.Remove(saved[i]);
         }
-        catch (MarkupException wrong)
+
+        BringInTheme();
+        string[] paths = new string[_plans.Count];
+        _plans.Keys.CopyTo(paths, 0);
+        for (int i = 0; i < paths.Length; i++)
         {
-            Problems.Add(wrong.Message);
+            ViewPlan? plan = Build(paths[i]);
+            if (plan != null)
+            {
+                _plans[paths[i]] = plan;
+            }
         }
+
+        Version++;
     }
 
     /// <summary>A view ready to make elements from, or null when there is none or it is wrong.</summary>
@@ -77,55 +95,38 @@ public sealed class ViewLibrary
             return plan;
         }
 
-        try
-        {
-            ViewTemplate template = TemplateBuilder.Build(Files, path);
-            for (int i = 0; i < template.Files.Count; i++)
-            {
-                StyleBook? book = null;
-                if (template.Files[i].EndsWith(ViewFiles.ViewExtension, StringComparison.Ordinal))
-                {
-                    book = Files.FindBook(template.Files[i]);
-                }
-
-                if (book != null)
-                {
-                    BringIn(book);
-                }
-            }
-
-            plan = new ViewPlan(template, Styles);
-        }
-        catch (MarkupException wrong)
-        {
-            Problems.Add(wrong.Message);
-        }
-
+        plan = Build(path);
         _plans.Add(path, plan);
         return plan;
     }
 
-    /// <summary>The view made for a kind of model: the one whose file names it.</summary>
+    /// <summary>The view made for a kind of model: the one whose file names it, with its namespace or without.</summary>
     internal ViewPlan? FindPlanFor(ViewModelType type)
     {
-        if (_viewOfModel == null)
+        if (_viewsOfModels == null)
         {
-            _viewOfModel = new Dictionary<string, string>(StringComparer.Ordinal);
-            IReadOnlyList<string> views = Files.GetViews();
+            _viewsOfModels = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            List<string> views = Files.GetViews();
             for (int i = 0; i < views.Count; i++)
             {
-                AddModel(views[i], _viewOfModel);
+                AddModel(views[i], _viewsOfModels);
             }
         }
 
-        string? path;
-        if (!_viewOfModel.TryGetValue(type.Name, out path))
+        string name = type.Name.Substring(type.Name.LastIndexOf('.') + 1);
+        List<string>? made;
+        if (!_viewsOfModels.TryGetValue(type.Name, out made) && !_viewsOfModels.TryGetValue(name, out made))
         {
-            Problems.Add("No view is made for " + type.Name + ": a view's first element names its model, model=\"" + type.Name + "\".");
+            Problems.Add("No view is made for " + type.Name + ": a view's first element names its model, model=\"" + name + "\".");
             return null;
         }
 
-        return FindPlan(path);
+        if (made.Count > 1)
+        {
+            Problems.Add("More than one view is made for " + type.Name + ", " + made[0] + " and " + made[1] + ": a Show says which with its view.");
+        }
+
+        return FindPlan(made[0]);
     }
 
     internal string GetText(string key)
@@ -214,17 +215,62 @@ public sealed class ViewLibrary
         return icon;
     }
 
+    private ViewPlan? Build(string path)
+    {
+        try
+        {
+            ViewTemplate template = TemplateBuilder.Build(Files, path);
+            for (int i = 0; i < template.Files.Count; i++)
+            {
+                StyleBook? book = Files.FindBook(template.Files[i]);
+                if (book != null)
+                {
+                    BringIn(book);
+                }
+            }
+
+            return new ViewPlan(template, Styles);
+        }
+        catch (MarkupException wrong)
+        {
+            Problems.Add(wrong.Message);
+            return null;
+        }
+    }
+
     // The model a view's first element names, read without anything else of the view.
-    private void AddModel(string path, Dictionary<string, string> views)
+    private void AddModel(string path, Dictionary<string, List<string>> views)
     {
         try
         {
             MarkupElement view = Files.GetView(path);
             MarkupAttribute? model = view.Find("model");
-            if (model != null && view.Name != "Show")
+            if (model == null || view.Name == "Show")
             {
-                views[model.Value] = path;
+                return;
             }
+
+            List<string>? made;
+            if (!views.TryGetValue(model.Value, out made))
+            {
+                made = new List<string>();
+                views.Add(model.Value, made);
+            }
+
+            made.Add(path);
+        }
+        catch (MarkupException wrong)
+        {
+            Problems.Add(wrong.Message);
+        }
+    }
+
+    private void BringInTheme()
+    {
+        try
+        {
+            StyleBook theme = Files.GetTheme();
+            BringIn(theme);
         }
         catch (MarkupException wrong)
         {

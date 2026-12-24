@@ -11,9 +11,6 @@ public sealed class StyleBook
 {
     private const int MostTurns = 16;
 
-    /// <summary>The files read, for knowing when to read them again.</summary>
-    public readonly List<string> Files = new List<string>();
-
     public readonly List<StyleRule> Rules = new List<StyleRule>();
 
     /// <summary>What each rule says, beside the rules.</summary>
@@ -22,6 +19,7 @@ public sealed class StyleBook
     public readonly List<StyleFont> Fonts = new List<StyleFont>();
     public readonly List<StyleDeclaration> Icons = new List<StyleDeclaration>();
 
+    private readonly List<string> _files = new List<string>();
     private readonly StyleBook? _theme;
     private readonly Dictionary<string, StyleDeclaration> _variables = new Dictionary<string, StyleDeclaration>(StringComparer.Ordinal);
 
@@ -62,12 +60,12 @@ public sealed class StyleBook
 
     private void AddSheet(ViewFiles files, string path, StyleDeclaration? asked, List<StyleSheet> sheets)
     {
-        if (Files.Contains(path))
+        if (_files.Contains(path))
         {
             return;
         }
 
-        Files.Add(path);
+        _files.Add(path);
         StyleSheet sheet = files.GetSheet(path, asked);
         for (int i = 0; i < sheet.Uses.Count; i++)
         {
