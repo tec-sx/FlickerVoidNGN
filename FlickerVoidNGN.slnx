@@ -72,6 +72,7 @@
   </Folder>
   <Folder Name="/Source/Tools/">
     <Project Path="Source/Tools/Builder/Straylight.Tools.Builder.csproj" />
+    <Project Path="Source/Tools/Language/Straylight.Tools.Language.csproj" />
     <Project Path="Source/Tools/Project/Straylight.Tools.Project.csproj" />
     <Project Path="Source/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.csproj" />
   </Folder>
@@ -149,6 +150,7 @@
   </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="Tests/Tools/Builder/Straylight.Tools.Builder.Tests.csproj" />
+    <Project Path="Tests/Tools/Language/Straylight.Tools.Language.Tests.csproj" />
     <Project Path="Tests/Tools/Project/Straylight.Tools.Project.Tests.csproj" />
     <Project Path="Tests/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.Tests.csproj" />
   </Folder>

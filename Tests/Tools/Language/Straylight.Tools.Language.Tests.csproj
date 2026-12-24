@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Tools/Language/Straylight.Tools.Language.csproj" />
+  </ItemGroup>
+</Project>

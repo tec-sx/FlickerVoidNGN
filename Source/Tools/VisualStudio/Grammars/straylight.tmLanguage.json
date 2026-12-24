@@ -1,0 +1,39 @@
+{
+  "name": "Straylight",
+  "scopeName": "source.straylight",
+  "fileTypes": [
+    "slact", "slactor", "slanim", "slblend", "slcharacter", "slclip", "slcompression", "sldata", "slentity", "slenv", "slflare", "slflow",
+    "slfoliage", "slimport", "slinput", "sllens", "slmaster", "slmat", "slmatter", "slmix", "slmood", "slmotions", "slmusic",
+    "slproject", "slprop", "slquest", "slscene", "slsenses", "slsequence", "slsettings", "slshader", "slskeleton",
+    "slsolid", "slsound", "slspeaker", "slstates", "slstrings", "sltags", "slterrain", "sltexture", "slvehicle", "slwater"
+  ],
+  "patterns": [ { "include": "#value" } ],
+  "repository": {
+    "value": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#field" },
+        { "include": "#text" },
+        { "name": "constant.numeric.straylight", "match": "-?\\b\\d+(\\.\\d+)?([eE][+-]?\\d+)?\\b" },
+        { "name": "constant.language.straylight", "match": "\\b(true|false|null)\\b" },
+        { "name": "punctuation.straylight", "match": "[{}\\[\\],:]" }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.double-slash.straylight", "match": "//.*$" },
+        { "name": "comment.block.straylight", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "field": {
+      "name": "support.type.property-name.straylight",
+      "match": "\"(\\\\.|[^\"\\\\])*\"(?=\\s*:)"
+    },
+    "text": {
+      "name": "string.quoted.double.straylight",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [ { "name": "constant.character.escape.straylight", "match": "\\\\(u[0-9a-fA-F]{4}|.)" } ]
+    }
+  }
+}

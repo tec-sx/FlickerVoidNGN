@@ -1,0 +1,36 @@
+name: Visual Studio extension
+
+# Made only when it or the language server in it changed; the extension to install is the run's artifact.
+on:
+  push:
+    paths:
+      - Source/Tools/VisualStudio/**
+      - Source/Tools/Language/**
+      - .github/workflows/visual-studio.yml
+
+jobs:
+  extension:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build the extension
+        run: dotnet build Source/Tools/VisualStudio -c Release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Straylight.VisualStudio
+          path: artifacts/bin/Straylight.Tools.VisualStudio/release/*.vsix
+          if-no-files-found: error
+      - name: Open a wrong settings file in Visual Studio with the extension installed
+        run: pwsh -File .github/scripts/try-visual-studio-extension.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Visual Studio
+          path: ${{ runner.temp }}/try/out
