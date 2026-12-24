@@ -37,10 +37,7 @@ public static class PropPresets
     public static JsonObject Read(int preset, ResourceManager resources)
     {
         string text = ReadText(preset, resources);
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        JsonNode file = JsonNode.Parse(text, null, options)!;
+        JsonNode file = JsonNode.Parse(text, null, JsonFiles.DocumentOptions)!;
         return file.AsObject();
     }
 

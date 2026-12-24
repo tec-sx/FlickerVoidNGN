@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Assets;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.References;
 
@@ -577,7 +578,7 @@ public sealed partial class ReferenceGraphViewModel : ObservableObject, ICanvasG
         try
         {
             byte[] bytes = File.ReadAllBytes(fullPath);
-            using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using JsonDocument document = JsonDocument.Parse(bytes, JsonFiles.DocumentOptions);
             if (!document.RootElement.TryGetProperty("nodes", out JsonElement nodes) || nodes.ValueKind != JsonValueKind.Array)
             {
                 return [];

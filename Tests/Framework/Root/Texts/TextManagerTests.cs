@@ -57,6 +57,14 @@ public class TextManagerTests
     }
 
     [Fact]
+    public void ATableMayHoldCommentsAndTrailingCommas()
+    {
+        StringTable table = StringTable.Read("{\n  // Polish.\n  \"culture\": \"pl\",\n  \"texts\": { \"Item.Ale.Name\": \"Piwo\", },\n}");
+
+        table.Count.Should().Be(1);
+    }
+
+    [Fact]
     public void ATextDeclaredInCodeIsFoundByItsKey()
     {
         using TextManagerTestsBuilder builder = new TextManagerTestsBuilder();

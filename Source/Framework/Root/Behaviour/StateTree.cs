@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
@@ -21,7 +22,6 @@ public sealed class StateTree
     /// <summary>Seconds between an agent's turns when the file names none.</summary>
     public const float DefaultTurnSeconds = 0.5f;
 
-    private static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
     private static readonly string[] TriggerNames = new string[] { "turn", "succeeded", "failed", "completed" };
 
     public readonly string Path;
@@ -196,7 +196,7 @@ public sealed class StateTree
     {
         try
         {
-            Utf8JsonReader reader = new Utf8JsonReader(json, ReaderOptions);
+            Utf8JsonReader reader = new Utf8JsonReader(json, JsonFiles.ReaderOptions);
             JsonElement root = JsonElement.ParseValue(ref reader);
             return Read(root, path, types, rules, tags);
         }
@@ -259,14 +259,6 @@ public sealed class StateTree
         }
 
         return found;
-    }
-
-    private static JsonReaderOptions CreateReaderOptions()
-    {
-        JsonReaderOptions options = new JsonReaderOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 
     private struct PendingTransition

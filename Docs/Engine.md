@@ -118,7 +118,7 @@ The `ResourceManager` reads every file through one set of relative paths (forwar
 
 `BuiltReader` reads the bytes of a binary file the content build or a bake wrote (models, probes, clips, rigs), copying only what is asked for as a list and trusting nothing in it: a length is held against the bytes left before anything is made for it, a number is finite and at most 1e9 either way, and whatever is damaged is one `InvalidDataException`. The kind's own reader checks what the values mean together.
 
-`JsonFiles` is the one way the engine reads and writes JSON: comments and trailing commas allowed, a broken file named at the front of the message, writing indented, and `Merge` and `Diff` for settings laid over each other.
+`JsonFiles` is the one way the engine reads and writes JSON: comments and trailing commas allowed, a broken file named at the front of the message, writing indented, and `Merge` and `Diff` for settings laid over each other. Whoever parses a document itself does it with `JsonFiles.DocumentOptions`, and takes a value out of it by `Read` or `GetText`, as a document's own text still holds the comments.
 
 ## Managers
 

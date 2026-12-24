@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.References;
 
@@ -28,8 +29,6 @@ public static partial class ContentNames
 
     /// <summary>The extensions of the files content names besides its own <c>.sl</c> kinds: images, models, sounds and shaders.</summary>
     private static readonly string[] SourceExtensions = new string[] { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".dds", ".glb", ".gltf", ".bin", ".wav", ".ogg", ".hlsl" };
-
-    private static readonly JsonDocumentOptions ParseOptions = CreateParseOptions();
 
     public static NamedContent Read(string path, byte[] json)
     {
@@ -284,7 +283,7 @@ public static partial class ContentNames
     {
         try
         {
-            return JsonDocument.Parse(json, ParseOptions);
+            return JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         }
         catch (JsonException)
         {
@@ -339,14 +338,6 @@ public static partial class ContentNames
 
             index++;
         }
-    }
-
-    private static JsonDocumentOptions CreateParseOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 
     [GeneratedRegex("\"([^\"\\r\\n]*)\"")]

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Sound;
 using Straylight.Framework.Reading;
 
@@ -9,8 +10,6 @@ namespace Straylight.Framework.Audio;
 /// <summary>What Audio's files and the extensions that read the same way share beyond <see cref="FieldReader"/>: parsing and buses.</summary>
 public static class AudioReading
 {
-    private static readonly JsonDocumentOptions Options = CreateOptions();
-
     private static readonly string[] BusNames = new string[] { "master", "music", "ambience", "effects", "dialogue", "interface" };
 
     /// <summary>Parses a whole file, comments and trailing commas allowed; a file that is not JSON throws <see cref="InvalidDataException"/>.</summary>
@@ -18,7 +17,7 @@ public static class AudioReading
     {
         try
         {
-            return JsonDocument.Parse(file, Options);
+            return JsonDocument.Parse(file, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -51,13 +50,5 @@ public static class AudioReading
     public static string GetBusName(AudioBusType bus)
     {
         return BusNames[(int)bus];
-    }
-
-    private static JsonDocumentOptions CreateOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 }

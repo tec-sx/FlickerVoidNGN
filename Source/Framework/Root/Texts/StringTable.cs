@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Texts;
@@ -31,7 +32,7 @@ public sealed class StringTable
 
     public static StringTable Read(string json)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
+        using JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         JsonElement root = document.RootElement;
         FieldReader fields = FieldReader.ForRule(root, "the table");
         string culture = fields.Text("culture"u8, "");

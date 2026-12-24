@@ -49,7 +49,7 @@ public static class FittingCatalog
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(text);
+            document = JsonDocument.Parse(text, JsonFiles.DocumentOptions);
         }
         catch (JsonException)
         {

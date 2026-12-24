@@ -209,13 +209,10 @@ internal static class TerrainFiles
             return null;
         }
 
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             using Stream file = resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(file, options);
+            using JsonDocument document = JsonDocument.Parse(file, JsonFiles.DocumentOptions);
             FieldReader fields = FieldReader.ForFile(document.RootElement, path, problems);
             return ReadHead(in fields, path, tags);
         }

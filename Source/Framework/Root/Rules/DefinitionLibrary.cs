@@ -198,7 +198,7 @@ public sealed class DefinitionLibrary
     /// <summary>One definition of the kind named, or of its <c>"type"</c> when none is; null when that kind was not declared; with neither it throws.</summary>
     public Definition? Read(string json, string? kindName)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
+        using JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         JsonElement root = document.RootElement;
         FieldReader fields = FieldReader.ForFile(root, _file, _problems);
         string? name = fields.Text("type"u8, string.Empty);

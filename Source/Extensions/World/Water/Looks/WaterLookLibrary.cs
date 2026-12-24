@@ -14,8 +14,6 @@ namespace Straylight.Extensions.Water.Looks;
 /// </summary>
 public sealed class WaterLookLibrary : IDisposable
 {
-    private static readonly JsonDocumentOptions Options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private readonly ResourceManager _resources;
     private readonly LogCategory _log;
     private readonly HashSet<string> _told = new HashSet<string>(StringComparer.Ordinal);
@@ -67,7 +65,7 @@ public sealed class WaterLookLibrary : IDisposable
         try
         {
             using Stream stream = _resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, Options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             _problems.Clear();
             WaterLook look = WaterLook.Read(document.RootElement, path, _problems);
             for (int i = 0; i < _problems.Count; i++)

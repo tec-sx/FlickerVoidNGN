@@ -13,13 +13,11 @@ namespace Straylight.Engine.Graphics.Materials;
 /// </summary>
 public static class MaterialJson
 {
-    private static readonly JsonDocumentOptions Options = CreateOptions();
-
     public static JsonDocument Parse(Stream file, string path)
     {
         try
         {
-            return JsonDocument.Parse(file, Options);
+            return JsonDocument.Parse(file, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -280,13 +278,5 @@ public static class MaterialJson
     private static ResourceException Unknown(string path, string name)
     {
         return new ResourceException(path, path + ": '" + name + "' is not a property of this kind of file.", null);
-    }
-
-    private static JsonDocumentOptions CreateOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 }

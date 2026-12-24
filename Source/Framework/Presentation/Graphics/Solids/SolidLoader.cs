@@ -21,13 +21,10 @@ internal sealed class SolidLoader : IResourceLoader<Solid>
 
     public Solid Load(Stream file, string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(file, options);
+            document = JsonDocument.Parse(file, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {

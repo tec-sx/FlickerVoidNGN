@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets;
 
@@ -67,13 +68,10 @@ public abstract class ContentDocument<T>
     private static JsonObject ReadObject(UnsavedContent content, string path)
     {
         byte[] contents = content.Read(path);
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         JsonNode? root;
         try
         {
-            root = JsonNode.Parse(contents, null, options);
+            root = JsonNode.Parse(contents, null, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {

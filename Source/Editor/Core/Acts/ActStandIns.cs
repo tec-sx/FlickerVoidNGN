@@ -196,13 +196,10 @@ public static class ActStandIns
     // How high over a character's place the ground under its feet is, as its file says.
     private static float ReadFloor(ResourceManager resources, string path)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
         try
         {
             using Stream stream = resources.Open(path);
-            using JsonDocument document = JsonDocument.Parse(stream, options);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
             JsonElement feet;
             JsonElement floor;
             if (document.RootElement.TryGetProperty("feet", out feet) && feet.TryGetProperty("floor", out floor))

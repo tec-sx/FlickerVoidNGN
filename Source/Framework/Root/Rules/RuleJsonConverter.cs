@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Framework.Rules;
 
@@ -31,7 +32,7 @@ internal sealed class RuleJsonConverter<T> : JsonConverter<T> where T : class
     {
         JsonElement data = JsonElement.ParseValue(ref reader);
         T value = Make(data);
-        string text = data.GetRawText();
+        string text = JsonFiles.GetText(data);
         _texts.AddOrUpdate(value, text);
         return value;
     }

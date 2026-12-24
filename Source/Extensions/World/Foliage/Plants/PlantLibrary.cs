@@ -31,8 +31,6 @@ public sealed class PlantLibrary : IDisposable
     /// <summary>The Leaf master's number for how much of the leaves the season drops.</summary>
     private const string FallsParameter = "falls";
 
-    private static readonly JsonDocumentOptions Options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private static readonly string[] StrokeNames = Enum.GetNames<StrokeType>();
 
     private readonly GraphicsManager? _graphics;
@@ -86,7 +84,7 @@ public sealed class PlantLibrary : IDisposable
     /// <summary>Grows a plant from a file's text that is in no library, for an editor of it, which disposes of it; what is wrong in the text is told.</summary>
     public Plant Grow(string name, string text, List<string> problems)
     {
-        using JsonDocument document = JsonDocument.Parse(text, Options);
+        using JsonDocument document = JsonDocument.Parse(text, JsonFiles.DocumentOptions);
         PlantFile file = PlantFileReader.Read(document.RootElement, name, problems);
         return Grow(name, file);
     }
@@ -371,7 +369,7 @@ public sealed class PlantLibrary : IDisposable
     private static PlantFile Parse(ResourceManager resources, string path, List<string> problems)
     {
         using Stream stream = resources.Open(path);
-        using JsonDocument document = JsonDocument.Parse(stream, Options);
+        using JsonDocument document = JsonDocument.Parse(stream, JsonFiles.DocumentOptions);
         return PlantFileReader.Read(document.RootElement, path, problems);
     }
 

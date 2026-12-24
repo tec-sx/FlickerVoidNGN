@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Scenes;
@@ -16,8 +17,6 @@ public sealed class SceneFile
 {
     /// <summary>The key of the transform's rows; the transform holds the entity's place under its parent.</summary>
     public const string TransformKey = "transform";
-
-    private static readonly JsonDocumentOptions DocumentOptions = CreateDocumentOptions();
 
     private readonly EntityId[] _ids;
     private readonly EntityId[] _parents;
@@ -149,7 +148,7 @@ public sealed class SceneFile
         JsonElement root;
         try
         {
-            JsonDocument document = JsonDocument.Parse(json, DocumentOptions);
+            JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
             root = document.RootElement;
         }
         catch (JsonException exception)
@@ -326,14 +325,6 @@ public sealed class SceneFile
         }
 
         return value.GetString();
-    }
-
-    private static JsonDocumentOptions CreateDocumentOptions()
-    {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.CommentHandling = JsonCommentHandling.Skip;
-        options.AllowTrailingCommas = true;
-        return options;
     }
 
     private void IndexKinds()

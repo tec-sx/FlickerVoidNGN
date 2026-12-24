@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
@@ -203,7 +204,7 @@ public readonly ref struct FieldReader
         T? value = null;
         if (IsObject)
         {
-            value = Data.Deserialize(json);
+            value = JsonFiles.Read(Data, json);
         }
 
         if (value is null)
@@ -464,7 +465,7 @@ public readonly ref struct FieldReader
             return ConditionSet.Empty;
         }
 
-        json = value.GetRawText();
+        json = JsonFiles.GetText(value);
         try
         {
             return rules.ReadConditions(value);
@@ -486,7 +487,7 @@ public readonly ref struct FieldReader
             return EffectList.Empty;
         }
 
-        json = value.GetRawText();
+        json = JsonFiles.GetText(value);
         try
         {
             return rules.ReadEffects(value);
