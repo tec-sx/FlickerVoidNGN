@@ -12,7 +12,7 @@ public abstract class DebugWindow
 
     public bool IsOpen;
 
-    /// <summary>The size it opens at the first time, in pixels; zero is as large as what it shows.</summary>
+    /// <summary>The size it opens at the first time, in pixels of a screen 1080 high; zero is as large as what it shows.</summary>
     public Vector2 FirstSize = new Vector2(320, 440);
 
     protected DebugWindow(string title, string menu)

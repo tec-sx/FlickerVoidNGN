@@ -10,7 +10,7 @@ namespace Straylight.Extensions.Debug;
 /// <summary>
 /// The debug page: a Dear ImGui context of its own, a bar of menus listing the windows, the windows open, and the frame's rate. F1
 /// shows and hides it. While shown it is handed the frame's keys and mouse, and says whether it wants them, so the game reads none
-/// it took; hidden, it builds nothing and wants nothing.
+/// it took; hidden, it builds nothing and wants nothing. On a screen higher than 1080 pixels it is larger by as much, by quarters.
 /// </summary>
 public sealed unsafe class DebugInterface : IDisposable
 {
@@ -19,12 +19,17 @@ public sealed unsafe class DebugInterface : IDisposable
     /// <summary>How many frames the frame rate is averaged over.</summary>
     private const int AveragedFrames = 60;
 
+    /// <summary>The height of a screen it is drawn at its own size on, in pixels.</summary>
+    private const float PlainHeight = 1080;
+
     private readonly ImGuiContextPtr _context;
     private readonly List<DebugWindow> _windows = new List<DebugWindow>();
     private readonly DebugText _summary = new DebugText();
     private readonly List<string> _menus = new List<string>();
     private readonly float[] _frames = new float[AveragedFrames];
+    private readonly ImGuiStyle _plainStyle;
     private ImDrawDataPtr _drawData;
+    private float _scale = 1;
     private bool _hasDrawData;
     private int _frameCount;
     private int _nextFrame;
@@ -39,6 +44,8 @@ public sealed unsafe class DebugInterface : IDisposable
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
         io.IniFilename = null;
         ImGui.StyleColorsDark();
+        ImGuiStylePtr style = ImGui.GetStyle();
+        _plainStyle = *style.Handle;
         ImGui.SetCurrentContext(previous);
     }
 
@@ -156,9 +163,17 @@ public sealed unsafe class DebugInterface : IDisposable
             Feed(io, input);
         }
 
+        float scale = MathF.Max(MathF.Round(height * 4 / PlainHeight) / 4, 1);
+        ImGuiCond sizing = ImGuiCond.FirstUseEver;
+        if (scale != _scale)
+        {
+            Scale(scale);
+            sizing = ImGuiCond.Always;
+        }
+
         ImGui.NewFrame();
         DrawBar();
-        DrawWindows();
+        DrawWindows(sizing);
         ImGui.Render();
         _drawData = ImGui.GetDrawData();
         _hasDrawData = true;
@@ -246,6 +261,16 @@ public sealed unsafe class DebugInterface : IDisposable
         }
     }
 
+    // From the plain style each time, as ImGui rounds what it scales.
+    private void Scale(float scale)
+    {
+        ImGuiStylePtr style = ImGui.GetStyle();
+        *style.Handle = _plainStyle;
+        style.ScaleAllSizes(scale);
+        style.FontScaleDpi = scale;
+        _scale = scale;
+    }
+
     private void DrawBar()
     {
         if (!ImGui.BeginMainMenuBar())
@@ -283,12 +308,12 @@ public sealed unsafe class DebugInterface : IDisposable
         _summary.Add(FramesPerSecond, "0").Add(" fps  ").Add(FrameMilliseconds, "0.0").Add(" ms");
         Vector2 size = ImGui.CalcTextSize(_summary.Bytes);
         float width = ImGui.GetWindowWidth();
-        ImGui.SameLine(width - size.X - 16);
+        ImGui.SameLine(width - size.X - (16 * _scale));
         ImGui.TextUnformatted(_summary.Bytes);
         ImGui.EndMainMenuBar();
     }
 
-    private void DrawWindows()
+    private void DrawWindows(ImGuiCond sizing)
     {
         for (int i = 0; i < _windows.Count; i++)
         {
@@ -299,7 +324,7 @@ public sealed unsafe class DebugInterface : IDisposable
             }
 
             bool open = true;
-            ImGui.SetNextWindowSize(window.FirstSize, ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(window.FirstSize * _scale, sizing);
             if (ImGui.Begin(window.Title, ref open, ImGuiWindowFlags.None))
             {
                 window.Draw();
