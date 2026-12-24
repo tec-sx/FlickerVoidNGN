@@ -30,6 +30,7 @@ public sealed class KitCopierTests : IDisposable
 
         string project = _builder.Read("Harbour/Source/Quests/Harbour.Quests.csproj");
         project.Should().Contain("Include=\"$(FlickerVoidEngine)Source/Framework/Root/Straylight.Framework.csproj\"");
+        project.Should().Contain("Project=\"$(FlickerVoidEngine)Source/Straylight.Views.targets\"");
         project.Should().Contain("<KitCommit>" + commit + "</KitCommit>");
     }
 

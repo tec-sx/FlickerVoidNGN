@@ -19,7 +19,7 @@
 .arrow { align: center; fill: $tint; line: 1 $ink; }
 .storeys { align: left top; margin: 20; width: 132; gap: -1; }
 .here { width: 3; align: left stretch; fill: $accent; }
-.card { align: right top; margin: 20; width: 380;
+.card { align: right top; margin: 23; width: 374;
   .follows { color: $accent; align: right; }
   .name { margin: 8 0 0 0; trim: true; }
   .rule { margin: 14 0 8 0; }

@@ -17,6 +17,7 @@ internal sealed class KitTestsBuilder : IDisposable
               <ItemGroup>
                 <ProjectReference Include="../../../Framework/Root/Straylight.Framework.csproj" />
               </ItemGroup>
+              <Import Project="../../../Straylight.Views.targets" />
             </Project>
             """);
         Write(QuestsKit, """

@@ -1,13 +1,13 @@
 .hud { padding: 32; hits: none; }
 .panel { corners: cut 12 0; }
-.top { size: 640 44; align: center top; corners: cut 10 0; }
+.top { size: 634 38; align: center top; corners: cut 10 0; }
 .left { align: left top; }
-.right { width: 280; align: right top; visible: false;
+.right { width: 274; align: right top; visible: false;
   &.filled { visible: true; }
   &.telling { visible: true; }
 }
 .over { align: right bottom; margin: 0 3 95 0; }
-.acts { min-height: 76; align: stretch bottom; }
+.acts { min-height: 70; align: stretch bottom; }
 .now { align: stretch center; }
 .key { align: right center; }
 .notes .rule { margin: 10 0 6 0; }

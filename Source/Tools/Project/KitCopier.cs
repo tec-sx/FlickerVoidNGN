@@ -69,6 +69,12 @@ public sealed class KitCopier
             include.Value = MoveReference(include.Value, source, name);
         }
 
+        foreach (XElement import in document.Descendants("Import"))
+        {
+            XAttribute path = import.Attribute("Project")!;
+            path.Value = MoveReference(path.Value, source, name);
+        }
+
         if (commit is not null)
         {
             XElement property = new XElement(CommitProperty, commit.Trim());

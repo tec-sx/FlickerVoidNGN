@@ -3,7 +3,7 @@ namespace Straylight.Tools.Project;
 /// <summary>Copies a folder with one name in it replaced by another, in the files' own names and in what they say.</summary>
 public static class RenamedCopy
 {
-    private static readonly string[] TextTypes = new string[] { ".cs", ".xaml", ".xml", ".csproj", ".props", ".slproject" };
+    private static readonly string[] TextTypes = new string[] { ".cs", ".slview", ".xml", ".csproj", ".props", ".slproject" };
 
     /// <summary>Writes the copy; a file of a type that isn't code or a project's text is copied as it is.</summary>
     public static void Write(string source, string target, string name, string newName)
