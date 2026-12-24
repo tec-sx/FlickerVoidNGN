@@ -11,6 +11,9 @@ namespace Straylight.Tools.Builder;
 public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
 {
     private const string BlenderExtension = ".blend";
+    private const string LockFileName = ".build-lock";
+    private const int WaitMilliseconds = 50;
+    private const int MostWaitMilliseconds = 600_000;
 
     private readonly CopyImporter _copy = new();
 
@@ -26,6 +29,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
             throw new ArgumentException($"The output folder {output} can't be inside the source folder {source}.", nameof(outputDirectory));
         }
 
+        using FileStream alone = TakeAlone(output);
         BuildCache cache = BuildCache.Load(output);
         List<string> built = [];
         List<string> skipped = [];
@@ -71,6 +75,26 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
         }
 
         return new BuildReport(built, skipped, failed, removed);
+    }
+
+    /// <summary>Waits until no other builder builds into the folder, and holds it until the file is closed.</summary>
+    private static FileStream TakeAlone(string output)
+    {
+        Directory.CreateDirectory(output);
+        string path = Path.Combine(output, LockFileName);
+        int waited = 0;
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (waited < MostWaitMilliseconds)
+            {
+                Thread.Sleep(WaitMilliseconds);
+                waited += WaitMilliseconds;
+            }
+        }
     }
 
     /// <summary>

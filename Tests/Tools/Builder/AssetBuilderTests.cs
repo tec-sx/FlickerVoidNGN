@@ -1,3 +1,5 @@
+using Straylight.Tools.Builder.Caching;
+
 namespace Straylight.Tools.Builder.Tests;
 
 public sealed class AssetBuilderTests : IDisposable
@@ -20,6 +22,39 @@ public sealed class AssetBuilderTests : IDisposable
         report.Built.Should().Equal("Notes/Hello.txt");
         _files.ReadOutput("Notes/Hello.upper").Should().Be("HELLO");
         _files.OutputExists("Notes/Hello.txt").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TwoBuildersOfOneFolderBuildEachFileOnce()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            _files.WithSource("Texts/" + i + ".txt", "text " + i);
+        }
+
+        AssetBuilder builder = _files.Build();
+        AssetBuilder other = _files.Build();
+
+        BuildReport[] reports = await Task.WhenAll(Task.Run(() => _files.BuildAll(builder)), Task.Run(() => _files.BuildAll(other)));
+
+        reports.Sum(report => report.Built.Count).Should().Be(20);
+        reports.Sum(report => report.Skipped.Count).Should().Be(20);
+        reports.Sum(report => report.Failed.Count).Should().Be(0);
+    }
+
+    [Fact]
+    public void ABuildWithNothingToDoLeavesTheCacheAsItIs()
+    {
+        _files.WithSource("Text.txt", "text");
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        string cache = Path.Combine(_files.OutputDirectory, BuildCache.FileName);
+        DateTime then = DateTime.UtcNow.AddHours(-1);
+        File.SetLastWriteTimeUtc(cache, then);
+
+        _files.BuildAll(builder);
+
+        File.GetLastWriteTimeUtc(cache).Should().BeCloseTo(then, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
