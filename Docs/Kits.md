@@ -29,7 +29,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 
 - `Source/Kits/<Group>/<Name>/Straylight.Kits.<Name>.csproj`, tests under `Tests/Kits/<Group>/<Name>`. The group only sorts the folders and is in no name: `Protagonist` is what the player's character can do (Abilities, Attributes, Driving, Handling, Interaction, Inventory), `World` who and what it meets (Creatures, Map), `Narrative` what is told (Dialogue, Story). The Interface kit is in `Source/Kits/Interface`.
 - A kit's content goes under `Content/Kits/<Name>` for any program that references it, as an extension's goes under `Content/Extensions/<Name>` (`Source/Tools/Builder/Straylight.Tools.Builder.targets`).
-- **Folders by subject.** A project or folder past about 15 files gets folders named for what a reader looks for, never for a role (no `Systems`, `Kinds` or `Data`); one subject may fill a folder further. The entry type and what every folder uses stay at the root, and namespaces follow folders. The table above gives each kit's.
+- **Folders by subject**, as in the Engine (`Docs/Engine.md`, Layout); the table above gives each kit's.
 
 ## Abilities
 
