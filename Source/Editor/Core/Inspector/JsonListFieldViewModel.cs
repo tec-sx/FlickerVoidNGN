@@ -146,7 +146,7 @@ public sealed partial class JsonListFieldViewModel : FieldViewModel
     internal void ChangeKind(RuleFieldViewModel item, string kind)
     {
         int index = Items.IndexOf(item);
-        RuleForm? form = _list.Rules!.FindForm(kind);
+        RuleForm? form = _list.FindForm(kind);
         if (index < 0 || form is null)
         {
             return;
@@ -235,6 +235,14 @@ public sealed partial class JsonListFieldViewModel : FieldViewModel
     // Conditions or effects by what the list holds, or, empty, by what it is called.
     private void FindKinds()
     {
+        IReadOnlyDictionary<string, RuleForm>? forms = _list.Forms;
+        if (forms is not null)
+        {
+            List<string> kinds = new List<string>(forms.Keys);
+            ShowKinds(kinds);
+            return;
+        }
+
         RuleTypes? rules = _list.Rules;
         if (rules is null)
         {
@@ -258,11 +266,14 @@ public sealed partial class JsonListFieldViewModel : FieldViewModel
             names = rules.EffectNames;
         }
 
-        if (names is null)
+        if (names is not null)
         {
-            return;
+            ShowKinds(names);
         }
+    }
 
+    private void ShowKinds(IReadOnlyCollection<string> names)
+    {
         _kindNames.AddRange(names);
         _kindNames.Sort(StringComparer.Ordinal);
         for (int i = 0; i < _kindNames.Count; i++)

@@ -24,7 +24,7 @@ public sealed partial class RuleFieldViewModel : FieldViewModel
     {
         _list = list;
         KindName = kind;
-        RuleForm? form = rule.Rules!.FindForm(kind);
+        RuleForm? form = rule.FindForm(kind);
         JsonObject? held = rule.Get() as JsonObject;
         List<string> keys = new List<string>();
         if (form is not null)

@@ -171,28 +171,14 @@ public sealed class RuleTypes
             return null;
         }
 
-        form = new RuleForm(type);
-        using JsonDocument empty = JsonDocument.Parse("{}");
-        FieldReader fields = FieldReader.ForForm(empty.RootElement, form);
-        try
-        {
-            if (condition is not null)
-            {
-                condition(fields);
-            }
-            else
-            {
-                effect!(fields);
-            }
-        }
-        catch (Exception exception) when (IsDataFault(exception))
-        {
-        }
-
         if (condition is not null)
         {
-            fields.Localized("failureText"u8);
-            fields.Switch("not"u8, false);
+            form = RuleForm.Of(type, condition);
+            form.Fill(ReadShared);
+        }
+        else
+        {
+            form = RuleForm.Of(type, effect!);
         }
 
         _forms.Add(type, form);
@@ -219,6 +205,13 @@ public sealed class RuleTypes
     {
         return exception is JsonException || exception is InvalidOperationException || exception is KeyNotFoundException
             || exception is ArgumentException || exception is FormatException || exception is InvalidDataException;
+    }
+
+    // The fields every condition takes beside its own.
+    private static bool ReadShared(FieldReader fields)
+    {
+        fields.Localized("failureText"u8);
+        return fields.Switch("not"u8, false);
     }
 
     /// <summary>

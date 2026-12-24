@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Core.Inspector;
 
@@ -29,11 +31,17 @@ public interface IJsonRoot
     bool NamesTag(string key);
 
     /// <summary>The kinds of condition and effect the game has, for the lists of them in the object; null with no game.</summary>
-    Straylight.Framework.Rules.RuleTypes? Rules { get; }
+    RuleTypes? Rules { get; }
 
     /// <summary>The scene whose entities a field naming one picks from, or null with none open.</summary>
     EditorScene? Scene { get; }
 
     /// <summary>The lowest and highest a number field with the key takes, such as a fog's density of 0 or more; false for a free number.</summary>
     bool TryGetRange(string key, out double minimum, out double maximum);
+
+    /// <summary>The kinds a list of the object's own with the key takes where they are none of <see cref="Rules"/>, each with its fields; null for any other.</summary>
+    IReadOnlyDictionary<string, RuleForm>? GetForms(string key)
+    {
+        return null;
+    }
 }

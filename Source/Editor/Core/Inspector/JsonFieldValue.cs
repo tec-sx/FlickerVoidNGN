@@ -49,7 +49,10 @@ public sealed class JsonFieldValue : IEditableValue
         Key = key;
         JsonNode? node = Read();
         Label = GetLabel(key, node, IsItem());
-        Type = GetType(key, node);
+        JsonArray? list = node as JsonArray;
+        // An empty list whose kinds the root names tells that it is one.
+        bool isRules = list is not null && list.Count == 0 && path.Length == 1 && root.GetForms(key) is not null;
+        Type = isRules ? typeof(JsonArray) : GetType(key, node);
     }
 
     public string Key { get; }
@@ -124,22 +127,31 @@ public sealed class JsonFieldValue : IEditableValue
         get { return _root.Rules; }
     }
 
+    /// <summary>The kinds the list this is or sits in takes, where its root names them rather than its game; null for any other.</summary>
+    public IReadOnlyDictionary<string, RuleForm>? Forms
+    {
+        get { return _path.Length == 0 ? null : _root.GetForms(_path[0]); }
+    }
+
+    /// <summary>The fields a kind of rule takes here; null for one that isn't known.</summary>
+    public RuleForm? FindForm(string kind)
+    {
+        IReadOnlyDictionary<string, RuleForm>? forms = Forms;
+        if (forms is not null)
+        {
+            RuleForm? form;
+            forms.TryGetValue(kind, out form);
+            return form;
+        }
+
+        return _root.Rules?.FindForm(kind);
+    }
+
     // What the kind of the rule it sits in says of its fields.
     private RuleForm? FindForm()
     {
-        RuleTypes? rules = _root.Rules;
-        string? rule = null;
-        if (rules is not null && _path.Length > 0)
-        {
-            rule = FindRule();
-        }
-
-        if (rule is null)
-        {
-            return null;
-        }
-
-        return rules!.FindForm(rule);
+        string? rule = _path.Length > 0 ? FindRule() : null;
+        return rule is null ? null : FindForm(rule);
     }
 
     /// <summary>The scene whose entities a value naming one picks from, or null.</summary>
