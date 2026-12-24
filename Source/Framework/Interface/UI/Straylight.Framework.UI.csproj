@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="Noesis.GUI" />
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="ILLink.Descriptors.xml" LogicalName="ILLink.Descriptors.xml" />
+    <!-- Reads the pictures views name: PNG and JPEG. -->
+    <PackageReference Include="StbImageSharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../Input/Straylight.Framework.Input.csproj" />
+    <ProjectReference Include="../Elements/Straylight.Framework.Elements.csproj" />
+    <ProjectReference Include="../Painting/Straylight.Framework.Painting.csproj" />
     <ProjectReference Include="../../Gameplay/Animation/Straylight.Framework.Animation.csproj" />
     <ProjectReference Include="../../Presentation/Direction/Straylight.Framework.Direction.csproj" />
     <ProjectReference Include="../../Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
@@ -15,4 +15,5 @@
     <ProjectReference Include="../../../Engine/Input/Straylight.Engine.Input.csproj" />
     <ProjectReference Include="../../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
   </ItemGroup>
+  <Import Project="../../../Straylight.Views.targets" />
 </Project>

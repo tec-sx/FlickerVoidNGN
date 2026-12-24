@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
-using Straylight.Framework.Texts;
-using Straylight.Framework.UI.Controls;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Menus;
 
@@ -13,19 +11,16 @@ namespace Straylight.Framework.UI.Menus;
 /// A tree of up to three levels shown as one view: pages, their sections, a section's parts, each level as tabs with one chosen, down
 /// to the content shown. Open on the <see cref="MenuStack"/>, it holds its input context, may hold the game paused, and as the top
 /// menu reads the menu actions: the pages turn round, the section keys open a page's sections, and Back answers a question no,
-/// then lets the content shown take it, then closes the menu. Its view binds to it through the kit's view model.
+/// then lets the content shown take it, then closes the menu. Its view shows the kit's model around it.
 /// </summary>
-public sealed class Menu : INotifyPropertyChanged
+public sealed partial class Menu : ViewModel
 {
     /// <summary>Pages, sections and parts.</summary>
     public const int MaxLevels = 3;
 
-    private static readonly PropertyChangedEventArgs OpenChanged = new PropertyChangedEventArgs(nameof(IsOpen));
-    private static readonly PropertyChangedEventArgs PageChanged = new PropertyChangedEventArgs(nameof(Page));
-    private static readonly PropertyChangedEventArgs CurrentChanged = new PropertyChangedEventArgs(nameof(Current));
-    private static readonly PropertyChangedEventArgs QuestionChanged = new PropertyChangedEventArgs(nameof(Question));
+    /// <summary>What its view shows: the kit's model of the whole menu, which has this one in it.</summary>
+    public readonly ViewModel Shown;
 
-    public readonly View View;
     public readonly MenuNode Root;
 
     /// <summary>The context held while it is open, so only its actions are read; none holds none.</summary>
@@ -37,20 +32,16 @@ public sealed class Menu : INotifyPropertyChanged
     /// <summary>False keeps Back and <see cref="Close"/> from closing it, as the title's menu; the stack still can.</summary>
     public bool CanClose = true;
 
-    public UICommand BackCommand { get; }
-    public UICommand CloseCommand { get; }
-    public UICommand NextPageCommand { get; }
-    public UICommand PreviousPageCommand { get; }
+    /// <summary>On the screen while it is open.</summary>
+    internal View? View;
 
     private MenuStack? _stack;
-    private TextManager? _texts;
     private Question? _question;
     private MenuNode? _page;
     private MenuNode _current;
-    private bool _open;
-    private bool _focusPending;
+    private bool _isOpen;
 
-    public Menu(View view, MenuNode root)
+    public Menu(ViewModel shown, MenuNode root)
     {
         if (root.CountLevels() > MaxLevels)
         {
@@ -62,24 +53,18 @@ public sealed class Menu : INotifyPropertyChanged
             throw new ArgumentException("The root is another menu's, or a node of one.", nameof(root));
         }
 
-        View = view;
+        Shown = shown;
         Root = root;
         root.Owner = this;
         _page = root.Selected;
         _current = root.Leaf;
-        BackCommand = new UICommand(Back);
-        CloseCommand = new UICommand(Close);
-        NextPageCommand = new UICommand(NextPage);
-        PreviousPageCommand = new UICommand(PreviousPage);
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public bool IsOpen
     {
         get
         {
-            return _open;
+            return _isOpen;
         }
     }
 
@@ -195,13 +180,8 @@ public sealed class Menu : INotifyPropertyChanged
         }
 
         question.Menu = this;
-        if (_texts is not null)
-        {
-            question.Localize(_texts);
-        }
-
         _question = question;
-        PropertyChanged?.Invoke(this, QuestionChanged);
+        Changed();
     }
 
     internal void Answered(Question question)
@@ -212,18 +192,15 @@ public sealed class Menu : INotifyPropertyChanged
         }
 
         _question = null;
-        PropertyChanged?.Invoke(this, QuestionChanged);
+        Changed();
     }
 
-    internal void Opened(MenuStack stack, TextManager texts)
+    internal void Open(MenuStack stack)
     {
         _stack = stack;
-        _texts = texts;
-        Root.Localize(texts);
-        _open = true;
-        _focusPending = true;
+        _isOpen = true;
+        Changed();
         Root.Show(this);
-        PropertyChanged?.Invoke(this, OpenChanged);
     }
 
     internal void Shut()
@@ -234,22 +211,17 @@ public sealed class Menu : INotifyPropertyChanged
         }
 
         Root.Hide();
-        _open = false;
+        _isOpen = false;
         _stack = null;
-        PropertyChanged?.Invoke(this, OpenChanged);
+        Changed();
     }
 
-    internal void Localize()
+    /// <summary>Tells what one of its pages or an answer threw.</summary>
+    internal void Tell(string what, Exception thrown)
     {
-        if (_texts is null)
+        if (_stack is not null)
         {
-            return;
-        }
-
-        Root.Localize(_texts);
-        if (_question is not null)
-        {
-            _question.Localize(_texts);
+            _stack.Tell(what, thrown);
         }
     }
 
@@ -307,37 +279,20 @@ public sealed class Menu : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Once laid out after opening, hands the focus to its first control, a preferred one first.</summary>
-    internal void FocusFirst()
-    {
-        if (!_focusPending)
-        {
-            return;
-        }
-
-        _focusPending = false;
-        Focusing.First(View.Root);
-    }
-
-    internal void FocusAgain()
-    {
-        _focusPending = true;
-    }
-
     internal void TellSelectionChanged()
     {
         MenuNode? page = Root.Selected;
         if (page != _page)
         {
             _page = page;
-            PropertyChanged?.Invoke(this, PageChanged);
+            Changed();
         }
 
         MenuNode current = Root.Leaf;
         if (current != _current)
         {
             _current = current;
-            PropertyChanged?.Invoke(this, CurrentChanged);
+            Changed();
         }
     }
 

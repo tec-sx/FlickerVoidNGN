@@ -76,13 +76,16 @@ internal sealed class PaintSurfaceTestsBuilder : IDisposable
     }
 
     /// <summary>Draws the list at a size and reads the pixels, red in the lowest byte.</summary>
-    public uint[] Draw(int width, int height)
+    public uint[] Draw(int width, int height) => Draw(width, height, PaintArea.None);
+
+    /// <summary>Draws the list, and an area though nothing changed.</summary>
+    public uint[] Draw(int width, int height, PaintArea live)
     {
         // Rows are copied 256 bytes apart.
         int pitch = ((width * 4) + 255) & ~255;
         using CommandList commands = Device.CreateCommandList();
         commands.Begin();
-        GpuTexture texture = _surface.Draw(commands, width, height, List, _slot);
+        GpuTexture texture = _surface.Draw(commands, width, height, List, live, _slot);
         _slot = (_slot + 1) % 2;
         BufferDescription description = new BufferDescription((long)pitch * height, BufferUsage.CopyDestination, MemoryLocation.Readback);
         using GpuBuffer buffer = Device.CreateBuffer(description);
@@ -99,6 +102,22 @@ internal sealed class PaintSurfaceTestsBuilder : IDisposable
         }
 
         return pixels;
+    }
+
+    /// <summary>Gives a texture of one pixel another colour.</summary>
+    public void Fill(GpuTexture texture, byte[] pixel)
+    {
+        BufferDescription description = new BufferDescription(256, BufferUsage.CopySource, MemoryLocation.Upload);
+        using GpuBuffer buffer = Device.CreateBuffer(description);
+        buffer.Write(pixel);
+        using CommandList commands = Device.CreateCommandList();
+        commands.Begin();
+        commands.Barrier(texture, ResourceState.CopyDestination);
+        commands.CopyBufferToTexture(buffer, 0, texture);
+        commands.Barrier(texture, ResourceState.ShaderRead);
+        commands.End();
+        Device.Submit(commands);
+        Device.WaitIdle();
     }
 
     public void Dispose()

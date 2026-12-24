@@ -31,7 +31,7 @@ public sealed class SettingRowTestsBuilder : IDisposable
     {
         LocalizedText name = new LocalizedText("Setting.Vsync", "Vertical sync", null);
         LocalizedText about = new LocalizedText("Setting.Vsync.About", "Waits for the screen to draw each frame", null);
-        return new SettingRow(variable, name, about, Game.Game.Texts);
+        return new SettingRow(variable, name, about);
     }
 
     public void Dispose()

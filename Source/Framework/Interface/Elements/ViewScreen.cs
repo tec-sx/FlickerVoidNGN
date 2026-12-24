@@ -180,12 +180,12 @@ public sealed class ViewScreen
         Controls.ShowStages();
     }
 
-    /// <summary>Whether a scene shows that looks different each frame, so the screen is drawn again though its list stays the same.</summary>
-    public bool IsLive
+    /// <summary>The part of the target where scenes show, which is drawn again each frame though the list stays the same.</summary>
+    public PaintArea Live
     {
         get
         {
-            return Controls.IsLive;
+            return Controls.Live;
         }
     }
 

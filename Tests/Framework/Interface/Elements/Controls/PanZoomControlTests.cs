@@ -108,7 +108,7 @@ public sealed class PanZoomControlTests
         _model.With("Stage", picture).With("IsOpen", true);
         _screen.Build("""<Box visible="{IsOpen}"><Stage id="stage" scene="{Stage}" size="100 50" align="left top"/></Box>""", _model);
         picture.Size.Should().Be(new Vector2(100, 50));
-        _screen.Screen.IsLive.Should().BeTrue();
+        _screen.Screen.Live.Should().Be(new PaintArea(0, 0, 100, 50));
 
         _screen.Drag(new Vector2(20, 20), new Vector2(50, 20));
         picture.Dragged.Should().Be(new Vector2(30, 0));
@@ -119,7 +119,7 @@ public sealed class PanZoomControlTests
         _model["IsOpen"] = false;
         _screen.Update();
         picture.Size.Should().Be(Vector2.Zero);
-        _screen.Screen.IsLive.Should().BeFalse();
+        _screen.Screen.Live.IsNone.Should().BeTrue();
     }
 
     [Fact]

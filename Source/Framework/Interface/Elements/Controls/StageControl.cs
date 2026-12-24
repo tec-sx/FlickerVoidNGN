@@ -22,8 +22,13 @@ internal sealed class StageControl : ActingControl
 
     public StagePicture? Picture { get; private set; }
 
-    /// <summary>The painter's row of the group it was painted in.</summary>
+    /// <summary>The painter's row of the group it was painted in, and where in it.</summary>
     public int Row { get; set; }
+
+    public Vector2 Position { get; set; }
+
+    /// <summary>The pixels of the target it is seen on, whose picture is another each frame.</summary>
+    public PaintArea Area { get; private set; }
 
     public override void Say(ElementAttributeType attribute, in ViewValue value)
     {
@@ -91,12 +96,12 @@ internal sealed class StageControl : ActingControl
             return false;
         }
 
-        Matrix3x2 place = Controls.Painter.GetPlace(Row);
-        Vector2 size = Tree.Sizes[Node];
-        Vector2 across = Vector2.TransformNormal(new Vector2(size.X, 0), place);
-        Vector2 down = Vector2.TransformNormal(new Vector2(0, size.Y), place);
-        int width = Math.Max((int)MathF.Round(across.Length()), 1);
-        int height = Math.Max((int)MathF.Round(down.Length()), 1);
+        Vector2 least;
+        Vector2 most;
+        Vector2 onTarget = Controls.Painter.GetBounds(Row, Position, Tree.Sizes[Node], out least, out most);
+        Area = PaintArea.Cover(least, most);
+        int width = Math.Max((int)MathF.Round(onTarget.X), 1);
+        int height = Math.Max((int)MathF.Round(onTarget.Y), 1);
         _isShown = true;
         Picture.Show(width, height);
         return true;

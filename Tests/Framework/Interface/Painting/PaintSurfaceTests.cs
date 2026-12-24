@@ -287,6 +287,34 @@ public sealed class PaintSurfaceTests
     }
 
     [Fact]
+    public void ALiveAreaAloneIsDrawnAgainWhileNothingElseChanged()
+    {
+        using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();
+        TextureDescription description = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead | TextureUsage.CopyDestination);
+        using GpuTexture texture = builder.Device.CreateTexture(description, new byte[] { 200, 0, 0, 255 });
+        using GpuSampler sampler = builder.Device.CreateSampler(new SamplerDescription(SamplerFilter.Point, SamplerAddressMode.Clamp));
+        int group = builder.AddPlainGroup();
+        PaintBox box = new PaintBox(Vector2.Zero, new Vector2(8), PaintColor.Clear);
+        box.FillEntry = builder.List.AddPicture(new PaintPicture(texture, sampler));
+        builder.List.AddBox(group, box);
+        builder.List.AddBox(group, new PaintBox(Vector2.Zero, new Vector2(8), new PaintColor(0, 0, 255, 128)));
+        uint[] before = builder.Draw(8, 8);
+        builder.Fill(texture, new byte[] { 0, 200, 0, 255 });
+
+        uint[] still = builder.Draw(8, 8);
+        uint[] live = builder.Draw(8, 8, new PaintArea(-4, 2, 8, 3));
+
+        still.Should().Equal(before);
+        builder.Surface.Redrew.Should().BeFalse();
+        live[0].Should().Be(before[0]);
+        live[(3 * 8) + 4].Should().Be(before[0]);
+        PaintColor changed = new PaintColor(live[(3 * 8) + 3]);
+        ((int)changed.Red).Should().Be(0);
+        ((int)changed.Green).Should().BeInRange(98, 101, "what lies over it is laid over it again, once");
+        ((int)changed.Blue).Should().BeInRange(127, 129);
+    }
+
+    [Fact]
     public void OutlinesAddedLaterReachTheGpuHoweverManyThereAre()
     {
         using PaintSurfaceTestsBuilder builder = new PaintSurfaceTestsBuilder();

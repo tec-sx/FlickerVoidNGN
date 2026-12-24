@@ -1,21 +1,22 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Engine.Graphics.Samplers;
 using Straylight.Framework.Direction.Moods;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Painting.Shapes;
 using Straylight.Framework.Scenes;
-using Straylight.Framework.UI.Controls;
 
 namespace Straylight.Framework.UI.Stages;
 
 /// <summary>
 /// A small scene shown in the interface, such as the protagonist in a menu or an item turned to be looked at: its scene loaded apart
-/// from the game's, its looks, lights and volumes on a layer of its own, its actors playing by real seconds. While a
-/// <see cref="StageView"/> shows it, a view of its own draws it through its camera at the stage view's size in the frame, and the
-/// interface lays the picture over its own at the stage view's place, clear where the stage holds nothing; hidden, its entities are
-/// held still and nothing of it is drawn. Its turntables turn it by real seconds and as the pointer drags across its view.
+/// from the game's, its looks, lights and volumes on a layer of its own, its actors playing by real seconds. While a Stage of a view
+/// shows it, a view of its own draws it through its camera as large as it is seen, clear where the stage holds nothing; hidden, its
+/// entities are held still and nothing of it is drawn. Its turntables turn it by real seconds and as the pointer drags it.
 /// </summary>
-public sealed class Stage
+public sealed class Stage : StagePicture
 {
     public readonly Scene Scene;
     public readonly int Layer;
@@ -26,28 +27,26 @@ public sealed class Stage
     /// <summary>The mood its view draws with: its description's mood as a layer and its camera's lens; null without presentation.</summary>
     public readonly MoodDirector? Mood;
 
-    /// <summary>The stage view showing it, set by the view.</summary>
-    internal StageView? Viewer;
-
     /// <summary>The entities the game held still before the stage was hidden, which showing it leaves still.</summary>
     internal readonly List<Entity> HeldStill = new List<Entity>();
 
     /// <summary>Set the frame after it was shown: its actors were posed once, so its view draws.</summary>
     internal bool Ready;
 
-    /// <summary>Frames its stage view stood at the size it has.</summary>
+    /// <summary>Whether an interface's view shows it, and how large, in pixels.</summary>
+    internal bool IsAsked;
+    internal int Width;
+    internal int Height;
+
+    /// <summary>Frames it was asked for at the size it has.</summary>
     internal int StillFrames;
 
+    internal bool IsAwake;
+
     internal RenderView? DrawnBy;
-    internal bool Destroyed;
 
     private readonly StageList _owner;
     private readonly Entity[] _turntables;
-    private bool _shown;
-    private int _x;
-    private int _y;
-    private int _width;
-    private int _height;
 
     internal Stage(StageList owner, Scene scene, int layer, Entity camera, MoodDirector? mood, Entity[] turntables)
     {
@@ -59,7 +58,7 @@ public sealed class Stage
         _turntables = turntables;
     }
 
-    /// <summary>The view drawing it, made at its stage view's size the first time it is shown; null until then or without drawing.</summary>
+    /// <summary>The view drawing it, made as large as it is seen the first time it is shown; null until then or without drawing.</summary>
     public RenderView? View
     {
         get
@@ -68,46 +67,44 @@ public sealed class Stage
         }
     }
 
-    /// <summary>Whether a stage view on screen shows it, as the interface was last laid out.</summary>
+    /// <summary>Whether it is on the screen, so its scene plays and is drawn.</summary>
     public bool IsShown
     {
         get
         {
-            return _shown;
+            return IsAwake;
         }
     }
 
-    /// <summary>Where it is drawn, in pixels from the screen's top left, as its stage view was last seen.</summary>
-    public int X
+    public override bool Find(out PaintPicture picture)
     {
-        get
+        picture = default;
+        if (DrawnBy is null || !DrawnBy.Enabled)
         {
-            return _x;
+            return false;
         }
+
+        picture = new PaintPicture(DrawnBy.Target!, _owner.Sampler!);
+        picture.IsPremultiplied = true;
+        return true;
     }
 
-    public int Y
+    public override void Show(int width, int height)
     {
-        get
+        IsAsked = true;
+        StillFrames++;
+        if (width != Width || height != Height)
         {
-            return _y;
+            StillFrames = 0;
         }
+
+        Width = width;
+        Height = height;
     }
 
-    public int Width
+    public override void Hide()
     {
-        get
-        {
-            return _width;
-        }
-    }
-
-    public int Height
-    {
-        get
-        {
-            return _height;
-        }
+        IsAsked = false;
     }
 
     /// <summary>Turns every turntable by the degrees about the world's up axis, as a stick held to a side does.</summary>
@@ -125,7 +122,7 @@ public sealed class Stage
     }
 
     /// <summary>Turns each turntable by its drag speed for the units of the layout the pointer moved to the right.</summary>
-    public void Drag(float units)
+    public override void Drag(Vector2 way)
     {
         ComponentTable<Turntable> turntables = _owner.Turntables;
         for (int i = 0; i < _turntables.Length; i++)
@@ -133,7 +130,7 @@ public sealed class Stage
             Entity entity = _turntables[i];
             if (turntables.Has(entity))
             {
-                float degrees = turntables.Get(entity).DragSpeed * units;
+                float degrees = turntables.Get(entity).DragSpeed * way.X;
                 _owner.Rotate(entity, degrees);
             }
         }
@@ -157,25 +154,6 @@ public sealed class Stage
                 _owner.Rotate(entity, speed * seconds);
             }
         }
-    }
-
-    internal void Place(int x, int y, int width, int height)
-    {
-        _x = x;
-        _y = y;
-        StillFrames++;
-        if (width != _width || height != _height)
-        {
-            StillFrames = 0;
-        }
-
-        _width = width;
-        _height = height;
-    }
-
-    internal void SetShown(bool shown)
-    {
-        _shown = shown;
     }
 
     /// <summary>The rotation followed by a turn about the world's up axis, so a tilted model keeps its tilt.</summary>

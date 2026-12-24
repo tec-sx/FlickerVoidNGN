@@ -8,8 +8,9 @@ using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Graphics.Views;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Drawing;
 
@@ -76,16 +77,11 @@ public sealed class UIPassTestsBuilder : IDisposable
 
         _game.Graphics!.MainView.Renderer.RayTracing = false;
         _game.UI!.LayoutSize = new Vector2(Size, Size);
+        _game.UI.AddViews(typeof(UIPassTestsBuilder).Assembly);
         return _game;
     }
 
-    /// <summary>The XAML over the screen, bound to the view model.</summary>
-    public View Show(string xaml, object viewModel)
-    {
-        View view = UI.Views.Parse(xaml, viewModel);
-        UI.Layers.Add(view, 0);
-        return view;
-    }
+    public View Show(ViewModel model) => UI.Screen.Show(model, ViewOrders.Hud);
 
     public void Run(int frames)
     {

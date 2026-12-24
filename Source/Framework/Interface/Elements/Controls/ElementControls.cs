@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Elements.Templates;
 using Straylight.Framework.Elements.Tree;
+using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.Elements.Controls;
 
@@ -30,8 +31,8 @@ internal sealed class ElementControls
         Calls = calls;
     }
 
-    /// <summary>Whether a scene is on the screen, which looks different each frame without anything here having changed.</summary>
-    public bool IsLive { get; private set; }
+    /// <summary>The pixels scenes are seen on, which look different each frame without anything here having changed.</summary>
+    public PaintArea Live { get; private set; }
 
     /// <summary>Gives an element the control its type has.</summary>
     public void Add(int node)
@@ -176,10 +177,16 @@ internal sealed class ElementControls
     /// <summary>Tells the scenes that are on the screen how large they are there, and the others that they are not.</summary>
     public void ShowStages()
     {
-        IsLive = false;
+        PaintArea live = PaintArea.None;
         for (int i = 0; i < _stages.Count; i++)
         {
-            IsLive |= _stages[i].Show();
+            StageControl stage = _stages[i];
+            if (stage.Show())
+            {
+                live = PaintArea.Join(live, stage.Area);
+            }
         }
+
+        Live = live;
     }
 }

@@ -1,8 +1,8 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Painting.Shapes;
 using Straylight.Framework.UI.Stages;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Stages;
 
@@ -61,7 +61,7 @@ public sealed class StageListTests : IDisposable
         _builder.Start();
         Stage stage = _builder.Stages.Create("Stages/Lit.slscene", new StageDescription(StageListTestsBuilder.Layer));
         _builder.ShowView(stage);
-        _builder.Game.Frame();
+        _builder.Game.Run(0.04f);
 
         stage.IsShown.Should().BeTrue();
         _builder.Game.Game.Lighting.GetScene(0).PointLights.Count.Should().Be(0);
@@ -69,18 +69,17 @@ public sealed class StageListTests : IDisposable
     }
 
     [Fact]
-    public void AStageViewShowsItsStageAtItsPlaceInPixels()
+    public void AViewShowsItsStageAsLargeAsItIsInPixels()
     {
         Stage stage = _builder.Build();
         _builder.ShowView(stage);
 
-        _builder.Game.Frame();
+        _builder.Game.Run(0.04f);
 
         stage.IsShown.Should().BeTrue();
-        stage.X.Should().Be(200);
-        stage.Y.Should().Be(100);
         stage.Width.Should().Be(400);
         stage.Height.Should().Be(200);
+        _builder.Game.UI.Screen.Live.Should().Be(new PaintArea(200, 100, 400, 200));
         _builder.Game.Game.Entities.IsActive(_builder.Find(stage, 0x5703)).Should().BeTrue();
     }
 
@@ -88,17 +87,17 @@ public sealed class StageListTests : IDisposable
     public void AHiddenViewHoldsItsStageStillAgainLeavingWhatWasHeldStillAlone()
     {
         Stage stage = _builder.Build();
-        View view = _builder.ShowView(stage);
-        _builder.Game.Frame();
+        StagedModel view = _builder.ShowView(stage);
+        _builder.Game.Run(0.04f);
         Entity crate = _builder.Find(stage, 0x5703);
         Entity camera = _builder.Find(stage, 0x5701);
         _builder.Game.Game.Entities.SetActive(crate, false);
 
-        StageListTestsBuilder.FindView(view).Visibility = Noesis.Visibility.Collapsed;
-        _builder.Game.Frame();
+        view.IsShown = false;
+        _builder.Game.Run(0.04f);
         bool hidden = !stage.IsShown && !_builder.Game.Game.Entities.IsActive(camera);
-        StageListTestsBuilder.FindView(view).Visibility = Noesis.Visibility.Visible;
-        _builder.Game.Frame();
+        view.IsShown = true;
+        _builder.Game.Run(0.04f);
 
         hidden.Should().BeTrue();
         stage.IsShown.Should().BeTrue();
@@ -110,11 +109,11 @@ public sealed class StageListTests : IDisposable
     public void ClosingTheViewHidesItsStage()
     {
         Stage stage = _builder.Build();
-        View view = _builder.ShowView(stage);
-        _builder.Game.Frame();
+        _builder.ShowView(stage);
+        _builder.Game.Run(0.04f);
 
-        _builder.Game.UI.Layers.Remove(view);
-        _builder.Game.Frame();
+        _builder.Game.UI.Screen.Close(_builder.View);
+        _builder.Game.Run(0.04f);
 
         stage.IsShown.Should().BeFalse();
     }
@@ -128,7 +127,7 @@ public sealed class StageListTests : IDisposable
         _builder.Game.Run(0.2f);
         float whileHidden = _builder.Turned(stage);
         _builder.ShowView(stage);
-        _builder.Game.Frame();
+        _builder.Game.Run(0.04f);
         float shown = _builder.Turned(stage);
 
         _builder.Game.Run(0.4f);

@@ -1,0 +1,2 @@
+<!-- A block of 40 by 20 whose middle is its point. -->
+<Box model="SpotModel" size="40 20" fill="#FFFFFF"/>

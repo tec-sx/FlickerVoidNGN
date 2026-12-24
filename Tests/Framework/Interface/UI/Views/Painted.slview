@@ -1,0 +1,6 @@
+<!-- The screen's left half red, a small box of the model's colour in the right top corner, a picture under it. -->
+<Box model="PaintedModel" visible="{IsShown}">
+  <Box width="32" fill="#FF0000" align="left stretch"/>
+  <Box size="16" fill="{Corner}" align="right top"/>
+  <Picture source="{Picture}" size="16" align="right bottom"/>
+</Box>

@@ -1,0 +1,2 @@
+<!-- A block of 40 by 20 that stands on its point. -->
+<Box model="BarkModel" size="40 20" align="center bottom" fill="#FFFFFF"/>

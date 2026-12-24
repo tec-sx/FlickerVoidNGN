@@ -1,5 +1,5 @@
 using System;
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Framework.UI.Menus;
 
@@ -7,18 +7,10 @@ namespace Straylight.Framework.UI.Menus;
 /// A long list shown a page at a time, the pages going round: the page shown, of how many, and where it starts in the list. A
 /// change of the list's length keeps the page shown while the list still reaches it.
 /// </summary>
-public sealed class Pager : INotifyPropertyChanged
+public sealed partial class Pager : ViewModel
 {
-    private static readonly PropertyChangedEventArgs PageChanged = new PropertyChangedEventArgs(nameof(Page));
-    private static readonly PropertyChangedEventArgs NumberChanged = new PropertyChangedEventArgs(nameof(PageNumber));
-    private static readonly PropertyChangedEventArgs CountChanged = new PropertyChangedEventArgs(nameof(PageCount));
-    private static readonly PropertyChangedEventArgs PagesChanged = new PropertyChangedEventArgs(nameof(HasPages));
-
     /// <summary>Items a page.</summary>
     public readonly int PageSize;
-
-    public readonly UICommand NextCommand;
-    public readonly UICommand PreviousCommand;
 
     private int _count;
     private int _page;
@@ -32,13 +24,7 @@ public sealed class Pager : INotifyPropertyChanged
         }
 
         PageSize = pageSize;
-        NextCommand = new UICommand(Next);
-        PreviousCommand = new UICommand(Previous);
-        NextCommand.IsEnabled = false;
-        PreviousCommand.IsEnabled = false;
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Raised when the page shown changed, so the list fills it.</summary>
     public event Action? Turned;
@@ -59,19 +45,7 @@ public sealed class Pager : INotifyPropertyChanged
 
             _count = value;
             int pages = Math.Max(1, (value + PageSize - 1) / PageSize);
-            if (pages != _pageCount)
-            {
-                bool had = _pageCount > 1;
-                _pageCount = pages;
-                PropertyChanged?.Invoke(this, CountChanged);
-                if (had != (pages > 1))
-                {
-                    NextCommand.IsEnabled = pages > 1;
-                    PreviousCommand.IsEnabled = pages > 1;
-                    PropertyChanged?.Invoke(this, PagesChanged);
-                }
-            }
-
+            Set(ref _pageCount, pages);
             Turn(_page);
         }
     }
@@ -106,7 +80,7 @@ public sealed class Pager : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Whether there is more than one page, so arrows show.</summary>
+    /// <summary>Whether there is more than one page, so there is something to turn.</summary>
     public bool HasPages
     {
         get
@@ -145,8 +119,10 @@ public sealed class Pager : INotifyPropertyChanged
         }
 
         _page = clamped;
-        PropertyChanged?.Invoke(this, PageChanged);
-        PropertyChanged?.Invoke(this, NumberChanged);
-        Turned?.Invoke();
+        Changed();
+        if (Turned != null)
+        {
+            Turned();
+        }
     }
 }

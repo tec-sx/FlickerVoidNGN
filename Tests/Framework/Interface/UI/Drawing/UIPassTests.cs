@@ -1,35 +1,27 @@
-using Straylight.Framework.UI.Views;
+using Straylight.Framework.Elements.Models;
+using Straylight.Framework.Painting.Shapes;
 
 namespace Straylight.Framework.UI.Tests.Drawing;
 
-/// <summary>The interface is drawn over the main view, drawn again only when it looks different, and not at all with no layers.</summary>
+/// <summary>The interface is drawn over the main view, drawn again only when it looks different, and not at all while nothing shows.</summary>
 public sealed class UIPassTests
 {
-    // A red block over the left half of the screen, a box on the right whose color the view model's title names.
-    private const string HalfRed = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">"
-        + "<Border Width=\"32\" Background=\"#FFFF0000\" HorizontalAlignment=\"Left\" />"
-        + "<Border Width=\"16\" Height=\"16\" Background=\"{Binding Title}\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Top\" /></Grid>";
-
-    private const string HalfWhite = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">"
-        + "<Border Background=\"#80FFFFFF\" /></Grid>";
+    private const int Corner = (4 * UIPassTestsBuilder.Size) + 60;
 
     [Fact]
     public void TheViewsAreDrawnOverTheMainView()
     {
         using UIPassTestsBuilder builder = new UIPassTestsBuilder();
         builder.Build();
-        TitledModel model = new TitledModel();
-        model.Title = "#FF0000FF";
-        builder.Show(HalfRed, model);
+        builder.Show(new PaintedModel());
 
         builder.Run(2);
 
         uint[] pixels = builder.ReadView();
         uint left = pixels[(32 * UIPassTestsBuilder.Size) + 8];
-        uint corner = pixels[(4 * UIPassTestsBuilder.Size) + 60];
         UIPassTestsBuilder.Red(left).Should().Be(255);
         UIPassTestsBuilder.Green(left).Should().Be(0);
-        UIPassTestsBuilder.Blue(corner).Should().Be(255);
+        UIPassTestsBuilder.Blue(pixels[Corner]).Should().Be(255);
         builder.UI.IsDrawn.Should().BeTrue();
     }
 
@@ -40,7 +32,7 @@ public sealed class UIPassTests
         builder.Build();
         builder.Run(2);
         uint before = builder.ReadView()[(32 * UIPassTestsBuilder.Size) + 32];
-        builder.Show(HalfWhite, new EmptyModel());
+        builder.Show(new VeilModel());
 
         builder.Run(2);
 
@@ -54,28 +46,28 @@ public sealed class UIPassTests
     {
         using UIPassTestsBuilder builder = new UIPassTestsBuilder();
         builder.Build();
-        TitledModel model = new TitledModel();
-        model.Title = "#FF0000FF";
-        builder.Show(HalfRed, model);
+        PaintedModel model = new PaintedModel();
+        builder.Show(model);
         builder.Run(2);
         int first = builder.UI.Statistics.Redrawn;
 
         builder.Run(4);
         int still = builder.UI.Statistics.Redrawn;
-        model.Title = "#FF00FF00";
+        model.Corner = new PaintColor(0, 255, 0, 255);
         builder.Run(3);
 
         still.Should().Be(first);
         builder.UI.Statistics.Redrawn.Should().Be(first + 1);
-        uint corner = builder.ReadView()[(4 * UIPassTestsBuilder.Size) + 60];
-        UIPassTestsBuilder.Green(corner).Should().Be(255);
+        UIPassTestsBuilder.Green(builder.ReadView()[Corner]).Should().Be(255);
     }
 
     [Fact]
-    public void AScreenWithNoLayersDrawsNothing()
+    public void AScreenThatShowsNothingDrawsNothing()
     {
         using UIPassTestsBuilder builder = new UIPassTestsBuilder();
         builder.Build();
+        PaintedModel model = new PaintedModel { IsShown = false };
+        builder.Show(model);
 
         builder.Run(3);
 
@@ -84,19 +76,24 @@ public sealed class UIPassTests
     }
 
     [Fact]
-    public void ThePipelinesAreMadeAsTheFirstLayerComesEvenHiddenAndNotBefore()
+    public void APictureComesFromAFileOrFromWhatAModelHas()
     {
         using UIPassTestsBuilder builder = new UIPassTestsBuilder();
         builder.Build();
+        PaintedModel model = new PaintedModel { Picture = "Images/Quarters.png" };
+        builder.Show(model);
         builder.Run(2);
-        bool before = builder.UI.IsWarm;
-        View view = builder.Show(HalfWhite, new EmptyModel());
-        view.IsVisible = false;
+        uint[] file = builder.ReadView();
 
-        builder.Run(1);
+        model.Picture = new PixelPicture(1, 1, new byte[] { 10, 200, 30 });
+        builder.Run(2);
 
-        before.Should().BeFalse("a game with no interface does not wait for its pipelines");
-        builder.UI.IsWarm.Should().BeTrue("they are made while the game loads, not as the layer first shows");
-        builder.UI.Statistics.Drawn.Should().Be(0);
+        uint topLeft = file[(50 * UIPassTestsBuilder.Size) + 50];
+        uint topRight = file[(50 * UIPassTestsBuilder.Size) + 61];
+        topLeft.Should().NotBe(topRight, "each quarter of the picture has a colour of its own");
+        UIPassTestsBuilder.Red(topLeft).Should().Be(255);
+        uint given = builder.ReadView()[(56 * UIPassTestsBuilder.Size) + 56];
+        ((int)UIPassTestsBuilder.Red(given)).Should().BeInRange(9, 11);
+        ((int)UIPassTestsBuilder.Green(given)).Should().BeInRange(199, 201);
     }
 }

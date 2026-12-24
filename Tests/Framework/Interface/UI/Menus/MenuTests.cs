@@ -90,7 +90,7 @@ public sealed class MenuTests
         builder.Content("Perks").IsShown.Should().BeTrue();
         builder.Content("Items").IsShown.Should().BeFalse();
 
-        builder.Find("Skills").SelectCommand.Execute(null);
+        builder.Find("Skills").Choose();
 
         hub.Current.Should().BeSameAs(builder.Find("Skills"), "a click on a tab chooses it");
     }
@@ -184,8 +184,6 @@ public sealed class MenuTests
         later.Should().Be(1);
         no.Should().Be(1);
         hub.Question.Should().BeNull();
-        keep.Said.Should().Be("Keep");
-        keep.Line.Should().Be("Keep.Line");
     }
 
     [Fact]
@@ -208,21 +206,13 @@ public sealed class MenuTests
     }
 
     [Fact]
-    public void TitlesAreInTheChosenLanguage()
+    public void ANodeHasItsTitleAndItsNumber()
     {
         using MenuStackTestsBuilder builder = new MenuStackTestsBuilder();
-        MenuStack menus = builder.Build();
-        Dictionary<string, string> french = new Dictionary<string, string>();
-        french.Add("Menu.Inventory", "Inventaire");
-        builder.Game.Game.Texts.Add(new StringTable("fr", french));
-        Menu hub = builder.Hub();
+        builder.Build();
+        builder.Hub();
 
-        menus.Open(hub);
-        string english = builder.Find("Inventory").Text;
-        builder.Game.Game.Engine.Configuration.FindVariable(TextManager.CultureVariable)!.Set("fr");
-
-        english.Should().Be("Inventory");
-        builder.Find("Inventory").Text.Should().Be("Inventaire");
+        builder.Find("Inventory").Title.Text.Should().Be("Inventory");
         builder.Find("Inventory").Number.Should().Be("01");
         builder.Find("Journal").Number.Should().Be("03");
     }

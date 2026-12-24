@@ -69,6 +69,10 @@ public sealed class ViewLibrary
         for (int i = 0; i < saved.Count; i++)
         {
             _broughtIn.Remove(saved[i]);
+            if (_pictures != null)
+            {
+                _pictures.Forget(saved[i]);
+            }
         }
 
         BringInTheme();
@@ -175,7 +179,7 @@ public sealed class ViewLibrary
                 return shape;
             default:
                 PaintPicture picture;
-                if (_pictures == null || !_pictures.Find(source, out picture, out size))
+                if (!FindPicture(source, false, out picture, out size))
                 {
                     size = Vector2.Zero;
                 }
@@ -184,16 +188,24 @@ public sealed class ViewLibrary
         }
     }
 
-    internal bool FindPicture(object source, out PaintPicture picture, out Vector2 size)
+    internal bool FindPicture(object source, bool isTiled, out PaintPicture picture, out Vector2 size)
     {
+        picture = default;
+        size = Vector2.Zero;
         if (_pictures == null)
         {
-            picture = default;
-            size = Vector2.Zero;
             return false;
         }
 
-        return _pictures.Find(source, out picture, out size);
+        try
+        {
+            return _pictures.Find(source, isTiled, out picture, out size);
+        }
+        catch (InvalidDataException wrong)
+        {
+            Problems.Add(wrong.Message);
+            return false;
+        }
     }
 
     private Icon? FindIcon(string? name, PlanBinding binding, out Vector2 size)

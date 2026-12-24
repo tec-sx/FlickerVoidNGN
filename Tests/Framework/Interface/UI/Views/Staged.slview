@@ -1,0 +1,4 @@
+<!-- A stage as large and where the model says, on what the model says. -->
+<Box model="StagedModel" fill="{Behind}">
+  <Stage scene="{Stage}" visible="{IsShown}" width="{Width}" height="{Height}" x="{Left}" y="{Top}" align="left top"/>
+</Box>

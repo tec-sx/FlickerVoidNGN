@@ -1,17 +1,11 @@
 using Straylight.Engine.Input;
-using Straylight.Framework.UI.Layers;
 using Straylight.Framework.UI.Menus;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Menus;
 
 /// <summary>Menus open one over another: the top one is read, each holds its input context, and the game pauses while one holds a reason.</summary>
 public sealed class MenuStackTests
 {
-    private const string Column = "<StackPanel xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
-        + "<Button x:Name=\"B0\" Height=\"20\"/><Button x:Name=\"B1\" Height=\"20\"/><Button x:Name=\"B2\" Height=\"20\"/>"
-        + "<Button x:Name=\"B3\" Height=\"20\"/><Button x:Name=\"B4\" Height=\"20\"/><Button x:Name=\"B5\" Height=\"20\"/></StackPanel>";
-
     [Fact]
     public void AnOpenMenuLiesOverTheHudHoldsItsContextAndIsTold()
     {
@@ -27,7 +21,7 @@ public sealed class MenuStackTests
         menus.Top.Should().BeSameAs(hub);
         menus.IsAnyOpen.Should().BeTrue();
         hub.IsOpen.Should().BeTrue();
-        builder.Game.UI.Layers.GetOrder(hub.View).Should().Be(LayerStack.MenuOrder);
+        builder.Game.UI.Screen.Views.Should().ContainSingle().Which.Order.Should().Be(ViewOrders.Menus);
         menus.Events.Length.Should().Be(1);
         menus.Events[0].Menu.Should().BeSameAs(hub);
         menus.Events[0].Type.Should().Be(MenuEventType.Opened);
@@ -50,7 +44,7 @@ public sealed class MenuStackTests
         hub.IsOpen.Should().BeFalse();
         menus.IsAnyOpen.Should().BeFalse();
         menus.Top.Should().BeNull();
-        builder.Game.UI.Layers.Contains(hub.View).Should().BeFalse();
+        builder.Game.UI.Screen.Views.Should().BeEmpty();
         builder.Game.Game.Input!.IsHeldContext(builder.MenuContext).Should().BeFalse();
         menus.Events[0].Type.Should().Be(MenuEventType.Closed);
     }
@@ -65,11 +59,11 @@ public sealed class MenuStackTests
         menus.Open(hub);
         menus.Open(pause);
         builder.Game.Frame();
-        int order = builder.Game.UI.Layers.GetOrder(pause.View);
+        int order = builder.Game.UI.Screen.Views[^1].Order;
 
         builder.Tap(Key.Escape);
 
-        order.Should().Be(LayerStack.MenuOrder + 1);
+        order.Should().Be(ViewOrders.Menus + 1);
         pause.IsOpen.Should().BeFalse("Back closed the top menu");
         hub.IsOpen.Should().BeTrue();
         menus.Top.Should().BeSameAs(hub);
@@ -128,9 +122,7 @@ public sealed class MenuStackTests
         builder.Tap(Key.Down);
         builder.Tap(Key.Enter);
 
-        model.First.Runs.Should().Be(0, "the first button had the focus as the menu opened, and the arrow moved it on");
-        model.Second.Runs.Should().Be(1);
-        model.Third.Runs.Should().Be(0);
+        model.Presses.Should().Equal([0, 1, 0], "the first button had the focus as the menu opened, and the arrow moved it on");
     }
 
     [Fact]
@@ -157,9 +149,8 @@ public sealed class MenuStackTests
         MenuNode second = builder.Node("Second", third);
         MenuNode first = builder.Node("First", second);
         MenuNode root = builder.Node("Root", first);
-        View view = builder.Game.UI.Views.Parse(MenuStackTestsBuilder.Buttons, new ButtonsModel());
 
-        Action make = () => new Menu(view, root);
+        Action make = () => new Menu(new ButtonsModel(), root);
         Action wide = () => builder.Node("Wide", builder.Node("A"), builder.Node("B"), builder.Node("C"), builder.Node("D"));
 
         make.Should().Throw<ArgumentException>();
@@ -186,12 +177,12 @@ public sealed class MenuStackTests
         builder.Game.Release(Key.Enter);
         builder.Game.Release(Key.Down);
         builder.Game.Frame();
-        int held = model.First.Runs + model.Second.Runs + model.Third.Runs;
+        int held = model.Presses.Sum();
         builder.Tap(Key.Down);
         builder.Tap(Key.Enter);
 
         held.Should().Be(0);
-        (model.First.Runs + model.Second.Runs + model.Third.Runs).Should().Be(1);
+        model.Presses.Should().Equal(0, 1, 0);
     }
 
     [Theory]
@@ -240,7 +231,7 @@ public sealed class MenuStackTests
         closed.Should().Be(1);
         items.Hides.Should().Be(2);
         menus.Count.Should().Be(0, "the page closed the menu as the next one was turned to");
-        builder.Game.UI.Layers.Contains(hub.View).Should().BeFalse();
+        builder.Game.UI.Screen.Views.Should().BeEmpty();
         builder.Game.Game.Input!.IsHeldContext(builder.MenuContext).Should().BeFalse();
         builder.Content("Identity").IsShown.Should().BeFalse();
     }
@@ -262,22 +253,7 @@ public sealed class MenuStackTests
         hub.Question.Should().BeNull();
         hub.IsOpen.Should().BeFalse();
         builder.Game.Warnings().Should().Contain("The yes went wrong.");
-        builder.Game.UI.Statistics.Errors.Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public void ACommandThatThrowsAsAButtonIsClickedIsTold()
-    {
-        using UIManagerTestsBuilder builder = new UIManagerTestsBuilder();
-        builder.ExpectingProblems();
-        builder.Build();
-        builder.UI.LayoutSize = new System.Numerics.Vector2(1280, 720);
-        builder.Show("<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Button Command=\"{Binding Press}\"><Border Background=\"White\" Width=\"1280\" Height=\"720\"/></Button></Grid>", new ThrowingModel(), 0);
-        builder.Frame();
-
-        builder.Click(640, 360);
-
-        builder.Warnings().Should().Contain("The press went wrong.");
+        builder.Game.UI.Statistics.Problems.Should().BeGreaterThan(0);
     }
 
     [Fact]
@@ -305,53 +281,27 @@ public sealed class MenuStackTests
     }
 
     [Fact]
-    public void AHeldDirectionOwesNoMovesAfterALongFrame()
+    public void AHeldDirectionMovesOnAndOwesNoMovesAfterALongFrame()
     {
         using MenuStackTestsBuilder builder = new MenuStackTestsBuilder();
         MenuStack menus = builder.Build();
-        View column = builder.Game.UI.Views.Parse(Column, new EmptyModel());
-        Menu menu = new Menu(column, new MenuNode(MenuStackTestsBuilder.Text("Column"), null, Array.Empty<MenuNode>()));
-        menu.InputContext = builder.MenuContext;
+        ButtonsModel model = new ButtonsModel(6);
         menus.Actions.RepeatInterval = 0.05f;
-        menus.Open(menu);
+        menus.Open(builder.Single("Column", model));
         builder.Game.Frame();
         builder.Game.Press(Key.Down);
         builder.Game.Frame();
         builder.Game.Frame(0.5f);
-        int after = FocusedOf(column);
+        builder.Tap(Key.Enter);
 
         builder.Game.Frame(0.02f);
-        builder.Game.Frame(0.02f);
+        builder.Tap(Key.Enter);
 
-        after.Should().Be(2);
-        FocusedOf(column).Should().Be(2);
-    }
-
-    private static int FocusedOf(View column)
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            if (UIManagerTestsBuilder.Find<Noesis.Button>(column, "B" + i).IsKeyboardFocused)
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        model.Presses.Should().Equal(0, 0, 1, 1, 0, 0);
     }
 
     private static void ThrowYes()
     {
         throw new InvalidOperationException("The yes went wrong.");
-    }
-
-    private sealed class ThrowingModel
-    {
-        public UICommand Press { get; } = new UICommand(ThrowPress);
-
-        private static void ThrowPress()
-        {
-            throw new InvalidOperationException("The press went wrong.");
-        }
     }
 }

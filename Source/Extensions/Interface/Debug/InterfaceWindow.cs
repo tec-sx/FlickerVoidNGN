@@ -17,10 +17,10 @@ public sealed class InterfaceWindow : TextWindow
     protected override void Write(DebugText line)
     {
         ref readonly UIStatistics statistics = ref _ui.Statistics;
-        line.Add("Layers ").Add(statistics.Layers).Add(", markers ").Add(statistics.Markers).Add(", moved ").Add(statistics.MarkersMoved).End();
+        line.Add("Views ").Add(statistics.Views).Add(", markers ").Add(statistics.Markers).Add(", moved ").Add(statistics.MarkersMoved).End();
         line.Add("Stages ").Add(statistics.Stages).Add(", shown ").Add(statistics.StagesShown).End();
         line.Add("Update ").Add(statistics.UpdateMilliseconds, "0.00").Add(" ms").End();
         line.Add("Drawn again in ").Add(statistics.Redrawn).Add(" of ").Add(statistics.Drawn).Add(" frames, the last in ").Add(statistics.DrawMilliseconds, "0.00").Add(" ms").End();
-        line.Add("Errors in its views and pages ").Add(statistics.Errors).End();
+        line.Add("Problems with its views and models ").Add(statistics.Problems).End();
     }
 }

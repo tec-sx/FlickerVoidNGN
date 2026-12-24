@@ -3,17 +3,17 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests;
 
 /// <summary>
 /// A playing game with an interface and no window, its screen 1280 by 720, its devices fed by the test, run in frames of a fiftieth
 /// of a second, its views read from the test assembly. Its map binds Use to the left button and Interact to E. Disposing it fails
-/// the test on any warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource), unless the test
-/// looks for them.
+/// the test on any warning or error logged, unless the test looks for them.
 /// </summary>
 public sealed class UIManagerTestsBuilder : IDisposable
 {
@@ -100,7 +100,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
         _game = Game.Create(options);
         if (_game.UI is not null)
         {
-            _game.UI.Views.AddSource(typeof(UIManagerTestsBuilder).Assembly, null);
+            _game.UI.AddViews(typeof(UIManagerTestsBuilder).Assembly);
         }
 
         return _game;
@@ -119,27 +119,8 @@ public sealed class UIManagerTestsBuilder : IDisposable
         return _game!.Names.Find(parsed);
     }
 
-    /// <summary>The XAML as a view over the screen at the order, bound to the view model.</summary>
-    public View Show(string xaml, object viewModel, int order)
-    {
-        View view = UI.Views.Parse(xaml, viewModel);
-        UI.Layers.Add(view, order);
-        return view;
-    }
-
-    /// <summary>The element of the view by its name.</summary>
-    public static T Find<T>(View view, string name)
-        where T : class
-    {
-        object found = view.Root.FindName(name);
-        T? element = found as T;
-        if (element is null)
-        {
-            throw new InvalidOperationException("The view has no " + typeof(T).Name + " named " + name + ".");
-        }
-
-        return element;
-    }
+    /// <summary>Shows a model by the view made for it, over the HUD.</summary>
+    public View Show(ViewModel model, int order = ViewOrders.Hud) => UI.Screen.Show(model, order);
 
     /// <summary>One frame, after the events given since the last.</summary>
     public void Frame()
@@ -199,16 +180,6 @@ public sealed class UIManagerTestsBuilder : IDisposable
         Frame();
     }
 
-    /// <summary>Presses the left button a second time within a double click's time, and lets go, a frame each.</summary>
-    public void DoubleClick(float x, float y)
-    {
-        Point(x, y);
-        _game!.Engine.Input!.Events.Add(InputEvent.ButtonDown(MouseButton.Left, 2));
-        Frame();
-        Release(MouseButton.Left);
-        Frame();
-    }
-
     /// <summary>Presses and lets go of the key, both in the next frame.</summary>
     public void Tap(Key key)
     {
@@ -219,14 +190,6 @@ public sealed class UIManagerTestsBuilder : IDisposable
     public void LoseFocus()
     {
         _game!.Engine.Input!.Events.Add(InputEvent.FocusLost());
-    }
-
-    public void Type(string text)
-    {
-        foreach (Rune character in text.EnumerateRunes())
-        {
-            _game!.Engine.Input!.Events.Add(InputEvent.TextTyped(character.Value));
-        }
     }
 
     /// <summary>The pointer to a place in pixels from the screen's top left.</summary>

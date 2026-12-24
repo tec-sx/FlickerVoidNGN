@@ -1,33 +1,28 @@
 using System;
 using System.Numerics;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Input;
-using Straylight.Framework.UI.Layers;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Markers;
 
 /// <summary>
 /// Views that sit over things in the world, a bark, a prompt, an arrow to something off screen: each at the point of a thing, a
-/// height over its place, or at a point of the world, where the camera shown sees it this frame. A view sits against its point by
-/// its own alignment (left, middle or right of it; over, beside or under it), is hidden while its point is not seen, or is held
-/// inside the screen's edge, the way to its thing, while it is kept on screen. A marker goes with its thing. They are one layer, at
-/// <see cref="LayerStack.MarkerOrder"/> under the HUD, only while there are some; a still marker is not moved again.
+/// height over its place, or at a point of the world, where the camera shown sees it this frame. Which part of a view lies on its
+/// point is its first element's align. It is hidden while its point is not seen, or held inside the screen's edge, the way to its
+/// thing, while it is kept on screen. A marker goes with its thing. They lie under the HUD; a still marker is not moved again.
 /// </summary>
 public sealed class WorldMarkers
 {
     /// <summary>How far inside the screen's edge a marker kept on screen is held, in units of the layout.</summary>
     public float EdgeMargin = 32;
 
-    private readonly LayerStack _layers;
+    private readonly ViewScreen _screen;
     private readonly Pointer _pointer;
     private readonly TransformManager _transforms;
-    private readonly Noesis.Canvas _canvas;
-    private readonly View _view;
     private Room[] _rooms = new Room[8];
     private View?[] _views = new View?[8];
-    private Noesis.Grid?[] _boxes = new Noesis.Grid?[8];
-    private Noesis.MatrixTransform?[] _moves = new Noesis.MatrixTransform?[8];
     private int[] _active = new int[8];
     private int[] _free = new int[8];
     private int _roomCount;
@@ -35,13 +30,11 @@ public sealed class WorldMarkers
     private int _freeCount;
     private int _moved;
 
-    internal WorldMarkers(LayerStack layers, Pointer pointer, TransformManager transforms)
+    internal WorldMarkers(ViewScreen screen, Pointer pointer, TransformManager transforms)
     {
-        _layers = layers;
+        _screen = screen;
         _pointer = pointer;
         _transforms = transforms;
-        _canvas = new Noesis.Canvas();
-        _view = new View("Markers", _canvas, View.NoModel, null);
     }
 
     /// <summary>How many markers there are.</summary>
@@ -62,19 +55,19 @@ public sealed class WorldMarkers
         }
     }
 
-    /// <summary>A marker at the height over the thing's place, which follows it and goes with it; throws when the view shows somewhere already.</summary>
-    public MarkerHandle Add(Entity target, float height, View view)
+    /// <summary>A marker that shows the model at the height over the thing's place, which follows it and goes with it.</summary>
+    public MarkerHandle Add(Entity target, float height, ViewModel model)
     {
-        return Add(target, height, Vector3.Zero, view);
+        return Add(target, height, Vector3.Zero, model);
     }
 
-    /// <summary>A marker at a point of the world; throws when the view shows somewhere already.</summary>
-    public MarkerHandle Add(Vector3 point, View view)
+    /// <summary>A marker that shows the model at a point of the world.</summary>
+    public MarkerHandle Add(Vector3 point, ViewModel model)
     {
-        return Add(Entity.None, 0, point, view);
+        return Add(Entity.None, 0, point, model);
     }
 
-    /// <summary>Takes the marker's view off; false when it is gone already. The view stays the kit's.</summary>
+    /// <summary>Takes the marker off; false when it is gone already.</summary>
     public bool Remove(MarkerHandle marker)
     {
         if (!Contains(marker))
@@ -136,28 +129,34 @@ public sealed class WorldMarkers
         }
     }
 
-    /// <summary>Places the markers where the camera shown sees their points this frame, on a screen of the size in units of the layout.</summary>
-    internal void Update(float scale, Vector2 screen)
+    /// <summary>Places the markers where the camera shown sees their points this frame.</summary>
+    internal void Update()
     {
         _moved = 0;
-        Vector2 middle = screen * 0.5f;
-        for (int i = _count - 1; i >= 0; i--)
+        float scale = _screen.Scale;
+        Vector2 size = _screen.Size;
+        Vector2 middle = size * 0.5f;
+        for (int i = 0; i < _count; i++)
         {
             int index = _active[i];
-            View view = _views[index]!;
-            if (view.IsDisposed)
-            {
-                Free(index);
-                continue;
-            }
-
             ref Room room = ref _rooms[index];
-            room.Place = Find(ref room, scale, screen, middle);
-            Show(ref room, _boxes[index]!, _moves[index]!, screen);
+            Vector2 before = room.Place.Position;
+            room.Place = Find(ref room, scale, size, middle);
+            View view = _views[index]!;
+            view.IsVisible = room.Place.IsShown;
+            if (room.Place.IsShown)
+            {
+                view.IsHeldInside = !room.Place.IsSeen;
+                view.Follow(room.Place.Position, 1, 1);
+                if (room.Place.Position != before)
+                {
+                    _moved++;
+                }
+            }
         }
     }
 
-    private MarkerHandle Add(Entity target, float height, Vector3 point, View view)
+    private MarkerHandle Add(Entity target, float height, Vector3 point, ViewModel model)
     {
         int index;
         if (_freeCount > 0)
@@ -171,27 +170,6 @@ public sealed class WorldMarkers
             Grow(index + 1);
             _roomCount++;
             _rooms[index].Generation = 1;
-            Noesis.Grid made = new Noesis.Grid();
-            made.Visibility = Noesis.Visibility.Hidden;
-
-            // Moved by its render transform: moving it by the canvas's place would lay the canvas out again.
-            Noesis.MatrixTransform move = new Noesis.MatrixTransform();
-            made.RenderTransform = move;
-            _canvas.Children.Add(made);
-            _boxes[index] = made;
-            _moves[index] = move;
-        }
-
-        Noesis.Grid box = _boxes[index]!;
-        try
-        {
-            view.Attach(box, 0);
-        }
-        catch
-        {
-            _free[_freeCount] = index;
-            _freeCount++;
-            throw;
         }
 
         ref Room room = ref _rooms[index];
@@ -199,38 +177,23 @@ public sealed class WorldMarkers
         room.Height = height;
         room.Point = point;
         room.Kept = false;
-        room.Anchor = ToAnchor(view.Root);
-        room.Left = float.NaN;
-        room.Top = float.NaN;
-        room.Shown = false;
         room.Place = default;
         room.ActiveAt = _count;
+
+        // Unseen until it has a place.
+        View view = _screen.Show(model, ViewOrders.Markers);
+        view.IsVisible = false;
         _views[index] = view;
         _active[_count] = index;
         _count++;
-        if (_count == 1)
-        {
-            _layers.Add(_view, LayerStack.MarkerOrder);
-        }
-
         return new MarkerHandle(index, room.Generation);
     }
 
     private void Free(int index)
     {
+        _screen.Close(_views[index]!);
+        _views[index] = null;
         ref Room room = ref _rooms[index];
-        View? view = _views[index];
-        if (view is not null)
-        {
-            view.Detach();
-        }
-
-        Noesis.Grid box = _boxes[index]!;
-        if (room.Shown)
-        {
-            box.Visibility = Noesis.Visibility.Hidden;
-        }
-
         int at = room.ActiveAt;
         int last = _active[_count - 1];
         _active[at] = last;
@@ -239,13 +202,8 @@ public sealed class WorldMarkers
         room.ActiveAt = -1;
         room.Generation++;
         room.Target = Entity.None;
-        _views[index] = null;
         _free[_freeCount] = index;
         _freeCount++;
-        if (_count == 0)
-        {
-            _layers.Remove(_view);
-        }
     }
 
     private MarkerPlace Find(ref Room room, float scale, Vector2 screen, Vector2 middle)
@@ -320,53 +278,6 @@ public sealed class WorldMarkers
         return middle + (direction * reach);
     }
 
-    private void Show(ref Room room, Noesis.Grid box, Noesis.MatrixTransform move, Vector2 screen)
-    {
-        MarkerPlace place = room.Place;
-        if (place.IsShown != room.Shown)
-        {
-            Noesis.Visibility visibility = Noesis.Visibility.Hidden;
-            if (place.IsShown)
-            {
-                visibility = Noesis.Visibility.Visible;
-            }
-
-            box.Visibility = visibility;
-            room.Shown = place.IsShown;
-        }
-
-        if (!place.IsShown)
-        {
-            return;
-        }
-
-        if (!box.IsMeasureValid())
-        {
-            box.Measure(new Noesis.Size(float.PositiveInfinity, float.PositiveInfinity));
-        }
-
-        Noesis.Size size = box.DesiredSize;
-        float left = place.Position.X - (room.Anchor.X * size.Width);
-        float top = place.Position.Y - (room.Anchor.Y * size.Height);
-        if (!place.IsSeen)
-        {
-            left = Math.Clamp(left, 0, MathF.Max(screen.X - size.Width, 0));
-            top = Math.Clamp(top, 0, MathF.Max(screen.Y - size.Height, 0));
-        }
-
-        if (left == room.Left && top == room.Top)
-        {
-            return;
-        }
-
-        // One call into Noesis a move: a translation's X and Y would be two.
-        Noesis.Matrix moved = new Noesis.Matrix(1, 0, 0, 1, left, top);
-        move.Matrix = moved;
-        room.Left = left;
-        room.Top = top;
-        _moved++;
-    }
-
     private void Grow(int needed)
     {
         if (needed <= _rooms.Length)
@@ -377,52 +288,19 @@ public sealed class WorldMarkers
         int size = _rooms.Length * 2;
         Array.Resize(ref _rooms, size);
         Array.Resize(ref _views, size);
-        Array.Resize(ref _boxes, size);
-        Array.Resize(ref _moves, size);
         Array.Resize(ref _active, size);
         Array.Resize(ref _free, size);
     }
 
-    /// <summary>Where on the view its point is, as parts of its width and height, by its alignment: a stretched view is centered.</summary>
-    private static Vector2 ToAnchor(Noesis.FrameworkElement root)
-    {
-        Vector2 anchor = new Vector2(0.5f, 0.5f);
-        Noesis.HorizontalAlignment horizontal = root.HorizontalAlignment;
-        if (horizontal == Noesis.HorizontalAlignment.Left)
-        {
-            anchor.X = 0;
-        }
-        else if (horizontal == Noesis.HorizontalAlignment.Right)
-        {
-            anchor.X = 1;
-        }
-
-        Noesis.VerticalAlignment vertical = root.VerticalAlignment;
-        if (vertical == Noesis.VerticalAlignment.Top)
-        {
-            anchor.Y = 0;
-        }
-        else if (vertical == Noesis.VerticalAlignment.Bottom)
-        {
-            anchor.Y = 1;
-        }
-
-        return anchor;
-    }
-
-    /// <summary>One marker's room: what it follows and how its view was last placed.</summary>
+    /// <summary>One marker's room: what it follows and where it was last placed.</summary>
     private struct Room
     {
         public Entity Target;
         public Vector3 Point;
         public float Height;
-        public Vector2 Anchor;
-        public float Left;
-        public float Top;
         public MarkerPlace Place;
         public int Generation;
         public int ActiveAt;
         public bool Kept;
-        public bool Shown;
     }
 }

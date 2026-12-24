@@ -36,7 +36,7 @@ public sealed class PagerTests
         pager.Page.Should().Be(0);
         pager.PageNumber.Should().Be(1);
         turned.Should().Be(2);
-        pager.NextCommand.Execute(null);
+        pager.Next();
         pager.First.Should().Be(3);
     }
 

@@ -131,12 +131,19 @@ internal sealed class ElementPainter
     /// <summary>The box on the target around where a hit was painted.</summary>
     public void GetBounds(in HitRow hit, out Vector2 least, out Vector2 most)
     {
-        ref Matrix3x2 place = ref _groups[hit.Group].Place;
-        Vector2 corner = Vector2.Transform(hit.Position, place);
-        Vector2 across = Vector2.TransformNormal(new Vector2(hit.Size.X, 0), place);
-        Vector2 down = Vector2.TransformNormal(new Vector2(0, hit.Size.Y), place);
+        GetBounds(hit.Group, hit.Position, hit.Size, out least, out most);
+    }
+
+    /// <summary>The box on the target round a box of a group, and how large it is there along its own sides.</summary>
+    public Vector2 GetBounds(int group, Vector2 position, Vector2 size, out Vector2 least, out Vector2 most)
+    {
+        ref Matrix3x2 place = ref _groups[group].Place;
+        Vector2 corner = Vector2.Transform(position, place);
+        Vector2 across = Vector2.TransformNormal(new Vector2(size.X, 0), place);
+        Vector2 down = Vector2.TransformNormal(new Vector2(0, size.Y), place);
         least = corner + Vector2.Min(across, Vector2.Zero) + Vector2.Min(down, Vector2.Zero);
         most = corner + Vector2.Max(across, Vector2.Zero) + Vector2.Max(down, Vector2.Zero);
+        return new Vector2(across.Length(), down.Length());
     }
 
     /// <summary>A point of the target in an element's units, from its own corner; false when the element stops no pointer.</summary>
@@ -463,7 +470,7 @@ internal sealed class ElementPainter
         StylePicture tiled = (StylePicture)data;
         PaintPicture picture;
         Vector2 itsSize;
-        if (!_library.FindPicture(tiled.Path, out picture, out itsSize))
+        if (!_library.FindPicture(tiled.Path, tiled.TileWidth > 0, out picture, out itsSize))
         {
             return PaintList.None;
         }
@@ -564,7 +571,7 @@ internal sealed class ElementPainter
         object? source = _tree.Drawings.Rows[_tree.Rows[node]].Source;
         PaintPicture picture = default;
         Vector2 itsSize = Vector2.Zero;
-        if (source == null || !_library.FindPicture(source, out picture, out itsSize) || itsSize.X <= 0 || itsSize.Y <= 0)
+        if (source == null || !_library.FindPicture(source, false, out picture, out itsSize) || itsSize.X <= 0 || itsSize.Y <= 0)
         {
             PaintBox(look, context, position, size, true);
             return;
@@ -611,6 +618,7 @@ internal sealed class ElementPainter
         PaintBox(look, context, position, size, true);
         StageControl stage = (StageControl)_tree.GetActing(node);
         stage.Row = context.Row;
+        stage.Position = position;
         PaintPicture picture;
         if (!stage.Find(out picture))
         {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.UI.Menus;
@@ -11,31 +11,21 @@ namespace Straylight.Framework.UI.Menus;
 /// them chosen, shown as tabs, or a content of its own, or both; choosing a child shows it, and the children it has chosen, in
 /// place of the one before while the node shows.
 /// </summary>
-public sealed class MenuNode : INotifyPropertyChanged
+public sealed partial class MenuNode : ViewModel
 {
     /// <summary>At most three of anything the player sees.</summary>
     public const int MaxChildren = 3;
-
-    private static readonly PropertyChangedEventArgs TextChanged = new PropertyChangedEventArgs(nameof(Text));
-    private static readonly PropertyChangedEventArgs SelectedChanged = new PropertyChangedEventArgs(nameof(Selected));
-    private static readonly PropertyChangedEventArgs IsSelectedChanged = new PropertyChangedEventArgs(nameof(IsSelected));
-    private static readonly PropertyChangedEventArgs EnabledChanged = new PropertyChangedEventArgs(nameof(IsEnabled));
-    private static readonly PropertyChangedEventArgs ShownChanged = new PropertyChangedEventArgs(nameof(IsShown));
 
     public readonly LocalizedText Title;
 
     /// <summary>What it shows itself, beside its children's: a view model with a view of its own.</summary>
     public MenuContent? Content { get; }
 
-    /// <summary>Chooses it among its parent's children, as a click on its tab does.</summary>
-    public UICommand SelectCommand { get; }
-
     private readonly MenuNode[] _children;
     private string _number;
     private MenuNode? _parent;
     private MenuNode? _selected;
     private Menu? _owner;
-    private string _text;
     private bool _isSelected;
     private bool _enabled = true;
     private bool _shown;
@@ -50,7 +40,6 @@ public sealed class MenuNode : INotifyPropertyChanged
         Title = title;
         Content = content;
         _children = children;
-        _text = title.Text ?? string.Empty;
         _number = "01";
         for (int i = 0; i < children.Length; i++)
         {
@@ -68,19 +57,6 @@ public sealed class MenuNode : INotifyPropertyChanged
         {
             _selected = children[0];
             _selected._isSelected = true;
-        }
-
-        SelectCommand = new UICommand(SelectSelf);
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>Its title in the chosen language.</summary>
-    public string Text
-    {
-        get
-        {
-            return _text;
         }
     }
 
@@ -106,14 +82,6 @@ public sealed class MenuNode : INotifyPropertyChanged
         get
         {
             return _children;
-        }
-    }
-
-    public bool HasChildren
-    {
-        get
-        {
-            return _children.Length > 0;
         }
     }
 
@@ -150,8 +118,7 @@ public sealed class MenuNode : INotifyPropertyChanged
             }
 
             _enabled = value;
-            SelectCommand.IsEnabled = value;
-            PropertyChanged?.Invoke(this, EnabledChanged);
+            Changed();
             if (_parent is null)
             {
                 return;
@@ -159,14 +126,14 @@ public sealed class MenuNode : INotifyPropertyChanged
 
             if (value && _parent._selected is null)
             {
-                _parent.Choose(this);
+                _parent.Replace(this);
             }
             else if (!value && _parent._selected == this)
             {
                 _parent.Step(1);
                 if (_parent._selected == this)
                 {
-                    _parent.Choose(null);
+                    _parent.Replace(null);
                 }
             }
         }
@@ -196,12 +163,21 @@ public sealed class MenuNode : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Chooses it among its parent's children, as a click on its tab does.</summary>
+    public void Choose()
+    {
+        if (_parent is not null)
+        {
+            _parent.Select(this);
+        }
+    }
+
     /// <summary>Chooses a child that can be chosen, showing it in place of the one before while this node shows.</summary>
     public void Select(MenuNode child)
     {
         if (child._parent == this && child._enabled)
         {
-            Choose(child);
+            Replace(child);
         }
     }
 
@@ -273,7 +249,7 @@ public sealed class MenuNode : INotifyPropertyChanged
         }
 
         _shown = true;
-        PropertyChanged?.Invoke(this, ShownChanged);
+        Changed();
         if (Content is not null)
         {
             Content.Open(menu);
@@ -304,32 +280,11 @@ public sealed class MenuNode : INotifyPropertyChanged
             Content.Close();
         }
 
-        PropertyChanged?.Invoke(this, ShownChanged);
-    }
-
-    /// <summary>Its title and its children's in the chosen language.</summary>
-    internal void Localize(TextManager texts)
-    {
-        string text = string.Empty;
-        if (!Title.IsEmpty)
-        {
-            text = texts.Get(in Title);
-        }
-
-        if (!string.Equals(text, _text, StringComparison.Ordinal))
-        {
-            _text = text;
-            PropertyChanged?.Invoke(this, TextChanged);
-        }
-
-        for (int i = 0; i < _children.Length; i++)
-        {
-            _children[i].Localize(texts);
-        }
+        Changed();
     }
 
     /// <summary>Shows a child, or none, in place of the one before while this node shows.</summary>
-    private void Choose(MenuNode? child)
+    private void Replace(MenuNode? child)
     {
         MenuNode? before = _selected;
         if (before == child)
@@ -341,14 +296,14 @@ public sealed class MenuNode : INotifyPropertyChanged
         {
             before.Hide();
             before._isSelected = false;
-            before.PropertyChanged?.Invoke(before, IsSelectedChanged);
+            before.Changed();
         }
 
         _selected = child;
         if (child is not null)
         {
             child._isSelected = true;
-            child.PropertyChanged?.Invoke(child, IsSelectedChanged);
+            child.Changed();
             if (_shown)
             {
                 Menu? menu = FindOwner();
@@ -356,7 +311,7 @@ public sealed class MenuNode : INotifyPropertyChanged
             }
         }
 
-        PropertyChanged?.Invoke(this, SelectedChanged);
+        Changed();
         TellSelectionChanged();
     }
 
@@ -377,14 +332,6 @@ public sealed class MenuNode : INotifyPropertyChanged
         if (menu is not null)
         {
             menu.TellSelectionChanged();
-        }
-    }
-
-    private void SelectSelf()
-    {
-        if (_parent is not null)
-        {
-            _parent.Select(this);
         }
     }
 

@@ -38,29 +38,44 @@ public sealed class PaintSurface : IDisposable
         }
     }
 
-    /// <summary>Whether the last <see cref="Draw"/> drew the list again.</summary>
+    /// <summary>Whether the last <see cref="Draw"/> drew all of the list again.</summary>
     public bool Redrew { get; private set; }
 
     /// <summary>
     /// Draws the list into <see cref="Texture"/> at the size when either is not what it was, in the frame's commands, and leaves the
-    /// texture readable by shaders. The slot is the frame's (<c>RenderContext.FrameSlot</c>), whose last frame the GPU is done with.
+    /// texture readable by shaders. The live area is drawn again though nothing changed, as what it shows is another picture each
+    /// frame. The slot is the frame's (<c>RenderContext.FrameSlot</c>), whose last frame the GPU is done with.
     /// </summary>
-    public GpuTexture Draw(CommandList commands, int width, int height, PaintList list, int slot)
+    public GpuTexture Draw(CommandList commands, int width, int height, PaintList list, in PaintArea live, int slot)
     {
-        bool resized = EnsureTexture(Math.Max(width, 1), Math.Max(height, 1));
-        Redrew = resized || list.Version != _version;
+        bool isResized = EnsureTexture(Math.Max(width, 1), Math.Max(height, 1));
+        width = _texture!.Description.Width;
+        height = _texture.Description.Height;
+        Redrew = isResized || list.Version != _version;
+        PaintArea area = new PaintArea(0, 0, width, height);
+        LoadAction load = LoadAction.Clear;
         if (!Redrew)
         {
-            return _texture!;
+            area = live.Cut(width, height);
+            load = LoadAction.Load;
+            if (area.IsNone)
+            {
+                return _texture;
+            }
         }
 
         _version = list.Version;
-        commands.Barrier(_texture!, ResourceState.RenderTarget);
-        _target[0] = new ColorTarget(_texture!, LoadAction.Clear);
+        commands.Barrier(_texture, ResourceState.RenderTarget);
+        _target[0] = new ColorTarget(_texture, load);
         commands.BeginRendering(_target);
+        if (!Redrew)
+        {
+            commands.ClearColor(area.X, area.Y, area.Width, area.Height, Vector4.Zero);
+        }
+
         if (list.ShapeCount > 0)
         {
-            DrawShapes(commands, list, slot);
+            DrawShapes(commands, list, area, slot);
         }
 
         commands.EndRendering();
@@ -91,7 +106,7 @@ public sealed class PaintSurface : IDisposable
         }
     }
 
-    private void DrawShapes(CommandList commands, PaintList list, int slot)
+    private void DrawShapes(CommandList commands, PaintList list, in PaintArea area, int slot)
     {
         ReadOnlySpan<byte> shapes = MemoryMarshal.AsBytes(list.Shapes);
         ReadOnlySpan<byte> groups = MemoryMarshal.AsBytes(list.Groups);
@@ -118,7 +133,7 @@ public sealed class PaintSurface : IDisposable
         int height = _texture.Description.Height;
         Viewport viewport = new Viewport(0, 0, width, height);
         commands.SetViewport(viewport);
-        commands.SetScissor(0, 0, width, height);
+        commands.SetScissor(area.X, area.Y, area.Width, area.Height);
         commands.SetPipeline(_renderer.Pipeline);
         PaintConstants constants = default;
         constants.Scale = new Vector2(2f / width, -2f / height);

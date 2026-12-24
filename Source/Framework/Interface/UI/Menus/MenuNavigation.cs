@@ -1,143 +1,96 @@
 using System;
 using System.Numerics;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Input;
 
 namespace Straylight.Framework.UI.Menus;
 
-/// <summary>
-/// Moves the focus through the views' controls with the menu actions, as a gamepad does: Navigate sends the gamepad's direction
-/// keys, again and again while it is held, and Accept its accept key, which presses a button, checks a tab and flips a switch.
-/// </summary>
+/// <summary>Moves the focus through the views with the menu actions, again and again while a direction is held, and runs what is in focus.</summary>
 internal sealed class MenuNavigation
 {
     private const float DeadZone = 0.5f;
     private const float LeastInterval = 0.02f;
+    private const FocusDirectionType Nowhere = (FocusDirectionType)byte.MaxValue;
 
-    private Noesis.Key _held = Noesis.Key.None;
+    private FocusDirectionType _held = Nowhere;
     private float _repeatIn;
-    private bool _accepting;
-    private Noesis.Key _ignored = Noesis.Key.None;
-    private bool _open;
+    private bool _isOpen;
 
-    public void Send(Noesis.View view, ActionManager actions, MenuActions keys, float seconds)
+    public void Read(ViewScreen screen, ActionManager actions, MenuActions keys, float seconds)
     {
-        Noesis.Key direction = Noesis.Key.None;
+        FocusDirectionType direction = Nowhere;
         if (!keys.Navigate.IsNone)
         {
             Vector2 value = actions.GetVector(keys.Navigate);
-            direction = ToKey(value);
+            direction = Find(value);
         }
 
-        // A direction held as the first menu opened moves nothing until it changes.
-        if (!_open)
+        // What was held or pressed as the first menu opened was not for it: a direction moves nothing until it changes.
+        if (!_isOpen)
         {
-            _open = true;
-            _ignored = direction;
-        }
-
-        if (direction != _ignored)
-        {
-            _ignored = Noesis.Key.None;
-            SendDirection(view, direction, keys, seconds);
-        }
-
-        if (keys.Accept.IsNone)
-        {
+            _isOpen = true;
+            _held = direction;
+            _repeatIn = float.PositiveInfinity;
             return;
         }
 
-        if (actions.WasPressed(keys.Accept))
+        if (direction != _held)
         {
-            view.KeyDown(Noesis.Key.GamepadAccept);
-            _accepting = true;
+            _held = direction;
+            _repeatIn = keys.RepeatDelay;
+            if (direction != Nowhere)
+            {
+                screen.Step(direction);
+            }
+        }
+        else if (direction != Nowhere)
+        {
+            _repeatIn -= seconds;
+            if (_repeatIn <= 0)
+            {
+                // A long frame leaves no debt of moves.
+                _repeatIn = MathF.Max(keys.RepeatInterval, LeastInterval);
+                screen.Step(direction);
+            }
         }
 
-        if (_accepting && !actions.IsDown(keys.Accept))
+        if (!keys.Accept.IsNone && actions.WasPressed(keys.Accept))
         {
-            view.KeyUp(Noesis.Key.GamepadAccept);
-            _accepting = false;
+            screen.Accept();
         }
     }
 
-    /// <summary>Lets go of what is held, as the last menu closes.</summary>
-    public void Release(Noesis.View view)
+    /// <summary>The last menu closed.</summary>
+    public void End()
     {
-        _open = false;
-        if (_held != Noesis.Key.None)
-        {
-            view.KeyUp(_held);
-            _held = Noesis.Key.None;
-        }
-
-        if (_accepting)
-        {
-            view.KeyUp(Noesis.Key.GamepadAccept);
-            _accepting = false;
-        }
+        _isOpen = false;
     }
 
-    private static Noesis.Key ToKey(Vector2 value)
+    private static FocusDirectionType Find(Vector2 value)
     {
         float across = MathF.Abs(value.X);
         float upward = MathF.Abs(value.Y);
         if (across < DeadZone && upward < DeadZone)
         {
-            return Noesis.Key.None;
+            return Nowhere;
         }
 
         if (across > upward)
         {
             if (value.X > 0)
             {
-                return Noesis.Key.GamepadRight;
+                return FocusDirectionType.Right;
             }
 
-            return Noesis.Key.GamepadLeft;
+            return FocusDirectionType.Left;
         }
 
         if (value.Y > 0)
         {
-            return Noesis.Key.GamepadUp;
+            return FocusDirectionType.Up;
         }
 
-        return Noesis.Key.GamepadDown;
-    }
-
-    private void SendDirection(Noesis.View view, Noesis.Key direction, MenuActions keys, float seconds)
-    {
-        if (direction != _held)
-        {
-            if (_held != Noesis.Key.None)
-            {
-                view.KeyUp(_held);
-            }
-
-            _held = direction;
-            if (direction != Noesis.Key.None)
-            {
-                view.KeyDown(direction);
-                _repeatIn = keys.RepeatDelay;
-            }
-
-            return;
-        }
-
-        if (direction == Noesis.Key.None)
-        {
-            return;
-        }
-
-        _repeatIn -= seconds;
-        if (_repeatIn <= 0)
-        {
-            view.KeyDown(direction);
-            float interval = MathF.Max(keys.RepeatInterval, LeastInterval);
-            _repeatIn += interval;
-            if (_repeatIn <= 0)
-            {
-                // A long frame leaves no debt of moves.
-                _repeatIn = interval;
-            }
-        }
+        return FocusDirectionType.Down;
     }
 }

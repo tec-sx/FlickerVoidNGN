@@ -1,32 +1,47 @@
+using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Debug;
 using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Painting;
+using Straylight.Framework.Painting.Outlines;
 using Straylight.Framework.UI.Stages;
 
 namespace Straylight.Framework.UI.Drawing;
 
 /// <summary>
-/// The interface's pass over the main view: its drawing, made again only when it changed, laid over the frame, then the pictures of
-/// the stages drawn this frame at their places. A screen with no visible layers draws nothing. Timed on the GPU as UI.
+/// The interface's pass over the main view: its drawing, made again only where it changed, laid over the frame. A screen that shows
+/// nothing draws nothing. Timed on the GPU as UI.
 /// </summary>
 internal sealed class UIPass : IRenderPass
 {
-    private readonly UIScreen _screen;
-    private readonly UISurface _surface;
-    private readonly TextureOverlay _overlay;
+    /// <summary>The target's size in pixels.</summary>
+    public int Width;
+    public int Height;
+
+    private readonly GraphicsDevice _device;
+    private readonly ResourceManager _resources;
+    private readonly ViewScreen _screen;
+    private readonly OutlineTable _outlines;
     private readonly StageList _stages;
+    private readonly TextureOverlay _overlay;
+    private PaintRenderer? _renderer;
+    private PaintSurface? _surface;
     private bool _disposed;
 
-    public UIPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat targetFormat, UIScreen screen, StageList stages)
+    public UIPass(GraphicsManager graphics, ResourceManager resources, PixelFormat targetFormat, ViewScreen screen, OutlineTable outlines, StageList stages)
     {
+        _device = graphics.Device;
+        _resources = resources;
         _screen = screen;
+        _outlines = outlines;
         _stages = stages;
-        _surface = new UISurface(device, screen.View);
-        _overlay = new TextureOverlay(device, shaders, targetFormat);
+        _overlay = new TextureOverlay(graphics.Device, graphics.Shaders, targetFormat);
     }
 
     public string Name
@@ -37,10 +52,10 @@ internal sealed class UIPass : IRenderPass
         }
     }
 
-    /// <summary>Frames the views were drawn again in.</summary>
+    /// <summary>Frames all of the views were drawn again in.</summary>
     public int Redrawn { get; private set; }
 
-    /// <summary>The time on the CPU of the last drawing of the views.</summary>
+    /// <summary>The time on the CPU of the last drawing of all of the views.</summary>
     public double DrawMilliseconds { get; private set; }
 
     /// <summary>Frames the pass laid the interface over the frame in.</summary>
@@ -51,39 +66,38 @@ internal sealed class UIPass : IRenderPass
     {
         get
         {
+            if (_surface == null)
+            {
+                return null;
+            }
+
             return _surface.Texture;
         }
     }
 
-    /// <summary>Whether the interface's pipelines are made.</summary>
-    public bool IsWarm
-    {
-        get
-        {
-            return _surface.IsWarm;
-        }
-    }
-
-    /// <summary>Makes the interface's pipelines as its first layer comes, hidden or not: a game with none never waits for them.</summary>
+    /// <summary>Makes the pipeline that draws the interface as its first view comes, hidden or not: a game with none never waits for it.</summary>
     public void Prepare(RenderContext context)
     {
-        if (!_surface.IsWarm && _screen.Root.Children.Count > 0)
+        if (_surface == null && _screen.Views.Count > 0)
         {
-            _surface.WarmUp();
+            ShaderLibrary shaders = new ShaderLibrary(_resources, PaintRenderer.ContentFolder);
+            _renderer = new PaintRenderer(_device, shaders, _outlines);
+            _surface = new PaintSurface(_renderer, "Interface");
         }
     }
 
     public void Execute(RenderContext context)
     {
-        if (!_screen.HasVisibleLayers)
+        if (_surface == null || _screen.List.ShapeCount == 0)
         {
             return;
         }
 
         CommandList commands = context.Commands;
         commands.BeginTimer("UI");
+        _stages.Prepare(commands);
         long start = TimeManager.GetTimestamp();
-        GpuTexture drawing = _surface.Draw(commands, _screen.Width, _screen.Height);
+        GpuTexture drawing = _surface.Draw(commands, Width, Height, _screen.List, _screen.Live, context.FrameSlot);
         if (_surface.Redrew)
         {
             Redrawn++;
@@ -91,7 +105,6 @@ internal sealed class UIPass : IRenderPass
         }
 
         _overlay.Draw(commands, context.ColorTarget, drawing, 0, 0);
-        _stages.Draw(commands, context.ColorTarget, _overlay);
         Drawn++;
         commands.EndTimer();
     }
@@ -104,7 +117,12 @@ internal sealed class UIPass : IRenderPass
         }
 
         _disposed = true;
+        if (_surface != null)
+        {
+            _surface.Dispose();
+            _renderer!.Dispose();
+        }
+
         _overlay.Dispose();
-        _surface.Dispose();
     }
 }
