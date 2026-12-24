@@ -57,6 +57,9 @@ internal sealed class WaterBody
     public Mesh? Mesh;
     public Texture? Map;
 
+    /// <summary>The finest cell of the sea's mesh; 0 without one.</summary>
+    public float MeshCell;
+
     /// <summary>The entities its sound and its mist are on; none without them.</summary>
     public Entity Voice = Entity.None;
     public Entity Mist = Entity.None;

@@ -189,6 +189,23 @@ public sealed class WaterTableTests : IDisposable
     }
 
     [Fact]
+    public void ASeaIsDrawnWithCellsFitForTheWavesOfTheLookItGets()
+    {
+        WaterTable waters = _builder.WithScene("{ \"id\": \"0000000000000001\", \"name\": \"Sea\", \"transform\": {}, \"water\": { \"shape\": \"sea\", \"look\": \"Extensions/Water/Looks/GreySea.slwater\" } }").Drawing().Build();
+        _builder.Run(3);
+        float swell = waters.Bodies[0].MeshCell;
+        WaterShape calm = new WaterShape();
+        calm.Type = WaterShapeType.Sea;
+        calm.Look = "Extensions/Water/Looks/CalmLake.slwater";
+
+        waters.Add(waters.Bodies[0].Entity, calm);
+        _builder.Run(40);
+
+        swell.Should().Be(2, "its waves are 28 metres long");
+        waters.Bodies[0].MeshCell.Should().Be(0.625f, "an eighth of its waves' length");
+    }
+
+    [Fact]
     public void ALevelThatIsMovedMovesTheWaterlineAndIsTold()
     {
         WaterTable waters = _builder.WithGround(Bowl).Build();

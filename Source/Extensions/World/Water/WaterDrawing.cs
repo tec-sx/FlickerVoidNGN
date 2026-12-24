@@ -53,9 +53,11 @@ internal sealed class WaterDrawing
         WaterBakeJob job = body.Job;
         WaterMesh? mesh = job.Mesh;
         bool isSea = body.Shape.Type == WaterShapeType.Sea;
-        if (isSea && body.Mesh is null)
+        float cell = GetSeaCell(body.Look);
+        if (isSea && cell != body.MeshCell)
         {
-            mesh = WaterMesh.OfSea(GetSeaCell(body.Look));
+            mesh = WaterMesh.OfSea(cell);
+            body.MeshCell = cell;
         }
 
         job.Mesh = null;
@@ -137,6 +139,7 @@ internal sealed class WaterDrawing
         body.Mesh?.Dispose();
         body.Map?.Dispose();
         body.Mesh = null;
+        body.MeshCell = 0;
         body.Map = null;
     }
 
