@@ -37,18 +37,15 @@ public sealed class KeysWindowTests : IDisposable
     }
 
     [Fact]
-    public void ThePageIsShownFromTheStartOnlyWhereItIsAskedFor()
+    public void ARunWithNoWindowHidesThePageWhichHoldsTheKeysAlone()
     {
         Game game = _builder.Build("Valley", false);
-        bool hidden = !game.Modules.Get<DebugExtension>().Page!.Visible;
-        using LevelTestsBuilder other = new LevelTestsBuilder();
-        other.Setup.ShowsKeys = true;
+        DebugInterface page = game.Modules.Get<DebugExtension>().Page!;
+        page.Visible = true;
 
-        Game shown = other.Build("Valley", false);
+        _builder.Setup.Begin(game);
 
-        hidden.Should().BeTrue();
-        DebugInterface page = shown.Modules.Get<DebugExtension>().Page!;
-        page.Visible.Should().BeTrue();
+        page.Visible.Should().BeFalse("no picture shows them");
         page.Windows.Where(window => window.IsOpen).Should().ContainSingle().Which.Should().BeOfType<KeysWindow>("nothing else lies over the level");
     }
 }

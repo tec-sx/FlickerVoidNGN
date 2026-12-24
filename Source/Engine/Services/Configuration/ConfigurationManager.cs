@@ -11,8 +11,8 @@ namespace Straylight.Engine.Services.Configuration;
 
 /// <summary>
 /// Holds every variable and command by name, runs console lines, and reads and writes settings: the game's, then the player's over
-/// them. It works on text, never on files; the files themselves go through the Resource Manager. A value a settings file gives for a
-/// variable not declared yet waits until its owner declares it.
+/// them, then what the run was given (<see cref="SetForRun"/>). It works on text, never on files; the files themselves go through the
+/// Resource Manager. A value given for a variable not declared yet waits until its owner declares it.
 /// </summary>
 public sealed class ConfigurationManager
 {
@@ -23,6 +23,7 @@ public sealed class ConfigurationManager
     private readonly Dictionary<string, ConfigCommand> _commandsByName;
     private readonly Dictionary<string, string> _waitingGame;
     private readonly Dictionary<string, string> _waitingPlayer;
+    private readonly Dictionary<string, string> _waitingRun;
     private readonly Dictionary<string, string> _gameTexts;
     private readonly List<string> _oldNames = new List<string>();
     private readonly List<string> _oldTexts = new List<string>();
@@ -39,6 +40,7 @@ public sealed class ConfigurationManager
         _commandsByName = new Dictionary<string, ConfigCommand>(StringComparer.OrdinalIgnoreCase);
         _waitingGame = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _waitingPlayer = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _waitingRun = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _gameTexts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         ConfigCommand help = new ConfigCommand("help", "Lists the commands and variables, or those starting with the given text.", ListEntries);
         Add(help);
@@ -77,6 +79,7 @@ public sealed class ConfigurationManager
         {
             _waitingGame.Remove(variable.Name);
             _waitingPlayer.Remove(variable.Name);
+            TakeForRun(variable);
             return;
         }
 
@@ -92,6 +95,25 @@ public sealed class ConfigurationManager
         {
             SetFromFile(variable, player, null);
         }
+
+        TakeForRun(variable);
+    }
+
+    /// <summary>
+    /// Sets a variable over what the settings files say, saved or not, now or as its owner declares it, as a command line does for
+    /// one run; a value it can't take is logged and left.
+    /// </summary>
+    public void SetForRun(string name, string text)
+    {
+        _thread.Assert();
+        ConfigVariable? variable;
+        if (!_variablesByName.TryGetValue(name, out variable))
+        {
+            _waitingRun[name] = text;
+            return;
+        }
+
+        SetFromFile(variable, text, null);
     }
 
     /// <summary>
@@ -196,7 +218,7 @@ public sealed class ConfigurationManager
         return Report(problems);
     }
 
-    /// <summary>Names a settings file gave that no variable has claimed yet.</summary>
+    /// <summary>Names a settings file or the run gave that no variable has claimed yet.</summary>
     public string[] GetUnclaimed()
     {
         List<string> names = new List<string>();
@@ -213,11 +235,22 @@ public sealed class ConfigurationManager
             }
         }
 
+        foreach (string name in _waitingRun.Keys)
+        {
+            if (!_waitingGame.ContainsKey(name) && !_waitingPlayer.ContainsKey(name))
+            {
+                names.Add(name);
+            }
+        }
+
         return names.ToArray();
     }
 
-    /// <summary>The game's settings: the saved variables that differ from their defaults, by name, after the schema when one is given.</summary>
-    public string Write(string? schema)
+    /// <summary>
+    /// The game's settings: the saved variables that differ from their defaults, by name, and what its file gives for those nobody has
+    /// declared here, such as the sound's in a program with no sound.
+    /// </summary>
+    public string Write()
     {
         List<ConfigVariable> changed = new List<ConfigVariable>();
         foreach (ConfigVariable variable in _variables)
@@ -228,7 +261,7 @@ public sealed class ConfigurationManager
             }
         }
 
-        return SettingsJson.Write(changed, schema);
+        return SettingsJson.Write(changed, _waitingGame);
     }
 
     /// <summary>The player's settings: the saved variables that differ from what the game's settings gave; null when none do.</summary>
@@ -349,6 +382,15 @@ public sealed class ConfigurationManager
                     _gameTexts[variable.Name] = variable.Text;
                 }
             }
+        }
+    }
+
+    private void TakeForRun(ConfigVariable variable)
+    {
+        string? run;
+        if (_waitingRun.Remove(variable.Name, out run))
+        {
+            SetFromFile(variable, run, null);
         }
     }
 

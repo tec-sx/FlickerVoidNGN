@@ -1,6 +1,0 @@
-{
-  "name": "Showcase",
-  "game": "Straylight.Samples.Showcase.csproj",
-  "content": "Content",
-  "startScene": "Scenes/Valley.slscene"
-}

@@ -12,7 +12,6 @@ namespace Straylight.Editor.Persistence.Projects;
     AllowTrailingCommas = true,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     WriteIndented = true)]
-[JsonSerializable(typeof(ProjectFile))]
 [JsonSerializable(typeof(RecentProjectsFile))]
 [JsonSerializable(typeof(EditorLayoutFile))]
 public sealed partial class EditorJsonContext : JsonSerializerContext;

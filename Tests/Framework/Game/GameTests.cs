@@ -399,37 +399,6 @@ public class GameTests
     }
 
     [Fact]
-    public void ArgumentsChooseTheSceneTheMoodTheFramesAndTheSavesFolder()
-    {
-        GameOptions defaults = new GameOptions();
-        defaults.StartScene = "Scenes/Title.slscene";
-
-        GameOptions options = GameOptions.FromArguments(new string[] { "--scene", "Scenes/Main.slscene", "--mood", "Moods/Dusk.slmood", "--frames", "120", "--saves", "/tmp/saves" }, defaults);
-        GameOptions none = GameOptions.FromArguments(Array.Empty<string>(), defaults);
-
-        options.StartScene.Should().Be("Scenes/Main.slscene");
-        options.Mood.Should().Be("Moods/Dusk.slmood");
-        options.FrameLimit.Should().Be(120);
-        options.SavesFolder.Should().Be("/tmp/saves");
-        none.StartScene.Should().Be("Scenes/Title.slscene");
-        none.Mood.Should().BeNull();
-        none.FrameLimit.Should().Be(0);
-    }
-
-    [Fact]
-    public void ArgumentsKeepWhatTheDefaultsName()
-    {
-        GameOptions defaults = new GameOptions();
-        defaults.TagsFile = "Tags.sltags";
-        defaults.DataFolder = "Data";
-
-        GameOptions options = GameOptions.FromArguments(Array.Empty<string>(), defaults);
-
-        options.TagsFile.Should().Be("Tags.sltags");
-        options.DataFolder.Should().Be("Data");
-    }
-
-    [Fact]
     public void ASystemThatThrowsIsStoppedAndToldWhileTheFrameGoesOnUntilASceneIsLoaded()
     {
         GameTestsBuilder builder = new GameTestsBuilder();

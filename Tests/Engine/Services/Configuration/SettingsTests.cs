@@ -88,6 +88,29 @@ public class SettingsTests
     }
 
     [Fact]
+    public void WhatTheRunIsGivenGoesOverTheFilesNowOrOnceDeclared()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).Build();
+        configuration.Apply("""{ "r.RayTracing": true, "audio.Volume": 0.25 }""");
+
+        configuration.SetForRun("r.raytracing", "false");
+        configuration.SetForRun("audio.Volume", "0.5");
+        configuration.SetForRun("debug.Page", "true");
+        string[] waiting = configuration.GetUnclaimed();
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        ConfigVariable page = ConfigVariable.CreateBoolean("debug.Page", "Shows the page.", false, false);
+        configuration.Add(volume);
+        configuration.Add(page);
+
+        waiting.Should().Equal("audio.Volume", "debug.Page");
+        rayTracing.Boolean.Should().BeFalse();
+        volume.Number.Should().Be(0.5f);
+        page.Boolean.Should().BeTrue("a run sets what no file may");
+        configuration.GetUnclaimed().Should().BeEmpty();
+    }
+
+    [Fact]
     public void ReportsAMalformedFileAndLeavesTheDefaults()
     {
         ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
@@ -114,14 +137,35 @@ public class SettingsTests
         debugView.Set(3);
         cascades.Set(2);
 
-        string json = configuration.Write(".schemas/settings.schema.json");
+        string json = configuration.Write();
 
         json.ReplaceLineEndings("\n").Should().Be("""
             {
-              "$schema": ".schemas/settings.schema.json",
               "r.Cascades": 2,
               "r.Quality": "High",
               "r.RayTracing": false
+            }
+
+            """);
+    }
+
+    [Fact]
+    public void WritesWhatItsFileGivesForNamesNobodyHasDeclaredHere()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigurationManager configuration = _builder.WithVariable(scale).Build();
+        configuration.Apply("""{ "snd.Volume": 0.5, "ui.Title": true, "snd.Device": "Headphones", "snd.Track": "007" }""");
+        scale.Set(0.25f);
+
+        string json = configuration.Write();
+
+        json.ReplaceLineEndings("\n").Should().Be("""
+            {
+              "snd.Device": "Headphones",
+              "snd.Track": "007",
+              "snd.Volume": 0.5,
+              "time.Scale": 0.25,
+              "ui.Title": true
             }
 
             """);
@@ -133,7 +177,7 @@ public class SettingsTests
         ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
         ConfigurationManager configuration = _builder.WithVariable(scale).Build();
         scale.Set(0.25f);
-        string json = configuration.Write(null);
+        string json = configuration.Write();
         scale.Reset();
 
         string[] problems = configuration.Apply(json);
@@ -230,7 +274,7 @@ public class SettingsTests
         ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(scale).Build();
 
         string[] problems = configuration.Apply("""{ "audio.Volume": 5, "r.Scale": "NaN" }""");
-        string written = configuration.Write(null);
+        string written = configuration.Write();
 
         problems.Should().Equal(
             "'5' is not from 0 to 1 for audio.Volume.",

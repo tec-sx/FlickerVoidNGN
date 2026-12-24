@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Samples.Courtyard;
 
@@ -19,8 +21,32 @@ public static class StressScene
 
     private const int FirstId = 0x1000;
 
-    /// <summary>The stress yard's scene as a file, from the courtyard's scene text.</summary>
-    public static string MakeScene(string courtyard, StressCounts counts)
+    /// <summary>Adds the stress yard's scene and day to the files, made from the courtyard's in the content folder.</summary>
+    public static void Add(string content, StressCounts counts, MemoryFileSource files)
+    {
+        string courtyard = File.ReadAllText(Path.Combine(content, "Scenes", "Courtyard.slscene"));
+        string yard = File.ReadAllText(Path.Combine(content, "Environments", "Yard.slenv"));
+        files.Add(ScenePath, MakeScene(courtyard, counts));
+        files.Add(EnvironmentPath, MakeEnvironment(yard));
+    }
+
+    /// <summary>Writes the stress yard <see cref="Add"/> made into a content folder, such as the sample's own, for the editor to open.</summary>
+    public static void Write(MemoryFileSource files, string folder)
+    {
+        string[] paths = new string[] { ScenePath, EnvironmentPath };
+        for (int i = 0; i < paths.Length; i++)
+        {
+            string path = Path.Combine(folder, paths[i]);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using Stream from = files.OpenRead(paths[i]);
+            using FileStream to = File.Create(path);
+            from.CopyTo(to);
+            Console.WriteLine("Wrote " + path);
+        }
+    }
+
+    // The stress yard's scene as a file, from the courtyard's scene text.
+    private static string MakeScene(string courtyard, StressCounts counts)
     {
         JsonNode? parsed = JsonNode.Parse(courtyard);
         JsonObject scene = parsed!.AsObject();
@@ -49,8 +75,8 @@ public static class StressScene
         return written;
     }
 
-    /// <summary>The stress yard's day: the courtyard's, with fog, haze and light shafts at night.</summary>
-    public static string MakeEnvironment(string yard)
+    // The stress yard's day: the courtyard's, with fog, haze and light shafts at night.
+    private static string MakeEnvironment(string yard)
     {
         JsonNode? parsed = JsonNode.Parse(yard);
         JsonObject environment = parsed!.AsObject();

@@ -1,0 +1,84 @@
+namespace Straylight.Framework.Tests;
+
+public sealed class GameProgramTests : IDisposable
+{
+    private readonly GameProgramTestsBuilder _builder = new GameProgramTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void ASetupTakesTheProjectsFilesByTheirExtensions()
+    {
+        GameOptions options = _builder.WithProject().Configure();
+
+        options.Name.Should().Be("Hollow");
+        options.Version.Should().Be("0.3");
+        options.StartScene.Should().Be("Scenes/Start.slscene");
+        options.Engine.SettingsFile.Should().Be("Config/Hollow.slsettings");
+        options.TagsFile.Should().Be("Config/Hollow.sltags");
+        options.InputMap.Should().BeNull("the project has none");
+        options.Modules.Should().HaveCount(2).And.EndWith(_builder.Setup);
+    }
+
+    [Fact]
+    public void PlaysTheProjectWithNoWindowForSoManyFrames()
+    {
+        int code = _builder.WithProject().Run("--headless", "--frames", "30");
+
+        code.Should().Be(0);
+        _builder.Told.Should().Equal("Wells.Load", "Hollow.Load", "Wells.Start", "Wells.Unload");
+        _builder.Setup.End.Should().Be("2 after 0.50 s");
+        _builder.Setup.Speed.Should().Be(2, "the settings file is read");
+        _builder.Options!.SavesFolder.Should().BeNull("only a player's run writes into the player's folder");
+    }
+
+    [Fact]
+    public void TheArgumentsGoOverTheProjectsFiles()
+    {
+        int code = _builder.WithProject().Run("--headless", "--frames", "1", "--scene", "Other", "--seed", "5", "--set", "test.Speed=3");
+
+        code.Should().Be(0);
+        _builder.Options!.StartScene.Should().Be("Scenes/Other.slscene");
+        _builder.Options.Seed.Should().Be(5);
+        _builder.Setup.Speed.Should().Be(3);
+    }
+
+    [Fact]
+    public void TheGamesEndIsTheProgramsExitCode()
+    {
+        _builder.Setup.Code = 1;
+
+        _builder.WithProject().Run("--headless", "--frames", "1").Should().Be(1);
+    }
+
+    [Fact]
+    public void ACheckReadsTheContentAndCountsWhatIsWrong()
+    {
+        _builder.WithProject().Run("--check").Should().Be(0);
+        _builder.WithFile("Scenes/Broken.slscene", """{ "entities": [ { "id": "0000000000000001", "wel": {} } ] }""").Run("--check").Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("--headles")]
+    [InlineData("--headless", "--frames", "ten")]
+    [InlineData("--headless", "--set", "r.VSync")]
+    public void ArgumentsItCannotReadEndItWithTwo(params string[] arguments)
+    {
+        _builder.WithProject().Run(arguments).Should().Be(2);
+    }
+
+    [Fact]
+    public void ASceneThatIsNotThereEndsItWithOne()
+    {
+        _builder.WithProject().Run("--headless", "--scene", "Wod").Should().Be(1);
+    }
+
+    [Fact]
+    public void AGameNeedsItsProjectFile()
+    {
+        _builder.Run("--headless").Should().Be(2);
+    }
+}

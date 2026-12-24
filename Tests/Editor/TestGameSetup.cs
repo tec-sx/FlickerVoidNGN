@@ -19,11 +19,9 @@ public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
 
-    private FolderSource? _files;
-
     public override void Configure(GameOptions options, string contentFolder)
     {
-        _files = new FolderSource(contentFolder);
+        base.Configure(options, contentFolder);
         MemoryFileSource made = new MemoryFileSource("made", false);
         made.Add("Tags.sltags", "{ \"tags\": [ \"Skill.Persuasion\", \"Skill.Perception\", \"Person.Ada\", \"Perk.SilverTongue\", \"Perk.Manners\" ] }");
         made.Add("Data/Persuasion.sldata", "{ \"type\": \"attribute\", \"id\": \"Skill.Persuasion\", \"name\": { \"key\": \"Skill.Persuasion.Name\", \"text\": \"Persuasion\" }, \"most\": 10 }");
@@ -33,19 +31,13 @@ public sealed class TestGameSetup : GameSetup
         made.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"grass\", \"seed\": 3 }");
         made.Add("Foliage/Oak.slfoliage", "{ \"habit\": \"round\", \"seed\": 7 }");
         options.Engine.Workers = 0;
-        options.Engine.Resources.Sources = new IFileSource[] { _files, made };
+        options.Engine.Resources.Add(made);
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension(), new AttributesKit() };
-        options.DataFolder = "Data";
     }
 
-    public override void Dispose()
+    protected override GameModule[] CreateModules()
     {
-        if (_files is not null)
-        {
-            _files.Dispose();
-            _files = null;
-        }
+        return new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension(), new AttributesKit() };
     }
 
     // A box of 2 m a side: four corners on each face, so each face has its own normal.

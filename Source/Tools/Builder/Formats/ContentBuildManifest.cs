@@ -12,6 +12,8 @@ public sealed class ContentBuildManifest
     /// <summary>The file beside the manifest that the watching builder keeps open while it runs, so only one builder watches; the content watcher leaves it alone.</summary>
     public const string LockFileName = FileName + ".lock";
 
+    private static readonly string ParentPrefix = ".." + Path.DirectorySeparatorChar;
+
     private ContentBuildManifest(string dotnet, string builder, IReadOnlyList<ContentBuildFolder> folders)
     {
         Dotnet = dotnet;
@@ -35,6 +37,38 @@ public sealed class ContentBuildManifest
         }
 
         return Read(path);
+    }
+
+    /// <summary>
+    /// What a file or folder of the built content is built from; null for the engine's, and for one no folder holds. The deepest folder
+    /// that holds it counts, as the game's own content is built around the others.
+    /// </summary>
+    public string? FindSource(string path)
+    {
+        ContentBuildFolder? found = null;
+        string inside = string.Empty;
+        foreach (ContentBuildFolder folder in Folders)
+        {
+            string relative = Path.GetRelativePath(folder.Output, path);
+            bool outside = Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(ParentPrefix, StringComparison.Ordinal);
+            if (!outside && (found is null || folder.Output.Length > found.Output.Length))
+            {
+                found = folder;
+                inside = relative;
+            }
+        }
+
+        if (found is null || found.Engine)
+        {
+            return null;
+        }
+
+        if (inside == ".")
+        {
+            return found.Source;
+        }
+
+        return Path.Combine(found.Source, inside);
     }
 
     public static ContentBuildManifest Read(string path)

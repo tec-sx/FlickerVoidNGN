@@ -139,7 +139,7 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         string scene = "{ \"entities\": [ { \"id\": \"00000000000000a1\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] } } ] }";
         Files.Add("Start.slscene", scene);
         Files.Add("Input/Controls.slinput", Map);
-        _kit = new InterfaceKit(_showTitle, "0.1");
+        _kit = new InterfaceKit();
         foreach (string action in _columns)
         {
             _kit.BindingLayout.AddGroup(new LocalizedText("Tests." + action, action, null), new string[] { action });
@@ -149,6 +149,12 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Input = true;
+        options.Version = "0.1";
+        if (_showTitle)
+        {
+            options.Engine.RunSettings = new string[] { InterfaceKit.TitleVariable + "=true" };
+        }
+
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
         options.Interface = true;

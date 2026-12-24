@@ -16,31 +16,11 @@ public sealed class ContentManager : IContentManager
     private readonly ContentBuildManifest? _manifest;
     private readonly ConcurrentDictionary<string, string> _fullPaths = new(StringComparer.Ordinal);
 
-    private readonly string? _source;
-
+    /// <summary>Over built content whose game files come from the folders its build manifest names: every write, move and delete goes there too.</summary>
     public ContentManager(string rootDirectory)
-        : this(rootDirectory, null)
-    {
-    }
-
-    /// <summary>
-    /// Over built content whose game files come from <paramref name="sourceDirectory"/>, where every write, move and delete of a file that
-    /// is not the engine's goes too, as when the build manifest names no folder of the game's, which copies its content as it is.
-    /// </summary>
-    public ContentManager(string rootDirectory, string? sourceDirectory)
     {
         string fullRoot = Path.GetFullPath(rootDirectory);
         RootDirectory = Path.TrimEndingDirectorySeparator(fullRoot);
-        if (sourceDirectory is not null)
-        {
-            string fullSource = Path.GetFullPath(sourceDirectory);
-            _source = Path.TrimEndingDirectorySeparator(fullSource);
-            if (PathComparer.Equals(_source, RootDirectory))
-            {
-                _source = null;
-            }
-        }
-
         _loaded = new Dictionary<string, object>(PathComparer);
         _manifest = ContentBuildManifest.Find(RootDirectory);
     }
@@ -257,64 +237,9 @@ public sealed class ContentManager : IContentManager
         return FindSourcePath(fullPath) ?? fullPath;
     }
 
-    /// <summary>
-    /// The source file a built file comes from: in the game source folder the build manifest names that holds it, else in the source
-    /// folder given, unless it is the engine's.
-    /// </summary>
     private string? FindSourcePath(string fullPath)
     {
-        if (_manifest is not null)
-        {
-            foreach (ContentBuildFolder folder in _manifest.Folders)
-            {
-                string relative = Path.GetRelativePath(folder.Output, fullPath);
-                bool outside = Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(ParentPrefix, StringComparison.Ordinal);
-                if (outside)
-                {
-                    continue;
-                }
-
-                if (folder.Engine)
-                {
-                    return null;
-                }
-
-                return Path.Combine(folder.Source, relative);
-            }
-        }
-
-        if (_source is null)
-        {
-            return null;
-        }
-
-        string inRoot = Path.GetRelativePath(RootDirectory, fullPath);
-        bool outsideRoot = Path.IsPathRooted(inRoot) || inRoot == ".." || inRoot.StartsWith(ParentPrefix, StringComparison.Ordinal);
-        if (outsideRoot || IsEngineFolder(inRoot))
-        {
-            return null;
-        }
-
-        return Path.Combine(_source, inRoot);
-    }
-
-    /// <summary>Whether a path under the content root is in the engine's, an extension's or a kit's folder, which the game doesn't own.</summary>
-    private static bool IsEngineFolder(string relative)
-    {
-        string[] folders = new string[] { "Engine", "Extensions", "Kits" };
-        for (int i = 0; i < folders.Length; i++)
-        {
-            string folder = folders[i];
-            if (relative.Length >= folder.Length && relative.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
-            {
-                if (relative.Length == folder.Length || relative[folder.Length] == Path.DirectorySeparatorChar || relative[folder.Length] == '/')
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return _manifest?.FindSource(fullPath);
     }
 
     private static T Read<T>(string fullPath, string path, JsonTypeInfo<T> typeInfo)

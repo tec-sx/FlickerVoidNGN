@@ -1,33 +1,27 @@
-using System.Text.Json;
+using Straylight.Framework;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
-/// A project opened from its <c>.slproject</c> file: the game is built first, which builds the content and writes the build
-/// manifest beside it, so the editor loads the built content while its saves and the builder in watch mode follow the source.
+/// A project opened from its <c>.slproject</c> file, which stands in the <c>Config</c> folder of the game's C# project: the game is
+/// built first, which builds the content and writes the build manifest beside it, so the editor loads the built content while its
+/// saves and the builder in watch mode follow the source.
 /// </summary>
 public sealed class EditorProject
 {
-    public const string Extension = ".slproject";
+    private const string Source = "Source";
 
-    private EditorProject(string file, ProjectFile project, string game, string program)
+    private EditorProject(string file, ProjectFile project, string game, string program, string sourceContent)
     {
         File = file;
+        Name = project.Name;
+        StartupScene = project.StartScene;
         Game = game;
         Program = program;
-        string output = Path.GetDirectoryName(program)!;
-        ContentFolder = Path.Combine(output, "Content");
-        string content = project.Content ?? "Content";
-        SourceContent = Path.GetFullPath(content, Folder);
-        StartupScene = project.StartScene;
-        if (!string.IsNullOrEmpty(project.Name))
-        {
-            Name = project.Name;
-        }
-        else
-        {
-            Name = Path.GetFileNameWithoutExtension(file);
-        }
+        ContentFolder = GetBuiltContent(program);
+        SourceContent = sourceContent;
+        Folder = GetProjectFolder(game);
     }
 
     /// <summary>The project file's full path.</summary>
@@ -35,10 +29,13 @@ public sealed class EditorProject
 
     public string Name { get; }
 
-    public string Folder => Path.GetDirectoryName(File)!;
+    /// <summary>The project's folder: the one whose <c>Source</c> holds the game's C# project, or that project's own.</summary>
+    public string Folder { get; }
 
-    /// <summary>The project's code: the Source folder beside the project file.</summary>
-    public string CodeFolder => Path.Combine(Folder, "Source");
+    public string CodeFolder
+    {
+        get { return Path.Combine(Folder, Source); }
+    }
 
     /// <summary>The game's C# project, as a full path.</summary>
     public string Game { get; }
@@ -54,7 +51,7 @@ public sealed class EditorProject
 
     public string? StartupScene { get; }
 
-    /// <summary>The solution beside the project file that Visual Studio opens: the one named after the project, else the first there; null without one.</summary>
+    /// <summary>The solution in the project's folder that Visual Studio opens: the one named after the project, else the first there; null without one.</summary>
     public string? Solution
     {
         get
@@ -81,23 +78,60 @@ public sealed class EditorProject
         }
     }
 
+    /// <summary>The source of the file beside the project file that carries its name, such as its settings, whether it is there or not.</summary>
+    public string GetBeside(string extension)
+    {
+        return Path.ChangeExtension(File, extension);
+    }
+
+    /// <summary>The project files in a project's folder: in its own <c>Config</c>, or in that of a C# project in its <c>Source</c>.</summary>
+    public static List<string> FindIn(string folder)
+    {
+        List<string> games = new List<string>();
+        games.Add(folder);
+        string source = Path.Combine(folder, Source);
+        if (Directory.Exists(source))
+        {
+            games.AddRange(Directory.EnumerateDirectories(source));
+        }
+
+        List<string> files = new List<string>();
+        for (int i = 0; i < games.Count; i++)
+        {
+            string config = Path.Combine(games[i], ProjectFile.Folder);
+            if (Directory.Exists(config))
+            {
+                files.AddRange(Directory.EnumerateFiles(config, "*" + ProjectFile.Extension));
+            }
+        }
+
+        return files;
+    }
+
     /// <summary>
     /// Reads the project file and builds its game, reporting the build's progress; throws <see cref="InvalidDataException"/> for a
-    /// bad file and <see cref="ProjectBuildException"/> for a failed build.
+    /// file that is no game's and <see cref="ProjectBuildException"/> for a failed build.
     /// </summary>
     public static EditorProject Open(string file, IProjectBuilder builder, IProgress<BuildProgress>? progress)
     {
         string fullPath = Path.GetFullPath(file);
         ProjectFile project = Read(fullPath);
-        if (string.IsNullOrEmpty(project.Game))
+        string game = FindGame(fullPath);
+        string program = builder.Build(game, progress);
+        string built = GetBuiltContent(program);
+        ContentBuildManifest? manifest = ContentBuildManifest.Find(built);
+        string? source = null;
+        if (manifest is not null)
         {
-            throw new InvalidDataException($"{fullPath} names no game: add \"game\" with the game's C# project.");
+            source = manifest.FindSource(built);
         }
 
-        string folder = Path.GetDirectoryName(fullPath)!;
-        string game = Path.GetFullPath(project.Game, folder);
-        string program = builder.Build(game, progress);
-        return new EditorProject(fullPath, project, game, program);
+        if (source is null)
+        {
+            throw new InvalidDataException(game + " builds no content of its own: it has to import Straylight.Tools.Builder.targets and hold a Content folder.");
+        }
+
+        return new EditorProject(fullPath, project, game, program, source);
     }
 
     /// <summary>The image the project file names for the editor's splash, as a full path; null when it names none.</summary>
@@ -105,7 +139,7 @@ public sealed class EditorProject
     {
         string fullPath = Path.GetFullPath(file);
         ProjectFile project = Read(fullPath);
-        if (string.IsNullOrEmpty(project.Splash))
+        if (project.Splash is null)
         {
             return null;
         }
@@ -116,15 +150,44 @@ public sealed class EditorProject
 
     private static ProjectFile Read(string fullPath)
     {
-        try
+        using FileStream file = System.IO.File.OpenRead(fullPath);
+        return ProjectFile.Read(file, fullPath);
+    }
+
+    private static string FindGame(string fullPath)
+    {
+        string config = Path.GetDirectoryName(fullPath)!;
+        string? folder = Path.GetDirectoryName(config);
+        if (folder is null)
         {
-            string json = System.IO.File.ReadAllText(fullPath);
-            ProjectFile? project = JsonSerializer.Deserialize(json, EditorJsonContext.Default.ProjectFile);
-            return project ?? throw new InvalidDataException($"{fullPath} is empty.");
+            folder = config;
         }
-        catch (JsonException exception)
+
+        string[] games = Directory.GetFiles(folder, "*.csproj");
+        if (games.Length != 1)
         {
-            throw new InvalidDataException($"{fullPath} can't be read: {exception.Message}", exception);
+            throw new InvalidDataException(fullPath + " is no game's: a project file stands in the Config folder of the game's C# project, and "
+                + folder + " holds " + games.Length + " of those.");
         }
+
+        return games[0];
+    }
+
+    private static string GetProjectFolder(string game)
+    {
+        string folder = Path.GetDirectoryName(game)!;
+        string parent = Path.GetDirectoryName(folder)!;
+        if (Path.GetFileName(parent) == Source)
+        {
+            return Path.GetDirectoryName(parent)!;
+        }
+
+        return folder;
+    }
+
+    private static string GetBuiltContent(string program)
+    {
+        string output = Path.GetDirectoryName(program)!;
+        return Path.Combine(output, "Content");
     }
 }

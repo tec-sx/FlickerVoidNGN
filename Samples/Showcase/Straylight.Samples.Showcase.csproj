@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <StraylightContent Include="Content" />
+    <StraylightContent Include="Config" OutputFolder="Config" />
     <InternalsVisibleTo Include="Straylight.Samples.Showcase.Tests" />
   </ItemGroup>
 </Project>

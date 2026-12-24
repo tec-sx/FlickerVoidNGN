@@ -245,8 +245,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         string? scene = Viewport.Scene.ScenePath;
         string program = Viewport.Scene.Code.Program;
         List<string> arguments = new List<string>();
-        arguments.Add("--window");
-        arguments.Add("--sound");
         if (scene is not null)
         {
             arguments.Add("--scene");

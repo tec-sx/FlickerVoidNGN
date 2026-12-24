@@ -187,12 +187,18 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         Files.Add("Start.slscene", scene);
         Files.Add("Tags.sltags", Tags);
         Files.Add("Input/Controls.slinput", Map);
-        _kit = new InterfaceKit(_showTitle, "0.1");
+        _kit = new InterfaceKit();
         _hud = new HudModule(this);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Input = true;
+        options.Version = "0.1";
+        if (_showTitle)
+        {
+            options.Engine.RunSettings = new string[] { InterfaceKit.TitleVariable + "=true" };
+        }
+
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
         options.Interface = true;

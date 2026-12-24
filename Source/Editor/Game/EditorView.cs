@@ -51,9 +51,6 @@ public sealed class EditorView : IDisposable
 
     public readonly Straylight.Framework.Game Game;
 
-    /// <summary>The game's settings file, a content path, or null when the game names none.</summary>
-    public readonly string? SettingsFile;
-
     private readonly GameSetup _setup;
     private readonly MemoryFileSource _edits;
     private readonly HashSet<string> _edited = new HashSet<string>(StringComparer.Ordinal);
@@ -110,7 +107,6 @@ public sealed class EditorView : IDisposable
         // the cores here, so a late worker stalled the editor's frames (15-20 fps against 30 on the owner's PC, 2026-12-17).
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = log;
-        SettingsFile = options.Engine.SettingsFile;
         options.Engine.Graphics = new GraphicsOptions();
         options.Engine.Sound = null;
         options.Engine.Input = true;

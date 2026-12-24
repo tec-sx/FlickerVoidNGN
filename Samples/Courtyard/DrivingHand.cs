@@ -12,13 +12,12 @@ namespace Straylight.Samples.Courtyard;
 /// What a hand would do to drive the yard's car (<c>--drive</c>), for a run with nobody at the keys: click on it, wait to be seated, hitch
 /// the trailer behind it, pull away, steer, brake and get out.
 /// </summary>
-internal sealed class DrivingHand
+internal sealed class DrivingHand : Hand
 {
     private const float ClickAt = 1;
     private const float Pulls = 2.2f;
     private const float Steers = 3;
 
-    private readonly Game _game;
     private readonly DrivingKit _driving;
     private readonly Entity _car;
     private float _seated;
@@ -27,12 +26,10 @@ internal sealed class DrivingHand
     private bool _towed;
 
     public DrivingHand(Game game, EntityId car)
+        : base(game)
     {
-        _game = game;
         _car = game.Names.Find(car);
-        DrivingKit? driving;
-        game.Modules.TryGet(out driving);
-        _driving = driving!;
+        _driving = game.Modules.Get<DrivingKit>();
     }
 
     /// <summary>Whether the player got in, drove and got out.</summary>
@@ -40,16 +37,16 @@ internal sealed class DrivingHand
     {
         get
         {
-            return _step == 7 && _driving.Boardings.GetState(_game.Player) == BoardingStateType.None;
+            return _step == 7 && _driving.Boardings.GetState(Game.Player) == BoardingStateType.None;
         }
     }
 
-    public void Update(float seconds)
+    public override void Update(in FrameTime time)
     {
-        float now = (float)_game.Engine.Time.Total.TotalSeconds;
+        float now = (float)Game.Engine.Time.Total.TotalSeconds;
         if (_step == 0 && now >= ClickAt)
         {
-            Program.ClickOn(_game, _car);
+            ClickOn(_car);
             _step = 1;
             return;
         }
@@ -69,12 +66,12 @@ internal sealed class DrivingHand
         }
 
         DriveReading reading = _driving.Reading;
-        if (reading.Vehicle.IsNone || _driving.Boardings.GetState(_game.Player) != BoardingStateType.Seated)
+        if (reading.Vehicle.IsNone || _driving.Boardings.GetState(Game.Player) != BoardingStateType.Seated)
         {
             return;
         }
 
-        _seated += seconds;
+        _seated += time.UnscaledSeconds;
         _fastest = MathF.Max(_fastest, reading.Speed);
         _towed |= reading.IsTowing;
         if (_step == 2)
@@ -102,9 +99,9 @@ internal sealed class DrivingHand
         }
     }
 
-    public void PrintEnd()
+    public override void PrintEnd()
     {
-        Vector3 place = _game.Transforms.GetWorldPosition(_car);
+        Vector3 place = Game.Transforms.GetWorldPosition(_car);
         string speed = _fastest.ToString("0", CultureInfo.InvariantCulture);
         string x = place.X.ToString("0.0", CultureInfo.InvariantCulture);
         string z = place.Z.ToString("0.0", CultureInfo.InvariantCulture);
@@ -116,10 +113,5 @@ internal sealed class DrivingHand
         }
 
         Console.WriteLine(end);
-    }
-
-    private void Add(InputEvent happened)
-    {
-        _game.Engine.Input!.Events.Add(happened);
     }
 }

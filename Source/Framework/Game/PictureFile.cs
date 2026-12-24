@@ -7,7 +7,7 @@ using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Textures;
 
-namespace Straylight.Samples.Showcase;
+namespace Straylight.Framework;
 
 /// <summary>A drawn picture as a PNG file.</summary>
 public static class PictureFile

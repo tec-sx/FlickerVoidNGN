@@ -30,15 +30,12 @@ public sealed class ReferenceIndexTests : IDisposable
     public void LinksTheProjectFileToTheContentItNames()
     {
         _builder
-            .WithProject("Town.slproject", """{ "game": "Source/Town.csproj", "startupScene": "Scenes/Town.slscene", "splash": "Splash.jpg" }""")
+            .WithFile("Config/Town.slproject", """{ "name": "Town", "startScene": "Scenes/Town.slscene", "splash": "../Splash.jpg" }""")
             .WithFile("Scenes/Town.slscene", """{ "entities": [] }""");
 
         ReferenceIndex index = _builder.Build();
 
-        index.GetUsers("Scenes/Town.slscene").Should().Equal(
-            new ContentLink("Town.slproject", "Scenes/Town.slscene", "startupScene", ContentLinkKind.Path));
-        index.Exists("Town.slproject").Should().BeTrue();
-        index.GetFullPath("Town.slproject").Should().Be(Path.Combine(Path.GetDirectoryName(_builder.ContentFolder)!, "Town.slproject"));
+        index.GetUses("Config/Town.slproject").Should().Equal(new ContentLink("Config/Town.slproject", "Scenes/Town.slscene", "startScene", ContentLinkKind.Path));
     }
 
     [Fact]

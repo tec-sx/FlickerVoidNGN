@@ -30,10 +30,8 @@
     <InternalsVisibleTo Include="Straylight.Samples.Courtyard.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../Showcase/PictureFile.cs" Link="PictureFile.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <StraylightContent Include="Content" />
+    <StraylightContent Include="Config" OutputFolder="Config" />
     <EmbeddedResource Include="Interface/Views/**" LogicalName="Views/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Interface/Fonts/**" Exclude="Interface/Fonts/*.txt" LogicalName="Fonts/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The views bind to the sample's view models by reflection: NativeAOT keeps the sample's own types whole. -->

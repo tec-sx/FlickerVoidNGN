@@ -41,11 +41,16 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
 
     public Game Build()
     {
-        Extension = new DebugExtension(_shown);
+        Extension = new DebugExtension();
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Input = true;
+        if (_shown)
+        {
+            options.Engine.RunSettings = new string[] { DebugExtension.PageVariable + "=true" };
+        }
+
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         MemoryFileSource files = new MemoryFileSource("content");
         if (_graphics)

@@ -2,6 +2,7 @@ using Avalonia;
 
 using Straylight.Editor;
 using Straylight.Editor.Persistence.Projects;
+using Straylight.Engine.Services.Resources;
 
 // The Straylight editor. Usage: Straylight.Editor [<project.slproject>] [--scene <scene>] [--validation].
 // A project is built first (its game builds its content), then the editor opens its startup scene; with none, the picker.
@@ -24,7 +25,7 @@ if (options.Project is not null)
         RecentProjects recent = new RecentProjects(recentFile);
         recent.Add(options.Project);
     }
-    catch (Exception exception) when (exception is InvalidDataException or ProjectBuildException or IOException)
+    catch (Exception exception) when (exception is InvalidDataException or ProjectBuildException or IOException or ResourceException)
     {
         Console.Error.WriteLine(exception.Message);
         return 1;

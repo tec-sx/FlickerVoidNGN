@@ -217,6 +217,20 @@ public sealed class EngineCore : IDisposable
             string json = Resources.ReadText(options.UserSettingsFile);
             Configuration.ApplyPlayer(json);
         }
+
+        for (int i = 0; i < options.RunSettings.Length; i++)
+        {
+            string setting = options.RunSettings[i];
+            int equals = setting.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("'" + setting + "' is no setting: give a variable's name and its value, as in r.VSync=true.");
+            }
+
+            string name = setting.Substring(0, equals);
+            string text = setting.Substring(equals + 1);
+            Configuration.SetForRun(name, text);
+        }
     }
 
     private void LogMissing(string path)

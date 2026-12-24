@@ -67,6 +67,18 @@ public sealed class ContentManagerTests : IDisposable
     }
 
     [Fact]
+    public void WritesAFileOfADeeperSourceFolderThere()
+    {
+        ContentManager content = _builder.Build();
+        byte[] tags = Encoding.UTF8.GetBytes("{ \"tags\": [] }");
+
+        content.Write("Config/Hollow.sltags", tags);
+
+        File.Exists(Path.Combine(_builder.Config, "Hollow.sltags")).Should().BeTrue();
+        Directory.Exists(Path.Combine(_builder.Source, "Config")).Should().BeFalse("the content's own folder is built around the others");
+    }
+
+    [Fact]
     public void LeavesTheEnginesFilesOutOfTheSourceContent()
     {
         ContentManager content = _builder.Build();

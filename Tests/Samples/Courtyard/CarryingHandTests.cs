@@ -12,10 +12,9 @@ public sealed class CarryingHandTests
     public void ClicksTakeTheCratePutItWhereTheGroundIsClickedAndThrowIt()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
-        using CourtyardSetup setup = new CourtyardSetup();
+        using CourtyardGame setup = new CourtyardGame();
         GameOptions options = new GameOptions();
         setup.Configure(options, content);
-        options.StartScene = "Scenes/Courtyard.slscene";
         options.Engine.ManualTime = true;
 
         // The paths' ground is built within the frames it takes, however fast they run.
@@ -23,10 +22,10 @@ public sealed class CarryingHandTests
         options.Engine.Input = true;
         using Game game = Game.Create(options);
         CarryingHand hand = new CarryingHand(game, new EntityId(0x13));
+        game.Frame.Add(FramePhaseType.Settled, hand);
         Vector3 start = Vector3.Zero;
         for (int i = 0; i < 1800 && !hand.IsDone; i++)
         {
-            hand.Update(1 / 60f);
             game.Engine.Time.Advance(TimeSpan.FromSeconds(1.0 / 60));
             game.RunFrame();
             if (i == 0)

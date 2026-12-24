@@ -16,7 +16,7 @@ public sealed class LevelTests : IDisposable
         get
         {
             TheoryData<string> levels = new TheoryData<string>();
-            foreach (string level in LevelsModule.Levels)
+            foreach (string level in ShowcaseGame.Levels)
             {
                 levels.Add(level);
             }
@@ -38,7 +38,7 @@ public sealed class LevelTests : IDisposable
 
         LevelTestsBuilder.Run(game, 3);
 
-        game.Scenes.Main!.Path.Should().Be(LevelsModule.GetPath(level));
+        game.Scenes.Main!.Path.Should().Be(ShowcaseGame.GetPath(level));
         _builder.Told.Should().BeEmpty();
     }
 
@@ -75,13 +75,13 @@ public sealed class LevelTests : IDisposable
     public void ALevelLeavesNothingBehind()
     {
         const int Rounds = 10;
-        ReadOnlySpan<string> levels = LevelsModule.Levels;
+        ReadOnlySpan<string> levels = ShowcaseGame.Levels;
         Game game = _builder.Build(levels[0], false);
         LevelTestsBuilder.RunUntilSettled(game);
         string first = string.Empty;
         for (int visit = 1; visit <= Rounds * levels.Length; visit++)
         {
-            string path = LevelsModule.GetPath(levels[visit % levels.Length]);
+            string path = ShowcaseGame.GetPath(levels[visit % levels.Length]);
             game.Scenes.Travel(path, Tag.None);
             _builder.RunUntil(game, path);
             LevelTestsBuilder.Run(game, 5);
@@ -111,7 +111,7 @@ public sealed class LevelTests : IDisposable
         {
             foreach (string level in levels)
             {
-                string path = LevelsModule.GetPath(level);
+                string path = ShowcaseGame.GetPath(level);
                 game.Scenes.Travel(path, Tag.None);
                 _builder.RunUntil(game, path);
                 LevelTestsBuilder.Run(game, 5);
@@ -127,9 +127,9 @@ public sealed class LevelTests : IDisposable
     [Fact]
     public void EachLevelHasACameraToStartWith()
     {
-        foreach (string level in LevelsModule.Levels)
+        foreach (string level in ShowcaseGame.Levels)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Content", LevelsModule.GetPath(level));
+            string path = Path.Combine(AppContext.BaseDirectory, "Content", ShowcaseGame.GetPath(level));
 
             File.ReadAllText(path).Should().Contain("startCamera", level);
         }

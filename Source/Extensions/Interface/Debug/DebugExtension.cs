@@ -1,5 +1,6 @@
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Pipelines;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Framework;
 using Straylight.Framework.Graphics;
 
@@ -16,16 +17,12 @@ public sealed class DebugExtension : GameModule
     /// <summary>Where the content build puts the extension's shaders.</summary>
     public const string Folder = "Extensions/Debug";
 
-    private readonly bool _shown;
+    /// <summary>Whether the page is shown from the start.</summary>
+    public const string PageVariable = "debug.Page";
+
     private DebugInterface? _page;
     private DebugSystem? _system;
     private DebugPass? _pass;
-
-    /// <summary>An extension whose page is shown from the start when <paramref name="shown"/> (a program's <c>--debug</c>).</summary>
-    public DebugExtension(bool shown = false)
-    {
-        _shown = shown;
-    }
 
     public override string Name
     {
@@ -55,8 +52,10 @@ public sealed class DebugExtension : GameModule
 
     public override void Load(Game game)
     {
+        ConfigVariable shown = ConfigVariable.CreateBoolean(PageVariable, "Shows the debug page as the game starts; F1 shows and hides it all the same.", false);
+        game.Engine.Configuration.Add(shown);
         _page = new DebugInterface();
-        _page.Visible = _shown;
+        _page.Visible = shown.Boolean;
         _page.Add(new FrameWindow(game, _page));
         _page.Add(new MemoryWindow(game.Engine));
         _page.Add(new WorldWindow(game));

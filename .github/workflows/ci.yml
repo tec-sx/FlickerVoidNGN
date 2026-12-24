@@ -126,7 +126,7 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --check
-          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --frames 600
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --headless
       - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
         if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
@@ -136,7 +136,7 @@ jobs:
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
           $display ./artifacts/aot/InputBoard/Straylight.Samples.InputBoard --validation --frames 120
-          $display ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --window --validation --frames 120
+          $display ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --validation --frames 120
 
   # When main's engine version (Source/Directory.Build.props) has no tag yet, tag the commit v<Version> and pack the engine modules.
   release:

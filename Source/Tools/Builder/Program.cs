@@ -35,7 +35,7 @@ internal static class Program
         {
             new ShaderImporter(compiler),
             new MasterImporter(compiler, MasterImporter.EngineShaders),
-            new SkipImporter(".hlsl", ".hlsli"),
+            new SkipImporter(".hlsl", ".hlsli", ".props"),
             new TextureImporter(),
             new PaintingImporter(),
             new ModelImporter(),

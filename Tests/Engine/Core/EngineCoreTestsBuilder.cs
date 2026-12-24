@@ -70,6 +70,12 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
         return this;
     }
 
+    public EngineCoreTestsBuilder WithRunSettings(params string[] settings)
+    {
+        _options.RunSettings = settings;
+        return this;
+    }
+
     /// <summary>The engine's files come from this source, and it reads its settings from it as it starts.</summary>
     public EngineCoreTestsBuilder WithOnlySource(IFileSource source)
     {

@@ -11,10 +11,9 @@ public sealed class YardFrameTests
     public void AFrameWithNothingNewAllocatesNothingOnAnyThread()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
-        using CourtyardSetup setup = new CourtyardSetup();
+        using CourtyardGame setup = new CourtyardGame();
         GameOptions options = new GameOptions();
         setup.Configure(options, content);
-        options.StartScene = "Scenes/Courtyard.slscene";
         options.Engine.ManualTime = true;
         options.Engine.Input = true;
         options.Engine.Sound = new SoundOptions();

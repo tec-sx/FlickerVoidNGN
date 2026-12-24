@@ -12,7 +12,7 @@ namespace Straylight.Samples.Courtyard;
 /// What a hand would do with the yard's apple crate (<c>--carry</c>), for a run with nobody at the keys: click on it, wait until the
 /// player has it, click the ground beside them to put it there, click on it again and click far off to throw it.
 /// </summary>
-public sealed class CarryingHand
+public sealed class CarryingHand : Hand
 {
     private const float Pause = 1.2f;
 
@@ -25,7 +25,6 @@ public sealed class CarryingHand
     private static readonly Vector3 Beside = new Vector3(0.9f, 0, 0.6f);
     private static readonly Vector3 Far = new Vector3(3.5f, 0, 1.5f);
 
-    private readonly Game _game;
     private readonly Hands _hands;
     private readonly Entity _crate;
     private Vector3 _putAt;
@@ -36,8 +35,8 @@ public sealed class CarryingHand
     private int _step;
 
     public CarryingHand(Game game, EntityId crate)
+        : base(game)
     {
-        _game = game;
         _crate = game.Names.Find(crate);
         HandlingKit handling = game.Modules.Get<HandlingKit>();
         _hands = handling.Hands;
@@ -48,7 +47,7 @@ public sealed class CarryingHand
     {
         get
         {
-            return _step == Done && _hands.GetHeld(_game.Player).IsNone;
+            return _step == Done && _hands.GetHeld(Game.Player).IsNone;
         }
     }
 
@@ -58,11 +57,11 @@ public sealed class CarryingHand
         get { return _putAt; }
     }
 
-    public void Update(float seconds)
+    public override void Update(in FrameTime time)
     {
         if (_isDown)
         {
-            _game.Engine.Input!.Events.Add(InputEvent.ButtonUp(MouseButton.Left));
+            Add(InputEvent.ButtonUp(MouseButton.Left));
             _isDown = false;
             _waited = Pause - Again;
             return;
@@ -74,7 +73,7 @@ public sealed class CarryingHand
         }
 
         // The next step once the last click has done what it was for, and some time to see it.
-        bool isHeld = _hands.GetHeld(_game.Player) == _crate;
+        bool isHeld = _hands.GetHeld(Game.Player) == _crate;
         bool isToTake = _step == 0 || _step == 2;
         if (isHeld == isToTake)
         {
@@ -83,41 +82,41 @@ public sealed class CarryingHand
             return;
         }
 
-        _waited += seconds;
+        _waited += time.UnscaledSeconds;
         if (_waited < Pause)
         {
             return;
         }
 
-        Vector3 crate = _game.Transforms.GetWorldPosition(_crate) + Middle;
-        Vector3 player = _game.Navigation.Movers.GetGround(_game.Player);
+        Vector3 crate = Game.Transforms.GetWorldPosition(_crate) + Middle;
+        Vector3 player = Game.Navigation.Movers.GetGround(Game.Player);
         if (_step == 0)
         {
-            Program.Click(_game, crate);
+            Click(Game, crate);
         }
         else if (_step == 1)
         {
-            Program.Click(_game, player + Beside);
+            Click(Game, player + Beside);
         }
         else if (_step == 2)
         {
             _putAt = crate - Middle;
-            Program.Click(_game, crate);
+            Click(Game, crate);
         }
         else
         {
-            Program.Click(_game, player + Far);
+            Click(Game, player + Far);
         }
 
         _isDown = true;
     }
 
-    public void PrintEnd()
+    public override void PrintEnd()
     {
         string end = "The player did not get the crate carried.";
         if (IsDone)
         {
-            Vector3 place = _game.Transforms.GetWorldPosition(_crate);
+            Vector3 place = Game.Transforms.GetWorldPosition(_crate);
             string there = Write(place);
             string put = Write(_putAt);
             end = "The player put the crate down at " + put + " and threw it to " + there + ".";
@@ -125,6 +124,7 @@ public sealed class CarryingHand
 
         Console.WriteLine(end);
     }
+
     private static string Write(Vector3 place)
     {
         string x = place.X.ToString("0.0", CultureInfo.InvariantCulture);

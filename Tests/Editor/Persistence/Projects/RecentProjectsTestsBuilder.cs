@@ -21,7 +21,7 @@ internal sealed class RecentProjectsTestsBuilder : IDisposable
     {
         string folder = Path.Combine(Folder, name);
         Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, name + EditorProject.Extension);
+        string file = Path.Combine(folder, name + ".slproject");
         System.IO.File.WriteAllText(file, $$"""{ "game": "Source/Launcher/{{name}}.Launcher.csproj" }""");
         return file;
     }

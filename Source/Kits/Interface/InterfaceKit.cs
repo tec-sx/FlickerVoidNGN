@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Framework;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
@@ -42,8 +43,9 @@ public sealed class InterfaceKit : GameModule
     public const string MenuContext = "Input.Context.Menu";
     public const string PauseReason = "Pause.Menu";
 
-    private readonly bool _showTitle;
-    private readonly string _version;
+    /// <summary>Whether a game that is run opens on the title's menu; in the editor it starts in its scene.</summary>
+    public const string TitleVariable = "ui.Title";
+
     private readonly List<MenuNode> _pages = new List<MenuNode>();
     private readonly List<KeyHint> _hints = new List<KeyHint>();
     private int _hintsVersion = -1;
@@ -65,6 +67,7 @@ public sealed class InterfaceKit : GameModule
     private View? _hudView;
     private Tag _hubAction;
     private Tag _backAction;
+    private ConfigVariable? _startsOnTitle;
 
     /// <summary>The parts of the SETTINGS page the title's menu and the pause menu share; made as the kit starts.</summary>
     public SettingsParts? Settings
@@ -85,18 +88,6 @@ public sealed class InterfaceKit : GameModule
         {
             return _bindingLayout;
         }
-    }
-
-    /// <summary>A kit that shows the title's menu as the game starts, or not, with the game's version under it.</summary>
-    public InterfaceKit(bool showTitle, string version)
-    {
-        _showTitle = showTitle;
-        _version = version;
-    }
-
-    public InterfaceKit()
-        : this(false, string.Empty)
-    {
     }
 
     public override string Name
@@ -219,6 +210,8 @@ public sealed class InterfaceKit : GameModule
         game.Tags.Declare(MenuContext);
         game.Tags.Declare(PauseReason);
         DeclareLabels(game.Texts);
+        _startsOnTitle = ConfigVariable.CreateBoolean(TitleVariable, "Opens the title's menu as the game starts.", false);
+        game.Engine.Configuration.Add(_startsOnTitle);
     }
 
     /// <summary>The fixed labels the views name by their keys.</summary>
@@ -266,7 +259,7 @@ public sealed class InterfaceKit : GameModule
         TitleAction[] actions = new TitleAction[2];
         actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(CloseHub));
         actions[1] = new TitleAction("02", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
-        _flow = new FlowContent(game, actions, false, _version);
+        _flow = new FlowContent(game, actions, false, game.Version);
         _gamePage = new MenuNode(InterfaceTexts.GamePage, _flow, Array.Empty<MenuNode>());
         _pages.Add(_gamePage);
         _load = new SavesContent(game, this, false);
@@ -276,7 +269,7 @@ public sealed class InterfaceKit : GameModule
         _pause = MakePause(game, ui);
         _system = new InterfaceSystem(this, game);
         game.Frame.Add(FramePhaseType.Interface, _system);
-        if (_showTitle)
+        if (_startsOnTitle!.Boolean && game.StartsPlaying)
         {
             ShowTitle();
         }
@@ -542,7 +535,7 @@ public sealed class InterfaceKit : GameModule
         actions[0] = _continue;
         actions[1] = new TitleAction("02", InterfaceTexts.NewGame, InterfaceTexts.NewGameLine, new UICommand(StartGame));
         actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(Quit));
-        FlowContent flow = new FlowContent(game, actions, true, _version);
+        FlowContent flow = new FlowContent(game, actions, true, game.Version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();
@@ -563,7 +556,7 @@ public sealed class InterfaceKit : GameModule
         actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(ClosePause));
         actions[1] = new TitleAction("02", InterfaceTexts.MainMenu, InterfaceTexts.MainMenuLine, new UICommand(AskMainMenu));
         actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
-        _pauseFlow = new FlowContent(game, actions, false, _version);
+        _pauseFlow = new FlowContent(game, actions, false, game.Version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, _pauseFlow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();

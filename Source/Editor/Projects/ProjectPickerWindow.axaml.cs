@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 
-using Straylight.Editor.Persistence.Projects;
+using Straylight.Framework;
 
 namespace Straylight.Editor.Projects;
 
@@ -14,7 +14,7 @@ namespace Straylight.Editor.Projects;
 /// </summary>
 public sealed partial class ProjectPickerWindow : Window
 {
-    private static readonly FilePickerFileType ProjectFiles = new("FlickerVoid projects") { Patterns = ["*" + EditorProject.Extension] };
+    private static readonly FilePickerFileType ProjectFiles = new("FlickerVoid projects") { Patterns = ["*" + ProjectFile.Extension] };
 
     private SplashWindow? _splash;
 
