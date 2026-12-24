@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $try = "$env:RUNNER_TEMP\try"
 New-Item -ItemType Directory -Force "$try\game\.schemas", "$try\out" | Out-Null
 Set-Content "$try\game\.schemas\settings.schema.json" '{ "type": "object", "additionalProperties": false, "properties": { "r.VSync": { "type": "boolean" } } }'
-Set-Content "$try\game\Try.slsettings" "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}"
+Set-Content -NoNewline "$try\game\Try.slsettings" "{`n  // The game's settings.`n  `"r.VSync`": true,`n  `"r.Vsink`": 12`n}"
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $ide = "$(& $vswhere -latest -property installationPath)\Common7\IDE"
@@ -43,14 +43,6 @@ for ($i = 0; $i -lt 18 -and -not $told; $i++) {
     try { $told = [ErrorListText]::Read("VisualStudio.DTE.$version.0") } catch { "Not yet: $($_.Exception.Message)" }
 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$of = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $studio.Id
-foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $of)) {
-    "== $($window.Current.Name) ($($window.Current.ClassName))"
-    foreach ($inner in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $of) | Select-Object -First 150) {
-        if ($inner.Current.Name) { "  $($inner.Current.ControlType.ProgrammaticName): $($inner.Current.Name)" }
-    }
-}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
