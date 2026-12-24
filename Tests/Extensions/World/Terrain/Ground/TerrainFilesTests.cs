@@ -75,11 +75,11 @@ public sealed class TerrainFilesTests : IDisposable
     {
         TerrainTable table = _builder.WithTiles(2, 1).Build();
         table.Save(_builder.Game.Engine.Resources, Head);
-        table.IsTileUnsaved(0, 0).Should().BeFalse();
+        (table.Waiting[0] & TileFlags.Unsaved).Should().Be(TileFlags.None);
         table.BaseHeights[(3 * table.SamplesX) + 64] = 2;
         table.MarkChanged(64, 3, 64, 3, TerrainDataType.Heights);
-        table.IsTileUnsaved(0, 0).Should().BeTrue();
-        table.IsTileUnsaved(1, 0).Should().BeTrue();
+        (table.Waiting[0] & TileFlags.Unsaved).Should().Be(TileFlags.Unsaved);
+        (table.Waiting[1] & TileFlags.Unsaved).Should().Be(TileFlags.Unsaved);
 
         table.Save(_builder.Game.Engine.Resources, Head);
 

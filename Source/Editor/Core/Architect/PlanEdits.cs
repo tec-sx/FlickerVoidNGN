@@ -401,7 +401,7 @@ public static class PlanEdits
             {
                 first = i;
             }
-            else if (second < 0 && MathF.Abs(Cross(normals[first], normals[i])) > SlideShare)
+            else if (second < 0 && MathF.Abs(PlanGeometry.Cross(normals[first], normals[i])) > SlideShare)
             {
                 second = i;
             }
@@ -426,7 +426,7 @@ public static class PlanEdits
     // The move that takes a point onto both lines pushed along their normals by their distances.
     private static Vector2 GetCrossing(Vector2 firstNormal, float firstDistance, Vector2 secondNormal, float secondDistance)
     {
-        float determinant = Cross(firstNormal, secondNormal);
+        float determinant = PlanGeometry.Cross(firstNormal, secondNormal);
         float x = ((firstDistance * secondNormal.Y) - (firstNormal.Y * secondDistance)) / determinant;
         float y = ((firstNormal.X * secondDistance) - (firstDistance * secondNormal.X)) / determinant;
         return new Vector2(x, y);
@@ -636,10 +636,10 @@ public static class PlanEdits
     // Whether two segments cross or touch.
     private static bool Meet(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
     {
-        float abC = Cross(b - a, c - a);
-        float abD = Cross(b - a, d - a);
-        float cdA = Cross(d - c, a - c);
-        float cdB = Cross(d - c, b - c);
+        float abC = PlanGeometry.Cross(b - a, c - a);
+        float abD = PlanGeometry.Cross(b - a, d - a);
+        float cdA = PlanGeometry.Cross(d - c, a - c);
+        float cdB = PlanGeometry.Cross(d - c, b - c);
         if (((abC > Tiny && abD < -Tiny) || (abC < -Tiny && abD > Tiny)) && ((cdA > Tiny && cdB < -Tiny) || (cdA < -Tiny && cdB > Tiny)))
         {
             return true;
@@ -667,11 +667,6 @@ public static class PlanEdits
 
         Project(c, d, b, out distance);
         return distance < reach;
-    }
-
-    private static float Cross(Vector2 one, Vector2 other)
-    {
-        return (one.X * other.Y) - (one.Y * other.X);
     }
 
     /// <summary>
@@ -821,7 +816,7 @@ public static class PlanEdits
         Vector2 line = b - a;
         float length = line.Length();
         Vector2 toPoint = point - a;
-        float across = Cross(line, toPoint);
+        float across = PlanGeometry.Cross(line, toPoint);
         return MathF.Abs(across) / length;
     }
 

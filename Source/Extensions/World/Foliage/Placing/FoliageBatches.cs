@@ -70,7 +70,7 @@ internal sealed class FoliageBatches
                 end++;
             }
 
-            while (old < cell.BatchCount && oldKeys[old] < key)
+            while (old < oldBatches.Length && oldKeys[old] < key)
             {
                 batches.Remove(oldBatches[old]);
                 old++;
@@ -84,7 +84,7 @@ internal sealed class FoliageBatches
                 plants[run] = first.Plant;
             }
 
-            if (old < cell.BatchCount && oldKeys[old] == key)
+            if (old < oldBatches.Length && oldKeys[old] == key)
             {
                 handles[run] = oldBatches[old];
                 batches.Update(handles[run], copies);
@@ -98,7 +98,7 @@ internal sealed class FoliageBatches
             start = end;
         }
 
-        while (old < cell.BatchCount)
+        while (old < oldBatches.Length)
         {
             batches.Remove(oldBatches[old]);
             old++;
@@ -107,7 +107,6 @@ internal sealed class FoliageBatches
         cell.BatchKeys = keys;
         cell.Batches = handles;
         cell.BatchPlants = plants;
-        cell.BatchCount = runs;
     }
 
     /// <summary>What throws the shadows of the batches written from now on; true when it is not what those there have, and each cell is to be shaded.</summary>
@@ -126,7 +125,7 @@ internal sealed class FoliageBatches
     /// <summary>Gives the cell's batches the shadows of the season.</summary>
     public void Shade(FoliageCell cell)
     {
-        for (int i = 0; i < cell.BatchCount; i++)
+        for (int i = 0; i < cell.Batches.Length; i++)
         {
             Plant? plant = cell.BatchPlants[i];
             if (plant is null || plant.Falls <= 0)

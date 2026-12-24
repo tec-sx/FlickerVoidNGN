@@ -25,7 +25,7 @@ public sealed partial class ArchitectToolsViewModel
 
     public string? ElevatorKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Elevator); }
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Elevator); }
     }
 
     public string ElevatorSummary

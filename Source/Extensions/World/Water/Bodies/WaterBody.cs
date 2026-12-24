@@ -24,9 +24,6 @@ internal sealed class WaterBody
     /// <summary>The still surface's height; a river's is its last point's, and its surface climbs from there.</summary>
     public float Level;
 
-    /// <summary>What <see cref="WaterTable.SetLevel"/> added to the height its entity gives it.</summary>
-    public float Raised;
-
     /// <summary>Whether what its scene says of it changed since it was laid out, and whether its bed is cut into the Terrain.</summary>
     public bool IsChanged;
     public bool IsCut;

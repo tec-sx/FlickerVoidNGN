@@ -164,7 +164,7 @@ public sealed class WaterToolSettings : ObservableObject
         set
         {
             _carves = value;
-            _water.WriteSwitch("carve", value);
+            _water.WriteField("carve", value);
             Tell();
         }
     }
@@ -190,7 +190,7 @@ public sealed class WaterToolSettings : ObservableObject
         set
         {
             _bank = value;
-            _water.Write("bank", value);
+            _water.WriteField("bank", value);
             Tell();
         }
     }
@@ -202,7 +202,7 @@ public sealed class WaterToolSettings : ObservableObject
         set
         {
             _basinDepth = value;
-            _water.Write("depth", value);
+            _water.WriteField("depth", value);
             Tell();
         }
     }
@@ -219,7 +219,7 @@ public sealed class WaterToolSettings : ObservableObject
         set
         {
             _heading = value;
-            _water.Write("heading", value);
+            _water.WriteField("heading", value);
             Tell();
         }
     }
@@ -231,7 +231,7 @@ public sealed class WaterToolSettings : ObservableObject
         set
         {
             _shore = value;
-            _water.Write("shore", value);
+            _water.WriteField("shore", value);
             Tell();
         }
     }
@@ -241,7 +241,7 @@ public sealed class WaterToolSettings : ObservableObject
         get { return _water.ReadSwitch("sound", true); }
         set
         {
-            _water.WriteSwitch("sound", value);
+            _water.WriteField("sound", value);
             Tell();
         }
     }

@@ -74,6 +74,20 @@ public sealed class AtmosphereExtensionTests : IDisposable
     }
 
     [Fact]
+    public void ANewGameThatStartsAtTheHourTheLastOneEndedAtKnowsTheHour()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+
+        _builder.Game.Saves.Reset();
+        _builder.Run(0.1f);
+
+        _builder.Game.Clock.Hour.Should().Be(12);
+        _builder.Game.Facts.Get(_builder.Tag("Time.Hour")).AsInt.Should().Be(12);
+        _builder.Game.Facts.Get(_builder.Tag("Time.Day")).AsInt.Should().Be(1);
+    }
+
+    [Fact]
     public void TheSunPathTurnsTheSunHighAtNoonAndBelowTheGroundAtMidnight()
     {
         _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();

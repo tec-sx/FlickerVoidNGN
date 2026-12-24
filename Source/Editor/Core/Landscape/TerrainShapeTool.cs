@@ -72,16 +72,6 @@ public abstract class TerrainShapeTool : LandscapePointsTool
         return TerrainTools.FindProblem(mode);
     }
 
-    public double Read(string field, double otherwise)
-    {
-        return ReadNumber(field, otherwise);
-    }
-
-    public void Write(string field, double value)
-    {
-        WriteField(field, value);
-    }
-
     public string ReadText(string field, string otherwise)
     {
         JsonNode? value = ReadField(field);
@@ -91,27 +81,6 @@ public abstract class TerrainShapeTool : LandscapePointsTool
         }
 
         return value.GetValue<string>();
-    }
-
-    public void WriteText(string field, string value)
-    {
-        WriteField(field, value);
-    }
-
-    public bool ReadSwitch(string field, bool otherwise)
-    {
-        JsonNode? value = ReadField(field);
-        if (value is null)
-        {
-            return otherwise;
-        }
-
-        return value.GetValue<bool>();
-    }
-
-    public void WriteSwitch(string field, bool value)
-    {
-        WriteField(field, value);
     }
 
     protected override void Told()

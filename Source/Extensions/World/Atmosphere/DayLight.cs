@@ -41,15 +41,6 @@ public sealed class DayLight
         }
     }
 
-    /// <summary>The sun's path the light turns along; none when no scene set one.</summary>
-    public bool HasSunPath
-    {
-        get
-        {
-            return _hasSun;
-        }
-    }
-
     public SunPath SunPath
     {
         get

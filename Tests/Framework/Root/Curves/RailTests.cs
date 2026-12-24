@@ -12,6 +12,10 @@ public sealed class RailTests
 
         rail.Length.Should().BeApproximately(20, 1e-3f);
         rail.GetPointDistance(1).Should().BeApproximately(10, 1e-3f);
+        int point = 0;
+        rail.GetShare(5, ref point).Should().BeApproximately(0.5f, 1e-3f);
+        rail.GetShare(15, ref point).Should().BeApproximately(0.5f, 1e-3f);
+        point.Should().Be(1);
         Vector3 middle = rail.GetPoint(5);
         middle.X.Should().BeApproximately(5, 1e-2f);
         rail.GetPoint(-1).Should().Be(new Vector3(0, 0, 0));

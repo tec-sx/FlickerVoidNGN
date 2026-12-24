@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Curves;
@@ -42,16 +43,16 @@ internal sealed class TerrainPathKind : TerrainShapeKind
         for (int i = 0; i < entities.Length; i++)
         {
             FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
-            Vector3[]? points = ReadPlaces(fields, "points"u8, 3, 2, TerrainModifiers.MostPathPoints);
-            if (points is null)
+            float[]? numbers = fields.Lists("points"u8, 3, 2, TerrainModifiers.MostPathPoints);
+            if (numbers is null)
             {
                 continue;
             }
 
             TerrainShape shape = default;
-            shape.Points = points;
+            shape.Points = MemoryMarshal.Cast<float, Vector3>(numbers.AsSpan()).ToArray();
             shape.Width = fields.Number("width"u8, 4);
-            shape.Widths = ReadWidths(fields, points.Length);
+            shape.Widths = ReadWidths(fields, shape.Points.Length);
             ReadCommon(fields, ref shape);
             Shapes.Add(entities[i]) = shape;
         }
@@ -61,17 +62,9 @@ internal sealed class TerrainPathKind : TerrainShapeKind
     {
         ref readonly TerrainShape shape = ref Shapes.Get(entity);
         writer.WriteStartObject();
-        writer.WriteStartArray("points");
-        for (int i = 0; i < shape.Points.Length; i++)
-        {
-            writer.WriteStartArray();
-            writer.WriteNumberValue(shape.Points[i].X);
-            writer.WriteNumberValue(shape.Points[i].Y);
-            writer.WriteNumberValue(shape.Points[i].Z);
-            writer.WriteEndArray();
-        }
-
-        writer.WriteEndArray();
+        ReadOnlySpan<Vector3> points = shape.Points;
+        ReadOnlySpan<float> numbers = MemoryMarshal.Cast<Vector3, float>(points);
+        FieldWriter.Lists(writer, "points"u8, numbers, 3);
         writer.WriteNumber("width", shape.Width);
         if (shape.Widths.Length > 0)
         {
@@ -92,27 +85,15 @@ internal sealed class TerrainPathKind : TerrainShapeKind
     {
         Rail rail = new Rail(shape.Points, false);
         int pieces = Math.Clamp((int)MathF.Ceiling(rail.Length / Step), 1, _places.Length - 1);
-        int next = 1;
+        int point = 0;
         for (int i = 0; i <= pieces; i++)
         {
             float along = rail.Length * i / pieces;
-            while (next < shape.Points.Length - 1 && rail.GetPointDistance(next) < along)
-            {
-                next++;
-            }
-
-            float from = rail.GetPointDistance(next - 1);
-            float apart = rail.GetPointDistance(next) - from;
-            float share = 0;
-            if (apart > 0)
-            {
-                share = MathF.Min((along - from) / apart, 1);
-            }
-
+            float share = rail.GetShare(along, ref point);
             Vector3 place = rail.GetPoint(along);
             _places[i] = Vector3.Transform(place, shape.Place);
-            float before = GetWidth(in shape, next - 1);
-            float after = GetWidth(in shape, next);
+            float before = GetWidth(in shape, point);
+            float after = GetWidth(in shape, point + 1);
             _halfWidths[i] = (before + ((after - before) * share)) / 2;
         }
 

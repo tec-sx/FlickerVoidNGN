@@ -4,6 +4,7 @@ using System.Text.Json;
 using Straylight.Extensions.Architect.Plans;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Reading;
+using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Architect;
@@ -26,6 +27,7 @@ public sealed class BuildingKind : ComponentKind
     private readonly BuildingTable _buildings;
     private readonly List<string> _problems = new List<string>();
     private readonly List<Entity> _fittings = new List<Entity>();
+    private readonly List<int> _openings = new List<int>();
 
     public BuildingKind(BuildingTable buildings)
         : base(Key, 8)
@@ -34,6 +36,49 @@ public sealed class BuildingKind : ComponentKind
         _buildings = buildings;
         SetFiles("material", new string[] { ".slmat" });
         SetStart(Start);
+    }
+
+    /// <summary>Saves keep which doors stand open.</summary>
+    public override bool IsSaved
+    {
+        get
+        {
+            return true;
+        }
+    }
+
+    public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            Entity building = entities[i];
+            if (!_buildings.Has(building))
+            {
+                continue;
+            }
+
+            EntityId id = names.GetId(building);
+            _buildings.FindOpenDoors(building, _openings);
+            for (int o = 0; o < _openings.Count; o++)
+            {
+                writer.Write(id);
+                writer.Write(_openings[o]);
+            }
+        }
+    }
+
+    public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
+    {
+        while (!reader.IsAtEnd)
+        {
+            EntityId id = reader.ReadId();
+            int opening = reader.ReadInt();
+            Entity building = names.Find(id);
+            if (_buildings.Has(building))
+            {
+                _buildings.StandOpen(building, opening);
+            }
+        }
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Straylight.Extensions.Water.Looks;
 using Straylight.Framework.Entities;
@@ -69,7 +70,9 @@ internal sealed class WaterKind : ComponentKind
         writer.WriteString("look", shape.Look);
         if (shape.Type == WaterShapeType.River)
         {
-            WritePoints(shape, writer);
+            ReadOnlySpan<RiverPoint> points = shape.Points;
+            ReadOnlySpan<float> numbers = MemoryMarshal.Cast<RiverPoint, float>(points);
+            FieldWriter.Lists(writer, "points"u8, numbers, PointNumbers);
         }
         else
         {
@@ -78,7 +81,9 @@ internal sealed class WaterKind : ComponentKind
 
         if (shape.Type == WaterShapeType.Lake)
         {
-            WriteOutline(shape, writer);
+            ReadOnlySpan<Vector2> outline = shape.Outline;
+            ReadOnlySpan<float> numbers = MemoryMarshal.Cast<Vector2, float>(outline);
+            FieldWriter.Lists(writer, "outline"u8, numbers, 2);
             writer.WriteNumber("depth", shape.Depth);
         }
 
@@ -122,7 +127,7 @@ internal sealed class WaterKind : ComponentKind
         shape.Sounds = fields.Switch("sound"u8, true);
         if (shape.Type == WaterShapeType.River)
         {
-            float[]? numbers = ReadLists(fields, "points"u8, PointNumbers, WaterShape.LeastPoints);
+            float[]? numbers = fields.Lists("points"u8, PointNumbers, WaterShape.LeastPoints, WaterShape.MostPoints);
             if (numbers is null)
             {
                 return null;
@@ -137,13 +142,13 @@ internal sealed class WaterKind : ComponentKind
 
         if (shape.Type == WaterShapeType.Lake)
         {
-            float[]? numbers = ReadLists(fields, "outline"u8, 2, WaterShape.LeastCorners);
+            float[]? numbers = fields.Lists("outline"u8, 2, WaterShape.LeastCorners, WaterShape.MostPoints);
             if (numbers is null)
             {
                 return null;
             }
 
-            shape.Outline = MakeOutline(numbers);
+            shape.Outline = MemoryMarshal.Cast<float, Vector2>(numbers.AsSpan()).ToArray();
             shape.Depth = fields.Number("depth"u8, 2);
         }
 
@@ -156,41 +161,6 @@ internal sealed class WaterKind : ComponentKind
         shape.Carves = fields.Switch("carve"u8, shape.Type == WaterShapeType.River);
         shape.Bank = fields.Number("bank"u8, 1.5f);
         return shape;
-    }
-
-    // The numbers of a list of lists, one after another; none, and told, when it is anything else, so a save keeps the row as written.
-    private static float[]? ReadLists(FieldReader fields, ReadOnlySpan<byte> name, int numbers, int least)
-    {
-        JsonElement list;
-        int count = 0;
-        if (fields.TryGetList(name, out list))
-        {
-            count = list.GetArrayLength();
-        }
-
-        if (count < least || count > WaterShape.MostPoints)
-        {
-            string found = count.ToString(CultureInfo.InvariantCulture);
-            string range = least.ToString(CultureInfo.InvariantCulture) + " to " + WaterShape.MostPoints.ToString(CultureInfo.InvariantCulture);
-            fields.TellWhole("has " + found + " points and not " + range + ", so it is left out.");
-            return null;
-        }
-
-        float[] read = new float[count * numbers];
-        int index = 0;
-        foreach (JsonElement item in list.EnumerateArray())
-        {
-            if (!FieldReader.TryReadNumbers(item, read.AsSpan(index * numbers, numbers)))
-            {
-                string which = index.ToString(CultureInfo.InvariantCulture);
-                fields.TellWhole("has a point " + which + " that is not " + numbers.ToString(CultureInfo.InvariantCulture) + " numbers, so it is left out.");
-                return null;
-            }
-
-            index++;
-        }
-
-        return read;
     }
 
     private static RiverPoint[] MakePoints(float[] numbers, FieldReader fields)
@@ -218,49 +188,5 @@ internal sealed class WaterKind : ComponentKind
         }
 
         return points;
-    }
-
-    private static Vector2[] MakeOutline(float[] numbers)
-    {
-        Vector2[] outline = new Vector2[numbers.Length / 2];
-        for (int i = 0; i < outline.Length; i++)
-        {
-            outline[i] = new Vector2(numbers[i * 2], numbers[(i * 2) + 1]);
-        }
-
-        return outline;
-    }
-
-    private static void WritePoints(WaterShape shape, Utf8JsonWriter writer)
-    {
-        writer.WriteStartArray("points");
-        for (int i = 0; i < shape.Points.Length; i++)
-        {
-            RiverPoint point = shape.Points[i];
-            writer.WriteStartArray();
-            writer.WriteNumberValue(point.Position.X);
-            writer.WriteNumberValue(point.Position.Y);
-            writer.WriteNumberValue(point.Position.Z);
-            writer.WriteNumberValue(point.Width);
-            writer.WriteNumberValue(point.Depth);
-            writer.WriteNumberValue(point.Speed);
-            writer.WriteEndArray();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteOutline(WaterShape shape, Utf8JsonWriter writer)
-    {
-        writer.WriteStartArray("outline");
-        for (int i = 0; i < shape.Outline.Length; i++)
-        {
-            writer.WriteStartArray();
-            writer.WriteNumberValue(shape.Outline[i].X);
-            writer.WriteNumberValue(shape.Outline[i].Y);
-            writer.WriteEndArray();
-        }
-
-        writer.WriteEndArray();
     }
 }

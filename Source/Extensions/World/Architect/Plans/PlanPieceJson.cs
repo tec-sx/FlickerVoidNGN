@@ -281,11 +281,11 @@ public static class PlanPieceJson
         writer.WriteNumber("z", stairs.Z);
         writer.WriteNumber("heading", stairs.Heading);
         writer.WriteNumber("width", stairs.Width);
-        WriteUnless(writer, "firstRun", stairs.FirstRun, 0);
-        WriteUnless(writer, "landing", stairs.Landing, 0);
-        WriteUnless(writer, "gap", stairs.Gap, PlanStairs.DefaultGap);
-        WriteUnless(writer, "rise", stairs.Rise, PlanStairs.DefaultRise);
-        WriteUnless(writer, "tread", stairs.Tread, PlanStairs.DefaultTread);
+        FieldWriter.Unless(writer, "firstRun", stairs.FirstRun, 0);
+        FieldWriter.Unless(writer, "landing", stairs.Landing, 0);
+        FieldWriter.Unless(writer, "gap", stairs.Gap, PlanStairs.DefaultGap);
+        FieldWriter.Unless(writer, "rise", stairs.Rise, PlanStairs.DefaultRise);
+        FieldWriter.Unless(writer, "tread", stairs.Tread, PlanStairs.DefaultTread);
         if (stairs.Open)
         {
             writer.WriteString("below", Belows[1]);
@@ -296,22 +296,14 @@ public static class PlanPieceJson
             writer.WriteString("railing", Railings[(int)stairs.Railing]);
         }
 
-        WriteUnless(writer, "margin", stairs.Margin, PlanStairs.DefaultMargin);
-        WriteUnless(writer, "headroom", stairs.Headroom, PlanStairs.DefaultHeadroom);
+        FieldWriter.Unless(writer, "margin", stairs.Margin, PlanStairs.DefaultMargin);
+        FieldWriter.Unless(writer, "headroom", stairs.Headroom, PlanStairs.DefaultHeadroom);
         if (!stairs.HoleRailing)
         {
             writer.WriteBoolean("holeRailing", false);
         }
 
         writer.WriteEndObject();
-    }
-
-    private static void WriteUnless(Utf8JsonWriter writer, string name, float value, float usual)
-    {
-        if (value != usual)
-        {
-            writer.WriteNumber(name, value);
-        }
     }
 
     private static void ReadHole(FieldReader fields, PlanStorey storey)
@@ -416,7 +408,7 @@ public static class PlanPieceJson
             WriteNumbers(writer, "skips", elevator.Skips);
         }
 
-        WriteUnless(writer, "speed", elevator.Speed, PlanElevator.DefaultSpeed);
+        FieldWriter.Unless(writer, "speed", elevator.Speed, PlanElevator.DefaultSpeed);
         writer.WriteNumber("rests", elevator.Rests);
         if (elevator.Buttons.Count > 0)
         {
@@ -508,7 +500,7 @@ public static class PlanPieceJson
             writer.WriteNumber("eave", roof.Eave);
         }
 
-        WriteUnless(writer, "parapet", roof.Parapet, PlanRoof.DefaultParapet);
+        FieldWriter.Unless(writer, "parapet", roof.Parapet, PlanRoof.DefaultParapet);
         if (roof.Material.Length > 0)
         {
             writer.WriteString("material", roof.Material);

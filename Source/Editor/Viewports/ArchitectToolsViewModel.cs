@@ -1009,8 +1009,8 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Elevator", ArchitectToolType.Elevator, Core.Architect.ArchitectTools.Elevator, Tools);
         AddToolChoice(choices, "Hole in the floor", ArchitectToolType.Hole, Core.Architect.ArchitectTools.Hole, Tools);
         AddToolChoice(choices, "Roof", ArchitectToolType.Roof, Core.Architect.ArchitectTools.Roof, Tools);
-        choices.Add(new MenuChoice("Add a storey", AddStorey, Building, null, GetGesture(Core.Architect.ArchitectTools.AddStorey)));
-        choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, GetGesture(ViewportBindings.Delete)));
+        choices.Add(new MenuChoice("Add a storey", AddStorey, Building, null, _viewport.GetGesture(Core.Architect.ArchitectTools.AddStorey)));
+        choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, _viewport.GetGesture(ViewportBindings.Delete)));
         choices.Add(new MenuChoice("Leave", _viewport.LeaveTop, Building, null, _viewport.LeaveGesture));
         return choices;
     }
@@ -1129,36 +1129,25 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     {
         ToolChoice choice = new ToolChoice(this, tool);
         Action run = choice.Run;
-        choices.Add(new MenuChoice(name, run, group, null, GetGesture(binding)));
+        choices.Add(new MenuChoice(name, run, group, null, _viewport.GetGesture(binding)));
     }
 
     /// <summary>The Arc tool's key as bound, shown on its card.</summary>
     public string? ArcKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Arc); }
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Arc); }
     }
 
     /// <summary>The Pillar tool's key as bound, shown on its card.</summary>
     public string? PillarKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Pillar); }
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Pillar); }
     }
 
     /// <summary>The Door or window tool's key as bound, shown on its card.</summary>
     public string? FittingKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Fitting); }
-    }
-
-    private string? GetGesture(string id)
-    {
-        KeyBinding? binding = _viewport.Tools.Bindings.Get(id);
-        if (binding is null)
-        {
-            return null;
-        }
-
-        return binding.Gesture;
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Fitting); }
     }
 
     private void DeleteSelected()

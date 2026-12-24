@@ -195,20 +195,6 @@ public sealed class WaterTable
         return body.Bed is not null && !body.IsStale && !body.Job.IsBusy;
     }
 
-    /// <summary>Moves the surface of a lake or the sea to a height, whatever its entity's; it is baked again and wakes what floats in it.</summary>
-    public void SetLevel(Entity body, float level)
-    {
-        int row;
-        if (!TryGetRow(body, out row) || _bodies[row].Shape.Type == WaterShapeType.River)
-        {
-            throw new ArgumentException("Only a lake or the sea has a level to move.", nameof(body));
-        }
-
-        WaterBody found = _bodies[row];
-        found.Raised = level - _game.Transforms.GetWorldPosition(body).Y;
-        LayOut(found, found.Place);
-    }
-
     /// <summary>
     /// The water at a point, waves and flow in it; false where there is none. Of several over each other it is the lowest surface that is
     /// over the point, else the highest under it. Any thread may ask while no body comes, goes or is baked, as in the frame's Simulated.
@@ -482,7 +468,7 @@ public sealed class WaterTable
         }
 
         body.Place = place;
-        body.Level = place.Translation.Y + body.Raised;
+        body.Level = place.Translation.Y;
         TerrainModifiers? modifiers = null;
         if (shape.Carves && _terrain is not null)
         {
@@ -654,6 +640,7 @@ public sealed class WaterTable
             return;
         }
 
+        TellMouths(body);
         body.Bed = job.Bed;
         body.Course = job.Course;
         body.Grid = job.Grid;
@@ -661,19 +648,19 @@ public sealed class WaterTable
         _ground.Cover(body);
         if (_drawing is not null)
         {
-            _drawing.Take(body);
+            _drawing.Take(body, Bodies);
         }
 
-        if (body.Course is null)
-        {
-            return;
-        }
+        TellMouths(body);
+    }
 
-        // What it runs out into takes its current in.
+    // What the river runs out into takes its current in, or loses it.
+    private void TellMouths(WaterBody river)
+    {
         for (int i = 0; i < _bodies.Count; i++)
         {
             RiverMouth mouth;
-            if (TryGetMouth(body, _bodies[i], out mouth))
+            if (TryGetMouth(river, _bodies[i], out mouth))
             {
                 _bodies[i].IsStale = true;
             }
@@ -732,6 +719,7 @@ public sealed class WaterTable
             return;
         }
 
+        TellMouths(body);
         body.Place = default;
         body.Bed = null;
         _nextChanges.Add(body.Box);

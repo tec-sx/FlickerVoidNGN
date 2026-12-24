@@ -2,6 +2,7 @@ using System.IO;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Showcase.Tests;
 
@@ -67,6 +68,34 @@ public sealed class LevelTests : IDisposable
         long made = Straylight.Tests.Allocations.Least(() => LevelTestsBuilder.Run(game, 60));
 
         made.Should().Be(0);
+    }
+
+    /// <summary>Goes through all the levels ten times: the last round leaves what the first did.</summary>
+    [Fact]
+    public void ALevelLeavesNothingBehind()
+    {
+        const int Rounds = 10;
+        ReadOnlySpan<string> levels = LevelsModule.Levels;
+        Game game = _builder.Build(levels[0], false);
+        LevelTestsBuilder.RunUntilSettled(game);
+        string first = string.Empty;
+        for (int visit = 1; visit <= Rounds * levels.Length; visit++)
+        {
+            string path = LevelsModule.GetPath(levels[visit % levels.Length]);
+            game.Scenes.Travel(path, Tag.None);
+            _builder.RunUntil(game, path);
+            LevelTestsBuilder.Run(game, 5);
+            if (visit == levels.Length)
+            {
+                LevelTestsBuilder.RunUntilSettled(game);
+                first = LevelTestsBuilder.Count(game);
+            }
+        }
+
+        LevelTestsBuilder.RunUntilSettled(game);
+
+        LevelTestsBuilder.Count(game).Should().Be(first);
+        _builder.Told.Should().BeEmpty();
     }
 
     [Fact]

@@ -93,7 +93,7 @@ public sealed class TerrainRoadTool : TerrainShapeTool
 
     protected override void ReadSizes(JsonObject row, Span<LandscapePoint> points)
     {
-        float width = (float)ReadNumber("width", 4);
+        float width = (float)Read("width", 4);
         JsonArray? widths = row["widths"] as JsonArray;
         for (int i = 0; i < points.Length; i++)
         {

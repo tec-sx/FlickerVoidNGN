@@ -69,7 +69,9 @@ internal sealed class TouchPass : IDisposable
         float texel = WindowSize / Size;
         _windowMin.X = MathF.Floor((center.X - (WindowSize / 2)) / texel) * texel;
         _windowMin.Y = MathF.Floor((center.Z - (WindowSize / 2)) / texel) * texel;
-        int count = GatherTouches(context);
+        int odd;
+        int count = GpuTouch.Gather(context.Scene.Touches, _windowMin, WindowSize, _touches, out odd);
+        context.Odd.Touches += odd;
         bool rested = _wake == 0;
         _wake = MathF.Max(_wake - seconds, 0);
         if (count > 0)
@@ -133,35 +135,6 @@ internal sealed class TouchPass : IDisposable
         _pipeline?.Dispose();
         _picture?.Dispose();
         _pictureBefore?.Dispose();
-    }
-
-    private int GatherTouches(RenderContext context)
-    {
-        TouchPoints touches = context.Scene.Touches;
-        int count = 0;
-        for (int row = 0; row < touches.Count && count < MostTouches; row++)
-        {
-            // The water tells of a row that is not whole; here it is only left out.
-            if (!touches.IsWhole(row))
-            {
-                continue;
-            }
-
-            Vector3 position = touches.Position[row];
-            float x = position.X - _windowMin.X;
-            float z = position.Z - _windowMin.Y;
-            if (x < 0 || z < 0 || x > WindowSize || z > WindowSize)
-            {
-                continue;
-            }
-
-            _touches[count].Position = position;
-            _touches[count].Radius = touches.Radius[row];
-            _touches[count].Velocity = touches.Velocity[row];
-            count++;
-        }
-
-        return count;
     }
 
     private void Ensure()

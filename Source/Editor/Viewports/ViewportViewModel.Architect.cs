@@ -141,13 +141,6 @@ public sealed partial class ViewportViewModel
         return true;
     }
 
-    /// <summary>Leaves the building entered for the scene.</summary>
-    [RelayCommand]
-    public void LeaveArchitect()
-    {
-        LeaveArchitectCore();
-    }
-
     /// <summary>Leaves the solid or building entered.</summary>
     [RelayCommand]
     public void LeaveEntered()

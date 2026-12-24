@@ -64,17 +64,17 @@ public sealed partial class ArchitectToolsViewModel
 
     public string AddStoreyTip
     {
-        get { return "Add a storey above, with the same outside walls (" + GetGesture(Core.Architect.ArchitectTools.AddStorey) + ")"; }
+        get { return "Add a storey above, with the same outside walls (" + _viewport.GetGesture(Core.Architect.ArchitectTools.AddStorey) + ")"; }
     }
 
     public string AddCellarTip
     {
-        get { return "Add a cellar under the building (" + GetGesture(Core.Architect.ArchitectTools.AddCellar) + ")"; }
+        get { return "Add a cellar under the building (" + _viewport.GetGesture(Core.Architect.ArchitectTools.AddCellar) + ")"; }
     }
 
     public string CopyStoreyTip
     {
-        get { return "Copy this storey up, with its walls, doors and rooms (" + GetGesture(Core.Architect.ArchitectTools.CopyStorey) + ")"; }
+        get { return "Copy this storey up, with its walls, doors and rooms (" + _viewport.GetGesture(Core.Architect.ArchitectTools.CopyStorey) + ")"; }
     }
 
     public string StoreyName
@@ -106,7 +106,7 @@ public sealed partial class ArchitectToolsViewModel
 
     public string? StairsKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Stairs); }
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Stairs); }
     }
 
     /// <summary>How many steps the stairs have and how high, or why they cannot be made.</summary>
@@ -299,7 +299,7 @@ public sealed partial class ArchitectToolsViewModel
 
     public string? RoofKey
     {
-        get { return GetGesture(Core.Architect.ArchitectTools.Roof); }
+        get { return _viewport.GetGesture(Core.Architect.ArchitectTools.Roof); }
     }
 
     public int RoofKindIndex

@@ -25,7 +25,6 @@ internal sealed class FoliageCell
     public ulong[] BatchKeys = Array.Empty<ulong>();
     public BatchHandle[] Batches = Array.Empty<BatchHandle>();
     public Plant?[] BatchPlants = Array.Empty<Plant?>();
-    public int BatchCount;
 
     /// <summary>The trunks' body, none while no plant of the cell blocks.</summary>
     public Entity Body;

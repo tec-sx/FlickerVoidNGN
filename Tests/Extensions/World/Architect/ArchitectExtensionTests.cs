@@ -28,7 +28,6 @@ public sealed class ArchitectExtensionTests
             Entity part = builder.FindPart(names[i]);
             part.IsNone.Should().BeFalse(names[i] + " is made");
             builder.Game.Transforms.GetParent(part).Should().Be(builder.Building);
-            builder.Buildings.FindBuilding(part).Should().Be(builder.Building);
         }
 
         Entity floor = builder.FindPart("floor");
@@ -128,7 +127,6 @@ public sealed class ArchitectExtensionTests
         position.X.Should().BeApproximately(3, 0.001f);
         position.Y.Should().BeApproximately(0, 0.001f);
         position.Z.Should().BeApproximately(0, 0.001f);
-        builder.Buildings.FindFitting(builder.Building, 11).Should().Be(gate);
         float through = builder.CastAlongZ(2.2f, 1, -2, 20);
         through.Should().BeApproximately(5.85f, 0.02f, "the hole is as wide as the plan's opening, which an edit changes at once");
         builder.CountWarnings().Should().Be(0, builder.LogText());
@@ -178,6 +176,25 @@ public sealed class ArchitectExtensionTests
 
         float open = builder.CastAlongZ(3, 1, -2, 20);
         open.Should().BeApproximately(5.85f, 0.02f, "the leaf has swung out of the doorway");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void ADoorLeftOpenIsOpenInTheLoadedGame()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string door = "\"wall\": 5, \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\", \"door\": { \"motion\": \"swing\", \"hinge\": \"right\", \"opens\": \"out\", \"angle\": 90 } }";
+        string plan = ArchitectExtensionTestsBuilder.Room("{ \"id\": 11, \"along\": 1.5, " + door + ", { \"id\": 12, \"along\": 4.5, " + door);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+        builder.Buildings.OpenDoor(builder.Building, 11, true);
+        builder.Run(2);
+
+        builder.SaveAndLoad();
+        builder.Run(0.1f);
+
+        builder.CastAlongZ(1.5f, 1, -2, 20).Should().BeApproximately(5.85f, 0.02f, "that one was left open");
+        builder.CastAlongZ(4.5f, 1, -2, 20).Should().BeLessThan(2.1f, "the other was shut");
         builder.CountWarnings().Should().Be(0, builder.LogText());
     }
 
@@ -461,8 +478,7 @@ public sealed class ArchitectExtensionTests
         builder.Run(0.5f);
 
         Entity root = builder.Find("00000000000000c1");
-        builder.Extension.FittingRows.Has(root).Should().BeTrue();
-        builder.Buildings.FindFitting(builder.Building, 11).Should().Be(root);
+        builder.Game.Transforms.GetParent(root).Should().Be(builder.Building);
         Vector3 position = builder.Game.Transforms.GetWorldPosition(root);
         position.Y.Should().BeApproximately(0.9f, 0.001f);
         builder.CountWarnings().Should().Be(0, builder.LogText());

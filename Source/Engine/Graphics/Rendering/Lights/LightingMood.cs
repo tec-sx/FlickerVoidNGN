@@ -506,23 +506,4 @@ public sealed class LightingMood
     {
         return new DepthFade(DepthNearStart, DepthNearEnd, DepthNearAmount, DepthNearBurn, DepthFarStart, DepthFarEnd, DepthFarAmount);
     }
-
-    /// <summary>A copy of the mood with neutral post-processing, for captures that need the light as it is.</summary>
-    public LightingMood WithoutPost()
-    {
-        LightingMood copy = (LightingMood)MemberwiseClone();
-        copy.Bloom = 0;
-        copy.Exposure = 1;
-        copy.Contrast = 1;
-        copy.Power = 1;
-        copy.Saturation = 1;
-        copy.Tint = Vector3.One;
-        copy.Tonemapper = Tonemapper.None;
-        copy.Canvas = TextureHandle.None;
-        copy.Flare = null;
-        copy.DepthNearAmount = 0;
-        copy.DepthNearBurn = 0;
-        copy.DepthFarAmount = 0;
-        return copy;
-    }
 }

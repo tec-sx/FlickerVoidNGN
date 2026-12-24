@@ -78,19 +78,19 @@ internal sealed class BoomKind : ComponentKind
         ref readonly BoomDescription description = ref _booms.GetDescription(entity);
         BoomDescription defaults = BoomDescription.Of();
         writer.WriteStartObject();
-        WriteNumber(writer, "length", description.Length, defaults.Length);
+        FieldWriter.Unless(writer, "length", description.Length, defaults.Length);
         Quaternion turn = description.CameraRotation;
         if (turn != defaults.CameraRotation)
         {
             FieldWriter.Rotation(writer, "cameraRotation"u8, turn);
         }
 
-        WriteNumber(writer, "yaw", description.Yaw, defaults.Yaw);
-        WriteNumber(writer, "pitch", description.Pitch, defaults.Pitch);
+        FieldWriter.Unless(writer, "yaw", description.Yaw, defaults.Yaw);
+        FieldWriter.Unless(writer, "pitch", description.Pitch, defaults.Pitch);
 
-        WriteNumber(writer, "minPitch", description.MinPitch, defaults.MinPitch);
-        WriteNumber(writer, "maxPitch", description.MaxPitch, defaults.MaxPitch);
-        WriteNumber(writer, "radius", description.Radius, defaults.Radius);
+        FieldWriter.Unless(writer, "minPitch", description.MinPitch, defaults.MinPitch);
+        FieldWriter.Unless(writer, "maxPitch", description.MaxPitch, defaults.MaxPitch);
+        FieldWriter.Unless(writer, "radius", description.Radius, defaults.Radius);
         if (description.Layers.Bits != defaults.Layers.Bits)
         {
             writer.WriteStartArray("layers");
@@ -106,9 +106,9 @@ internal sealed class BoomKind : ComponentKind
             writer.WriteEndArray();
         }
 
-        WriteNumber(writer, "settle", description.Settle, defaults.Settle);
-        WriteNumber(writer, "turnSettle", description.TurnSettle, defaults.TurnSettle);
-        WriteNumber(writer, "returnSettle", description.ReturnSettle, defaults.ReturnSettle);
+        FieldWriter.Unless(writer, "settle", description.Settle, defaults.Settle);
+        FieldWriter.Unless(writer, "turnSettle", description.TurnSettle, defaults.TurnSettle);
+        FieldWriter.Unless(writer, "returnSettle", description.ReturnSettle, defaults.ReturnSettle);
         writer.WriteEndObject();
     }
 
@@ -194,13 +194,5 @@ internal sealed class BoomKind : ComponentKind
         }
 
         return new LayerMask(bits);
-    }
-
-    private static void WriteNumber(Utf8JsonWriter writer, string name, float value, float fallback)
-    {
-        if (value != fallback)
-        {
-            writer.WriteNumber(name, value);
-        }
     }
 }

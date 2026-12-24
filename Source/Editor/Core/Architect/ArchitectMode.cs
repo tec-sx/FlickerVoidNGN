@@ -929,7 +929,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
                     arcKind = PlanLabelKind.Drag;
                 }
 
-                Vector3 bend = GetArcHandle(wall);
+                Vector3 bend = GetHandlePoint(wall);
                 float reach = MathF.Abs(wall.Bulge);
                 labels.Add(new ArchitectLabel(bend, "Arc", "bulge " + Metres(reach) + " m " + side, arcKind));
             }
@@ -1276,28 +1276,12 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         Vector3 chordTo = ToWorld(new Vector3(last.X, top, last.Y));
         Vector2 middle = (first + last) / 2;
         Vector3 chordMiddle = ToWorld(new Vector3(middle.X, top, middle.Y));
-        Vector3 handle = GetArcHandle(wall);
+        Vector3 handle = GetHandlePoint(wall);
         overlay.AddDashedLine(chordFrom, chordTo, WallColor, 1);
         overlay.AddLine(chordMiddle, handle, SelectedColor, 2.5f);
         overlay.AddHandle(chordFrom, 3.5f, WallColor, WallColor);
         overlay.AddHandle(chordTo, 3.5f, WallColor, WallColor);
         overlay.AddHandle(handle, 4.5f, SelectedColor, HandleColor);
-    }
-
-    // The middle of the wall's arc at its top, in the world.
-    private Vector3 GetArcHandle(PlanWall wall)
-    {
-        PlanStorey storey = Storey;
-        float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
-        if (!PlanGeometry.TryGetPath(storey, wall, _path))
-        {
-            return ToWorld(new Vector3(0, top, 0));
-        }
-
-        float length = PlanGeometry.GetLength(_path);
-        Vector2 way;
-        Vector2 bent = PlanGeometry.GetAlong(_path, length / 2, out way);
-        return ToWorld(new Vector3(bent.X, top, bent.Y));
     }
 
     // Where the Split wall tool would put its corner on the wall under the mouse: a dot on its foot and a line up it.
@@ -2025,7 +2009,7 @@ public sealed partial class ArchitectMode : IViewportMode, IDisposable
         return Vector2.Distance(seen, pixel) <= HandleReach;
     }
 
-    // The middle of the wall's top, in the world, where its height handle stands.
+    // The middle of the wall's top, in the world, where the handles of its height and its bend stand.
     private Vector3 GetHandlePoint(PlanWall wall)
     {
         PlanStorey storey = Storey;

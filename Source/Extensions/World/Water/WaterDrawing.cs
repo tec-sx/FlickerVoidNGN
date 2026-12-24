@@ -48,7 +48,7 @@ internal sealed class WaterDrawing
     }
 
     /// <summary>Shows what was baked of the body.</summary>
-    public void Take(WaterBody body)
+    public void Take(WaterBody body, ReadOnlySpan<WaterBody> bodies)
     {
         WaterBakeJob job = body.Job;
         WaterMesh? mesh = job.Mesh;
@@ -62,6 +62,7 @@ internal sealed class WaterDrawing
         if (!isSea && (mesh is null || mesh.Indices.Length == 0))
         {
             // A lake with no hollow to stand in.
+            Hide(body, bodies);
             return;
         }
 

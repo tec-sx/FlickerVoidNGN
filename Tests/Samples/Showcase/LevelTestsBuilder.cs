@@ -69,6 +69,12 @@ public sealed class LevelTestsBuilder : IDisposable, ILogOutput
         }
     }
 
+    /// <summary>How many things of each sort the game holds.</summary>
+    public static string Count(Game game)
+    {
+        return "entities " + game.Entities.Count + ", bodies " + game.Physics.BodyCount + ", shapes " + game.Physics.Shapes.Count + ", areas " + game.Navigation.Areas.Count;
+    }
+
     /// <summary>Runs until the level is the one of the path, which is read in the background.</summary>
     public void RunUntil(Game game, string path)
     {

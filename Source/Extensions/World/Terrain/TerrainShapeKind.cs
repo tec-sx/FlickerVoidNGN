@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework;
@@ -94,52 +93,6 @@ internal abstract class TerrainShapeKind : ComponentKind
     }
 
     protected abstract void Lay(Entity entity, in TerrainShape shape);
-
-    /// <summary>
-    /// The places of a list field, each of three numbers, or of two, x and z; none, and told, for anything else, so the row is refused
-    /// whole and a save keeps it as it was written.
-    /// </summary>
-    protected static Vector3[]? ReadPlaces(FieldReader fields, ReadOnlySpan<byte> name, int numbers, int least, int most)
-    {
-        JsonElement list;
-        int count = 0;
-        if (fields.TryGetList(name, out list))
-        {
-            count = list.GetArrayLength();
-        }
-
-        if (count < least || count > most)
-        {
-            string found = count.ToString(CultureInfo.InvariantCulture);
-            string range = least.ToString(CultureInfo.InvariantCulture) + " to " + most.ToString(CultureInfo.InvariantCulture);
-            fields.TellWhole("has " + found + " points and not " + range + ", so it is left out.");
-            return null;
-        }
-
-        Vector3[] places = new Vector3[count];
-        Span<float> read = stackalloc float[3];
-        int index = 0;
-        foreach (JsonElement item in list.EnumerateArray())
-        {
-            if (!FieldReader.TryReadNumbers(item, read.Slice(0, numbers)))
-            {
-                string which = index.ToString(CultureInfo.InvariantCulture);
-                string expected = numbers.ToString(CultureInfo.InvariantCulture);
-                fields.TellWhole("has a point " + which + " that is not " + expected + " numbers, so it is left out.");
-                return null;
-            }
-
-            places[index] = new Vector3(read[0], read[1], read[2]);
-            if (numbers == 2)
-            {
-                places[index] = new Vector3(read[0], 0, read[1]);
-            }
-
-            index++;
-        }
-
-        return places;
-    }
 
     /// <summary>The bank, mode and layer both kinds have; a layer the ground lacks is told.</summary>
     protected void ReadCommon(FieldReader fields, ref TerrainShape shape)

@@ -570,8 +570,20 @@ public abstract class LandscapePointsTool : LandscapeTool
         return row[field];
     }
 
+    /// <summary>Whether a field of the shape's row is on, or what a new one has.</summary>
+    public bool ReadSwitch(string field, bool otherwise)
+    {
+        JsonNode? value = ReadField(field);
+        if (value is null)
+        {
+            return otherwise;
+        }
+
+        return value.GetValue<bool>();
+    }
+
     /// <summary>A number of the shape's row, or what a new one has.</summary>
-    protected double ReadNumber(string field, double otherwise)
+    public double Read(string field, double otherwise)
     {
         JsonValue? value = ReadField(field) as JsonValue;
         if (value is null)
@@ -589,7 +601,7 @@ public abstract class LandscapePointsTool : LandscapeTool
     }
 
     /// <summary>Sets a field of the shape's row, live and as an undo step; nothing without a shape.</summary>
-    protected void WriteField(string field, JsonNode value)
+    public void WriteField(string field, JsonNode value)
     {
         JsonObject? row = Row;
         if (row is null || _entity is null)
@@ -951,26 +963,14 @@ public abstract class LandscapePointsTool : LandscapeTool
         }
 
         Rail rail = new Rail(places, false);
-        int next = 1;
+        int point = 0;
         int pieces = Math.Clamp((int)MathF.Ceiling(rail.Length), count, MostLinePieces);
         for (int i = 0; i <= pieces; i++)
         {
             float along = rail.Length * i / pieces;
-            while (next < count - 1 && rail.GetPointDistance(next) < along)
-            {
-                next++;
-            }
-
-            float from = rail.GetPointDistance(next - 1);
-            float apart = rail.GetPointDistance(next) - from;
-            float share = 0;
-            if (apart > 0)
-            {
-                share = Math.Clamp((along - from) / apart, 0, 1);
-            }
-
+            float share = rail.GetShare(along, ref point);
             _line.Add(rail.GetPoint(along));
-            _lineAlong.Add(next - 1 + share);
+            _lineAlong.Add(point + share);
         }
 
         if (!IsDraped)

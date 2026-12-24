@@ -163,32 +163,6 @@ public abstract class WaterTool : LandscapePointsTool
         Told();
     }
 
-    public double Read(string field, double otherwise)
-    {
-        return ReadNumber(field, otherwise);
-    }
-
-    public void Write(string field, double value)
-    {
-        WriteField(field, value);
-    }
-
-    public bool ReadSwitch(string field, bool otherwise)
-    {
-        JsonNode? value = ReadField(field);
-        if (value is null)
-        {
-            return otherwise;
-        }
-
-        return value.GetValue<bool>();
-    }
-
-    public void WriteSwitch(string field, bool value)
-    {
-        WriteField(field, value);
-    }
-
     /// <summary>Moves still water up or down.</summary>
     public virtual void SetLevel(float level)
     {

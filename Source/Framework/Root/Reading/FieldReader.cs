@@ -691,6 +691,41 @@ public readonly ref struct FieldReader
         return true;
     }
 
+    /// <summary>
+    /// The numbers of a list of lists, each of so many, one after another, such as the places of an outline; null, and told, for anything
+    /// else or another count, so that a kind can refuse its row whole and a save keeps it as it was written.
+    /// </summary>
+    public float[]? Lists(ReadOnlySpan<byte> name, int numbers, int least, int most)
+    {
+        JsonElement list;
+        int count = 0;
+        if (TryGetList(name, out list))
+        {
+            count = list.GetArrayLength();
+        }
+
+        if (count < least || count > most)
+        {
+            string found = count.ToString(CultureInfo.InvariantCulture);
+            string range = least.ToString(CultureInfo.InvariantCulture) + " to " + most.ToString(CultureInfo.InvariantCulture);
+            TellWhole("has " + found + " points and not " + range + ", so it is left out.");
+            return null;
+        }
+
+        float[] read = new float[count * numbers];
+        for (int i = 0; i < count; i++)
+        {
+            if (!TryReadNumbers(list[i], read.AsSpan(i * numbers, numbers)))
+            {
+                string which = i.ToString(CultureInfo.InvariantCulture);
+                TellWhole("has a point " + which + " that is not " + numbers.ToString(CultureInfo.InvariantCulture) + " numbers, so it is left out.");
+                return null;
+            }
+        }
+
+        return read;
+    }
+
     /// <summary>The numbers of a list value into the span, each finite; false for any other value.</summary>
     public static bool TryReadNumbers(JsonElement value, Span<float> numbers)
     {

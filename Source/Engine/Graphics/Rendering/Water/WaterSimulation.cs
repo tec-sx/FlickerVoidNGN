@@ -108,7 +108,7 @@ internal sealed class WaterSimulation : IDisposable
         Ensure();
         float seconds = (float)Math.Clamp(context.Scene.Time - _time, 0, MostSeconds);
         _time = context.Scene.Time;
-        GatherTouches(context);
+        _touchCount = GpuTouch.Gather(context.Scene.Touches, _windowMin, WindowSize, _touches, out _);
         _wake = MathF.Max(_wake - seconds, 0);
         _isFresh = false;
         if (_touchCount > 0 && seconds > 0)
@@ -227,34 +227,6 @@ internal sealed class WaterSimulation : IDisposable
         Viewport viewport = new Viewport(0, 0, Size, Size);
         commands.SetViewport(viewport);
         commands.SetScissor(0, 0, Size, Size);
-    }
-
-    private void GatherTouches(RenderContext context)
-    {
-        TouchPoints touches = context.Scene.Touches;
-        _touchCount = 0;
-        for (int row = 0; row < touches.Count && _touchCount < MostTouches; row++)
-        {
-            if (!touches.IsWhole(row))
-            {
-                context.Odd.Touches++;
-                continue;
-            }
-
-            Vector3 position = touches.Position[row];
-            float x = position.X - _windowMin.X;
-            float z = position.Z - _windowMin.Y;
-            if (x < 0 || z < 0 || x > WindowSize || z > WindowSize)
-            {
-                continue;
-            }
-
-            ref GpuTouch touch = ref _touches[_touchCount];
-            touch.Position = position;
-            touch.Radius = touches.Radius[row];
-            touch.Velocity = touches.Velocity[row];
-            _touchCount++;
-        }
     }
 
     private void Ensure()

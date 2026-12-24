@@ -128,8 +128,8 @@ public struct PlantRule
     {
         writer.WriteStartObject();
         writer.WriteString("plant", Plant);
-        WriteNumber(writer, "spacing", Spacing, 0);
-        WriteNumber(writer, "density", Density, 1);
+        FieldWriter.Unless(writer, "spacing", Spacing, 0);
+        FieldWriter.Unless(writer, "density", Density, 1);
         WritePair(writer, "slope", Slope, new Vector2(0, 45));
         WritePair(writer, "altitude", Altitude, new Vector2(-10000, 10000));
         if (Layer.Length > 0)
@@ -141,7 +141,7 @@ public struct PlantRule
         WritePair(writer, "shore", Shore, new Vector2(0, MostShore));
         WritePair(writer, "depth", Depth, Vector2.Zero);
         WritePair(writer, "noise", Noise, Vector2.Zero);
-        WriteNumber(writer, "keepsClear", KeepsClear, 0);
+        FieldWriter.Unless(writer, "keepsClear", KeepsClear, 0);
         WritePair(writer, "scale", Scale, Vector2.Zero);
         writer.WriteEndObject();
     }
@@ -215,14 +215,6 @@ public struct PlantRule
         float above = Math.Clamp((value - band.X) / soft + 1, 0, 1);
         float below = Math.Clamp((band.Y - value) / soft + 1, 0, 1);
         return above * below;
-    }
-
-    private static void WriteNumber(Utf8JsonWriter writer, string name, float value, float usual)
-    {
-        if (value != usual)
-        {
-            writer.WriteNumber(name, value);
-        }
     }
 
     private static void WritePair(Utf8JsonWriter writer, string name, Vector2 value, Vector2 usual)

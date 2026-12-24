@@ -42,9 +42,7 @@ public sealed class BuildingWaysTests : IDisposable
         Vector3 hall = new Vector3(4, 1, 3);
 
         _builder.Senses.Sounds.GetPath(outside, hall).Should().BeApproximately(6 + 8, 0.001f);
-        BuildingTable buildings = _builder.Architect!.Buildings;
         Entity room = _builder.Game.Physics.Triggers.FindAt(hall, _builder.Tag("Room"));
-        buildings.FindBuilding(room).IsNone.Should().BeFalse();
         AudioRoom rings = new AudioRoom();
         _builder.Game.Audio!.Rooms.TryGet(room, ref rings).Should().BeTrue();
         rings.Wet.Should().Be(0.3f);

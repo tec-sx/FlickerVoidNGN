@@ -1,11 +1,14 @@
 using System.Numerics;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Physics.Bodies;
 using Straylight.Framework.Physics.Shapes;
 using Straylight.Framework.Scenes;
@@ -28,6 +31,7 @@ public sealed class WaterTableTestsBuilder : IDisposable
     private Func<float, float, float>? _heights;
     private string? _scene;
     private bool _playing = true;
+    private bool _draws;
     private ulong _nextId = 1000;
     private Game? _game;
 
@@ -64,6 +68,13 @@ public sealed class WaterTableTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A game that draws off screen; the test is skipped where no GPU is.</summary>
+    public WaterTableTestsBuilder Drawing()
+    {
+        _draws = true;
+        return this;
+    }
+
     public WaterTableTestsBuilder Editing()
     {
         _playing = false;
@@ -77,7 +88,14 @@ public sealed class WaterTableTestsBuilder : IDisposable
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { _output };
         options.Engine.Resources.Sources = new IFileSource[] { new FolderSource(Path.Combine(AppContext.BaseDirectory, "Content")), _files };
-        options.Presentation = false;
+        options.Presentation = _draws;
+        if (_draws)
+        {
+            options.Engine.Graphics = new GraphicsOptions();
+            options.Engine.Graphics.Device.PipelineCacheFolder = null;
+            options.MainView = new RenderViewDescription(64, 64, RenderLayers.World);
+        }
+
         options.StartPlaying = _playing;
         options.Modules = _heights is null ? new GameModule[] { Extension } : new GameModule[] { Terrain, Extension };
         if (_scene is not null)
@@ -86,7 +104,15 @@ public sealed class WaterTableTestsBuilder : IDisposable
             options.StartScene = "Start.slscene";
         }
 
-        _game = Game.Create(options);
+        try
+        {
+            _game = Game.Create(options);
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Assert.Skip(exception.Message);
+        }
+
         if (_heights is not null)
         {
             Shape(_heights);
@@ -131,6 +157,14 @@ public sealed class WaterTableTestsBuilder : IDisposable
         point.Depth = depth;
         point.Speed = speed;
         return point;
+    }
+
+    /// <summary>Moves what stands somewhere up or down to a height.</summary>
+    public void Lift(Entity entity, float height)
+    {
+        Transform place = Game.Transforms.GetLocal(entity);
+        place.Position.Y = height;
+        Game.Transforms.SetLocal(entity, in place);
     }
 
     /// <summary>Still ground: a box whose top is at the place.</summary>

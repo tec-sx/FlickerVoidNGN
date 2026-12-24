@@ -20,7 +20,6 @@ public sealed class ArchitectExtension : GameModule
     public const string Fittings = Folder + "Fittings/";
 
     private BuildingTable? _buildings;
-    private FittingKind? _fittings;
     private ArchitectSystem? _system;
     private ElevatorSystem? _elevators;
     private BuildingView? _view;
@@ -43,15 +42,6 @@ public sealed class ArchitectExtension : GameModule
         }
     }
 
-    /// <summary>The fittings of the loaded scenes, once loaded.</summary>
-    public FittingKind FittingRows
-    {
-        get
-        {
-            return _fittings!;
-        }
-    }
-
     /// <summary>What opens the building the player is in to the camera, once loaded; the game names its viewer.</summary>
     public BuildingView View
     {
@@ -63,9 +53,9 @@ public sealed class ArchitectExtension : GameModule
 
     public override void Load(Game game)
     {
-        _fittings = new FittingKind();
-        _buildings = new BuildingTable(game, _fittings);
-        game.Components.Register(_fittings);
+        FittingKind fittings = new FittingKind();
+        _buildings = new BuildingTable(game, fittings);
+        game.Components.Register(fittings);
         BuildingKind kind = new BuildingKind(_buildings);
         game.Components.Register(kind);
         _system = new ArchitectSystem(_buildings);
