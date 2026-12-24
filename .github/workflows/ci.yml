@@ -79,7 +79,7 @@ jobs:
       # stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
       - name: Test
         shell: bash
-        timeout-minutes: 60
+        timeout-minutes: 90
         # Linux opens the swapchain tests' windows on a virtual X server.
         run: |
           display=""

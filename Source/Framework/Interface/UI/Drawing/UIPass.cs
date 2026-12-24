@@ -55,8 +55,22 @@ internal sealed class UIPass : IRenderPass
         }
     }
 
+    /// <summary>Whether the interface's pipelines are made.</summary>
+    public bool IsWarm
+    {
+        get
+        {
+            return _surface.IsWarm;
+        }
+    }
+
+    /// <summary>Makes the interface's pipelines as its first layer comes, hidden or not: a game with none never waits for them.</summary>
     public void Prepare(RenderContext context)
     {
+        if (!_surface.IsWarm && _screen.Root.Children.Count > 0)
+        {
+            _surface.WarmUp();
+        }
     }
 
     public void Execute(RenderContext context)

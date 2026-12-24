@@ -264,6 +264,15 @@ public sealed class UIManager : IDisposable
         }
     }
 
+    /// <summary>Whether the pipelines that draw the interface are made.</summary>
+    internal bool IsWarm
+    {
+        get
+        {
+            return _pass is not null && _pass.IsWarm;
+        }
+    }
+
     /// <summary>The interface's last drawing on the GPU, or null before the first or when it isn't drawn.</summary>
     internal GpuTexture? Drawing
     {

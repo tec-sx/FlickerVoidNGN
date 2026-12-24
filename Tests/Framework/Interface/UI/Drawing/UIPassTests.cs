@@ -1,3 +1,5 @@
+using Straylight.Framework.UI.Views;
+
 namespace Straylight.Framework.UI.Tests.Drawing;
 
 /// <summary>The interface is drawn over the main view, drawn again only when it looks different, and not at all with no layers.</summary>
@@ -79,5 +81,22 @@ public sealed class UIPassTests
 
         builder.UI.Statistics.Drawn.Should().Be(0);
         builder.UI.Drawing.Should().BeNull();
+    }
+
+    [Fact]
+    public void ThePipelinesAreMadeAsTheFirstLayerComesEvenHiddenAndNotBefore()
+    {
+        using UIPassTestsBuilder builder = new UIPassTestsBuilder();
+        builder.Build();
+        builder.Run(2);
+        bool before = builder.UI.IsWarm;
+        View view = builder.Show(HalfWhite, new EmptyModel());
+        view.IsVisible = false;
+
+        builder.Run(1);
+
+        before.Should().BeFalse("a game with no interface does not wait for its pipelines");
+        builder.UI.IsWarm.Should().BeTrue("they are made while the game loads, not as the layer first shows");
+        builder.UI.Statistics.Drawn.Should().Be(0);
     }
 }

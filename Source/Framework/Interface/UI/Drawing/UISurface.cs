@@ -37,9 +37,6 @@ internal sealed class UISurface : IDisposable
         _pass = new ExternalPass(device, Format, device.StencilFormat);
         _renderer = view.Renderer;
         _renderer.Init(_renderDevice);
-
-        // Only the views' own pass: what is drawn apart first (an element's opacity, a mask) has pipelines made as one first shows.
-        NoesisVulkan.WarmUpRenderPass(_renderDevice, _pass.RenderPass, 1);
     }
 
     /// <summary>The last drawing, or null before the first.</summary>
@@ -53,6 +50,19 @@ internal sealed class UISurface : IDisposable
 
     /// <summary>Whether the last <see cref="Draw"/> drew the views again.</summary>
     public bool Redrew { get; private set; }
+
+    /// <summary>Whether the pipelines of the views' own pass are made.</summary>
+    public bool IsWarm { get; private set; }
+
+    /// <summary>
+    /// Makes the pipelines of the views' own pass, which takes a while; what is drawn apart first (an element's opacity, a mask) has
+    /// its own made as one first shows.
+    /// </summary>
+    public void WarmUp()
+    {
+        NoesisVulkan.WarmUpRenderPass(_renderDevice, _pass.RenderPass, 1);
+        IsWarm = true;
+    }
 
     /// <summary>
     /// Draws the views into <see cref="Texture"/> at the size when they look different from the last drawing, or the size changed,
