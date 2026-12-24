@@ -36,8 +36,14 @@ internal sealed class ElementBinder
         _library = library;
     }
 
-    /// <summary>Counts the elements taken away, as who remembers one has to look again.</summary>
-    public int RemovedVersion { get; private set; }
+    /// <summary>Whether a model has changed, or something shows, since the views were brought up to date.</summary>
+    public bool IsStale
+    {
+        get
+        {
+            return _seenChanges != ViewModel.Changes || _styler.HasShown;
+        }
+    }
 
     /// <summary>Makes a view's elements for a model and returns their block.</summary>
     public int Add(ViewPlan plan, ViewModel? model)
@@ -75,14 +81,13 @@ internal sealed class ElementBinder
         _styler.Forget(block);
         _models.Remove(block);
         _tree.RemoveBlock(block);
-        RemovedVersion++;
     }
 
     /// <summary>Brings the views up to date, each block by the block it was given; nothing is read while no model has changed.</summary>
     public void Update(List<int> roots)
     {
         // What a change shows may show more, so again until nothing new does.
-        while (_seenChanges != ViewModel.Changes || _styler.HasShown)
+        while (IsStale)
         {
             _seenChanges = ViewModel.Changes;
             _styler.HasShown = false;
@@ -121,6 +126,12 @@ internal sealed class ElementBinder
         }
 
         SayOwn(block);
+        int host = _tree.Blocks[block].Host;
+        if (host != ElementTree.None && (_tree.States[host] & ElementStates.Disabled) != 0)
+        {
+            _styler.RefreshEnabled(host);
+        }
+
         for (int i = 0; i < plan.Nodes.Count; i++)
         {
             if (plan.Nodes[i].AsksOthers || plan.Nodes[i].BoundStyles.Length > 0)
@@ -438,7 +449,8 @@ internal sealed class ElementBinder
                 _styler.SetStates(node, ElementStates.Checked, IsYes(value));
                 break;
             case ElementAttributeType.Enabled:
-                _styler.SetStates(node, ElementStates.Disabled, !IsYes(value));
+                SetFlag(node, ElementFlags.Off, !IsYes(value));
+                _styler.RefreshEnabled(node);
                 break;
             case ElementAttributeType.Focusable:
                 SetFlag(node, ElementFlags.Focusable, IsYes(value));

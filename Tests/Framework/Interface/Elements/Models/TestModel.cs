@@ -74,9 +74,17 @@ public sealed class TestModel : ViewModel
             ((TestModel)model)[Properties[property].Name] = written;
         }
 
-        public override void Run(ViewModel model, int method)
+        public override void Run(ViewModel model, int method, object? item)
         {
-            ((Action)((TestModel)model)._values[Properties[method].Name]!)();
+            object? run = ((TestModel)model)._values[Properties[method].Name];
+            if (run is Action<object?> taking)
+            {
+                taking(item);
+            }
+            else
+            {
+                ((Action)run!)();
+            }
         }
 
         private static ViewProperty Describe(KeyValuePair<string, object?> value)
@@ -87,7 +95,7 @@ public sealed class TestModel : ViewModel
                 return new ViewProperty(value.Key, true, Enum.GetNames(type), Enum.GetValues(type).Cast<object>().Select(Convert.ToInt64).ToArray());
             }
 
-            return new ViewProperty(value.Key, value.Value is Action ? ViewValueType.Action : ViewValueType.Object, true);
+            return new ViewProperty(value.Key, value.Value is Action or Action<object?> ? ViewValueType.Action : ViewValueType.Object, true);
         }
     }
 }

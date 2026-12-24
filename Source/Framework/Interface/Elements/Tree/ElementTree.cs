@@ -24,6 +24,9 @@ internal sealed class ElementTree
     public int[] Nexts = Array.Empty<int>();
 
     public int[] BlockOf = Array.Empty<int>();
+
+    /// <summary>How often the place was given back, so what remembers an element knows that it is gone.</summary>
+    public int[] Uses = Array.Empty<int>();
     public ElementStates[] States = Array.Empty<ElementStates>();
     public ElementFlags[] Flags = Array.Empty<ElementFlags>();
 
@@ -171,6 +174,7 @@ internal sealed class ElementTree
             Flags[node] = ElementFlags.None;
             Rows[node] = None;
             BlockOf[node] = None;
+            Uses[node]++;
         }
 
         _nodes.Give(row.Start, count);
@@ -278,6 +282,56 @@ internal sealed class ElementTree
         return None;
     }
 
+    /// <summary>What to remember an element by, or none by.</summary>
+    public ElementHandle GetHandle(int node)
+    {
+        if (node == None)
+        {
+            return ElementHandle.None;
+        }
+
+        return new ElementHandle(node, Uses[node]);
+    }
+
+    /// <summary>The element remembered, or none once it was taken away.</summary>
+    public int Find(in ElementHandle handle)
+    {
+        if (handle.Node == None || Uses[handle.Node] != handle.Use)
+        {
+            return None;
+        }
+
+        return handle.Node;
+    }
+
+    /// <summary>Whether an element is another or lies in it.</summary>
+    public bool IsInside(int node, int outer)
+    {
+        while (node != None && node != outer)
+        {
+            node = Parents[node];
+        }
+
+        return node != None;
+    }
+
+    /// <summary>Whether an element is to be seen, as far as its style and those of all it lies in say.</summary>
+    public bool IsShown(int node)
+    {
+        while (node != None)
+        {
+            int style = StyleOf[node];
+            if (Styles.Looks[style].IsHidden || !Styles.Layouts[style].IsVisible)
+            {
+                return false;
+            }
+
+            node = Parents[node];
+        }
+
+        return true;
+    }
+
     /// <summary>Whether an element and all it lies in take room, seen or not.</summary>
     public bool IsVisible(int node)
     {
@@ -345,6 +399,7 @@ internal sealed class ElementTree
         Array.Resize(ref Firsts, length);
         Array.Resize(ref Nexts, length);
         Array.Resize(ref BlockOf, length);
+        Array.Resize(ref Uses, length);
         Array.Resize(ref States, length);
         Array.Resize(ref Flags, length);
         Array.Resize(ref StyleOf, length);

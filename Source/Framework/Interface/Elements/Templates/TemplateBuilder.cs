@@ -537,6 +537,7 @@ public sealed class TemplateBuilder
     private void SetOwn(TemplateNode node, ElementAttributeType type, ReadAttribute attribute)
     {
         bool needsModel = type == ElementAttributeType.Press
+            || type == ElementAttributeType.Accept
             || type == ElementAttributeType.Focused
             || type == ElementAttributeType.In
             || type == ElementAttributeType.Model

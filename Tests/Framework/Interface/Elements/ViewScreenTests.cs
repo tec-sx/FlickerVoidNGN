@@ -209,14 +209,14 @@ public sealed class ViewScreenTests
     [Fact]
     public void AnElementsStatesReachWhatLiesInIt()
     {
-        _screen.WithStyle(".row:hover .mark { width: 20; } .mark { width: 10; }")
+        _screen.WithStyle(".mark { width: 10; } .row:hover .mark { width: 20; }")
             .Build("""<Column><Row class="row" id="row"><Box id="mark" class="mark"/></Row></Column>""");
         _screen.Tree.Sizes[_screen.Node("mark")].X.Should().Be(10);
 
         _screen.Screen.Styler.SetStates(_screen.Node("row"), ElementStates.Hover, true);
         _screen.Update();
 
-        _screen.Layout("mark").Width.Should().Be(10, "the later rule has the last word");
+        _screen.Tree.Sizes[_screen.Node("mark")].X.Should().Be(20);
     }
 
     [Fact]
@@ -236,6 +236,7 @@ public sealed class ViewScreenTests
         _screen.Tree.Sizes[_screen.Node("lamp")].X.Should().BeApproximately(150, 0.01f);
 
         model["IsOn"] = false;
+        _screen.Update();
         _screen.Update(0.1f);
         _screen.Look("lamp").Fill.Red.Should().BeInRange(63, 65, "it turns back from where it is");
         _screen.Update(0.11f);

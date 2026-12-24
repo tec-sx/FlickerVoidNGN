@@ -345,6 +345,9 @@ internal sealed class ViewPlan
             case ElementAttributeType.Press:
                 node.Press = planned;
                 return;
+            case ElementAttributeType.Accept:
+                node.Accept = planned;
+                return;
             case ElementAttributeType.Focused:
                 node.Focused = planned;
                 return;

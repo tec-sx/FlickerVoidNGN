@@ -38,8 +38,9 @@ internal sealed class PlanNode
     /// <summary>What the file itself says of it.</summary>
     public PlanBinding[] Attributes = Array.Empty<PlanBinding>();
 
-    /// <summary>The method that runs as it is pressed, and the property told the item in focus.</summary>
+    /// <summary>The method that runs as it is pressed, the one the keys run instead, and the property told the item in focus.</summary>
     public PlanBinding? Press;
+    public PlanBinding? Accept;
     public PlanBinding? Focused;
 
     public string? Id;
@@ -59,6 +60,9 @@ internal sealed class PlanNode
     /// <summary>Whether it takes the focus unless told otherwise.</summary>
     public bool IsControl;
 
+    /// <summary>Whether it has a control of its own that the pointer and the keys act on.</summary>
+    public bool IsActing;
+
     public PlanNode(TemplateNode template)
     {
         Template = template;
@@ -66,5 +70,6 @@ internal sealed class PlanNode
         Watched = template.Watched;
         IsWatchedFromInside = template.IsWatchedFromInside;
         IsControl = Type == ElementType.Button || Type == ElementType.Slider;
+        IsActing = Type == ElementType.Slider || Type == ElementType.Scroll || Type == ElementType.PanZoom || Type == ElementType.Stage;
     }
 }

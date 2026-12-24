@@ -77,6 +77,20 @@ internal sealed class ElementStyler
         }
     }
 
+    /// <summary>Has an element and all in it be of use or not, by what is said of each and of what it lies in.</summary>
+    public void RefreshEnabled(int node)
+    {
+        int inside = node;
+        while (inside != ElementTree.None)
+        {
+            int around = _tree.Parents[inside];
+            bool isOff = (_tree.Flags[inside] & ElementFlags.Off) != 0
+                || (around != ElementTree.None && (_tree.States[around] & ElementStates.Disabled) != 0);
+            SetStates(inside, ElementStates.Disabled, isOff);
+            inside = _tree.GetNextInside(inside, node);
+        }
+    }
+
     /// <summary>Works out an element's style from what holds now.</summary>
     public void Restyle(int node)
     {

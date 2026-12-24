@@ -83,6 +83,7 @@ public sealed class StyleBook
         // Rules of one list of selectors share their declarations, which are read once.
         List<StyleDeclaration>? last = null;
         StyleValue[] values = Array.Empty<StyleValue>();
+        int first = Rules.Count;
         for (int i = 0; i < sheet.Rules.Count; i++)
         {
             StyleRule rule = sheet.Rules[i];
@@ -106,6 +107,8 @@ public sealed class StyleBook
             Rules.Add(rule);
             Values.Add(values);
         }
+
+        StyleOrder.Check(Rules, Values, first);
     }
 
     private StyleDeclaration? FindVariable(string name)

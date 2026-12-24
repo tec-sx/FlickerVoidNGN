@@ -37,6 +37,6 @@ public abstract class ViewModelType
     /// <summary>Gives a property that can be set the value.</summary>
     public abstract void Write(ViewModel model, int property, in ViewValue value);
 
-    /// <summary>Runs a method.</summary>
-    public abstract void Run(ViewModel model, int method);
+    /// <summary>Runs a method; one that takes something is given the list's item whose element ran it.</summary>
+    public abstract void Run(ViewModel model, int method, object? item);
 }

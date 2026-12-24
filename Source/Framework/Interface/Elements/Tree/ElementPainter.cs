@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Elements.Drawings;
 using Straylight.Framework.Elements.Styles;
@@ -24,6 +25,9 @@ internal sealed class ElementPainter
 
     public HitRow[] Hits = new HitRow[64];
 
+    /// <summary>The elements painted that hold the focus, the one in front last.</summary>
+    public readonly List<int> Holders = new List<int>();
+
     public ElementPainter(ElementTree tree, ViewLibrary library, PaintList list)
     {
         _tree = tree;
@@ -40,6 +44,7 @@ internal sealed class ElementPainter
         _groupCount = 0;
         _clipCount = 0;
         HitCount = 0;
+        Holders.Clear();
     }
 
     /// <summary>Paints a view's outermost element and all in it, at a place on the target, and returns the row of that place.</summary>
@@ -85,16 +90,41 @@ internal sealed class ElementPainter
     /// <summary>The element in front at a point of the target, or none.</summary>
     public int FindHit(Vector2 point)
     {
+        int row = ElementTree.None;
+        Vector2 at = Vector2.Zero;
         for (int i = HitCount - 1; i >= 0; i--)
         {
             ref HitRow hit = ref Hits[i];
-            if (IsIn(hit.Group, hit.Position, hit.Size, point) && !IsCutOff(hit.Clip, point))
+            if (hit.Group != row)
             {
-                return hit.Node;
+                // Those side by side are most often in one group.
+                row = hit.Group;
+                at = ToGroup(row, point);
+            }
+
+            Vector2 inside = at - hit.Position;
+            if (inside.X >= 0 && inside.Y >= 0 && inside.X < hit.Size.X && inside.Y < hit.Size.Y && !IsCutOff(hit.Clip, point))
+            {
+                int node = _tree.Find(hit.Element);
+                if (node != ElementTree.None)
+                {
+                    return node;
+                }
             }
         }
 
         return ElementTree.None;
+    }
+
+    /// <summary>The box on the target around where a hit was painted.</summary>
+    public void GetBounds(in HitRow hit, out Vector2 least, out Vector2 most)
+    {
+        ref Matrix3x2 place = ref _groups[hit.Group].Place;
+        Vector2 corner = Vector2.Transform(hit.Position, place);
+        Vector2 across = Vector2.TransformNormal(new Vector2(hit.Size.X, 0), place);
+        Vector2 down = Vector2.TransformNormal(new Vector2(0, hit.Size.Y), place);
+        least = corner + Vector2.Min(across, Vector2.Zero) + Vector2.Min(down, Vector2.Zero);
+        most = corner + Vector2.Max(across, Vector2.Zero) + Vector2.Max(down, Vector2.Zero);
     }
 
     /// <summary>A point of the target among a group's own units.</summary>
@@ -171,6 +201,11 @@ internal sealed class ElementPainter
         }
 
         _tree.Flags[node] = flags;
+        if ((flags & ElementFlags.HoldsFocus) != 0)
+        {
+            Holders.Add(node);
+        }
+
         context.IsThrough |= look.Hits == StyleHitsType.None;
         if (!context.IsThrough && StopsPointer(plan, look, flags))
         {
@@ -497,7 +532,7 @@ internal sealed class ElementPainter
         }
 
         ref HitRow hit = ref Hits[HitCount];
-        hit.Node = node;
+        hit.Element = _tree.GetHandle(node);
         hit.Group = context.Row;
         hit.Clip = context.Clip;
         hit.Position = position;

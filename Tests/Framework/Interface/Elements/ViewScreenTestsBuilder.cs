@@ -1,5 +1,7 @@
 using System.Numerics;
+using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
+using Straylight.Framework.Elements.Styles;
 using Straylight.Framework.Elements.Tests.Templates;
 using Straylight.Framework.Elements.Tree;
 using Straylight.Framework.Painting.Outlines;
@@ -48,6 +50,50 @@ internal sealed class ViewScreenTestsBuilder
     {
         Screen.Update(seconds);
     }
+
+    /// <summary>The middle of an element on the target.</summary>
+    public Vector2 Middle(string id)
+    {
+        int node = Node(id);
+        foreach (HitRow hit in Screen.Painter.Hits.AsSpan(0, Screen.Painter.HitCount))
+        {
+            if (hit.Element.Node == node)
+            {
+                Screen.Painter.GetBounds(hit, out Vector2 least, out Vector2 most);
+                return (least + most) * 0.5f;
+            }
+        }
+
+        throw new InvalidOperationException("'" + id + "' stops no pointer.");
+    }
+
+    /// <summary>Moves the pointer onto an element and brings the screen up to date.</summary>
+    public void Point(string id)
+    {
+        Screen.MovePointer(Middle(id));
+        Screen.Update(0);
+    }
+
+    public void Click(string id)
+    {
+        Point(id);
+        Screen.PressPointer();
+        Screen.ReleasePointer();
+        Screen.Update(0);
+    }
+
+    /// <summary>Points somewhere with the keys and gives the id of what has the focus then.</summary>
+    public string? Step(FocusDirectionType direction)
+    {
+        Screen.Step(direction);
+        Screen.Update(0);
+        return Focused;
+    }
+
+    /// <summary>The id of what is in focus.</summary>
+    public string? Focused => Screen.Focus.Node == ElementTree.None ? null : Tree.Plans[Screen.Focus.Node].Id;
+
+    public ElementStates States(string id) => Tree.States[Node(id)];
 
     public int Node(string id)
     {

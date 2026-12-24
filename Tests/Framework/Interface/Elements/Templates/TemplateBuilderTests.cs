@@ -127,15 +127,42 @@ public sealed class TemplateBuilderTests
     [Fact]
     public void RulesFindTheirElementsAndWhatTheyNeed()
     {
-        _files.With("View.slstyle", ".tab { width: 170; :focus, :checked { .label { color: white; } } } .label { color: black; } Row Text { x: 1; } .other .label { x: 2; }");
+        _files.With("View.slstyle", ".label { color: black; } .tab { width: 170; :focus, :checked { .label { color: white; } } } Row Text { x: 1; } .other .label { x: 2; }");
 
         ViewTemplate view = Build("""<Row><Button class="tab"><Text class="label"/></Button></Row>""");
 
         Describe(view, 1).Should().Equal("Width");
-        Describe(view, 2).Should().Equal("Color when 1:Focus", "Color when 1:Checked", "Color", "X");
+        Describe(view, 2).Should().Equal("Color", "Color when 1:Focus", "Color when 1:Checked", "X");
         view.Nodes[1].Watched.Should().Be(ElementStates.Focus | ElementStates.Checked);
         view.Nodes[1].IsWatchedFromInside.Should().BeTrue();
         view.Nodes[2].Watched.Should().Be(ElementStates.None);
+    }
+
+    [Theory]
+    [InlineData(".cell:checked .ticks { hidden: false; }\n.ticks { hidden: true; }", 1, "*this 'hidden' never shows: line 2 says it again*")]
+    [InlineData(".key.off { color: white; }\n.key { color: black; }", 1, "*'color' never shows*")]
+    [InlineData(".a { gap: 1; }\nRow.a:hover Box .b { width: 1; }\n.a .b { size: 2; }", 2, "*'width' never shows*")]
+    public void ARuleThatNeverShowsIsTold(string style, int line, string problem)
+    {
+        _files.With("View.slstyle", style);
+
+        Action building = () => Build("<Row/>");
+
+        building.Should().Throw<MarkupException>().WithMessage(problem).Which.Line.Should().Be(line);
+    }
+
+    [Theory]
+    [InlineData(".a:hover { line: white; } .a { line: 1; }")]
+    [InlineData(".a:hover { align: left; } .a { align: top; }")]
+    [InlineData(".a:hover { x: 1; } .a:focus { x: 2; }")]
+    [InlineData(".a .b { x: 1; } .b .a { x: 2; }")]
+    [InlineData(".a, .b { x: 1; } .a { x: 2; }")]
+    [InlineData(".b .a:hover { x: 1; } .c .a { x: 2; }")]
+    public void ARuleThatCanShowIsNotTold(string style)
+    {
+        _files.With("View.slstyle", style);
+
+        Build("<Row/>").Nodes.Should().ContainSingle();
     }
 
     [Fact]

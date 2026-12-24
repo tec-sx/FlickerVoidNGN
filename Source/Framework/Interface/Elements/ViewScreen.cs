@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Texts;
 using Straylight.Framework.Elements.Tree;
@@ -22,9 +23,15 @@ public sealed class ViewScreen
     internal readonly ElementBinder Binder;
     internal readonly ElementLayout Layout;
     internal readonly ElementPainter Painter;
+    internal readonly ElementFocus Focus;
+    internal readonly ElementPointer Pointer;
+
+    // A picture can show what takes the focus and that what is told of it, so it is drawn again; more than this is a ring.
+    private const int MostTurns = 4;
 
     private readonly ViewLibrary _library;
     private readonly TextTable _texts;
+    private readonly ElementCalls _calls;
     private readonly List<View> _views = new List<View>();
     private readonly List<int> _blocks = new List<int>();
     private Vector2 _size = new Vector2(1920, 1080);
@@ -41,6 +48,9 @@ public sealed class ViewScreen
         Binder = new ElementBinder(Tree, models, Styler, library);
         Layout = new ElementLayout(Tree);
         Painter = new ElementPainter(Tree, library, List);
+        _calls = new ElementCalls(Tree, models, library.Problems);
+        Focus = new ElementFocus(Tree, Styler, Painter, _calls);
+        Pointer = new ElementPointer(Tree, Styler, Painter, Focus, _calls);
     }
 
     /// <summary>The views, lowest first.</summary>
@@ -123,12 +133,101 @@ public sealed class ViewScreen
             ForgetTexts();
         }
 
-        Binder.Update(_blocks);
         if (Styler.MotionCount > 0)
         {
             Styler.Advance(seconds);
         }
 
+        bool isAgain = true;
+        for (int i = 0; i < MostTurns && isAgain; i++)
+        {
+            Binder.Update(_blocks);
+            isAgain = Draw();
+        }
+    }
+
+    /// <summary>Whether the pointer is on a view, so a press is the views' and not the world's behind them.</summary>
+    public bool IsPointerOver
+    {
+        get
+        {
+            return Pointer.Over != ElementTree.None || Pointer.IsHeld;
+        }
+    }
+
+    /// <summary>Whether a view stops the pointer at a point of the target.</summary>
+    public bool IsOverView(Vector2 point)
+    {
+        return Painter.FindHit(point) != ElementTree.None;
+    }
+
+    /// <summary>The pointer is at a point of the target now, in its pixels.</summary>
+    public void MovePointer(Vector2 point)
+    {
+        Pointer.Move(point);
+    }
+
+    /// <summary>The pointer is on this target no longer.</summary>
+    public void LeavePointer()
+    {
+        Pointer.Leave();
+    }
+
+    public void PressPointer()
+    {
+        Pointer.Press();
+    }
+
+    /// <summary>Lets go of what the pointer pressed, which runs it when the pointer is still on it.</summary>
+    public void ReleasePointer()
+    {
+        Pointer.Release();
+    }
+
+    /// <summary>Turns the wheel over what the pointer is on, away from the player for more; false when nothing there takes it.</summary>
+    public bool TurnWheel(float notches)
+    {
+        return Pointer.Wheel(notches);
+    }
+
+    /// <summary>Points somewhere with the keys: what is in focus takes it, as a slider does, or the focus goes there.</summary>
+    public bool Step(FocusDirectionType direction)
+    {
+        int node = Focus.Node;
+        if (node != ElementTree.None && Tree.Plans[node].IsActing)
+        {
+            ElementControl control = Binder.GetControl(node);
+            if (control.Step(direction))
+            {
+                return true;
+            }
+        }
+
+        return Focus.Move(direction);
+    }
+
+    /// <summary>Runs what is in focus, as the key for it does; false when nothing is or it does nothing.</summary>
+    public bool Accept()
+    {
+        int node = Focus.Node;
+        if (node == ElementTree.None || !Focus.CanTake(node))
+        {
+            return false;
+        }
+
+        PlanBinding? run = Tree.Plans[node].Accept ?? Tree.Plans[node].Press;
+        if (run == null)
+        {
+            return false;
+        }
+
+        _calls.Run(node, run);
+        return true;
+    }
+
+    // Lays out and paints what changed; true when that changed what is to be seen once more.
+    private bool Draw()
+    {
         bool isMoved = Tree.IsPlaceStale;
         for (int i = 0; i < _views.Count; i++)
         {
@@ -146,7 +245,8 @@ public sealed class ViewScreen
             }
         }
 
-        if (Tree.IsPaintStale)
+        bool isPainted = Tree.IsPaintStale;
+        if (isPainted)
         {
             Paint();
         }
@@ -158,6 +258,17 @@ public sealed class ViewScreen
         Tree.IsLayoutStale = false;
         Tree.IsPaintStale = false;
         Tree.IsPlaceStale = false;
+        if (isPainted)
+        {
+            Focus.Settle();
+        }
+
+        if (isPainted || isMoved)
+        {
+            Pointer.Refresh();
+        }
+
+        return Tree.IsLayoutStale || Tree.IsPaintStale || Tree.IsPlaceStale || Binder.IsStale;
     }
 
     /// <summary>The first element of a view with an id, or none.</summary>

@@ -148,6 +148,8 @@ public static class ElementNames
                 return ElementAttributeType.Id;
             case "press":
                 return ElementAttributeType.Press;
+            case "accept":
+                return ElementAttributeType.Accept;
             case "checked":
                 return ElementAttributeType.Checked;
             case "enabled":

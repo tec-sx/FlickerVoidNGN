@@ -23,6 +23,9 @@ public enum ElementAttributeType : byte
     /// <summary>The model's method that runs as it is pressed.</summary>
     Press,
 
+    /// <summary>The method that runs as the keys take it, where that is not what a press does.</summary>
+    Accept,
+
     Checked,
     Enabled,
 
