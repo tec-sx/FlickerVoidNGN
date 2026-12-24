@@ -5,13 +5,15 @@ using Straylight.Engine.Graphics.Buffers;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Rendering.Frame;
+using Straylight.Engine.Graphics.Rendering.Skinning;
 
 namespace Straylight.Engine.Graphics.Rendering.Geometry;
 
 /// <summary>
 /// Draws of single meshes on their way to the GPU: gathered as rows of indirect draws, one run for each buffer their indices lie in, and
 /// sent in one call a run, however many meshes it draws. A row's first instance is its draw's number, by which the vertex shader finds
-/// its record, so nothing is bound or pushed between them.
+/// its record, so nothing is bound or pushed between them. <see cref="SendGroup"/> is the one loop a pass draws the frame's solid
+/// parts by: those single meshes, then the instanced skins and the batches.
 /// </summary>
 internal sealed class DrawRuns : IDisposable
 {
@@ -94,6 +96,52 @@ internal sealed class DrawRuns : IDisposable
         }
 
         _runCount = 0;
+    }
+
+    /// <summary>Draws the draws sorted into the group (<see cref="DrawList.Group"/>) with the pipeline set now.</summary>
+    public void SendGroup(RenderContext context, int group)
+    {
+        CommandList commands = context.Commands;
+        DrawList draws = context.Draws;
+        int[] groups = draws.Group;
+        SceneConstants constants = new SceneConstants(context.FrameBuffer);
+        commands.PushConstants(constants);
+        for (int draw = 0; draw < context.SkinDrawStart; draw++)
+        {
+            if (groups[draw] == group)
+            {
+                Add(draws, draw);
+            }
+        }
+
+        Send(commands);
+        for (int draw = context.SkinDrawStart; draw < draws.Count; draw++)
+        {
+            if (groups[draw] != group)
+            {
+                continue;
+            }
+
+            constants.Draw = (uint)draw;
+            commands.SetIndexBuffer(draws.Indices[draw]!, IndexFormat.UInt32);
+            if (draw < context.BatchDrawStart)
+            {
+                // A part's instanced skins: the copies the camera sees, which lie first.
+                SkinnedCopyDraw skinned = context.SkinnedCopies[draw - context.SkinDrawStart];
+                constants.Copies = skinned.Copies.BindlessIndex;
+                commands.PushConstants(constants);
+                commands.DrawIndexed(draws.IndexCount[draw], skinned.InView, draws.FirstIndex[draw]);
+                continue;
+            }
+
+            // The copies the view's cull kept, as many as it wrote into the part's arguments.
+            BatchDraw batch = context.Batches[draws.Batch[draw]];
+            constants.Copies = batch.Copies.BindlessIndex;
+            constants.Visible = batch.Visible.BindlessIndex;
+            commands.PushConstants(constants);
+            long offset = BatchBuffers.ArgumentsOffset(draws.Part[draw]);
+            commands.DrawIndexedIndirect(batch.Arguments, offset);
+        }
     }
 
     public void Dispose()
