@@ -20,6 +20,9 @@ public sealed class SittingTests
         setup.Configure(options, content);
         options.StartScene = "Scenes/Courtyard.slscene";
         options.Engine.ManualTime = true;
+
+        // The paths' ground is built within the frames it takes, however fast they run.
+        options.Engine.Workers = 0;
         options.Engine.Input = true;
         options.InputMap = "Input/Courtyard.slinput";
         using Game game = Game.Create(options);
