@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Framework.Painting.Shapes;
+
+namespace Straylight.Framework.Painting;
+
+/// <summary>
+/// A texture a paint list is drawn into and kept in, clear where nothing lies, drawn again only when the list or the size changed. It
+/// may be laid over a picture, as the interface is, or be what a material shows, as a sign in the world is.
+/// </summary>
+public sealed class PaintSurface : IDisposable
+{
+    private readonly PaintRenderer _renderer;
+    private readonly string _name;
+    private readonly List<GpuBuffer?> _lists = new List<GpuBuffer?>();
+    private readonly ColorTarget[] _target = new ColorTarget[1];
+    private GpuTexture? _texture;
+    private int _version = -1;
+    private bool _disposed;
+
+    public PaintSurface(PaintRenderer renderer, string name)
+    {
+        _renderer = renderer;
+        _name = name;
+    }
+
+    /// <summary>The last drawing, or null before the first.</summary>
+    public GpuTexture? Texture
+    {
+        get
+        {
+            return _texture;
+        }
+    }
+
+    /// <summary>Whether the last <see cref="Draw"/> drew the list again.</summary>
+    public bool Redrew { get; private set; }
+
+    /// <summary>
+    /// Draws the list into <see cref="Texture"/> at the size when either is not what it was, in the frame's commands, and leaves the
+    /// texture readable by shaders. The slot is the frame's (<c>RenderContext.FrameSlot</c>), whose last frame the GPU is done with.
+    /// </summary>
+    public GpuTexture Draw(CommandList commands, int width, int height, PaintList list, int slot)
+    {
+        bool resized = EnsureTexture(Math.Max(width, 1), Math.Max(height, 1));
+        Redrew = resized || list.Version != _version;
+        if (!Redrew)
+        {
+            return _texture!;
+        }
+
+        _version = list.Version;
+        commands.Barrier(_texture!, ResourceState.RenderTarget);
+        _target[0] = new ColorTarget(_texture!, LoadAction.Clear);
+        commands.BeginRendering(_target);
+        if (list.ShapeCount > 0)
+        {
+            DrawShapes(commands, list, slot);
+        }
+
+        commands.EndRendering();
+        commands.Barrier(_texture!, ResourceState.ShaderRead);
+        return _texture!;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_texture is not null)
+        {
+            _texture.Dispose();
+        }
+
+        for (int i = 0; i < _lists.Count; i++)
+        {
+            GpuBuffer? buffer = _lists[i];
+            if (buffer is not null)
+            {
+                buffer.Dispose();
+            }
+        }
+    }
+
+    private void DrawShapes(CommandList commands, PaintList list, int slot)
+    {
+        ReadOnlySpan<byte> shapes = MemoryMarshal.AsBytes(list.Shapes);
+        ReadOnlySpan<byte> groups = MemoryMarshal.AsBytes(list.Groups);
+        ReadOnlySpan<byte> clips = MemoryMarshal.AsBytes(list.Clips);
+        ReadOnlySpan<byte> fills = MemoryMarshal.AsBytes(list.Fills);
+        int groupsAt = shapes.Length;
+        int clipsAt = groupsAt + groups.Length;
+        int fillsAt = clipsAt + clips.Length;
+        GpuBuffer buffer = GetBuffer(slot, fillsAt + fills.Length);
+        buffer.Write(shapes);
+        buffer.Write(groups, groupsAt);
+        if (clips.Length > 0)
+        {
+            buffer.Write(clips, clipsAt);
+        }
+
+        if (fills.Length > 0)
+        {
+            buffer.Write(fills, fillsAt);
+        }
+
+        GpuBuffer outlines = _renderer.SendOutlines();
+        int width = _texture!.Description.Width;
+        int height = _texture.Description.Height;
+        Viewport viewport = new Viewport(0, 0, width, height);
+        commands.SetViewport(viewport);
+        commands.SetScissor(0, 0, width, height);
+        commands.SetPipeline(_renderer.Pipeline);
+        PaintConstants constants = default;
+        constants.Scale = new Vector2(2f / width, -2f / height);
+        constants.List = buffer.BindlessIndex;
+        constants.Outlines = outlines.BindlessIndex;
+        constants.Groups = (uint)groupsAt;
+        constants.Clips = (uint)clipsAt;
+        constants.Fills = (uint)fillsAt;
+        commands.PushConstants(constants);
+        commands.Draw(list.ShapeCount * 6);
+    }
+
+    /// <summary>The slot's buffer, made larger when the list outgrew it.</summary>
+    private GpuBuffer GetBuffer(int slot, int size)
+    {
+        while (_lists.Count <= slot)
+        {
+            _lists.Add(null);
+        }
+
+        GpuBuffer? buffer = _lists[slot];
+        if (buffer is not null && buffer.Description.Size >= size)
+        {
+            return buffer;
+        }
+
+        if (buffer is not null)
+        {
+            buffer.Dispose();
+        }
+
+        uint rounded = Math.Max(BitOperations.RoundUpToPowerOf2((uint)size), 4096);
+        BufferDescription description = new BufferDescription(rounded, BufferUsage.ShaderRead, MemoryLocation.Upload);
+        description.Name = _name + " list " + slot;
+        buffer = _renderer.Device.CreateBuffer(description);
+        _lists[slot] = buffer;
+        return buffer;
+    }
+
+    private bool EnsureTexture(int width, int height)
+    {
+        if (_texture is not null && _texture.Description.Width == width && _texture.Description.Height == height)
+        {
+            return false;
+        }
+
+        if (_texture is not null)
+        {
+            _texture.Dispose();
+        }
+
+        TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopySource;
+        TextureDescription description = new TextureDescription(width, height, PaintRenderer.Format, usage);
+        description.Name = _name;
+        _texture = _renderer.Device.CreateTexture(description);
+        return true;
+    }
+}

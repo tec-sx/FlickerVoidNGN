@@ -1,0 +1,423 @@
+// Paints a PaintList (PaintRenderer.cs) in one draw, six vertices a shape, each shape over the ones before it: boxes with their corners
+// rounded or cut and a line inside their edge, and outlines (letters, icons) worked out for each pixel from their curves, so nothing is
+// ever blurred by being drawn at another size. Every edge is as solid as the part of the pixel it covers. Colours are a display's own,
+// alpha premultiplied on the way out.
+//
+// Outlines are drawn by the Slug algorithm, after Eric Lengyel's reference shaders, https://github.com/EricLengyel/Slug, Copyright (c)
+// 2017 Eric Lengyel, MIT licence (THIRD-PARTY-NOTICES.md). Its curves and lists lie in a buffer here, the curves inside the lists.
+
+#include "../../../../Engine/Graphics/Content/Srgb.hlsl"
+
+Texture2D Textures[] : register(t0, space1);
+ByteAddressBuffer Buffers[] : register(t0, space2);
+SamplerState Samplers[] : register(s0, space3);
+
+struct PaintConstants
+{
+    // From the target's pixels, which run down, to clip space, which runs up.
+    float2 Scale;
+    uint List;
+    uint Outlines;
+
+    // Where each part of the list's buffer begins; the shapes are at its start.
+    uint Groups;
+    uint Clips;
+    uint Fills;
+};
+
+[[vk::push_constant]] ConstantBuffer<PaintConstants> Pass : register(b0, space0);
+
+// ShapeRecord.cs
+static const uint ShapeSize = 48;
+static const uint OutlineBit = 1;
+static const uint EntryBit = 2;
+static const uint WholeXBit = 4;
+static const uint WholeYBit = 8;
+
+// GroupRecord.cs, ClipRecord.cs, FillRecord.cs
+static const uint GroupSize = 32;
+static const uint WholeBit = 1u << 31;
+static const uint ClipSize = 64;
+static const uint FillSize = 64;
+static const uint FillPicture = 2;
+static const uint FillSrgbBit = 4;
+static const uint FillPremultipliedBit = 8;
+
+// OutlineTable.cs
+static const uint OutlineHeader = 32;
+static const uint CurveSize = 24;
+static const uint CountBits = 12;
+static const uint EvenOddBit = 1u << 16;
+
+struct VertexOutput
+{
+    float4 Position : SV_Position;
+
+    // A box: the pixel from its middle along its own sides. An outline: the place in its own units.
+    float2 At : TEXCOORD0;
+
+    // The part of a box, 0 at its left and top, 1 at its right and bottom.
+    float2 Part : TEXCOORD1;
+
+    // A box: half its size in pixels. An outline: its least corner.
+    nointerpolation float2 Half : TEXCOORD2;
+
+    // An outline: rows and columns a unit, and pixels a unit.
+    nointerpolation float4 Rows : TEXCOORD3;
+
+    nointerpolation float Opacity : TEXCOORD4;
+    nointerpolation uint Kind : TEXCOORD5;
+    nointerpolation uint Fill : TEXCOORD6;
+    nointerpolation uint Line : TEXCOORD7;
+
+    // An outline: its first byte, and its counts of rows and columns.
+    nointerpolation uint2 Outline : TEXCOORD8;
+    nointerpolation float4 Corners : TEXCOORD9;
+    nointerpolation float4 LineWidths : TEXCOORD10;
+    nointerpolation uint Clip : TEXCOORD11;
+};
+
+float4 UnpackColor(uint packed)
+{
+    return float4(packed & 255, (packed >> 8) & 255, (packed >> 16) & 255, packed >> 24) / 255.0;
+}
+
+float4 UnpackHalves(uint2 packed)
+{
+    return float4(f16tof32(packed.x), f16tof32(packed.x >> 16), f16tof32(packed.y), f16tof32(packed.y >> 16));
+}
+
+VertexOutput VertexMain(uint vertexId : SV_VertexID)
+{
+    // Two triangles: 0 1 2, 2 1 3.
+    static const uint Corners[6] = { 0, 1, 2, 2, 1, 3 };
+    uint corner = Corners[vertexId % 6];
+    float2 side = float2(corner & 1, corner >> 1);
+
+    ByteAddressBuffer list = Buffers[Pass.List];
+    uint shape = (vertexId / 6) * ShapeSize;
+    float4 place = list.Load<float4>(shape);
+    uint4 look = list.Load<uint4>(shape + 16);
+    uint4 edges = list.Load<uint4>(shape + 32);
+
+    uint group = Pass.Groups + ((look.x >> 16) * GroupSize);
+    float4 axes = list.Load<float4>(group);
+    float4 rest = list.Load<float4>(group + 16);
+    float2 origin = rest.xy;
+    uint clip = asuint(rest.w);
+
+    VertexOutput output = (VertexOutput)0;
+    output.Opacity = rest.z;
+    output.Kind = look.x;
+    output.Fill = look.y;
+    output.Line = look.z;
+    output.Clip = clip & ~WholeBit;
+
+    float2 pixel;
+    if ((look.x & OutlineBit) != 0)
+    {
+        ByteAddressBuffer outlines = Buffers[Pass.Outlines];
+        uint outline = look.w * 4;
+        float4 bounds = outlines.Load<float4>(outline);
+        float4 header = outlines.Load<float4>(outline + 16);
+
+        float2 across = axes.xy * place.z;
+        float2 down = axes.zw * place.w;
+        float2 start = (place.x * axes.xy) + (place.y * axes.zw) + origin;
+        if ((look.x & WholeXBit) != 0)
+        {
+            start.x = round(start.x);
+        }
+
+        if ((look.x & WholeYBit) != 0)
+        {
+            start.y = round(start.y);
+        }
+
+        // Half a pixel more on every side, for the pixels an edge covers in part.
+        float2 room = 0.75 / max(float2(length(across), length(down)), 1e-6);
+        float2 at = lerp(bounds.xy - room, bounds.zw + room, side);
+        pixel = start + (at.x * across) + (at.y * down);
+        output.At = at;
+        output.Half = bounds.xy;
+
+        // How far a pixel's step across and down goes in the outline's units, turned or not.
+        float turn = (across.x * down.y) - (across.y * down.x);
+        float2 unitsAcross = float2(down.y, -across.y) / turn;
+        float2 unitsDown = float2(-down.x, across.x) / turn;
+        float2 pixelsAUnit = 1 / max(abs(unitsAcross) + abs(unitsDown), 1e-12);
+        output.Rows = float4(header.xy, pixelsAUnit);
+        output.Outline = uint2(outline, asuint(header.z));
+    }
+    else
+    {
+        float2 across = axes.xy;
+        float2 down = axes.zw;
+        float2 scale = float2(length(across), length(down));
+        float2 half2 = place.zw * scale * 0.5;
+        float2 least = (place.x * across) + (place.y * down) + origin;
+        float4 widths = UnpackHalves(edges.zw) * scale.xyxy;
+        if ((clip & WholeBit) != 0)
+        {
+            // Every edge on a whole pixel, and what is there at all at least one pixel thick.
+            float2 most = least + float2(place.z * across.x, place.w * down.y);
+            float2 from = round(min(least, most));
+            float2 to = max(round(max(least, most)), from + select(place.zw > 0, float2(1, 1), float2(0, 0)));
+            half2 = (to - from) * 0.5;
+            widths = select(widths > 0, max(round(widths), 1.0), float4(0, 0, 0, 0));
+            float2 way = lerp(from, to, side);
+            pixel = way;
+            output.At = way - ((from + to) * 0.5);
+        }
+        else
+        {
+            float2 room = 0.75;
+            output.At = lerp(-half2 - room, half2 + room, side);
+            float2 middle = least + (across * place.z * 0.5) + (down * place.w * 0.5);
+            pixel = middle + (across * (output.At.x / max(scale.x, 1e-6))) + (down * (output.At.y / max(scale.y, 1e-6)));
+        }
+
+        output.Part = (output.At / max(half2, 1e-6)) * 0.5 + 0.5;
+        output.Half = half2;
+        output.Corners = UnpackHalves(edges.xy) * min(scale.x, scale.y);
+        output.LineWidths = widths;
+    }
+
+    output.Position = float4((pixel * Pass.Scale) + float2(-1, 1), 0, 1);
+    return output;
+}
+
+// How much of the pixel around a place lies inside a box round the origin, its corners rounded (more than zero) or cut (less).
+float CoverBox(float2 at, float2 halfSize, float4 corners)
+{
+    float2 sides = saturate(min(at + 0.5, halfSize) - max(at - 0.5, -halfSize));
+    float cover = sides.x * sides.y;
+    float corner = at.y < 0 ? (at.x < 0 ? corners.x : corners.y) : (at.x < 0 ? corners.w : corners.z);
+    if (corner > 0)
+    {
+        corner = min(corner, min(halfSize.x, halfSize.y));
+        float2 past = abs(at) - (halfSize - corner);
+        if (past.x > 0 && past.y > 0)
+        {
+            cover = min(cover, saturate(0.5 + corner - length(past)));
+        }
+    }
+    else if (corner < 0)
+    {
+        float2 from = abs(at);
+        cover = min(cover, saturate(0.5 - ((from.x + from.y - halfSize.x - halfSize.y - corner) * 0.70710678)));
+    }
+
+    return cover;
+}
+
+// Which of a curve's two crossings of an axis count, in bits 0 and 8, from the signs of its three points.
+uint FindCrossings(float first, float second, float third)
+{
+    uint a = asuint(first) >> 31;
+    uint b = asuint(second) >> 30;
+    uint c = asuint(third) >> 29;
+    uint shift = (b & 2) | (a & ~2u);
+    shift = (c & 4) | (shift & ~4u);
+    return (0x2E74u >> shift) & 0x0101u;
+}
+
+// Where a curve, its points from the pixel, crosses the pixel's row: how far across, at each of the two times.
+float2 CrossRow(float2 first, float2 second, float2 third)
+{
+    float2 a = first - (second * 2) + third;
+    float2 b = first - second;
+    float root = sqrt(max((b.y * b.y) - (a.y * first.y), 0));
+    float2 times = float2(b.y - root, b.y + root) / a.y;
+    if (abs(a.y) < 1.0 / 65536.0)
+    {
+        times = first.y * 0.5 / b.y;
+    }
+
+    return (((a.x * times) - (b.x * 2)) * times) + first.x;
+}
+
+// How much of the pixel around a place an outline covers: the crossings of the pixel's row and of its column, each counted by how far
+// past the pixel's edge they lie, weighed by how near its middle they come.
+float CoverOutline(float2 at, float2 least, float4 rows, uint outline, uint counts)
+{
+    ByteAddressBuffer outlines = Buffers[Pass.Outlines];
+    int2 last = int2(counts & 255, (counts >> 8) & 255) - 1;
+    int2 list = clamp(int2((at - least) * rows.xy), 0, last);
+    float2 pixels = rows.zw;
+
+    float across = 0;
+    float acrossWeight = 0;
+    uint word = outlines.Load(outline + OutlineHeader + (list.y * 4));
+    uint curve = outline + ((word >> CountBits) * 4);
+    uint end = curve + ((word & ((1u << CountBits) - 1)) * CurveSize);
+    for (; curve < end; curve += CurveSize)
+    {
+        float4 points = outlines.Load<float4>(curve) - at.xyxy;
+        float2 third = outlines.Load<float2>(curve + 16) - at;
+        if (max(max(points.x, points.z), third.x) * pixels.x < -0.5)
+        {
+            break;
+        }
+
+        uint crossings = FindCrossings(points.y, points.w, third.y);
+        if (crossings != 0)
+        {
+            float2 where = CrossRow(points.xy, points.zw, third) * pixels.x;
+            if ((crossings & 1) != 0)
+            {
+                across += saturate(where.x + 0.5);
+                acrossWeight = max(acrossWeight, saturate(1 - (abs(where.x) * 2)));
+            }
+
+            if (crossings > 1)
+            {
+                across -= saturate(where.y + 0.5);
+                acrossWeight = max(acrossWeight, saturate(1 - (abs(where.y) * 2)));
+            }
+        }
+    }
+
+    float down = 0;
+    float downWeight = 0;
+    word = outlines.Load(outline + OutlineHeader + ((last.y + 1 + list.x) * 4));
+    curve = outline + ((word >> CountBits) * 4);
+    end = curve + ((word & ((1u << CountBits) - 1)) * CurveSize);
+    for (; curve < end; curve += CurveSize)
+    {
+        float4 points = outlines.Load<float4>(curve) - at.xyxy;
+        float2 third = outlines.Load<float2>(curve + 16) - at;
+        if (max(max(points.y, points.w), third.y) * pixels.y < -0.5)
+        {
+            break;
+        }
+
+        uint crossings = FindCrossings(points.x, points.z, third.x);
+        if (crossings != 0)
+        {
+            float2 where = CrossRow(points.yx, points.wz, third.yx) * pixels.y;
+            if ((crossings & 1) != 0)
+            {
+                down -= saturate(where.x + 0.5);
+                downWeight = max(downWeight, saturate(1 - (abs(where.x) * 2)));
+            }
+
+            if (crossings > 1)
+            {
+                down += saturate(where.y + 0.5);
+                downWeight = max(downWeight, saturate(1 - (abs(where.y) * 2)));
+            }
+        }
+    }
+
+    float weighed = abs((across * acrossWeight) + (down * downWeight)) / max(acrossWeight + downWeight, 1.0 / 65536.0);
+    float cover = max(weighed, min(abs(across), abs(down)));
+    if ((counts & EvenOddBit) != 0)
+    {
+        return 1 - abs(1 - (frac(cover * 0.5) * 2));
+    }
+
+    return saturate(cover);
+}
+
+// The colour of a gradient at a part of its box, or of a picture, alpha not premultiplied.
+float4 ReadFill(uint entry, float2 part)
+{
+    ByteAddressBuffer list = Buffers[Pass.List];
+    uint fill = Pass.Fills + (entry * FillSize);
+    uint4 head = list.Load<uint4>(fill);
+    float4 way = list.Load<float4>(fill + 16);
+    uint4 colors = list.Load<uint4>(fill + 32);
+    if ((head.x & 3) == FillPicture)
+    {
+        Texture2D picture = Textures[NonUniformResourceIndex(head.y)];
+        float4 color = picture.Sample(Samplers[NonUniformResourceIndex(head.z)], lerp(way.xy, way.zw, part));
+        if ((head.x & FillPremultipliedBit) != 0 && color.a > 0)
+        {
+            color.rgb /= color.a;
+        }
+
+        if ((head.x & FillSrgbBit) != 0)
+        {
+            color.rgb = LinearToSrgb(color.rgb);
+        }
+
+        return color * UnpackColor(colors.x);
+    }
+
+    float along;
+    if ((head.x & 3) == 0)
+    {
+        float2 whole = way.zw - way.xy;
+        along = dot(part - way.xy, whole) / max(dot(whole, whole), 1e-6);
+    }
+    else
+    {
+        along = length((part - way.xy) / max(way.zw, 1e-6));
+    }
+
+    float4 stops = list.Load<float4>(fill + 48);
+    float3 steps = saturate((along - stops.xyz) / max(stops.yzw - stops.xyz, 1e-6));
+    float4 mixed = lerp(UnpackColor(colors.x), UnpackColor(colors.y), steps.x);
+    mixed = lerp(mixed, UnpackColor(colors.z), steps.y);
+    return lerp(mixed, UnpackColor(colors.w), steps.z);
+}
+
+float4 PixelMain(VertexOutput input) : SV_Target
+{
+    float4 painted;
+    if ((input.Kind & OutlineBit) != 0)
+    {
+        float cover = CoverOutline(input.At, input.Half, input.Rows, input.Outline.x, input.Outline.y);
+        float4 color = UnpackColor(input.Fill);
+        float alpha = color.a * cover;
+        painted = float4(color.rgb * alpha, alpha);
+    }
+    else
+    {
+        // A picture's own slope is taken here, as inside a branch it would not be known.
+        float4 fill = UnpackColor(input.Fill);
+        if ((input.Kind & EntryBit) != 0)
+        {
+            fill = ReadFill(input.Fill, input.Part);
+        }
+
+        float outer = CoverBox(input.At, input.Half, input.Corners);
+        painted = float4(fill.rgb, 1) * (fill.a * outer);
+        if (any(input.LineWidths > 0))
+        {
+            // The box inside the line: its middle moves where two sides differ, its corners shrink with it.
+            float4 widths = input.LineWidths;
+            float2 innerHalf = input.Half - ((widths.xy + widths.zw) * 0.5);
+            float2 innerAt = input.At - ((widths.xy - widths.zw) * 0.5);
+            float4 corners = input.Corners;
+            float4 thick = float4(max(widths.x, widths.y), max(widths.z, widths.y), max(widths.z, widths.w), max(widths.x, widths.w));
+            float4 innerCorners = select(corners > 0, max(corners - thick, 0), min(corners + (thick * 0.58578644), 0));
+            float inner = 0;
+            if (innerHalf.x > 0 && innerHalf.y > 0)
+            {
+                inner = CoverBox(innerAt, innerHalf, innerCorners);
+            }
+
+            float4 color = UnpackColor(input.Line);
+            float alpha = color.a * max(outer - inner, 0);
+            painted = (painted * (1 - alpha)) + float4(color.rgb * alpha, alpha);
+        }
+    }
+
+    ByteAddressBuffer list = Buffers[Pass.List];
+    float kept = input.Opacity;
+    uint next = input.Clip;
+    while (next != 0)
+    {
+        uint clip = Pass.Clips + ((next - 1) * ClipSize);
+        float4 axes = list.Load<float4>(clip);
+        float4 rest = list.Load<float4>(clip + 16);
+        uint3 more = list.Load<uint3>(clip + 32);
+        float2 at = (input.Position.x * axes.xy) + (input.Position.y * axes.zw) + rest.xy;
+        kept *= CoverBox(at, rest.zw, UnpackHalves(more.xy));
+        next = more.z;
+    }
+
+    return painted * kept;
+}

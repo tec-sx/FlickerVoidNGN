@@ -102,6 +102,12 @@ Used in: `Source/Engine/Graphics/Content/Cmaa2.hlsl`, a port of `CMAA2.hlsl` for
 
 Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright (c) 2018 Intel Corporation.
 
+## Slug
+
+https://github.com/EricLengyel/Slug, Copyright 2017 Eric Lengyel
+
+Used in: `Source/Framework/Interface/Painting/Content/Paint.hlsl` (how much of a pixel an outline covers, from its curves alone: the root code, the solver and the two rays' weights, adapted from the reference shaders) and `Source/Framework/Interface/Painting/Outlines/OutlineTable.cs` (the curves sorted into bands). The shaders are licensed under the [MIT License](https://opensource.org/licenses/MIT); the algorithm's patent was dedicated to the public domain in 2026.
+
 ## NoesisGUI
 
 https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyright (c) Noesis Technologies S.L.
