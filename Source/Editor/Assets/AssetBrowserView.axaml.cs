@@ -67,9 +67,11 @@ public sealed partial class AssetBrowserView : UserControl
         // Each browser is listened to once: a new data context drops the old one's handler rather than stacking another.
         _listened?.PropertyChanged -= HandleBrowserChanged;
         _listened?.ImportRequested -= HandleImportRequested;
+        _listened?.NameAsked -= HandleNameAsked;
         _listened = Browser;
         _listened?.PropertyChanged += HandleBrowserChanged;
         _listened?.ImportRequested += HandleImportRequested;
+        _listened?.NameAsked += HandleNameAsked;
     }
 
     private void HandleBrowserChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -304,6 +306,19 @@ public sealed partial class AssetBrowserView : UserControl
         ShowRename(anchor, asset.Name);
     }
 
+    /// <summary>Asks a new file's name by the New button once its menu is gone; Enter makes it and Escape makes nothing.</summary>
+    private void HandleNameAsked(AssetType type)
+    {
+        if (Browser is not { } browser)
+        {
+            return;
+        }
+
+        string name = browser.FindNewName(type);
+        Control anchor = this.GetControl<Button>("NewButton");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowName(anchor, name, text => browser.Create(type, text)), DispatcherPriority.Input);
+    }
+
     private void AskDelete()
     {
         if (Browser?.SelectedAsset is not { } asset)
@@ -323,6 +338,12 @@ public sealed partial class AssetBrowserView : UserControl
 
     private void ShowRename(Control anchor, string name)
     {
+        ShowName(anchor, name, text => Browser?.RenameCommand.Execute(text));
+    }
+
+    /// <summary>Shows a box with the name to be written over; Enter gives the name and closes it, and Escape closes it.</summary>
+    private void ShowName(Control anchor, string name, Action<string?> give)
+    {
         AssetBrowserViewModel? browser = Browser;
         if (browser is null)
         {
@@ -335,8 +356,8 @@ public sealed partial class AssetBrowserView : UserControl
         {
             if (e.Key == Key.Enter)
             {
-                Browser?.RenameCommand.Execute(box.Text);
                 flyout.Hide();
+                give(box.Text);
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)

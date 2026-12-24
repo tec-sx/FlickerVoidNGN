@@ -4,8 +4,9 @@
              xmlns:shell="using:Straylight.Editor"
              x:Class="Straylight.Editor.Props.PropTrialView"
              x:DataType="props:PropTrialViewModel">
-  <StackPanel Spacing="6">
-    <Border Classes="viewportBar" HorizontalAlignment="Center">
+  <!-- What is told stands beside the button, so nothing in the view moves when it comes and goes. -->
+  <StackPanel Orientation="Horizontal" Spacing="6">
+    <Border Classes="viewportBar">
       <StackPanel Orientation="Horizontal" Spacing="4">
         <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsRunning, Mode=OneWay}" Command="{Binding ToggleCommand}" Click="HandleClick"
                       ToolTip.Tip="Try it out (T): open it, take it, knock it, break it. Esc or T puts it back." AutomationProperties.Name="Try it out">
@@ -51,8 +52,8 @@
         </StackPanel>
       </StackPanel>
     </Border>
-    <Border Classes="viewportBar" HorizontalAlignment="Center" IsVisible="{Binding HasTold}" IsHitTestVisible="False">
-      <TextBlock Classes="small" Text="{Binding Told}" Margin="8,3" />
+    <Border Classes="viewportBar" IsVisible="{Binding HasTold}" IsHitTestVisible="False">
+      <TextBlock Classes="small" Text="{Binding Told}" Margin="8,3" VerticalAlignment="Center" />
     </Border>
   </StackPanel>
 </UserControl>

@@ -131,6 +131,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void OpenCreation(CreationViewModel creation, CreationStage stage, object? bar)
     {
+        DismissTemporaryContent();
         // The game's built content may not have the file yet, as when it was just made.
         byte[] contents = _content.Read(creation.Path);
         string text = Encoding.UTF8.GetString(contents);

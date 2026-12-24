@@ -141,7 +141,7 @@
               <controls:PanelRow Label="Lights up" ToolTip.Tip="The paint that glows while it is on, such as a shade's">
                 <ComboBox ItemsSource="{Binding Glows}" SelectedItem="{Binding Glow}" HorizontalAlignment="Stretch" AutomationProperties.Name="Lights up" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Shadows">
+              <controls:PanelRow Label="Shadows" ToolTip.Tip="Things throw shadows in its light. For the flames a room is seen by, such as a hearth, a lantern or a hanging lamp; leave it off for candles that stand by the dozen.">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LightShadows}" HorizontalAlignment="Left" />
               </controls:PanelRow>
               <controls:PanelRow Label="On at first">

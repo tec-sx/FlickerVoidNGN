@@ -117,7 +117,8 @@ public sealed partial class PropEditorViewModel : CreationViewModel, IPropEditin
     {
         JsonObject fields = PropPresets.Read(preset, Resources);
         List<string> problems = new List<string>();
-        using JsonDocument document = JsonDocument.Parse(fields.ToJsonString());
+        string text = fields.ToJsonString();
+        using JsonDocument document = JsonDocument.Parse(text);
         return PropFile.Read(document.RootElement, Path, _matter, problems);
     }
 
@@ -134,7 +135,8 @@ public sealed partial class PropEditorViewModel : CreationViewModel, IPropEditin
         PropCarpenter.DropLooks(_file);
         string text = PropFileWriter.Write(_file, _matter);
         JsonNode file = JsonNode.Parse(text)!;
-        Hold(file.AsObject());
+        JsonObject fields = file.AsObject();
+        Hold(fields);
     }
 
     protected override void Read()

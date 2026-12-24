@@ -62,6 +62,10 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 {
                     create = OpenNewCharacter;
                 }
+                else if (type.OpensNew)
+                {
+                    create = () => AskName(type);
+                }
 
                 choices.Add(new MenuChoice(made.Label, create, made.Group, type.Icon));
             }
@@ -72,6 +76,12 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
     /// <summary>Raised when a file is opened, by double-click or Enter.</summary>
     public event Action<AssetEntry>? Opened;
+
+    /// <summary>
+    /// Raised by New for a type whose file opens at once in its creator: the view asks its name first, as the colours made with it
+    /// are named after it, and calls <see cref="Create(AssetType, string?)"/>.
+    /// </summary>
+    public event Action<AssetType>? NameAsked;
 
     public event Action? Dropped;
 
@@ -356,11 +366,64 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public void Create(AssetType type)
     {
         AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
-        CreateFile(made.FileName, type.Extensions[0], made.Schema, made.Write);
-        if (type.OpensNew && SelectedAsset is not null)
+        Create(type, made.FileName);
+    }
+
+    /// <summary>Creates a file of the type under the name, numbered while it is taken.</summary>
+    public void Create(AssetType type, string? name)
+    {
+        AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
+        Status = "";
+        if (RefuseName(name))
+        {
+            return;
+        }
+
+        bool isMade = CreateFile(name.Trim(), type.Extensions[0], made.Schema, made.Write);
+        if (isMade && type.OpensNew && SelectedAsset is not null)
         {
             Open(SelectedAsset);
         }
+    }
+
+    /// <summary>The name New gives a file of the type in the selected folder when nobody gives another.</summary>
+    public string FindNewName(AssetType type)
+    {
+        AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
+        string extension = type.Extensions[0];
+        string path = FindFreePath(made.FileName, extension);
+        string file = Path.GetFileName(path);
+        return file.Substring(0, file.Length - extension.Length);
+    }
+
+    private void AskName(AssetType type)
+    {
+        Status = "";
+        if (RefuseCode(SelectedFolder?.Path))
+        {
+            return;
+        }
+
+        if (NameAsked is null)
+        {
+            Create(type);
+        }
+        else
+        {
+            NameAsked.Invoke(type);
+        }
+    }
+
+    /// <summary>Refuses what can't be a file's name.</summary>
+    private bool RefuseName([NotNullWhen(false)] string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && name.IndexOfAny(['/', '\\']) < 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+        {
+            return false;
+        }
+
+        Status = $"'{name}' can't be a file name.";
+        return true;
     }
 
     /// <summary>
@@ -377,9 +440,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(['/', '\\']) >= 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (RefuseName(name))
         {
-            Status = $"'{name}' can't be a file name.";
             return;
         }
 
@@ -659,13 +721,13 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         return true;
     }
 
-    private void CreateFile(string name, string extension, string schema, Func<string, string> write)
+    private bool CreateFile(string name, string extension, string schema, Func<string, string> write)
     {
         Status = "";
         string folder = SelectedFolder?.Path ?? "";
         if (RefuseCode(folder))
         {
-            return;
+            return false;
         }
 
         string path = FindFreePath(name, extension);
@@ -677,6 +739,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         SearchText = "";
         ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == path);
+        return SelectedAsset is not null;
     }
 
     /// <summary>The name with the extension in the selected folder, numbered from 2 while it is taken.</summary>

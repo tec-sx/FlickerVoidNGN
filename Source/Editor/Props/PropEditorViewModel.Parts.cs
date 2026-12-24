@@ -302,7 +302,8 @@ public sealed partial class PropEditorViewModel
             }
 
             float angle = _file.Parts[ChosenPart].Joint.Open;
-            return Math.Round(float.RadiansToDegrees(angle));
+            float degrees = float.RadiansToDegrees(angle);
+            return Math.Round(degrees);
         }
         set
         {
@@ -430,7 +431,11 @@ public sealed partial class PropEditorViewModel
 
     public double Strength
     {
-        get { return Math.Round(GetLight().Intensity, 1); }
+        get
+        {
+            PropHelper light = GetLight();
+            return Math.Round(light.Intensity, 1);
+        }
         set
         {
             _file.Helpers[ChosenHelper].Intensity = (float)value;
@@ -440,7 +445,11 @@ public sealed partial class PropEditorViewModel
 
     public double Reach
     {
-        get { return Math.Round(GetLight().Range, 1); }
+        get
+        {
+            PropHelper light = GetLight();
+            return Math.Round(light.Range, 1);
+        }
         set
         {
             _file.Helpers[ChosenHelper].Range = (float)value;
@@ -478,7 +487,11 @@ public sealed partial class PropEditorViewModel
     /// <summary>The whole cone, in degrees.</summary>
     public double Cone
     {
-        get { return Math.Round(GetLight().Cone * 2); }
+        get
+        {
+            PropHelper light = GetLight();
+            return Math.Round(light.Cone * 2);
+        }
         set
         {
             _file.Helpers[ChosenHelper].Cone = (float)value / 2;
@@ -515,7 +528,11 @@ public sealed partial class PropEditorViewModel
     /// <summary>How much it trembles as a flame does, in percent.</summary>
     public double Flicker
     {
-        get { return Math.Round(GetLight().Flicker * 100); }
+        get
+        {
+            PropHelper light = GetLight();
+            return Math.Round(light.Flicker * 100);
+        }
         set
         {
             _file.Helpers[ChosenHelper].Flicker = (float)value / 100;
@@ -565,12 +582,14 @@ public sealed partial class PropEditorViewModel
             return;
         }
 
-        Choose(GetPartId(part));
+        string id = GetPartId(part);
+        Choose(id);
     }
 
     public void ChooseHelper(int helper)
     {
-        Choose(GetHelperId(helper));
+        string id = GetHelperId(helper);
+        Choose(id);
     }
 
     /// <summary>Paints the part chosen and what is painted as it was with another material; a paint nothing wears is left out.</summary>
@@ -739,7 +758,8 @@ public sealed partial class PropEditorViewModel
         {
             if (_file.Parts[i].Joint.Type != PropJointType.None && i != ChosenPart)
             {
-                openers.Add(WithStart + GetName(i));
+                string name = GetName(i);
+                openers.Add(WithStart + name);
             }
         }
 
@@ -748,7 +768,8 @@ public sealed partial class PropEditorViewModel
             PropHelper helper = _file.Helpers[i];
             string id = GetHelperId(i);
             string name = helper.Name.Replace('.', ' ');
-            CreationPart row = new CreationPart(id, name, GetIcon(helper.Type), string.Empty, 0);
+            string icon = GetIcon(helper.Type);
+            CreationPart row = new CreationPart(id, name, icon, string.Empty, 0);
             rows.Add(row);
         }
 
