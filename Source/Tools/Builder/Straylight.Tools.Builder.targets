@@ -54,13 +54,14 @@
       <_StraylightBuiltContent>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), "Content"))/</_StraylightBuiltContent>
       <_StraylightSharedContent>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)../../../artifacts/content"))/</_StraylightSharedContent>
     </PropertyGroup>
-    <!-- One build runs this once for each folder, however many projects ask for it. -->
+    <!-- One build runs this once for each folder, however many projects ask for it. An IDE's design-time build builds no content:
+         it runs before the builder is built, and a failure there leaves the project without its packages' versions (NU1010). -->
     <MSBuild Projects="$(MSBuildThisFileDirectory)SharedContent.proj"
              Properties="Dotnet=$(_StraylightDotnet);Builder=$(_StraylightBuilderPath);ContentSource=%(_StraylightEngineContentToBuild.FullPath);ContentOutput=$(_StraylightSharedContent)%(_StraylightEngineContentToBuild.OutputFolder)"
              RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained"
-             Condition="'@(_StraylightEngineContentToBuild)' != ''" />
+             Condition="'$(DesignTimeBuild)' != 'true' And '@(_StraylightEngineContentToBuild)' != ''" />
     <Exec Command="&quot;$(_StraylightDotnet)&quot; &quot;$(_StraylightBuilderPath)&quot; &quot;%(StraylightContent.FullPath)&quot; &quot;$(_StraylightBuiltContent)%(StraylightContent.OutputFolder)&quot;"
-          Condition="'@(StraylightContent)' != ''" />
+          Condition="'$(DesignTimeBuild)' != 'true' And '@(StraylightContent)' != ''" />
     <!-- Older builds kept the engine's content in each project. -->
     <RemoveDir Directories="$(_StraylightBuiltContent)%(StraylightEngineContent.OutputFolder)" />
     <ItemGroup>
