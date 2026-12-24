@@ -25,9 +25,10 @@ public class DriveShapingTests
 
     [Theory]
     [InlineData(0, 1)]
-    [InlineData(14, 0.5f)]
-    [InlineData(-14, 0.5f)]
-    [InlineData(25, 0.239f)]
+    [InlineData(5, 0.992f)]
+    [InlineData(14, 0.707f)]
+    [InlineData(-14, 0.707f)]
+    [InlineData(25, 0.299f)]
     public void TheFasterItGoesTheLessTheyTurn(float speed, float share)
     {
         float steer = 0;
@@ -63,6 +64,39 @@ public class DriveShapingTests
     public void ThePullFadesAtTheTopSpeed(float asked, float speed, float throttle)
     {
         Shape(asked, speed).Throttle.Should().BeApproximately(throttle, 1e-5f);
+    }
+
+    [Theory]
+    [InlineData(1, 25, 0)]
+    [InlineData(1, 25.75f, 0.5f)]
+    [InlineData(-1, -8.25f, 0.5f)]
+    [InlineData(-1, -20, 1)]
+    [InlineData(0, 25.75f, 0.5f)]
+    [InlineData(0, -8.25f, 0.5f)]
+    public void PastItsTopSpeedTheEngineHoldsItBack(float asked, float speed, float brake)
+    {
+        VehicleControls shaped = Shape(asked, speed);
+
+        shaped.Throttle.Should().Be(0);
+        shaped.Brake.Should().BeApproximately(MathF.Max(brake, asked == 0 ? 0.06f : 0), 1e-5f);
+    }
+
+    [Theory]
+    [InlineData(1, 10, 0, false)]
+    [InlineData(1, 30, 0, false)]
+    [InlineData(-1, -10, 0, false)]
+    [InlineData(0, 10, 0, false)]
+    [InlineData(0, 30, 0, false)]
+    [InlineData(1, 10, 0.2f, true)]
+    [InlineData(-1, 10, 0, true)]
+    [InlineData(1, -3, 0, true)]
+    [InlineData(0, 0.1f, 0, true)]
+    [InlineData(1, 0.1f, 0, false)]
+    public void TheDriverBrakesAndNotTheEngine(float throttle, float speed, float brake, bool expected)
+    {
+        VehicleControls asked = new VehicleControls { Throttle = throttle, Brake = brake };
+
+        DriveShaping.IsBraking(in asked, speed).Should().Be(expected);
     }
 
     [Fact]

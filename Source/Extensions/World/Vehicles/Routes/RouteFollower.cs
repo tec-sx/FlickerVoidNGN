@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Vehicles.Driving;
 using Straylight.Extensions.Vehicles.Files;
 using Straylight.Extensions.Vehicles.Lamps;
 using Straylight.Framework;
@@ -182,8 +183,7 @@ internal sealed class RouteFollower
 
         float angle = MathF.Atan(2 * local.X * (front - rear) / across);
         float share = -angle / float.DegreesToRadians(most);
-        float fast = speed / file.Drive.SteerSpeed;
-        return Math.Clamp(share * (1 + (fast * fast)), -1, 1);
+        return Math.Clamp(share / DriveShaping.GetLock(speed, file.Drive), -1, 1);
     }
 
     // How many metres ahead of its nose are free, as far as it looks.

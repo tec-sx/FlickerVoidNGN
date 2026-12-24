@@ -413,7 +413,7 @@ internal static class VehicleFileReader
         drive.SlideGrip = fields.Number("slideGrip"u8, 0.83f, 0.1f, 1);
         drive.AntiRoll = fields.Number("antiRoll"u8, 0, 0, 100000);
         drive.Lean = fields.Number("lean"u8, 0, 0, 60);
-        drive.SteerSpeed = fields.Number("steerSpeed"u8, 14, 2, 80);
+        drive.SteerSpeed = fields.Number("steerSpeed"u8, 6, 2, 80);
         drive.SteerSeconds = fields.Number("steerSeconds"u8, 0.8f, 0.1f, 3);
         drive.EngineBrake = fields.Number("engineBrake"u8, 0.06f, 0, 0.5f);
         JsonElement list;

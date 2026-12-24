@@ -186,4 +186,32 @@ public sealed class PropStageTests : IDisposable
         props.Parts.GetShare(prop, door).Should().BeGreaterThan(0.9f);
         editor.IsUnsaved.Should().BeFalse();
     }
+
+    [Fact]
+    public void ThroughTheViewportTheSecondOfTwoQuickClicksShutsTheDoorTheFirstOpened()
+    {
+        _builder.Build("Wardrobe");
+        PropStage stage = _builder.Stage;
+        ViewportViewModel viewport = _builder.Main.Viewport;
+        Vector2 at = _builder.Find(new Vector3(-0.2f, 0.7f, 0.3f));
+        const int Width = PropEditorViewModelTestsBuilder.Width;
+        const int Height = PropEditorViewModelTestsBuilder.Height;
+        _builder.Show();
+        stage.Try(true);
+
+        viewport.PointerPressed(at, Width, Height, false, false);
+        viewport.PointerReleased();
+
+        Entity prop;
+        PropTable? props = stage.Trial.FindProps(out prop);
+        int door = props!.Parts.FindFirst(prop);
+        props.Parts.IsOpen(prop, door).Should().BeTrue();
+        _builder.Run(0.1f);
+        props.Parts.GetShare(prop, door).Should().BeGreaterThan(0.05f);
+
+        viewport.DoubleClicked(at, Width, Height, false);
+        viewport.PointerReleased();
+
+        props.Parts.IsOpen(prop, door).Should().BeFalse();
+    }
 }

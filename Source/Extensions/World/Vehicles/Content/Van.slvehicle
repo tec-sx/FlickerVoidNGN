@@ -132,7 +132,7 @@
       {"z": 1.6, "halfTrack": 0.85, "steer": 35, "brake": 2600, "handBrake": 0, "travel": 0.12, "frequency": 1.5, "damping": 0.6},
       {"z": -1.6, "halfTrack": 0.85, "steer": 0, "driven": true, "brake": 1600, "handBrake": 4500, "travel": 0.12, "frequency": 1.7, "damping": 0.6}
     ] },
-  "drive": {"torque": 380, "idle": 900, "redline": 4500, "topSpeed": 22, "reverseSpeed": 6.5, "grip": 1, "slideGrip": 0.83, "antiRoll": 10000, "steerSpeed": 12, "steerSeconds": 0.8, "engineBrake": 0.06},
+  "drive": {"torque": 380, "idle": 900, "redline": 4500, "topSpeed": 22, "reverseSpeed": 6.5, "grip": 1, "slideGrip": 0.83, "antiRoll": 10000, "steerSpeed": 6, "steerSeconds": 0.8, "engineBrake": 0.06},
   "seats": [
     {"id": "Driver", "drives": true, "sit": [0.46, 0.96, 0.94], "lean": 5, "roof": 2.08, "door": "door.1L", "stand": [1.65, 0, 1.1], "feet": [[0.61, 0.86, 1.76], [0.31, 0.86, 1.76]], "hands": [[0.66, 1.42, 1.54], [0.26, 1.42, 1.54]], "parameter": "Sitting"},
     {"id": "Passenger", "sit": [-0.46, 0.96, 0.94], "lean": 5, "roof": 2.08, "door": "door.1R", "stand": [-1.65, 0, 1.1], "feet": [[-0.35, 0.85, 1.72], [-0.57, 0.85, 1.72]], "parameter": "Sitting"}

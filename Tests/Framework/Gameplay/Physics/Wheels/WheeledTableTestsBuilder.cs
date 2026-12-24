@@ -99,7 +99,7 @@ public sealed class WheeledTableTestsBuilder : IDisposable
         return Car(position, rotation, centerOfMass, CarDescription());
     }
 
-    private Entity Car(Vector3 position, Quaternion rotation, Vector3 centerOfMass, in WheeledDescription description)
+    public Entity Car(Vector3 position, Quaternion rotation, Vector3 centerOfMass, in WheeledDescription description)
     {
         Entity car = Hull(position, rotation, new Vector3(1.6f, 1.15f, 3.7f), 0.18f, CarMass, centerOfMass);
         Physics.Wheels.Add(car, in description, CarWheels());

@@ -184,7 +184,7 @@
             <controls:PanelRow Label="Steers" ToolTip.Tip="How far its wheels turn at full lock">
               <inspector:DragNumberBox Value="{Binding Steer}" Unit="°" Minimum="0" Maximum="60" Step="1" Format="0" />
             </controls:PanelRow>
-            <controls:PanelRow Label="Calmer from" ToolTip.Tip="The speed at which its wheels turn half as far, so it does not swerve when fast">
+            <controls:PanelRow Label="Calmer from" ToolTip.Tip="The speed past which its wheels turn less and less, so a corner pulls no harder the faster it goes">
               <inspector:DragNumberBox Value="{Binding SteerSpeed}" Unit="km/h" Minimum="8" Maximum="280" Step="1" Format="0" />
             </controls:PanelRow>
           </StackPanel>
