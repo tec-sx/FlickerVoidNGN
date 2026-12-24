@@ -17,7 +17,7 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// one for each posed part of each posed row, refitted whenever its pose was skinned into other positions. A frame builds up to
 /// <see cref="BuildLimit"/> triangles, what is over it waits for the frames to come. A structure no draw uses any more is kept, so a
 /// mesh that comes back is traced without a build, until those kept so take more memory than <see cref="Budget"/>: then the longest
-/// unused are released first.
+/// unused are released first. Those of a mesh that is gone, or has other contents, go at once.
 /// </summary>
 internal sealed class MeshStructures : IDisposable
 {
@@ -30,6 +30,7 @@ internal sealed class MeshStructures : IDisposable
     private const int DefaultBuildLimit = 1 << 19;
 
     private readonly GraphicsDevice _device;
+    private readonly MeshTable _meshes;
     private readonly CompactedSizes[] _sizes;
     private readonly List<Asked>[] _asked;
     private readonly Dictionary<long, Entry> _posed = new Dictionary<long, Entry>();
@@ -60,9 +61,10 @@ internal sealed class MeshStructures : IDisposable
     public int UnusedCount;
     public long UnusedBytes;
 
-    public MeshStructures(GraphicsDevice device, int framesInFlight)
+    public MeshStructures(GraphicsDevice device, MeshTable meshes, int framesInFlight)
     {
         _device = device;
+        _meshes = meshes;
         _sizes = new CompactedSizes[framesInFlight];
         _asked = new List<Asked>[framesInFlight];
         for (int slot = 0; slot < framesInFlight; slot++)
@@ -111,6 +113,8 @@ internal sealed class MeshStructures : IDisposable
             parts[partNumber] = entry;
         }
 
+        entry.Mesh = mesh;
+
         if (entry.Structure == null || entry.Version != place.Version)
         {
             return Build(entry, part, place.Vertices, place);
@@ -124,7 +128,7 @@ internal sealed class MeshStructures : IDisposable
     /// The structure the posed row's part is traced in, queuing its build, or its refit when it was posed into other positions; null
     /// while it waits for its build.
     /// </summary>
-    public GpuAccelerationStructure? GetPosed(int id, int partNumber, in MeshPart part, in VertexPlace vertices, in MeshPlace place)
+    public GpuAccelerationStructure? GetPosed(int id, MeshHandle mesh, int partNumber, in MeshPart part, in VertexPlace vertices, in MeshPlace place)
     {
         long key = PairKey.Of(id, partNumber);
         Entry? entry;
@@ -134,6 +138,8 @@ internal sealed class MeshStructures : IDisposable
             entry.Posed = true;
             entry.Key = key;
         }
+
+        entry.Mesh = mesh;
 
         if (entry.Structure == null || entry.Version != place.Version)
         {
@@ -150,18 +156,25 @@ internal sealed class MeshStructures : IDisposable
     }
 
     /// <summary>
-    /// Counts the structures no draw used since <see cref="Begin"/> and, while they take more than <see cref="Budget"/>, releases the
-    /// longest unused first; the device frees them once the GPU is done with them.
+    /// Releases the structures no draw can use again, counts those no draw used since <see cref="Begin"/> and, while they take more
+    /// than <see cref="Budget"/>, releases the longest unused first; the device frees them once the GPU is done with them.
     /// </summary>
     public void ReleaseUnused()
     {
         int count = 0;
         long bytes = 0;
-        for (int index = 0; index < _held.Count; index++)
+        for (int index = _held.Count - 1; index >= 0; index--)
         {
             Entry held = _held[index];
             if (held.LastUsed == _frame)
             {
+                continue;
+            }
+
+            ref readonly MeshPlace place = ref _meshes.GetPlace(held.Mesh);
+            if (place.Version != held.Version)
+            {
+                Release(held);
                 continue;
             }
 
@@ -349,6 +362,7 @@ internal sealed class MeshStructures : IDisposable
     private sealed class Entry
     {
         public GpuAccelerationStructure? Structure;
+        public MeshHandle Mesh;
         public bool Posed;
         public long Key;
         public int HeldAt;

@@ -45,7 +45,7 @@ internal sealed class RayTracingPass : IDisposable
         _device = device;
         _meshes = meshes;
         _skinning = skinning;
-        _structures = new MeshStructures(device, framesInFlight);
+        _structures = new MeshStructures(device, meshes, framesInFlight);
         _instances = new GpuBuffer?[framesInFlight];
     }
 
@@ -98,7 +98,7 @@ internal sealed class RayTracingPass : IDisposable
             GpuAccelerationStructure? structure;
             if (draws.Posed[index])
             {
-                structure = _structures.GetPosed(meshes.Id[row], partNumber, parts[partNumber], draws.Vertices[index], place);
+                structure = _structures.GetPosed(meshes.Id[row], mesh, partNumber, parts[partNumber], draws.Vertices[index], place);
             }
             else
             {

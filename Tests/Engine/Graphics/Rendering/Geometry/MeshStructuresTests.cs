@@ -99,6 +99,29 @@ public sealed class MeshStructuresTests : IDisposable
     }
 
     [Fact]
+    public void KeepsNothingOfAMeshThatIsGoneOrHasOtherContents()
+    {
+        MeshStructures structures = _builder.Build();
+        MeshHandle gone = _builder.AddMesh();
+        MeshHandle changed = _builder.AddMesh();
+        MeshHandle still = _builder.AddMesh();
+        _builder.Begin();
+        GpuAccelerationStructure? kept = _builder.Use(still);
+        _builder.Use(gone);
+        _builder.UsePosed(7, gone);
+        _builder.Use(changed);
+        _builder.End();
+
+        _builder.Remove(gone);
+        _builder.Change(changed);
+        _builder.Begin();
+        _builder.End();
+
+        structures.UnusedCount.Should().Be(1, "no draw can use the others again, however large the budget");
+        structures.UnusedBytes.Should().BeLessThanOrEqualTo(kept!.Size);
+    }
+
+    [Fact]
     public void LeavesWhatIsOverTheLimitForTheFramesToCome()
     {
         MeshStructures structures = _builder.Build();
