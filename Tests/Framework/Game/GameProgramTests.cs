@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Straylight.Framework.Tests;
 
 public sealed class GameProgramTests : IDisposable
@@ -59,6 +61,20 @@ public sealed class GameProgramTests : IDisposable
     {
         _builder.WithProject().Run("--check").Should().Be(0);
         _builder.WithFile("Scenes/Broken.slscene", """{ "entities": [ { "id": "0000000000000001", "wel": {} } ] }""").Run("--check").Should().Be(1);
+    }
+
+    [Fact]
+    public void WritesWhatAnIdeChecksTheProjectsFilesBy()
+    {
+        int code = _builder.WithProject().Run("--schemas", _builder.Content);
+
+        code.Should().Be(0);
+        _builder.ReadFile(".schemas/data.schema.json").Should().Contain("\"const\":\"drink\"").And.Contain("\"$ref\":\"drink.schema.json\"");
+        _builder.ReadFile(".schemas/drink.schema.json").Should().Contain("Hollow.Tag");
+        _builder.ReadFile(".schemas/input.schema.json").Should().Contain("\"ShiftLeft\"").And.Contain("\"LeftTrigger\"").And.Contain("Hollow.Tag");
+        _builder.ReadFile(".schemas/settings.schema.json").Should().Contain("test.Speed").And.Contain("r.AntiAliasing").And.Contain("window.Mode");
+        JsonNode.Parse(_builder.ReadFile(".schemas/tags.schema.json")).Should().NotBeNull();
+        JsonNode.Parse(_builder.ReadFile(".schemas/project.schema.json")).Should().NotBeNull();
     }
 
     [Theory]

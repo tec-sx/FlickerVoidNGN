@@ -156,10 +156,6 @@ public sealed partial class MainWindowViewModel
 
         EditorScene scene = Viewport.Scene;
         DefinitionLibrary definitions = scene.Game.Definitions;
-        if (!restoring)
-        {
-            WriteSchemas(definitions);
-        }
         DataDocument document;
         try
         {
@@ -212,29 +208,6 @@ public sealed partial class MainWindowViewModel
         }
 
         WatchHistory();
-    }
-
-    /// <summary>Writes the game's definition kinds' schemas as <c>.schemas/&lt;kind&gt;.schema.json</c>, for text editors to check the files.</summary>
-    private void WriteSchemas(DefinitionLibrary definitions)
-    {
-        foreach (string kind in definitions.KindNames)
-        {
-            string? schema = definitions.GetSchema(kind);
-            if (schema is null)
-            {
-                continue;
-            }
-
-            string path = ".schemas/" + kind + ".schema.json";
-            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(schema);
-            string full = Path.Combine(_content.RootDirectory, path);
-            if (File.Exists(full) && File.ReadAllBytes(full).AsSpan().SequenceEqual(bytes))
-            {
-                continue;
-            }
-
-            _content.Write(path, bytes);
-        }
     }
 
     /// <summary>Edits an image's settings in a texture editor tab, previewed from the source image.</summary>

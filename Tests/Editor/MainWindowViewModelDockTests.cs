@@ -94,7 +94,7 @@ public sealed class MainWindowViewModelDockTests : IDisposable
     [Fact]
     public void ACreatorTakesTheWholeViewButLeavesAPinnedDrawer()
     {
-        _builder.WithFile("Box.slprop", PropPresets.WriteNew(string.Empty));
+        _builder.WithFile("Box.slprop", PropPresets.WriteNew());
         MainWindowViewModel main = _builder.ViewModel;
         main.ToggleContent();
         _builder.OpenInBrowser("Box.slprop", AssetTypes.Prop);

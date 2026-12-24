@@ -14,6 +14,7 @@ public sealed record ModelImportSettings
     public const string Extension = ContentFiles.ModelSettings;
 
     [JsonPropertyName("$schema")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Schema { get; set; }
 
     public ModelNormals Normals { get; set; } = ModelNormals.Import;

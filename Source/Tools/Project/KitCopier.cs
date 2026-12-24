@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 
 namespace Straylight.Tools.Project;
@@ -11,16 +12,14 @@ public sealed class KitCopier
     /// <summary>The property of a copied kit's project that names the engine's commit it is from.</summary>
     public const string CommitProperty = "KitCommit";
 
-    private const string EngineProperty = "$(FlickerVoidEngine)";
+    private readonly ProjectCatalog _kits;
 
-    private readonly KitCatalog _kits;
-
-    public KitCopier(KitCatalog kits)
+    public KitCopier(ProjectCatalog kits)
     {
         _kits = kits;
     }
 
-    /// <summary>Copies the kit, and the kits it needs, where the game has no such module, adding the name of each one copied.</summary>
+    /// <summary>Copies the kit, and the kits it uses, where the game has no such module, adding the name of each one copied.</summary>
     public void Copy(GameFolder game, string kit, List<string> copied)
     {
         string target = game.GetModuleFolder(kit);
@@ -29,8 +28,7 @@ public sealed class KitCopier
             return;
         }
 
-        string? source = _kits.FindFolder(kit);
-        if (source is null)
+        if (_kits.FindFolder(kit) is null)
         {
             string names = string.Join(", ", _kits.Names);
             throw new DirectoryNotFoundException("Source/" + kit + " isn't there and the engine has no kit of that name to copy. Its kits are " + names + ".");
@@ -39,8 +37,8 @@ public sealed class KitCopier
         string? commit = GitCommand.Run(_kits.Engine, 0, "rev-parse", "HEAD");
 
         // Under another name until it is whole, as two builds may ask at once.
-        string unfinished = target + "." + Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Write(source, unfinished, game.Name, commit);
+        string unfinished = target + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
+        Write(kit, unfinished, game.Name, commit);
         try
         {
             Directory.Move(unfinished, target);
@@ -52,67 +50,23 @@ public sealed class KitCopier
         }
 
         copied.Add(kit);
-        string project = game.GetModuleProject(kit);
-        XDocument document = XDocument.Load(project);
-        foreach (XElement reference in document.Descendants("ProjectReference"))
+        foreach (string used in _kits.FindUses(kit, _kits))
         {
-            string path = (string)reference.Attribute("Include")!;
-            string name = Path.GetFileNameWithoutExtension(path);
-            if (name.StartsWith(game.Name + ".", StringComparison.Ordinal))
-            {
-                string needed = name.Substring(game.Name.Length + 1);
-                Copy(game, needed, copied);
-            }
+            Copy(game, used, copied);
         }
     }
 
-    /// <summary>Writes the kit in <paramref name="source"/> as the module of the game <paramref name="name"/> into <paramref name="target"/>.</summary>
-    public void Write(string source, string target, string name, string? commit)
+    /// <summary>Writes the kit as the module of the game <paramref name="name"/> into the folder <paramref name="target"/>.</summary>
+    public void Write(string kit, string target, string name, string? commit)
     {
-        string newPrefix = name + ".";
-        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            string relative = Path.GetRelativePath(source, file);
-            string renamed = relative.Replace(KitCatalog.Prefix, newPrefix, StringComparison.Ordinal);
-            string written = Path.Combine(target, renamed);
-            string folder = Path.GetDirectoryName(written)!;
-            Directory.CreateDirectory(folder);
-            string type = Path.GetExtension(file);
-            if (type != ".cs" && type != ".xaml" && type != ".xml" && type != ".csproj")
-            {
-                File.Copy(file, written);
-                continue;
-            }
-
-            string text = File.ReadAllText(file);
-            if (type == ".csproj")
-            {
-                text = MoveProject(text, source, commit);
-            }
-
-            string named = text.Replace(KitCatalog.Prefix, newPrefix, StringComparison.Ordinal);
-            File.WriteAllText(written, named);
-        }
-    }
-
-    /// <summary>The kit's project with its references as a game writes them: the engine by its property, a kit in the folder beside.</summary>
-    private string MoveProject(string text, string source, string? commit)
-    {
-        XDocument document = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
+        string source = _kits.FindFolder(kit)!;
+        RenamedCopy.Write(source, target, _kits.Prefix, name + ".");
+        string project = Path.Combine(target, name + "." + kit + ".csproj");
+        XDocument document = XDocument.Load(project, LoadOptions.PreserveWhitespace);
         foreach (XElement reference in document.Descendants("ProjectReference"))
         {
             XAttribute include = reference.Attribute("Include")!;
-            string file = Path.GetFileName(include.Value);
-            if (file.StartsWith(KitCatalog.Prefix, StringComparison.Ordinal))
-            {
-                string kit = Path.GetFileNameWithoutExtension(file).Substring(KitCatalog.Prefix.Length);
-                include.Value = "../" + kit + "/" + file;
-                continue;
-            }
-
-            string full = Path.GetFullPath(include.Value, source);
-            string relative = Path.GetRelativePath(_kits.Engine, full);
-            include.Value = EngineProperty + relative.Replace('\\', '/');
+            include.Value = MoveReference(include.Value, source, name);
         }
 
         if (commit is not null)
@@ -123,6 +77,21 @@ public sealed class KitCopier
             document.Root!.AddFirst("\n  ", note, "\n  ", group);
         }
 
-        return document.ToString(SaveOptions.DisableFormatting) + "\n";
+        File.WriteAllText(project, document.ToString(SaveOptions.DisableFormatting));
+    }
+
+    /// <summary>A kit's reference as a game writes it: the engine's projects by the engine's property, another kit in the folder beside.</summary>
+    private string MoveReference(string path, string source, string name)
+    {
+        string project = Path.GetFileNameWithoutExtension(path);
+        if (project.StartsWith(name + ".", StringComparison.Ordinal))
+        {
+            string kit = project.Substring(name.Length + 1);
+            return "../" + kit + "/" + project + ".csproj";
+        }
+
+        string full = Path.GetFullPath(path, source);
+        string relative = Path.GetRelativePath(_kits.Engine, full);
+        return "$(FlickerVoidEngine)" + relative.Replace('\\', '/');
     }
 }

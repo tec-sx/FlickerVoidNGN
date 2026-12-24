@@ -25,3 +25,20 @@ The game, [Bleeders](https://github.com/tec-sx/Bleeders), lives in its own repos
 
 A project outside this repository finds the engine through the `FLICKERVOID_ENGINE` environment variable. On Windows, `setx FLICKERVOID_ENGINE C:\path\to\FlickerVoidNGN` sets it for new terminals and IDEs.
 
+## A new game
+
+```
+straylight new Harbour --extensions Character,Terrain --modules Interaction,Dialogue
+```
+
+makes the folder `Harbour`, a game with a floor, a light and a camera, and those of the engine's extensions and kits switched on. `straylight` stands in this folder: call it by its path or add the folder to the `PATH`. What the game is made of stands in its `Source/Game/Config/Build.props`, to be changed by hand from then on; [Kits](Docs/Kits.md) tells how kits are copied and compared.
+
+## In an IDE
+
+A game's data, settings, input map and tags are checked, completed and explained as they are written, by the schemas its build makes. VS Code does it by itself in the game's folder. Visual Studio needs the engine's extension:
+
+```
+dotnet build Source/Tools/VisualStudio -c Release
+```
+
+on Windows writes `artifacts/bin/Straylight.Tools.VisualStudio/release/Straylight.Tools.VisualStudio.vsix`, to be opened once with Visual Studio closed.

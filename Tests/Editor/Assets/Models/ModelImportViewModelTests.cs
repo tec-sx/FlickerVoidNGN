@@ -263,7 +263,6 @@ public sealed class ModelImportViewModelTests : IDisposable
 
         _builder.ReadClip("Animations/Fox/Fox_Survey.slclip").Source.Should().Be("Characters/Fox.glb#Survey");
         _builder.ReadClip("Animations/Fox/Fox_Walk.slclip").Source.Should().Be("Characters/Fox.glb#Walk");
-        _builder.ReadText("Animations/Fox/Fox_Walk.slclip").Should().Contain("\"../../.schemas/clip.schema.json\"");
         _builder.Exists("Animations/Fox/Fox_Run.slclip").Should().BeFalse();
         ModelImportSettings settings = _builder.ReadSettings("Characters/Fox.glb");
         settings.SkippedTakes.Should().Equal("Run");

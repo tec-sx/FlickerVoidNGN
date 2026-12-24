@@ -1,0 +1,7 @@
+<Project>
+  <!-- What Template is made of, each name once, in the order they load. An Extension is one of the engine's (its Docs/Extensions.md),
+       a Module a project in Source, which the next build copies from the engine's kit of that name when it isn't there (Docs/Kits.md). -->
+  <ItemGroup>
+    <Extension Include="Camera" />
+  </ItemGroup>
+</Project>

@@ -379,7 +379,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        bool isMade = CreateFile(name.Trim(), type.Extensions[0], made.Schema, made.Write);
+        bool isMade = CreateFile(name.Trim(), type.Extensions[0], made.Write);
         if (isMade && type.OpensNew && SelectedAsset is not null)
         {
             Open(SelectedAsset);
@@ -721,7 +721,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         return true;
     }
 
-    private bool CreateFile(string name, string extension, string schema, Func<string, string> write)
+    private bool CreateFile(string name, string extension, Func<string> write)
     {
         Status = "";
         string folder = SelectedFolder?.Path ?? "";
@@ -731,9 +731,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         }
 
         string path = FindFreePath(name, extension);
-        AssetCatalog catalog = FindCatalog(folder);
-        string schemaPath = catalog.GetSchemaPath(folder, schema);
-        string contents = write(schemaPath);
+        string contents = write();
         byte[] bytes = Encoding.UTF8.GetBytes(contents);
         _content.Write(path, bytes);
         SearchText = "";

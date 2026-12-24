@@ -1,0 +1,8 @@
+# Build output (the engine's build settings put it under artifacts/), IDE state and user files.
+artifacts/
+.vs/
+.idea/
+*.user
+# What the build writes for the IDE: the solution, from the game's references, and what the project's files are checked by.
+*.slnx
+.schemas/

@@ -22,13 +22,13 @@ public static class AssetTypes
 
     public static AssetType Scene { get; } = new("Scene", "Scene", "#A6C33F", ".slscene")
     {
-        New = new AssetNew("Scene", "New Scene", "scene", AssetNew.Json("\"entities\": []")),
+        New = new AssetNew("Scene", "New Scene", AssetNew.Json("\"entities\": []")),
     };
 
     /// <summary>A character: its model, skeleton, animation and feet; New opens the New character popover.</summary>
     public static AssetType Character { get; } = new("Character", "Person", "#E8B04A", ".slcharacter")
     {
-        New = new AssetNew("Character", "New Character", "character", AssetNew.Json(null)),
+        New = new AssetNew("Character", "New Character", AssetNew.Json(null)),
         IsCreation = true,
     };
 
@@ -49,7 +49,7 @@ public static class AssetTypes
     /// <summary>What a few people do together, as handing something over or leading by the arm: its roles, marks and timelines.</summary>
     public static AssetType Act { get; } = new("Act", "People", "#E39A6F", ".slact")
     {
-        New = new AssetNew("Act", "New Act", "act", Acts.ActPresets.WriteNew),
+        New = new AssetNew("Act", "New Act", Acts.ActPresets.WriteNew),
         OpensNew = true,
     };
 
@@ -57,46 +57,46 @@ public static class AssetTypes
 
     public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".slmat")
     {
-        New = new AssetNew("Material", "New Material", "material", AssetNew.Json("\"parameters\": {}")) { Group = LookGroup },
+        New = new AssetNew("Material", "New Material", AssetNew.Json("\"parameters\": {}")) { Group = LookGroup },
     };
 
     public static AssetType Texture { get; } = new("Texture", "Texture", "#C8553D", ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".reb", ".dds");
 
     public static AssetType Mood { get; } = new("Mood", "Mood", "#E0AC2C", ".slmood")
     {
-        New = new AssetNew("Mood", "New Mood", "mood", AssetNew.Json(null)) { Group = LookGroup },
+        New = new AssetNew("Mood", "New Mood", AssetNew.Json(null)) { Group = LookGroup },
     };
 
     /// <summary>A place's light and air over the day, edited in the environment editor.</summary>
     public static AssetType Environment { get; } = new("Environment", "Mood", "#D9B23A", ".slenv")
     {
-        New = new AssetNew("Environment", "New Environment", "environment", AssetNew.Json("\"values\": {}")) { Group = LookGroup },
+        New = new AssetNew("Environment", "New Environment", AssetNew.Json("\"values\": {}")) { Group = LookGroup },
     };
 
     /// <summary>The glass the main camera draws with: bloom, tonemapper, canvas and depth fade.</summary>
     public static AssetType Lens { get; } = new("Lens", "Camera", "#9FC7D8", ".sllens")
     {
-        New = new AssetNew("Lens", "New Lens", "lens", AssetNew.Json(null)) { Group = LookGroup },
+        New = new AssetNew("Lens", "New Lens", AssetNew.Json(null)) { Group = LookGroup },
     };
 
     /// <summary>A plant grown from a habit and a few numbers, made in the New Plant creator.</summary>
     public static AssetType Plant { get; } = new("Plant", "Sprout", "#8FBF5A", ".slfoliage")
     {
-        New = new AssetNew("Plant", "New Plant", "foliage", AssetNew.Json("\"habit\": \"round\",\n  \"seed\": 1")) { Group = LookGroup },
+        New = new AssetNew("Plant", "New Plant", AssetNew.Json("\"habit\": \"round\",\n  \"seed\": 1")) { Group = LookGroup },
         OpensNew = true,
     };
 
     /// <summary>A vehicle: its body, wheels, engine and seats, made in the vehicle creator.</summary>
     public static AssetType Vehicle { get; } = new("Vehicle", "Vehicle", "#D98A5B", ".slvehicle")
     {
-        New = new AssetNew("Vehicle", "New Vehicle", "vehicle", Vehicles.VehiclePresets.WriteNew),
+        New = new AssetNew("Vehicle", "New Vehicle", Vehicles.VehiclePresets.WriteNew),
         OpensNew = true,
     };
 
     /// <summary>A prop: a thing to fill a level with, made of simple solids in the prop creator.</summary>
     public static AssetType Prop { get; } = new("Prop", "Prop", "#C9A06A", ".slprop")
     {
-        New = new AssetNew("Prop", "New Prop", "prop", Props.PropPresets.WriteNew),
+        New = new AssetNew("Prop", "New Prop", Props.PropPresets.WriteNew),
         OpensNew = true,
     };
 
@@ -106,13 +106,13 @@ public static class AssetTypes
 
     public static AssetType Flow { get; } = new("Flow", "Flow", "#B48EC9", ".slflow")
     {
-        New = new AssetNew("Flow Graph", "New Flow", "flow", AssetNew.Json("\"nodes\": [ { \"id\": \"start\", \"type\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
+        New = new AssetNew("Flow Graph", "New Flow", AssetNew.Json("\"nodes\": [ { \"id\": \"start\", \"type\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
     };
 
     /// <summary>Layered music on a grid of bars, edited in the music editor.</summary>
     public static AssetType Music { get; } = new("Music", "Music", "#E58F65", ".slmusic")
     {
-        New = new AssetNew("Music", "New Music", "data", AssetNew.Json("\"tempo\": 120,\n  \"bus\": \"Music\",\n  \"layers\": []")) { Group = SoundGroup },
+        New = new AssetNew("Music", "New Music", AssetNew.Json("\"tempo\": 120,\n  \"bus\": \"Music\",\n  \"layers\": []")) { Group = SoundGroup },
     };
 
     /// <summary>
@@ -121,7 +121,7 @@ public static class AssetTypes
     /// </summary>
     public static AssetType Ambience { get; } = new("Ambience", "Wind", "#9FB98A", ".slmusic")
     {
-        New = new AssetNew("Ambience", "New Ambience", "data", AssetNew.Json("\"tempo\": 0,\n  \"bus\": \"Ambience\",\n  \"layers\": []")) { Group = SoundGroup },
+        New = new AssetNew("Ambience", "New Ambience", AssetNew.Json("\"tempo\": 0,\n  \"bus\": \"Ambience\",\n  \"layers\": []")) { Group = SoundGroup },
     };
 
     /// <summary>A sound: a clip, or a few to pick from, with gain, pitch, spread and the bus it plays on.</summary>

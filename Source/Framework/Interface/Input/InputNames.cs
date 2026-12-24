@@ -100,6 +100,26 @@ public static class InputNames
         return StickNames[code];
     }
 
+    /// <summary>Every name files write for a binding of the kind, by its number; null or empty where a number has none, and nothing for a kind that needs no name.</summary>
+    public static ReadOnlySpan<string?> GetNames(BindingKindType kind)
+    {
+        switch (kind)
+        {
+            case BindingKindType.Key:
+                return KeyNames;
+            case BindingKindType.MouseButton:
+                return MouseNames;
+            case BindingKindType.GamepadButton:
+                return PadNames;
+            case BindingKindType.GamepadAxis:
+                return AxisNames;
+            case BindingKindType.GamepadStick:
+                return StickNames;
+            default:
+                return ReadOnlySpan<string?>.Empty;
+        }
+    }
+
     /// <summary>The key of the name, any case.</summary>
     public static bool TryParseKey(string name, out Key key)
     {

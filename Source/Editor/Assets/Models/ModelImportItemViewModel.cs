@@ -318,8 +318,7 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
                 continue;
             }
 
-            string schema = _context.GetSchemaPath(clipPath, "clip");
-            byte[] clip = WriteClip(schema, source);
+            byte[] clip = WriteClip(source);
             _context.Content.Write(clipPath, clip);
         }
     }
@@ -432,13 +431,12 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         return new string(letters);
     }
 
-    private static byte[] WriteClip(string schema, string source)
+    private static byte[] WriteClip(string source)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
             writer.WriteStartObject();
-            writer.WriteString("$schema", schema);
             writer.WriteString("source", source);
             writer.WriteEndObject();
         }
@@ -539,7 +537,6 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         string clips = ClipsFolder.Trim().Trim('/');
         return new ModelImportSettings
         {
-            Schema = _context.GetSchemaPath(_settingsPath, "import"),
             Normals = Normals,
             SmoothingAngle = Math.Clamp(SmoothingAngle, 0, 180),
             Scale = Math.Clamp(Scale, 0.0001f, 10000),

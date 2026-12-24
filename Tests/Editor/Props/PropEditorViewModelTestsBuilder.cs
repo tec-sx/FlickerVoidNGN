@@ -49,7 +49,7 @@ internal sealed class PropEditorViewModelTestsBuilder : IDisposable
     /// <summary>What New makes.</summary>
     public PropEditorViewModel Build()
     {
-        string text = PropPresets.WriteNew(string.Empty);
+        string text = PropPresets.WriteNew();
         return BuildFrom(text);
     }
 

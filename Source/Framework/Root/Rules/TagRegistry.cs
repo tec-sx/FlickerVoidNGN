@@ -52,6 +52,15 @@ public sealed class TagRegistry
         }
     }
 
+    /// <summary>Every declared tag's name, in the order they were declared.</summary>
+    public ReadOnlySpan<string> Names
+    {
+        get
+        {
+            return new ReadOnlySpan<string>(_names, 1, _count - 1);
+        }
+    }
+
     /// <summary>The project's declared tags, a <c>.sltags</c> file: <c>{ "tags": [ "Kind.Resident", ... ] }</c>.</summary>
     public void Load(string path)
     {

@@ -386,7 +386,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
 
         browser.SelectedAsset!.Path.Should().Be("Scenes/New Scene.slscene");
         browser.Assets.Should().Contain(browser.SelectedAsset);
-        _builder.ReadFile("Scenes/New Scene.slscene").Should().Contain("\"$schema\": \"../.schemas/scene.schema.json\"").And.Contain("\"entities\": []");
+        _builder.ReadFile("Scenes/New Scene.slscene").Should().Be("{\n  \"entities\": []\n}\n");
     }
 
     [Fact]
@@ -467,8 +467,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         browser.Create(AssetTypes.Flow);
 
         browser.Assets.Should().ContainSingle().Which.Type.Should().Be(AssetTypes.Flow);
-        string text = _builder.ReadFile("New Flow.slflow");
-        text.Should().Contain("flow.schema.json").And.Contain("\"type\": \"start\"");
+        _builder.ReadFile("New Flow.slflow").Should().Contain("\"type\": \"start\"");
     }
 
     [Fact]

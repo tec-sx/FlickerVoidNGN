@@ -14,6 +14,7 @@ public sealed record TextureSettings
     public const string Extension = ContentFiles.TextureSettings;
 
     [JsonPropertyName("$schema")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Schema { get; set; }
 
     public TextureCompression Compression { get; set; } = TextureCompression.Bc7;

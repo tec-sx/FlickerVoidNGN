@@ -235,26 +235,31 @@ public class DefinitionLibraryTests
     }
 
     [Fact]
-    public void AKindGivesItsSchemaWithWhatTheEditorShows()
+    public void AKindGivesItsSchemaWithTheTagsAndIdsAFileCanName()
     {
         using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        builder.Tags.Declare("Item.Ale");
+        builder.Tags.Declare("Recipe.Stew");
         DefinitionLibrary library = builder.Build();
         library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+        library.Read(Ale);
 
-        string? schema = library.GetSchema("recipe");
+        string schema = library.CreateSchema("recipe", builder.Tags).ToJsonString();
 
-        schema.Should().NotBeNull();
-        using JsonDocument document = JsonDocument.Parse(schema!);
+        using JsonDocument document = JsonDocument.Parse(schema);
+        JsonElement lists = document.RootElement.GetProperty("definitions");
+        lists.GetProperty("tag").GetProperty("enum").EnumerateArray().Select(tag => tag.GetString()).Should().Equal("Item", "Item.Ale", "Recipe", "Recipe.Stew");
+        lists.GetProperty("item").GetProperty("enum").EnumerateArray().Select(tag => tag.GetString()).Should().Equal("Item.Ale");
         JsonElement properties = document.RootElement.GetProperty("properties");
-        properties.GetProperty("id").GetProperty("type").GetString().Should().Be("string");
-        properties.GetProperty("id").GetProperty("x-tag").GetBoolean().Should().BeTrue();
-        properties.GetProperty("needs").GetProperty("x-definition").GetString().Should().Be("item");
-        properties.GetProperty("serves").GetProperty("items").GetProperty("x-definition").GetString().Should().Be("item");
+        properties.GetProperty("id").GetProperty("$ref").GetString().Should().Be("#/definitions/tag");
+        properties.GetProperty("needs").GetProperty("$ref").GetString().Should().Be("#/definitions/item");
+        properties.GetProperty("serves").GetProperty("items").GetProperty("$ref").GetString().Should().Be("#/definitions/item");
         properties.GetProperty("minutes").GetProperty("minimum").GetDouble().Should().Be(1);
         properties.GetProperty("minutes").GetProperty("maximum").GetDouble().Should().Be(600);
-        properties.GetProperty("picture").GetProperty("x-file").GetString().Should().Be(".png");
+        properties.GetProperty("picture").GetProperty("pattern").GetString().Should().Be("(\\.png)$");
+        properties.GetProperty("type").GetProperty("const").GetString().Should().Be("recipe");
         properties.TryGetProperty("load", out JsonElement _).Should().BeFalse("a derived value is not written");
-        library.GetSchema("quest").Should().BeNull();
+        document.RootElement.GetProperty("additionalProperties").GetBoolean().Should().BeFalse("the game tells a field it doesn't know");
     }
 
     public sealed class ItemDefinition : Definition

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Visual Studio extension, made on Windows alone: "dotnet build Source/Tools/VisualStudio -c Release" writes the .vsix to
+       install. It is in no solution, as Visual Studio loads .NET Framework assemblies and its packages have versions of their own. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- Its package asks for versions that were never published, and Visual Studio sets the fields it reads. -->
+    <NoWarn>$(NoWarn);NU1603;CS0649</NoWarn>
+    <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
+    <CreateVsixContainer>$([MSBuild]::IsOSPlatform('Windows'))</CreateVsixContainer>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VisualStudio.LanguageServer.Client" Version="17.14.60" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.13.1091" PrivateAssets="all" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <ProjectReference Include="../Language/Straylight.Tools.Language.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Straylight.pkgdef;Grammars/*" IncludeInVSIX="true" />
+  </ItemGroup>
+  <!-- The language server goes along, in a folder of its own. -->
+  <Target Name="AddServer" AfterTargets="GetVsixSourceItems">
+    <MSBuild Projects="../Language/Straylight.Tools.Language.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" PropertyName="ServerPath" />
+    </MSBuild>
+    <ItemGroup>
+      <VSIXSourceItem Include="$([System.IO.Path]::GetDirectoryName('$(ServerPath)'))/*.dll;$([System.IO.Path]::GetDirectoryName('$(ServerPath)'))/*.json" VSIXSubPath="Server" />
+    </ItemGroup>
+  </Target>
+</Project>
