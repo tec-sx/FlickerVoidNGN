@@ -74,6 +74,14 @@ internal sealed class ActChooser
         return -1;
     }
 
+    /// <summary>What the version lacks with the cast as they stand; none for one that could play.</summary>
+    public ActRefusal Ask(ActFile file, int version, ReadOnlySpan<Entity> cast, ActLayout layout)
+    {
+        ActRefusal refusal = Try(file, version, cast, ReadOnlySpan<Vector3>.Empty, true, 0, layout);
+        refusal.Version = version;
+        return refusal;
+    }
+
     private ActRefusal Try(ActFile file, int index, ReadOnlySpan<Entity> cast, ReadOnlySpan<Vector3> taken, bool turned, int quarters, ActLayout layout)
     {
         ActVersion version = file.Versions[index];

@@ -61,6 +61,9 @@ internal sealed class ActRun
 
     public bool IsUsed;
 
+    /// <summary>Whether a tool shows it and steps it, so that it does not go on by itself.</summary>
+    public bool IsRehearsed;
+
     /// <summary>Whether the act holds its prop.</summary>
     public bool IsCarrying;
 

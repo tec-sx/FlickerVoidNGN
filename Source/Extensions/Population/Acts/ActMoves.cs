@@ -495,7 +495,7 @@ internal sealed class ActMoves
     {
         Entity thing = run.Cast[role];
         PropTable? props = Props;
-        if (props is null || !props.Has(thing))
+        if (props is null || run.IsRehearsed || !props.Has(thing))
         {
             _game.Transforms.SetWorld(thing, position, rotation);
             return;

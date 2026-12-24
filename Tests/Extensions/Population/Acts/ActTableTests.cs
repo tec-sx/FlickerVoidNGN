@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Extensions.Acts.Files;
 using Straylight.Extensions.Acts.Placing;
 using Straylight.Framework.Animation.Timelines;
 using Straylight.Extensions.Props.Holding;
@@ -505,6 +506,39 @@ public sealed class ActTableTests
         builder.Place(Ada).X.Should().BeApproximately(-0.5f, 0.05f);
         nearest.Should().BeGreaterThan(0.38f, "nobody walks through it");
         builder.Place(Crate).Length().Should().BeLessThan(0.02f);
+    }
+
+    [Fact]
+    public void AToolStandsTheCastOnTheirMarksAndPlaysAPartToAnyTimeForwardAndBack()
+    {
+        using ActTableTestsBuilder builder = Porters().Build();
+        ActFile file = builder.Extension.Library.Find(ActTableTestsBuilder.Act)!;
+        Entity[] cast = new Entity[] { builder.Find(Ada), builder.Find(Bram), Entity.None, Entity.None, builder.Find(Crate) };
+        ActRehearsal rehearsal = builder.Acts.Rehearsal;
+
+        bool isShown = rehearsal.Show(file, 0, cast, ActStateType.Enter);
+        Vector3 stands = builder.Place(Ada);
+        rehearsal.PlayTo(1.2f);
+        float lifted = builder.Place(Crate).Y;
+        builder.Run(0.5f);
+        float after = builder.Place(Crate).Y;
+        rehearsal.PlayTo(0.1f);
+        float back = builder.Place(Crate).Y;
+        ActRefusal[] why = new ActRefusal[1];
+        rehearsal.Ask(why);
+        bool isHolding = rehearsal.Show(file, 0, cast, ActStateType.Hold);
+        float held = builder.Place(Crate).Y;
+        rehearsal.End();
+
+        isShown.Should().BeTrue();
+        Vector3.Distance(stands, new Vector3(-0.5f, 0, 0)).Should().BeLessThan(0.001f, "nobody walks there");
+        lifted.Should().BeApproximately(0.6f, 0.01f);
+        after.Should().BeApproximately(lifted, 0.01f, "it does not go on by itself");
+        back.Should().BeApproximately(0, 0.001f);
+        why[0].Type.Should().Be(ActRefusalType.None);
+        isHolding.Should().BeTrue();
+        held.Should().BeApproximately(0.6f, 0.001f);
+        builder.Acts.TryFindRun(builder.Find(Ada), out _, out _).Should().BeFalse();
     }
 
     [Fact]

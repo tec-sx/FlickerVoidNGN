@@ -42,6 +42,19 @@ public sealed class ActLibrary : IDisposable
         return file;
     }
 
+    /// <summary>An act from the data of a file a tool edits, what is wrong with it added to the problems instead of told; null for one nobody can play.</summary>
+    public ActFile? Read(JsonElement data, string path, List<string> problems)
+    {
+        AnimationReader reader = _animations.CreateReader(path);
+        ActFile? file = ActFileReader.Read(data, path, _rules, reader, problems);
+        if (file is not null)
+        {
+            ActCheck.Find(file, problems);
+        }
+
+        return file;
+    }
+
     public void Dispose()
     {
         _resources.Changed -= HandleChanged;

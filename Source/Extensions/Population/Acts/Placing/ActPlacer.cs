@@ -36,6 +36,12 @@ internal sealed class ActPlacer
     {
         layout.Turned = quarters * MathF.PI / 2;
         FindSpot(file, version, cast, turned, layout);
+        Lay(file, version, cast, layout);
+    }
+
+    /// <summary>Lays the marks and the points where hands meet out from the spot of the layout.</summary>
+    public void Lay(ActFile file, ActVersion version, ReadOnlySpan<Entity> cast, ActLayout layout)
+    {
         for (int i = 0; i < version.Meets.Length && i < ActLayout.MostMeets; i++)
         {
             ActMeet meet = version.Meets[i];
@@ -292,8 +298,8 @@ internal sealed class ActPlacer
         return sum / count;
     }
 
-    // How far their place is over the ground under their feet: half their height for one placed at their middle.
-    private float GetLift(Entity who)
+    /// <summary>How far their place is over the ground under their feet: half their height for one placed at their middle.</summary>
+    public float GetLift(Entity who)
     {
         MoverTable movers = _game.Navigation.Movers;
         if (!movers.Has(who))
