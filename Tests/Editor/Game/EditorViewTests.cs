@@ -233,6 +233,45 @@ public sealed class EditorViewTests : IDisposable
     }
 
     [Fact]
+    public void UnderMsaaItPicksAsBeforeAndItsGridAndGizmosAreDrawnAsWithout()
+    {
+        EditorView view = _builder.Build();
+        GraphicsSettings settings = view.Game.Engine.Graphics!.Settings;
+        SceneDocument document = EditorViewTestsBuilder.Document(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.Show(document.Path, document.ToText());
+        Vector2 middle = new Vector2(EditorViewTestsBuilder.Size / 2f, EditorViewTestsBuilder.Size / 2f);
+        settings.ViewportAntiAliasing.TrySet("Off").Should().BeTrue();
+        byte[] plain = RenderWithAGizmo(view);
+        byte[] plainBare = RenderBare(view);
+        settings.ViewportAntiAliasing.TrySet("Msaa4x").Should().BeTrue();
+
+        byte[] covered = RenderWithAGizmo(view);
+        string picked = view.Pick(_builder.Camera, middle, document.Entities);
+        byte[] coveredBare = RenderBare(view);
+
+        view.Renderer.Statistics.Covered.Should().BeTrue("the viewport draws with MSAA 4x when its setting says so");
+        picked.Should().Be(EditorViewTestsBuilder.BoxId, "a pick is a ray, whatever smooths the edges");
+        plain.Should().NotEqual(plainBare, "the gizmo's line is in the picture");
+        coveredBare.Should().NotEqual(plainBare, "MSAA mixes the box's edges in the viewport as it does in the game");
+        _builder.Middle(covered).Should().Be(_builder.Middle(plain), "the gizmo's line lies over the box in both");
+        int same = 0;
+        for (int pixel = 0; pixel < plain.Length; pixel += 4)
+        {
+            bool below = plainBare.AsSpan(pixel, 4).SequenceEqual(coveredBare.AsSpan(pixel, 4));
+            if (!below)
+            {
+                continue;
+            }
+
+            same++;
+            bool over = plain.AsSpan(pixel, 4).SequenceEqual(covered.AsSpan(pixel, 4));
+            over.Should().BeTrue("the grid and the gizmo are drawn after the samples are mixed, so where the scene's picture is the same they are the same, at pixel {0}", pixel / 4);
+        }
+
+        same.Should().BeGreaterThan(plain.Length / 8, "MSAA changes edges, not the whole picture");
+    }
+
+    [Fact]
     public void DrawsTheMoodItIsGivenInPlaceOfTheGamesAndTheGamesAgainWithout()
     {
         EditorView view = _builder.Build();
@@ -286,5 +325,25 @@ public sealed class EditorViewTests : IDisposable
         edited.Should().BeApproximately(3, 1e-5f);
         played.Should().Be(1, "the game plays with its own mood unless given one");
         view.Game.Direction.Mood.Current.Exposure.Should().BeApproximately(3, 1e-5f);
+    }
+
+    /// <summary>The picture, once what is kept from frame to frame has settled, with a wide line of the overlay through the scene's middle.</summary>
+    private byte[] RenderWithAGizmo(EditorView view)
+    {
+        for (int frame = 0; frame < 16; frame++)
+        {
+            _builder.Render();
+        }
+
+        view.Overlay.Begin(_builder.Camera, EditorViewTestsBuilder.Size);
+        view.Overlay.AddLine(new Vector3(-3, 0, 0), new Vector3(3, 0, 0), new Vector4(0, 1, 0, 1), 5);
+        return _builder.Render();
+    }
+
+    /// <summary>The picture a frame later with nothing in the overlay.</summary>
+    private byte[] RenderBare(EditorView view)
+    {
+        view.Overlay.Begin(_builder.Camera, EditorViewTestsBuilder.Size);
+        return _builder.Render();
     }
 }
