@@ -43,6 +43,7 @@ internal static class KeeperActs
             new Key("pelvis", 0, 0, 0, 0), new Key("pelvis", 1.1f, 2, 6, 0), new Key("pelvis", 1.6f, 2, 6, 0), new Key("pelvis", 2.6f, 0, 0, 0),
             new Key("spine", 0, 0, 0, 0), new Key("spine", 0.35f, -2, 0, 0), new Key("spine", 1.1f, 5, 6, 0), new Key("spine", 1.6f, 5, 6, 0), new Key("spine", 2.5f, 0, 0, 0),
             new Key("chest", 0, 0, 0, 0), new Key("chest", 1.1f, 2, 8, 0), new Key("chest", 1.6f, 2, 8, 0), new Key("chest", 2.5f, -2, 0, 0), new Key("chest", 3, 0, 0, 0),
+            new Key("head", 0, 0, 0, 0), new Key("head", 1.1f, -8, 0, 0), new Key("head", 1.6f, -8, 0, 0), new Key("head", 2.5f, 0, 0, 0),
             new Key("upperarm_r", 0, 0, 0, 0), new Key("upperarm_r", 0.5f, -25, 0, 0), new Key("upperarm_r", 1.6f, -40, 0, 0), new Key("upperarm_r", 2.6f, 0, 0, 0),
             new Key("lowerarm_r", 0, 0, 0, 0), new Key("lowerarm_r", 0.5f, -70, 0, 0), new Key("lowerarm_r", 1.6f, -40, 0, 0), new Key("lowerarm_r", 2.6f, 0, 0, 0),
             new Key("upperarm_l", 0, 0, 0, 0), new Key("upperarm_l", 1.1f, 10, 0, 6), new Key("upperarm_l", 2.6f, 0, 0, 0),
@@ -56,6 +57,7 @@ internal static class KeeperActs
             new Key("pelvis", 0, 0, 0, 0), new Key("pelvis", 1.3f, 2, 5, 0), new Key("pelvis", 2.1f, 0, 0, 0),
             new Key("spine", 0, 0, 0, 0), new Key("spine", 0.5f, 0, 0, 0), new Key("spine", 1.3f, 4, 5, 0), new Key("spine", 2, -2, 0, 0), new Key("spine", 3, 0, 0, 0),
             new Key("chest", 0, 0, 0, 0), new Key("chest", 0.5f, 0, 0, 0), new Key("chest", 1.3f, 2, 8, 0), new Key("chest", 2, 2, 0, 0), new Key("chest", 3, 0, 0, 0),
+            new Key("head", 0, 0, 0, 0), new Key("head", 0.5f, 0, 0, 0), new Key("head", 1.3f, -12, 0, 0), new Key("head", 2.2f, -8, 0, 0), new Key("head", 3, 0, 0, 0),
             new Key("upperarm_r", 0, 0, 0, 0), new Key("upperarm_r", 0.6f, 0, 0, 0), new Key("upperarm_r", 1.3f, -35, 0, 0), new Key("upperarm_r", 2, -22, 0, 0), new Key("upperarm_r", 2.5f, -22, 0, 0), new Key("upperarm_r", 3.2f, 0, 0, 0),
             new Key("lowerarm_r", 0, 0, 0, 0), new Key("lowerarm_r", 0.6f, -10, 0, 0), new Key("lowerarm_r", 1.3f, -50, 0, 0), new Key("lowerarm_r", 2, -98, 0, 0), new Key("lowerarm_r", 2.5f, -98, 0, 0), new Key("lowerarm_r", 3.2f, 0, 0, 0),
             new Key("upperarm_l", 0, 0, 0, 0), new Key("upperarm_l", 1.3f, 8, 0, 5), new Key("upperarm_l", 2.4f, 0, 0, 0),
@@ -69,6 +71,7 @@ internal static class KeeperActs
             new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 0.9f, 1, 0, 0), new Key(Haunches, 1.25f, 1, 0, 0), new Key(Haunches, 2.3f, 0, 0, 0),
             new Key("spine", 0, 0, 0, 0), new Key("spine", 0.9f, 22, 0, 0), new Key("spine", 1.25f, 22, 0, 0), new Key("spine", 2.3f, 0, 0, 0),
             new Key("chest", 0, 0, 0, 0), new Key("chest", 0.9f, 9, 0, 0), new Key("chest", 1.25f, 9, 0, 0), new Key("chest", 2.3f, 0, 0, 0),
+            new Key("head", 0, 0, 0, 0), new Key("head", 0.9f, -22, 0, 0), new Key("head", 1.25f, -22, 0, 0), new Key("head", 2.3f, 0, 0, 0),
         };
         Write(skeleton, files, Lift, 2.4f, lift);
         Key[] lower = new Key[]
@@ -76,6 +79,7 @@ internal static class KeeperActs
             new Key(Haunches, 0, 0, 0, 0), new Key(Haunches, 1, 1, 0, 0), new Key(Haunches, 1.3f, 1, 0, 0), new Key(Haunches, 2.2f, 0, 0, 0),
             new Key("spine", 0, 0, 0, 0), new Key("spine", 1, 22, 0, 0), new Key("spine", 1.3f, 22, 0, 0), new Key("spine", 2.2f, 0, 0, 0),
             new Key("chest", 0, 0, 0, 0), new Key("chest", 1, 9, 0, 0), new Key("chest", 1.3f, 9, 0, 0), new Key("chest", 2.2f, 0, 0, 0),
+            new Key("head", 0, 0, 0, 0), new Key("head", 1, -22, 0, 0), new Key("head", 1.3f, -22, 0, 0), new Key("head", 2.2f, 0, 0, 0),
         };
         Write(skeleton, files, Lower, 2.4f, lower);
     }

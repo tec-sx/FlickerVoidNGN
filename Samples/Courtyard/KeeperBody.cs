@@ -34,6 +34,7 @@ public static class KeeperBody
     {
         public int Joint;
         public Vector3 Axis;
+        public float Middle;
         public float Amplitude;
         public float Phase;
         public bool IsOnce;
@@ -42,9 +43,17 @@ public static class KeeperBody
         {
             Joint = joint;
             Axis = axis;
+            Middle = 0;
             Amplitude = amplitude;
             Phase = phase;
             IsOnce = false;
+        }
+
+        public static Swing Around(int joint, Vector3 axis, float middle, float amplitude, float phase)
+        {
+            Swing swing = new Swing(joint, axis, amplitude, phase);
+            swing.Middle = middle;
+            return swing;
         }
 
         public static Swing Once(int joint, Vector3 axis, float amplitude)
@@ -80,18 +89,21 @@ public static class KeeperBody
 
         Swing[] stride = new Swing[]
         {
-            new Swing(skeleton.Find("thigh_l"), Vector3.UnitX, 0.45f, 0),
-            new Swing(skeleton.Find("thigh_r"), Vector3.UnitX, 0.45f, 0.5f),
-            new Swing(skeleton.Find("calf_l"), Vector3.UnitX, 0.3f, 0.75f),
-            new Swing(skeleton.Find("calf_r"), Vector3.UnitX, 0.3f, 0.25f),
+            new Swing(skeleton.Find("thigh_l"), Vector3.UnitX, 0.37f, 0),
+            new Swing(skeleton.Find("thigh_r"), Vector3.UnitX, 0.37f, 0.5f),
+            Swing.Around(skeleton.Find("calf_l"), Vector3.UnitX, 0.3f, 0.3f, 0.85f),
+            Swing.Around(skeleton.Find("calf_r"), Vector3.UnitX, 0.3f, 0.3f, 0.35f),
             new Swing(skeleton.Find("upperarm_l"), Vector3.UnitX, 0.3f, 0.5f),
             new Swing(skeleton.Find("upperarm_r"), Vector3.UnitX, 0.3f, 0),
+            Swing.Around(skeleton.Find("lowerarm_l"), Vector3.UnitX, -0.25f, 0.1f, 0.5f),
+            Swing.Around(skeleton.Find("lowerarm_r"), Vector3.UnitX, -0.25f, 0.1f, 0),
             new Swing(skeleton.Find("chest"), Vector3.UnitY, 0.08f, 0.5f),
         };
         ClipOptions walk = new ClipOptions();
         walk.RootMotion = RootMotionMode.Mover;
         walk.Events = new ClipEvent[] { new ClipEvent(StepEvent, 0.25f), new ClipEvent(StepEvent, 0.75f) };
         RawClip walkClip = Make(skeleton, "Walk", 1, stride, WalkSpeed);
+        SinkBetweenSteps(skeleton, walkClip);
         Write(files, Walk, walkClip, walk);
 
         Swing[] bend = new Swing[]
@@ -151,7 +163,7 @@ public static class KeeperBody
                 else
                 {
                     float turns = time / seconds + swing.Phase;
-                    angle = swing.Amplitude * MathF.Sin(turns * MathF.Tau);
+                    angle = swing.Middle + swing.Amplitude * MathF.Sin(turns * MathF.Tau);
                 }
 
                 JointTransform rest = pose[swing.Joint];
@@ -166,6 +178,22 @@ public static class KeeperBody
         }
 
         return clip;
+    }
+
+    /// <summary>The hips lowest as each foot lands, so that the legs reach the ground at both ends of a stride.</summary>
+    private static void SinkBetweenSteps(Skeleton skeleton, RawClip clip)
+    {
+        const float depth = 0.04f;
+        int pelvis = skeleton.Find("pelvis");
+        for (int frame = 0; frame < clip.FrameCount; frame++)
+        {
+            float stride = frame / (clip.FrameCount - 1f);
+            float apart = MathF.Sin(stride * MathF.Tau);
+            int index = frame * skeleton.JointCount + pelvis;
+            JointTransform hips = clip.Frames[index];
+            Vector3 lowered = hips.Translation - new Vector3(0, depth * apart * apart, 0);
+            clip.Frames[index] = new JointTransform(hips.Rotation, lowered, hips.Scale);
+        }
     }
 
     /// <summary>A clip of the seconds given with every joint at rest.</summary>

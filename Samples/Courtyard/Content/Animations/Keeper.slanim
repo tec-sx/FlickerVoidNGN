@@ -3,7 +3,7 @@
   "scopes": ["FullBody"],
   "nodes": [
     { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },
-    { "type": "feet", "id": "feet", "x": 300, "y": 80 },
+    { "type": "feet", "id": "feet", "lockDrift": 0.18, "x": 300, "y": 80 },
     { "type": "limbIk", "id": "leg_left", "limb": "Leg.Left", "x": 560, "y": 80 },
     { "type": "limbIk", "id": "leg_right", "limb": "Leg.Right", "x": 820, "y": 80 },
     { "type": "limbIk", "id": "arm_left", "limb": "Arm.Left", "x": 1080, "y": 80 },
