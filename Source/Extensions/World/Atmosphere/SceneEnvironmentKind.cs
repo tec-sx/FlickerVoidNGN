@@ -36,6 +36,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         SetRange("speed", 0, 86400);
         SetRange("startHour", 0, 23.999);
         SetRange("startDay", 1, 100000);
+        SetWhole("startDay");
         SetRange("latitude", -90, 90);
         SetRange("north", -360, 360);
         SetRange("declination", -23.44, 23.44);

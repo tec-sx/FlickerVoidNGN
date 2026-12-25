@@ -34,6 +34,7 @@ internal sealed class FoliageScatterKind : ComponentKind
         SetRange("radius", 0.25, 1000);
         SetRange("height", 1, 500);
         SetRange("seed", 0, int.MaxValue);
+        SetWhole("seed");
         Exclude(FoliageFieldKind.Key);
         _table = table;
     }

@@ -124,6 +124,46 @@ public sealed class ComponentViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ADecalShowsHowOftenItsPictureLiesEachWayAndItsOrderStaysWhole()
+    {
+        SceneEntity poster = _builder.Open(ComponentViewModelTestsBuilder.Marks, "Poster");
+        string before = poster.Entry.ToJsonString();
+        ComponentViewModel decal = _builder.Show(poster, "decal");
+        decal.Fields.Select(field => field.Label).Should().Equal("Material", "Opacity", "Order", "Tiling");
+        RangedNumberFieldViewModel order = (RangedNumberFieldViewModel)decal.Fields[2];
+        PairFieldViewModel tiling = (PairFieldViewModel)decal.Fields[3];
+        tiling.First.Should().Be(1);
+        poster.Entry.ToJsonString().Should().Be(before, "showing writes nothing");
+
+        tiling.Second = 6;
+        order.Value = 1.667;
+
+        poster.Entry["decal"]!.ToJsonString().Should().Be("""{"opacity":0.8,"tiling":[1,6],"order":2}""");
+        _builder.Scene.History.Undo();
+        poster.Entry["decal"]!.ToJsonString().Should().Be("""{"opacity":0.8,"tiling":[1,6]}""");
+        _builder.Scene.History.Undo();
+        poster.Entry.ToJsonString().Should().Be(before);
+    }
+
+    [Fact]
+    public void AScreenShowsEveryFieldSoItCanBeLaidOnAWall()
+    {
+        SceneEntity sign = _builder.Open(ComponentViewModelTestsBuilder.Marks, "Sign");
+        ComponentViewModel screen = _builder.Show(sign, "screen");
+        screen.Fields.Select(field => field.Label).Should().Equal("View", "Size", "Density", "Material", "Laid", "Pointer");
+        PairFieldViewModel size = (PairFieldViewModel)screen.Fields[1];
+        RangedNumberFieldViewModel laid = (RangedNumberFieldViewModel)screen.Fields[4];
+        size.Unit.Should().Be("m");
+        laid.Unit.Should().Be("m");
+
+        size.First = 0;
+        laid.Value = 0.3;
+
+        size.First.Should().Be(0.01, "a screen of no size is refused");
+        sign.Entry["screen"]!.ToJsonString().Should().Be("""{"view":"Sign.slview","size":[0.01,1.35],"laid":0.3}""");
+    }
+
+    [Fact]
     public void APerceiverShowsEveryFieldWithItsUnitAndWritesNoneUntilChanged()
     {
         SceneEntity keeper = _builder.Open(ComponentViewModelTestsBuilder.Keeper, "Keeper");

@@ -30,6 +30,7 @@ internal sealed class CoatKind : ComponentKind
         _resources = resources;
         SetFiles("file", new string[] { Coat.Extension });
         SetFiles("layers", new string[] { ".slmat" });
+        SetWhole("layer");
         SetDefaults("{ \"file\": \"\", \"layers\": [] }");
     }
 

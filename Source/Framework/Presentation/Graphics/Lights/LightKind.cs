@@ -36,6 +36,7 @@ internal sealed class LightKind : ComponentKind
         SetMinimum("intensity", 0);
         SetRange("range", 0.05, 10000);
         SetRange("sourceRadius", 0, 100);
+        SetWhole("layer");
         if (spot)
         {
             SetRange("innerAngle", 0, 88);

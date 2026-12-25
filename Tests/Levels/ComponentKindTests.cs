@@ -278,6 +278,60 @@ public sealed class ComponentKindTests : IDisposable
         string.Join("\n", faults).Should().BeEmpty();
     }
 
+    [Fact]
+    public void AKindNamesTheNumbersThatAreWholeSoToolsKeepThemWhole()
+    {
+        _builder.Build(KindExamples.Named);
+        List<string> faults = new List<string>();
+        foreach (KindExample example in KindExamples.All)
+        {
+            JsonObject? row = JsonNode.Parse(example.Row) as JsonObject;
+            if (row is null)
+            {
+                continue;
+            }
+
+            // An entity for each number of the row, with a fraction in it.
+            List<string> numbers = new List<string>();
+            StringBuilder entries = new StringBuilder("{ \"id\": \"0000000000000fff\", \"name\": \"First\" }");
+            foreach (KeyValuePair<string, JsonNode?> field in row)
+            {
+                if (field.Value is null || field.Value.GetValueKind() != JsonValueKind.Number)
+                {
+                    continue;
+                }
+
+                JsonObject broken = row.DeepClone().AsObject();
+                broken[field.Key] = Math.Floor(field.Value.GetValue<double>()) + 0.5;
+                AppendEntry(entries, numbers.Count, example.Kind, broken.ToJsonString(), example.Beside);
+                numbers.Add(field.Key);
+            }
+
+            string told;
+            _builder.LoadAgain(entries.ToString(), out told);
+            HashSet<string> whole = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string line in told.Split('\n'))
+            {
+                if (line.Contains("not a whole number", StringComparison.Ordinal))
+                {
+                    Match named = Regex.Match(line, "Example ([0-9]+)");
+                    whole.Add(numbers[int.Parse(named.Groups[1].Value, CultureInfo.InvariantCulture)]);
+                }
+            }
+
+            ComponentKind kind = _builder.Game.Components.Find(example.Kind)!;
+            foreach (string number in numbers)
+            {
+                if (kind.IsWhole(number) != whole.Contains(number))
+                {
+                    faults.Add(example.Kind + "." + number + (whole.Contains(number) ? " is whole, which its kind doesn't say" : " is no whole number, which its kind says"));
+                }
+            }
+        }
+
+        string.Join("\n", faults).Should().BeEmpty();
+    }
+
     // Every case of the row is an entity of one scene, loaded, drawn and written back.
     private void SweepRow(KindExample example, string where, List<string> faults)
     {

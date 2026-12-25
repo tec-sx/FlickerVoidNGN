@@ -34,6 +34,11 @@ public static class FieldFactory
             }
         }
 
+        if (type == typeof(Vector2))
+        {
+            return new PairFieldViewModel(property);
+        }
+
         if (type == typeof(Vector3))
         {
             ColorAttribute? color = property.GetAttribute<ColorAttribute>();

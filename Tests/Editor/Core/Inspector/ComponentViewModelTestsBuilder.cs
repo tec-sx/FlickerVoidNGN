@@ -40,6 +40,11 @@ internal sealed class ComponentViewModelTestsBuilder : IDisposable
         { "id": "00000000000000e1", "name": "Keeper", "transform": {}, "perceiver": { "sightRange": 12 }, "senses": { "calmSeconds": 0 } }
         """;
 
+    public const string Marks = """
+        { "id": "00000000000000f1", "name": "Poster", "transform": {}, "volume": { "shape": "box", "size": [1, 1.4, 0.2] }, "decal": { "opacity": 0.8 } },
+        { "id": "00000000000000f2", "name": "Sign", "transform": {}, "screen": { "view": "Sign.slview", "size": [2.1, 1.35] } }
+        """;
+
     private readonly EditorSceneTestsBuilder _scenes = new EditorSceneTestsBuilder();
 
     public EditorScene Scene

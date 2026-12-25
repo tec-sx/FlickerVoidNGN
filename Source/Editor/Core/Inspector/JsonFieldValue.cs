@@ -14,8 +14,8 @@ namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// One value inside a component's JSON on an entity, found by its keys from the component down; its type is read from the value it
-/// holds (a number, a switch, a text, three numbers, a rotation, a list of texts, an object). Writes go to its root, such as the edited
-/// scene, as a copy of the whole root with the value replaced.
+/// holds (a number, a switch, a text, two or three numbers, a rotation, a list of texts, an object). Writes go to its root, such as the
+/// edited scene, as a copy of the whole root with the value replaced.
 /// </summary>
 public sealed class JsonFieldValue : IEditableValue
 {
@@ -52,7 +52,9 @@ public sealed class JsonFieldValue : IEditableValue
         JsonArray? list = node as JsonArray;
         // An empty list whose kinds the root names tells that it is one.
         bool isRules = list is not null && list.Count == 0 && path.Length == 1 && root.GetForms(key) is not null;
-        Type = isRules ? typeof(JsonArray) : GetType(key, node);
+        Type type = isRules ? typeof(JsonArray) : GetType(key, node);
+        bool isWhole = type == typeof(float) && path.Length == 1 && root.IsWhole(key);
+        Type = isWhole ? typeof(int) : type;
     }
 
     public string Key { get; }
@@ -204,7 +206,7 @@ public sealed class JsonFieldValue : IEditableValue
         get { return null; }
     }
 
-    /// <summary>The range its root names for a number value, as an <see cref="EditRangeAttribute"/>; null for anything else.</summary>
+    /// <summary>The range its root names for a number, or for two, as an <see cref="EditRangeAttribute"/>; null for anything else.</summary>
     public TAttribute? GetAttribute<TAttribute>()
         where TAttribute : Attribute
     {
@@ -213,7 +215,7 @@ public sealed class JsonFieldValue : IEditableValue
             return null;
         }
 
-        if (Type != typeof(float) && Type != typeof(double) && Type != typeof(int))
+        if (Type != typeof(float) && Type != typeof(double) && Type != typeof(int) && Type != typeof(Vector2))
         {
             return null;
         }
@@ -328,6 +330,11 @@ public sealed class JsonFieldValue : IEditableValue
             return ReadFloat(node);
         }
 
+        if (Type == typeof(int))
+        {
+            return (int)Math.Round(ReadNumber(node));
+        }
+
         if (Type == typeof(bool))
         {
             JsonValue? value = node as JsonValue;
@@ -345,6 +352,17 @@ public sealed class JsonFieldValue : IEditableValue
             }
 
             return string.Empty;
+        }
+
+        if (Type == typeof(Vector2))
+        {
+            JsonArray? array = node as JsonArray;
+            if (array is null || array.Count < 2)
+            {
+                return Vector2.Zero;
+            }
+
+            return new Vector2(ReadFloat(array[0]), ReadFloat(array[1]));
         }
 
         if (Type == typeof(Vector3))
@@ -597,6 +615,15 @@ public sealed class JsonFieldValue : IEditableValue
             return JsonValue.Create(text);
         }
 
+        if (value is Vector2)
+        {
+            Vector2 pair = (Vector2)value;
+            JsonArray array = new JsonArray();
+            array.Add(Round(pair.X));
+            array.Add(Round(pair.Y));
+            return array;
+        }
+
         if (value is Vector3)
         {
             Vector3 vector = (Vector3)value;
@@ -672,6 +699,11 @@ public sealed class JsonFieldValue : IEditableValue
         JsonArray? array = node as JsonArray;
         if (array is not null)
         {
+            if (IsNumbers(array, 2))
+            {
+                return typeof(Vector2);
+            }
+
             if (IsNumbers(array, 3))
             {
                 return typeof(Vector3);
@@ -757,14 +789,21 @@ public sealed class JsonFieldValue : IEditableValue
 
     private static float ReadFloat(JsonNode? node)
     {
+        return (float)ReadNumber(node);
+    }
+
+    private static double ReadNumber(JsonNode? node)
+    {
         JsonValue? value = node as JsonValue;
         double number;
-        if (value is null || !value.TryGetValue(out number))
+        if (value is not null && value.TryGetValue(out number))
         {
-            return 0;
+            return number;
         }
 
-        return (float)number;
+        // One written here as a whole number reads as nothing else.
+        int whole;
+        return value is not null && value.TryGetValue(out whole) ? whole : 0;
     }
 
     private static double Round(float value)

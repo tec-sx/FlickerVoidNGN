@@ -22,6 +22,7 @@ internal sealed class FlockKind : ComponentKind
     {
         _flocks = flocks;
         SetRange("count", 1, FlockDescription.MostBoids);
+        SetWhole("count");
         SetRange("size", 1, 1000);
         SetRange("speed", 0.1, 100);
         SetRange("sight", 0.1, 100);

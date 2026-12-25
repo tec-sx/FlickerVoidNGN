@@ -42,6 +42,7 @@ internal sealed class VolumeKind : ComponentKind
         _shapes = shapes;
         _resources = resources;
         _volume = volume;
+        SetWhole("layer");
         if (volume == Fog)
         {
             SetRange("density", 0, MaximumDensity);

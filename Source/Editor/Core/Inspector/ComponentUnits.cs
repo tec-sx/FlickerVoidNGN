@@ -24,6 +24,8 @@ internal static class ComponentUnits
             case "soundPortal.closedLoss":
             case "soundMask.range":
             case "sightScreen.size":
+            case "screen.size":
+            case "screen.laid":
                 return "m";
             case "perceiver.interval":
             case "senses.noticeSeconds":

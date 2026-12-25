@@ -39,6 +39,12 @@ public interface IJsonRoot
     /// <summary>The lowest and highest a number field with the key takes, such as a fog's density of 0 or more; false for a free number.</summary>
     bool TryGetRange(string key, out double minimum, out double maximum);
 
+    /// <summary>Whether a number field of the object's own with the key takes whole numbers alone, such as a decal's order.</summary>
+    bool IsWhole(string key)
+    {
+        return false;
+    }
+
     /// <summary>The kinds a list of the object's own with the key takes where they are none of <see cref="Rules"/>, each with its fields; null for any other.</summary>
     IReadOnlyDictionary<string, RuleForm>? GetForms(string key)
     {

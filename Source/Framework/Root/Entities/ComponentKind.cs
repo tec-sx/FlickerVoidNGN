@@ -50,6 +50,7 @@ public abstract class ComponentKind
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private const int MaxKeyLength = 64;
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
+    private readonly HashSet<string> _whole = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> _namedTags = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<string> _excluded = new List<string>();
@@ -153,6 +154,18 @@ public abstract class ComponentKind
         minimum = range[0];
         maximum = range[1];
         return true;
+    }
+
+    /// <summary>Names a number field of the kind's rows that takes whole numbers alone, by the field's key; tools keep it whole.</summary>
+    public void SetWhole(string key)
+    {
+        _whole.Add(key);
+    }
+
+    /// <summary>Whether the number field with the key is a whole number, as <see cref="SetWhole"/> named it.</summary>
+    public bool IsWhole(string key)
+    {
+        return _whole.Contains(key);
     }
 
     /// <summary>

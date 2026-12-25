@@ -23,6 +23,7 @@ internal sealed class FoliageKind : ComponentKind
     {
         BelongsToWorld = true;
         SetRange("variant", -1, 3);
+        SetWhole("variant");
         SetRange("scale", 0.25, 4);
         Exclude(FoliageScatterKind.Key);
         Exclude(FoliageFieldKind.Key);

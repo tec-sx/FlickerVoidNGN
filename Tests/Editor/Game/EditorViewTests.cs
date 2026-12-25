@@ -35,6 +35,7 @@ public sealed class EditorViewTests : IDisposable
         EditorView view = _builder.Build();
         view.Game.UI!.AddViews(typeof(EditorViewTests).Assembly);
         _builder.Show("{ \"id\": \"0000000000000007\", \"name\": \"Sign\", \"transform\": { \"position\": [0, 0, 0] }, \"screen\": { \"view\": \"Sign.slview\", \"size\": [12, 12], \"density\": 4 } }");
+        view.IsDrawn("0000000000000007").Should().BeTrue("it needs no icon, not even before its first picture is drawn");
         _builder.Render();
 
         _builder.Render();
@@ -43,7 +44,6 @@ public sealed class EditorViewTests : IDisposable
         int red = (int)(middle & 0xFF);
         int green = (int)((middle >> 8) & 0xFF);
         red.Should().BeGreaterThan(2 * green, "the sign fills the middle");
-        view.IsDrawn("0000000000000007").Should().BeTrue("it is seen, so it needs no icon");
     }
 
     [Fact]

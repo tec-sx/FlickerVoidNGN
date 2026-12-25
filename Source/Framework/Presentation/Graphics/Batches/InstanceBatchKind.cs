@@ -32,6 +32,7 @@ internal sealed class InstanceBatchKind : ComponentKind
         _scenes = scenes;
         SetRange("minScale", 0.001, 1000);
         SetRange("maxScale", 0.001, 1000);
+        SetWhole("layer");
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)

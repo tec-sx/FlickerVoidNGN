@@ -32,6 +32,7 @@ internal sealed class MeshLookKind : ComponentKind
         : base(Key, 40)
     {
         Exclude("solid");
+        SetWhole("layer");
         _graphics = graphics;
         _scenes = scenes;
         _animators = animators;

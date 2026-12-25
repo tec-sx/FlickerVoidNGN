@@ -36,4 +36,27 @@ public sealed class NumberFieldViewModelTests
 
         color.Value.Should().Be(-4);
     }
+
+    [Fact]
+    public void AWholeNumberStaysWholeWhateverItIsDraggedTo()
+    {
+        NumberFieldViewModel order = (NumberFieldViewModel)_builder.Build("order");
+
+        order.Value.Should().Be(3);
+        order.Value = 4.667;
+
+        _builder.HeldJson("order").Should().Be("5");
+        order.Refresh();
+        order.Value.Should().Be(5);
+    }
+
+    [Fact]
+    public void AWholeNumberWideOfRangeGoesByOnesAndANarrowOneFillsTheSamePath()
+    {
+        RangedNumberFieldViewModel order = (RangedNumberFieldViewModel)_builder.Build("order");
+        RangedNumberFieldViewModel sides = (RangedNumberFieldViewModel)_builder.Build("sides");
+
+        order.DragStep.Should().Be(1);
+        sides.DragStep.Should().Be(0.1);
+    }
 }

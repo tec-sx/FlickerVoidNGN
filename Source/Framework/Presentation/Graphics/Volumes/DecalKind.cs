@@ -33,6 +33,8 @@ internal sealed class DecalKind : ComponentKind
         _shapes = shapes;
         SetRange("opacity", 0, 1);
         SetRange("order", -MostOrder, MostOrder);
+        SetWhole("order");
+        SetWhole("layer");
         SetRange("tiling", 0.01, 1000);
         SetFiles("material", new string[] { ".slmat" });
         SetDefaults("{ \"material\": \"\", \"opacity\": 1, \"order\": 0, \"tiling\": [1, 1] }");

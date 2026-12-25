@@ -26,6 +26,8 @@ public sealed class InventoryKind : ComponentKind
     public InventoryKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 75)
     {
+        SetWhole("capacity");
+        SetWhole("money");
         SetDefaults("{ \"capacity\": 0, \"maxWeight\": 0, \"money\": 0, \"items\": [], \"worn\": [] }");
         _definitions = definitions;
         _tags = tags;

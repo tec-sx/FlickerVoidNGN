@@ -200,6 +200,14 @@
       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" IsEnabled="{Binding !IsReadOnly}"
                 HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Value}" />
     </DataTemplate>
+    <DataTemplate DataType="inspector:PairFieldViewModel">
+      <controls:NumberStrip IsEnabled="{Binding !IsReadOnly}">
+        <shellInspector:DragNumberBox Value="{Binding First}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}" Unit="{Binding Unit}"
+                                      AutomationProperties.Name="{Binding Label, StringFormat='{}{0} first'}" />
+        <shellInspector:DragNumberBox Value="{Binding Second}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}" Unit="{Binding Unit}"
+                                      AutomationProperties.Name="{Binding Label, StringFormat='{}{0} second'}" />
+      </controls:NumberStrip>
+    </DataTemplate>
     <DataTemplate DataType="inspector:VectorFieldViewModel">
       <controls:NumberStrip IsEnabled="{Binding !IsReadOnly}">
         <shellInspector:DragNumberBox Value="{Binding X}" Axis="X" Unit="{Binding Unit}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} X'}" />

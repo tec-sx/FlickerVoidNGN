@@ -103,4 +103,11 @@ public sealed class ComponentJsonRoot : IJsonRoot
 
         return kind.TryGetRange(key, out minimum, out maximum);
     }
+
+    /// <summary>Whether the game's kind names the field a whole number (<see cref="Straylight.Framework.Entities.ComponentKind.SetWhole"/>).</summary>
+    public bool IsWhole(string key)
+    {
+        Straylight.Framework.Entities.ComponentKind? kind = _scene.View.Game.Components.Find(_kind);
+        return kind is not null && kind.IsWhole(key);
+    }
 }

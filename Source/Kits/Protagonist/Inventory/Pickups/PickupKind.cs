@@ -26,6 +26,7 @@ public sealed class PickupKind : ComponentKind
         : base(Key, 76)
     {
         BelongsToWorld = true;
+        SetWhole("count");
         SetDefaults("{ \"item\": \"\", \"count\": 1 }");
         _definitions = definitions;
         _tags = tags;

@@ -138,8 +138,8 @@ public class PanelRow : ContentControl
         if (!IsNested)
         {
             double needed = 0;
-            if (Content is NumberStrip || Content is VectorFieldViewModel || Content is RotationFieldViewModel ||
-                Content is ColorFieldViewModel || Content is Timelines.ButtonGroup)
+            if (Content is NumberStrip || Content is PairFieldViewModel || Content is VectorFieldViewModel ||
+                Content is RotationFieldViewModel || Content is ColorFieldViewModel || Content is Timelines.ButtonGroup)
             {
                 NumberStrip? strip = this.FindDescendantOfType<NumberStrip>();
                 if (strip is not null && strip.IsEffectivelyVisible)

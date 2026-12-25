@@ -15,6 +15,7 @@ internal sealed class ScreenKind : ComponentKind
 {
     public const string Key = "screen";
 
+    private const double LeastSize = 0.01;
     private const double MostLaid = 10;
 
     private readonly WorldScreens _screens;
@@ -28,8 +29,10 @@ internal sealed class ScreenKind : ComponentKind
         Exclude("decal");
         SetFiles("view", new string[] { ".slview" });
         SetFiles("material", new string[] { ".slmat" });
+        SetRange("size", LeastSize, WorldScreens.MostPixels);
         SetRange("density", 1, WorldScreens.MostPixels);
         SetRange("laid", 0, MostLaid);
+        SetDefaults("{ \"view\": \"\", \"size\": [2, 1], \"density\": 200, \"material\": \"\", \"laid\": 0, \"pointer\": false }");
         SetStart("{ \"view\": \"\", \"size\": [2, 1] }");
         _screens = screens;
     }
