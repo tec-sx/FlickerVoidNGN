@@ -316,7 +316,9 @@ public sealed class SolidTable : IDisposable
             }
         }
 
-        _graphics.Meshes.AddOwned(entity, mesh, materials, MeshFlags.None);
+        // Such a texture runs on over solids side by side and along round walls, so what is painted on them lies by it.
+        MeshFlags flags = _sharedTextures[row] ? MeshFlags.MetricUv : MeshFlags.None;
+        _graphics.Meshes.AddOwned(entity, mesh, materials, flags);
         _material[0] = null!;
     }
 

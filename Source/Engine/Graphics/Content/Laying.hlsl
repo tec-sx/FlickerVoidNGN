@@ -299,6 +299,10 @@ bool LayCoat(FrameData frame, Coat coat, Wall wall, Place place, Material base, 
         float3 grow = coat.X.xyz * amounts.GrowX[channel] + coat.Y.xyz * amounts.GrowY[channel] + coat.Z.xyz * amounts.GrowZ[channel];
         grow -= place.Normal * dot(grow, place.Normal);
 
+        // Its edge is never sharper than the pixels show.
+        float pixelGrow = abs(dot(grow, place.PositionX)) + abs(dot(grow, place.PositionY));
+        material.Edge = clamp(pixelGrow, material.Edge, 1);
+
         // What lies deeper is seen through the hole it makes: the view goes on down to its floor, and where the ground beside the hole
         // comes before that, it ends on the broken side. One less than half a pixel deep has neither.
         float deep = -material.Thickness;

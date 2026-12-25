@@ -26,7 +26,7 @@ public sealed class PictureWindow : TextWindow
         ref readonly GraphicsStatistics drawn = ref _graphics.Statistics;
         line.Add("Looks ").Add(drawn.Looks).Add(", lights ").Add(drawn.Lights).Add(", volumes ").Add(drawn.Volumes).Add(", batches ").Add(drawn.Batches).End();
         RenderStatistics picture = _graphics.MainView.Renderer.Statistics;
-        line.Add("Drawn ").Add(picture.Drawn).Add(", laid ").Add(picture.LaidDraws).Add(", decals ").Add(picture.DecalsDrawn).Add(" of ").Add(drawn.Decals).End();
+        line.Add("Drawn ").Add(picture.Drawn).Add(", laid ").Add(picture.LaidDraws).Add(", decals ").Add(picture.DecalsDrawn).Add(" of ").Add(drawn.Decals).Add(", coats ").Add(picture.CoatsDrawn).Add(" of ").Add(drawn.Coats).End();
         line.Add("Moved ").Add(drawn.MovedRows).Add(", poses ").Add(drawn.Poses).Add(", changed ").Add(drawn.PosesChanged).Add(", views ").Add(drawn.Views).End();
         line.AddTime("Write", drawn.WriteMilliseconds).End();
         line.AddTime("Draw", drawn.DrawMilliseconds).End();

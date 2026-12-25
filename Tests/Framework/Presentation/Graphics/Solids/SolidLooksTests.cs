@@ -1,5 +1,6 @@
 using System.Numerics;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Solids;
 
@@ -36,6 +37,26 @@ public sealed class SolidLooksTests : IDisposable
         game.Components.Find("meshLook")!.Has(couch).Should().BeFalse();
         uint[] pixels = _builder.ReadPixels();
         pixels[Middle].Should().NotBe(pixels[0], "the couch covers the middle and not the corner");
+    }
+
+    [Theory]
+    [InlineData(true, MeshFlags.MetricUv)]
+    [InlineData(false, MeshFlags.None)]
+    public void PaintLiesByTheTextureOfASolidThatSharesItWithThoseBesideIt(bool shares, MeshFlags expected)
+    {
+        Game game = _builder.WithGraphics().Build();
+        Entity wall = game.Entities.Create();
+        Transform place = Transform.Identity;
+        game.Transforms.Add(wall, in place, Entity.None);
+        SolidDescription description = new SolidDescription();
+        description.Shape = Solid.Box(new Vector3(4, 3, 0.2f));
+        description.File = string.Empty;
+        description.Material = string.Empty;
+        description.SharesTexture = shares;
+
+        game.Solids.Add(wall, in description);
+
+        game.Graphics!.Meshes.GetFlags(wall).Should().Be(expected);
     }
 
     [Fact]

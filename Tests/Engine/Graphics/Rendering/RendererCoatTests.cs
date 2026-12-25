@@ -94,6 +94,38 @@ public sealed class RendererCoatTests : IDisposable
     }
 
     [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0.3f, 0)]
+    [InlineData(1, 60)]
+    public void AnEdgeIsAsSmoothAsThePixelsAreLarge(float over, float slant)
+    {
+        // The amount grows over so many metres and the paint begins at half of it, within less than a pixel: how much of a row of pixels is painted
+        // must follow as the floor moves by parts of one.
+        Renderer renderer = _builder.Build();
+        renderer.DebugView = DebugView.Albedo;
+        _builder.Place(_builder.AddFloorMesh("Floor", false), 1, Matrix4x4.Identity);
+        Coat coat = PaintFloor(place => Math.Clamp(0.5f - (place.X / over), 0, 1));
+        MaterialHandle red = LoadPaint("Red", RedPaint, ", \"edge\": 0.02");
+        LookFrom(90 - slant, 0);
+        PutOn(0, coat, Matrix4x4.Identity, red);
+
+        for (int step = 0; step < 8; step++)
+        {
+            Matrix4x4 world = Matrix4x4.CreateTranslation(step / 8f / 16, 0, 0);
+            _builder.Scene.Meshes.World[0] = world;
+            _builder.Scene.Coats.World[0] = world;
+            uint[] pixels = _builder.Render();
+            float painted = 0;
+            for (int x = 20; x < 44; x++)
+            {
+                painted += 1 - (RendererTestsBuilder.Green(RendererTestsBuilder.Pixel(pixels, x, Middle)) / 255f);
+            }
+
+            painted.Should().BeApproximately(Middle - 20 + (step / 8f), 0.05f);
+        }
+    }
+
+    [Theory]
     [InlineData(35, 1, 1)]
     [InlineData(-110, 1.6f, 1)]
     [InlineData(20, 1.6f, 1.6f)]
