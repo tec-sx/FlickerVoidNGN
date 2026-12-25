@@ -348,6 +348,20 @@ public sealed class MaterialEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public void GroupsWhatSaysHowTheMaterialLies()
+    {
+        _builder.WithMaterial("Moss.slmat", """{ "parameters": { "settle": 0.8 } }""");
+        MaterialEditorViewModel editor = _builder.Build();
+
+        editor.SelectedMaterial = "Moss.slmat";
+
+        MaterialSectionViewModel laying = editor.Sections.Single(static section => section.Title == "Laying");
+        laying.Parameters.Select(static row => row.Label).Should().Equal("Parallax", "Settle", "Edge", "Flatten", "Stain", "Thickness");
+        laying.Note.Should().Contain("1 overridden");
+        editor.Sections[0].Parameters.Should().NotContain(static row => row.Label == "Settle");
+    }
+
+    [Fact]
     public void ClearsThePreviousPreviewWhenTheNextMaterialCannotBeRendered()
     {
         _builder.WithMaterial("Brick.slmat", """{ "parameters": {} }""");

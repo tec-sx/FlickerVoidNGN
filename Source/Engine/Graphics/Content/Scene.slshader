@@ -27,6 +27,20 @@
     // the row, the darkest the first, so one grey painting gives many fronts, cars or coats.
     { "name": "palette", "type": "texture", "default": null },
     // The palette's row, from the top.
-    { "name": "paletteRow", "type": "float", "default": 0, "minimum": 0, "maximum": 255 }
+    { "name": "paletteRow", "type": "float", "default": 0, "minimum": 0, "maximum": 255 },
+    // How much of its relief's height the view sees as depth, with a shadow and hollows of its own; 0 tilts the light only. A
+    // cutout, glass and a master that draws both sides have none.
+    { "name": "parallax", "type": "float", "default": 0, "minimum": 0, "maximum": 1 },
+    // The rest say how the material lies where it is laid over another surface, as a decal or a painted layer.
+    // Where it lies first: above 0 in the low places, as moss, water and dust; below 0 on the high ones, as worn paint and snow.
+    { "name": "settle", "type": "float", "default": 0, "minimum": -1, "maximum": 1 },
+    // How soft its edge is; it breaks along the painting's own relief.
+    { "name": "edge", "type": "float", "default": 0.25, "minimum": 0.02, "maximum": 1 },
+    // How much it hides the relief beneath: thin paint 0, water 1.
+    { "name": "flatten", "type": "float", "default": 1, "minimum": 0, "maximum": 1 },
+    // How much it tints what is beneath in place of covering it, as a leak, damp and soot do.
+    { "name": "stain", "type": "float", "default": 0, "minimum": 0, "maximum": 1 },
+    // How far it stands off the surface, in metres: above 0 its edge is raised, below 0 it lies deeper, as brick under plaster.
+    { "name": "thickness", "type": "float", "default": 0, "minimum": -0.1, "maximum": 0.1 }
   ]
 }

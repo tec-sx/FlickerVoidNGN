@@ -17,16 +17,17 @@ float3 VaryTint(float3 color, float3 position, float variation, float size)
     return color * (1 + (shade * 2 - 1) * variation * 0.25);
 }
 
-// Lays a layer of the tint, times its painting where it has one (its alpha is where it lies), over the color by the amount.
-float3 LayOver(float3 color, uint painting, float3 tint, float scale, float amount, SamplerState sampler, float2 uv)
+// Lays a layer of the tint, times its painting where it has one (its alpha is where it lies), over the surface's color by the
+// amount.
+float3 LayOver(Surface surface, uint painting, float3 tint, float scale, float amount, SamplerState sampler)
 {
     float3 layer = tint;
     if (painting != None)
     {
-        float4 painted = Textures[NonUniformResourceIndex(painting)].Sample(sampler, uv * scale);
+        float4 painted = ReadBeside(Textures[NonUniformResourceIndex(painting)], sampler, surface, scale);
         layer *= painted.rgb;
         amount *= painted.a;
     }
 
-    return lerp(color, layer, saturate(amount));
+    return lerp(surface.Albedo.rgb, layer, saturate(amount));
 }

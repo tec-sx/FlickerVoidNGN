@@ -8,6 +8,6 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     Surface surface = ReadSurface(input, draw, material);
     surface.Albedo.rgb = VaryTint(surface.Albedo.rgb, input.WorldPosition, parameters.Variation, parameters.VariationScale);
     SamplerState sampler = Samplers[draw.Sampler];
-    surface.Albedo.rgb = LayOver(surface.Albedo.rgb, parameters.Rust, parameters.RustTint, parameters.RustScale, parameters.RustAmount, sampler, input.Uv);
+    surface.Albedo.rgb = LayOver(surface, parameters.Rust, parameters.RustTint, parameters.RustScale, parameters.RustAmount, sampler);
     return surface;
 }

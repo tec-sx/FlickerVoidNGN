@@ -16,4 +16,7 @@ public enum MaterialFlags : byte
 
     /// <summary>Its master draws both sides of its surfaces.</summary>
     TwoSided = 4,
+
+    /// <summary>The view goes down into its painting's relief (its parallax is above 0).</summary>
+    Deep = 8,
 }

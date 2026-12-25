@@ -185,6 +185,9 @@ public sealed class RenderContext
     /// <summary>Whether opaque surfaces are drawn flat instead of lit.</summary>
     public bool FlatLook { get; internal set; }
 
+    /// <summary>Whether the view goes down into the reliefs of materials that have depth.</summary>
+    public bool Parallax { get; internal set; } = true;
+
     /// <summary>Whether the scene's water is drawn, and the bindless index of what its shaders read this frame, or none without water in view.</summary>
     public bool DrawsWater { get; internal set; }
     public uint Water { get; internal set; } = GpuLight.None;

@@ -9,7 +9,7 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     if (parameters.Paint != None)
     {
         SamplerState sampler = Samplers[draw.Sampler];
-        float4 painted = Textures[NonUniformResourceIndex(parameters.Paint)].Sample(sampler, input.Uv * parameters.PaintScale);
+        float4 painted = ReadBeside(Textures[NonUniformResourceIndex(parameters.Paint)], sampler, surface, parameters.PaintScale);
         paint *= painted.rgb;
         amount *= painted.a;
     }

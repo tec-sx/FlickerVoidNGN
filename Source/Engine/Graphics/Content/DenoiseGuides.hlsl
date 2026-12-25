@@ -93,7 +93,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         if (drawn.a != 0)
         {
             WaterLook look = LoadWaterBody(frame, uint(abs(drawn.a)) - 1).Look;
-            surface.Flags = 0;
+            surface.Greyed = false;
             albedo = lerp(look.Scatter, look.FoamColor, drawn.b);
             alpha = sqrt(pow(HighlightAlpha(look.Gloss), 2) + 2 * drawn.r);
             specular = EnvBRDFApprox2(WaterReflectance * look.Reflection, alpha, dot(normal, toCamera)) * (1 - drawn.b);
@@ -103,7 +103,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 indoorPoint = IndoorPoint(worldPosition, normal);
     albedo = MuteOutside(frame, albedo, indoorPoint);
     specular = MuteOutside(frame, specular, indoorPoint);
-    if ((surface.Flags & FlagGreyed) != 0)
+    if (surface.Greyed)
     {
         albedo = dot(albedo, float3(0.2126, 0.7152, 0.0722));
     }

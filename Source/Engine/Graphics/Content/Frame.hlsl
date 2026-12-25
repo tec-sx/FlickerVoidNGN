@@ -122,6 +122,8 @@ struct FrameData
     float4 GroundColorRect;
     // What the water's shaders share this frame (Water.hlsl), None without water in view.
     uint Water;
+    // 1 while the view goes down into the reliefs of materials that have depth (Paint.hlsl), else 0.
+    float Parallax;
     // The wind (Wind.cs): the way it blows over the ground, its mean speed in metres a second, how far gusts take it from that, how
     // far the air has gone and the seconds of weather, now and the frame before.
     float2 WindAlong;
@@ -255,6 +257,7 @@ FrameData LoadFrame(uint index)
     frame.GroundColor = buffer.Load<uint>(640);
     frame.GroundColorRect = buffer.Load<float4>(656);
     frame.Water = buffer.Load<uint>(644);
+    frame.Parallax = buffer.Load<float>(648);
     frame.WindAlong = buffer.Load<float2>(672);
     frame.WindSpeed = buffer.Load<float>(680);
     frame.WindGust = buffer.Load<float>(684);

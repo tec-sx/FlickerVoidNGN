@@ -33,7 +33,7 @@ public sealed class DrawList
     public int[] Master = Array.Empty<int>();
     public MaterialFlags[] MaterialFlags = Array.Empty<MaterialFlags>();
 
-    /// <summary>What the pass drawing now draws the draw with: the geometry pass its master, the coverage pass after it its kind.</summary>
+    /// <summary>What the pass drawing now draws the draw with: the geometry pass its master, plain or laid, the coverage pass after it its kind.</summary>
     public int[] Group = Array.Empty<int>();
     public GpuBuffer?[] Indices = Array.Empty<GpuBuffer?>();
 

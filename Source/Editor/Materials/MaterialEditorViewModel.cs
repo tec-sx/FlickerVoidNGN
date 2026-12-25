@@ -544,6 +544,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
         MaterialSectionViewModel surface = new MaterialSectionViewModel("Parameters", nameof(LucideIcons.Shader), true);
         MaterialSectionViewModel light = new MaterialSectionViewModel("Lighting", nameof(LucideIcons.Sun), false);
         MaterialSectionViewModel textures = new MaterialSectionViewModel("Textures", nameof(LucideIcons.Texture), false);
+        MaterialSectionViewModel laying = new MaterialSectionViewModel("Laying", nameof(LucideIcons.Layers), false);
         MaterialSectionViewModel master = new MaterialSectionViewModel("Master", nameof(LucideIcons.Nested), false);
         IReadOnlyList<ShaderParameter> parameters = lineage.GetParameters(_declared);
         foreach (ShaderParameter parameter in parameters)
@@ -565,6 +566,10 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
             {
                 section = textures;
             }
+            else if (parameter.Name is "parallax" or "settle" or "edge" or "flatten" or "stain" or "thickness")
+            {
+                section = laying;
+            }
 
             rows.Add(row);
             section.Parameters.Add(row);
@@ -572,7 +577,7 @@ public sealed partial class MaterialEditorViewModel : ObservableObject, IDisposa
 
         Parameters = rows;
         List<MaterialSectionViewModel> sections = new List<MaterialSectionViewModel>();
-        MaterialSectionViewModel[] groups = new MaterialSectionViewModel[] { surface, light, textures, master };
+        MaterialSectionViewModel[] groups = new MaterialSectionViewModel[] { surface, light, textures, laying, master };
         foreach (MaterialSectionViewModel section in groups)
         {
             if (section.Parameters.Count > 0)

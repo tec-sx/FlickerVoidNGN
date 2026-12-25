@@ -9,13 +9,14 @@ namespace Straylight.Tools.Builder.Textures;
 /// <summary>
 /// Makes an image (PNG, JPEG, TGA or BMP) an sRGB texture with its full mip chain, in <c>Name.dds</c>: as its
 /// <c>Name.png.sltexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
-/// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c> (BC4, half of BC7's size), when its settings ask for one.
+/// mask), else whole as BC7; and its relief, in <c>Name.relief.dds</c> (BC4, half of BC7's size), when its settings ask for one: from
+/// a picture of heights they name, else from its own brightness.
 /// </summary>
 public sealed class TextureImporter : IAssetImporter
 {
     public string Name => "Texture";
 
-    public int Version => 6;
+    public int Version => 7;
 
     public IReadOnlyList<string> Extensions { get; } = [".png", ".jpg", ".jpeg", ".tga", ".bmp"];
 
@@ -30,8 +31,7 @@ public sealed class TextureImporter : IAssetImporter
             return;
         }
 
-        ImageResult decoded = ImageResult.FromMemory(encoded, ColorComponents.RedGreenBlueAlpha);
-        TextureEdits source = new(decoded.Data, decoded.Width, decoded.Height);
+        TextureEdits source = Decode(encoded);
         TextureEdits edited = source.Apply(settings);
         DdsImage image;
         if (settings.Compression == TextureCompression.None)
@@ -45,12 +45,48 @@ public sealed class TextureImporter : IAssetImporter
         }
 
         Write(context, image);
-        if (settings.Relief)
+        if (!string.IsNullOrEmpty(settings.Height))
         {
-            byte[] heights = RaiseRelief(edited.Rgba);
-            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc4UNorm);
-            Write(context, relief, ".relief.dds");
+            TextureEdits heights = ReadHeights(context, settings, source);
+            WriteRelief(context, heights);
         }
+        else if (settings.Relief)
+        {
+            WriteRelief(context, edited);
+        }
+    }
+
+    /// <summary>The picture of heights the settings name, cropped to the part of it that lies over the part kept of the image, and shrunk to the same limit.</summary>
+    private static TextureEdits ReadHeights(AssetImportContext context, TextureSettings settings, TextureEdits image)
+    {
+        string fullPath = context.GetSourceFullPath(settings.Height!);
+        context.AddDependency(fullPath);
+        if (!File.Exists(fullPath))
+        {
+            throw new FileNotFoundException("The height picture " + settings.Height + " doesn't exist.", fullPath);
+        }
+
+        byte[] encoded = File.ReadAllBytes(fullPath);
+        TextureEdits whole = Decode(encoded);
+        int cropX = settings.CropX * whole.Width / image.Width;
+        int cropY = settings.CropY * whole.Height / image.Height;
+        int cropWidth = settings.CropWidth * whole.Width / image.Width;
+        int cropHeight = settings.CropHeight * whole.Height / image.Height;
+        TextureEdits cropped = whole.Crop(cropX, cropY, cropWidth, cropHeight);
+        return cropped.ShrinkTo(settings.MaxSize);
+    }
+
+    private static TextureEdits Decode(byte[] encoded)
+    {
+        ImageResult decoded = ImageResult.FromMemory(encoded, ColorComponents.RedGreenBlueAlpha);
+        return new TextureEdits(decoded.Data, decoded.Width, decoded.Height);
+    }
+
+    private static void WriteRelief(AssetImportContext context, TextureEdits image)
+    {
+        byte[] heights = RaiseRelief(image.Rgba);
+        DdsImage relief = context.Textures.Compress(heights, image.Width, image.Height, PixelFormat.Bc4UNorm);
+        Write(context, relief, ".relief.dds");
     }
 
     /// <summary>The image's brightness as grey heights, the brightest paint highest.</summary>

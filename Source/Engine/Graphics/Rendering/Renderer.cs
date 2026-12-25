@@ -305,6 +305,12 @@ public sealed class Renderer : IDisposable
     /// </summary>
     public bool FlatLook { get; set; }
 
+    /// <summary>
+    /// Whether the view goes down into the reliefs of materials that have depth (their <c>parallax</c>), with shadows and hollows of
+    /// their own; on by default. Off, they tilt the light alone, and every surface is drawn by the plain shaders.
+    /// </summary>
+    public bool Parallax { get; set; } = true;
+
     /// <summary>Whether the canvas the mood names is drawn; on by default, and the editor's viewport can leave it out.</summary>
     public bool Canvas { get; set; } = true;
 
@@ -629,6 +635,7 @@ public sealed class Renderer : IDisposable
         context.LiveProbes = LiveProbes;
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
+        context.Parallax = Parallax;
         context.DrawsWater = Water && !FlatLook;
         context.Sky = Sky;
         context.Canvas = TextureHandle.None;

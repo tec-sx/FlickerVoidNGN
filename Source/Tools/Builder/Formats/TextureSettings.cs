@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using System.Text.Json.Serialization;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Tools.Builder.Formats;
 
@@ -30,6 +31,13 @@ public sealed record TextureSettings
     /// its brush strokes: the brightest paint stands highest, as deep as the material's <c>reliefDepth</c>.
     /// </summary>
     public bool Relief { get; set; }
+
+    /// <summary>
+    /// A picture of heights to raise the relief from in place of the image's own brightness, the brightest highest, by its path in
+    /// the content folder: as painted, made or scanned beside the image. It may be of another size, and is cropped and shrunk with it.
+    /// </summary>
+    [EditFile(".png", ".jpg", ".jpeg", ".tga", ".bmp")]
+    public string? Height { get; set; }
 
     /// <summary>The largest width or height the texture keeps; a larger image is halved until it fits. 0 keeps its size.</summary>
     [Range(0, 16384)]

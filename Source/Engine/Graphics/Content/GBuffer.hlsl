@@ -1,5 +1,5 @@
 // How the G-buffer's targets (GBuffer.cs) hold a surface, shared by the geometry pass that writes them and the passes that read
-// them, and the MeshFlags its material target carries.
+// them, and the MeshFlags the geometry pass asks for.
 
 #pragma once
 
@@ -33,12 +33,19 @@ float3 DecodeNormal(float2 folded)
     return normalize(normal);
 }
 
-// The material target's four bytes: the low and high byte of the material's bindless index, how thick the paint stands and the
-// mesh's flags.
-float4 EncodeMaterial(uint material, float thickness, uint flags)
+// The material target's four bytes: the low and high byte of the material's place, how thick the paint stands, and in the last how
+// much of the sun the surface's own relief keeps off it (four bits), how much of the light around it (three), and whether it is
+// greyed.
+float4 EncodeMaterial(uint material, float thickness, float shade, float hollow, uint flags)
 {
-    float2 index = float2(material & 0xFF, (material >> 8) & 0xFF) / 255;
-    return float4(index, thickness, float(flags & 0xFF) / 255);
+    float2 place = float2(material & 0xFF, (material >> 8) & 0xFF) / 255;
+    uint last = uint(round(saturate(shade) * 15)) | (uint(round(saturate(hollow) * 7)) << 4);
+    if ((flags & FlagGreyed) != 0)
+    {
+        last |= 128;
+    }
+
+    return float4(place, thickness, float(last) / 255);
 }
 
 // What the material target holds at a pixel.
@@ -46,7 +53,9 @@ struct SurfaceMaterial
 {
     uint Material;
     float Thickness;
-    uint Flags;
+    float Shade;
+    float Hollow;
+    bool Greyed;
 };
 
 SurfaceMaterial DecodeMaterial(float4 bytes)
@@ -55,6 +64,8 @@ SurfaceMaterial DecodeMaterial(float4 bytes)
     SurfaceMaterial decoded;
     decoded.Material = values.x | (values.y << 8);
     decoded.Thickness = bytes.z;
-    decoded.Flags = values.w;
+    decoded.Shade = float(values.w & 15) / 15;
+    decoded.Hollow = float((values.w >> 4) & 7) / 7;
+    decoded.Greyed = (values.w & 128) != 0;
     return decoded;
 }

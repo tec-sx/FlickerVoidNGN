@@ -1,8 +1,10 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -234,6 +236,49 @@ internal sealed class RendererTestsBuilder : IDisposable
         _graphics.Files.Add(name, bytes);
         Texture texture = _graphics.Resources.Load<Texture>(name);
         return texture.Handle;
+    }
+
+    /// <summary>Writes a picture's built file, a colour a texel as RGBA bytes packed in a uint, for materials to name.</summary>
+    public void AddPicture(string name, int width, int height, uint[] colors)
+    {
+        TextureDescription description = new TextureDescription(width, height, PixelFormat.Rgba8UNormSrgb, TextureUsage.ShaderRead);
+        ReadOnlySpan<byte> pixels = MemoryMarshal.AsBytes(new ReadOnlySpan<uint>(colors));
+        byte[] bytes = DdsFile.Write(description, pixels);
+        _graphics.Files.Add(name, bytes);
+    }
+
+    /// <summary>Writes the built relief of a square picture, a height a texel, with its smaller levels.</summary>
+    public void AddRelief(string name, int size, byte[] heights)
+    {
+        TextureDescription description = new TextureDescription(size, size, PixelFormat.R8UNorm, TextureUsage.ShaderRead);
+        List<byte> levels = new List<byte>(heights);
+        byte[] level = heights;
+        int count = 1;
+        for (int width = size / 2; width > 0; width /= 2)
+        {
+            byte[] smaller = new byte[width * width];
+            for (int texel = 0; texel < smaller.Length; texel++)
+            {
+                int at = ((texel / width) * width * 4) + ((texel % width) * 2);
+                int sum = level[at] + level[at + 1] + level[at + (width * 2)] + level[at + (width * 2) + 1];
+                smaller[texel] = (byte)(sum / 4);
+            }
+
+            levels.AddRange(smaller);
+            level = smaller;
+            count++;
+        }
+
+        description.MipLevels = count;
+        byte[] bytes = DdsFile.Write(description, levels.ToArray());
+        _graphics.Files.Add(name, bytes);
+    }
+
+    /// <summary>Writes a material's file and loads it.</summary>
+    public MaterialHandle LoadMaterial(string name, string json)
+    {
+        _graphics.Files.Add(name, json);
+        return _graphics.Resources.Load<Material>(name).Handle;
     }
 
     /// <summary>Writes the model as its built file and loads it through the Resource Manager.</summary>

@@ -462,6 +462,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         }
     }
 
+    shadow *= 1 - surface.Shade;
     float sun = (1 - frame.Ambient) * lerp(1, shadow, frame.ShadowDarkness);
 
     float occlusion = screenShadows.r;
@@ -471,6 +472,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         occlusion = 1 - frame.AmbientOcclusion * (1 - reached);
     }
 
+    occlusion *= 1 - surface.Hollow;
     float3 indoorPoint = IndoorPoint(worldPosition, normal);
     float3 ambient = frame.Ambient * IndoorAmbient(frame, indoorPoint) + SampleProbes(frame, worldPosition, normal, toCamera);
     float3 sunLight = sun * frame.SunLight;
@@ -500,7 +502,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     }
 
     color = MuteOutside(frame, color, indoorPoint);
-    if ((surface.Flags & FlagGreyed) != 0)
+    if (surface.Greyed)
     {
         color = dot(color, float3(0.2126, 0.7152, 0.0722));
     }

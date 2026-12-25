@@ -6,7 +6,9 @@ namespace Straylight.Engine.Graphics.Materials;
 /// <summary>
 /// A <c>Name.slmaster</c> file, a master material: how light treats its surfaces and the parameters of its own that its instances
 /// set, after the scene shader's, read by the <c>SurfaceOf</c> function of the <c>Name.hlsl</c> beside it, which the content build
-/// compiles into the master's geometry pass (<c>Name.GeometryMain.spv</c>), or for glass its transparent pass (<c>Name.TransparentMain.spv</c>).
+/// compiles into the master's geometry pass (<c>Name.GeometryMain.spv</c>), or for glass its transparent pass
+/// (<c>Name.TransparentMain.spv</c>), and once more (<c>NameLaid.GeometryMain.spv</c>) for draws that have more to them than a flat
+/// painting, so the rest pay nothing for it.
 /// </summary>
 public sealed class MasterFile
 {
@@ -40,12 +42,13 @@ public sealed class MasterFile
         }
     }
 
-    /// <summary>The path of a master's compiled pixel shader for the entry point, beside its file.</summary>
-    public static string GetShaderPath(string masterPath, string entryPoint)
+    /// <summary>The path of a master's compiled pixel shader for the entry point, beside its file: the plain one, or the laid one.</summary>
+    public static string GetShaderPath(string masterPath, string entryPoint, bool laid)
     {
         int length = masterPath.Length - Extension.Length;
         ReadOnlySpan<char> stem = masterPath.AsSpan(0, length);
-        return string.Concat(stem, ".", entryPoint, ".spv");
+        string dot = laid ? "Laid." : ".";
+        return string.Concat(stem, dot, entryPoint, ".spv");
     }
 
     public static bool IsMaster(string path)

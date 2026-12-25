@@ -121,6 +121,73 @@ public sealed class TextureImporterTests : IDisposable
     }
 
     [Fact]
+    public void TakesTheReliefFromAHeightPictureOfItsOwn()
+    {
+        _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
+        _files.WithImage("Paint Height.tga", 8, 4, HalfWhiteHalfBlack());
+        _files.WithSource("Paint.tga.sltexture", """{ "height": "Paint Height.tga" }""");
+
+        DdsImage relief = BuildOne("Paint.relief.dds");
+
+        relief.Width.Should().Be(8);
+        ColorRgba32[] texels = new BcDecoder().DecodeRaw(relief.Data[..16], 8, 4, CompressionFormat.Bc4);
+        texels[0].r.Should().BeGreaterThan(250);
+        texels[7].r.Should().BeLessThan(5);
+    }
+
+    [Fact]
+    public void CropsAndShrinksAHeightPictureOfAnotherSizeAsItsImage()
+    {
+        // The height picture is twice the image's size; the image's right half is black in it.
+        byte[] heights = new byte[16 * 8 * 4];
+        for (int texel = 0; texel < 128; texel++)
+        {
+            byte grey = texel % 16 < 8 ? (byte)255 : (byte)0;
+            heights[texel * 4] = grey;
+            heights[(texel * 4) + 1] = grey;
+            heights[(texel * 4) + 2] = grey;
+            heights[(texel * 4) + 3] = 255;
+        }
+
+        _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
+        _files.WithImage("Paint Height.tga", 16, 8, heights);
+        _files.WithSource("Paint.tga.sltexture", """{ "height": "Paint Height.tga", "cropX": 4, "cropWidth": 4 }""");
+
+        DdsImage relief = BuildOne("Paint.relief.dds");
+
+        relief.Width.Should().Be(8);
+        relief.Height.Should().Be(8);
+        ColorRgba32[] texels = new BcDecoder().DecodeRaw(relief.Data[..32], 8, 8, CompressionFormat.Bc4);
+        texels.Should().OnlyContain(static texel => texel.r < 5, "only the dark half is kept");
+    }
+
+    [Fact]
+    public void BuildsTheImageAgainWhenItsHeightPictureChanges()
+    {
+        _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
+        _files.WithImage("Paint Height.tga", 8, 4, HalfWhiteHalfBlack());
+        _files.WithSource("Paint.tga.sltexture", """{ "height": "Paint Height.tga" }""");
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        _files.WithImage("Paint Height.tga", 8, 4, HalfRedHalfBlue());
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Built.Should().Contain("Paint.tga");
+    }
+
+    [Fact]
+    public void AMissingHeightPictureFails()
+    {
+        _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
+        _files.WithSource("Paint.tga.sltexture", """{ "height": "Lost.png" }""");
+
+        BuildReport report = _files.BuildAll(_files.Build());
+
+        report.Failed.Should().ContainSingle().Which.Message.Should().Contain("Lost.png");
+    }
+
+    [Fact]
     public void RaisesNoReliefUnlessTheSettingsAskForOne()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfWhiteHalfBlack());

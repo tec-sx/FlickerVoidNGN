@@ -30,6 +30,7 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<FrameData>("GroundColor").ToInt32().Should().Be(640);
         Marshal.OffsetOf<FrameData>("GroundColorRect").ToInt32().Should().Be(656);
         Marshal.OffsetOf<FrameData>("Water").ToInt32().Should().Be(644);
+        Marshal.OffsetOf<FrameData>("Parallax").ToInt32().Should().Be(648);
         Marshal.OffsetOf<FrameData>("WindAlong").ToInt32().Should().Be(672);
         Marshal.OffsetOf<FrameData>("TouchMap").ToInt32().Should().Be(712);
         Marshal.OffsetOf<FrameData>("Focus").ToInt32().Should().Be(736);

@@ -319,13 +319,12 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     paint.rgb *= tone.rgb * (255.0 / 128.0);
     paint.rgb *= 1 - 0.45 * damp;
 
-    Surface surface;
+    Surface surface = (Surface)0;
     surface.Albedo = paint * draw.BaseColor;
     surface.Albedo.rgb *= material.Tint;
     rise *= standing;
     float3 across = rise - normal * dot(rise, normal);
     surface.Normal = normalize(normal - across * material.ReliefDepth);
     surface.Impasto = saturate((height + 0.5) * standing / ImpastoCover);
-    surface.KeepsNormal = false;
     return surface;
 }

@@ -12,13 +12,14 @@ namespace Straylight.Tools.Builder.Shaders;
 /// <summary>
 /// Builds <c>Name.slmaster</c> master materials: copies the file, which the renderer reads for the master's parameters, and
 /// compiles the geometry pass of <c>Name.hlsl</c>'s <c>SurfaceOf</c> (<see cref="MasterCode"/>) into
-/// <c>Name.GeometryMain.spv</c>, its includes found beside it and then among the engine's rendering shaders.
+/// <c>Name.GeometryMain.spv</c>, its includes found beside it and then among the engine's rendering shaders; then once more with
+/// <c>LAID</c> defined into <c>NameLaid.GeometryMain.spv</c>, for draws that have more to them than a flat painting.
 /// </summary>
 public sealed class MasterImporter(IShaderCompiler compiler, string engineShaders) : IAssetImporter
 {
     public string Name => "Master";
 
-    public int Version => 6;
+    public int Version => 7;
 
     public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 
@@ -38,7 +39,6 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         byte[] json = File.ReadAllBytes(context.SourceFullPath);
         MasterFile master = JsonSerializer.Deserialize(json, FormatsJsonContext.Default.MasterFile)
             ?? throw new InvalidDataException($"{context.SourcePath} is empty.");
-        string name = context.SourcePath[..^ContentFiles.Master.Length];
         string hlslPath = context.SourceFullPath[..^ContentFiles.Master.Length] + ".hlsl";
         if (!File.Exists(hlslPath))
         {
@@ -63,17 +63,28 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         string code = MasterCode.Generate(hlslFile, master.Parameters, offset, passFile);
         // Named beside the master's HLSL, so its quoted includes are found there first.
         string generatedPath = context.SourceFullPath + ".hlsl";
-        ShaderSource source = new(code, entryPoint, ShaderStage.Pixel) { Name = generatedPath, IncludeDirectories = includeDirectories };
+        ShaderSource plain = new ShaderSource(code, entryPoint, ShaderStage.Pixel) { Name = generatedPath, IncludeDirectories = includeDirectories };
+        Compile(context, plain, MasterFile.GetShaderPath(context.SourcePath, entryPoint, false));
+        if (entryPoint == MasterFile.GeometryEntryPoint)
+        {
+            ShaderSource laid = plain with { Defines = ["LAID"] };
+            Compile(context, laid, MasterFile.GetShaderPath(context.SourcePath, entryPoint, true));
+        }
+
+        string copyPath = context.GetOutputPath(context.SourcePath);
+        File.WriteAllBytes(copyPath, json);
+    }
+
+    private void Compile(AssetImportContext context, ShaderSource source, string shaderPath)
+    {
         ShaderCompileResult result = compiler.Compile(source);
         if (!result.Succeeded)
         {
-            throw new InvalidDataException($"The master's {entryPoint} failed to compile:\n{result.Messages}");
+            throw new InvalidDataException($"The master's {source.EntryPoint} failed to compile:\n{result.Messages}");
         }
 
-        string shaderPath = context.GetOutputPath($"{name}.{entryPoint}.spv");
-        File.WriteAllBytes(shaderPath, result.Bytecode);
-        string copyPath = context.GetOutputPath(context.SourcePath);
-        File.WriteAllBytes(copyPath, json);
+        string outputPath = context.GetOutputPath(shaderPath);
+        File.WriteAllBytes(outputPath, result.Bytecode);
     }
 
     /// <summary>Where a master's parameters start in a material's buffer: after the scene shader's and the shading model's.</summary>

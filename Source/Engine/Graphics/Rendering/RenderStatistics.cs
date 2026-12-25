@@ -9,8 +9,9 @@ public sealed class RenderStatistics
     /// <summary>The meshes the camera sees.</summary>
     public int Visible;
 
-    /// <summary>The parts drawn into the view.</summary>
+    /// <summary>The parts drawn into the view, and those of them with more to them than a flat painting, by the costlier shader.</summary>
     public int Drawn;
+    public int LaidDraws;
 
     /// <summary>The meshes drawn in a pose, and those of them skinned this frame, as their pose changed.</summary>
     public int Posed;
@@ -70,6 +71,7 @@ public sealed class RenderStatistics
         Meshes = 0;
         Visible = 0;
         Drawn = 0;
+        LaidDraws = 0;
         Posed = 0;
         Skinned = 0;
         InstancedSkins = 0;

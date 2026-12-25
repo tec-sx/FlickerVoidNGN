@@ -31,6 +31,23 @@ public static class MaterialLayout
         return count;
     }
 
+    /// <summary>The place of a parameter's first value among them, or -1 when none has the name.</summary>
+    public static int FindPlace(List<ShaderParameter> parameters, string name)
+    {
+        int place = 0;
+        for (int index = 0; index < parameters.Count; index++)
+        {
+            if (parameters[index].Name == name)
+            {
+                return place;
+            }
+
+            place += parameters[index].Components;
+        }
+
+        return -1;
+    }
+
     /// <summary>The names of the master's parameters a shading model reads, in the order they fill its four values.</summary>
     public static string[] GetModelValues(ShadingModel model)
     {

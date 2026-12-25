@@ -16,6 +16,7 @@
 #include "Draw.hlsl"
 #include "GBuffer.hlsl"
 #include "Instance.hlsl"
+#include "Paint.hlsl"
 #include "SkinnedCopy.hlsl"
 #include "Sway.hlsl"
 
@@ -207,101 +208,78 @@ float4 OutlineMain(VertexOutput input) : SV_Target
     return float4(draw.OutlineColor.rgb, 1);
 }
 
-// Tilts the normal by the slope of a painting's relief, so its impasto catches the light without tangents: the relief's
-// slope across the uvs, turned into the screen's by the uvs' derivatives, bends the normal by Mikkelsen's surface gradient
-// over the position's derivatives. The derivatives come from the caller, outside the branch that reads the relief. Gives how
-// high the paint stands there too.
-float RaiseRelief(Material material, SamplerState sampler, float2 uv, float2 uvX, float2 uvY, float3 positionX, float3 positionY, inout float3 normal)
-{
-    Texture2D relief = Textures[material.Relief];
-    float width;
-    float height;
-    relief.GetDimensions(width, height);
-    float2 size = float2(width, height);
-    float2 texelsX = uvX * size;
-    float2 texelsY = uvY * size;
-    float level = max(0.5 * log2(max(dot(texelsX, texelsX), dot(texelsY, texelsY))), 0);
-    float2 step = exp2(level) / size;
-    float left = relief.SampleLevel(sampler, uv - float2(step.x, 0), level).r;
-    float right = relief.SampleLevel(sampler, uv + float2(step.x, 0), level).r;
-    float up = relief.SampleLevel(sampler, uv - float2(0, step.y), level).r;
-    float down = relief.SampleLevel(sampler, uv + float2(0, step.y), level).r;
-    float centre = relief.SampleLevel(sampler, uv, level).r;
-    float2 slope = float2(right - left, down - up) / (2 * step) * material.ReliefDepth;
-    float heightX = dot(slope, uvX);
-    float heightY = dot(slope, uvY);
-    float3 acrossY = cross(positionY, normal);
-    float3 acrossX = cross(normal, positionX);
-    float determinant = dot(positionX, acrossY);
-    float3 gradient = sign(determinant) * (heightX * acrossY + heightY * acrossX);
-    if (material.ReliefDepth > 0)
-    {
-        normal = normalize(abs(determinant) * normal - gradient);
-    }
-
-    return centre;
-}
-
-// The colour of the palette's row at the paint's brightness, read the way it looks (sRGB), the darkest at the row's start; the two
-// nearest texels are blended, as the palette is uncompressed.
-float3 PaletteColor(Material material, float3 paint)
-{
-    Texture2D palette = Textures[material.Palette];
-    float width;
-    float height;
-    palette.GetDimensions(width, height);
-    float brightness = pow(saturate(dot(paint, float3(0.2126, 0.7152, 0.0722))), 1 / 2.2);
-    float along = brightness * (width - 1);
-    int row = clamp(int(material.PaletteRow + 0.5), 0, int(height) - 1);
-    int first = int(floor(along));
-    int second = min(first + 1, int(width) - 1);
-    float3 before = palette.Load(int3(first, row, 0)).rgb;
-    float3 after = palette.Load(int3(second, row, 0)).rgb;
-    return lerp(before, after, along - first);
-}
-
-// The relief's height (a share of the painting's impasto range) at which paint stands thick enough to hide the canvas.
-static const float ImpastoCover = 0.1;
-
-// A draw's surface at a pixel before any light: its color and coverage, its normal tilted by a painting's relief, and how thick
-// its paint stands (1 where the impasto hides the canvas). A normal that is its mass's rather than its card's, as a leaf's is its
-// crown's, is kept on the card's back.
+// A draw's surface at a pixel before any light: its color and coverage, its normal tilted by a painting's relief, how thick its
+// paint stands (1 where the impasto hides the canvas), and how much of the sun and of the light around its own relief keeps off it.
+// A normal that is its mass's rather than its card's, as a leaf's is its crown's, is kept on the card's back. The uv is the mesh's
+// where the view met the paint, which goes down into a relief that has depth, with its change over the screen.
 struct Surface
 {
     float4 Albedo;
     float3 Normal;
     float Impasto;
+    float Shade;
+    float Hollow;
     bool KeepsNormal;
+    float2 Uv;
+    float2 UvX;
+    float2 UvY;
 };
 
 Surface ReadSurface(VertexOutput input, Draw draw, Material material)
 {
-    SamplerState sampler = Samplers[draw.Sampler];
-    float2 uv = input.Uv;
-    uint texture = PaintTexture(draw, material, uv);
-    Surface surface;
-    surface.Albedo = Textures[texture].Sample(sampler, uv);
-    if (material.Palette != None)
+    Lie lie = (Lie)0;
+    lie.Uv = input.Uv;
+    float scale = 1;
+    if (material.Texture == None)
     {
-        surface.Albedo.rgb = PaletteColor(material, surface.Albedo.rgb);
+        // The part's own picture, which has no relief.
+        material.Texture = draw.Texture;
+        material.Relief = None;
+    }
+    else
+    {
+        scale = material.TextureScale;
+        lie.Uv *= scale;
     }
 
-    surface.Albedo *= draw.BaseColor;
-    surface.Albedo.rgb *= material.Tint;
-    surface.Normal = normalize(input.Normal);
-    float2 uvX = ddx(uv);
-    float2 uvY = ddy(uv);
+    lie.UvX = ddx(lie.Uv);
+    lie.UvY = ddy(lie.Uv);
     float3 positionX = ddx(input.WorldPosition);
     float3 positionY = ddy(input.WorldPosition);
-    surface.Impasto = 0;
-    surface.KeepsNormal = false;
-    if (material.Texture != None && material.Relief != None)
+    Surface surface = (Surface)0;
+    surface.Normal = normalize(input.Normal);
+    if (material.Relief != None)
     {
-        float height = RaiseRelief(material, sampler, uv, uvX, uvY, positionX, positionY, surface.Normal);
-        surface.Impasto = saturate(height / ImpastoCover);
+        FindAlong(lie, positionX, positionY, surface.Normal);
     }
 
+    FrameData frame = LoadFrame(Scene.Frame);
+    float3 toCamera = ToCamera(frame, input.WorldPosition);
+    Paint paint = ReadPaint(frame, material, Samplers[draw.Sampler], lie, toCamera, surface.Normal);
+    surface.Albedo = paint.Color * draw.BaseColor;
+    surface.Albedo.rgb *= material.Tint;
+    if (material.Relief != None && material.ReliefDepth > 0)
+    {
+        surface.Normal = normalize(surface.Normal - paint.Rise);
+    }
+
+    surface.Impasto = paint.Impasto;
+    surface.Shade = paint.Shade;
+    surface.Hollow = paint.Hollow;
+    surface.Uv = input.Uv + paint.Slid / max(scale, 0.001);
+    surface.UvX = ddx(input.Uv);
+    surface.UvY = ddy(input.Uv);
     return surface;
+}
+
+// Another picture of the surface's, repeated by the scale over the mesh's uv, where the view met its paint.
+float4 ReadBeside(Texture2D picture, SamplerState sampler, Surface surface, float scale)
+{
+#ifdef LAID
+    return picture.SampleGrad(sampler, surface.Uv * scale, surface.UvX * scale, surface.UvY * scale);
+#else
+    return picture.Sample(sampler, surface.Uv * scale);
+#endif
 }
 
 // Whether the cutaway cuts the draw away at a point: what is before its room and what is over its height in its house, but for the

@@ -15,34 +15,40 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// <summary>
 /// Draws the visible meshes' parts into the scene's depth and the <see cref="GBuffer"/>, unlit, for screen shadows and lighting to
 /// read. Each draw reads its record in the frame buffer by its number. Materials with a master are drawn by the master's geometry
-/// shader, a master at a time after those without; glass is left to the transparent pass, and meshes drawn only as shadows or
-/// outlines are left out.
+/// shader, a master at a time after those without, and draws that have more to them than a flat painting (a relief with depth) by
+/// the laid one, which costs more and is made when first needed; glass is left to the transparent pass, and meshes drawn only as
+/// shadows or outlines are left out.
 /// </summary>
 internal sealed class GeometryPass : IDisposable
 {
     private const MeshFlags Unseen = MeshFlags.ShadowOnly | MeshFlags.OutlineOnly;
 
+    // The groups the pass sorts draws into: two for each master, and before them two for materials without one, the plain and the laid.
+    private const int GroupsEach = 2;
+    private const int Laid = 1;
+
+    private readonly GraphicsDevice _device;
+    private readonly ShaderLibrary _shaders;
     private readonly GpuPipeline _pipeline;
     private readonly MasterPipelines _masters;
+    private readonly MasterPipelines _laidMasters;
     private readonly ColorTarget[] _targets;
-    private int[] _drawnMasters = new int[8];
-    private bool[] _masterSeen = new bool[8];
-    private int _drawnMasterCount;
+    private GpuPipeline? _laidPipeline;
+    private int[] _drawnGroups = new int[16];
+    private bool[] _groupSeen = new bool[16];
+    private int _drawnGroupCount;
 
     public GeometryPass(GraphicsDevice device, ShaderLibrary shaders, ResourceManager resources, MaterialTable materials)
     {
+        _device = device;
+        _shaders = shaders;
+        _pipeline = CreatePipeline("Scene", "Geometry");
         ShaderBytecode vertexShader = shaders.Load("Scene", "VertexMain");
         ShaderBytecode swayShader = shaders.Load("Scene", "SwayVertexMain");
-        ShaderBytecode pixelShader = shaders.Load("Scene", "GeometryMain");
         PixelFormat[] formats = GBuffer.Formats;
         DepthState depth = new DepthState(true, true);
-        GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, formats);
-        description.DepthFormat = ScreenTargets.DepthFormat;
-        description.Depth = depth;
-        description.CullMode = CullMode.Back;
-        description.Name = "Geometry";
-        _pipeline = device.CreateGraphicsPipeline(description);
-        _masters = new MasterPipelines(device, resources, materials, vertexShader, swayShader, formats, ScreenTargets.DepthFormat, depth, "Geometry");
+        _masters = new MasterPipelines(device, resources, materials, vertexShader, swayShader, formats, ScreenTargets.DepthFormat, depth, "Geometry", false);
+        _laidMasters = new MasterPipelines(device, resources, materials, vertexShader, swayShader, formats, ScreenTargets.DepthFormat, depth, "Laid geometry", true);
         _targets = new ColorTarget[formats.Length];
     }
 
@@ -66,14 +72,14 @@ internal sealed class GeometryPass : IDisposable
         commands.SetScissor(0, 0, context.RenderWidth, context.RenderHeight);
         commands.SetPipeline(_pipeline);
         Sort(context);
-        context.Runs.SendGroup(context, MaterialTable.NoMaster);
-        for (int index = 0; index < _drawnMasterCount; index++)
+        context.Runs.SendGroup(context, 0);
+        for (int index = 0; index < _drawnGroupCount; index++)
         {
-            int master = _drawnMasters[index];
-            _masterSeen[master] = false;
-            GpuPipeline pipeline = _masters.Get(master);
+            int group = _drawnGroups[index];
+            _groupSeen[group] = false;
+            GpuPipeline pipeline = GetPipeline(group);
             commands.SetPipeline(pipeline);
-            context.Runs.SendGroup(context, master);
+            context.Runs.SendGroup(context, group);
         }
 
         commands.EndRendering();
@@ -82,55 +88,108 @@ internal sealed class GeometryPass : IDisposable
     public void Dispose()
     {
         _masters.Dispose();
+        _laidMasters.Dispose();
         _pipeline.Dispose();
+        if (_laidPipeline != null)
+        {
+            _laidPipeline.Dispose();
+        }
     }
 
-    /// <summary>Sorts each draw into its material's master, or none, leaves out what the pass does not draw, and notes the masters there are.</summary>
+    private GpuPipeline GetPipeline(int group)
+    {
+        int master = (group / GroupsEach) - 1;
+        bool laid = group % GroupsEach == Laid;
+        if (master != MaterialTable.NoMaster)
+        {
+            MasterPipelines masters = laid ? _laidMasters : _masters;
+            return masters.Get(master);
+        }
+
+        if (!laid)
+        {
+            return _pipeline;
+        }
+
+        if (_laidPipeline == null)
+        {
+            _laidPipeline = CreatePipeline("SceneLaid", "Laid geometry");
+        }
+
+        return _laidPipeline;
+    }
+
+    private GpuPipeline CreatePipeline(string shader, string name)
+    {
+        ShaderBytecode vertexShader = _shaders.Load("Scene", "VertexMain");
+        ShaderBytecode pixelShader = _shaders.Load(shader, "GeometryMain");
+        GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, GBuffer.Formats);
+        description.DepthFormat = ScreenTargets.DepthFormat;
+        description.Depth = new DepthState(true, true);
+        description.CullMode = CullMode.Back;
+        description.Name = name;
+        return _device.CreateGraphicsPipeline(description);
+    }
+
+    /// <summary>Sorts each draw into the group its pipeline draws, leaves out what the pass does not draw, and notes the groups there are.</summary>
     private void Sort(RenderContext context)
     {
         DrawList draws = context.Draws;
         MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
         int[] groups = draws.Group;
-        _drawnMasterCount = 0;
+        MaterialFlags laidBy = MaterialFlags.None;
+        if (context.Parallax)
+        {
+            laidBy = MaterialFlags.Deep;
+        }
+
+        _drawnGroupCount = 0;
         for (int draw = 0; draw < draws.Count; draw++)
         {
             bool single = draw < context.SkinDrawStart;
             groups[draw] = DrawList.Left;
-            if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0 || (single && (meshFlags[draws.Row[draw]] & Unseen) != 0))
+            MaterialFlags materialFlags = draws.MaterialFlags[draw];
+            if (!draws.InView[draw] || (materialFlags & MaterialFlags.Transparent) != 0 || (single && (meshFlags[draws.Row[draw]] & Unseen) != 0))
             {
                 continue;
             }
 
-            int master = draws.Master[draw];
-            groups[draw] = master;
-            context.Statistics.Drawn++;
-            if (master != MaterialTable.NoMaster)
+            int group = (draws.Master[draw] + 1) * GroupsEach;
+            if ((materialFlags & laidBy) != 0)
             {
-                NoteMaster(master);
+                group += Laid;
+                context.Statistics.LaidDraws++;
+            }
+
+            groups[draw] = group;
+            context.Statistics.Drawn++;
+            if (group != 0)
+            {
+                NoteGroup(group);
             }
         }
     }
 
-    private void NoteMaster(int master)
+    private void NoteGroup(int group)
     {
-        if (master >= _masterSeen.Length)
+        if (group >= _groupSeen.Length)
         {
-            int size = Math.Max(_masterSeen.Length * 2, master + 1);
-            Array.Resize(ref _masterSeen, size);
+            int size = Math.Max(_groupSeen.Length * 2, group + 1);
+            Array.Resize(ref _groupSeen, size);
         }
 
-        if (_masterSeen[master])
+        if (_groupSeen[group])
         {
             return;
         }
 
-        _masterSeen[master] = true;
-        if (_drawnMasterCount == _drawnMasters.Length)
+        _groupSeen[group] = true;
+        if (_drawnGroupCount == _drawnGroups.Length)
         {
-            Array.Resize(ref _drawnMasters, _drawnMasters.Length * 2);
+            Array.Resize(ref _drawnGroups, _drawnGroups.Length * 2);
         }
 
-        _drawnMasters[_drawnMasterCount] = master;
-        _drawnMasterCount++;
+        _drawnGroups[_drawnGroupCount] = group;
+        _drawnGroupCount++;
     }
 }

@@ -150,6 +150,28 @@ public sealed class MaterialTableTests : IDisposable
         materials.GetMasterFile(materials.GetMaster(window.Handle)).EntryPoint.Should().Be(MasterFile.TransparentEntryPoint);
     }
 
+    [Theory]
+    [InlineData("""{ "parameters": { "texture": "Wall.png", "parallax": 0.5 } }""", MaterialFlags.Deep, 0.5f)]
+    [InlineData("""{ "parameters": { "texture": "Wall.png" } }""", MaterialFlags.None, 0)]
+    [InlineData("""{ "parameters": { "texture": "Flat.png", "parallax": 0.5 } }""", MaterialFlags.None, 0)]
+    [InlineData("""{ "parameters": { "parallax": 0.5 } }""", MaterialFlags.None, 0)]
+    [InlineData("""{ "parameters": { "texture": "Wall.png", "parallax": 0.5, "reliefDepth": 0 } }""", MaterialFlags.None, 0)]
+    [InlineData("""{ "parameters": { "texture": "Wall.png", "parallax": 0.5, "cutoff": 0.5 } }""", MaterialFlags.Cutout, 0)]
+    [InlineData("""{ "parent": "Engine/Rendering/Masters/Glass.slmaster", "parameters": { "texture": "Wall.png", "parallax": 0.5 } }""", MaterialFlags.Transparent | MaterialFlags.TwoSided, 0)]
+    public void HasDepthWhereItsPictureHasAReliefAndItIsNoCutoutNorSeenFromBehind(string file, MaterialFlags flags, float parallax)
+    {
+        _builder.Files.Add("Wall.dds", MakeTexture(2, 2));
+        _builder.Files.Add("Wall.relief.dds", MakeTexture(2, 2));
+        _builder.Files.Add("Flat.dds", MakeTexture(2, 2));
+        _builder.Files.Add("Deep.slmat", file);
+        MaterialTable materials = _builder.Build().Materials;
+
+        MaterialHandle deep = _builder.Resources.Load<Material>("Deep.slmat").Handle;
+
+        materials.GetFlags(deep).Should().Be(flags);
+        materials.GetValues(deep)[Offset(materials, "parallax")].Should().Be(Bits(parallax), "shaders see depth where the value is above 0");
+    }
+
     [Fact]
     public void TellsWhyAMaterialCannotBeLoaded()
     {
@@ -329,8 +351,12 @@ public sealed class MaterialTableTests : IDisposable
 
         _builder.Resources.NotifyChanged("Engine/Rendering/Masters/Surface.GeometryMain.spv");
         _builder.Resources.DeliverChanges();
+        int afterPlain = graphics.Materials.GetMasterVersion(master);
+        _builder.Resources.NotifyChanged("Engine/Rendering/Masters/SurfaceLaid.GeometryMain.spv");
+        _builder.Resources.DeliverChanges();
 
-        graphics.Materials.GetMasterVersion(master).Should().Be(version + 1);
+        afterPlain.Should().Be(version + 1);
+        graphics.Materials.GetMasterVersion(master).Should().Be(version + 2, "a master has two shaders");
     }
 
     [Fact]

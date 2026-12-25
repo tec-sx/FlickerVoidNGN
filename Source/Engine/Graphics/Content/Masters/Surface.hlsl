@@ -16,6 +16,6 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     float up = saturate(surface.Normal.y);
     amount *= lerp(1, up, parameters.LayerFacingUp);
     SamplerState sampler = Samplers[draw.Sampler];
-    surface.Albedo.rgb = LayOver(surface.Albedo.rgb, parameters.Layer, parameters.LayerTint, parameters.LayerScale, amount, sampler, input.Uv);
+    surface.Albedo.rgb = LayOver(surface, parameters.Layer, parameters.LayerTint, parameters.LayerScale, amount, sampler);
     return surface;
 }

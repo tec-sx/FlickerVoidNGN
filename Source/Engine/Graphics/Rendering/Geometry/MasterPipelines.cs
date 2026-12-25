@@ -10,9 +10,9 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 
 /// <summary>
 /// The pipelines a pass draws masters' materials with, one a master by its number in the material table, made from the master's
-/// compiled pixel shader the first time it is asked for, without culling when it is two-sided, with the vertex shader that sways when
-/// it sways, and made again once the table's
-/// version of the master moves on (its file or its shader changed).
+/// compiled pixel shader, the plain or the laid one, the first time it is asked for, without culling when it is two-sided, with the
+/// vertex shader that sways when it sways, and made again once the table's version of the master moves on (its file or its shader
+/// changed).
 /// </summary>
 internal sealed class MasterPipelines : IDisposable
 {
@@ -25,10 +25,11 @@ internal sealed class MasterPipelines : IDisposable
     private readonly PixelFormat _depthFormat;
     private readonly DepthState _depth;
     private readonly string _name;
+    private readonly bool _laid;
     private GpuPipeline?[] _pipelines = new GpuPipeline?[8];
     private int[] _versions = new int[8];
 
-    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, ShaderBytecode swayShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name)
+    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, ShaderBytecode swayShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name, bool laid)
     {
         _device = device;
         _resources = resources;
@@ -39,6 +40,7 @@ internal sealed class MasterPipelines : IDisposable
         _depthFormat = depthFormat;
         _depth = depth;
         _name = name;
+        _laid = laid;
     }
 
     public GpuPipeline Get(int master)
@@ -66,7 +68,7 @@ internal sealed class MasterPipelines : IDisposable
         string masterPath = _materials.GetMasterPath(master);
         MasterFile file = _materials.GetMasterFile(master);
         string entryPoint = file.EntryPoint;
-        string shaderPath = MasterFile.GetShaderPath(masterPath, entryPoint);
+        string shaderPath = MasterFile.GetShaderPath(masterPath, entryPoint, _laid);
         byte[] code = _resources.ReadBytes(shaderPath);
         ShaderBytecode pixelShader = new ShaderBytecode(code, entryPoint);
         ShaderBytecode vertexShader = _vertexShader;

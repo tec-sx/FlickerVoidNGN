@@ -32,6 +32,9 @@ public sealed class MaterialTable : IDisposable
     /// <summary>The scene shader's parameter below which paint is a hole.</summary>
     public const string CutoffParameter = "cutoff";
 
+    /// <summary>The scene shader's parameter for how much of a relief's height the view sees as depth.</summary>
+    public const string ParallaxParameter = "parallax";
+
     /// <summary>The master number of a material without one: the scene shader's own surface.</summary>
     public const int NoMaster = -1;
 
@@ -92,8 +95,8 @@ public sealed class MaterialTable : IDisposable
         _master[_defaultRow] = NoMaster;
         _names[_defaultRow] = null;
         uint[] defaults = MaterialLayout.Pack(_scene, null, null, ReadOnlySpan<uint>.Empty);
+        _flags[_defaultRow] = FindFlags(defaults, null);
         Upload(_defaultRow, defaults);
-        _flags[_defaultRow] = GetCutout(null);
         Default = HandleOf(_defaultRow);
         _resources.Changed += OnFileChanged;
     }
@@ -434,18 +437,8 @@ public sealed class MaterialTable : IDisposable
             }
 
             uint[] values = MaterialLayout.Pack(_scene, master, material, textures);
+            MaterialFlags flags = FindFlags(values, master);
             Upload(row, values);
-            MaterialFlags flags = GetCutout(material);
-            if (master != null && master.ShadingModel == ShadingModel.Glass)
-            {
-                flags |= MaterialFlags.Transparent;
-            }
-
-            if (master != null && master.TwoSided)
-            {
-                flags |= MaterialFlags.TwoSided;
-            }
-
             _flags[row] = flags;
             _master[row] = (short)masterNumber;
             problem = null;
@@ -537,42 +530,71 @@ public sealed class MaterialTable : IDisposable
         _masterPaths.Add(normal);
         _masterFiles.Add(file);
         _masterVersions.Add(1);
-        string shader = MasterFile.GetShaderPath(normal, file.EntryPoint);
         _masterOfFile[normal] = master;
-        _masterOfFile[shader] = master;
+        NoteShaders(master, normal, file);
         return master;
     }
 
-    private MaterialFlags GetCutout(MaterialFile? material)
+    private void NoteShaders(int master, string path, MasterFile file)
     {
-        ShaderParameter? cutoff = null;
-        for (int index = 0; index < _scene.Count; index++)
+        string plain = MasterFile.GetShaderPath(path, file.EntryPoint, false);
+        string laid = MasterFile.GetShaderPath(path, file.EntryPoint, true);
+        _masterOfFile[plain] = master;
+        _masterOfFile[laid] = master;
+    }
+
+    /// <summary>
+    /// What the passes must know of a material's packed values. A parallax that shows nothing is packed as 0, so shaders ask for no
+    /// more than that: without a relief there is no depth, a cutout's paint stays where its holes and its shadow are, and glass and
+    /// what is seen from behind have no floor to look down to.
+    /// </summary>
+    private MaterialFlags FindFlags(uint[] values, MasterFile? master)
+    {
+        MaterialFlags flags = MaterialFlags.None;
+        float cutoff = GetSceneNumber(values, CutoffParameter);
+        if (cutoff > 0)
         {
-            if (_scene[index].Name == CutoffParameter)
-            {
-                cutoff = _scene[index];
-            }
+            flags |= MaterialFlags.Cutout;
         }
 
-        if (cutoff == null)
+        if (master != null && master.ShadingModel == ShadingModel.Glass)
         {
-            return MaterialFlags.None;
+            flags |= MaterialFlags.Transparent;
         }
 
-        JsonElement value = cutoff.Default;
-        JsonElement set;
-        if (material != null && material.Parameters.TryGetValue(CutoffParameter, out set))
+        if (master != null && master.TwoSided)
         {
-            value = set;
+            flags |= MaterialFlags.TwoSided;
         }
 
-        float cut;
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out cut) && cut > 0)
+        float parallax = GetSceneNumber(values, ParallaxParameter);
+        if (parallax <= 0)
         {
-            return MaterialFlags.Cutout;
+            return flags;
         }
 
-        return MaterialFlags.None;
+        float depth = GetSceneNumber(values, "reliefDepth");
+        int texture = MaterialLayout.FindPlace(_scene, "texture");
+        if (flags == MaterialFlags.None && depth > 0 && texture >= 0 && values[texture + 1] != MaterialLayout.NoTexture)
+        {
+            return MaterialFlags.Deep;
+        }
+
+        int place = MaterialLayout.FindPlace(_scene, ParallaxParameter);
+        values[place] = 0;
+        return flags;
+    }
+
+    /// <summary>A number of the scene shader's among a material's packed values, 0 where the shader declares none of the name.</summary>
+    private float GetSceneNumber(uint[] values, string parameter)
+    {
+        int place = MaterialLayout.FindPlace(_scene, parameter);
+        if (place < 0)
+        {
+            return 0;
+        }
+
+        return BitConverter.UInt32BitsToSingle(values[place]);
     }
 
     // An edit goes over the old values, unless another master's parameters need more or less room.
@@ -676,8 +698,7 @@ public sealed class MaterialTable : IDisposable
                 if (file != null)
                 {
                     _masterFiles[master] = file;
-                    string shader = MasterFile.GetShaderPath(masterPath, file.EntryPoint);
-                    _masterOfFile[shader] = master;
+                    NoteShaders(master, masterPath, file);
                 }
                 else if (_log.IsOn(LogLevel.Warning))
                 {

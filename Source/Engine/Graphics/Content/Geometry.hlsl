@@ -41,7 +41,7 @@ GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
     GeometryOutput output;
     output.Albedo = surface.Albedo;
     output.Normal = EncodeNormal(surface.Normal);
-    output.Material = EncodeMaterial(draw.Material, surface.Impasto, draw.Flags);
+    output.Material = EncodeMaterial(draw.Material, surface.Impasto, surface.Shade, surface.Hollow, draw.Flags);
     float depth = dot(float4(input.WorldPosition, 1), frame.DepthAxis);
     float centerDepth = dot(float4(input.Center, 1), frame.DepthAxis);
     output.ObjectDepth = lerp(depth, centerDepth, draw.Wholeness);

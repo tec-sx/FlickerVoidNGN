@@ -1,6 +1,6 @@
 // A material's parameters in the one buffer all share (FrameData.Materials), as Scene.slshader declares them and MaterialLayout packs them, and the master's shading model: the geometry pass reads a
-// surface's texture, tint, relief and cutoff, the lighting pass and the probes' rays its shading controls, and shadows its
-// cutoff.
+// surface's texture, tint, relief and cutoff and how it lies over another, the lighting pass and the probes' rays its shading
+// controls, and shadows its cutoff.
 
 #pragma once
 
@@ -33,6 +33,13 @@ struct Material
     float Cutoff;
     uint Palette;
     float PaletteRow;
+    // How much of the relief's height the view sees as depth; MaterialTable leaves it 0 where a view can't go down into it.
+    float Parallax;
+    float Settle;
+    float Edge;
+    float Flatten;
+    float Stain;
+    float Thickness;
     uint ShadingModel;
     float4 ModelValues;
 };
@@ -64,8 +71,14 @@ Material LoadMaterial(FrameData frame, uint place)
     material.Cutoff = buffer.Load<float>(at + 92);
     material.Palette = buffer.Load<uint>(at + 96);
     material.PaletteRow = buffer.Load<float>(at + 104);
-    material.ShadingModel = buffer.Load<uint>(at + 108);
-    material.ModelValues = buffer.Load<float4>(at + 112);
+    material.Parallax = buffer.Load<float>(at + 108);
+    material.Settle = buffer.Load<float>(at + 112);
+    material.Edge = buffer.Load<float>(at + 116);
+    material.Flatten = buffer.Load<float>(at + 120);
+    material.Stain = buffer.Load<float>(at + 124);
+    material.Thickness = buffer.Load<float>(at + 128);
+    material.ShadingModel = buffer.Load<uint>(at + 132);
+    material.ModelValues = buffer.Load<float4>(at + 136);
     return material;
 }
 

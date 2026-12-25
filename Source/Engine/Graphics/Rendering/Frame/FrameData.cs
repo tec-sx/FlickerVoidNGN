@@ -104,8 +104,8 @@ internal struct FrameData
     public uint MaterialSampler;
     public uint GroundColor;
     public uint Water;
-    public uint GroundColorPadding1;
-    public uint GroundColorPadding2;
+    public float Parallax;
+    public uint GroundColorPadding;
     public Vector4 GroundColorRect;
     public Vector2 WindAlong;
     public float WindSpeed;

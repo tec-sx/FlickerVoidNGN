@@ -47,6 +47,9 @@ public sealed class MasterImporterTests : IDisposable
         report.Failed.Should().BeEmpty();
         byte[] geometry = _files.ReadOutput("Masters/Brick.GeometryMain.spv");
         BitConverter.ToUInt32(geometry, 0).Should().Be(SpirvMagic);
+        byte[] laid = _files.ReadOutput("Masters/BrickLaid.GeometryMain.spv");
+        BitConverter.ToUInt32(laid, 0).Should().Be(SpirvMagic);
+        laid.Length.Should().BeGreaterThan(geometry.Length, "only the laid shader sees a relief's depth");
         _files.ReadOutputText("Masters/Brick.slmaster").Should().Be(Master);
         _files.OutputExists("Masters/Brick.hlsl").Should().BeFalse();
     }
