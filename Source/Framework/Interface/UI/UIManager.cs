@@ -43,6 +43,9 @@ public sealed class UIManager : IDisposable
     /// <summary>The player's interface size, a factor on the scale that fits the layout to the screen.</summary>
     public const string SizeVariable = "ui.Size";
 
+    private const float LeastSize = 0.25f;
+    private const float MostSize = 4;
+
     /// <summary>The views' files, styles, icons and fonts, and what is wrong with them.</summary>
     public readonly ViewLibrary Views;
 
@@ -116,7 +119,7 @@ public sealed class UIManager : IDisposable
         ConfigVariable? size = configuration.FindVariable(SizeVariable);
         if (size is null)
         {
-            size = ConfigVariable.CreateNumber(SizeVariable, "The interface's size: 1 fits its layout to the screen", 1);
+            size = ConfigVariable.CreateNumber(SizeVariable, "The interface's size: 1 fits its layout to the screen", 1, LeastSize, MostSize);
             configuration.Add(size);
         }
 

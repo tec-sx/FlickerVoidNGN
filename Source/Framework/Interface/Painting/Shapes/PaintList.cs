@@ -212,6 +212,7 @@ public sealed class PaintList
 
         int clip = ClipCount;
         ClipCount++;
+        _clips[clip] = default;
         _clips[clip].Next = (uint)(inside + 1);
         SetClip(clip, place, position, size, corners, isWhole);
         return clip;

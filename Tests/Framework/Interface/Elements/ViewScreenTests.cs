@@ -58,6 +58,20 @@ public sealed class ViewScreenTests
     }
 
     [Fact]
+    public void AModelThatChangesAsItIsReadHoldsNothingUpAndIsTold()
+    {
+        RestlessModel model = new RestlessModel();
+
+        _screen.Build("""<Text id="a" text="{Count}"/>""", model);
+        int before = model.Count;
+        _screen.Update();
+
+        model.Count.Should().BeInRange(before + 1, before + 100);
+        _screen.Texts().Should().Equal(model.Count.ToString());
+        _screen.Library.Problems.Messages.Should().ContainSingle(message => message.Contains("each time it is read"));
+    }
+
+    [Fact]
     public void AModelInAModelIsFollowedWhereItGoes()
     {
         TestModel first = new TestModel().With("Name", "Inn");

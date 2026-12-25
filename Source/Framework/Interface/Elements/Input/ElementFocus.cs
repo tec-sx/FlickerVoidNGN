@@ -292,6 +292,16 @@ internal sealed class ElementFocus
             HolderRow row;
             row.Holder = _tree.GetHandle(painted[i]);
             row.ReturnTo = _focused;
+            for (int known = _holders.Count - 1; known > i; known--)
+            {
+                // One that held it already and lies further back now.
+                if (_tree.Find(_holders[known].Holder) == painted[i])
+                {
+                    row = _holders[known];
+                    _holders.RemoveAt(known);
+                }
+            }
+
             _holders.Insert(i, row);
             if (i == _holders.Count - 1 && !SetFirst(painted[i]))
             {

@@ -176,6 +176,24 @@ public sealed class ViewScreenInputTests
     }
 
     [Fact]
+    public void TheFocusIsWithThePartInFrontAsPartsThatHoldItChangePlaces()
+    {
+        TestModel first = new TestModel();
+        TestModel second = new TestModel();
+        TestModel model = new TestModel().With("Items", new List<TestModel> { first, second }).With("Focused", null);
+        _screen.Build("""<Row focused="{Focused}"><Each in="{Items}"><Row holds-focus="true"><Button size="50"/></Row></Each></Row>""", model);
+        model["Focused"].Should().BeSameAs(second);
+
+        model["Items"] = new List<TestModel> { second, first };
+        _screen.Update();
+        model["Focused"].Should().BeSameAs(first);
+
+        model["Items"] = new List<TestModel> { second };
+        _screen.Update();
+        model["Focused"].Should().BeSameAs(second);
+    }
+
+    [Fact]
     public void AViewThatClosesGivesTheFocusBackWhateverWentWithIt()
     {
         _screen.With("Over.slview", """<Row holds-focus="true"><Button id="over" size="50"/></Row>""")

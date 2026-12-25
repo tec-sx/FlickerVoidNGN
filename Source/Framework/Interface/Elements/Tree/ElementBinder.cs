@@ -19,6 +19,9 @@ namespace Straylight.Framework.Elements.Tree;
 /// </summary>
 internal sealed class ElementBinder
 {
+    // How often in one update the models are read again for what the reading showed; more is a model that is never done.
+    private const int MostTurns = 16;
+
     private readonly ElementTree _tree;
     private readonly ElementModels _models;
     private readonly ElementStyler _styler;
@@ -103,7 +106,7 @@ internal sealed class ElementBinder
     public void Update(List<int> roots)
     {
         // What a change shows may show more, so again until nothing new does.
-        while (IsStale)
+        for (int turn = 0; turn < MostTurns && IsStale; turn++)
         {
             _seenChanges = ViewModel.Changes;
             _styler.HasShown = false;
@@ -111,6 +114,11 @@ internal sealed class ElementBinder
             {
                 UpdateBlock(roots[i]);
             }
+        }
+
+        if (IsStale)
+        {
+            _library.Problems.Add("A model changes each time it is read, so its views are never done: reading a property has to change nothing.");
         }
     }
 
