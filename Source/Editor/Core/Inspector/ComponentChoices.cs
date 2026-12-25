@@ -20,6 +20,7 @@ public static class ComponentChoices
         ["decal"] = "Stamp",
         ["coat"] = "Layers",
         ["meshLook"] = "Look",
+        ["solid"] = "Cube",
         ["animator"] = "Character",
         ["rigidBody"] = "Physics",
         ["trigger"] = "Trigger",
@@ -52,6 +53,8 @@ public static class ComponentChoices
     {
         ["Rendering"] = "Look",
         ["Graphics"] = "Look",
+        ["Volumes"] = "Grid",
+        ["Coats"] = "Brush",
         ["Camera"] = "Film",
         ["Architect"] = "Building",
         ["Animation"] = "Character",

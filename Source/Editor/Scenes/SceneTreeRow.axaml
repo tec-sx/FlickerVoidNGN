@@ -19,7 +19,7 @@
                   ToolTip.Tip="Reveal the entities nested under this one">
       <PathIcon Data="{x:Static shell:LucideIcons.Nested}" />
     </ToggleButton>
-    <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+    <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" Margin="6,0,0,0" />
     <Button Grid.Column="5" Classes="icon outlineRow rowEye" Classes.on="{Binding IsHidden}" Command="{Binding ToggleHiddenCommand}" Margin="0,0,4,0"
             ToolTip.Tip="Hide or show in the editor's views">
       <Panel>

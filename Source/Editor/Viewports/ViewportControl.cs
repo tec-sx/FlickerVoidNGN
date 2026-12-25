@@ -304,9 +304,27 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         ViewportViewModel? viewModel = ViewModel;
         if (viewModel is not null)
         {
+            TakeKeys(viewModel);
             ChordModifiers held = ViewportKeys.GetModifiers(e.KeyModifiers);
             viewModel.HoldModifiers(held);
             viewModel.PointerMoved(pixel, size.Width, size.Height);
+        }
+    }
+
+    // A tool in hand has keys of its own, and a press that brought them here would use it already. What is being typed goes on.
+    private void TakeKeys(ViewportViewModel viewModel)
+    {
+        ToolMode? mode = viewModel.ToolMode;
+        TopLevel? window = TopLevel.GetTopLevel(this);
+        if (IsFocused || mode is null || mode.Tool is null || window is null || window.FocusManager is null)
+        {
+            return;
+        }
+
+        IInputElement? focused = window.FocusManager.GetFocusedElement();
+        if (focused is not TextBox)
+        {
+            Focus();
         }
     }
 

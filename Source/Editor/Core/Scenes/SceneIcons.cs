@@ -9,13 +9,13 @@ public static class SceneIcons
     private static readonly string[] Components =
     {
         "camera", "animator", "character", "pointLight", "spotLight", "probes", "sceneMood", "sceneEnvironment", "sceneMusic",
-        "soundEmitter", "trigger", "cameraCue", "fog", "indoor", "decal", "rigidBody", "meshLook", "volume",
+        "soundEmitter", "trigger", "cameraCue", "fog", "indoor", "decal", "rigidBody", "solid", "meshLook", "volume",
     };
 
     private static readonly string[] Icons =
     {
         "Camera", "Character", "Character", "PointLight", "SpotLight", "Probe", "Mood", "Environment", "Music",
-        "Sound", "Trigger", "Camera", "Environment", "Grid", "Stamp", "Cube", "Model", "Grid",
+        "Sound", "Trigger", "Camera", "Environment", "Grid", "Stamp", "Cube", "Cube", "Model", "Grid",
     };
 
     public const string Folder = "Folder";
