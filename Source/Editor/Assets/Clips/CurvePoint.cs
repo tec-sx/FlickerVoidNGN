@@ -1,6 +1,7 @@
-using FlickerVoid.EngineLegacy.Animation.Clips;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>A key of a curve as its lane draws it: its time, value and how it runs to the next.</summary>
 public readonly record struct CurvePoint(double Time, double Value, KeyShape Shape);

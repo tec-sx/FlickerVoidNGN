@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Devices;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>Builds the music editor's audio readout, with reports of a device that kept up unless told otherwise.</summary>
 internal sealed class AudioReadoutTestsBuilder

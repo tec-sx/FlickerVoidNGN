@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>Time in seconds, labelled at round steps with lines between; it does not wrap.</summary>
 public sealed class SecondScale : ITimeScale

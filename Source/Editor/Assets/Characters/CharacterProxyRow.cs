@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>A proxy in the chosen jiggle chain's Collides with list: its name, its shape on its joint, and whether the chain collides with it.</summary>
 public sealed partial class CharacterProxyRow(string name, string detail, bool ticked, Action<CharacterProxyRow> changed) : ObservableObject

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Lists;
+namespace Straylight.Editor.Core.Lists;
 
 /// <summary>
 /// The selected rows of a list that selects several: a click selects one, Ctrl adds or takes out, Shift spans from the anchor over

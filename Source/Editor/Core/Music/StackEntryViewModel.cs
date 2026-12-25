@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A cue on the stack the preview keeps: its name and where it is, heard or held.</summary>
 public sealed partial class StackEntryViewModel(string name) : ObservableObject

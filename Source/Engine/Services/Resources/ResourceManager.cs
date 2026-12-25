@@ -7,6 +7,7 @@ using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 
@@ -15,14 +16,20 @@ namespace Straylight.Engine.Services.Resources;
 /// <summary>
 /// Every file the engine and the game read or write, through one set of relative paths over its sources (a later source wins), each
 /// object kept once by path. A change, from a write here or a file saved on disk, is told at the start of the next frame: the kept
-/// object is dropped and <see cref="Changed"/> raised on the main thread. Loading may happen on any thread.
+/// object is dropped and <see cref="Changed"/> raised on the main thread, where the part that declared the file's kind, which owns
+/// what its loader makes, reads it again or frees the old one. Loading may happen on any thread.
 /// </summary>
 public sealed class ResourceManager : IDisposable
 {
     private readonly LogCategory _log;
     private readonly MemoryManager _memory;
     private readonly Lock _lock;
+    private readonly MainThread _thread = MainThread.Here();
     private readonly Dictionary<string, object> _loaded;
+    private readonly Dictionary<string, PendingLoad> _loading;
+
+    // Goes up under the lock with every delivery of changes, so a load that read across one keeps nothing that may be old.
+    private int _deliveries;
     private readonly Dictionary<string, Registration> _kinds;
     private readonly Dictionary<string, Registration>.AlternateLookup<ReadOnlySpan<char>> _kindsBySpan;
     private readonly List<string> _queued;
@@ -37,6 +44,7 @@ public sealed class ResourceManager : IDisposable
         _memory = memory;
         _lock = new Lock();
         _loaded = new Dictionary<string, object>(ResourcePath.Comparer);
+        _loading = new Dictionary<string, PendingLoad>(ResourcePath.Comparer);
         _kinds = new Dictionary<string, Registration>(StringComparer.OrdinalIgnoreCase);
         _kindsBySpan = _kinds.GetAlternateLookup<ReadOnlySpan<char>>();
         _queued = new List<string>();
@@ -121,6 +129,7 @@ public sealed class ResourceManager : IDisposable
             throw new ResourceException(normal, problem, null);
         }
 
+        int deliveries = Volatile.Read(ref _deliveries);
         IFileSource? source = FindSource(normal);
         if (source is null)
         {
@@ -138,7 +147,7 @@ public sealed class ResourceManager : IDisposable
             file.Dispose();
         }
 
-        return Keep(normal, resource);
+        return Keep(normal, resource, deliveries);
     }
 
     /// <summary>As <see cref="Load{T}(string)"/>, but a missing, broken or wrong file gives its problem instead of throwing.</summary>
@@ -316,7 +325,7 @@ public sealed class ResourceManager : IDisposable
         }
     }
 
-    /// <summary>The paths of the files under the folder, in its subfolders too, that match the pattern (such as "*.fvmood"), sorted, each once.</summary>
+    /// <summary>The paths of the files under the folder, in its subfolders too, that match the pattern (such as "*.slmood"), sorted, each once.</summary>
     public string[] List(string folder, string pattern = "*")
     {
         string normal = ResourcePath.Normalize(folder);
@@ -344,19 +353,24 @@ public sealed class ResourceManager : IDisposable
         return paths.ToArray();
     }
 
-    /// <summary>Writes a whole file into the last writable source; the change is told at the next frame.</summary>
+    /// <summary>
+    /// Writes a whole file into the last writable source; the change is told at the next frame. The file is replaced in one step
+    /// once it is written whole; when the write throws, it is as it was.
+    /// </summary>
     public void Write(string path, ReadOnlySpan<byte> bytes)
     {
         string normal = ResourcePath.Normalize(path);
         IFileSource source = FindWritable(normal);
         Stream file = source.OpenWrite(normal);
+        bool whole = false;
         try
         {
             file.Write(bytes);
+            whole = true;
         }
         finally
         {
-            file.Dispose();
+            source.CloseWrite(file, whole);
         }
 
         NotifyChanged(normal);
@@ -369,7 +383,10 @@ public sealed class ResourceManager : IDisposable
         Write(path, bytes);
     }
 
-    /// <summary>Writes an object through its kind's loader, into the last writable source; the change is told at the next frame.</summary>
+    /// <summary>
+    /// Writes an object through its kind's loader, into the last writable source; the change is told at the next frame. When the
+    /// loader throws half way, the file is as it was.
+    /// </summary>
     public void Save<T>(string path, T resource)
         where T : class
     {
@@ -388,16 +405,34 @@ public sealed class ResourceManager : IDisposable
 
         IFileSource source = FindWritable(normal);
         Stream file = source.OpenWrite(normal);
+        bool whole = false;
         try
         {
             type.Loader.Save(resource, file);
+            whole = true;
         }
         finally
         {
-            file.Dispose();
+            source.CloseWrite(file, whole);
         }
 
         NotifyChanged(normal);
+    }
+
+    // A watched folder whose watcher lost changes has told of every file written since about its last collection instead.
+    private void TellLostChanges(IFileSource source)
+    {
+        FolderSource? folder = source as FolderSource;
+        if (folder is null)
+        {
+            return;
+        }
+
+        int lost = folder.TakeLostChanges();
+        if (lost > 0)
+        {
+            _log.Write(LogLevel.Warning, "The watcher of " + folder.Root + " lost changes in a burst of writes, so every file written there since about the last frame is taken as changed.");
+        }
     }
 
     public void CreateFolder(string path)
@@ -467,6 +502,7 @@ public sealed class ResourceManager : IDisposable
     /// <summary>At the start of a frame, on the main thread: drops the kept objects of changed files and raises <see cref="Changed"/> for each, once.</summary>
     public void DeliverChanges()
     {
+        _thread.Assert();
         _delivering.Clear();
         _delivered.Clear();
         lock (_lock)
@@ -479,6 +515,7 @@ public sealed class ResourceManager : IDisposable
         for (int index = 0; index < sources.Length; index++)
         {
             sources[index].CollectChanges(_delivering);
+            TellLostChanges(sources[index]);
         }
 
         if (_delivering.Count == 0)
@@ -488,6 +525,7 @@ public sealed class ResourceManager : IDisposable
 
         lock (_lock)
         {
+            _deliveries++;
             for (int index = 0; index < _delivering.Count; index++)
             {
                 _loaded.Remove(_delivering[index]);
@@ -524,7 +562,7 @@ public sealed class ResourceManager : IDisposable
         statistics.Sources = _sources.Length;
     }
 
-    /// <summary>Stops watching folders; kept objects stay with whoever holds them.</summary>
+    /// <summary>Stops watching folders; kept objects stay with the parts that declared their kinds.</summary>
     public void Dispose()
     {
         IFileSource[] sources = _sources;
@@ -549,44 +587,107 @@ public sealed class ResourceManager : IDisposable
         _log.Write(LogLevel.Debug, text.AsSpan());
     }
 
+    // One thread reads a file at a time: a second thread that asks for it meanwhile waits and takes the first one's object, so the
+    // file's memory is made once. A file that names itself through the files its loader loads is a problem, not a wait for ever.
     private T? LoadRegistered<T>(string normal, out string? problem)
         where T : class
     {
-        T? kept = FindLoaded<T>(normal, out problem);
-        if (kept is not null || problem is not null)
+        ResourceType<T>? type = null;
+        PendingLoad? mine = null;
+        int thread = Environment.CurrentManagedThreadId;
+        while (mine is null)
         {
-            return kept;
+            T? kept = FindLoaded<T>(normal, out problem);
+            if (kept is not null || problem is not null)
+            {
+                return kept;
+            }
+
+            if (type is null)
+            {
+                type = FindType<T>(normal, out problem);
+                if (type is null)
+                {
+                    return null;
+                }
+            }
+
+            PendingLoad? other = null;
+            lock (_lock)
+            {
+                if (_loaded.ContainsKey(normal))
+                {
+                    continue;
+                }
+
+                if (!_loading.TryGetValue(normal, out other))
+                {
+                    mine = new PendingLoad(thread);
+                    _loading.Add(normal, mine);
+                }
+            }
+
+            if (other is not null)
+            {
+                if (other.Thread == thread)
+                {
+                    problem = normal + ": the files it names come back to it.";
+                    return null;
+                }
+
+                other.Wait();
+            }
         }
 
-        ResourceType<T>? type = FindType<T>(normal, out problem);
-        if (type is null)
-        {
-            return null;
-        }
-
-        IFileSource? source = FindSource(normal);
-        if (source is null)
-        {
-            problem = normal + ": no such file.";
-            return null;
-        }
-
-        Stream file = OpenFile(source, normal);
-        T resource;
         try
         {
-            resource = type.Loader.Load(file, normal);
-        }
-        catch (Exception exception) when (exception is IOException || exception is InvalidDataException || exception is FormatException)
-        {
-            throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+            int deliveries = Volatile.Read(ref _deliveries);
+            IFileSource? source = FindSource(normal);
+            if (source is null)
+            {
+                problem = normal + ": no such file.";
+                return null;
+            }
+
+            Stream file = OpenFile(source, normal);
+            T resource;
+            try
+            {
+                resource = type!.Loader.Load(file, normal);
+            }
+            catch (Exception exception) when (IsFilesProblem(exception))
+            {
+                throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+            }
+            finally
+            {
+                file.Dispose();
+            }
+
+            problem = null;
+            return Keep(normal, resource, deliveries);
         }
         finally
         {
-            file.Dispose();
+            lock (_lock)
+            {
+                _loading.Remove(normal);
+            }
+
+            mine.Finish();
+        }
+    }
+
+    // Whatever a loader throws on a file is the file's problem (a damaged header makes a loader overflow, index past an array or
+    // ask a library for nonsense), but for memory running out, which is the program's, and a problem already named with its path.
+    private static bool IsFilesProblem(Exception exception)
+    {
+        if (exception is ResourceException || exception is OutOfMemoryException)
+        {
+            return false;
         }
 
-        return Keep(normal, resource);
+        return true;
     }
 
     /// <summary>The kept object of the path; a kept object of another type is a problem.</summary>
@@ -612,12 +713,20 @@ public sealed class ResourceManager : IDisposable
         return typed;
     }
 
-    /// <summary>Keeps a freshly read object, unless another thread kept one first, which wins.</summary>
-    private T Keep<T>(string normal, T resource)
+    /// <summary>
+    /// Keeps what a load read, unless another thread kept one first, which wins, or changes were delivered while it read: then only
+    /// its caller has it, and the next load reads anew.
+    /// </summary>
+    private T Keep<T>(string normal, T resource, int deliveries)
         where T : class
     {
         lock (_lock)
         {
+            if (_deliveries != deliveries)
+            {
+                return resource;
+            }
+
             object? found;
             if (_loaded.TryGetValue(normal, out found))
             {
@@ -634,7 +743,7 @@ public sealed class ResourceManager : IDisposable
         return resource;
     }
 
-    /// <summary>The kind of the file by its extension: "Walk.fvclip.bin" tries ".fvclip.bin", then ".bin".</summary>
+    /// <summary>The kind of the file by its extension: "Walk.slclip.bin" tries ".slclip.bin", then ".bin".</summary>
     private ResourceType<T>? FindType<T>(string normal, out string? problem)
         where T : class
     {
@@ -755,6 +864,10 @@ public sealed class ResourceManager : IDisposable
         {
             throw new ResourceException(normal, normal + ": " + exception.Message, exception);
         }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+        }
 
         if (file.CanSeek)
         {
@@ -762,6 +875,38 @@ public sealed class ResourceManager : IDisposable
         }
 
         return file;
+    }
+
+    /// <summary>A file being read, with the thread that reads it, which the threads that ask for it meanwhile wait for.</summary>
+    private sealed class PendingLoad
+    {
+        public readonly int Thread;
+        private bool _finished;
+
+        public PendingLoad(int thread)
+        {
+            Thread = thread;
+        }
+
+        public void Wait()
+        {
+            lock (this)
+            {
+                while (!_finished)
+                {
+                    Monitor.Wait(this);
+                }
+            }
+        }
+
+        public void Finish()
+        {
+            lock (this)
+            {
+                _finished = true;
+                Monitor.PulseAll(this);
+            }
+        }
     }
 
     /// <summary>A registered kind with its name, so a file of another type can say what it is.</summary>

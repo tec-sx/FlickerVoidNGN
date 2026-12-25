@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>Which axes of the curve view a zoom changes.</summary>
 [Flags]

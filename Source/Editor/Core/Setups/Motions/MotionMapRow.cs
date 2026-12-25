@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Motions;
+namespace Straylight.Editor.Core.Setups.Motions;
 
 /// <summary>A map of the preview's stack, the top first, with how many entries it holds.</summary>
 public sealed record MotionMapRow(string Path, int Count)

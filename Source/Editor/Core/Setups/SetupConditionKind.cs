@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>The conditions a transition's inspector adds: a parameter compared, a tag held, or what the state plays being done.</summary>
 public enum SetupConditionKind

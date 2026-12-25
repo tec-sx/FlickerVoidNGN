@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Noesis.GUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ILLink.Descriptors.xml" LogicalName="ILLink.Descriptors.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Root/Straylight.Framework.csproj" />
+    <ProjectReference Include="../Input/Straylight.Framework.Input.csproj" />
+    <ProjectReference Include="../../Gameplay/Animation/Straylight.Framework.Animation.csproj" />
+    <ProjectReference Include="../../Presentation/Direction/Straylight.Framework.Direction.csproj" />
+    <ProjectReference Include="../../Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
+    <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../../../Engine/Input/Straylight.Engine.Input.csproj" />
+    <ProjectReference Include="../../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+  </ItemGroup>
+</Project>

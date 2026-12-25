@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A true-or-false property, shown as a check box.</summary>
 public sealed partial class BoolFieldViewModel(IEditableValue property) : FieldViewModel(property)

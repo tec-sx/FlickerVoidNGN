@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Tests.Meshes;
+namespace Straylight.Editor.Core.Tests.Meshes;
 
 public sealed class MeshBevelTests
 {
@@ -48,7 +48,7 @@ public sealed class MeshBevelTests
     [Fact]
     public void BevelingEveryEdgeOfABoxCapsEachCornerWithATriangle()
     {
-        HashSet<SolidEdge> all = [.. new SolidTopology(_box).Edges];
+        HashSet<SolidEdge> all = [.. new MeshTopology(_box).Edges];
 
         MeshResult? result = MeshBevel.Edges(_box, all, 0.1f, 1, round: false);
 
@@ -81,7 +81,7 @@ public sealed class MeshBevelTests
     public void AStripEndingAtAPointWithFourEdgesIsRefused()
     {
         MeshResult? cut = MeshLoopCut.Cut(_box, SolidEdge.Of(0, 1), 1, 0);
-        SolidTopology topology = new(cut!.Solid);
+        MeshTopology topology = new(cut!.Solid);
         int busy = Enumerable.Range(0, cut.Solid.Points.Count).First(point => topology.GetPointEdges(point).Count == 4);
         SolidEdge edge = topology.GetPointEdges(busy)[0];
 

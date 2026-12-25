@@ -1,11 +1,10 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Models;
+using Straylight.Framework.Animation.Skeletons;
+
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>
 /// What the models of one import share, read once as it opens: the content, its catalogs, the skeleton files of the built
@@ -37,15 +36,6 @@ internal sealed class ModelImportContext
     /// <summary>The content's folders by path, but for code folders, which a clips folder may be chosen from.</summary>
     public IReadOnlyList<string> Folders { get; init; } = [];
 
-    /// <summary>The schema a new file at the content path names, relative to its folder.</summary>
-    public string GetSchemaPath(string path, string schema)
-    {
-        int slash = path.LastIndexOf('/');
-        string folder = slash < 0 ? "" : path[..slash];
-        AssetCatalog catalog = AssetCatalog.FindHolding(Catalogs, folder);
-        return catalog.GetSchemaPath(folder, schema);
-    }
-
     private static List<(string Path, IReadOnlyList<string> Joints)> FindSkeletons(IContentManager content)
     {
         List<(string Path, IReadOnlyList<string> Joints)> found = [];
@@ -59,7 +49,7 @@ internal sealed class ModelImportContext
                 continue;
             }
 
-            SkeletonFile? file = Read(fullPath, AnimationJsonContext.Default.SkeletonFile);
+            SkeletonFile? file = ReadSkeleton(fullPath, path);
             if (file is not null)
             {
                 List<string> names = [.. file.Joints.Select(static joint => joint.Name)];
@@ -79,7 +69,7 @@ internal sealed class ModelImportContext
         foreach (string path in paths)
         {
             string fullPath = content.GetSourcePath(path);
-            ClipFile? clip = Read(fullPath, AnimationJsonContext.Default.ClipFile);
+            ClipFile? clip = Read(fullPath, FormatsJsonContext.Default.ClipFile);
             if (clip is not null && clip.Source.Length > 0)
             {
                 found.TryAdd(clip.Source, path);
@@ -87,6 +77,20 @@ internal sealed class ModelImportContext
         }
 
         return found;
+    }
+
+    /// <summary>The skeleton as the game reads it, or null when it can't be read as one.</summary>
+    private static SkeletonFile? ReadSkeleton(string fullPath, string path)
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            return SkeletonFile.Read(stream, path);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException || exception is InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The file, or null when it can't be read as one.</summary>

@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The Character tab's Jiggle (board 3): the chains by name; the chosen one headed by its joints, with its kind, cone, spring and
@@ -111,14 +111,14 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
 
     public bool IsRateChanged => IsChanged("rate");
 
-    private CharacterJiggle? Chain => Selected is { } row ? document.File.Jiggle.GetValueOrDefault(row.Name) : null;
+    private ActorJiggle? Chain => Selected is { } row ? document.File.Jiggle.GetValueOrDefault(row.Name) : null;
 
     /// <summary>Shows the file as it is now, keeping the chain chosen where it still is.</summary>
     public void Refresh()
     {
         string? chosen = Selected?.Name;
         List<CharacterIkRow> chains = [];
-        foreach ((string name, CharacterJiggle chain) in document.File.Jiggle)
+        foreach ((string name, ActorJiggle chain) in document.File.Jiggle)
         {
             string joints = chain.Joints.Count == 1 ? "1 joint" : $"{chain.Joints.Count} joints";
             chains.Add(new CharacterIkRow(name, joints, DescribeKind(chain.Kind)));
@@ -186,10 +186,10 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
     private void ShowProxies()
     {
         IReadOnlyList<string> collides = Chain?.Collides ?? [];
-        List<(string Name, CharacterPart Part)> proxies = [];
-        foreach ((string name, CharacterPart part) in document.File.Parts)
+        List<(string Name, ActorPart Part)> proxies = [];
+        foreach ((string name, ActorPart part) in document.File.Parts)
         {
-            if (part.Kind == CharacterPartKind.Proxy)
+            if (part.Kind == ActorPartKind.Proxy)
             {
                 proxies.Add((name, part));
             }
@@ -208,7 +208,7 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
         else
         {
             List<CharacterProxyRow> rows = [];
-            foreach ((string name, CharacterPart part) in proxies)
+            foreach ((string name, ActorPart part) in proxies)
             {
                 string shape = part.Shape == ProxyShape.Sphere ? "sphere" : "capsule";
                 rows.Add(new CharacterProxyRow(name, $"{shape} · {part.Joint}", collides.Contains(name), WriteCollides));

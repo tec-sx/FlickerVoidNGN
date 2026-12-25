@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// Mirrored editing about the part's centre line, its X = 0 plane: a point's twin is the point at the same height and depth on the
@@ -65,7 +65,7 @@ public static class MeshMirror
     public static HashSet<SolidEdge> ExpandEdges(SolidMesh solid, IReadOnlySet<SolidEdge> edges)
     {
         int[] twins = FindTwins(solid);
-        SolidTopology topology = new(solid);
+        MeshTopology topology = new(solid);
         HashSet<SolidEdge> all = [.. topology.Edges];
         HashSet<SolidEdge> expanded = [.. edges];
         foreach (SolidEdge edge in edges)

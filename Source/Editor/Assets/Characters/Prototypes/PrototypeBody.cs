@@ -1,9 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>
 /// A prototype character's body: the joints of its kind's skeleton it has, rested in the proportions its settings ask for, and the

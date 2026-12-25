@@ -1,0 +1,11 @@
+{
+  "entities": [
+    { "id": "0000000000000101", "name": "Portrait Camera", "transform": { "position": [0, -0.1, 4.6] },
+      "camera": { "fieldOfView": 40, "near": 0.1, "far": 20 } },
+    { "id": "0000000000000102", "name": "Portrait Light", "transform": { "position": [1.2, 1.4, 2.2] },
+      "pointLight": { "color": [1, 0.78, 0.52], "intensity": 14, "range": 8, "sourceRadius": 0.1 } },
+    { "id": "0000000000000103", "name": "Turntable", "turntable": { "speed": 24, "dragSpeed": 0.6 } },
+    { "id": "0000000000000104", "name": "Keeper", "parent": "0000000000000103", "animator": { "actor": "Characters/Keeper.slcharacter" },
+      "meshLook": { } }
+  ]
+}

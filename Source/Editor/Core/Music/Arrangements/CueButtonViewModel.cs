@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>A cue's trigger button on the cue bar: its key, name and colour, and whether it plays, waits for its bar or is idle.</summary>
 public sealed partial class CueButtonViewModel(MusicCue cue, int index) : ObservableObject

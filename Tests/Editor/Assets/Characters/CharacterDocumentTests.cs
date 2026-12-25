@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterDocumentTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -19,7 +19,7 @@ public sealed class CharacterDocumentTests : IDisposable
 
         document.File.Skinning.MaxWeights.Should().Be(8);
         document.File.Parts.Keys.Should().BeEquivalentTo("Body", "Coat");
-        document.Extends.Should().Be("Characters/Humanoid.fvcharacter");
+        document.Extends.Should().Be("Characters/Humanoid.slcharacter");
         document.Changes.Select(static change => change.ToString()).Should().Equal("parts · Coat");
     }
 
@@ -31,7 +31,7 @@ public sealed class CharacterDocumentTests : IDisposable
         document.Edit(static own => own["skinning"] = new JsonObject { ["maxWeights"] = 4 });
 
         document.File.Skinning.MaxWeights.Should().Be(4);
-        document.File.Skinning.Method.Should().Be(SkinMethod.DualQuaternion);
+        document.File.Skinning.Method.Should().Be(SkinMethodType.DualQuaternion);
         JsonObject held = _builder.ReadHeld(Hero);
         held.ContainsKey("skeleton").Should().BeFalse();
         held["skinning"]!["maxWeights"]!.GetValue<int>().Should().Be(4);
@@ -72,9 +72,9 @@ public sealed class CharacterDocumentTests : IDisposable
     [InlineData("""{ "skinning": { "maxWeights": "many" } }""")]
     public void AFileOfTheWrongShapeIsReportedAsUnreadable(string text)
     {
-        _builder.WithFile("Characters/Broken.fvcharacter", text);
+        _builder.WithFile("Characters/Broken.slcharacter", text);
 
-        Func<CharacterDocument> opening = () => _builder.Open("Characters/Broken.fvcharacter");
+        Func<CharacterDocument> opening = () => _builder.Open("Characters/Broken.slcharacter");
 
         opening.Should().Throw<Exception>().Which.Should().Match(static exception => exception is InvalidDataException || exception is IOException);
     }

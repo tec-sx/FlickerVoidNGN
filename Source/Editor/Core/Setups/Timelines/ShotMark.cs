@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// A place marked in the Timelines view's preview, in the world, with the way it faces (flat; zero for none); chosen when the

@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Gizmos;
+namespace Straylight.Editor.Core.Gizmos;
 
 /// <summary>How a gizmo handle snaps: whether it does, and the step it snaps to, one of <see cref="Steps"/>.</summary>
 public sealed partial class GizmoSnap(IReadOnlyList<float> steps, float step) : ObservableObject

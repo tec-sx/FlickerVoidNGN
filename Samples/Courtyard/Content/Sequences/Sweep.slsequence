@@ -1,0 +1,7 @@
+{
+  "tracks": [
+    { "target": "Track.Boom.Yaw", "subject": "000000000000000a",
+      "value": { "keys": [ { "time": 0, "value": 0 }, { "time": 5, "value": -20 }, { "time": 10, "value": 0 } ] },
+      "marks": [ { "time": 5, "mark": "Cue.Turn" } ] }
+  ]
+}

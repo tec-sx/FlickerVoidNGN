@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Physics.Shapes;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Physics;
+
+/// <summary>
+/// What the physics kinds share while reading scenes: shapes written as <c>{ "box": [x, y, z] }</c> (half sizes),
+/// <c>{ "sphere": r }</c> or <c>{ "capsule": [radius, height] }</c>, one shape for every entry of the same size.
+/// </summary>
+internal sealed class PhysicsScenes
+{
+    private readonly ShapeTable _shapes;
+    private readonly Dictionary<Vector4, ShapeHandle> _shared = new Dictionary<Vector4, ShapeHandle>();
+
+    public PhysicsScenes(ShapeTable shapes)
+    {
+        _shapes = shapes;
+    }
+
+    public bool TryReadShape(FieldReader fields, out ShapeHandle shape)
+    {
+        shape = ShapeHandle.None;
+        FieldReader form = fields.Inside("shape"u8);
+        if (!form.IsObject)
+        {
+            fields.TellWhole("has no shape, so it is left out.");
+            return false;
+        }
+
+        Span<float> numbers = stackalloc float[3];
+        JsonElement part;
+        Vector4 key;
+        if (form.TryGet("box"u8, out part) && FieldReader.TryReadNumbers(part, numbers))
+        {
+            key = new Vector4(numbers[0], numbers[1], numbers[2], (float)ShapeKindType.Box);
+        }
+        else if (form.TryGet("sphere"u8, out part) && part.ValueKind == JsonValueKind.Number)
+        {
+            key = new Vector4(part.GetSingle(), 0, 0, (float)ShapeKindType.Sphere);
+        }
+        else if (form.TryGet("capsule"u8, out part) && FieldReader.TryReadNumbers(part, numbers.Slice(0, 2)))
+        {
+            key = new Vector4(numbers[0], numbers[1], 0, (float)ShapeKindType.Capsule);
+        }
+        else
+        {
+            form.TellWhole("is not a box of three half sizes, a sphere's radius or a capsule's radius and height.");
+            return false;
+        }
+
+        if (_shared.TryGetValue(key, out shape))
+        {
+            return true;
+        }
+
+        try
+        {
+            shape = Make(key);
+        }
+        catch (ArgumentException exception)
+        {
+            form.TellWhole("can't be made: " + exception.Message);
+            return false;
+        }
+
+        _shared.Add(key, shape);
+        return true;
+    }
+
+    /// <summary>The shape of a volume: a box of its size, or a ball as wide as its size across X.</summary>
+    public ShapeHandle GetVolumeShape(in VolumeShape volume)
+    {
+        Vector4 key;
+        if (volume.Type == VolumeShapeType.Ball)
+        {
+            key = new Vector4(volume.Size.X / 2, 0, 0, (float)ShapeKindType.Sphere);
+        }
+        else
+        {
+            Vector3 half = volume.Size / 2;
+            key = new Vector4(half.X, half.Y, half.Z, (float)ShapeKindType.Box);
+        }
+
+        ShapeHandle shape;
+        if (_shared.TryGetValue(key, out shape))
+        {
+            return shape;
+        }
+
+        shape = Make(key);
+        _shared.Add(key, shape);
+        return shape;
+    }
+
+    public void WriteShape(Utf8JsonWriter writer, ShapeHandle shape)
+    {
+        ShapeKindType kind = _shapes.GetKind(shape);
+        Vector3 size = _shapes.GetSize(shape);
+        writer.WriteStartObject("shape");
+        if (kind == ShapeKindType.Box)
+        {
+            FieldWriter.Vector(writer, "box"u8, size);
+        }
+        else if (kind == ShapeKindType.Sphere)
+        {
+            writer.WriteNumber("sphere", size.X);
+        }
+        else if (kind == ShapeKindType.Capsule)
+        {
+            writer.WriteStartArray("capsule");
+            writer.WriteNumberValue(size.X);
+            writer.WriteNumberValue(size.Y);
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private ShapeHandle Make(Vector4 key)
+    {
+        ShapeKindType kind = (ShapeKindType)(int)key.W;
+        if (kind == ShapeKindType.Box)
+        {
+            return _shapes.AddBox(new Vector3(key.X, key.Y, key.Z));
+        }
+
+        if (kind == ShapeKindType.Sphere)
+        {
+            return _shapes.AddSphere(key.X);
+        }
+
+        return _shapes.AddCapsule(key.X, key.Y);
+    }
+}

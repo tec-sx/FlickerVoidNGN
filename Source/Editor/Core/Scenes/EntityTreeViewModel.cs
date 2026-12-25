@@ -1,10 +1,9 @@
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Components;
 
-namespace FlickerVoid.Editor.Core.Scenes;
+namespace Straylight.Editor.Core.Scenes;
 
 /// <summary>
 /// The Entity tab's outline: the whole tree of the selected entity, from the entity at its top down through everything nested under
@@ -77,7 +76,8 @@ public sealed partial class EntityTreeViewModel : ObservableObject
     /// <summary>The entity at the top of the selection's tree; a loop of parents stops where it comes back round.</summary>
     private Entity? FindRoot()
     {
-        if (_scene.Selection.Selected is not { } selected || !_scene.Game.World.IsAlive(selected))
+        Entity? selected = _scene.Selection.Selected;
+        if (selected is null || !_scene.IsAlive(selected))
         {
             return null;
         }
@@ -103,7 +103,7 @@ public sealed partial class EntityTreeViewModel : ObservableObject
             return;
         }
 
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         HashSet<Entity> seen = [root];
         SceneTreeItem top = CreateItem(world, root, seen);
         Items = [top];
@@ -112,7 +112,7 @@ public sealed partial class EntityTreeViewModel : ObservableObject
         ShowSelection();
     }
 
-    private SceneTreeItem CreateItem(World world, Entity entity, HashSet<Entity> seen)
+    private SceneTreeItem CreateItem(EditorScene world, Entity entity, HashSet<Entity> seen)
     {
         List<SceneTreeItem> children = [];
         foreach (Entity child in _scene.GetChildren(entity))
@@ -123,8 +123,8 @@ public sealed partial class EntityTreeViewModel : ObservableObject
             }
         }
 
-        string name = world.TryGet(entity, out EntityName entityName) ? entityName.Value : $"Entity {entity.Id}";
-        string icon = SceneIcons.For(world, entity, _scene.Game.Spawner.Components);
+        string name = entity.Name;
+        string icon = SceneIcons.For(entity);
         return new SceneTreeItem(name, "", icon, entity, children) { HideToggled = ToggleHidden };
     }
 

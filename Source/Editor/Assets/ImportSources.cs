@@ -1,8 +1,6 @@
 using System.Text;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
-
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// Where imported content files came from, so they can be imported again after they change there: a hidden

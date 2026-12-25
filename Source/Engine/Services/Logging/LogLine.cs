@@ -14,7 +14,8 @@ internal static class LogLine
     public static int WritePrefix(in LogEntry entry, Span<char> destination)
     {
         int length = 0;
-        entry.Time.TryFormat(destination, out int written, "HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        int written;
+        entry.Time.TryFormat(destination, out written, "HH:mm:ss.fff", CultureInfo.InvariantCulture);
         length += written;
         destination[length] = ' ';
         length++;

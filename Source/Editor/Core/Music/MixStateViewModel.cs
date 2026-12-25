@@ -1,8 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Editor.Music.Files;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A mix state of the project as a row of the mixer dock: turned on to hear what the game does to the buses while it holds.</summary>
 public sealed partial class MixStateViewModel(MixState state, Action<MixStateViewModel> toggled) : ObservableObject
@@ -25,7 +26,7 @@ public sealed partial class MixStateViewModel(MixState state, Action<MixStateVie
             foreach (MixDuck duck in State.Ducks)
             {
                 string part = $"{duck.Bus}";
-                if (duck.Cutoff < MixerCommand.NoCutoff)
+                if (duck.Cutoff < AudioFormat.NoCutoff)
                 {
                     part += $" dulled to {duck.Cutoff / 1000:0.0} kHz";
                 }

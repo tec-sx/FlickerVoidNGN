@@ -3,16 +3,16 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.Editor.Assets.BlendSpaces;
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Assets.Characters.Prototypes;
+using Straylight.Editor.Assets.BlendSpaces;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The Character Tool over a character file (the animation mockups' board 1): the Character tab's categories on its rail and their
@@ -224,7 +224,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     public partial string? PlayingClip { get; private set; }
 
-    /// <summary>The take of the model that clip plays, or null for the model's first.</summary>
+    /// <summary>The model's take that clip plays, as the game names it (<c>Fox.glb#Walk</c>), or null for none.</summary>
     [ObservableProperty]
     public partial string? PlayingTake { get; private set; }
 
@@ -459,7 +459,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
         try
         {
-            return _content.Load(skeleton, AnimationJsonContext.Default.SkeletonFile);
+            return AnimationFiles.ReadSkeleton(_content, skeleton);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -495,14 +495,14 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     {
         try
         {
-            ClipFile file = _content.Load(clip, AnimationJsonContext.Default.ClipFile);
+            ClipFile file = _content.Load(clip, FormatsJsonContext.Default.ClipFile);
             int hash = file.Source.IndexOf('#', StringComparison.Ordinal);
             if (hash < 0)
             {
                 return null;
             }
 
-            return file.Source[(hash + 1)..];
+            return file.Source;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
         {

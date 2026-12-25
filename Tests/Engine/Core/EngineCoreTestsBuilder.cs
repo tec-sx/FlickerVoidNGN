@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
 
 using Silk.NET.SDL;
 
@@ -20,18 +20,23 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
 {
     private readonly MemoryFileSource _files = new MemoryFileSource("Test files");
     private readonly MemoryLogOutput _output = new MemoryLogOutput(256, 65536);
+    private readonly FlushCounter _flushes = new FlushCounter();
     private readonly EngineOptions _options = new EngineOptions();
     private EngineCore? _engine;
+    private bool _expectsErrors;
 
     public EngineCoreTestsBuilder()
     {
-        _options.Log.Outputs = new ILogOutput[] { _output };
+        _options.Log.Outputs = new ILogOutput[] { _output, _flushes };
         _options.Resources.Sources = new IFileSource[] { _files };
         _options.Workers = 0;
         _options.ManualTime = true;
     }
 
     public MemoryFileSource Files => _files;
+
+    /// <summary>How often the log's outputs were flushed.</summary>
+    public int Flushes => _flushes.Count;
 
     public EngineCoreTestsBuilder WithInput()
     {
@@ -54,14 +59,45 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
 
     public EngineCoreTestsBuilder WithSettings(string gameJson, string? playerJson)
     {
-        _files.Add("Settings.fvsettings", gameJson);
-        _options.SettingsFile = "Settings.fvsettings";
+        _files.Add("Settings.slsettings", gameJson);
+        _options.SettingsFile = "Settings.slsettings";
         if (playerJson != null)
         {
-            _files.Add("Player.fvsettings", playerJson);
-            _options.UserSettingsFile = "Player.fvsettings";
+            _files.Add("Player.slsettings", playerJson);
+            _options.UserSettingsFile = "Player.slsettings";
         }
 
+        return this;
+    }
+
+    public EngineCoreTestsBuilder WithRunSettings(params string[] settings)
+    {
+        _options.RunSettings = settings;
+        return this;
+    }
+
+    /// <summary>The engine's files come from this source, and it reads its settings from it as it starts.</summary>
+    public EngineCoreTestsBuilder WithOnlySource(IFileSource source)
+    {
+        _options.Resources.Sources = new IFileSource[] { source };
+        _options.SettingsFile = "Settings.slsettings";
+        return this;
+    }
+
+    /// <summary>Graphics without a window: frames are recorded off screen, on a device with validation on.</summary>
+    public EngineCoreTestsBuilder WithOffScreenGraphics()
+    {
+        GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
+        graphics.Device.Validation = true;
+        _options.Graphics = graphics;
+        return this;
+    }
+
+    /// <summary>The test is about errors the engine logs, so they do not fail it.</summary>
+    public EngineCoreTestsBuilder ExpectErrors()
+    {
+        _expectsErrors = true;
         return this;
     }
 
@@ -69,6 +105,7 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     public EngineCoreTestsBuilder WithWindow(int width, int height)
     {
         GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
         graphics.Window = new WindowOptions();
         graphics.Window.Title = "Engine test";
         graphics.Window.Size = new WindowSize(width, height);
@@ -140,7 +177,25 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
         {
             List<string> errors = GetMessages(LogLevel.Error);
             _engine.Dispose();
-            errors.Should().BeEmpty("the engine logged no errors");
+            if (!_expectsErrors)
+            {
+                errors.Should().BeEmpty("the engine logged no errors");
+            }
+        }
+    }
+
+    /// <summary>An output that only counts the flushes.</summary>
+    private sealed class FlushCounter : ILogOutput
+    {
+        public int Count { get; private set; }
+
+        public void Write(in LogEntry entry)
+        {
+        }
+
+        public void Flush()
+        {
+            Count++;
         }
     }
 }

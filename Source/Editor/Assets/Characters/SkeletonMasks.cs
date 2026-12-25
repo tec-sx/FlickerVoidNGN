@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>The joints a skeleton's mask holds: its single joints, and its branches with every joint under them.</summary>
 public static class SkeletonMasks

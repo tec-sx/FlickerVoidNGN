@@ -1,0 +1,26 @@
+// A staved bucket.
+{
+  "matter": "Wood",
+  "body": "loose",
+  "mass": 1.8,
+  "looks": [
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" },
+    { "name": "Iron", "file": "Extensions/Props/Materials/Iron.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Staves", "lathe": [[0.115, 0], [0.15, 0.26]], "sides": 16, "wall": 0.012, "position": [0, 0, 0], "look": "Pine" },
+    { "id": 2, "lathe": [[0.1225, -0.012], [0.1265, 0.012]], "sides": 16, "position": [0, 0.045, 0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 3, "lathe": [[0.1435, -0.012], [0.1475, 0.012]], "sides": 16, "position": [0, 0.2, 0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 4, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [0.1436, 0.2828, 0.0], "rotation": [0.0, 0.0, 0.7818, 0.6235], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 5, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [0.1152, 0.3418, 0.0], "rotation": [0.0, 0.0, 0.901, 0.4339], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 6, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [0.0639, 0.3827, 0.0], "rotation": [0.0, 0.0, 0.9749, 0.2225], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 7, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [0.0, 0.3973, 0.0], "rotation": [0.0, 0.0, 1.0, 0.0], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 8, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [-0.0639, 0.3827, 0.0], "rotation": [0.0, 0.0, -0.9749, 0.2225], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 9, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [-0.1152, 0.3418, 0.0], "rotation": [0.0, 0.0, -0.901, 0.4339], "look": "Iron", "solid": false, "matter": "Metal" },
+    { "id": 10, "box": [0.0689, 0.006, 0.006], "bevel": 0.001, "position": [-0.1436, 0.2828, 0.0], "rotation": [0.0, 0.0, -0.7818, 0.6235], "look": "Iron", "solid": false, "matter": "Metal" }
+  ],
+  "helpers": [
+    { "name": "Grip", "type": "grip", "position": [0, 0.395, 0] }
+  ],
+  "break": { "type": "cells", "pieces": 8, "layers": 1, "speed": 7 }
+}

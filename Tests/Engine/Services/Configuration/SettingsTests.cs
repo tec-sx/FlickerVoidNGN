@@ -88,6 +88,29 @@ public class SettingsTests
     }
 
     [Fact]
+    public void WhatTheRunIsGivenGoesOverTheFilesNowOrOnceDeclared()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).Build();
+        configuration.Apply("""{ "r.RayTracing": true, "audio.Volume": 0.25 }""");
+
+        configuration.SetForRun("r.raytracing", "false");
+        configuration.SetForRun("audio.Volume", "0.5");
+        configuration.SetForRun("debug.Page", "true");
+        string[] waiting = configuration.GetUnclaimed();
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        ConfigVariable page = ConfigVariable.CreateBoolean("debug.Page", "Shows the page.", false, false);
+        configuration.Add(volume);
+        configuration.Add(page);
+
+        waiting.Should().Equal("audio.Volume", "debug.Page");
+        rayTracing.Boolean.Should().BeFalse();
+        volume.Number.Should().Be(0.5f);
+        page.Boolean.Should().BeTrue("a run sets what no file may");
+        configuration.GetUnclaimed().Should().BeEmpty();
+    }
+
+    [Fact]
     public void ReportsAMalformedFileAndLeavesTheDefaults()
     {
         ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
@@ -114,11 +137,10 @@ public class SettingsTests
         debugView.Set(3);
         cascades.Set(2);
 
-        string json = configuration.Write(".schemas/settings.schema.json");
+        string json = configuration.Write();
 
         json.ReplaceLineEndings("\n").Should().Be("""
             {
-              "$schema": ".schemas/settings.schema.json",
               "r.Cascades": 2,
               "r.Quality": "High",
               "r.RayTracing": false
@@ -128,12 +150,50 @@ public class SettingsTests
     }
 
     [Fact]
+    public void WritesWhatItsFileGivesForNamesNobodyHasDeclaredHere()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigurationManager configuration = _builder.WithVariable(scale).Build();
+        configuration.Apply("""{ "snd.Volume": 0.50, "ui.Title": true, "snd.Device": "Headphones", "snd.Track": "007" }""");
+        scale.Set(0.25f);
+
+        string json = configuration.Write();
+
+        json.ReplaceLineEndings("\n").Should().Be("""
+            {
+              "snd.Device": "Headphones",
+              "snd.Track": "007",
+              "snd.Volume": 0.5,
+              "time.Scale": 0.25,
+              "ui.Title": true
+            }
+
+            """);
+    }
+
+    [Fact]
+    public void WritesADefaultItsFileGivesUntilItIsSetToAnotherValue()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigVariable cascades = ConfigVariable.CreateInteger("r.Cascades", "Shadow cascades.", 4);
+        ConfigurationManager configuration = _builder.WithVariable(scale).WithVariable(cascades).Build();
+        configuration.Apply("""{ "time.Scale": 1.0, "r.Cascades": 2 }""");
+
+        string given = configuration.Write();
+        cascades.Reset();
+        string reset = configuration.Write();
+
+        given.ReplaceLineEndings("\n").Should().Be("{\n  \"r.Cascades\": 2,\n  \"time.Scale\": 1\n}\n");
+        reset.ReplaceLineEndings("\n").Should().Be("{\n  \"time.Scale\": 1\n}\n");
+    }
+
+    [Fact]
     public void WhatItWritesReadsBack()
     {
         ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
         ConfigurationManager configuration = _builder.WithVariable(scale).Build();
         scale.Set(0.25f);
-        string json = configuration.Write(null);
+        string json = configuration.Write();
         scale.Reset();
 
         string[] problems = configuration.Apply(json);
@@ -220,5 +280,90 @@ public class SettingsTests
         string? json = configuration.WritePlayer();
 
         json.Should().BeNull("the game's value, which the player's file set over, is known for a variable declared late");
+    }
+
+    [Fact]
+    public void ReportsAndSkipsNumbersOutsideTheirRangeOrNotFinite()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f, 0, 1);
+        ConfigVariable scale = ConfigVariable.CreateNumber("r.Scale", "How big.", 0.5f);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(scale).Build();
+
+        string[] problems = configuration.Apply("""{ "audio.Volume": 5, "r.Scale": "NaN" }""");
+        string written = configuration.Write();
+
+        problems.Should().Equal(
+            "'5' is not from 0 to 1 for audio.Volume.",
+            "'NaN' is not a number for r.Scale.");
+        volume.Number.Should().Be(1);
+        scale.Number.Should().Be(0.5f);
+        written.Should().NotContain("NaN");
+    }
+
+    [Fact]
+    public void ItsSchemaGivesARangedVariablesLeastAndMost()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f, 0, 1);
+        ConfigVariable input = ConfigVariable.CreateNumber("audio.Input", "How raised.", -0.1f, -24, 24);
+        ConfigVariable weights = ConfigVariable.CreateInteger("r.SkinWeights", "How many joints.", 8, 1, 8);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(input).WithVariable(weights).Build();
+
+        JsonObject schema = configuration.CreateSchema();
+
+        JsonObject properties = schema["properties"]!.AsObject();
+        properties["audio.Volume"]!.ToJsonString().Should().Be("""{"description":"How loud.","type":"number","default":1,"minimum":0,"maximum":1}""");
+        properties["audio.Input"]!.ToJsonString().Should().Be("""{"description":"How raised.","type":"number","default":-0.1,"minimum":-24,"maximum":24}""");
+        properties["r.SkinWeights"]!.ToJsonString().Should().Be("""{"description":"How many joints.","type":"integer","default":8,"minimum":1,"maximum":8}""");
+    }
+
+    [Fact]
+    public void NoFileSetsAVariableThatIsNotSavedWhetherDeclaredBeforeOrAfter()
+    {
+        ConfigVariable before = ConfigVariable.CreateInteger("r.DebugView", "What to show.", 0, false);
+        ConfigurationManager configuration = _builder.WithVariable(before).Build();
+
+        string[] problems = configuration.Apply("""{ "r.DebugView": 3, "r.DebugPass": 3 }""");
+        configuration.ApplyPlayer("""{ "r.DebugPass": 4 }""");
+        ConfigVariable after = ConfigVariable.CreateInteger("r.DebugPass", "Which pass.", 0, false);
+        configuration.Add(after);
+
+        problems.Should().BeEmpty();
+        before.Integer.Should().Be(0);
+        after.Integer.Should().Be(0);
+        configuration.GetUnclaimed().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TellsEachOwnerOnceWhenSettingsAreAppliedAgain()
+    {
+        ConfigVariable width = ConfigVariable.CreateInteger("window.Width", "The window's width.", 800);
+        ConfigVariable height = ConfigVariable.CreateInteger("window.Height", "The window's height.", 600);
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "The volume.", 1f, 0, 1);
+        ConfigurationManager configuration = _builder.WithVariable(width).WithVariable(height).WithVariable(volume).Build();
+        configuration.Apply("""{ "window.Width": 1280, "window.Height": 720, "audio.Volume": 0.5 }""");
+        List<string> heard = new List<string>();
+        configuration.Changed += variable => heard.Add(variable.Name + " " + variable.Text);
+
+        string[] problems = configuration.Apply("""{ "window.Width": 1920, "window.Height": 720, "audio.Volume": "loud" }""");
+
+        heard.Should().BeEquivalentTo(new string[] { "window.Width 1920", "audio.Volume 1" }, "a variable hears of its new value once, one left as it was hears nothing, and one the file gets wrong goes back to its default");
+        problems.Should().ContainSingle();
+        width.Integer.Should().Be(1920);
+        volume.Number.Should().Be(1);
+    }
+
+    [Fact]
+    public void PutsBackAVariableTheSettingsNoLongerName()
+    {
+        ConfigVariable width = ConfigVariable.CreateInteger("window.Width", "The window's width.", 800);
+        ConfigurationManager configuration = _builder.WithVariable(width).Build();
+        configuration.Apply("""{ "window.Width": 1280 }""");
+        int heard = 0;
+        width.Changed += variable => heard++;
+
+        configuration.Apply("{}");
+
+        width.Integer.Should().Be(800);
+        heard.Should().Be(1);
     }
 }

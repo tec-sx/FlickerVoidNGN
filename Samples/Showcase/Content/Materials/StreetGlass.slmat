@@ -1,0 +1,12 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [
+      0.16,
+      0.2,
+      0.24
+    ],
+    "specular": 0.8,
+    "glossiness": 0.85
+  }
+}

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// What the shot layers of an arrangement do in the preview, followed from the sequencer's shot events: the block each has queued,

@@ -1,13 +1,9 @@
 using System.Text.Json;
+using Straylight.Tools.Builder.Formats;
 
-using FlickerVoid.Editor.Assets.Models;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Models;
 
-namespace FlickerVoid.Editor.Assets.Tests.Models;
+namespace Straylight.Editor.Assets.Tests.Models;
 
 /// <summary>
 /// Builds the asset browser over a temporary content folder, with test models outside it to import, and opens the import
@@ -102,7 +98,7 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
     /// <summary>Leaves the model built, as the content build does.</summary>
     public void WriteBuilt(string modelPath)
     {
-        string built = Path.ChangeExtension(modelPath, ".fvmodel");
+        string built = Path.ChangeExtension(modelPath, ".slmodel");
         File.WriteAllText(Path.Combine(_content, built), "");
     }
 
@@ -132,13 +128,13 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
     public ModelImportSettings ReadSettings(string modelPath)
     {
         string text = File.ReadAllText(Path.Combine(_content, ModelImportSettings.GetPath(modelPath)));
-        return JsonSerializer.Deserialize(text, RenderingJsonContext.Default.ModelImportSettings)!;
+        return JsonSerializer.Deserialize(text, FormatsJsonContext.Default.ModelImportSettings)!;
     }
 
     public ClipFile ReadClip(string path)
     {
         string text = File.ReadAllText(Path.Combine(_content, path));
-        return JsonSerializer.Deserialize(text, AnimationJsonContext.Default.ClipFile)!;
+        return JsonSerializer.Deserialize(text, FormatsJsonContext.Default.ClipFile)!;
     }
 
     public string ReadText(string path) => File.ReadAllText(Path.Combine(_content, path));

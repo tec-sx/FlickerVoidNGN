@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Characters;
+namespace Straylight.Editor.Core.Characters;
 
 /// <summary>What a label over a character in the viewport names.</summary>
 public enum CharacterLabelKind

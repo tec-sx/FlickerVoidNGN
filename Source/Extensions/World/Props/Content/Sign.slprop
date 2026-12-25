@@ -1,0 +1,27 @@
+// A hanging sign that swings when it is touched; it hangs from a wall behind it.
+{
+  "matter": "Hardwood",
+  "obstacle": false,
+  "mass": 9,
+  "looks": [
+    { "name": "Iron", "file": "Extensions/Props/Materials/Iron.slmat" },
+    { "name": "Red", "file": "Extensions/Props/Materials/Red Paint.slmat" },
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" },
+    { "name": "Brass", "file": "Engine/Rendering/Materials/Brass.slmat" }
+  ],
+  "variants": [
+    { "name": "Teal", "looks": { "Red": "Extensions/Props/Materials/Teal Paint.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "box": [0.03, 0.16, 0.012], "bevel": 0.003, "position": [0.0, 0.24, -0.396], "look": "Iron", "matter": "Metal" },
+    { "id": 2, "box": [0.018, 0.018, 0.78], "bevel": 0.003, "position": [0.0, 0.351, -0.01], "look": "Iron", "matter": "Metal" },
+    { "id": 3, "name": "Board", "box": [0.026, 0.36, 0.56], "bevel": 0.008, "position": [0.0, -0.05, 0.05], "look": "Red", "joint": { "type": "hinge", "drive": "free", "axis": [0, 0, 1], "point": [0, 0.345, 0.05], "min": -70, "max": 70 } },
+    { "id": 4, "box": [0.034, 0.3, 0.03], "bevel": 0.004, "position": [0.0, -0.02, 0.315], "look": "Oak", "parent": 3, "solid": false },
+    { "id": 5, "box": [0.034, 0.3, 0.03], "bevel": 0.004, "position": [0.0, -0.02, -0.215], "look": "Oak", "parent": 3, "solid": false },
+    { "id": 6, "box": [0.034, 0.03, 0.56], "bevel": 0.004, "position": [0.0, 0.28, 0.05], "look": "Oak", "parent": 3, "solid": false },
+    { "id": 7, "box": [0.034, 0.03, 0.56], "bevel": 0.004, "position": [0.0, -0.05, 0.05], "look": "Oak", "parent": 3, "solid": false },
+    { "id": 8, "lathe": [[0.02, 0], [0.09, 0.004], [0.09, 0.032], [0.02, 0.036]], "sides": 20, "position": [-0.018, 0.13, 0.05], "rotation": [0.0, 0.0, -0.7071, 0.7071], "look": "Brass", "parent": 3, "solid": false, "matter": "Metal" },
+    { "id": 9, "box": [0.006, 0.05, 0.006], "bevel": 0.001, "position": [0.0, 0.305, -0.12], "look": "Iron", "parent": 3, "solid": false, "matter": "Metal" },
+    { "id": 10, "box": [0.006, 0.05, 0.006], "bevel": 0.001, "position": [0.0, 0.305, 0.22], "look": "Iron", "parent": 3, "solid": false, "matter": "Metal" }
+  ]
+}

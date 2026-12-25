@@ -1,9 +1,17 @@
-namespace FlickerVoid.Editor.Core.Environments;
+using System.Collections.Generic;
 
-/// <summary>A heading of the environment editor's values, such as Sun or Fog, and the values under it.</summary>
-public sealed class EnvironmentGroupViewModel(string name, IReadOnlyList<EnvironmentValueViewModel> values)
+namespace Straylight.Editor.Core.Environments;
+
+/// <summary>A heading of the Day dock's values, such as Sun or Fog, and the values under it.</summary>
+public sealed class EnvironmentGroupViewModel
 {
-    public string Name { get; } = name;
+    public EnvironmentGroupViewModel(string name, IReadOnlyList<EnvironmentValueViewModel> values)
+    {
+        Name = name;
+        Values = values;
+    }
 
-    public IReadOnlyList<EnvironmentValueViewModel> Values { get; } = values;
+    public string Name { get; }
+
+    public IReadOnlyList<EnvironmentValueViewModel> Values { get; }
 }

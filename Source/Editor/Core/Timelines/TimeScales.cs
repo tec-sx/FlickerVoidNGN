@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>What every time scale shares: the spacing of lines and labels, snapping and wrapping.</summary>
 public static class TimeScales

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>What is under the pointer on a timeline.</summary>
 public enum TimelineHitKind

@@ -1,0 +1,9 @@
+{
+  "tempo": 0,
+  "bus": "ambience",
+  "layers": [
+    { "name": "Wind", "clips": [ { "sound": "Sounds/Yard.ogg", "bar": 1, "bars": 24 } ], "fadeIn": 2 },
+    { "name": "Birds", "clips": [ { "sound": "Sounds/Chirp1.ogg", "bar": 7, "bars": 15 } ],
+      "scatter": { "sounds": [ "Sounds/Chirp.slsound" ], "order": "random", "seed": 5, "everyMin": 1.5, "everyMax": 4, "near": 4, "far": 12 } }
+  ]
+}

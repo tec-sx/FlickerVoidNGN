@@ -1,12 +1,13 @@
+using Microsoft.Extensions.Logging;
 using Silk.NET.SDL;
-
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Textures;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
+using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Sound;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Engine.Tests;
 
@@ -53,6 +54,20 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
+    public void LaysWhatTheRunWasGivenOverBothFiles()
+    {
+        EngineCore engine = _builder.WithSettings("""{ "test.Speed": 2 }""", """{ "test.Speed": 3 }""").WithRunSettings("test.Speed=4", "test.Name=a=b").Build();
+        ConfigVariable speed = ConfigVariable.CreateNumber("test.Speed", "How fast.", 1);
+        ConfigVariable name = ConfigVariable.CreateText("test.Name", "What it is called.", "Default");
+
+        engine.Configuration.Add(speed);
+        engine.Configuration.Add(name);
+
+        speed.Number.Should().Be(4);
+        name.Text.Should().Be("a=b");
+    }
+
+    [Fact]
     public void AppliesTheFramesInputWhenTheFrameBegins()
     {
         EngineCore engine = _builder.WithInput().Build();
@@ -94,27 +109,13 @@ public sealed class EngineCoreTests : IDisposable
         List<string> changed = new List<string>();
         engine.Resources.Changed += changed.Add;
 
-        engine.Resources.NotifyChanged("Moods/Dusk.fvmood");
+        engine.Resources.NotifyChanged("Moods/Dusk.slmood");
         int before = changed.Count;
         engine.BeginFrame();
 
         before.Should().Be(0);
-        changed.Should().Equal("Moods/Dusk.fvmood");
+        changed.Should().Equal("Moods/Dusk.slmood");
         engine.EndFrame();
-    }
-
-    [Fact]
-    public void EmptiesTheFrameArenaWhenTheFrameEnds()
-    {
-        EngineCore engine = _builder.Build();
-        engine.BeginFrame();
-        engine.Memory.Frame.Allocate<int>(1024);
-        long used = engine.Memory.Frame.Used;
-
-        engine.EndFrame();
-
-        used.Should().BeGreaterThanOrEqualTo(4096);
-        engine.Memory.Frame.Used.Should().Be(0);
     }
 
     [Fact]
@@ -149,17 +150,80 @@ public sealed class EngineCoreTests : IDisposable
         engine.BeginFrame();
         engine.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int frame = 0; frame < 100; frame++)
+        long allocated = Allocations.Least(() =>
         {
-            engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
-            engine.BeginFrame();
-            engine.EndFrame();
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int frame = 0; frame < 100; frame++)
+            {
+                engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
+                engine.BeginFrame();
+                engine.EndFrame();
+            }
+        });
 
         allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void FlushesTheLogWhenAFrameThatWroteALineEnds()
+    {
+        EngineCore engine = _builder.Build();
+        Straylight.Engine.Services.Logging.LogCategory game = engine.Log.Category("Game");
+        engine.BeginFrame();
+        engine.EndFrame();
+        int start = _builder.Flushes;
+
+        engine.BeginFrame();
+        engine.EndFrame();
+        int quiet = _builder.Flushes - start;
+        engine.BeginFrame();
+        game.Write(LogLevel.Information, "A line.");
+        engine.EndFrame();
+
+        quiet.Should().Be(0);
+        (_builder.Flushes - start).Should().Be(1);
+    }
+
+    [Fact]
+    public void RecordsWhatEndsTheProgramUnlessToldNotTo()
+    {
+        EngineOptions options = new EngineOptions();
+
+        options.Log.RecordCrashes.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AFailureWhileTakingDownAFailedStartDoesNotHideWhyItFailed()
+    {
+        _builder.WithOnlySource(new BrokenSource());
+
+        Action start = () => _builder.Build();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("The source cannot be read.");
+        List<string> errors = _builder.GetMessages(LogLevel.Error);
+        errors.Should().HaveCount(2);
+        errors[0].Should().Be("The engine could not start.");
+        errors[1].Should().Be("Taking down the parts made before that failed as well.");
+    }
+
+    [Fact]
+    public void BeginsNoFrameOnceTheGraphicsDeviceIsLost()
+    {
+        EngineCore engine = _builder.WithOffScreenGraphics().ExpectErrors().Build();
+        bool before = engine.BeginFrame();
+        engine.EndFrame();
+        engine.Graphics!.Device.WaitIdle();
+        System.Reflection.MethodInfo markLost = typeof(Straylight.Engine.Graphics.Devices.GraphicsDevice)
+            .GetMethod("MarkLost", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        markLost.Invoke(engine.Graphics.Device, new object[] { "VK_ERROR_DEVICE_LOST", "a test" });
+        bool after = engine.BeginFrame();
+        bool again = engine.BeginFrame();
+
+        before.Should().BeTrue();
+        after.Should().BeFalse();
+        again.Should().BeFalse();
+        List<string> errors = _builder.GetMessages(LogLevel.Critical);
+        errors.Should().ContainSingle().Which.Should().Be("The graphics device is lost, so the engine begins no more frames.");
     }
 
     [Fact]
@@ -179,7 +243,7 @@ public sealed class EngineCoreTests : IDisposable
     public void OpensTheWindowAtTheSizeTheSettingsAskFor()
     {
         EngineCore engine = _builder.WithWindow(64, 32).WithSettings("""{ "window.Size": "96x40" }""", null).Build();
-        Straylight.Engine.Managers.Graphics.Windowing.Window window = engine.Graphics!.Window!;
+        Straylight.Engine.Graphics.Windowing.Window window = engine.Graphics!.Window!;
 
         engine.BeginFrame();
         CommandList? commands = engine.Graphics.BeginFrame(out GpuTexture? target);
@@ -220,5 +284,63 @@ public sealed class EngineCoreTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    /// <summary>A source that fails when asked for a file and again when it is disposed.</summary>
+    private sealed class BrokenSource : IFileSource, IDisposable
+    {
+        public string Name => "Broken";
+
+        public bool CanWrite => false;
+
+        public bool Exists(string path)
+        {
+            throw new InvalidOperationException("The source cannot be read.");
+        }
+
+        public Stream OpenRead(string path)
+        {
+            throw new InvalidOperationException("The source cannot be read.");
+        }
+
+        public void List(string folder, string pattern, List<string> paths)
+        {
+        }
+
+        public Stream OpenWrite(string path)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void CloseWrite(Stream file, bool whole)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void CreateFolder(string path)
+        {
+        }
+
+        public void Delete(string path)
+        {
+        }
+
+        public void Move(string path, string newPath)
+        {
+        }
+
+        public string? GetFullPath(string path)
+        {
+            return null;
+        }
+
+        public void CollectChanges(List<string> changed)
+        {
+        }
+
+        public void Dispose()
+        {
+            throw new IOException("The source cannot be closed.");
+        }
     }
 }

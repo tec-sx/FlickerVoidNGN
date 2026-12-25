@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
+  </ItemGroup>
+  <!-- Shared, not copied: the graphics tests' boxes. -->
+  <ItemGroup>
+    <Compile Include="../../../Framework/Presentation/Graphics/Boxes.cs" Link="Graphics/Boxes.cs" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the drawing tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

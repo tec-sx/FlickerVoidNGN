@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Setups;
+namespace Straylight.Editor.Assets.Setups;
 
 /// <summary>Finds the project's C# files that name a motion as a string, for the motion map's Asked for by.</summary>
 public sealed class CodeMentions(string? codeFolder)

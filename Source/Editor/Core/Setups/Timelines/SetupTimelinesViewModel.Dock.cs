@@ -2,11 +2,11 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>The Timelines dock: every timeline of the setup in folders by the first part of its name, and its menu.</summary>
 public sealed partial class SetupTimelinesViewModel

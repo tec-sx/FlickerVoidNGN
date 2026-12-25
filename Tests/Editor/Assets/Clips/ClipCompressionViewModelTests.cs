@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Clips;
+using Straylight.Editor.Assets.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class ClipCompressionViewModelTests : IDisposable
 {
@@ -9,7 +9,7 @@ public sealed class ClipCompressionViewModelTests : IDisposable
     [Fact]
     public void ThePresetsListAfterTheSourceWithTheirSizesRatiosErrorsAndClips()
     {
-        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Hands.fvcompression", """{ "largestError": 0.5, "appliesTo": ["Animations/Hero"] }""").Open();
+        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Hands.slcompression", """{ "largestError": 0.5, "appliesTo": ["Animations/Hero"] }""").Open();
 
         ClipCompressionViewModel dock = _builder.OpenCompression(clip);
 
@@ -43,13 +43,13 @@ public sealed class ClipCompressionViewModelTests : IDisposable
     [Fact]
     public void UsingAPresetForTheClipWritesItIntoTheClipsFile()
     {
-        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Hands.fvcompression", "{}").Open();
+        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Hands.slcompression", "{}").Open();
         ClipCompressionViewModel dock = _builder.OpenCompression(clip);
 
         dock.Selected = dock.Rows.Single(static row => row.Name == "Hands");
         dock.UseCommand.Execute(null);
 
-        _builder.Open().Compression.Should().Be("Presets/Hands.fvcompression");
+        _builder.Open().Compression.Should().Be("Presets/Hands.slcompression");
         dock.Rows.Single(static row => row.Name == "Hands").Clips.Should().Be(1);
     }
 
@@ -63,15 +63,15 @@ public sealed class ClipCompressionViewModelTests : IDisposable
         dock.AddPresetCommand.Execute(null);
         dock.AddPresetCommand.Execute(null);
 
-        dock.Rows.Select(static row => row.Preset).Should().Contain([$"{folder}/Preset.fvcompression", $"{folder}/Preset 2.fvcompression"]);
+        dock.Rows.Select(static row => row.Preset).Should().Contain([$"{folder}/Preset.slcompression", $"{folder}/Preset 2.slcompression"]);
         dock.Selected!.Name.Should().Be("Preset 2");
-        File.ReadAllText(_builder.Disk.GetFullPath($"{folder}/Preset 2.fvcompression")).Should().Contain("\"largestError\": 1");
+        File.ReadAllText(_builder.Disk.GetFullPath($"{folder}/Preset 2.slcompression")).Should().Contain("\"largestError\": 1");
     }
 
     [Fact]
     public void APresetsMasksLoosenTheToleranceOnTheirSkeletonsJoints()
     {
-        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Tight.fvcompression", "{}").WithPreset("Presets/Loose.fvcompression", """{ "masks": { "Arm": 50 } }""").Open();
+        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Tight.slcompression", "{}").WithPreset("Presets/Loose.slcompression", """{ "masks": { "Arm": 50 } }""").Open();
         ClipCompressionViewModel dock = _builder.OpenCompression(clip, static mask => mask == "Arm" ? ["arm", "hand"] : []);
 
         ClipPresetRow tight = dock.Rows.Single(static row => row.Name == "Tight");

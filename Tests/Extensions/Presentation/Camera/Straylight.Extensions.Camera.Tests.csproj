@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content beside the tests, for the view the transition is laid on. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

@@ -5,28 +5,27 @@ using System.Text.Json.Nodes;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Animators;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Assets.BlendSpaces;
+namespace Straylight.Editor.Assets.BlendSpaces;
 
 /// <summary>
-/// The blend space view (board 6) over a <c>.fvblend</c> file: its axes with their parameters and ranges, the examples as the build
+/// The blend space view (board 6) over a <c>.slblend</c> file: its axes with their parameters and ranges, the examples as the build
 /// places them with their rates, the faces joining them, the one played beyond the fastest, a cursor weighing them, how it blends
 /// (grid, sync, phases, root motion), the Phases dock, and the edits of the graph (move, add and remove an example, measure them,
 /// faces by hand or by triangulation), each one undo step of the file kept unsaved.
 /// </summary>
 public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposable
 {
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent _content;
-    private AnimationLibrary? _library;
+    private BuiltAnimations? _library;
     private BlendSpaceFile _file = new();
     private BlendSpace? _built;
 
@@ -520,8 +519,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposa
         try
         {
             // Kept while the view is open, so an edit reads no clip again; it forgets what changes on disk.
-            _library ??= new AnimationLibrary(_content, null, NullLogger.Instance);
-            _built = BlendSpace.Build(Path, _file, _library);
+            _library ??= new BuiltAnimations(_content);
+            _built = BlendSpace.Build(Path, _file, _library, BuiltAnimations.Types);
             Problem = "";
         }
         catch (InvalidDataException exception)
@@ -636,7 +635,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposa
 
     private List<string> FindParameterNames()
     {
-        SortedSet<string> names = new(StringComparer.Ordinal) { Animator.SpeedParameter, Animator.DirectionParameter };
+        SortedSet<string> names = new(StringComparer.Ordinal) { AnimatorDescription.SpeedParameter, AnimatorDescription.DirectionParameter };
         foreach (BlendSpaceAxis axis in _file.Axes)
         {
             if (axis.Name.Length > 0)
@@ -862,7 +861,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposa
     {
         try
         {
-            return json.Deserialize(AnimationJsonContext.Default.BlendSpaceFile) ?? new BlendSpaceFile();
+            return AnimationFiles.ReadBlendSpace(json, Path);
         }
         catch (JsonException exception)
         {
@@ -875,7 +874,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposa
         byte[] bytes = _content.Read(Path);
         try
         {
-            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: JsonFiles.DocumentOptions);
             if (node is null)
             {
                 return [];

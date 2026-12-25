@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 /// <summary>
 /// Builds the timeline of an arrangement at 120 BPM in 4/4, where a bar is two seconds, over sound files of whole bars that a
@@ -13,7 +13,7 @@ namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
 /// </summary>
 internal sealed class ArrangementTimelineTestsBuilder
 {
-    private readonly Dictionary<string, SoundClip> _sounds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ClipInfo> _sounds = new(StringComparer.OrdinalIgnoreCase);
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 120, BeatsPerBar = 4, PhraseBars = 4 };
 
@@ -27,7 +27,7 @@ internal sealed class ArrangementTimelineTestsBuilder
     public ArrangementTimelineTestsBuilder WithSound(string file, double bars)
     {
         int frames = (int)(bars * 2 * 48000);
-        _sounds[file] = new SoundClip(new float[frames], 1, 48000);
+        _sounds[file] = ClipCatalog.Measure(new float[frames], 1, 48000);
         return this;
     }
 

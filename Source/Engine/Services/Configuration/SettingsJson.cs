@@ -1,45 +1,53 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Services.Configuration;
 
-/// <summary>The flat JSON of a settings file: one object naming variables and their values, after the schema it names.</summary>
+/// <summary>The flat JSON of a settings file: one object naming variables and their values.</summary>
 internal static class SettingsJson
 {
     public const string SchemaProperty = "$schema";
 
-    public static readonly JsonDocumentOptions ReadOptions = CreateReadOptions();
-
     private static readonly JsonWriterOptions WriteOptions = CreateWriteOptions();
 
-    /// <summary>The variables' values by name, sorted, after the schema the file names when there is one.</summary>
-    public static string Write(List<ConfigVariable> variables, string? schema)
+    /// <summary>The variables' values by name, sorted, among those read for names no variable has, when they are given.</summary>
+    public static string Write(List<ConfigVariable> variables, Dictionary<string, string>? unclaimed)
     {
-        ConfigVariable[] sorted = variables.ToArray();
-        string[] names = new string[sorted.Length];
-        for (int index = 0; index < sorted.Length; index++)
+        SortedDictionary<string, ConfigVariable?> sorted = new SortedDictionary<string, ConfigVariable?>(StringComparer.OrdinalIgnoreCase);
+        foreach (ConfigVariable variable in variables)
         {
-            names[index] = sorted[index].Name;
+            sorted.Add(variable.Name, variable);
         }
 
-        Array.Sort(names, sorted, StringComparer.OrdinalIgnoreCase);
+        if (unclaimed is not null)
+        {
+            foreach (string name in unclaimed.Keys)
+            {
+                sorted.Add(name, null);
+            }
+        }
+
         MemoryStream stream = new MemoryStream();
         using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, WriteOptions))
         {
             writer.WriteStartObject();
-            if (schema is not null)
+            foreach (KeyValuePair<string, ConfigVariable?> entry in sorted)
             {
-                writer.WriteString(SchemaProperty, schema);
-            }
-
-            foreach (ConfigVariable variable in sorted)
-            {
-                writer.WritePropertyName(variable.Name);
-                WriteValue(writer, variable);
+                writer.WritePropertyName(entry.Key);
+                if (entry.Value is null)
+                {
+                    WriteText(writer, unclaimed![entry.Key]);
+                }
+                else
+                {
+                    WriteValue(writer, entry.Value);
+                }
             }
 
             writer.WriteEndObject();
@@ -69,10 +77,12 @@ internal static class SettingsJson
                 case ConfigValueKind.Integer:
                     property["type"] = "integer";
                     property["default"] = JsonNode.Parse(variable.DefaultText);
+                    WriteRange(property, variable);
                     break;
                 case ConfigValueKind.Number:
                     property["type"] = "number";
                     property["default"] = JsonNode.Parse(variable.DefaultText);
+                    WriteRange(property, variable);
                     break;
                 case ConfigValueKind.Choice:
                     property["type"] = "string";
@@ -112,12 +122,26 @@ internal static class SettingsJson
             case JsonValueKind.False:
                 return "false";
             case JsonValueKind.Number:
-                return value.GetRawText();
+                double number = value.GetDouble();
+                return number.ToString(CultureInfo.InvariantCulture);
             case JsonValueKind.String:
                 return value.GetString();
             default:
                 return null;
         }
+    }
+
+    private static void WriteRange(JsonObject property, ConfigVariable variable)
+    {
+        if (!variable.HasRange)
+        {
+            return;
+        }
+
+        string minimum = variable.FormatBound(variable.Minimum);
+        string maximum = variable.FormatBound(variable.Maximum);
+        property["minimum"] = JsonNode.Parse(minimum);
+        property["maximum"] = JsonNode.Parse(maximum);
     }
 
     private static void WriteValue(Utf8JsonWriter writer, ConfigVariable variable)
@@ -139,12 +163,22 @@ internal static class SettingsJson
         }
     }
 
-    private static JsonDocumentOptions CreateReadOptions()
+    /// <summary>Writes a value as it was read: a boolean or a number without quotes where the text is one just as JSON writes it.</summary>
+    private static void WriteText(Utf8JsonWriter writer, string text)
     {
-        JsonDocumentOptions options = new JsonDocumentOptions();
-        options.AllowTrailingCommas = true;
-        options.CommentHandling = JsonCommentHandling.Skip;
-        return options;
+        double number;
+        if (text == "true" || text == "false")
+        {
+            writer.WriteBooleanValue(text == "true");
+        }
+        else if (double.TryParse(text, CultureInfo.InvariantCulture, out number) && double.IsFinite(number) && number.ToString(CultureInfo.InvariantCulture) == text)
+        {
+            writer.WriteNumberValue(number);
+        }
+        else
+        {
+            writer.WriteStringValue(text);
+        }
     }
 
     private static JsonWriterOptions CreateWriteOptions()

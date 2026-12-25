@@ -1,0 +1,11 @@
+<Project InitialTargets="CheckFlickerVoidEngine">
+  <!-- The engine this game builds against, one clone shared by every project: its folder, which FLICKERVOID_ENGINE names. -->
+  <PropertyGroup>
+    <FlickerVoidEngine>$(FLICKERVOID_ENGINE)</FlickerVoidEngine>
+    <FlickerVoidEngine>$([MSBuild]::EnsureTrailingSlash('$(FlickerVoidEngine)'))</FlickerVoidEngine>
+  </PropertyGroup>
+  <Import Project="$(FlickerVoidEngine)Source/Straylight.Project.props" Condition="Exists('$(FlickerVoidEngine)Source/Straylight.Project.props')" />
+  <Target Name="CheckFlickerVoidEngine">
+    <Error Condition="!Exists('$(FlickerVoidEngine)Source/Straylight.Project.props')" Text="No FlickerVoid engine at $(FlickerVoidEngine). Set the FLICKERVOID_ENGINE environment variable to the engine repository's folder." />
+  </Target>
+</Project>

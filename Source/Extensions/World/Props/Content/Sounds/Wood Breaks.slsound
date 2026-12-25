@@ -1,0 +1,11 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Wood Breaks 1.ogg",
+    "Extensions/Props/Sounds/Wood Breaks 2.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.95,
+  "near": 2,
+  "range": 45,
+  "pitchSpread": 0.06
+}

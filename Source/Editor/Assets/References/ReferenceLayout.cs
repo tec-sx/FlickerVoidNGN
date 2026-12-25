@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>
 /// Lays a file's references out in columns: each side walked out from the middle to its depth, a file placed one column past the

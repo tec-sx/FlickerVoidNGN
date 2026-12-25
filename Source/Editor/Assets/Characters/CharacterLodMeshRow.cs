@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>A part's mesh at a level of detail: simplified to a share of its triangles (Auto), or a file made by hand.</summary>
 public sealed partial class CharacterLodMeshRow(string part, string file, float keepPercent, string handMade, Action<CharacterLodMeshRow> changed) : ObservableObject

@@ -1,93 +1,56 @@
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Serialization;
-
-namespace FlickerVoid.Editor.Assets.Moods;
+namespace Straylight.Editor.Assets.Moods;
 
 /// <summary>
-/// A lighting mood file being edited: the editor draws and edits <see cref="Mood"/> in place, and <see cref="ContentDocument{T}.Hold"/>
-/// keeps its values unsaved in the content until they are saved or discarded. It writes only the values the file named and the ones
-/// edited since, so what lies under the mood (the environment, the lens) still shows through the rest.
+/// A lighting mood file being edited: the View tab edits <see cref="Mood"/>, the file's values by name, in place, and
+/// <see cref="ContentDocument{T}.Hold"/> keeps them unsaved in the content until they are saved or discarded. It writes only the
+/// values the file named and the ones edited since, so what lies under the mood (the environment, the lens) still shows through the rest.
 /// </summary>
-public sealed class MoodDocument : ContentDocument<LightingMood>
+public sealed class MoodDocument : ContentDocument<JsonObject>
 {
+    private static readonly JsonWriterOptions WriterOptions = MakeWriterOptions();
+
     public MoodDocument(UnsavedContent content, string path)
-        : this(content, path, new SparseMood())
+        : base(content, path, Read, Write)
     {
     }
 
-    private MoodDocument(UnsavedContent content, string path, SparseMood sparse)
-        : base(content, path, sparse.Read, sparse.Write)
+    /// <summary>The file's values by their names, as edited.</summary>
+    public JsonObject Mood
     {
+        get { return Value; }
     }
 
-    public LightingMood Mood => Value;
-
-    /// <summary>Remembers which values a mood file names and what they were, to write back those and the ones changed.</summary>
-    private sealed class SparseMood
+    /// <summary>The mood's values written as a mood file.</summary>
+    public static byte[] Write(JsonObject mood)
     {
-        private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
-
-        private readonly HashSet<string> _named = [];
-        private JsonObject _read = [];
-
-        public LightingMood Read(JsonObject file)
+        using MemoryStream stream = new MemoryStream();
+        using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, WriterOptions))
         {
-            foreach ((string name, _) in file)
-            {
-                _named.Add(name);
-            }
-
-            LightingMood mood = file.Deserialize(RenderingJsonContext.Default.LightingMood) ?? new LightingMood();
-            _read = ToJson(mood);
-            return mood;
+            mood.WriteTo(writer);
         }
 
-        public byte[] Write(LightingMood mood, string? schema)
-        {
-            JsonObject whole = ToJson(mood);
-            JsonObject written = [];
-            if (schema is not null)
-            {
-                written[JsonSchemas.SchemaProperty] = schema;
-            }
+        return stream.ToArray();
+    }
 
-            foreach ((string name, JsonNode? value) in whole)
-            {
-                if (name == JsonSchemas.SchemaProperty)
-                {
-                    continue;
-                }
+    private static JsonWriterOptions MakeWriterOptions()
+    {
+        JsonWriterOptions options = new JsonWriterOptions();
+        options.Indented = true;
+        return options;
+    }
 
-                bool changed = !JsonNode.DeepEquals(value, _read[name]);
-                if (changed)
-                {
-                    _named.Add(name);
-                }
+    private static JsonObject Read(JsonObject file)
+    {
+        return file;
+    }
 
-                if (_named.Contains(name))
-                {
-                    written[name] = value?.DeepClone();
-                }
-            }
-
-            _read = whole;
-            using MemoryStream stream = new();
-            using (Utf8JsonWriter writer = new(stream, WriterOptions))
-            {
-                written.WriteTo(writer);
-            }
-
-            return stream.ToArray();
-        }
-
-        private static JsonObject ToJson(LightingMood mood)
-        {
-            JsonNode? node = JsonSerializer.SerializeToNode(mood, RenderingJsonContext.Default.LightingMood);
-            return node?.AsObject() ?? [];
-        }
+    // The file's own object keeps its schema where it was.
+    private static byte[] Write(JsonObject mood, string? schema)
+    {
+        return Write(mood);
     }
 }

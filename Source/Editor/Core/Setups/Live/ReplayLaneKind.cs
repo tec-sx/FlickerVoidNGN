@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 public enum ReplayLaneKind
 {

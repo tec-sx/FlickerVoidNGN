@@ -1,10 +1,10 @@
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups;
+namespace Straylight.Editor.Core.Tests.Setups;
 
 /// <summary>
 /// Builds the states canvas of a humanoid setup's FullBody machine, counting the edits it reports: Idle (the entry) and Move in a
@@ -42,19 +42,19 @@ internal sealed class SetupStatesViewModelTestsBuilder
         machine.States["Talk"] = new SetupState { X = 900, Y = 100 };
         machine.Groups["Ground"] = ["Idle", "Move"];
         machine.Transitions.Add(Transition("Idle", "Move", new ParameterCondition { Parameter = "Move.Speed", Value = 0.1f }));
-        SetupTransition back = Transition("Move", "Idle", new ParameterCondition { Parameter = "Move.Speed", Compare = Compare.Less, Value = 0.05f });
+        SetupTransition back = Transition("Move", "Idle", new ParameterCondition { Parameter = "Move.Speed", Compare = CompareType.Less, Value = 0.05f });
         back.HeldFor = 0.2f;
         machine.Transitions.Add(back);
-        machine.Transitions.Add(Transition("Ground", "Use", new AnimationTagCondition { Tag = new Tag("Action.Use") }));
+        machine.Transitions.Add(Transition("Ground", "Use", new AnimationTagCondition { Tag = SetupTags.Get("Action.Use") }));
         machine.Transitions.Add(Transition("Use", "Ground", new StateDoneCondition()));
-        machine.Transitions.Add(Transition("Ground", "Talk", new AnimationTagCondition { Tag = new Tag("Conversation") }));
-        machine.Transitions.Add(Transition("Talk", "Idle", new AnimationTagCondition { Tag = new Tag("Conversation"), Invert = true }));
+        machine.Transitions.Add(Transition("Ground", "Talk", new AnimationTagCondition { Tag = SetupTags.Get("Conversation") }));
+        machine.Transitions.Add(Transition("Talk", "Idle", new AnimationTagCondition { Tag = SetupTags.Get("Conversation"), Invert = true }));
         setup.Machines["FullBody"] = machine;
         setup.Machines["UpperBody"] = new SetupMachine { Scope = "UpperBody" };
         return setup;
     }
 
-    private static SetupTransition Transition(string from, string to, Condition condition)
+    private static SetupTransition Transition(string from, string to, AnimationCondition condition)
     {
         SetupTransition transition = new() { From = from, To = to };
         transition.Conditions.Add(condition);
@@ -64,12 +64,12 @@ internal sealed class SetupStatesViewModelTestsBuilder
     private static MotionMapFile CreateMotions()
     {
         MotionMapFile map = new();
-        map.Motions["Idle"] = [new MotionEntry { Name = "Idle", Plays = "Idle.fvclip" }, Entry("Idle_Lantern", "Idle_Lantern.fvclip", "Carry.Lantern")];
+        map.Motions["Idle"] = [new MotionEntry { Name = "Idle", Plays = "Idle.slclip" }, Entry("Idle_Lantern", "Idle_Lantern.slclip", "Carry.Lantern")];
         map.Motions["Move"] =
         [
-            new MotionEntry { Name = "Locomotion", Plays = "Locomotion.fvblend" },
-            Entry("Locomotion_Lantern", "Locomotion_Lantern.fvblend", "Carry.Lantern"),
-            Entry("Locomotion_Hurt", "Locomotion_Hurt.fvblend", "Injury.Leg"),
+            new MotionEntry { Name = "Locomotion", Plays = "Locomotion.slblend" },
+            Entry("Locomotion_Lantern", "Locomotion_Lantern.slblend", "Carry.Lantern"),
+            Entry("Locomotion_Hurt", "Locomotion_Hurt.slblend", "Injury.Leg"),
         ];
         return map;
     }
@@ -77,7 +77,7 @@ internal sealed class SetupStatesViewModelTestsBuilder
     private static MotionEntry Entry(string name, string plays, string tag)
     {
         MotionEntry entry = new() { Name = name, Plays = plays };
-        entry.Tags.Add(new Tag(tag));
+        entry.Tags.Add(SetupTags.Get(tag));
         return entry;
     }
 }

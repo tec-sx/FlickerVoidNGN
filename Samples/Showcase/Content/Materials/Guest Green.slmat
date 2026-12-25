@@ -1,0 +1,8 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Guest Green.png",
+    "wrap": 0.35,
+    "rampSoftness": 0.9
+  }
+}

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.ShaderCompiler.Tests;
+namespace Straylight.Tools.ShaderCompiler.Tests;
 
 public sealed class DxcShaderCompilerTests : IDisposable
 {

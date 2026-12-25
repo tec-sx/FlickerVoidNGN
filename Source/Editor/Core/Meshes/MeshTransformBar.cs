@@ -1,8 +1,7 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Creators;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>What a mesh transform tool does with the values typed into the numeric bar.</summary>
 public enum MeshTransformTool
@@ -39,7 +38,7 @@ public sealed class MeshTransformBar
     public Vector3 Values { get; set; }
 
     /// <summary>Does the tool to the selection of the creator; false when nothing is selected. The values go back to neutral after it.</summary>
-    public bool Apply(CreatorMode creator)
+    public bool Apply(MeshMode creator)
     {
         bool done;
         switch (Tool)

@@ -1,0 +1,53 @@
+{
+  "skeleton": "Characters/Keeper.slskeleton",
+  "scopes": ["FullBody"],
+  "nodes": [
+    { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },
+    { "type": "feet", "id": "feet", "lockDrift": 0.18, "x": 300, "y": 80 },
+    { "type": "limbIk", "id": "leg_left", "limb": "Leg.Left", "x": 560, "y": 80 },
+    { "type": "limbIk", "id": "leg_right", "limb": "Leg.Right", "x": 820, "y": 80 },
+    { "type": "limbIk", "id": "arm_left", "limb": "Arm.Left", "x": 1080, "y": 80 },
+    { "type": "limbIk", "id": "arm_right", "limb": "Arm.Right", "x": 1340, "y": 80 },
+    { "type": "look", "id": "look", "x": 1600, "y": 80 },
+    { "type": "output", "id": "output", "x": 1860, "y": 80 }
+  ],
+  "links": [
+    { "from": "body", "to": "feet", "input": "Pose" },
+    { "from": "feet", "to": "leg_left", "input": "Pose" },
+    { "from": "leg_left", "to": "leg_right", "input": "Pose" },
+    { "from": "leg_right", "to": "arm_left", "input": "Pose" },
+    { "from": "arm_left", "to": "arm_right", "input": "Pose" },
+    { "from": "arm_right", "to": "look", "input": "Pose" },
+    { "from": "look", "to": "output", "input": "Pose" }
+  ],
+  "parameters": {
+    "Speed": { "default": 0 }
+  },
+  "machines": {
+    "Body": {
+      "scope": "FullBody",
+      "entry": "Idle",
+      "states": {
+        "Idle": { "plays": "Clips/Idle.slclip", "x": 60, "y": 60 },
+        "Walk": { "plays": "Clips/Walk.slclip", "x": 560, "y": 60 }
+      },
+      "transitions": [
+        { "from": "Idle", "to": "Walk", "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.3 } ] },
+        { "from": "Walk", "to": "Idle", "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "less", "value": 0.2 } ], "heldFor": 0.1 }
+      ]
+    }
+  },
+  "timelines": {
+    "Keeper.Bow": {
+      "bindings": [ { "name": "Keeper", "source": "player" } ],
+      "lanes": [
+        { "binding": "Keeper", "kind": "play", "scope": "FullBody",
+          "clips": [ { "type": "play", "plays": "Clips/Bow.slclip", "start": 0, "length": 1.2, "blendIn": 0.2, "blendOut": 0.3 } ] },
+        { "binding": "Keeper", "kind": "sound",
+          "clips": [ { "type": "sound", "sound": "Sounds/Bow.slsound", "start": 0.25, "length": 0.5 } ] },
+        { "binding": "Keeper", "kind": "events",
+          "events": [ { "name": "Bow", "time": 0.6, "effects": [ { "type": "addFact", "fact": "Keeper.Bows", "amount": 1 } ] } ] }
+      ]
+    }
+  }
+}

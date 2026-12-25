@@ -1,46 +1,35 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-using FlickerVoid.EngineLegacy.Runtime.Components;
 
-using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
-namespace FlickerVoid.Editor.Core.Scenes;
+namespace Straylight.Editor.Core.Scenes;
 
 /// <summary>
 /// A kind of entity the editor can add: a name, the components it starts with, each with its defaults, and the group it is listed
 /// under in the Add menu, if any, and its icon there, named as in the shell's icon set. The entity is named uniquely in the scene,
-/// because changes to the scene file match entities by name.
+/// because names are what the outline shows.
 /// </summary>
 public sealed record EntityPreset(string Name, IReadOnlyList<string> Components, string? Group = null)
 {
-    /// <summary>
-    /// A music area: a box of a room's size standing on the ground, asking the music for nothing yet; added from the viewport's music
-    /// tools, not the Add menu, as only a game with cameras and audio knows its components.
-    /// </summary>
-    public static EntityPreset MusicArea { get; } = new("Music Area", ["transform", "triggerArea", "musicArea"], "Sound")
-    {
-        Icon = "Music",
-        Values = new Dictionary<string, string> { ["triggerArea"] = """{ "size": [8, 3, 8], "offset": [0, 1.5, 0] }""" },
-    };
-
     public static IReadOnlyList<EntityPreset> All { get; } =
     [
         new("Empty", ["transform"], "Empty") { Icon = "Empty" },
-        new("Mesh", ["transform", "meshRenderer"], "Model") { Icon = "Model" },
-        Greybox("Box", "[1, 1, 1]"),
-        Greybox("Wall", "[4, 3, 0.2]"),
-        Greybox("Floor", "[4, 0.2, 4]"),
-        new("Doorway", ["transform", "doorway"], "Greybox") { Icon = "Empty" },
+        new("Mesh", ["transform", "meshLook"], "Model") { Icon = "Model" },
         new("Point Light", ["transform", "pointLight"], "Light") { Icon = "PointLight" },
         new("Spot Light", ["transform", "spotLight"], "Light") { Icon = "SpotLight" },
-        new("Irradiance Volume", ["transform", "irradianceVolume"], "Light") { Icon = "Grid" },
-        new("Scene Mood", ["transform", "sceneMood"], "Light") { Icon = "Mood" },
-        new("Scene Environment", ["transform", "sceneEnvironment"], "Light") { Icon = "Mood" },
+        new("Volume", ["transform", "volume"], "Light") { Icon = "Grid" },
+        new("Probe Volume", ["transform", "volume", "probes"], "Light") { Icon = "Grid" },
+        new("Fog Volume", ["transform", "volume", "fog"], "Light") { Icon = "Mood" },
+        new("Indoor Volume", ["transform", "volume", "indoor"], "Light") { Icon = "Grid" },
+        new("Scene Environment", ["sceneEnvironment"], "Light") { Icon = "Mood" },
         new("Camera", ["transform", "camera"], "Camera") { Icon = "Camera" },
+        new("Trigger", ["transform", "volume", "trigger"], "Gameplay") { Icon = "Trigger" },
+        new("Sound Emitter", ["transform", "soundEmitter"], "Sound") { Icon = "Music" },
     ];
 
     public string? Icon { get; init; }
@@ -51,89 +40,31 @@ public sealed record EntityPreset(string Name, IReadOnlyList<string> Components,
     /// <summary>The starting JSON of components with required properties; the rest start as <c>{}</c>.</summary>
     private static readonly Dictionary<string, string> Defaults = new()
     {
-        ["meshRenderer"] = """{ "mesh": "" }""",
+        ["meshLook"] = """{ "mesh": "" }""",
+        ["pointLight"] = """{ "color": [1, 1, 1], "intensity": 4, "range": 6 }""",
+        ["spotLight"] = """{ "color": [1, 1, 1], "intensity": 8, "range": 10, "innerAngle": 20, "outerAngle": 30 }""",
+        ["camera"] = """{ "projection": "perspective", "fieldOfView": 50, "near": 0.1, "far": 200 }""",
+        ["volume"] = """{ "shape": "box", "size": [4, 3, 4] }""",
+        ["probes"] = """{ "counts": [3, 2, 3] }""",
+        ["fog"] = """{ "density": 0.2 }""",
     };
-
-    /// <summary>A greybox of a typical size, to lay out a level before its models are made.</summary>
-    private static EntityPreset Greybox(string name, string size)
-    {
-        Dictionary<string, string> values = new() { ["greybox"] = $$"""{ "size": {{size}} }""" };
-        return new EntityPreset(name, ["transform", "greybox"], "Greybox") { Values = values, Icon = "Model" };
-    }
 
     /// <summary>A mesh entity named after a model file in the content folder, which it draws.</summary>
     public static EntityPreset ForModel(string path)
     {
         string name = Path.GetFileNameWithoutExtension(path);
         JsonEncodedText mesh = JsonEncodedText.Encode(path);
-        Dictionary<string, string> values = new() { ["meshRenderer"] = $$"""{ "mesh": "{{mesh}}" }""" };
-        return new EntityPreset(name, ["transform", "meshRenderer"], "Model") { Values = values, Icon = "Model" };
+        Dictionary<string, string> values = new() { ["meshLook"] = $$"""{ "mesh": "{{mesh}}" }""" };
+        return new EntityPreset(name, ["transform", "meshLook"], "Model") { Values = values, Icon = "Model" };
     }
 
-    /// <summary>A vehicle entity named after a vehicle file in the content folder, whose parts it spawns.</summary>
-    public static EntityPreset ForVehicle(string path)
-    {
-        string name = Path.GetFileNameWithoutExtension(path);
-        JsonEncodedText file = JsonEncodedText.Encode(path);
-        Dictionary<string, string> values = new() { ["vehicle"] = $$"""{ "file": "{{file}}" }""" };
-        return new EntityPreset(name, ["transform", "vehicle"]) { Values = values, Icon = "Vehicle" };
-    }
-
-    /// <summary>A prop entity named after a prop file in the content folder, whose parts it spawns.</summary>
-    public static EntityPreset ForProp(string path)
-    {
-        string name = Path.GetFileNameWithoutExtension(path);
-        JsonEncodedText file = JsonEncodedText.Encode(path);
-        Dictionary<string, string> values = new() { ["prop"] = $$"""{ "file": "{{file}}" }""" };
-        return new EntityPreset(name, ["transform", "prop"]) { Values = values, Icon = "Prop" };
-    }
-
-    /// <summary>A character entity named after a character file in the content folder, drawing its body.</summary>
-    public static EntityPreset ForCharacter(string path)
-    {
-        string name = Path.GetFileNameWithoutExtension(path);
-        JsonEncodedText file = JsonEncodedText.Encode(path);
-        Dictionary<string, string> values = new() { ["character"] = $$"""{ "file": "{{file}}" }""" };
-        return new EntityPreset(name, ["transform", "character"]) { Values = values, Icon = "Character" };
-    }
-
-    /// <summary>A building entity named after a building file in the content folder, whose parts it spawns.</summary>
-    public static EntityPreset ForBuilding(string path)
-    {
-        string name = Path.GetFileNameWithoutExtension(path);
-        JsonEncodedText file = JsonEncodedText.Encode(path);
-        Dictionary<string, string> values = new() { ["building"] = $$"""{ "file": "{{file}}" }""" };
-        return new EntityPreset(name, ["transform", "building"]) { Values = values, Icon = "Building" };
-    }
-
-    /// <summary>
-    /// An entity named after a foliage file in the content folder: one plant whose parts it spawns, or, <paramref name="scattered"/>,
-    /// copies of it scattered over the ground around the entity.
-    /// </summary>
-    public static EntityPreset ForFoliage(string path, bool scattered)
-    {
-        string name = Path.GetFileNameWithoutExtension(path);
-        JsonEncodedText file = JsonEncodedText.Encode(path);
-        string component = "foliage";
-        if (scattered)
-        {
-            component = "foliageScatter";
-        }
-
-        Dictionary<string, string> values = new() { [component] = $$"""{ "file": "{{file}}" }""" };
-        return new EntityPreset(name, ["transform", component]) { Values = values, Icon = "Tree" };
-    }
-
-    /// <summary>The scene data of a new entity at <paramref name="position"/>, named apart from the entities in <paramref name="world"/>.</summary>
-    public EntityData Create(World world, IEnumerable<Entity> entities, Vector3 position)
+    /// <summary>The scene entry of a new entity at <paramref name="position"/>, named apart from the <paramref name="entities"/>.</summary>
+    public JsonObject Create(IEnumerable<Entity> entities, Vector3 position)
     {
         HashSet<string> taken = [];
         foreach (Entity entity in entities)
         {
-            if (world.TryGet(entity, out EntityName name))
-            {
-                taken.Add(name.Value);
-            }
+            taken.Add(entity.Name);
         }
 
         string unique = Name;
@@ -142,7 +73,7 @@ public sealed record EntityPreset(string Name, IReadOnlyList<string> Components,
             unique = $"{Name} {number}";
         }
 
-        EntityData data = new() { Name = unique };
+        JsonObject entry = new() { ["name"] = unique };
         foreach (string component in Components)
         {
             string? json = Values.GetValueOrDefault(component) ?? Defaults.GetValueOrDefault(component, "{}");
@@ -151,10 +82,31 @@ public sealed record EntityPreset(string Name, IReadOnlyList<string> Components,
                 json = string.Create(CultureInfo.InvariantCulture, $$"""{ "position": [{{position.X}}, {{position.Y}}, {{position.Z}}] }""");
             }
 
-            data.Components.Add(component, JsonDocument.Parse(json).RootElement.Clone());
+            entry[component] = JsonNode.Parse(json);
         }
 
-        return data;
+        return entry;
+    }
+
+    /// <summary>The starting JSON of a component added in the inspector: what a preset starts it with, or an empty object.</summary>
+    /// <summary>
+    /// The component a new one of the kind needs beside it, added empty with it: an animator's model is drawn by a mesh look with
+    /// no mesh of its own; null for none.
+    /// </summary>
+    public static string? GetCompanion(string component)
+    {
+        if (component == "animator")
+        {
+            return "meshLook";
+        }
+
+        return null;
+    }
+
+    public static JsonNode CreateComponent(string component)
+    {
+        string json = Defaults.GetValueOrDefault(component, "{}");
+        return JsonNode.Parse(json)!;
     }
 
     public override string ToString() => Name;

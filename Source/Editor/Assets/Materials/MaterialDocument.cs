@@ -1,19 +1,37 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>
 /// A material file being edited: each change is held unsaved in the content, so everything that draws the material
 /// picks it up, until it is saved or discarded.
 /// </summary>
-public sealed class MaterialDocument(UnsavedContent content, string path)
-    : ContentDocument<MaterialFile>(content, path, RenderingJsonContext.Default.MaterialFile)
+public sealed class MaterialDocument
 {
+    private readonly UnsavedContent _content;
+
+    /// <summary>Reads the file as it stands, unsaved edits included; throws <see cref="InvalidDataException"/> when it can't be read.</summary>
+    public MaterialDocument(UnsavedContent content, string path)
+    {
+        _content = content;
+        Path = path;
+        byte[] contents = content.Read(path);
+        Material = MaterialFiles.ReadMaterial(contents, path);
+    }
+
+    public string Path { get; }
+
     /// <summary>The values as edited; a parameter it leaves out keeps its parent's value, or the default without one.</summary>
-    public MaterialFile Material => Value;
+    public MaterialFile Material { get; }
+
+    /// <summary>Keeps the material as the file's unsaved contents, one undo step in its history.</summary>
+    public void Hold()
+    {
+        byte[] contents = MaterialFiles.Write(Material);
+        _content.Edit(Path, contents);
+    }
 
     public event Action? Changed;
 

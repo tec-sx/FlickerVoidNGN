@@ -1,0 +1,10 @@
+{
+  "matter": "Wood",
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "box": [0.8, 0.9, 0.42], "bevel": 0.006, "position": [0, 0, 0], "look": "Oak" }
+  ],
+  "break": { "type": "parts" }
+}

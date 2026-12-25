@@ -4,14 +4,16 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Services.Configuration;
 
 /// <summary>
 /// Holds every variable and command by name, runs console lines, and reads and writes settings: the game's, then the player's over
-/// them. It works on text, never on files; the files themselves go through the Resource Manager. A value a settings file gives for a
-/// variable not declared yet waits until its owner declares it.
+/// them, then what the run was given (<see cref="SetForRun"/>). It works on text, never on files; the files themselves go through the
+/// Resource Manager. A value given for a variable not declared yet waits until its owner declares it.
 /// </summary>
 public sealed class ConfigurationManager
 {
@@ -22,7 +24,13 @@ public sealed class ConfigurationManager
     private readonly Dictionary<string, ConfigCommand> _commandsByName;
     private readonly Dictionary<string, string> _waitingGame;
     private readonly Dictionary<string, string> _waitingPlayer;
+    private readonly Dictionary<string, string> _waitingRun;
     private readonly Dictionary<string, string> _gameTexts;
+    private readonly List<string> _oldNames = new List<string>();
+    private readonly List<string> _oldTexts = new List<string>();
+    private readonly List<ConfigVariable> _renamed = new List<ConfigVariable>();
+    private readonly List<string> _renamedTexts = new List<string>();
+    private readonly MainThread _thread = MainThread.Here();
 
     public ConfigurationManager(LogCategory log)
     {
@@ -33,6 +41,7 @@ public sealed class ConfigurationManager
         _commandsByName = new Dictionary<string, ConfigCommand>(StringComparer.OrdinalIgnoreCase);
         _waitingGame = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _waitingPlayer = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _waitingRun = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _gameTexts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         ConfigCommand help = new ConfigCommand("help", "Lists the commands and variables, or those starting with the given text.", ListEntries);
         Add(help);
@@ -57,23 +66,68 @@ public sealed class ConfigurationManager
         }
     }
 
-    /// <summary>Declares a variable; a value the settings already hold for its name is applied now. Throws when the name is taken.</summary>
+    /// <summary>
+    /// Declares a variable; a value the settings already hold for its name is applied now, unless the variable is not saved: no file
+    /// sets one of those, whether it was read before the variable was declared or after. Throws when the name is taken.
+    /// </summary>
     public void Add(ConfigVariable variable)
     {
         CheckFree(variable.Name);
         _variables.Add(variable);
         _variablesByName.Add(variable.Name, variable);
         variable.Owner = this;
-        if (_waitingGame.Remove(variable.Name, out string? game))
+        if (!variable.Saved)
+        {
+            _waitingGame.Remove(variable.Name);
+            _waitingPlayer.Remove(variable.Name);
+            TakeForRun(variable);
+            return;
+        }
+
+        string? game;
+        if (_waitingGame.Remove(variable.Name, out game))
         {
             SetFromFile(variable, game, null);
             _gameTexts[variable.Name] = variable.Text;
         }
 
-        if (_waitingPlayer.Remove(variable.Name, out string? player))
+        string? player;
+        if (_waitingPlayer.Remove(variable.Name, out player))
         {
             SetFromFile(variable, player, null);
         }
+
+        TakeForRun(variable);
+    }
+
+    /// <summary>
+    /// Sets a variable over what the settings files say, saved or not, now or as its owner declares it, as a command line does for
+    /// one run; a value it can't take is logged and left.
+    /// </summary>
+    public void SetForRun(string name, string text)
+    {
+        _thread.Assert();
+        ConfigVariable? variable;
+        if (!_variablesByName.TryGetValue(name, out variable))
+        {
+            _waitingRun[name] = text;
+            return;
+        }
+
+        SetFromFile(variable, text, null);
+    }
+
+    /// <summary>
+    /// Has a settings file that gives an old name that value set the variable to the text given here instead, so a file written
+    /// before a variable was renamed still reads; nothing is ever written under the old name.
+    /// </summary>
+    public void AddOldName(string oldName, string oldText, ConfigVariable variable, string text)
+    {
+        _thread.Assert();
+        _oldNames.Add(oldName);
+        _oldTexts.Add(oldText);
+        _renamed.Add(variable);
+        _renamedTexts.Add(text);
     }
 
     public void Add(ConfigCommand command)
@@ -85,19 +139,22 @@ public sealed class ConfigurationManager
 
     public ConfigVariable? FindVariable(string name)
     {
-        _variablesByName.TryGetValue(name, out ConfigVariable? variable);
+        ConfigVariable? variable;
+        _variablesByName.TryGetValue(name, out variable);
         return variable;
     }
 
     public ConfigCommand? FindCommand(string name)
     {
-        _commandsByName.TryGetValue(name, out ConfigCommand? command);
+        ConfigCommand? command;
+        _commandsByName.TryGetValue(name, out command);
         return command;
     }
 
     /// <summary>Runs a console line such as "r.Shadows 0": shows or sets a variable, or runs a command, and returns what to print.</summary>
     public string Execute(string line)
     {
+        _thread.Assert();
         string trimmed = line.Trim();
         if (trimmed.Length == 0)
         {
@@ -113,12 +170,14 @@ public sealed class ConfigurationManager
             arguments = trimmed.Substring(space + 1).Trim();
         }
 
-        if (_variablesByName.TryGetValue(name, out ConfigVariable? variable))
+        ConfigVariable? variable;
+        if (_variablesByName.TryGetValue(name, out variable))
         {
             return variable.Execute(arguments);
         }
 
-        if (_commandsByName.TryGetValue(name, out ConfigCommand? command))
+        ConfigCommand? command;
+        if (_commandsByName.TryGetValue(name, out command))
         {
             return command.Execute(arguments);
         }
@@ -127,37 +186,40 @@ public sealed class ConfigurationManager
     }
 
     /// <summary>
-    /// Applies the game's settings: puts every saved variable back to its default, then sets those the JSON names. Returns what it
-    /// skipped and why, and logs each; it never throws, so a hand edit can always put back a setting that broke the program.
+    /// Applies the game's settings: sets the saved variables the JSON names and puts the others back to their defaults, each once,
+    /// so an owner hears of a change once. Returns what it skipped and why, and logs each; it never throws, so a hand edit can
+    /// always put back a setting that broke the program.
     /// </summary>
     public string[] Apply(string json)
     {
-        foreach (ConfigVariable variable in _variables)
-        {
-            if (variable.Saved)
-            {
-                variable.Reset();
-            }
-        }
-
+        _thread.Assert();
         _waitingGame.Clear();
         _waitingPlayer.Clear();
         _gameTexts.Clear();
         List<string> problems = new List<string>();
         Read(json, _waitingGame, true, problems);
+        foreach (ConfigVariable variable in _variables)
+        {
+            if (variable.Saved && !_gameTexts.ContainsKey(variable.Name))
+            {
+                variable.Reset();
+            }
+        }
+
         return Report(problems);
     }
 
     /// <summary>Applies the player's settings over the game's; returns what it skipped and why.</summary>
     public string[] ApplyPlayer(string json)
     {
+        _thread.Assert();
         _waitingPlayer.Clear();
         List<string> problems = new List<string>();
         Read(json, _waitingPlayer, false, problems);
         return Report(problems);
     }
 
-    /// <summary>Names a settings file gave that no variable has claimed yet.</summary>
+    /// <summary>Names a settings file or the run gave that no variable has claimed yet.</summary>
     public string[] GetUnclaimed()
     {
         List<string> names = new List<string>();
@@ -174,22 +236,35 @@ public sealed class ConfigurationManager
             }
         }
 
+        foreach (string name in _waitingRun.Keys)
+        {
+            if (!_waitingGame.ContainsKey(name) && !_waitingPlayer.ContainsKey(name))
+            {
+                names.Add(name);
+            }
+        }
+
         return names.ToArray();
     }
 
-    /// <summary>The game's settings: the saved variables that differ from their defaults, by name, after the schema when one is given.</summary>
-    public string Write(string? schema)
+    /// <summary>
+    /// The game's settings: the saved variables that differ from their defaults or have the value its file gives, by name, and what the
+    /// file gives for those nobody has declared here, such as the sound's in a program with no sound.
+    /// </summary>
+    public string Write()
     {
         List<ConfigVariable> changed = new List<ConfigVariable>();
         foreach (ConfigVariable variable in _variables)
         {
-            if (variable.Saved && !variable.IsDefault)
+            string? given;
+            bool isGiven = _gameTexts.TryGetValue(variable.Name, out given) && string.Equals(variable.Text, given, StringComparison.Ordinal);
+            if (variable.Saved && (isGiven || !variable.IsDefault))
             {
                 changed.Add(variable);
             }
         }
 
-        return SettingsJson.Write(changed, schema);
+        return SettingsJson.Write(changed, _waitingGame);
     }
 
     /// <summary>The player's settings: the saved variables that differ from what the game's settings gave; null when none do.</summary>
@@ -204,7 +279,8 @@ public sealed class ConfigurationManager
             }
 
             string game = variable.DefaultText;
-            if (_gameTexts.TryGetValue(variable.Name, out string? given))
+            string? given;
+            if (_gameTexts.TryGetValue(variable.Name, out given))
             {
                 game = given;
             }
@@ -240,6 +316,7 @@ public sealed class ConfigurationManager
 
     internal void OnChanged(ConfigVariable variable)
     {
+        _thread.Assert();
         Changed?.Invoke(variable);
     }
 
@@ -248,7 +325,7 @@ public sealed class ConfigurationManager
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(json, SettingsJson.ReadOptions);
+            document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
         }
         catch (JsonException exception)
         {
@@ -279,9 +356,21 @@ public sealed class ConfigurationManager
                     continue;
                 }
 
-                if (!_variablesByName.TryGetValue(property.Name, out ConfigVariable? variable))
+                string name = property.Name;
+                for (int index = 0; index < _oldNames.Count; index++)
                 {
-                    waiting[property.Name] = text;
+                    if (_oldNames[index] == name && string.Equals(_oldTexts[index], text, StringComparison.OrdinalIgnoreCase))
+                    {
+                        name = _renamed[index].Name;
+                        text = _renamedTexts[index];
+                        break;
+                    }
+                }
+
+                ConfigVariable? variable;
+                if (!_variablesByName.TryGetValue(name, out variable))
+                {
+                    waiting[name] = text;
                     continue;
                 }
 
@@ -290,8 +379,8 @@ public sealed class ConfigurationManager
                     continue;
                 }
 
-                SetFromFile(variable, text, problems);
-                if (game)
+                bool set = SetFromFile(variable, text, problems);
+                if (game && set)
                 {
                     _gameTexts[variable.Name] = variable.Text;
                 }
@@ -299,21 +388,31 @@ public sealed class ConfigurationManager
         }
     }
 
-    private void SetFromFile(ConfigVariable variable, string text, List<string>? problems)
+    private void TakeForRun(ConfigVariable variable)
+    {
+        string? run;
+        if (_waitingRun.Remove(variable.Name, out run))
+        {
+            SetFromFile(variable, run, null);
+        }
+    }
+
+    private bool SetFromFile(ConfigVariable variable, string text, List<string>? problems)
     {
         if (variable.TrySet(text))
         {
-            return;
+            return true;
         }
 
         string invalid = variable.DescribeInvalid(text);
         if (problems is null)
         {
             _log.Write(Microsoft.Extensions.Logging.LogLevel.Warning, invalid);
-            return;
+            return false;
         }
 
         problems.Add(invalid);
+        return false;
     }
 
     private string[] Report(List<string> problems)

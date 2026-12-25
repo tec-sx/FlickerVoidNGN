@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <FlickerVoidContent Include="Content" />
-  </ItemGroup>
-</Project>

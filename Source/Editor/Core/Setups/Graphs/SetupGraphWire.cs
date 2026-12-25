@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
+using Straylight.Editor.Core.Flows;
+using Straylight.Framework.Animation.Graphs;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>A wire on the Pose graph view from a node's output to a pin, following its nodes, lit while the pose or value flows live.</summary>
 public sealed partial class SetupGraphWire(GraphLink link, SetupGraphNode from, SetupGraphNode to, SetupGraphPin input) : ObservableObject

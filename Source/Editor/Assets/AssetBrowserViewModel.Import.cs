@@ -3,18 +3,18 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Models;
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Models;
+using Straylight.Editor.Core.Menus;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>Importing files from outside the content folder and importing them again, through the import popup for models.</summary>
 public sealed partial class AssetBrowserViewModel
 {
     /// <summary>The import popup while models are imported or reimported; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReimport))]
+    [NotifyPropertyChangedFor(nameof(CanReimport), nameof(IsBusyInDrawer))]
     public partial ModelImportViewModel? ModelImport { get; private set; }
 
     /// <summary>Raised with the kind of file to import, for the view to let the person pick files of that kind.</summary>
@@ -94,7 +94,7 @@ public sealed partial class AssetBrowserViewModel
             return;
         }
 
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == imported);
     }
 
@@ -223,6 +223,7 @@ public sealed partial class AssetBrowserViewModel
         popup.PropertyChanged += HandleModelImportChanged;
         popup.ShowBuild(Build.Status);
         ModelImport = popup;
+        ReloadFiles(folder);
         SelectFolder(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == models[0]);
     }

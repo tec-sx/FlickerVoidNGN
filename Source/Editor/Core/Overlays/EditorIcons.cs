@@ -1,21 +1,19 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.EngineLegacy.Cameras.Triggers;
-using FlickerVoid.EngineLegacy.Rendering.Cameras;
-using FlickerVoid.EngineLegacy.Rendering.Extraction;
-using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
-/// The icons that show and pick entities with nothing else to see: lights (in their colour), cameras, irradiance volumes and camera
-/// cues (an outlined camera with a trigger badge at the centre of their trigger area, so they never look like cameras). They
-/// keep their size on screen and are drawn over everything, so a light inside a wall can still be clicked.
+/// The icons that show and pick entities the game draws nothing for: the icon of the entity's first component that names one
+/// (<see cref="ComponentIcons"/>: lights in their colour, cameras, probes, fog, indoor, camera cues), a trigger's or else a volume's
+/// when none does, as those carry the others, else a diamond; a light's shows on a drawn entity too. They keep their size on screen
+/// and are drawn over everything, so a light inside a wall can still be clicked.
 /// </summary>
 public sealed class EditorIcons
 {
@@ -24,44 +22,75 @@ public sealed class EditorIcons
     public static readonly Vector4 SelectedColor = new(1, 0.55f, 0.1f, 1);
 
     private static readonly Vector4 PlainColor = new(0.9f, 0.9f, 0.9f, 1);
-    private static readonly QueryDescription PointLights = new QueryDescription().WithAll<PointLight, Transform>().WithNone<Hidden>();
-    private static readonly QueryDescription SpotLights = new QueryDescription().WithAll<SpotLight, Transform>().WithNone<Hidden>();
-    private static readonly QueryDescription Cameras = new QueryDescription().WithAll<Camera, Transform>().WithNone<Hidden>();
-    private static readonly QueryDescription Volumes = new QueryDescription().WithAll<IrradianceVolume, Transform>().WithNone<Hidden>();
-    private static readonly QueryDescription Cues = new QueryDescription().WithAll<CameraCue, TriggerArea, Transform>().WithNone<Hidden>();
-
     private readonly List<IconInstance> _icons = [];
 
     public IReadOnlyList<IconInstance> Icons => _icons;
 
-    /// <summary>Gathers this frame's icons from the world, the selected entity's in the selection colour.</summary>
-    public void Collect(World world, Entity? selected)
+    /// <summary>The icon each component kind names.</summary>
+    public ComponentIcons Kinds { get; } = new ComponentIcons();
+
+    /// <summary>Gathers this frame's icons from the scene, the selected entity's in the selection colour; hidden entities have none.</summary>
+    public void Collect(EditorScene world, Entity? selected)
     {
         _icons.Clear();
-        world.Query(in PointLights, (Entity entity, ref PointLight light, ref Transform transform) =>
+        foreach (Entity entity in world.Entities)
         {
-            Vector4 color = new(light.Color, 1);
-            Add(entity, transform.Position, EditorIcon.PointLight, color, selected);
-        });
-        world.Query(in SpotLights, (Entity entity, ref SpotLight light, ref Transform transform) =>
+            if (world.IsHidden(entity))
+            {
+                continue;
+            }
+
+            EditorIcon icon = EditorIcon.Diamond;
+            string named = string.Empty;
+            int best = int.MaxValue;
+            foreach (KeyValuePair<string, JsonNode?> property in entity.Entry)
+            {
+                EditorIcon found;
+                int rank;
+                if (Entity.IsComponent(property.Key) && Kinds.TryGet(property.Key, out found, out rank) && rank < best)
+                {
+                    icon = found;
+                    named = property.Key;
+                    best = rank;
+                }
+            }
+
+            bool always = named.Length > 0 && Kinds.IsAlways(named);
+            if (!always && world.View.IsDrawn(entity.Id))
+            {
+                continue;
+            }
+
+            Vector4 color = PlainColor;
+            if (icon == EditorIcon.PointLight || icon == EditorIcon.SpotLight)
+            {
+                Vector3 light = ReadColor(world, entity, named);
+                color = new Vector4(light, 1);
+            }
+
+            Vector3 position = ScenePlacement.GetShown(world, entity).Position;
+            Add(entity, position, icon, color, selected);
+        }
+    }
+
+    private static Vector3 ReadColor(EditorScene world, Entity entity, string kind)
+    {
+        JsonObject? light = world.GetComponent(entity, kind) as JsonObject;
+        JsonArray? color = null;
+        if (light is not null)
         {
-            Vector4 color = new(light.Color, 1);
-            Add(entity, transform.Position, EditorIcon.SpotLight, color, selected);
-        });
-        world.Query(in Cameras, (Entity entity, ref Transform transform) =>
+            color = light["color"] as JsonArray;
+        }
+
+        if (color is not null && color.Count >= 3)
         {
-            Add(entity, transform.Position, EditorIcon.Camera, PlainColor, selected);
-        });
-        world.Query(in Volumes, (Entity entity, ref Transform transform) =>
-        {
-            Add(entity, transform.Position, EditorIcon.IrradianceVolume, PlainColor, selected);
-        });
-        world.Query(in Cues, (Entity entity, ref TriggerArea area, ref Transform transform) =>
-        {
-            Matrix4x4 matrix = transform.ToMatrix();
-            Vector3 centre = Vector3.Transform(area.Offset, matrix);
-            Add(entity, centre, EditorIcon.CameraCue, PlainColor, selected);
-        });
+            float r = (float)(color[0]?.GetValue<double>() ?? 1);
+            float g = (float)(color[1]?.GetValue<double>() ?? 1);
+            float b = (float)(color[2]?.GetValue<double>() ?? 1);
+            return new Vector3(r, g, b);
+        }
+
+        return Vector3.One;
     }
 
     /// <summary>The entity whose icon covers the pixel, the nearest to the camera when several do.</summary>

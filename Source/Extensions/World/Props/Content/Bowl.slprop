@@ -1,0 +1,12 @@
+// A shallow bowl.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "looks": [
+    { "name": "Cream", "file": "Extensions/Props/Materials/Cream Glaze.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.045, 0], [0.05, 0.012], [0.09, 0.04], [0.115, 0.075]], "sides": 18, "wall": 0.008, "position": [0, 0, 0], "look": "Cream" }
+  ],
+  "break": { "type": "cells", "pieces": 6, "layers": 1 }
+}

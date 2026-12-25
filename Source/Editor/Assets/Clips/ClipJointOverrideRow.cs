@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>A joint whose compression tolerance is the preset's times its multiplier.</summary>
 public sealed partial class ClipJointOverrideRow(string joint, float multiplier, Action<ClipJointOverrideRow> changed) : ObservableObject

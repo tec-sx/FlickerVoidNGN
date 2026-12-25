@@ -80,6 +80,17 @@ public sealed class FolderSource : IFileSource, IDisposable
         return new WrittenFile(this, full);
     }
 
+    public void CloseWrite(Stream file, bool whole)
+    {
+        WrittenFile? written = file as WrittenFile;
+        if (written is null || !written.IsFrom(this))
+        {
+            throw new ArgumentException("The stream is not one this source's OpenWrite gave.", nameof(file));
+        }
+
+        written.Close(whole);
+    }
+
     public void CreateFolder(string path)
     {
         string full = ToFull(path);
@@ -148,6 +159,26 @@ public sealed class FolderSource : IFileSource, IDisposable
         }
     }
 
+    /// <summary>
+    /// How many times the watcher lost changes since the last call: a burst of writes, such as a content build, overflowed its
+    /// buffer. Each time, every file written since about the last collection is told of again.
+    /// </summary>
+    public int TakeLostChanges()
+    {
+        if (_watcher is null)
+        {
+            return 0;
+        }
+
+        return _watcher.TakeLost();
+    }
+
+    /// <summary>Has the watcher act as if its buffer had overflowed, for tests.</summary>
+    internal void LoseChanges()
+    {
+        _watcher?.Lose();
+    }
+
     public void Dispose()
     {
         _watcher?.Dispose();
@@ -210,25 +241,79 @@ public sealed class FolderSource : IFileSource, IDisposable
         return now == written;
     }
 
-    /// <summary>A file being written; once closed, the source remembers it so the watcher's echo of the write is dropped.</summary>
+    /// <summary>
+    /// A file being written beside the one it will replace (<see cref="SafeFile"/>). Closed whole, it is flushed to the disk and
+    /// renamed over the file, and the source remembers it so the watcher's echo of the write is dropped; closed any other way it
+    /// is removed and the file stays as it was.
+    /// </summary>
     private sealed class WrittenFile : FileStream
     {
         private readonly FolderSource _source;
         private readonly string _full;
+        private readonly string _temp;
+        private bool _closed;
 
         public WrittenFile(FolderSource source, string full)
-            : base(full, FileMode.Create, FileAccess.Write, FileShare.Read)
+            : base(SafeFile.GetTempPath(full), FileMode.Create, FileAccess.Write, FileShare.None)
         {
             _source = source;
             _full = full;
+            _temp = SafeFile.GetTempPath(full);
+        }
+
+        public bool IsFrom(FolderSource source)
+        {
+            return ReferenceEquals(_source, source);
+        }
+
+        public void Close(bool whole)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            if (whole)
+            {
+                // A flush that fails (a full disk) closes the stream as one that is not whole, and the failure goes on up.
+                bool flushed = false;
+                try
+                {
+                    Flush(true);
+                    flushed = true;
+                }
+                finally
+                {
+                    if (!flushed)
+                    {
+                        Dispose();
+                    }
+                }
+
+                _closed = true;
+            }
+
+            Dispose();
+            if (whole)
+            {
+                SafeFile.Replace(_temp, _full);
+                _source.Remember(_full);
+            }
         }
 
         protected override void Dispose(bool disposing)
         {
-            base.Dispose(disposing);
-            if (disposing)
+            try
             {
-                _source.Remember(_full);
+                base.Dispose(disposing);
+            }
+            finally
+            {
+                if (disposing && !_closed)
+                {
+                    _closed = true;
+                    SafeFile.Discard(_temp);
+                }
             }
         }
     }

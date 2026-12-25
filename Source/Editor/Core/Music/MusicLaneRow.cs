@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// A lane's header beside the timeline: the lane, the layer or shot layer it shows (none for a fills lane or a row that adds one),

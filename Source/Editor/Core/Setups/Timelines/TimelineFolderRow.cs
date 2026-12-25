@@ -2,7 +2,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>A folder of the Timelines dock: the timelines whose names start with its name and a dot (<c>Use</c> for <c>Use.Door</c>).</summary>
 public sealed partial class TimelineFolderRow(string name, IReadOnlyList<TimelineListItem> items, bool isExpanded) : ObservableObject

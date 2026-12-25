@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
+    <ProjectReference Include="../../../../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
+  </ItemGroup>
+</Project>

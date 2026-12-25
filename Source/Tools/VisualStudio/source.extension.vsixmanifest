@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Id="Straylight.VisualStudio" Version="1.0" Language="en-US" Publisher="FlickerVoid" />
+    <DisplayName>Straylight</DisplayName>
+    <Description xml:space="preserve">Colours the files of a Straylight game, checks its data, settings, input and tags as they are written and completes them.</Description>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.14,19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+  </Installation>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[17.14,)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.MefComponent" Path="Straylight.Tools.VisualStudio.dll" />
+    <Asset Type="Microsoft.VisualStudio.VsPackage" Path="Straylight.pkgdef" />
+  </Assets>
+</PackageManifest>

@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Core.Curves;
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Tests.Curves;
+namespace Straylight.Editor.Core.Tests.Curves;
 
 /// <summary>
 /// Builds a curve editor on a 240 by 100 pixel view of a day and values from 0 to 10 (10 pixels an hour and a unit), its

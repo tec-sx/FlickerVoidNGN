@@ -1,0 +1,20 @@
+// A standing lamp with a cloth shade: click to switch it.
+{
+  "matter": "Metal",
+  "body": "loose",
+  "mass": 6,
+  "looks": [
+    { "name": "Brass", "file": "Engine/Rendering/Materials/Brass.slmat" },
+    { "name": "Shade", "file": "Extensions/Props/Materials/Lamp Shade.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "lathe": [[0.15, 0], [0.155, 0.01], [0.14, 0.022], [0.03, 0.035]], "sides": 20, "position": [0, 0, 0], "look": "Brass" },
+    { "id": 2, "cylinder": [0.011, 1.4, 8], "position": [0.0, 0.02, 0.0], "look": "Brass" },
+    { "id": 3, "name": "Shade", "lathe": [[0.21, 0], [0.13, 0.24]], "sides": 20, "wall": 0.006, "position": [0, 1.36, 0], "look": "Shade", "matter": "Cloth" }
+  ],
+  "helpers": [
+    { "name": "Bulb", "type": "light", "position": [0, 1.46, 0], "color": [1, 0.68, 0.36], "intensity": 9, "range": 6, "shadows": true, "glow": { "look": "Shade", "file": "Extensions/Props/Materials/Lamp Shade Lit.slmat" } },
+    { "name": "Shade Glow", "type": "light", "position": [0, 1.46, 0], "color": [1, 0.62, 0.32], "intensity": 2.6, "range": 3.6 }
+  ],
+  "break": { "type": "cells", "pieces": 5, "layers": 1, "speed": 5, "parts": ["Shade"] }
+}

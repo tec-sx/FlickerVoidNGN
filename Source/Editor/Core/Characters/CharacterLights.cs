@@ -1,7 +1,9 @@
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Core.Characters;
+namespace Straylight.Editor.Core.Characters;
 
 /// <summary>Finds the joints a <see cref="CharacterLight"/> lights, and the light a joint belongs to.</summary>
 public static class CharacterLights
@@ -13,7 +15,7 @@ public static class CharacterLights
         switch (light.Section)
         {
             case CharacterSetupSection.Limbs:
-                foreach ((string name, CharacterLimb limb) in file.Ik.Limbs)
+                foreach ((string name, ActorLimb limb) in file.Ik.Limbs)
                 {
                     if (light.Covers(name))
                     {
@@ -30,7 +32,7 @@ public static class CharacterLights
                 CharacterFeet feet = file.Ik.Feet;
                 foreach (string leg in (string[])[feet.Left, feet.Right, feet.FrontLeft, feet.FrontRight])
                 {
-                    if (file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+                    if (file.Ik.Limbs.TryGetValue(leg, out ActorLimb? limb))
                     {
                         joints.UnionWith(FindChain(skeleton, limb.Root, limb.End));
                     }
@@ -38,7 +40,7 @@ public static class CharacterLights
 
                 break;
             case CharacterSetupSection.Chains:
-                foreach ((string name, CharacterJiggle chain) in file.Jiggle)
+                foreach ((string name, ActorJiggle chain) in file.Jiggle)
                 {
                     if (light.Covers(name))
                     {
@@ -48,7 +50,7 @@ public static class CharacterLights
 
                 break;
             case CharacterSetupSection.Impulses:
-                foreach ((string name, CharacterImpulse impulse) in file.Impulses)
+                foreach ((string name, ActorImpulse impulse) in file.Impulses)
                 {
                     if (light.Covers(name))
                     {
@@ -67,7 +69,7 @@ public static class CharacterLights
     /// <summary>The light of what the joint belongs to: a jiggle chain first, then a limb, then the look, then an impulse; null for none.</summary>
     public static CharacterLight? FindAt(CharacterFile file, Skeleton skeleton, string joint)
     {
-        foreach ((string name, CharacterJiggle chain) in file.Jiggle)
+        foreach ((string name, ActorJiggle chain) in file.Jiggle)
         {
             if (chain.Joints.Contains(joint, StringComparer.Ordinal))
             {
@@ -76,7 +78,7 @@ public static class CharacterLights
         }
 
         int index = skeleton.Find(joint);
-        foreach ((string name, CharacterLimb limb) in file.Ik.Limbs)
+        foreach ((string name, ActorLimb limb) in file.Ik.Limbs)
         {
             if (index >= 0 && FindChain(skeleton, limb.Root, limb.End).Contains(index))
             {
@@ -84,13 +86,13 @@ public static class CharacterLights
             }
         }
 
-        CharacterLook look = file.Ik.Look;
+        ActorLook look = file.Ik.Look;
         if (look.Joints.ContainsKey(joint) || look.Eyes.Contains(joint, StringComparer.Ordinal))
         {
             return new CharacterLight(CharacterSetupSection.Look, []);
         }
 
-        foreach ((string name, CharacterImpulse impulse) in file.Impulses)
+        foreach ((string name, ActorImpulse impulse) in file.Impulses)
         {
             if (impulse.Joints.Any(named => named.Joint == joint))
             {

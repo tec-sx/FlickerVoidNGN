@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Clips;
+using Straylight.Editor.Assets.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class ClipCompareViewModelTests : IDisposable
 {

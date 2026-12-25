@@ -91,4 +91,57 @@ public class MemoryLogOutputTests
         LogEntry entry = new LogEntry(DateTime.Now, "Test", LogLevel.Information, text, null);
         output.Write(in entry);
     }
+
+    [Fact]
+    public void GivesAnEmptyLineForOneThatWentWhileTheReaderCounted()
+    {
+        MemoryLogOutput output = new MemoryLogOutput(4, 100);
+        Write(output, "one");
+
+        output.GetText(3).Should().BeEmpty();
+        output.GetCategory(3).Should().BeEmpty();
+        output.GetLevel(3).Should().Be(LogLevel.None);
+    }
+
+    [Fact]
+    public void GivesWholeLinesToAReaderWhileAnotherThreadWrites()
+    {
+        MemoryLogOutput output = new MemoryLogOutput(8, 64);
+        bool done = false;
+        Thread writer = new Thread(() =>
+        {
+            for (int line = 0; line < 200000; line++)
+            {
+                if ((line & 1) == 0)
+                {
+                    Write(output, "aaaaaaaaaaaaaaaaaaaaaaaa");
+                }
+                else
+                {
+                    Write(output, "bbbbbbbbbbbbbbbb");
+                }
+            }
+
+            Volatile.Write(ref done, true);
+        });
+        List<string> torn = new List<string>();
+
+        writer.Start();
+        while (!Volatile.Read(ref done))
+        {
+            int count = output.Count;
+            for (int index = 0; index < count; index++)
+            {
+                string text = output.GetText(index);
+                if (text.Length != 0 && text != "aaaaaaaaaaaaaaaaaaaaaaaa" && text != "bbbbbbbbbbbbbbbb")
+                {
+                    torn.Add(text);
+                }
+            }
+        }
+
+        writer.Join();
+
+        torn.Should().BeEmpty();
+    }
 }

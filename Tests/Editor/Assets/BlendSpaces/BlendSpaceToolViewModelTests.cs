@@ -1,12 +1,13 @@
 using System.Numerics;
 using System.Text.Json;
 
-using FlickerVoid.Editor.Assets.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Editor.Assets.BlendSpaces;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.BlendSpaces;
+namespace Straylight.Editor.Assets.Tests.BlendSpaces;
 
 public sealed class BlendSpaceToolViewModelTests : IDisposable
 {
@@ -29,9 +30,9 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
     [Fact]
     public void ASpaceOfOneAxisHasAFirstAxisAndNoSecond()
     {
-        _builder.WithClip("Animations/Idle.fvclip").WithClip("Animations/Walk.fvclip").WithText("""
+        _builder.WithClip("Animations/Idle.slclip").WithClip("Animations/Walk.slclip").WithText("""
             { "axes": [ { "name": "Speed", "measure": "speed" } ],
-              "examples": [ { "clip": "Animations/Idle.fvclip", "position": [0] }, { "clip": "Animations/Walk.fvclip", "position": [1.4] } ] }
+              "examples": [ { "clip": "Animations/Idle.slclip", "position": [0] }, { "clip": "Animations/Walk.slclip", "position": [1.4] } ] }
             """);
 
         BlendSpaceToolViewModel space = _builder.Open();
@@ -59,15 +60,15 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
     [Fact]
     public void ExamplesAreMovedAddedAndRemovedInTheFile()
     {
-        BlendSpaceToolViewModel space = _builder.WithClip("Animations/Jog.fvclip").WithLocomotion().Open();
+        BlendSpaceToolViewModel space = _builder.WithClip("Animations/Jog.slclip").WithLocomotion().Open();
 
         space.MoveExample(1, new Vector2(10, 1.3f));
-        space.AddExample("Animations/Jog.fvclip", new Vector2(0, 3));
+        space.AddExample("Animations/Jog.slclip", new Vector2(0, 3));
         space.RemoveExample(2);
 
         BlendSpaceFile file = Read();
         file.Examples.Select(static example => example.Clip).Should().Equal(
-            "Animations/Idle.fvclip", "Animations/Walk.fvclip", "Animations/TurnRight.fvclip", "Animations/Run.fvclip", "Animations/Jog.fvclip");
+            "Animations/Idle.slclip", "Animations/Walk.slclip", "Animations/TurnRight.slclip", "Animations/Run.slclip", "Animations/Jog.slclip");
         file.Examples[1].Position.Should().Equal(10, 1.3f);
         file.Examples[4].Position.Should().Equal(0, 3);
         space.Examples.Should().HaveCount(5);
@@ -136,7 +137,7 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
         BlendSpaceToolViewModel space = _builder.WithLean().Open();
 
         space.MoveExample(1, new Vector2(10, 2));
-        space.AddExample("Animations/Idle.fvclip", new Vector2(0, 3));
+        space.AddExample("Animations/Idle.slclip", new Vector2(0, 3));
 
         BlendSpaceFile file = Read();
         file.Examples[1].Position.Should().Equal(10, 2, 0.5f);
@@ -145,7 +146,7 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
 
     [Theory]
     [InlineData("[ 1, 2 ]")]
-    [InlineData("""{ "examples": [ { "clip": "Animations/Idle.fvclip", "position": ["far", 0] } ] }""")]
+    [InlineData("""{ "examples": [ { "clip": "Animations/Idle.slclip", "position": ["far", 0] } ] }""")]
     [InlineData("""{ "axes": "speed" }""")]
     public void AFileOfTheWrongShapeIsReportedAsUnreadable(string text)
     {
@@ -234,7 +235,6 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
 
     private BlendSpaceFile Read()
     {
-        byte[] bytes = _builder.Content.Read(BlendSpaceToolViewModelTestsBuilder.Locomotion);
-        return JsonSerializer.Deserialize(bytes, AnimationJsonContext.Default.BlendSpaceFile)!;
+        return AnimationFiles.ReadBlendSpace(_builder.Content, BlendSpaceToolViewModelTestsBuilder.Locomotion);
     }
 }

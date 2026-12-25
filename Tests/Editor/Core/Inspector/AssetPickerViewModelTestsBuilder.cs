@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Tests.Inspector;
+namespace Straylight.Editor.Core.Tests.Inspector;
 
 /// <summary>Builds an asset picker over a list of content files that tests can add to, recording what it chose.</summary>
 internal sealed class AssetPickerViewModelTestsBuilder

@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Core.Setups.Live;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>
 /// The card pinned on a wire of the Pose graph view (board 11) showing the pose a node gives live: where on the wire it hangs, where

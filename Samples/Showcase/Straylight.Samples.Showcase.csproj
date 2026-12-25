@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Source/Straylight.Game.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Straylight.Samples.Showcase.Tests" />
+  </ItemGroup>
+</Project>

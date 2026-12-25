@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using KitLane = FlickerVoid.Editor.Core.Timelines.TimelineLane;
-using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
+using KitLane = Straylight.Editor.Core.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// A header beside the Timelines view's lanes: a binding's, with the entity the preview shows it with and its lanes folded or not,

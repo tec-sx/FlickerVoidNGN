@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// The element of a solid under the mouse: a point or a face by its number in <see cref="Index"/>, or an edge; a face also carries

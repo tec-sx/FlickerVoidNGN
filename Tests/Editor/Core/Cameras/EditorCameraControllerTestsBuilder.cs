@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
+using Straylight.Editor.Core.Cameras;
 
-namespace FlickerVoid.Editor.Core.Tests.Cameras;
+namespace Straylight.Editor.Core.Tests.Cameras;
 
 /// <summary>Builds a controller for a camera looking at the origin from 10 units, and one frame of input for it in a 500 pixel high viewport.</summary>
 internal sealed class EditorCameraControllerTestsBuilder

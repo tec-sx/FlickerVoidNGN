@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Toasts;
+using Straylight.Editor.Core.Toasts;
 
-namespace FlickerVoid.Editor.Core.Tests.Toasts;
+namespace Straylight.Editor.Core.Tests.Toasts;
 
 public sealed class ToastsViewModelTests
 {

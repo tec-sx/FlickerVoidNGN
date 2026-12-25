@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Characters;
+namespace Straylight.Editor.Core.Characters;
 
 /// <summary>
 /// Draws the right side of the Compression tab's compare (board 7): the right's skeleton with its errors drawn larger by the
@@ -31,7 +31,7 @@ public static class CharacterCompareOverlay
     public static IReadOnlyList<CharacterLabel> Draw(OverlayBuilder overlay, Skeleton skeleton, ReadOnlySpan<JointTransform> left, ReadOnlySpan<JointTransform> right,
         in Transform place, IReadOnlyDictionary<string, float> errors, CharacterCompareLook look)
     {
-        Matrix4x4 world = place.ToMatrix();
+        Matrix4x4 world = CharacterPlace.ToMatrix(place);
         int count = Math.Min(Math.Min(left.Length, right.Length), skeleton.JointCount);
         Vector3[] ghost = new Vector3[count];
         Vector3[] points = new Vector3[count];

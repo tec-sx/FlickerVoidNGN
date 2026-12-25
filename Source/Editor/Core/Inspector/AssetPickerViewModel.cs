@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// Picks a content file for a value, like Unreal's asset picker: opening it lists the files the value may name, the search keeps

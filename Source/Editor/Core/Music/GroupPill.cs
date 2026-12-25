@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A pill over the Sounds list that shows one group's sounds (none for All), with how many it holds and whether it is shown.</summary>
 public sealed record GroupPill(Tag Group, string Name, int Count, bool IsSelected)

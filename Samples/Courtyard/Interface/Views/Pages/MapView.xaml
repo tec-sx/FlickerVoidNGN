@@ -1,0 +1,308 @@
+<!-- The journal's MAP: the plan of the storey shown on the map grid, moved by dragging and zoomed with the wheel, with its markers and
+     the player; the storeys at the top left, the chosen marker's card at the top right, and the scale,
+     north and the zoom and locate buttons at the bottom right. A click or Enter on a marker chooses and tracks it. A template for the
+     MapContent. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:map="clr-namespace:Straylight.Samples.Courtyard.Interface.Pages;assembly=Straylight.Samples.Courtyard"
+                    xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
+                    xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI">
+  <!-- The plan under the markers: the picture of the layer shown, stretched over the ground it covers. -->
+  <Style x:Key="MapPlan" TargetType="{x:Type ContentControl}">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Image Source="{Binding Storey.Picture}" Stretch="Fill" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A marker, its middle 22 from its top left: a diamond for an objective, a figure in a ring for a person, a pin and its name for
+       a place, a flag for the waypoint and a dot for any other; ringed in yellow while tracked, bracketed while in focus or chosen. -->
+  <Style x:Key="MapMarker" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <StackPanel Orientation="Horizontal" Background="Transparent">
+            <Grid Width="44" Height="44">
+              <Ellipse x:Name="Tracked" Width="38" Height="38" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+              <Path x:Name="Brackets" Data="M 1,12 V 1 H 12 M 32,1 H 43 V 12 M 43,32 V 43 H 32 M 12,43 H 1 V 32"
+                    Stroke="{StaticResource HudMutedBrush}" StrokeThickness="2" Visibility="Collapsed" />
+              <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource HudTintBrush}" />
+              <Path x:Name="Diamond" Data="M 22,10 L 34,22 L 22,34 L 10,22 Z" Fill="{StaticResource AccentBrush}" Stroke="{StaticResource InkBrush}"
+                    StrokeThickness="1" Visibility="Collapsed" />
+              <Grid x:Name="Person" Width="26" Height="26" Visibility="Collapsed">
+                <Ellipse Fill="{StaticResource WellBrush}" Stroke="{StaticResource HudTintBrush}" StrokeThickness="1.5" />
+                <ContentControl Style="{StaticResource LineIcon}" Width="14" Height="14" Content="{StaticResource Line.User}" />
+              </Grid>
+              <ContentControl x:Name="Pin" Style="{StaticResource LineIcon}" Width="22" Height="22" Content="{StaticResource Line.Pin}"
+                              Visibility="Collapsed" />
+              <ContentControl x:Name="Flag" Style="{StaticResource LineIcon}" Width="22" Height="22" Content="{StaticResource Line.Flag}"
+                              Foreground="{StaticResource AccentBrush}" Visibility="Collapsed" />
+            </Grid>
+            <TextBlock x:Name="Name" Style="{StaticResource Small}" Text="{Binding Name}" Foreground="{StaticResource HudTintBrush}"
+                       VerticalAlignment="Center" Visibility="{Binding ShowsName, Converter={StaticResource Visible}}" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="Objective">
+              <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Diamond" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Person">
+              <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Person" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Place">
+              <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Pin" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Waypoint">
+              <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Flag" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsTracked}" Value="True">
+              <Setter TargetName="Tracked" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Brackets" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Brackets" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Brackets" Property="Stroke" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A marker where it stands on the plan, keeping its size on screen at any zoom. -->
+  <DataTemplate x:Key="MapMarkerItem" DataType="{x:Type map:MapPin}">
+    <Canvas>
+      <Canvas.RenderTransform>
+        <TransformGroup>
+          <ScaleTransform ScaleX="{Binding Map.MarkerScale}" ScaleY="{Binding Map.MarkerScale}" />
+          <TranslateTransform X="{Binding X}" Y="{Binding Y}" />
+        </TransformGroup>
+      </Canvas.RenderTransform>
+      <RadioButton Style="{StaticResource MapMarker}" Canvas.Left="-22" Canvas.Top="-22" IsChecked="{Binding IsChosen, Mode=TwoWay}"
+                   Command="{Binding TrackCommand}" />
+    </Canvas>
+  </DataTemplate>
+
+  <!-- A row of the legend: its kind's sign, name and count, faint while the kind is hidden; a click shows or hides the kind. -->
+  <Style x:Key="MapKind" TargetType="{x:Type ToggleButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ToggleButton}">
+          <Grid Background="Transparent">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="34" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid Width="20" Height="20" HorizontalAlignment="Left">
+              <Path x:Name="Diamond" Data="M 10,2 L 18,10 L 10,18 L 2,10 Z" Fill="{StaticResource AccentBrush}" Visibility="Collapsed" />
+              <Ellipse x:Name="Ring" Margin="2" Stroke="{StaticResource HudTintBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+              <ContentControl x:Name="Pin" Style="{StaticResource LineIcon}" Width="18" Height="18" Content="{StaticResource Line.Pin}"
+                              Visibility="Collapsed" />
+            </Grid>
+            <TextBlock x:Name="Name" Grid.Column="1" Style="{StaticResource Strong}" FontSize="15" Text="{Binding Name}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Style="{StaticResource Index}" Text="{Binding Count}" VerticalAlignment="Center" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="Objective">
+              <Setter TargetName="Diamond" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Person">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Place">
+              <Setter TargetName="Pin" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <Trigger Property="IsChecked" Value="False">
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="Diamond" Property="Fill" Value="{StaticResource AccentFaintBrush}" />
+              <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="Pin" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A row of the card: what it tells in small capitals, then its value; hidden while it has none. -->
+  <Style x:Key="MapFact" TargetType="{x:Type HeaderedContentControl}">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Margin" Value="0,5" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type HeaderedContentControl}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="110" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Label}" Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <DataTemplate DataType="{x:Type map:MapContent}">
+    <Border BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1" Background="{StaticResource WellBrush}">
+      <Grid ClipToBounds="True">
+        <TextBlock Style="{StaticResource Muted}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.None}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding HasMap, Converter={StaticResource Visible}, ConverterParameter=Not}" />
+        <Grid Visibility="{Binding HasMap, Converter={StaticResource Visible}}">
+          <ui:PanZoom Zoom="{Binding Zoom}" Center="{Binding Center}" MinZoom="0.5" MaxZoom="3">
+            <Grid Width="{Binding Width}" Height="{Binding Height}">
+              <!-- The grid reaches past the plan, so it fills the page at the least zoom with the plan at an edge; its tiles meet at the plan's corner. -->
+              <Canvas IsHitTestVisible="False">
+                <Rectangle Canvas.Left="-1920" Canvas.Top="-1024" Width="5248" Height="2928">
+                  <Rectangle.Fill>
+                    <ImageBrush ImageSource="/Images/MapGrid.png" TileMode="Tile" Viewport="0,0,128,128" ViewportUnits="Absolute" Opacity="0.5" />
+                  </Rectangle.Fill>
+                </Rectangle>
+              </Canvas>
+              <ContentControl Style="{StaticResource MapPlan}" Content="{Binding Storey}" />
+              <ItemsControl ItemsSource="{Binding Markers}" ItemTemplate="{StaticResource MapMarkerItem}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <Canvas />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <!-- The player, where it stands and where it looks, its middle at its place. -->
+              <Canvas IsHitTestVisible="False" Visibility="{Binding IsPlayerShown, Converter={StaticResource Visible}}">
+                <Canvas.RenderTransform>
+                  <TransformGroup>
+                    <ScaleTransform ScaleX="{Binding MarkerScale}" ScaleY="{Binding MarkerScale}" />
+                    <TranslateTransform X="{Binding PlayerX}" Y="{Binding PlayerY}" />
+                  </TransformGroup>
+                </Canvas.RenderTransform>
+                <Grid Canvas.Left="-88" Canvas.Top="-88" Width="176" Height="176" RenderTransformOrigin="0.5,0.5">
+                  <Grid.RenderTransform>
+                    <RotateTransform Angle="{Binding PlayerAngle}" />
+                  </Grid.RenderTransform>
+                  <Image Source="/Images/EyeRange.png" />
+                  <Path Data="M 9,0 L 18,23 L 9,18 L 0,23 Z" Width="18" Height="23" Fill="{StaticResource HudTintBrush}" Stroke="{StaticResource InkBrush}"
+                        StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+              </Canvas>
+            </Grid>
+          </ui:PanZoom>
+
+          <!-- The storeys, the top first; a yellow edge marks the one the player stands on. -->
+          <ItemsControl ItemsSource="{Binding Storeys}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20" Width="132" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,0,0,-1">
+                  <RadioButton Style="{StaticResource Seg}" Tag="{Binding Number}" Content="{Binding Name}" IsChecked="{Binding IsChosen, Mode=TwoWay}" />
+                  <Rectangle Width="3" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Left" IsHitTestVisible="False"
+                             Visibility="{Binding IsHere, Converter={StaticResource Visible}}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- The chosen marker's card. -->
+          <controls:HudFrame HorizontalAlignment="Right" VerticalAlignment="Top" Margin="20" Width="380" Padding="22,16" Chamfer="14"
+                             Visibility="{Binding Chosen, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Place}" VerticalAlignment="Center" />
+                <ContentControl Style="{StaticResource Chip}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Hud.Tracked}" Foreground="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Right" Visibility="{Binding IsChosenTracked, Converter={StaticResource Visible}}" />
+              </Grid>
+              <TextBlock Style="{StaticResource Title}" Text="{Binding CardTitle}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+              <TextBlock Style="{StaticResource Muted}" Text="{Binding CardLine}" TextTrimming="CharacterEllipsis" />
+              <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,14,0,8" />
+              <HeaderedContentControl Style="{StaticResource MapFact}" Header="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Away}" Content="{Binding CardAway}" />
+              <StackPanel Orientation="Horizontal" Margin="0,18,0,0" Spacing="12">
+                <Button Style="{StaticResource Primary}" Content="{Binding WaypointLabel}" Width="190" Command="{Binding WaypointCommand}" />
+                <Button Style="{StaticResource Quiet}" Content="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.Track}" Width="134" MinWidth="0" Command="{Binding TrackChosenCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </controls:HudFrame>
+
+          <!-- The quests: the tracked one first, each with its objectives, done ones faint and struck. -->
+          <controls:HudFrame HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20" Width="360" Padding="22,14" Chamfer="12"
+                             Visibility="{Binding Journal.HasEntries, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Label}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Journal.Quests}" />
+              <ItemsControl ItemsSource="{Binding Journal.Entries}" Focusable="False" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,6">
+                      <Grid>
+                        <TextBlock Style="{StaticResource Heading}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,90,0" />
+                        <ContentControl Style="{StaticResource Chip}" Content="{Binding State}" HorizontalAlignment="Right" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Objectives}" Focusable="False" Margin="0,4,0,0"
+                                    Visibility="{Binding IsOver, Converter={StaticResource Visible}, ConverterParameter=Not}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                              <Path Data="M 4,0 L 8,4 L 4,8 L 0,4 Z" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                              <TextBlock Text="{Binding Text}" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                  <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+                                        <Setter Property="TextDecorations" Value="Strikethrough" />
+                                      </DataTrigger>
+                                      <DataTrigger Binding="{Binding IsOptional}" Value="True">
+                                        <Setter Property="FontStyle" Value="Italic" />
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </controls:HudFrame>
+
+          <!-- The scale, north, the zoom and the way back to the player. -->
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="20" Orientation="Horizontal">
+            <StackPanel VerticalAlignment="Bottom" Margin="0,0,24,2">
+              <TextBlock Style="{StaticResource Index}" Text="{Binding ScaleText}" Foreground="{StaticResource HudMutedBrush}" HorizontalAlignment="Center"
+                         Margin="0,0,0,4" />
+              <Border Width="{Binding ScaleWidth}" Height="7" BorderBrush="{StaticResource HudMutedBrush}" BorderThickness="1,0,1,1" />
+            </StackPanel>
+            <StackPanel>
+              <Grid Width="36" Height="44">
+                <Path Data="M 18,2 L 26,20 L 18,16 L 10,20 Z" Fill="{StaticResource HudTintBrush}" />
+                <TextBlock Style="{StaticResource Index}" Text="{Binding Converter={StaticResource Words}, ConverterParameter=Interface.Map.North}" Foreground="{StaticResource HudTintBrush}" HorizontalAlignment="Center"
+                           VerticalAlignment="Bottom" />
+              </Grid>
+              <Button Style="{StaticResource IconButton}" Content="{StaticResource Line.Plus}" Margin="0,8,0,0" Command="{Binding ZoomInCommand}" />
+              <Button Style="{StaticResource IconButton}" Content="{StaticResource Line.Minus}" Margin="0,-1,0,0" Command="{Binding ZoomOutCommand}" />
+              <Button Style="{StaticResource IconButton}" Content="{StaticResource Line.Locate}" Margin="0,8,0,0" Command="{Binding LocateCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+  </DataTemplate>
+</ResourceDictionary>

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups.Motions;
+namespace Straylight.Editor.Core.Setups.Motions;
 
 /// <summary>The motion maps the setup editor edits, each held unsaved like the setup itself once edited.</summary>
 public interface ISetupMotionMaps

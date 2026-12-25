@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:data="using:Straylight.Editor.Core.Data"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Data.DefinitionPreviewView"
+             x:DataType="data:DefinitionPreviewViewModel">
+  <controls:PanelCard Header="Preview" Icon="{x:Static shell:LucideIcons.Eye}">
+    <StackPanel>
+      <Border Background="{StaticResource EditorDeepBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="1" CornerRadius="6"
+              Padding="12,10" Margin="0,4,0,6">
+        <StackPanel Spacing="3">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="icon tagAction" ToolTip.Tip="Compare every one of its kind in a table" Command="{Binding CompareAllCommand}">
+              <PathIcon Data="{x:Static shell:LucideIcons.Table}" />
+            </Button>
+            <TextBlock Classes="faint small" Text="{Binding Kind}" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                     IsVisible="{Binding Name, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{StaticResource EditorMutedTextBrush}"
+                     IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </Border>
+      <StackPanel IsVisible="{Binding HasStandIns}">
+        <controls:PanelRow Label="Tried on" ToolTip.Tip="Whose numbers are shown, as a new game starts them">
+          <ComboBox ItemsSource="{Binding StandIns}" SelectedItem="{Binding StandIn}" HorizontalAlignment="Stretch" />
+        </controls:PanelRow>
+        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,4,0,2">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="data:PreviewRowViewModel">
+              <StackPanel Margin="0,3" Spacing="3">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="faint" Text="{Binding Before}" IsVisible="{Binding IsChanged}" />
+                    <PathIcon Width="10" Height="10" Data="{x:Static shell:LucideIcons.Next}" Foreground="{StaticResource EditorHintBrush}" IsVisible="{Binding IsChanged}" />
+                    <Panel>
+                      <TextBlock Text="{Binding After}" FontWeight="SemiBold" IsVisible="{Binding !IsChanged}" />
+                      <TextBlock Text="{Binding After}" FontWeight="SemiBold" Foreground="{StaticResource EditorPlayBrush}" IsVisible="{Binding IsBetter}" />
+                      <TextBlock Text="{Binding After}" FontWeight="SemiBold" Foreground="{StaticResource EditorDeleteBrush}" IsVisible="{Binding IsWorse}" />
+                    </Panel>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Panel Height="3" IsVisible="{Binding HasBar}">
+                  <Rectangle Fill="{StaticResource EditorLineBrush}" RadiusX="1.5" RadiusY="1.5" />
+                  <Rectangle Fill="{StaticResource EditorPlayBrush}" RadiusX="1.5" RadiusY="1.5" IsVisible="{Binding IsBetter}">
+                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Reached}" /></Rectangle.RenderTransform>
+                    <Rectangle.RenderTransformOrigin>0%,50%</Rectangle.RenderTransformOrigin>
+                  </Rectangle>
+                  <Rectangle Fill="{StaticResource EditorDeleteBrush}" RadiusX="1.5" RadiusY="1.5" IsVisible="{Binding IsWorse}">
+                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Reached}" /></Rectangle.RenderTransform>
+                    <Rectangle.RenderTransformOrigin>0%,50%</Rectangle.RenderTransformOrigin>
+                  </Rectangle>
+                  <Rectangle Fill="{StaticResource EditorMutedTextBrush}" RadiusX="1.5" RadiusY="1.5">
+                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Kept}" /></Rectangle.RenderTransform>
+                    <Rectangle.RenderTransformOrigin>0%,50%</Rectangle.RenderTransformOrigin>
+                  </Rectangle>
+                </Panel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="hint" Margin="0,2,0,8" TextWrapping="Wrap" Text="It changes none of these numbers." IsVisible="{Binding ChangesNothing}" />
+        <TextBlock Classes="hint" Margin="0,2,0,8" TextWrapping="Wrap" Text="Every condition is taken as met." IsVisible="{Binding !ChangesNothing}" />
+      </StackPanel>
+    </StackPanel>
+  </controls:PanelCard>
+</UserControl>

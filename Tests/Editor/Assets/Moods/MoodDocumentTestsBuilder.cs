@@ -1,29 +1,45 @@
-using FlickerVoid.Editor.Assets.Moods;
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using System;
+using System.Text.Json.Nodes;
 
-namespace FlickerVoid.Editor.Assets.Tests.Moods;
+using Straylight.Editor.Assets.Moods;
 
-/// <summary>Builds a mood document over Night.fvmood in a temporary content folder, with the editor's unsaved content.</summary>
+namespace Straylight.Editor.Assets.Tests.Moods;
+
+/// <summary>Builds a mood document over Night.slmood in a temporary content folder, with the editor's unsaved content.</summary>
 internal sealed class MoodDocumentTestsBuilder : IDisposable
 {
-    public const string Night = "Night.fvmood";
+    public const string Night = "Night.slmood";
 
-    private readonly UnsavedContentTestsBuilder _files = new();
+    private readonly UnsavedContentTestsBuilder _files = new UnsavedContentTestsBuilder();
 
     public MoodDocumentTestsBuilder()
     {
-        _files.WithFile(Night, """{ "$schema": "../.schemas/mood.schema.json", "exposure": 0.5 }""");
+        _files.WithFile(Night, "{ \"$schema\": \"../.schemas/mood.schema.json\", \"exposure\": 0.5 }");
         Content = _files.Build();
     }
 
     public UnsavedContent Content { get; }
 
-    public MoodDocument Build() => new(Content, Night);
+    public MoodDocument Build()
+    {
+        return new MoodDocument(Content, Night);
+    }
 
-    public LightingMood Load() => Content.Load(Night, RenderingJsonContext.Default.LightingMood);
+    /// <summary>The file as the editor holds it, unsaved edits included.</summary>
+    public JsonObject Load()
+    {
+        byte[] contents = Content.Read(Night);
+        JsonNode? root = JsonNode.Parse(contents);
+        return root!.AsObject();
+    }
 
-    public string ReadFile() => _files.ReadFile(Night);
+    public string ReadFile()
+    {
+        return _files.ReadFile(Night);
+    }
 
-    public void Dispose() => _files.Dispose();
+    public void Dispose()
+    {
+        _files.Dispose();
+    }
 }

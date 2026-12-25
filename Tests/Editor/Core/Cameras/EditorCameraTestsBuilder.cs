@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
+using Straylight.Editor.Core.Cameras;
 
-namespace FlickerVoid.Editor.Core.Tests.Cameras;
+namespace Straylight.Editor.Core.Tests.Cameras;
 
 /// <summary>Builds an editor camera looking at a pivot from a yaw, pitch and distance; by default it looks at the origin from 10 units.</summary>
 internal sealed class EditorCameraTestsBuilder

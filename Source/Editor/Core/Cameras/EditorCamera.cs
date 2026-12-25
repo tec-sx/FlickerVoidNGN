@@ -1,10 +1,12 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Geometry;
-using FlickerVoid.EngineLegacy.Rendering.Cameras;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Cameras;
+using EngineProjection = Straylight.Engine.Graphics.Cameras.CameraProjection;
+
+namespace Straylight.Editor.Core.Cameras;
 
 /// <summary>
 /// The viewport's camera, outside the edited world: it stands at a position looking at a pivot a distance ahead, turns in place,
@@ -23,8 +25,8 @@ public sealed class EditorCamera
     /// <summary>How much of the distance to the pivot one step of dollying in keeps.</summary>
     private const float DollyPerStep = 0.85f;
 
-    private const float NearPlane = 0.05f;
-    private const float FarPlane = 500;
+    public const float NearPlane = 0.05f;
+    public const float FarPlane = 500;
 
     public Vector3 Position { get; private set; }
 
@@ -129,16 +131,21 @@ public sealed class EditorCamera
         Position += move * (FlySpeed * seconds);
     }
 
-    public Camera ToCamera()
+    /// <summary>The lens and the pose the renderer draws from (<see cref="ToTransform"/>).</summary>
+    public CameraSetup ToSetup()
     {
-        return new Camera
+        EngineProjection lens;
+        if (Projection == CameraProjection.Orthographic)
         {
-            Projection = Projection,
-            FieldOfView = FieldOfView,
-            OrthographicHeight = ViewHeight,
-            NearPlane = NearPlane,
-            FarPlane = FarPlane,
-        };
+            lens = EngineProjection.Orthographic(ViewHeight, NearPlane, FarPlane);
+        }
+        else
+        {
+            lens = EngineProjection.Perspective(FieldOfView, NearPlane, FarPlane);
+        }
+
+        Transform pose = ToTransform();
+        return CameraSetup.FromPose(in lens, pose.Position, pose.Rotation);
     }
 
     /// <summary>
@@ -154,7 +161,10 @@ public sealed class EditorCamera
         }
 
         eye -= Right * (Shift * ViewHeight);
-        return new Transform { Position = eye, Rotation = Rotation };
+        Transform pose = Transform.Identity;
+        pose.Position = eye;
+        pose.Rotation = Rotation;
+        return pose;
     }
 
     /// <summary>The ray from the camera through a point of the viewport given in pixels from its top left.</summary>
@@ -202,11 +212,10 @@ public sealed class EditorCamera
         return Vector3.Normalize(toEye);
     }
 
-    private Matrix4x4 GetViewProjection(int width, int height)
+    public Matrix4x4 GetViewProjection(int width, int height)
     {
-        Camera camera = ToCamera();
-        Transform transform = ToTransform();
-        CameraView view = CameraView.Create(camera, transform, width, height);
+        CameraSetup setup = ToSetup();
+        CameraView view = CameraView.Create(in setup, width, height);
         return view.ViewProjection;
     }
 }

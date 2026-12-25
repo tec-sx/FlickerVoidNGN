@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="../../Root/Sweeps/Sweep.cs;../../Root/Sweeps/SweepCase.cs;../../Root/Sweeps/SweepResult.cs" LinkBase="Sweeps" />
+    <ProjectReference Include="../../../../Source/Framework/Gameplay/Animation/Straylight.Framework.Animation.csproj" />
+    <!-- Scene files and state trees are read through a game, the one place scenes, kinds, trees and saves meet. -->
+    <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+  </ItemGroup>
+</Project>

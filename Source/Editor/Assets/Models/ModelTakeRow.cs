@@ -2,7 +2,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Models;
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>A take in the import popup, kept in the model's rig with a clip written for it, or left out.</summary>
 public sealed partial class ModelTakeRow(ModelTake take, Action changed) : ObservableObject

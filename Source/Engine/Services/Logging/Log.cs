@@ -9,7 +9,8 @@ namespace Straylight.Engine.Services.Logging;
 
 /// <summary>
 /// The lowest service: named categories, a verbosity for each, and the outputs written messages go to. It owns its outputs and
-/// disposes them with itself. Any thread may write; outputs are called one message at a time.
+/// disposes them with itself. Any thread may write; outputs are called one message at a time, by the thread that writes or,
+/// with <see cref="LogOptions.WriteBehind"/>, by the log's own thread for messages below a warning.
 /// </summary>
 public sealed class Log : IDisposable
 {
@@ -21,6 +22,14 @@ public sealed class Log : IDisposable
     private ILogOutput[] _outputs;
     private LogLevel _level;
     private LogFactory? _factory;
+    private UnhandledExceptionEventHandler? _onUnhandled;
+    private readonly LogBehind? _behind;
+    private readonly Thread? _writer;
+    private volatile bool _closing;
+
+    /// <summary>Whether a line was written that no flush followed; written under the lock, read at the end of a frame.</summary>
+    private volatile bool _unflushed;
+    private long _problems;
 
     public Log(LogOptions options)
     {
@@ -32,6 +41,29 @@ public sealed class Log : IDisposable
         _utcOffset = TimeZoneInfo.Local.GetUtcOffset(now);
         _outputs = (ILogOutput[])options.Outputs.Clone();
         _level = options.Level;
+        if (options.RecordCrashes)
+        {
+            _onUnhandled = OnUnhandled;
+            AppDomain.CurrentDomain.UnhandledException += _onUnhandled;
+        }
+
+        if (options.WriteBehind)
+        {
+            _behind = new LogBehind();
+            _writer = new Thread(WriteBehind);
+            _writer.Name = "Log";
+            _writer.IsBackground = true;
+            _writer.Start();
+        }
+    }
+
+    /// <summary>The warnings and errors written since the log was made.</summary>
+    public long Problems
+    {
+        get
+        {
+            return Interlocked.Read(ref _problems);
+        }
     }
 
     /// <summary>Every category made so far, in the order they were made.</summary>
@@ -65,13 +97,15 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(name, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(name, out known))
             {
                 return known;
             }
 
             LogCategory category;
-            if (_waitingLevels.Remove(name, out LogLevel own))
+            LogLevel own;
+            if (_waitingLevels.Remove(name, out own))
             {
                 category = new LogCategory(this, name, own, true);
             }
@@ -91,7 +125,8 @@ public sealed class Log : IDisposable
     {
         lock (_lock)
         {
-            if (_byName.TryGetValue(category, out LogCategory? known))
+            LogCategory? known;
+            if (_byName.TryGetValue(category, out known))
             {
                 known.Level = level;
                 return;
@@ -145,25 +180,79 @@ public sealed class Log : IDisposable
         }
     }
 
+    /// <summary>Writes what waits and flushes every output before it returns.</summary>
     public void Flush()
     {
         lock (_lock)
         {
+            if (_behind != null)
+            {
+                _behind.WriteOut(_outputs);
+            }
+
             foreach (ILogOutput output in _outputs)
             {
                 output.Flush();
             }
+
+            _unflushed = false;
         }
+    }
+
+    /// <summary>
+    /// Flushes the outputs when a line was written since the last flush, so what a frame logged is in the file once the frame is
+    /// over. A frame that wrote nothing pays one read of a flag.
+    /// </summary>
+    public void EndFrame()
+    {
+        if (_unflushed)
+        {
+            Flush();
+        }
+    }
+
+    /// <summary>Writes an exception nothing caught, at Critical, which flushes: the last lines of a program that ends on it.</summary>
+    internal void RecordCrash(Exception exception)
+    {
+        lock (_lock)
+        {
+            if (_outputs.Length == 0)
+            {
+                return;
+            }
+        }
+
+        LogCategory program = Category("Program");
+        Dispatch(program, LogLevel.Critical, "The program ends on an exception nothing caught.", exception);
     }
 
     public void Dispose()
     {
+        if (_onUnhandled != null)
+        {
+            AppDomain.CurrentDomain.UnhandledException -= _onUnhandled;
+            _onUnhandled = null;
+        }
+
+        if (_writer != null)
+        {
+            _closing = true;
+            _behind!.Wake();
+            _writer.Join();
+        }
+
         lock (_lock)
         {
+            if (_behind != null)
+            {
+                _behind.WriteOut(_outputs);
+            }
+
             foreach (ILogOutput output in _outputs)
             {
                 output.Flush();
-                if (output is IDisposable disposable)
+                IDisposable? disposable = output as IDisposable;
+                if (disposable != null)
                 {
                     disposable.Dispose();
                 }
@@ -179,13 +268,69 @@ public sealed class Log : IDisposable
         long ticks = utc.Ticks + _utcOffset.Ticks;
         DateTime time = new DateTime(ticks, DateTimeKind.Local);
         LogEntry entry = new LogEntry(time, category.Name, level, message, exception);
+        LogBehind? behind = _behind;
+        if (behind != null && level < LogLevel.Warning && behind.TryAdd(in entry))
+        {
+            return;
+        }
+
         lock (_lock)
         {
             ILogOutput[] outputs = _outputs;
+            if (behind != null)
+            {
+                behind.WriteOut(outputs);
+            }
+
             for (int index = 0; index < outputs.Length; index++)
             {
                 outputs[index].Write(in entry);
             }
+
+            // A warning or worse may be the last thing a program says, so it is not left in a buffer.
+            if (level >= LogLevel.Warning)
+            {
+                _problems++;
+                for (int index = 0; index < outputs.Length; index++)
+                {
+                    outputs[index].Flush();
+                }
+
+                _unflushed = false;
+            }
+            else
+            {
+                _unflushed = true;
+            }
+        }
+    }
+
+    /// <summary>The log's own thread: hands the outputs what waits each time a line comes, and flushes them, so a file is whole soon after.</summary>
+    private void WriteBehind()
+    {
+        LogBehind behind = _behind!;
+        while (!_closing)
+        {
+            behind.Wait();
+            Flush();
+        }
+    }
+
+    /// <summary>The runtime's last call before it ends the program on an exception; nothing thrown here may hide that exception.</summary>
+    private void OnUnhandled(object sender, UnhandledExceptionEventArgs arguments)
+    {
+        Exception? exception = arguments.ExceptionObject as Exception;
+        if (exception == null)
+        {
+            return;
+        }
+
+        try
+        {
+            RecordCrash(exception);
+        }
+        catch (Exception)
+        {
         }
     }
 }

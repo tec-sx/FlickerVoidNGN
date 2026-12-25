@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>The item kinds the kit's painters draw.</summary>
 public static class TimelineKinds

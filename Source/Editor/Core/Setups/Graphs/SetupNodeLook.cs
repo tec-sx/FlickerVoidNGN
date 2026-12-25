@@ -1,8 +1,8 @@
 using System.Collections.Frozen;
 
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>How the Pose graph view shows a node type, by its <c>$type</c>: its title, its category and its icon's name.</summary>
 public sealed record SetupNodeLook(string Title, SetupNodeCategory Category, string Icon)

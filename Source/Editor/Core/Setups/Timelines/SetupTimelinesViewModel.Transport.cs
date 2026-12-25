@@ -3,13 +3,16 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>The Timelines view's transport: the time shown, playing it on at a speed, going round, and what drags snap to.</summary>
 public sealed partial class SetupTimelinesViewModel : ITransport
 {
+    private double _roundStart;
+    private double _roundEnd;
+
     /// <summary>The time shown, from the timeline's start, in seconds.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PositionText), nameof(TimeText))]
@@ -83,6 +86,25 @@ public sealed partial class SetupTimelinesViewModel : ITransport
     [RelayCommand]
     public void ToStart() => Time = 0;
 
+    public void ToEnd()
+    {
+        Time = Length;
+    }
+
+    /// <summary>Goes so many frames on, or back for fewer than none, within the timeline.</summary>
+    public void StepFrames(int frames)
+    {
+        double time = (Math.Round(Time * FramesPerSecond) + frames) / FramesPerSecond;
+        Time = Math.Clamp(time, 0, Math.Max(Length, 0));
+    }
+
+    /// <summary>The stretch that goes round while looping, as an act's hold; the whole timeline while its end is not after its start.</summary>
+    public void SetRound(double start, double end)
+    {
+        _roundStart = start;
+        _roundEnd = end;
+    }
+
     /// <summary>Plays on by the seconds passed, at the speed: at the end it stops there, or goes round when looping.</summary>
     public void Tick(double seconds)
     {
@@ -98,12 +120,20 @@ public sealed partial class SetupTimelinesViewModel : ITransport
             return;
         }
 
+        double start = 0;
+        double end = length;
+        if (IsLooping && _roundEnd > _roundStart && Time < _roundEnd)
+        {
+            start = _roundStart;
+            end = _roundEnd;
+        }
+
         double next = Time + (seconds * Speed);
-        if (next >= length)
+        if (next >= end)
         {
             if (IsLooping)
             {
-                next %= length;
+                next = start + ((next - start) % (end - start));
             }
             else
             {

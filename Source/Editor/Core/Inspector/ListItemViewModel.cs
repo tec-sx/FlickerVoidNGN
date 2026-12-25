@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>One string of a list field, picked with an <see cref="AssetPickerViewModel"/> when the list names content files; editing it writes the whole list.</summary>
 public sealed partial class ListItemViewModel : ObservableObject

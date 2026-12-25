@@ -1,0 +1,40 @@
+// One leads another by the arm, a third may take the other side: the leader walks as they are told and the others keep to their marks.
+// The hands are the reach lanes' and the legs walk by themselves, so a step breathes in it all.
+{
+  "tag": "Act.Lead",
+  "patience": 30,
+  "roles": [ { "name": "Leader" }, { "name": "Led" }, { "name": "Third", "from": "given", "optional": true, "leave": "carryOn" } ],
+  "spot": { "at": "Led", "turnToPicture": 0, "follows": "Leader" },
+  "versions": [
+    {
+      "name": "Standing",
+      "marks": { "Leader": { "at": [0.29, 0.08] }, "Led": { "at": [-0.29, -0.08] }, "Third": { "at": [0.87, -0.08] } },
+      "enter": {
+        "lanes": [
+          { "binding": "Leader", "kind": "reach",
+            "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Led", "place": "lowerarm_r" }, "start": 0.1, "length": 1.1, "blendIn": 0.7 } ] },
+          { "binding": "Leader", "kind": "look",
+            "clips": [ { "type": "look", "target": { "binding": "Led", "place": "head" }, "start": 0, "length": 1.2, "blendIn": 0.3 } ] },
+          { "binding": "Led", "kind": "look",
+            "clips": [ { "type": "look", "target": { "binding": "Leader", "place": "head" }, "start": 0.3, "length": 0.9, "blendIn": 0.3 } ] }
+        ]
+      },
+      "hold": {
+        "lanes": [
+          { "binding": "Leader", "kind": "reach",
+            "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Led", "place": "lowerarm_r" }, "start": 0, "length": 4, "blendIn": 0 } ] },
+          { "binding": "Third", "kind": "reach",
+            "clips": [ { "type": "reach", "limb": "Arm.Left", "target": { "binding": "Leader", "place": "lowerarm_r" }, "start": 0, "length": 4, "blendIn": 0.5 } ] },
+          { "binding": "Leader", "kind": "look",
+            "clips": [ { "type": "look", "target": { "binding": "Led", "place": "head" }, "start": 1.6, "length": 1.2, "blendIn": 0.4, "blendOut": 0.4 } ] }
+        ]
+      },
+      "leave": {
+        "lanes": [
+          { "binding": "Leader", "kind": "look",
+            "clips": [ { "type": "look", "target": { "binding": "Led", "place": "head" }, "start": 0, "length": 0.8, "blendIn": 0.2, "blendOut": 0.4 } ] }
+        ]
+      }
+    }
+  ]
+}

@@ -4,9 +4,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Services/Straylight.Engine.Services.csproj" />
-    <ProjectReference Include="../Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
-    <ProjectReference Include="../Managers/Input/Straylight.Engine.Managers.Input.csproj" />
-    <ProjectReference Include="../Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
-    <ProjectReference Include="../Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
+    <ProjectReference Include="../Threads/Straylight.Engine.Threads.csproj" />
+    <ProjectReference Include="../Input/Straylight.Engine.Input.csproj" />
+    <ProjectReference Include="../Graphics/Straylight.Engine.Graphics.csproj" />
+    <ProjectReference Include="../Sound/Straylight.Engine.Sound.csproj" />
   </ItemGroup>
 </Project>

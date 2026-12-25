@@ -1,0 +1,40 @@
+{
+  "nodes": [
+    { "id": "start", "type": "start" },
+    { "id": "hello", "type": "line", "text": { "key": "Bram.Hello", "text": "Evening. The bell wants ringing before dark." } },
+    { "id": "ask", "type": "choice", "options": [
+      { "text": { "key": "Bram.Will", "text": "I'll ring it." }, "hideLocked": true,
+        "conditions": [ { "type": "questIs", "quest": "Quest.Bell", "state": "notStarted" } ],
+        "effects": [ { "type": "startQuest", "quest": "Quest.Bell" } ] },
+      { "text": { "key": "Bram.Rang", "text": "It rang." },
+        "conditions": [ { "type": "questIs", "quest": "Quest.Bell", "state": "active" },
+          { "type": "fact", "fact": "Bell.Hand", "failureText": { "key": "Bram.NotYet", "text": "Not rung yet" } } ],
+        "effects": [ { "type": "setFact", "fact": "Bram.Told", "value": true } ] },
+      { "text": { "key": "Bram.Bye", "text": "Goodbye." } } ] },
+    { "id": "good", "type": "line", "text": { "key": "Bram.Good", "text": "Good. Mind the rope, it bites." } },
+    { "id": "pay", "type": "choice", "options": [
+      { "text": { "key": "Bram.Pay", "text": "And what do I get?" }, "check": "Check.AskPay", "needs": { "key": "Bram.PayAsked", "text": "Asked already" },
+        "effects": [ { "type": "giveMoney", "amount": 3 } ] },
+      { "text": { "key": "Bram.Go", "text": "I will." } } ] },
+    { "id": "paid", "type": "line", "text": { "key": "Bram.Paid", "text": "Ha. Here, three coins. Don't tell Cleo." } },
+    { "id": "unpaid", "type": "line", "text": { "key": "Bram.Unpaid", "text": "My thanks, and the walk." } },
+    { "id": "thanks", "type": "line", "text": { "key": "Bram.Thanks", "text": "I heard it from here. Thank you." } },
+    { "id": "bye", "type": "line", "speaker": "Speaker.Ada", "seconds": 1.5, "text": { "key": "Ada.Bye", "text": "Goodbye, Bram." } },
+    { "id": "end", "type": "end" }
+  ],
+  "links": [
+    { "from": "start", "to": "hello" },
+    { "from": "hello", "to": "ask" },
+    { "from": "ask", "output": "first", "to": "good" },
+    { "from": "ask", "output": "second", "to": "thanks" },
+    { "from": "ask", "output": "third", "to": "bye" },
+    { "from": "good", "to": "pay" },
+    { "from": "pay", "output": "first", "to": "paid" },
+    { "from": "pay", "output": "firstFailed", "to": "unpaid" },
+    { "from": "pay", "output": "second", "to": "end" },
+    { "from": "paid", "to": "end" },
+    { "from": "unpaid", "to": "end" },
+    { "from": "thanks", "to": "end" },
+    { "from": "bye", "to": "end" }
+  ]
+}

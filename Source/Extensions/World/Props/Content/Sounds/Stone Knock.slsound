@@ -1,0 +1,12 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Stone Knock 1.ogg",
+    "Extensions/Props/Sounds/Stone Knock 2.ogg",
+    "Extensions/Props/Sounds/Stone Knock 3.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.8,
+  "near": 1.5,
+  "range": 30,
+  "pitchSpread": 0.06
+}

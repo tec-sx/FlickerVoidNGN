@@ -1,0 +1,3 @@
+#!/bin/sh
+# The command straylight of this engine (Source/Tools/Project): straylight kit compare
+exec dotnet run --project "$(dirname "$0")/Source/Tools/Project" -- "$@"

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Characters;
+namespace Straylight.Editor.Core.Characters;
 
 /// <summary>
 /// What the pointer is over in the Character Tool, lit in the setup's graph, on the Character tab and on the bones alike: a section

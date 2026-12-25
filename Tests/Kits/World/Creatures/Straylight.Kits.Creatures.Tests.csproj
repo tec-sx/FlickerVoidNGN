@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
+  </ItemGroup>
+  <!-- Shared, not copied: the Animation tests' approximate comparisons. -->
+  <ItemGroup>
+    <Compile Include="../../../Framework/Gameplay/Animation/Approximately.cs" Link="Animation/Approximately.cs" />
+  </ItemGroup>
+  <!-- Builds the kit's content into Content/Kits/Creatures beside the tests, and the Engine's graphics content the drawing tests need. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

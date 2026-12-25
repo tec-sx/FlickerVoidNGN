@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// A setup's node named on the section of the character it reads, with what it names that the character has not, and whether what

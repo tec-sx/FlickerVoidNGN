@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Builds a project's game, which builds its content too.</summary>
 public interface IProjectBuilder

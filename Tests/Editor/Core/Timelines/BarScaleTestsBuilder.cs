@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>Builds a 4/4 bar scale with phrases of four bars and a range of bars from 0 that is a number of pixels a bar wide.</summary>
 internal sealed class BarScaleTestsBuilder

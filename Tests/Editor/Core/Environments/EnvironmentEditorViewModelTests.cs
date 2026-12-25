@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Environments;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Environments;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Tests.Environments;
+namespace Straylight.Editor.Core.Tests.Environments;
 
 public sealed class EnvironmentEditorViewModelTests
 {
@@ -37,6 +37,19 @@ public sealed class EnvironmentEditorViewModelTests
         editor.Hour = 12;
 
         exposure.Value.Should().BeApproximately(1, Precision);
+    }
+
+    [Fact]
+    public void KeepsANumberWithinTheRangeOfItsValue()
+    {
+        EnvironmentEditorViewModel editor = _builder.Build();
+
+        NumberFieldViewModel density = GetNumber(editor, "fogDensity");
+        density.Value = 3;
+
+        density.Should().BeOfType<RangedNumberFieldViewModel>();
+        density.Maximum.Should().Be(0.2, "fog thicker than 0.2 a metre hides everything a few metres away");
+        density.Value.Should().Be(0.2);
     }
 
     [Fact]
@@ -122,6 +135,38 @@ public sealed class EnvironmentEditorViewModelTests
 
         editor.Curves.Tracks.Should().BeEmpty();
         editor.Curves.Active.Should().BeNull();
+    }
+
+    [Fact]
+    public void TheLegendFollowsTheHourAndTheActiveTrackAcrossGroups()
+    {
+        EnvironmentEditorViewModel editor = _builder.Build();
+        EnvironmentValueViewModel exposure = editor.Find("exposure");
+        EnvironmentValueViewModel rain = editor.Find("rain");
+        exposure.IsSelected = true;
+        rain.IsSelected = true;
+        editor.Find("fogColor").IsSelected = true;
+        editor.SelectedGroup = editor.Groups[2];
+        editor.Hour = 6;
+
+        editor.ShownNumbers.Should().Equal(exposure, rain);
+        exposure.Number.Value.Should().BeApproximately(0.6, Precision);
+        exposure.IsActive.Should().BeFalse();
+        rain.IsActive.Should().BeTrue();
+        editor.ColorTracks[0].Label.Should().Be("Fog Color");
+
+        editor.Curves.Active = editor.Curves.Tracks[0];
+        exposure.IsActive.Should().BeTrue();
+        rain.IsActive.Should().BeFalse();
+
+        rain.IsSelected = false;
+        editor.Hour = 12;
+
+        editor.ShownNumbers.Should().ContainSingle().Which.Should().BeSameAs(exposure);
+        exposure.Number.Value.Should().BeApproximately(1, Precision);
+        exposure.IsActive.Should().BeTrue();
+        rain.IsActive.Should().BeFalse();
+        _builder.Edits.Should().Be(0);
     }
 
     [Fact]

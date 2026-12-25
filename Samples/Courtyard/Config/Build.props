@@ -1,0 +1,7 @@
+<Project>
+  <!-- What the Courtyard is made of, each name once, in the order they load. -->
+  <ItemGroup>
+    <Extension Include="Music;Camera;Atmosphere;Character;Acts;Boids;Senses;Props;Vehicles;Debug" />
+    <Module Include="Creatures;Interaction;Driving;Handling;Inventory;Attributes;Abilities;Map;Dialogue;Story;Interface" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Fire.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.6,
+  "near": 1,
+  "range": 14,
+  "pitchSpread": 0,
+  "loops": true
+}

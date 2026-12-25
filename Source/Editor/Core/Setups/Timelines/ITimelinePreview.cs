@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>Plays a setup's timeline on a copy of the level for the Timelines view, on the entities its bindings are shown with.</summary>
 public interface ITimelinePreview

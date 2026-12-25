@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Undo;
+namespace Straylight.Editor.Core.Undo;
 
 /// <summary>Steps recorded as one change, such as a gizmo drag over several entities, undone in reverse order.</summary>
 public sealed class UndoGroup : UndoStep
@@ -23,6 +23,43 @@ public sealed class UndoGroup : UndoStep
             }
 
             return size;
+        }
+    }
+
+    public override bool IsShown
+    {
+        get
+        {
+            if (_steps.Count == 0)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < _steps.Count; index++)
+            {
+                if (!_steps[index].IsShown)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    public override bool ShowsItself
+    {
+        get
+        {
+            for (int index = 0; index < _steps.Count; index++)
+            {
+                if (!_steps[index].ShowsItself)
+                {
+                    return false;
+                }
+            }
+
+            return _steps.Count > 0;
         }
     }
 

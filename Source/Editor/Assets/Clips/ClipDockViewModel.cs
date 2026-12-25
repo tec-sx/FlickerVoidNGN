@@ -1,13 +1,13 @@
 using System.ComponentModel;
 using System.Globalization;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Core.Undo;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// The playback dock under the viewport while a clip is chosen (board 1): the transport, and the clip's lanes on the timeline kit in

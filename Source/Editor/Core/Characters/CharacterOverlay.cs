@@ -1,15 +1,15 @@
 using System.Globalization;
 using System.Numerics;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
 
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-
-namespace FlickerVoid.Editor.Core.Characters;
+namespace Straylight.Editor.Core.Characters;
 
 /// <summary>
 /// What the Character Tool draws over its character in the viewport (board 1's overlay buttons): the joints and their names, the
@@ -109,7 +109,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     [NotifyPropertyChangedFor(nameof(Preview))]
     public partial int LevelIndex { get; set; }
 
-    /// <summary>The skinning methods, in <see cref="SkinMethod"/>'s order.</summary>
+    /// <summary>The skinning methods, in <see cref="SkinMethodType"/>'s order.</summary>
     public static IReadOnlyList<string> Methods { get; } = ["Dual quaternion", "Linear", "Mixed"];
 
     [ObservableProperty]
@@ -122,7 +122,7 @@ public sealed partial class CharacterOverlay : ObservableObject
         get
         {
             int method = Math.Clamp(MethodIndex, 0, Methods.Count - 1);
-            return new MeshPreview(LevelIndex - 1, (SkinMethod)method);
+            return new MeshPreview(LevelIndex - 1, (SkinMethodType)method);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     public void Draw(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, ReadOnlySpan<JointTransform> pose, in Transform place, CharacterFeetPlanted planted)
     {
         _labels.Clear();
-        Matrix4x4 world = place.ToMatrix();
+        Matrix4x4 world = CharacterPlace.ToMatrix(place);
         Vector3[] points = new Vector3[pose.Length];
         Quaternion[] turns = new Quaternion[pose.Length];
         for (int joint = 0; joint < pose.Length; joint++)
@@ -191,7 +191,7 @@ public sealed partial class CharacterOverlay : ObservableObject
             DrawTargets(overlay, file, skeleton, pose, points);
         }
 
-        if (ChosenLimb is { } limb && file.Ik.Limbs.TryGetValue(limb, out CharacterLimb? chosen))
+        if (ChosenLimb is { } limb && file.Ik.Limbs.TryGetValue(limb, out ActorLimb? chosen))
         {
             DrawLimb(overlay, skeleton, points, limb, chosen);
         }
@@ -307,7 +307,7 @@ public sealed partial class CharacterOverlay : ObservableObject
 
     private void DrawSockets(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, Quaternion[] turns)
     {
-        foreach ((string name, CharacterSocket socket) in file.Sockets)
+        foreach ((string name, ActorSocket socket) in file.Sockets)
         {
             int joint = skeleton.Find(socket.Joint);
             if (joint < 0 || joint >= points.Length)
@@ -346,7 +346,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// <summary>The joint at the end of the leg the file names, else the joint of the fallback name; -1 for neither.</summary>
     private static int FindFoot(CharacterFile file, Skeleton skeleton, string leg, string fallback)
     {
-        if (file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+        if (file.Ik.Limbs.TryGetValue(leg, out ActorLimb? limb))
         {
             return skeleton.Find(limb.End);
         }
@@ -381,7 +381,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// <summary>A target on each animation-driven target joint, named, with the weight it is reached with now.</summary>
     private void DrawTargets(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, ReadOnlySpan<JointTransform> pose, Vector3[] points)
     {
-        foreach (CharacterDrivenTarget target in file.Ik.AnimationDriven.Values)
+        foreach (ActorDrivenTarget target in file.Ik.AnimationDriven.Values)
         {
             int joint = skeleton.Find(target.Target);
             if (joint < 0 || joint >= points.Length)
@@ -397,7 +397,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     }
 
     /// <summary>The weight now: the weight joint's own offset along X kept within 0 to 1, as the limb's IK reads it, or the curve it is read from.</summary>
-    private static string DescribeWeight(CharacterDrivenTarget target, Skeleton skeleton, ReadOnlySpan<JointTransform> pose)
+    private static string DescribeWeight(ActorDrivenTarget target, Skeleton skeleton, ReadOnlySpan<JointTransform> pose)
     {
         if (target.WeightFrom == DrivenWeight.Curve)
         {
@@ -423,7 +423,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     }
 
     /// <summary>The chosen limb's bones from its root to its end in the accent, its ends marked, named with its solver beside its middle.</summary>
-    private void DrawLimb(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points, string name, CharacterLimb limb)
+    private void DrawLimb(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points, string name, ActorLimb limb)
     {
         List<int> chain = CharacterLights.FindChain(skeleton, limb.Root, limb.End);
         if (chain.Count == 0 || chain[^1] >= points.Length)
@@ -457,7 +457,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// <summary>The look's fan: as far as it turns left and right, flat about its last joint, faintly filled and dashed, named with its limits.</summary>
     private void DrawLook(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, in Transform place)
     {
-        CharacterLook look = file.Ik.Look;
+        ActorLook look = file.Ik.Look;
         string last = look.Joints.Count > 0 ? look.Joints.Keys.Last() : "head";
         int joint = skeleton.Find(last);
         if (joint < 0 || joint >= points.Length)
@@ -526,7 +526,7 @@ public sealed partial class CharacterOverlay : ObservableObject
         string note = string.Join(" · ", does);
         foreach (string leg in (ReadOnlySpan<string>)[feet.Left, feet.Right, feet.FrontLeft, feet.FrontRight])
         {
-            if (!file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+            if (!file.Ik.Limbs.TryGetValue(leg, out ActorLimb? limb))
             {
                 continue;
             }
@@ -548,7 +548,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// </summary>
     private void DrawJiggle(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, Quaternion[] turns, in Transform place)
     {
-        foreach ((string name, CharacterJiggle chain) in file.Jiggle)
+        foreach ((string name, ActorJiggle chain) in file.Jiggle)
         {
             bool chosen = name == ChosenChain;
             Vector4 color = chosen ? AccentColor : JiggleColor;
@@ -583,10 +583,10 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
 
         Vector3 side = Vector3.Transform(Vector3.UnitX, place.Rotation);
-        foreach ((string name, CharacterPart part) in file.Parts)
+        foreach ((string name, ActorPart part) in file.Parts)
         {
             int joint = skeleton.Find(part.Joint);
-            if (part.Kind != CharacterPartKind.Proxy || joint < 0 || joint >= points.Length)
+            if (part.Kind != ActorPartKind.Proxy || joint < 0 || joint >= points.Length)
             {
                 continue;
             }
@@ -600,7 +600,7 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
     }
 
-    private static string DescribeKind(CharacterJiggle chain)
+    private static string DescribeKind(ActorJiggle chain)
     {
         string angle = string.Create(CultureInfo.InvariantCulture, $"{chain.ConeAngle:0}°");
         switch (chain.Kind)
@@ -633,7 +633,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// Where a jiggling bone may go, drawn by its kind as the jiggle node limits it: a cone round its rest line, the half of it
     /// turned away from the character's middle, a flat fan across the bone's side axis with its pin, or a spring's ball round its tip.
     /// </summary>
-    private static void DrawSwing(OverlayBuilder overlay, CharacterJiggle chain, Vector3 from, Vector3 to, Quaternion turn, in Transform place, Vector4 color)
+    private static void DrawSwing(OverlayBuilder overlay, ActorJiggle chain, Vector3 from, Vector3 to, Quaternion turn, in Transform place, Vector4 color)
     {
         Vector3 bone = to - from;
         float length = bone.Length();
@@ -772,7 +772,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     }
 
     /// <summary>A proxy's sphere or capsule, dashed, so it reads apart from the bones and cones.</summary>
-    private static void DrawProxy(OverlayBuilder overlay, CharacterPart part, Vector3 centre, Quaternion turn)
+    private static void DrawProxy(OverlayBuilder overlay, ActorPart part, Vector3 centre, Quaternion turn)
     {
         Vector3 axis = Vector3.Transform(Vector3.UnitY, turn);
         if (part.Shape == ProxyShape.Sphere)

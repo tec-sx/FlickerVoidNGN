@@ -1,0 +1,1 @@
+{ "clips": [ "Sounds/Rustle.ogg" ], "bus": "effects", "volume": 0.5, "volumeSpread": 0.2, "pitchSpread": 0.08, "near": 1, "range": 15 }

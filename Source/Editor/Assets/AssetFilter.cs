@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// A chip of the content drawer's filter: a category of file types (Scenes, Art, Light, Data, Code) with its colour as

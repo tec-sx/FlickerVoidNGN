@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Tags;
+namespace Straylight.Editor.Core.Tags;
 
 /// <summary>A tag of the picker's tree: its name, how deep it sits, whether it is picked or holds a picked tag, and its note.</summary>
 public sealed partial class TagPickerRowViewModel(TagRow row, bool isOn, bool isPart, string note) : ObservableObject

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>Where an edited key's time lands: snapped to a step when asked, and kept inside a looping curve's period.</summary>
 internal static class CurveTimes

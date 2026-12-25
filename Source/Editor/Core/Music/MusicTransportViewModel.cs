@@ -4,14 +4,12 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Devices;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// The music editor's transport over the engine's own sequencer: play loops the cue under the cursor (or plays through to the first
@@ -458,6 +456,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
             PickCueAt(cue?.Name);
         }
 
+        RefreshLive();
         OnPropertyChanged(nameof(LoopText));
     }
 
@@ -549,7 +548,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
 
     private void FollowMusic()
     {
-        MusicSystem music = _preview!.Music;
+        MusicPreviewPlayer music = _preview!.Music;
         IReadOnlyList<MusicStackEntry> stack = music.GetStack(_arrangement.Bus);
         MusicStackEntry? own = null;
         foreach (MusicStackEntry entry in stack)

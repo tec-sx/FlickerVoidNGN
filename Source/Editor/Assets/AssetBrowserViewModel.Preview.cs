@@ -1,9 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
+using Straylight.Editor.Core.Music;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// Listening to a sound in the browser: a click on the selected sound or audio file plays it once, after the double-click time has
@@ -11,7 +10,7 @@ namespace FlickerVoid.Editor.Assets;
 /// </summary>
 public sealed partial class AssetBrowserViewModel
 {
-    private SoundHandle _preview;
+    private int _preview;
     private TimeSpan? _clickDue;
 
     /// <summary>What the browser plays sounds through, made when first asked for; none plays nothing.</summary>
@@ -38,9 +37,9 @@ public sealed partial class AssetBrowserViewModel
             return;
         }
 
-        SoundHandle handle = sounds.PlayOnce(asset.Path);
+        int handle = sounds.PlayOnce(asset.Path);
         _preview = handle;
-        IsPreviewPlaying = !handle.IsNone;
+        IsPreviewPlaying = handle > 0;
     }
 
     /// <summary>A click on the selected file at a time: it plays or stops the sound once a double-click can no longer follow.</summary>
@@ -66,7 +65,7 @@ public sealed partial class AssetBrowserViewModel
 
         if (IsPreviewPlaying && Sounds?.Invoke()?.IsPlaying(_preview) != true)
         {
-            _preview = SoundHandle.None;
+            _preview = 0;
             IsPreviewPlaying = false;
         }
 
@@ -82,7 +81,7 @@ public sealed partial class AssetBrowserViewModel
         }
 
         Sounds?.Invoke()?.Stop(_preview);
-        _preview = SoundHandle.None;
+        _preview = 0;
         IsPreviewPlaying = false;
     }
 

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Makes a coarser level of detail of a part with meshoptimizer's simplifier: it keeps a share of the triangles, weighing the

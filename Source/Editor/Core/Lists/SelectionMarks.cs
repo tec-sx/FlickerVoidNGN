@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Lists;
+namespace Straylight.Editor.Core.Lists;
 
 /// <summary>Finds a menu item's mark from how many of the selected things have what it sets.</summary>
 public static class SelectionMarks

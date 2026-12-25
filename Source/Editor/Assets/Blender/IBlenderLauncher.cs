@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Blender;
+namespace Straylight.Editor.Assets.Blender;
 
 /// <summary>Starts Blender and lets it run on its own.</summary>
 public interface IBlenderLauncher

@@ -1,10 +1,10 @@
 using System.Numerics;
 using System.Text.Json;
 
-using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
+using Straylight.Editor.Assets.Materials;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Tests.Materials;
+namespace Straylight.Editor.Assets.Tests.Materials;
 
 public sealed class MaterialLineageTests : IDisposable
 {
@@ -12,9 +12,9 @@ public sealed class MaterialLineageTests : IDisposable
         { "shadingModel": "Painted", "parameters": [{ "name": "mortar", "type": "float", "default": 0.25 }] }
         """;
 
-    private static readonly ShaderParameter Wrap = new("wrap", ShaderParameterType.Float, JsonDocument.Parse("0").RootElement);
+    private static readonly ShaderParameter Wrap = MaterialLineageTestsBuilder.Parameter("wrap", ShaderParameterType.Float, "0");
 
-    private static readonly ShaderParameter Tint = new("tint", ShaderParameterType.Color, JsonDocument.Parse("[1, 1, 1]").RootElement);
+    private static readonly ShaderParameter Tint = MaterialLineageTestsBuilder.Parameter("tint", ShaderParameterType.Color, "[1, 1, 1]");
 
     private readonly MaterialLineageTestsBuilder _builder = new();
 
@@ -24,15 +24,15 @@ public sealed class MaterialLineageTests : IDisposable
     public void InheritsEachValueFromTheNearestParentSettingIt()
     {
         _builder
-            .WithFile("Surface.fvmat", """{ "parameters": { "wrap": 0.5, "tint": [1, 0, 0] } }""")
-            .WithFile("Brick.fvmat", """{ "parent": "Surface.fvmat", "parameters": { "wrap": 0.25 } }""");
-        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "Brick.fvmat" }""");
+            .WithFile("Surface.slmat", """{ "parameters": { "wrap": 0.5, "tint": [1, 0, 0] } }""")
+            .WithFile("Brick.slmat", """{ "parent": "Surface.slmat", "parameters": { "wrap": 0.25 } }""");
+        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "Brick.slmat" }""");
 
-        MaterialLineage lineage = MaterialLineage.Of(material, _builder.Content);
+        MaterialLineage lineage = MaterialLineage.Of(material, _builder.Library);
 
-        lineage.Inherited["wrap"].Source.Should().Be("Brick.fvmat");
+        lineage.Inherited["wrap"].Source.Should().Be("Brick.slmat");
         lineage.Inherited["wrap"].Value.GetSingle().Should().Be(0.25f);
-        lineage.Inherited["tint"].Source.Should().Be("Surface.fvmat");
+        lineage.Inherited["tint"].Source.Should().Be("Surface.slmat");
         lineage.Master.Should().BeNull();
     }
 
@@ -40,13 +40,13 @@ public sealed class MaterialLineageTests : IDisposable
     public void AddsTheMastersParametersAfterTheSceneShaders()
     {
         _builder
-            .WithFile("Masters/Brick.fvmaster", Master)
-            .WithFile("Brick.fvmat", """{ "parent": "Masters/Brick.fvmaster" }""");
-        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "Brick.fvmat" }""");
+            .WithFile("Masters/Brick.slmaster", Master)
+            .WithFile("Brick.slmat", """{ "parent": "Masters/Brick.slmaster" }""");
+        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "Brick.slmat" }""");
 
-        MaterialLineage lineage = MaterialLineage.Of(material, _builder.Content);
+        MaterialLineage lineage = MaterialLineage.Of(material, _builder.Library);
 
-        lineage.MasterPath.Should().Be("Masters/Brick.fvmaster");
+        lineage.MasterPath.Should().Be("Masters/Brick.slmaster");
         IReadOnlyList<ShaderParameter> parameters = lineage.GetParameters([Wrap]);
         parameters.Select(parameter => parameter.Name).Should().Equal("wrap", "mortar");
     }
@@ -55,11 +55,11 @@ public sealed class MaterialLineageTests : IDisposable
     public void RefusesParentsThatComeBackToThemselves()
     {
         _builder
-            .WithFile("A.fvmat", """{ "parent": "B.fvmat" }""")
-            .WithFile("B.fvmat", """{ "parent": "A.fvmat" }""");
-        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "A.fvmat" }""");
+            .WithFile("A.slmat", """{ "parent": "B.slmat" }""")
+            .WithFile("B.slmat", """{ "parent": "A.slmat" }""");
+        MaterialFile material = MaterialLineageTestsBuilder.Material("""{ "parent": "A.slmat" }""");
 
-        Action trace = () => MaterialLineage.Of(material, _builder.Content);
+        Action trace = () => MaterialLineage.Of(material, _builder.Library);
 
         trace.Should().Throw<InvalidDataException>();
     }
@@ -68,15 +68,15 @@ public sealed class MaterialLineageTests : IDisposable
     public void ShowsTheParentsValueUntilTheMaterialOverridesIt()
     {
         _builder
-            .WithFile("Brick.fvmat", """{ "parameters": { "tint": [1, 0, 0] } }""")
-            .WithFile("Red Brick.fvmat", """{ "parent": "Brick.fvmat", "parameters": {} }""");
-        MaterialDocument document = _builder.Open("Red Brick.fvmat");
-        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Content);
+            .WithFile("Brick.slmat", """{ "parameters": { "tint": [1, 0, 0] } }""")
+            .WithFile("Red Brick.slmat", """{ "parent": "Brick.slmat", "parameters": {} }""");
+        MaterialDocument document = _builder.Open("Red Brick.slmat");
+        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Library);
         MaterialParameterValue tint = new(document, Tint, lineage.Inherited.GetValueOrDefault("tint"));
 
         tint.Get().Should().Be(new Vector3(1, 0, 0));
         tint.IsOverridden.Should().BeFalse();
-        tint.Source.Should().Be("Brick.fvmat");
+        tint.Source.Should().Be("Brick.slmat");
 
         tint.Set(new Vector3(0, 0, 1));
 
@@ -88,10 +88,10 @@ public sealed class MaterialLineageTests : IDisposable
     public void ResetsAnOverriddenValueToTheParents()
     {
         _builder
-            .WithFile("Brick.fvmat", """{ "parameters": { "wrap": 0.5 } }""")
-            .WithFile("Red Brick.fvmat", """{ "parent": "Brick.fvmat", "parameters": { "wrap": 0.25 } }""");
-        MaterialDocument document = _builder.Open("Red Brick.fvmat");
-        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Content);
+            .WithFile("Brick.slmat", """{ "parameters": { "wrap": 0.5 } }""")
+            .WithFile("Red Brick.slmat", """{ "parent": "Brick.slmat", "parameters": { "wrap": 0.25 } }""");
+        MaterialDocument document = _builder.Open("Red Brick.slmat");
+        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Library);
         MaterialParameterValue wrap = new(document, Wrap, lineage.Inherited.GetValueOrDefault("wrap"));
 
         wrap.Reset();
@@ -105,10 +105,10 @@ public sealed class MaterialLineageTests : IDisposable
     public void OverridesWithTheValueShown()
     {
         _builder
-            .WithFile("Brick.fvmat", """{ "parameters": { "wrap": 0.5 } }""")
-            .WithFile("Red Brick.fvmat", """{ "parent": "Brick.fvmat", "parameters": {} }""");
-        MaterialDocument document = _builder.Open("Red Brick.fvmat");
-        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Content);
+            .WithFile("Brick.slmat", """{ "parameters": { "wrap": 0.5 } }""")
+            .WithFile("Red Brick.slmat", """{ "parent": "Brick.slmat", "parameters": {} }""");
+        MaterialDocument document = _builder.Open("Red Brick.slmat");
+        MaterialLineage lineage = MaterialLineage.Of(document.Material, _builder.Library);
         MaterialParameterValue wrap = new(document, Wrap, lineage.Inherited.GetValueOrDefault("wrap"));
 
         wrap.Override();
@@ -119,13 +119,13 @@ public sealed class MaterialLineageTests : IDisposable
     [Fact]
     public void ChangesTheParentOfTheMaterial()
     {
-        _builder.WithFile("Red Brick.fvmat", """{ "parameters": {} }""");
-        MaterialDocument document = _builder.Open("Red Brick.fvmat");
+        _builder.WithFile("Red Brick.slmat", """{ "parameters": {} }""");
+        MaterialDocument document = _builder.Open("Red Brick.slmat");
         MaterialParentValue parent = new(document);
 
-        parent.Set("Masters/Brick.fvmaster");
+        parent.Set("Masters/Brick.slmaster");
 
-        document.Material.Parent.Should().Be("Masters/Brick.fvmaster");
-        _builder.Load("Red Brick.fvmat").Parent.Should().Be("Masters/Brick.fvmaster", "the edit is served unsaved");
+        document.Material.Parent.Should().Be("Masters/Brick.slmaster");
+        _builder.Load("Red Brick.slmat").Parent.Should().Be("Masters/Brick.slmaster", "the edit is served unsaved");
     }
 }

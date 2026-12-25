@@ -1,18 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
-
-using Microsoft.Extensions.Logging.Abstractions;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
 using NSubstitute;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the music editor over an arrangement at 240 BPM (a bar a second), reading its types as a game with audio does, with the
@@ -21,12 +16,7 @@ namespace FlickerVoid.Editor.Core.Tests.Music;
 /// </summary>
 internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
 {
-    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() =>
-    {
-        Game game = new(NullLoggerFactory.Instance);
-        game.Data.AddResolver(AudioJsonContext.Default);
-        return game.Data.Options;
-    });
+    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() => MusicFiles.Options);
 
     private MusicTestContent? _content;
 
@@ -98,7 +88,7 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
             Tags = Groups.Tags,
             Delete = Deleted.Add,
         };
-        MusicEditorViewModel editor = new("Music/Street.fvmusic", "Street", Arrangement, arrangementType, layerType, () => Edits++, catalog, services);
+        MusicEditorViewModel editor = new("Music/Street.slmusic", "Street", Arrangement, arrangementType, layerType, () => Edits++, catalog, services);
         editor.Prompts = Prompts;
         return editor;
     }

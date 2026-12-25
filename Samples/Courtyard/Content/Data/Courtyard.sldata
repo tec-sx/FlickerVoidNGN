@@ -1,0 +1,1 @@
+{ "type": "map", "id": "Map.Courtyard", "name": { "key": "Map.Courtyard.Name", "text": "Courtyard" }, "layers": [ { "name": "Yard", "displayName": { "key": "Map.Courtyard.Yard", "text": "Yard" }, "bounds": [-16, -16, 16, 16] } ] }

@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 /// <summary>
 /// A raw clip of a chain of three joints, a metre apart, its middle one swinging for two seconds at 30 frames a second, its root
@@ -22,8 +22,8 @@ internal static class ClipCompressionMeasureTestsBuilder
         {
             float angle = MathF.Sin(frame / 30f * 3) * 1.2f;
             Vector3 walked = new(0, 0, walk * frame / 30f);
-            frames[frame * 3] = rest[0] with { Translation = walked };
-            frames[(frame * 3) + 1] = rest[1] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle) };
+            frames[frame * 3] = new JointTransform(rest[0].Rotation, walked, rest[0].Scale);
+            frames[(frame * 3) + 1] = new JointTransform(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle), rest[1].Translation, rest[1].Scale);
             frames[(frame * 3) + 2] = rest[2];
         }
 

@@ -1,14 +1,14 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterPartsViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -31,15 +31,15 @@ public sealed class CharacterPartsViewModelTests : IDisposable
 
         parts.AddPartCommand.Execute(null);
         parts.Rename("Lantern");
-        parts.ChooseKindCommand.Execute(CharacterPartKind.Joint);
+        parts.ChooseKindCommand.Execute(ActorPartKind.Joint);
         parts.Mesh = "Props/Lantern.glb";
         parts.Joint = "hand_l";
         parts.OffsetY = -0.08f;
         parts.RotationY = 90;
 
         CharacterToolViewModel reopened = _builder.OpenTool(Hero);
-        CharacterPart lantern = reopened.Document.File.Parts["Lantern"];
-        lantern.Kind.Should().Be(CharacterPartKind.Joint);
+        ActorPart lantern = reopened.Document.File.Parts["Lantern"];
+        lantern.Kind.Should().Be(ActorPartKind.Joint);
         lantern.Mesh.Should().Be("Props/Lantern.glb");
         lantern.Joint.Should().Be("hand_l");
         lantern.Offset.Should().Be(new Vector3(0, -0.08f, 0));
@@ -59,14 +59,14 @@ public sealed class CharacterPartsViewModelTests : IDisposable
         CharacterPartsViewModel parts = tool.Parts;
 
         parts.AddPartCommand.Execute(null);
-        parts.ChooseKindCommand.Execute(CharacterPartKind.Proxy);
+        parts.ChooseKindCommand.Execute(ActorPartKind.Proxy);
         parts.Joint = "spine_03";
         parts.Radius = 0.16f;
         parts.Length = 0.42f;
         parts.ChooseShapeCommand.Execute(ProxyShape.Sphere);
 
-        CharacterPart proxy = _builder.OpenTool(Hero).Document.File.Parts["Part"];
-        proxy.Kind.Should().Be(CharacterPartKind.Proxy);
+        ActorPart proxy = _builder.OpenTool(Hero).Document.File.Parts["Part"];
+        proxy.Kind.Should().Be(ActorPartKind.Proxy);
         proxy.Shape.Should().Be(ProxyShape.Sphere);
         proxy.Radius.Should().Be(0.16f);
         proxy.Length.Should().Be(0.42f);

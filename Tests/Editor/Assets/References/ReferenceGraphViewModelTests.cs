@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.References;
+using Straylight.Editor.Assets.References;
 
-namespace FlickerVoid.Editor.Assets.Tests.References;
+namespace Straylight.Editor.Assets.Tests.References;
 
 public sealed class ReferenceGraphViewModelTests : IDisposable
 {
@@ -12,15 +12,15 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void PutsTheFileInTheMiddleWhatUsesItLeftAndWhatItUsesRight()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep", next: "Errand.Dust")
-            .WithErrand("Errands/Dust.fvdata", "Errand.Dust");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep", next: "Errand.Dust")
+            .WithErrand("Errands/Dust.sldata", "Errand.Dust");
 
-        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.fvdata");
+        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.sldata");
 
-        ReferenceNodeViewModel middle = Node(graph, "Errands/Sweep.fvdata");
-        ReferenceNodeViewModel town = Node(graph, "Scenes/Town.fvscene");
-        ReferenceNodeViewModel dust = Node(graph, "Errands/Dust.fvdata");
+        ReferenceNodeViewModel middle = Node(graph, "Errands/Sweep.sldata");
+        ReferenceNodeViewModel town = Node(graph, "Scenes/Town.slscene");
+        ReferenceNodeViewModel dust = Node(graph, "Errands/Dust.sldata");
         middle.IsFocus.Should().BeTrue();
         middle.Line.Should().Be("Errand.Sweep");
         middle.Kind.Should().Be("Errand");
@@ -39,16 +39,16 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void FramesEveryCardAtMostAtFullSize()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep", next: "Errand.Dust")
-            .WithErrand("Errands/Dust.fvdata", "Errand.Dust");
-        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.fvdata");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep", next: "Errand.Dust")
+            .WithErrand("Errands/Dust.sldata", "Errand.Dust");
+        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.sldata");
 
         graph.Frame(4000, 3000);
 
         graph.View.Zoom.Should().Be(1);
-        ReferenceNodeViewModel town = Node(graph, "Scenes/Town.fvscene");
-        ReferenceNodeViewModel dust = Node(graph, "Errands/Dust.fvdata");
+        ReferenceNodeViewModel town = Node(graph, "Scenes/Town.slscene");
+        ReferenceNodeViewModel dust = Node(graph, "Errands/Dust.sldata");
         double left = graph.View.ToScreen(town.X, town.Y).X;
         double right = graph.View.ToScreen(dust.X + dust.Width, dust.Y).X;
         (left + right).Should().BeApproximately(4000, 0.01, "the cards stand in the middle");
@@ -59,21 +59,21 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     {
         // Town names Sweep and Dust; Sweep names Dust too, so Dust stands past Sweep once two steps show.
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata", "Errands/Dust.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep", next: "Errand.Dust")
-            .WithErrand("Errands/Dust.fvdata", "Errand.Dust", scene: "Scenes/Cellar.fvscene")
-            .WithScene("Scenes/Cellar.fvscene");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata", "Errands/Dust.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep", next: "Errand.Dust")
+            .WithErrand("Errands/Dust.sldata", "Errand.Dust", scene: "Scenes/Cellar.slscene")
+            .WithScene("Scenes/Cellar.slscene");
 
-        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.fvscene");
+        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.slscene");
 
-        Node(graph, "Errands/Dust.fvdata").Column.Should().Be(1);
-        graph.Nodes.Should().NotContain(node => node.Path == "Scenes/Cellar.fvscene");
+        Node(graph, "Errands/Dust.sldata").Column.Should().Be(1);
+        graph.Nodes.Should().NotContain(node => node.Path == "Scenes/Cellar.slscene");
 
         graph.ShowMoreUses();
 
         graph.UsesDepth.Should().Be(2);
-        Node(graph, "Errands/Dust.fvdata").Column.Should().Be(2);
-        Node(graph, "Scenes/Cellar.fvscene").Column.Should().Be(3, "the dust errand names it, and stands two columns out");
+        Node(graph, "Errands/Dust.sldata").Column.Should().Be(2);
+        Node(graph, "Scenes/Cellar.slscene").Column.Should().Be(3, "the dust errand names it, and stands two columns out");
         graph.Links.Should().OnlyContain(link => link.To.X > link.From.X);
         graph.UsesCount.Should().Be(3);
     }
@@ -81,16 +81,16 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     [Fact]
     public void GroupsAColumnOfManyFilesByCategoryOpenWhenSmall()
     {
-        string[] errands = [.. Enumerable.Range(0, 13).Select(index => $"Errands/E{index:00}.fvdata")];
-        _builder.WithScene("Scenes/Town.fvscene", [.. errands, "Scenes/Cellar.fvscene", "Scenes/Attic.fvscene"]);
+        string[] errands = [.. Enumerable.Range(0, 13).Select(index => $"Errands/E{index:00}.sldata")];
+        _builder.WithScene("Scenes/Town.slscene", [.. errands, "Scenes/Cellar.slscene", "Scenes/Attic.slscene"]);
         foreach (string errand in errands)
         {
             _builder.WithErrand(errand, $"Errand.{Path.GetFileNameWithoutExtension(errand)}");
         }
 
-        _builder.WithScene("Scenes/Cellar.fvscene").WithScene("Scenes/Attic.fvscene");
+        _builder.WithScene("Scenes/Cellar.slscene").WithScene("Scenes/Attic.slscene");
 
-        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.fvscene");
+        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.slscene");
 
         ReferenceNodeViewModel scenes = graph.Nodes.Single(node => node.Name == "Scenes");
         ReferenceNodeViewModel data = graph.Nodes.Single(node => node.Name == "Data");
@@ -111,12 +111,12 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void HidesNamesByIdCodeTheEnginesFilesAndOtherCategoriesOnRequest()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata", "Engine/Rendering/Materials/Wood.fvmat")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep", next: "Errand.Dust")
-            .WithErrand("Errands/Dust.fvdata", "Errand.Dust", scene: "Scenes/Town.fvscene")
-            .WithCode("Flow.cs", "const string Start = \"Scenes/Town.fvscene\";");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata", "Engine/Rendering/Materials/Wood.slmat")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep", next: "Errand.Dust")
+            .WithErrand("Errands/Dust.sldata", "Errand.Dust", scene: "Scenes/Town.slscene")
+            .WithCode("Flow.cs", "const string Start = \"Scenes/Town.slscene\";");
 
-        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.fvscene");
+        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.slscene");
 
         graph.Nodes.Select(node => node.Name).Should().BeEquivalentTo(["Town", "Dust", "Flow.cs", "Sweep"]);
 
@@ -138,23 +138,23 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void PutsAFileInTheMiddleAndGoesBackAndForward()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep");
-        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.fvscene");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep");
+        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.slscene");
 
-        graph.Center("Errands/Sweep.fvdata");
+        graph.Center("Errands/Sweep.sldata");
 
-        graph.Focus.Should().Be("Errands/Sweep.fvdata");
+        graph.Focus.Should().Be("Errands/Sweep.sldata");
         graph.CanGoBack.Should().BeTrue();
 
         graph.Back();
 
-        graph.Focus.Should().Be("Scenes/Town.fvscene");
+        graph.Focus.Should().Be("Scenes/Town.slscene");
         graph.CanGoForward.Should().BeTrue();
 
         graph.Forward();
 
-        graph.Focus.Should().Be("Errands/Sweep.fvdata");
+        graph.Focus.Should().Be("Errands/Sweep.sldata");
         graph.CanGoForward.Should().BeFalse();
     }
 
@@ -162,20 +162,20 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void DescribesTheSelectedFileAndGroup()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata", "Errands/Sweep.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep", scene: "Scenes/Cellar.fvscene")
-            .WithScene("Scenes/Cellar.fvscene");
-        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.fvdata");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata", "Errands/Sweep.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep", scene: "Scenes/Cellar.slscene")
+            .WithScene("Scenes/Cellar.slscene");
+        ReferenceGraphViewModel graph = _builder.Build("Errands/Sweep.sldata");
 
         graph.SelectedId.Should().Be("Errand.Sweep");
         graph.SelectedFolder.Should().Be("Errands");
-        graph.SelectedNote.Should().Be("Errand · Errands/Sweep.fvdata");
+        graph.SelectedNote.Should().Be("Errand · Errands/Sweep.sldata");
         graph.SelectedSize.Should().EndWith(" B");
         graph.NamedBy.Select(entry => (entry.Name, entry.Where)).Should().Equal(("Town", "Sign 0 › signpost › errand"), ("Town", "Sign 1 › signpost › errand"));
         graph.Names.Select(entry => (entry.Name, entry.Where)).Should().Equal(("Cellar", "scene"));
         graph.Links.Single(link => link.To.IsFocus).Label.Should().Be("Sign 0 › errand · 2");
 
-        graph.Select(Node(graph, "Scenes/Town.fvscene"));
+        graph.Select(Node(graph, "Scenes/Town.slscene"));
 
         graph.IsFileSelected.Should().BeTrue();
         graph.SelectedId.Should().BeEmpty();
@@ -185,10 +185,10 @@ public sealed class ReferenceGraphViewModelTests : IDisposable
     public void FindsCardsByName()
     {
         _builder
-            .WithScene("Scenes/Town.fvscene", "Errands/Sweep.fvdata", "Errands/Dust.fvdata")
-            .WithErrand("Errands/Sweep.fvdata", "Errand.Sweep")
-            .WithErrand("Errands/Dust.fvdata", "Errand.Dust");
-        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.fvscene");
+            .WithScene("Scenes/Town.slscene", "Errands/Sweep.sldata", "Errands/Dust.sldata")
+            .WithErrand("Errands/Sweep.sldata", "Errand.Sweep")
+            .WithErrand("Errands/Dust.sldata", "Errand.Dust");
+        ReferenceGraphViewModel graph = _builder.Build("Scenes/Town.slscene");
 
         graph.Find("us")!.Name.Should().Be("Dust");
         graph.Find("w")!.Name.Should().Be("Sweep");

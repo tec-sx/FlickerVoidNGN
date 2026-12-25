@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Animation.Timelines;
+
+/// <summary>
+/// Where things are reached from, in scene files, in the thing's own space: <c>"reach": { "point": [0, 1, 0.05], "span": 0.2,
+/// "face": [0, 0, 1], "twoSided": true, "stand": [0, 0, 0.6], "sweep": { "pivot": [-0.45, 0, 0], "radius": 0.9, "front": true },
+/// "places": { "Handle": { "position": [0.4, 1, 0.05], "rotation": [0, 0, 0, 1] } } }</c>; all may be left out (the point at the
+/// origin, faced from any side, no spot to stand on, no sweep). Not saved.
+/// </summary>
+internal sealed class ReachKind : ComponentKind
+{
+    public const string Key = "reach";
+
+    private readonly ReachTable _reaches;
+
+    public ReachKind(ReachTable reaches)
+        : base(Key, 32)
+    {
+        _reaches = reaches;
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            ReachPoint point = new ReachPoint();
+            point.Point = fields.Vector("point"u8, Vector3.Zero);
+            point.Span = fields.Number("span"u8, 0);
+            point.Face = fields.Vector("face"u8, Vector3.Zero);
+            point.TwoSided = fields.Switch("twoSided"u8, false);
+            JsonElement stand;
+            if (fields.TryGet("stand"u8, out stand))
+            {
+                point.HasStand = true;
+                point.Stand = fields.Vector("stand"u8, Vector3.Zero);
+            }
+
+            FieldReader sweep = fields.Inside("sweep"u8);
+            if (sweep.IsObject)
+            {
+                point.HasSweep = true;
+                point.Pivot = sweep.Vector("pivot"u8, Vector3.Zero);
+                point.Radius = sweep.Number("radius"u8, 0);
+                point.SweepsFront = sweep.Switch("front"u8, true);
+            }
+
+            ReachPlace[] places = ReadPlaces(fields);
+            _reaches.Add(entities[i], in point, places);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        ReachPoint point;
+        _reaches.TryGet(entity, out point);
+        writer.WriteStartObject();
+        FieldWriter.Vector(writer, "point"u8, point.Point);
+        writer.WriteNumber("span", point.Span);
+        FieldWriter.Vector(writer, "face"u8, point.Face);
+        writer.WriteBoolean("twoSided", point.TwoSided);
+        if (point.HasStand)
+        {
+            FieldWriter.Vector(writer, "stand"u8, point.Stand);
+        }
+
+        if (point.HasSweep)
+        {
+            writer.WriteStartObject("sweep");
+            FieldWriter.Vector(writer, "pivot"u8, point.Pivot);
+            writer.WriteNumber("radius", point.Radius);
+            writer.WriteBoolean("front", point.SweepsFront);
+            writer.WriteEndObject();
+        }
+
+        ReadOnlySpan<ReachPlace> places = _reaches.GetPlaces(entity);
+        writer.WriteStartObject("places");
+        for (int i = 0; i < places.Length; i++)
+        {
+            writer.WriteStartObject(places[i].Name);
+            FieldWriter.Vector(writer, "position"u8, places[i].Position);
+            FieldWriter.Rotation(writer, "rotation"u8, places[i].Rotation);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _reaches.Has(entity) && !_reaches.IsOwned(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _reaches.Remove(entity);
+    }
+
+    // The Animation Manager forgets destroyed entities in all its parts at once.
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+    }
+
+    private static ReachPlace[] ReadPlaces(FieldReader fields)
+    {
+        FieldReader all = fields.Inside("places"u8);
+        if (!all.IsObject)
+        {
+            return Array.Empty<ReachPlace>();
+        }
+
+        List<ReachPlace> places = new List<ReachPlace>();
+        foreach (JsonProperty property in all.Data.EnumerateObject())
+        {
+            FieldReader placeFields = fields.Over(property.Value, "reach's place " + property.Name);
+            if (!placeFields.IsObject)
+            {
+                continue;
+            }
+
+            ReachPlace place = new ReachPlace();
+            place.Name = property.Name;
+            place.Position = placeFields.Vector("position"u8, Vector3.Zero);
+            place.Rotation = placeFields.Rotation("rotation"u8, Quaternion.Identity);
+            places.Add(place);
+        }
+
+        return places.ToArray();
+    }
+}

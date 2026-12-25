@@ -2,14 +2,14 @@ using System.Text;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Debugging;
+using Straylight.Engine.Services.Configuration;
 
-namespace FlickerVoid.Editor.Core.Settings;
+namespace Straylight.Editor.Core.Settings;
 
 /// <summary>One saved console variable on a project settings page, named for people, which saves the settings file when it is set.</summary>
-public abstract class SettingViewModel(ConsoleVariable variable, Action saved) : ObservableObject
+public abstract class SettingViewModel(ConfigVariable variable, Action saved) : ObservableObject, ISettingsRow
 {
-    public ConsoleVariable Variable { get; } = variable;
+    public ConfigVariable Variable { get; } = variable;
 
     /// <summary>The variable's name without its prefix, its words apart: "r.RayTracing" is "Ray tracing".</summary>
     public string Label { get; } = CreateLabel(variable.Name);

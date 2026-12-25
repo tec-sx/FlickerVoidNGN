@@ -3,10 +3,10 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// The bar under the transport: a trigger button per cue (keys 1 to 9) showing which plays, which waits for its bar and in how many

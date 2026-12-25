@@ -5,16 +5,14 @@ using System.Text.Json.Serialization.Metadata;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Data;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Data;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// The music editor: an arrangement on the timeline kit with its cues as bands, the cue bar that triggers them, the transport over
@@ -40,7 +38,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private const string MusicIcon = "Music";
     private const string AmbienceIcon = "Wind";
 
-    private SoundHandle _audition = SoundHandle.None;
+    private int _audition;
 
     public MusicEditorViewModel(string path, string title, MusicArrangement arrangement, JsonTypeInfo arrangementType, JsonTypeInfo layerType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null, UndoHistory? history = null)
     {
@@ -649,11 +647,11 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             return;
         }
 
-        preview.Audio.Stop(_audition);
-        _audition = SoundHandle.None;
+        preview.Stop(_audition);
+        _audition = 0;
         if (file is not null)
         {
-            _audition = preview.Audio.Play(file);
+            _audition = preview.Play(file);
         }
     }
 
@@ -1101,7 +1099,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         return string.Create(CultureInfo.InvariantCulture, $"{name} · {bar + 1}.{beat + 1}");
     }
 
-    /// <summary>"Street.fvmusic · Inn queued, starts after Street bar 8 · Crash queued for bar 7", or the transport's message while stopped.</summary>
+    /// <summary>"Street.slmusic · Inn queued, starts after Street bar 8 · Crash queued for bar 7", or the transport's message while stopped.</summary>
     private string DescribeStatus()
     {
         List<string> parts = [System.IO.Path.GetFileName(Path)];

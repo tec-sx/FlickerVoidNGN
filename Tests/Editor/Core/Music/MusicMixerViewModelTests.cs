@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class MusicMixerViewModelTests
 {
@@ -46,8 +46,8 @@ public sealed class MusicMixerViewModelTests
 
         mixer.LimiterInput.Should().Be(24);
         mixer.LimiterCeiling.Should().Be(0, "the ceiling never goes over full scale");
-        builder.Preview.Audio.Settings.LimiterInput.Value.Should().Be(24);
-        builder.Preview.Audio.Settings.LimiterCeiling.Value.Should().Be(0);
+        builder.Preview.Settings.LimiterInput.Number.Should().Be(24);
+        builder.Preview.Settings.LimiterCeiling.Number.Should().Be(0);
         mixer.ReductionText.Should().StartWith("-").And.EndWith(" dB", "a loop raised 24 dB is turned down");
     }
 
@@ -87,8 +87,8 @@ public sealed class MusicMixerViewModelTests
         using MusicMixerViewModelTestsBuilder builder = new();
         MusicMixerViewModel mixer = builder.Build();
 
-        mixer.MixStates.Select(state => state.Name).Should().Contain(["Indoors", "Talking", "Hub open", "Paused"]);
-        mixer.MixStates.First(state => state.Name == "Indoors").Summary.Should().Contain("Ambience dulled to 1.2 kHz");
+        mixer.MixStates.Select(state => state.Name).Should().Equal("Mix.Indoors", "Mix.Paused");
+        mixer.MixStates.First(state => state.Name == "Mix.Indoors").Summary.Should().Contain("Ambience dulled to 1.2 kHz");
         mixer.HasMixStates.Should().BeTrue();
     }
 

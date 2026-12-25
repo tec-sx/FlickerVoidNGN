@@ -4,12 +4,12 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// The Compression dock beside the clip's playback (board 7): the clip's source take compressed with the engine's presets and the
@@ -268,7 +268,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         SortedSet<string> masks = new(StringComparer.Ordinal);
         foreach (string path in FindFiles(SkeletonFile.Extension))
         {
-            if (Read(path, AnimationJsonContext.Default.SkeletonFile) is { } skeleton)
+            if (AnimationFiles.FindSkeleton(_content, path) is { } skeleton)
             {
                 masks.UnionWith(skeleton.Masks.Keys);
             }
@@ -303,14 +303,11 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
             path = string.Create(CultureInfo.InvariantCulture, $"{folder}Preset {number}{CompressionPresetFile.Extension}");
         }
 
-        int depth = folder.Count(static character => character == '/');
-        IEnumerable<string> ups = Enumerable.Repeat("../", depth);
-        string up = string.Concat(ups);
-        CompressionPresetFile preset = new() { Schema = $"{up}.schemas/compression.schema.json" };
+        CompressionPresetFile preset = new();
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
-            JsonSerializer.Serialize(writer, preset, AnimationJsonContext.Default.CompressionPresetFile);
+            JsonSerializer.Serialize(writer, preset, FormatsJsonContext.Default.CompressionPresetFile);
         }
 
         byte[] bytes = stream.ToArray();
@@ -330,7 +327,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
 
         foreach (string path in FindFiles(CompressionPresetFile.Extension))
         {
-            CompressionPresetFile? file = Read(path, AnimationJsonContext.Default.CompressionPresetFile);
+            CompressionPresetFile? file = Read(path, FormatsJsonContext.Default.CompressionPresetFile);
             if (file is null)
             {
                 continue;
@@ -349,7 +346,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         List<(string, ClipFile)> clips = [];
         foreach (string path in FindFiles(ClipFile.Extension))
         {
-            if (Read(path, AnimationJsonContext.Default.ClipFile) is { } clip)
+            if (Read(path, FormatsJsonContext.Default.ClipFile) is { } clip)
             {
                 clips.Add((path, clip));
             }

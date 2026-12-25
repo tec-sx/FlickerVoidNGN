@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Tests.Meshes;
+namespace Straylight.Editor.Core.Tests.Meshes;
 
 public sealed class MeshOverlayTests
 {
@@ -76,7 +76,7 @@ public sealed class MeshOverlayTests
 
     private int FacingFace => Enumerable.Range(0, _box.Faces.Count).First(face => MeshPicker.IsFacingCamera(_box, Matrix4x4.Identity, _camera, face));
 
-    private SolidEdge FacingEdge => new SolidTopology(_box).GetFaceEdges(FacingFace).First();
+    private SolidEdge FacingEdge => new MeshTopology(_box).GetFaceEdges(FacingFace).First();
 
     private int FacingPoint => _box.Faces[FacingFace][0];
 

@@ -1,0 +1,10 @@
+// An unlit head lamp behind its ribbed glass.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.78, 0.76, 0.66],
+    "rampSoftness": 0.6,
+    "specular": 1.6,
+    "glossiness": 0.85
+  }
+}

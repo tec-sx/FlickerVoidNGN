@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Tests.Meshes;
+namespace Straylight.Editor.Core.Tests.Meshes;
 
 public sealed class MeshExtrudeTests
 {
@@ -23,6 +23,31 @@ public sealed class MeshExtrudeTests
         result.Faces.Should().ContainSingle();
         IReadOnlyList<int> lifted = result.Solid.Faces[result.Faces[0]];
         lifted.Select(point => result.Solid.Points[point].Y).Should().AllSatisfy(y => y.Should().BeApproximately(2, 1e-5f));
+    }
+
+    [Fact]
+    public void EveryFaceOfAnExtrudedBoxFacesOutward()
+    {
+        MeshResult? result = MeshExtrude.Faces(_box, new HashSet<int> { Top }, 1);
+
+        SolidMesh solid = result!.Solid;
+        Vector3 middle = new Vector3(0, 1, 0);
+        for (int face = 0; face < solid.Faces.Count; face++)
+        {
+            IReadOnlyList<int> corners = solid.Faces[face];
+            Vector3 normal = Vector3.Zero;
+            Vector3 center = Vector3.Zero;
+            for (int corner = 0; corner < corners.Count; corner++)
+            {
+                Vector3 a = solid.Points[corners[corner]];
+                Vector3 b = solid.Points[corners[(corner + 1) % corners.Count]];
+                normal += Vector3.Cross(a, b);
+                center += a / corners.Count;
+            }
+
+            float outward = Vector3.Dot(normal, center - middle);
+            outward.Should().BeGreaterThan(0, "face " + face + " is wound counter-clockwise seen from outside");
+        }
     }
 
     [Fact]
@@ -60,7 +85,7 @@ public sealed class MeshExtrudeTests
         MeshResult? result = MeshExtrude.Faces(MeshTestsBuilder.Bar(3), new HashSet<int> { 8 }, 0.5f);
 
         result.Should().NotBeNull();
-        new SolidTopology(result!.Solid).Edges.Should().HaveCount(result.Solid.Points.Count + result.Solid.Faces.Count - 2);
+        new MeshTopology(result!.Solid).Edges.Should().HaveCount(result.Solid.Points.Count + result.Solid.Faces.Count - 2);
     }
 
     [Fact]

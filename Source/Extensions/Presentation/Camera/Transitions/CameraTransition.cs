@@ -1,0 +1,156 @@
+using System;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Framework.Curves;
+using Straylight.Framework.Reading;
+
+namespace Straylight.Extensions.Camera.Transitions;
+
+/// <summary>
+/// How a switch looks: <c>{ "type": "blend", "seconds": 1, "ease": "easeInOut" }</c>, <c>{ "type": "fade", "seconds": 0.4,
+/// "inSeconds": 0.6, "color": [0, 0, 0] }</c>, <c>{ "type": "dissolve", "seconds": 1 }</c> or a cut, which is what is left out.
+/// </summary>
+public struct CameraTransition
+{
+    /// <summary>The words a transition's <c>type</c> takes, a cut first; tools offer them.</summary>
+    public static readonly string[] TypeNames = new string[] { "cut", "blend", "fade", "dissolve" };
+
+    /// <summary>The longest a part of a transition takes.</summary>
+    public const float MostSeconds = 60;
+
+    public CameraTransitionType Type;
+
+    /// <summary>Seconds a blend or a dissolve takes, or a fade takes to go dark.</summary>
+    public float Seconds;
+
+    /// <summary>Seconds a fade takes to come back after the cut.</summary>
+    public float InSeconds;
+
+    /// <summary>The colour a fade goes through, in display values.</summary>
+    public Vector3 Color;
+
+    public EaseType Ease;
+
+    public static CameraTransition Cut()
+    {
+        return new CameraTransition();
+    }
+
+    public static CameraTransition Blend(float seconds)
+    {
+        CameraTransition transition = new CameraTransition();
+        transition.Type = CameraTransitionType.Blend;
+        transition.Seconds = seconds;
+        transition.Ease = EaseType.EaseInOut;
+        return transition;
+    }
+
+    public static CameraTransition Fade(float outSeconds, float inSeconds)
+    {
+        CameraTransition transition = new CameraTransition();
+        transition.Type = CameraTransitionType.Fade;
+        transition.Seconds = outSeconds;
+        transition.InSeconds = inSeconds;
+        return transition;
+    }
+
+    public static CameraTransition Dissolve(float seconds)
+    {
+        CameraTransition transition = new CameraTransition();
+        transition.Type = CameraTransitionType.Dissolve;
+        transition.Seconds = seconds;
+        transition.Ease = EaseType.Linear;
+        return transition;
+    }
+
+    /// <summary>The transition a field holds; a cut when it is left out, and told when it can't be read.</summary>
+    public static CameraTransition Read(FieldReader owner, ReadOnlySpan<byte> name)
+    {
+        CameraTransition transition = new CameraTransition();
+        FieldReader fields = owner.Inside(name);
+        transition.Type = (CameraTransitionType)fields.Word("type"u8, TypeNames, (int)CameraTransitionType.Cut);
+        if (transition.Type == CameraTransitionType.Cut)
+        {
+            return transition;
+        }
+
+        if (transition.Type == CameraTransitionType.Blend)
+        {
+            transition.Ease = EaseType.EaseInOut;
+        }
+
+        transition.Seconds = fields.Number("seconds"u8, 0.5f, 0, MostSeconds);
+        transition.InSeconds = fields.Number("inSeconds"u8, transition.Seconds, 0, MostSeconds);
+        Vector3 color = fields.Vector("color"u8, Vector3.Zero);
+        transition.Color = Vector3.Clamp(color, Vector3.Zero, Vector3.One);
+        string ease = fields.Text("ease"u8, "");
+        if (ease.Length > 0)
+        {
+            EaseType read;
+            if (Straylight.Framework.Curves.Ease.TryParse(ease, out read))
+            {
+                transition.Ease = read;
+            }
+            else
+            {
+                fields.Tell("ease"u8, "'" + ease + "' is no ease.");
+            }
+        }
+
+        return transition;
+    }
+
+    public readonly void Write(Utf8JsonWriter writer, string name)
+    {
+        if (Type == CameraTransitionType.Cut)
+        {
+            return;
+        }
+
+        writer.WriteStartObject(name);
+        switch (Type)
+        {
+            case CameraTransitionType.Blend:
+                writer.WriteString("type", "blend");
+                break;
+            case CameraTransitionType.Fade:
+                writer.WriteString("type", "fade");
+                break;
+            default:
+                writer.WriteString("type", "dissolve");
+                break;
+        }
+
+        writer.WriteNumber("seconds", Seconds);
+        if (Type == CameraTransitionType.Fade)
+        {
+            writer.WriteNumber("inSeconds", InSeconds);
+            FieldWriter.Vector(writer, "color"u8, Color);
+        }
+        else
+        {
+            writer.WriteString("ease", Straylight.Framework.Curves.Ease.GetName(Ease));
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>The seconds it takes in all.</summary>
+    public readonly float Length
+    {
+        get
+        {
+            if (Type == CameraTransitionType.Fade)
+            {
+                return Seconds + InSeconds;
+            }
+
+            if (Type == CameraTransitionType.Cut)
+            {
+                return 0;
+            }
+
+            return Math.Max(Seconds, 0);
+        }
+    }
+}

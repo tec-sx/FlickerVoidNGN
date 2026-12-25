@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Tags;
+namespace Straylight.Editor.Core.Tags;
 
 /// <summary>
 /// Picks tags from the project's tree, as Unreal's tag picker: a checkbox per tag (a parent shows a dash when something below it
@@ -45,6 +45,22 @@ public sealed partial class TagPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Problem { get; set; }
 
+    /// <summary>Where the project's files hold the tag last asked about.</summary>
+    public ObservableCollection<TagUse> Uses { get; } = new ObservableCollection<TagUse>();
+
+    /// <summary>The tag whose uses are listed; null while none are.</summary>
+    [ObservableProperty]
+    public partial string? UsesOf { get; set; }
+
+    [ObservableProperty]
+    public partial string UsesText { get; set; } = "";
+
+    /// <summary>Whether the tree stands in a tab of its own, where tags are kept rather than picked.</summary>
+    public bool IsManager { get; init; }
+
+    /// <summary>Opens a file that holds a tag; none where the picker can't leave what it stands on.</summary>
+    public Action<string>? OpenFile { get; init; }
+
     public string PickedText => $"{_picked().Count} picked";
 
     /// <summary>Shows the tree again, after the catalog or the picked tags changed elsewhere.</summary>
@@ -73,6 +89,12 @@ public sealed partial class TagPickerViewModel : ObservableObject
             return;
         }
 
+        if (IsManager)
+        {
+            ShowUses(row);
+            return;
+        }
+
         List<string> picked = [.. _picked()];
         int at = picked.FindIndex(tag => string.Equals(tag, row.Path, StringComparison.OrdinalIgnoreCase));
         if (at >= 0)
@@ -90,6 +112,47 @@ public sealed partial class TagPickerViewModel : ObservableObject
 
         _pick(picked);
         Refresh();
+    }
+
+    /// <summary>Lists where the project's files hold the tag or one below it; asked again for the same tag, the list closes.</summary>
+    [RelayCommand]
+    private void ShowUses(TagPickerRowViewModel? row)
+    {
+        string? shown = UsesOf;
+        CloseUses();
+        if (row is null || row.Path == shown || _catalog.Files is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<TagUse> uses = _catalog.Files.FindUses(row.Path);
+        for (int i = 0; i < uses.Count; i++)
+        {
+            Uses.Add(uses[i]);
+        }
+
+        UsesOf = row.Path;
+        UsesText = "Nothing in the project's files uses " + row.Path + ".";
+        if (uses.Count > 0)
+        {
+            UsesText = row.Path + " is used " + Times(uses.Count);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenUse(TagUse? use)
+    {
+        if (use is not null && OpenFile is not null)
+        {
+            OpenFile(use.Path);
+        }
+    }
+
+    [RelayCommand]
+    private void CloseUses()
+    {
+        Uses.Clear();
+        UsesOf = null;
     }
 
     [RelayCommand]
@@ -198,6 +261,7 @@ public sealed partial class TagPickerViewModel : ObservableObject
         List<string> picked = [.. _picked().Select(tag => IsAtOrBelow(tag, from) ? to + tag[from.Length..] : tag)];
         _pick(picked);
         OpenTo(to);
+        CloseUses();
         Refresh();
     }
 
@@ -250,6 +314,7 @@ public sealed partial class TagPickerViewModel : ObservableObject
         Problem = null;
         List<string> picked = [.. _picked().Where(tag => !IsAtOrBelow(tag, name))];
         _pick(picked);
+        CloseUses();
         Refresh();
     }
 

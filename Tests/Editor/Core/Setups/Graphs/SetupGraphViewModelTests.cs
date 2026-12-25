@@ -1,9 +1,10 @@
-using FlickerVoid.Editor.Core.Setups.Graphs;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using Straylight.Editor.Core.Setups.Graphs;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Graphs;
+namespace Straylight.Editor.Core.Tests.Setups.Graphs;
 
 public sealed class SetupGraphViewModelTests
 {

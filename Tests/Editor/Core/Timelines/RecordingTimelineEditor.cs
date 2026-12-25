@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>An owner of a timeline that records the edits asked of it.</summary>
 internal sealed class RecordingTimelineEditor : ITimelineEditor

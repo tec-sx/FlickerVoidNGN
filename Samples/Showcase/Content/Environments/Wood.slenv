@@ -1,0 +1,17 @@
+{
+  "values": {
+    "ambient": {"keys": [{"time": 6, "value": 0.36}, {"time": 10, "value": 0.42}, {"time": 12.5, "value": 0.4}, {"time": 15, "value": 0.46}, {"time": 18, "value": 0.3}]},
+    "sunColor": {"keys": [{"time": 7, "value": [1, 0.8, 0.6]}, {"time": 10, "value": [1, 0.94, 0.82]}, {"time": 12.5, "value": [1, 0.84, 0.6]}, {"time": 15, "value": [1, 0.93, 0.86]}, {"time": 17.5, "value": [1, 0.62, 0.4]}]},
+    "sunIntensity": {"keys": [{"time": 5, "value": 0}, {"time": 7, "value": 1.2}, {"time": 10, "value": 1.75}, {"time": 12.5, "value": 1.95}, {"time": 15, "value": 1.35}, {"time": 17.5, "value": 0.9}, {"time": 19, "value": 0}]},
+    "skyZenith": {"keys": [{"time": 4, "value": [0.005, 0.008, 0.02]}, {"time": 7, "value": [0.1, 0.2, 0.38]}, {"time": 10, "value": [0.12, 0.27, 0.46]}, {"time": 12.5, "value": [0.14, 0.26, 0.42]}, {"time": 15, "value": [0.24, 0.32, 0.42]}, {"time": 17.5, "value": [0.12, 0.14, 0.26]}, {"time": 20, "value": [0.005, 0.008, 0.02]}]},
+    "skyHorizon": {"keys": [{"time": 4, "value": [0.015, 0.02, 0.03]}, {"time": 7, "value": [0.6, 0.55, 0.46]}, {"time": 10, "value": [0.58, 0.66, 0.62]}, {"time": 12.5, "value": [0.72, 0.64, 0.5]}, {"time": 15, "value": [0.68, 0.7, 0.7]}, {"time": 17.5, "value": [0.8, 0.46, 0.28]}, {"time": 20, "value": [0.015, 0.02, 0.03]}]},
+    "skyGround": {"keys": [{"time": 4, "value": [0.003, 0.003, 0.003]}, {"time": 10, "value": [0.07, 0.07, 0.04]}, {"time": 15, "value": [0.07, 0.065, 0.055]}, {"time": 20, "value": [0.003, 0.003, 0.003]}]},
+    "hazeDensity": {"keys": [{"time": 10, "value": 0.006}, {"time": 12.5, "value": 0.008}, {"time": 15, "value": 0.02}]},
+    "hazeStart": {"keys": [{"time": 12, "value": 60}]},
+    "sunShadowDistance": {"keys": [{"time": 12, "value": 60}]},
+    "wind": {"keys": [{"time": 10, "value": 3}, {"time": 12.5, "value": 4}, {"time": 15, "value": 2}]},
+    "windGust": {"keys": [{"time": 12, "value": 0.5}]},
+    "leafTurn": {"keys": [{"time": 7, "value": 0}, {"time": 10.5, "value": 0}, {"time": 12, "value": 1}, {"time": 15.5, "value": 1}, {"time": 20, "value": 1}, {"time": 22, "value": 0}]},
+    "leafFall": {"keys": [{"time": 2, "value": 1}, {"time": 6, "value": 0}, {"time": 12.9, "value": 0}, {"time": 14.2, "value": 1}, {"time": 22, "value": 1}]}
+  }
+}

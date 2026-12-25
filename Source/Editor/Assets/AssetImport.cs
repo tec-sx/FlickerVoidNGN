@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>A kind of file the content build takes from outside: its name, the type its files are and the extensions it reads.</summary>
 public sealed record AssetImport(string Name, AssetType Type, IReadOnlyList<string> Extensions)

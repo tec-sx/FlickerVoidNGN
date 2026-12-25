@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 /// <summary>Builds the asset catalog over a temporary content folder.</summary>
 internal sealed class AssetCatalogTestsBuilder : IDisposable

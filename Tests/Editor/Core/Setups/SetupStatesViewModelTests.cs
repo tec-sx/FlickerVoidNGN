@@ -1,10 +1,11 @@
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
+using Straylight.Framework.Rules;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Core.Setups;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups;
+namespace Straylight.Editor.Core.Tests.Setups;
 
 public sealed class SetupStatesViewModelTests
 {
@@ -177,12 +178,12 @@ public sealed class SetupStatesViewModelTests
 
         states.StateBlendIn = 0.35f;
         states.StateWhenBusy = WhenBusy.Queue;
-        states.StatePlays = "Swim.fvclip";
+        states.StatePlays = "Swim.slclip";
 
         SetupState move = _builder.Machine.States["Move"];
         move.BlendIn.Should().Be(0.35f);
         move.WhenBusy.Should().Be(WhenBusy.Queue);
-        move.Plays.Should().Be("Swim.fvclip");
+        move.Plays.Should().Be("Swim.slclip");
         _builder.Edits.Should().Be(3);
     }
 
@@ -239,7 +240,7 @@ public sealed class SetupStatesViewModelTests
         states.TransitionSync = TransitionSync.Phase;
         states.TransitionPriority = 2;
         SetupConditionRow speed = states.Conditions[0];
-        speed.Compare = Compare.LessOrEqual;
+        speed.Compare = CompareType.LessOrEqual;
         speed.Value = 0.08f;
 
         SetupTransition back = _builder.Machine.Transitions[1];
@@ -249,7 +250,7 @@ public sealed class SetupStatesViewModelTests
         back.Sync.Should().Be(TransitionSync.Phase);
         back.Priority.Should().Be(2);
         ParameterCondition condition = (ParameterCondition)back.Conditions[0];
-        condition.Compare.Should().Be(Compare.LessOrEqual);
+        condition.Compare.Should().Be(CompareType.LessOrEqual);
         condition.Value.Should().Be(0.08f);
         states.Arrows[1].Label.Should().Be("Move.Speed <= 0.08 · 0.5 s");
         _builder.Edits.Should().Be(7);
@@ -401,17 +402,17 @@ public sealed class SetupStatesViewModelTests
     [Fact]
     public void PicksTheFileTheSelectedStatePlays()
     {
-        _builder.Files = ["Animations/Swim.fvclip", "Animations/Run.fvblend"];
+        _builder.Files = ["Animations/Swim.slclip", "Animations/Run.slblend"];
         SetupStatesViewModel states = _builder.Build();
         states.Select(states.Find("Move"));
 
-        states.PlaysPicker.Choose("Animations/Swim.fvclip");
+        states.PlaysPicker.Choose("Animations/Swim.slclip");
 
-        _builder.Machine.States["Move"].Plays.Should().Be("Animations/Swim.fvclip");
+        _builder.Machine.States["Move"].Plays.Should().Be("Animations/Swim.slclip");
         states.Select(states.Find("Idle"));
         states.PlaysPicker.Current.Should().BeNull();
         states.PlaysPicker.IsOpen = true;
-        states.PlaysPicker.Matches.Should().Equal("Animations/Swim.fvclip", "Animations/Run.fvblend");
+        states.PlaysPicker.Matches.Should().Equal("Animations/Swim.slclip", "Animations/Run.slblend");
     }
 
     [Fact]

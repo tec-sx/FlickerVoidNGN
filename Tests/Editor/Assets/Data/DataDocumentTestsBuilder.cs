@@ -1,27 +1,58 @@
-using FlickerVoid.Editor.Assets.Data;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
-namespace FlickerVoid.Editor.Assets.Tests.Data;
+using Straylight.Editor.Assets.Data;
+using Straylight.Framework.Rules;
 
-/// <summary>Builds a data document over Cellar.fvdata in a temporary content folder, with the editor's unsaved content.</summary>
+namespace Straylight.Editor.Assets.Tests.Data;
+
+/// <summary>Builds a data document over Cellar.sldata in a temporary content folder, with a library that declares barrels.</summary>
 internal sealed class DataDocumentTestsBuilder : IDisposable
 {
-    public const string Cellar = "Cellar.fvdata";
+    public const string Cellar = "Cellar.sldata";
 
-    private readonly UnsavedContentTestsBuilder _files = new();
-    private readonly DataTypes _types = BarrelJsonContext.CreateTypes();
+    private readonly UnsavedContentTestsBuilder _files = new UnsavedContentTestsBuilder();
+    private readonly DefinitionLibrary _definitions;
 
     public DataDocumentTestsBuilder()
     {
-        _files.WithFile(Cellar, """{ "$schema": "../.schemas/data.schema.json", "type": "barrel", "litres": 80 }""");
+        _files.WithFile(Cellar, """{ "$schema": "../.schemas/data.schema.json", "type": "barrel", "id": "Barrel.Cellar", "litres": 80 }""");
         Content = _files.Build();
+        TagRegistry tags = new TagRegistry();
+        tags.Declare("Barrel.Cellar");
+        RuleTypes rules = new RuleTypes(tags);
+        JsonSerializerOptions options = rules.CreateJsonOptions();
+        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
+        JsonTypeInfo<Barrel> barrel = (JsonTypeInfo<Barrel>)options.GetTypeInfo(typeof(Barrel));
+        _definitions = new DefinitionLibrary(null);
+        _definitions.RegisterKind("barrel", barrel);
     }
 
     public UnsavedContent Content { get; }
 
-    public DataDocument Build() => new(Content, _types, Cellar);
+    public DataDocumentTestsBuilder WithFile(string path, string text)
+    {
+        Content.Write(path, System.Text.Encoding.UTF8.GetBytes(text));
+        return this;
+    }
 
-    public string ReadFile() => _files.ReadFile(Cellar);
+    public DataDocument Build()
+    {
+        return Build(Cellar);
+    }
 
-    public void Dispose() => _files.Dispose();
+    public DataDocument Build(string path)
+    {
+        return new DataDocument(Content, _definitions, path);
+    }
+
+    public string ReadFile()
+    {
+        return _files.ReadFile(Cellar);
+    }
+
+    public void Dispose()
+    {
+        _files.Dispose();
+    }
 }

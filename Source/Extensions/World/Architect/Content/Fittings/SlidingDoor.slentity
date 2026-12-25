@@ -1,0 +1,7 @@
+{
+  "$note": "The plain pack's sliding door: a doorway of 1.2 by 2.1 metres with a frame and one leaf sliding over the outer face to the left; set its slide to up for a garage door.",
+  "entities": [
+    { "id": "0000000000000001", "name": "Sliding Door",
+      "fitting": { "width": 1.2, "height": 2.1, "anchor": "bottom", "frame": 0.06, "door": { "leaves": 1, "motion": "slide", "slide": "left", "opens": "out" } } }
+  ]
+}

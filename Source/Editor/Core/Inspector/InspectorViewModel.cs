@@ -1,15 +1,13 @@
 
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Scenes;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// The selected entity's components, with fields generated from the metadata each component registered for scene files,
@@ -29,6 +27,7 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     /// <summary>The components the user folded or opened, by name, kept from one selection to the next.</summary>
     private readonly Dictionary<string, bool> _expanded = [];
+    private bool _scaleLinked;
 
     /// <param name="scene">The scene whose selection is inspected.</param>
     /// <param name="files">Finds the content files a field may name, to suggest them.</param>
@@ -44,6 +43,9 @@ public sealed partial class InspectorViewModel : ObservableObject
     /// <summary>The name of the selected entity's icon, the outline's.</summary>
     [ObservableProperty]
     public partial string Icon { get; set; } = NoIcon;
+
+    [ObservableProperty]
+    public partial string Kind { get; private set; } = "Entity";
 
     /// <summary>Where the selected entity is: its folder, then the entities it is nested under (Street / Inn); empty at the top.</summary>
     [ObservableProperty]
@@ -120,7 +122,13 @@ public sealed partial class InspectorViewModel : ObservableObject
             return true;
         }
 
-        if (component.Title.Contains(FilterText, StringComparison.OrdinalIgnoreCase))
+        if (component.Title.Contains(FilterText, StringComparison.OrdinalIgnoreCase)
+            || component.Header.Contains(FilterText, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (component.Building is not null && component.Building.Matches(FilterText))
         {
             return true;
         }
@@ -130,7 +138,7 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     /// <summary>The registered components the selected entity doesn't have yet.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<SceneComponent> AddableComponents { get; set; } = [];
+    public partial IReadOnlyList<string> AddableComponents { get; set; } = [];
 
     /// <summary>The addable components as the Add Component menu offers them, grouped by module with icons.</summary>
     [ObservableProperty]
@@ -138,7 +146,7 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     /// <summary>Gives the selected entity the component with its defaults.</summary>
     [RelayCommand]
-    private void AddComponent(SceneComponent component)
+    private void AddComponent(string component)
     {
         if (_scene.Selection.Selected is not { } entity)
         {
@@ -161,10 +169,16 @@ public sealed partial class InspectorViewModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>Builds the fields again from the rows, for an edit that changed which fields a row has (a box edited into points and faces).</summary>
+    public void Reread()
+    {
+        Rebuild();
+    }
+
     /// <summary>Shows changes made elsewhere, such as by a gizmo, and clears when the entity is gone.</summary>
     public void Refresh()
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         if (_scene.Selection.Selected is not { } entity || !world.IsAlive(entity))
         {
             if (Components.Count > 0)
@@ -183,11 +197,26 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     private void Rebuild()
     {
-        World world = _scene.Game.World;
+        foreach (ComponentViewModel previous in Components)
+        {
+            if (previous.Component == "transform")
+            {
+                foreach (FieldViewModel item in previous.Fields)
+                {
+                    if (item.HasLink)
+                    {
+                        _scaleLinked = item.IsLinked;
+                    }
+                }
+            }
+        }
+
+        EditorScene world = _scene;
         if (_scene.Selection.Selected is not { } entity || !world.IsAlive(entity))
         {
             Title = NothingSelected;
             Icon = NoIcon;
+            Kind = "Entity";
             Place = "";
             Template = null;
             Components = [];
@@ -196,30 +225,44 @@ public sealed partial class InspectorViewModel : ObservableObject
             return;
         }
 
-        if (world.TryGet(entity, out EntityName name))
-        {
-            Title = name.Value;
-        }
-        else
-        {
-            Title = $"Entity {entity.Id}";
-        }
+        Title = entity.Name;
 
-        Icon = SceneIcons.For(world, entity, _scene.Game.Spawner.Components);
+        bool building = entity.Entry["building"] is not null;
+        Icon = building ? "Building" : SceneIcons.For(entity);
+        Kind = building ? "Building" : "Entity";
         Place = DescribePlace(entity);
         Template = CreateTemplatePicker(entity);
         List<ComponentViewModel> components = [];
-        List<SceneComponent> addable = [];
-        foreach (SceneComponent component in _scene.Game.Spawner.Components)
+        List<string> addable = [];
+        IReadOnlyList<string> held = _scene.GetComponents(entity);
+        bool placed = _scene.View.IsPlacedByGame(entity.Id);
+        foreach (string component in held)
         {
-            if (component.Has(world, entity))
+            if (placed && component == "transform")
             {
-                ComponentViewModel shown = new(_scene, entity, component, _files);
-                shown.IsExpanded = _expanded.GetValueOrDefault(component.Name, components.Count < OpenComponents);
-                shown.PropertyChanged += (_, change) => RememberFolding(shown, change.PropertyName);
-                components.Add(shown);
+                continue;
             }
-            else
+
+            ComponentViewModel shown = new(_scene, entity, component, _files);
+            if (component == "transform")
+            {
+                foreach (FieldViewModel item in shown.Fields)
+                {
+                    if (item.HasLink)
+                    {
+                        item.IsLinked = _scaleLinked;
+                    }
+                }
+            }
+
+            shown.IsExpanded = _expanded.GetValueOrDefault(component, components.Count < OpenComponents);
+            shown.PropertyChanged += (_, change) => RememberFolding(shown, change.PropertyName);
+            components.Add(shown);
+        }
+
+        foreach (string component in _scene.GetKnownComponents())
+        {
+            if (!held.Contains(component) && !(placed && component == "transform"))
             {
                 addable.Add(component);
             }
@@ -227,38 +270,35 @@ public sealed partial class InspectorViewModel : ObservableObject
 
         Components = components;
         AddableComponents = addable;
-        AddChoices = ComponentChoices.Build(addable, AddComponent);
+        AddChoices = ComponentChoices.Build(addable, AddComponent, _scene.GetCategory);
     }
 
     private void RememberFolding(ComponentViewModel component, string? property)
     {
         if (property == nameof(ComponentViewModel.IsExpanded))
         {
-            _expanded[component.Component.Name] = component.IsExpanded;
+            _expanded[component.Component] = component.IsExpanded;
         }
     }
 
     /// <summary>The entity's folder, then the names of the entities it is nested under, outermost first.</summary>
     private string DescribePlace(Entity entity)
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         List<string> names = [];
         Entity top = entity;
         Entity? parent = _scene.GetParent(entity);
         while (parent is { } above)
         {
-            if (world.TryGet(above, out EntityName name))
-            {
-                names.Insert(0, name.Value);
-            }
+            names.Insert(0, above.Name);
 
             top = above;
             parent = _scene.GetParent(above);
         }
 
-        if (world.TryGet(top, out EntityFolder folder))
+        if (world.GetFolder(top) is { } folder)
         {
-            string[] folders = folder.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            string[] folders = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
             names.InsertRange(0, folders);
         }
 
@@ -277,7 +317,7 @@ public sealed partial class InspectorViewModel : ObservableObject
         return picker;
     }
 
-    private IReadOnlyList<string> FindTemplates() => _files([EntityTemplates.Extension]);
+    private IReadOnlyList<string> FindTemplates() => _files([".slentity"]);
 
     private void SetTemplate(Entity entity, string? path)
     {

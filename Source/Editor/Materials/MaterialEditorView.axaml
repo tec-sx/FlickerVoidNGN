@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:fields="using:Straylight.Editor.Core.Inspector"
+             xmlns:materials="using:Straylight.Editor.Materials"
+             xmlns:assets="using:Straylight.Editor.Assets.Materials"
+             x:Class="Straylight.Editor.Materials.MaterialEditorView"
+             Classes="properties"
+             x:DataType="materials:MaterialEditorViewModel">
+  <UserControl.Resources>
+    <StreamGeometry x:Key="MaterialSurface">M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5 17Q19 18 18 6M6.5 11Q8 7 11 7</StreamGeometry>
+  </UserControl.Resources>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="fields:ColorFieldViewModel">
+      <inspector:ColorFieldView ShowHex="True" IsExpanded="True" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.origin">
+      <Setter Property="Foreground" Value="{DynamicResource EditorMutedTextBrush}" />
+      <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style Selector="ToggleButton.origin:checked">
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource EditorAccentSoftBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.origin:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource EditorAccentSoftBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="240,*,1,340">
+    <!-- The browser: every material in the content folder under the master or material it is an instance of, narrowed by the search text. -->
+    <Border Grid.Column="0" Classes="well" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource EditorLineBrush}">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="searchRow">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CreateInstanceCommand}" AutomationProperties.Name="New instance"
+                    ToolTip.Tip="New instance of the master or material picked, keeping all its values">
+              <PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" />
+            </Button>
+            <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CreateMaterialCommand}" ToolTip.Tip="New material" AutomationProperties.Name="New material">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+            <controls:SearchBox Classes="row" Text="{Binding SearchText}" PlaceholderText="Search materials" />
+          </DockPanel>
+        </Border>
+        <TreeView ItemsSource="{Binding Tree}" SelectedItem="{Binding SelectedNode}">
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate DataType="assets:MaterialTreeNode" ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding Path}">
+                <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Materials}" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="Master" IsVisible="{Binding IsMaster}" Classes="muted" />
+              </StackPanel>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+      </DockPanel>
+    </Border>
+    <!-- The preview fills the working area: drag to turn the shape, picked on the pill over it. -->
+    <Panel x:Name="PreviewArea" Grid.Column="1" Background="{DynamicResource EditorDeepBrush}" ClipToBounds="True">
+      <Image x:Name="Preview" Stretch="Uniform" Cursor="SizeWestEast" ToolTip.Tip="Drag to turn the shape; right-drag or Shift-drag to turn the light" />
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+        <StackPanel Orientation="Horizontal">
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsSphere}" ToolTip.Tip="Preview on a sphere" AutomationProperties.Name="Sphere">
+            <PathIcon Data="{x:Static shell:LucideIcons.Sphere}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsCube}" ToolTip.Tip="Preview on a cube" AutomationProperties.Name="Cube">
+            <PathIcon Data="{x:Static shell:LucideIcons.Cube}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPlane}" ToolTip.Tip="Preview on a plane" AutomationProperties.Name="Plane">
+            <PathIcon Data="{x:Static shell:LucideIcons.Layers}" />
+          </ToggleButton>
+          <ComboBox ItemsSource="{Binding Moods}" SelectedItem="{Binding Mood}" MinWidth="90" ToolTip.Tip="How the preview is lit" />
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding MasterSummary}" Classes="muted" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,12,12,48"
+                 IsVisible="{Binding MasterSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Border Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12"
+              IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" MaxWidth="480" Foreground="{DynamicResource EditorBakeBrush}" />
+      </Border>
+    </Panel>
+    <Border Grid.Column="2" Background="{DynamicResource EditorLineBrush}" />
+    <!-- The parameters the scene shader declares, held unsaved as they change until saved or discarded. -->
+    <Border Grid.Column="3" Classes="well">
+      <DockPanel>
+        <controls:PropertyHeader DockPanel.Dock="Top" Title="{Binding MaterialName}" Kind="{Binding MaterialKind}"
+                                 Icon="{StaticResource MaterialSurface}" ToolTip.Tip="{Binding Heading}" />
+        <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="12"
+                   Text="Select a material to edit, or choose a master and create an instance."
+                   IsVisible="{Binding SelectedMaterial, Converter={x:Static ObjectConverters.IsNull}}" />
+        <ScrollViewer>
+          <StackPanel IsVisible="{Binding SelectedMaterial, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <controls:PanelCard Header="Preview" Icon="{StaticResource MaterialSurface}" Summary="{Binding Shape}">
+              <controls:PanelCard.Actions>
+                <Button Classes="icon" Command="{Binding DiscardCommand}" IsVisible="{Binding IsUnsaved}"
+                        ToolTip.Tip="Forget the unsaved edits" AutomationProperties.Name="Discard material edits">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Discard}" />
+                </Button>
+              </controls:PanelCard.Actions>
+              <StackPanel Spacing="8">
+                <Border Height="192" CornerRadius="4" Background="{DynamicResource EditorDiagramBrush}"
+                        BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="1" ClipToBounds="True">
+                  <Panel>
+                    <Image x:Name="Sample" Source="{Binding #Preview.Source}" Stretch="Uniform" Cursor="SizeWestEast"
+                           AutomationProperties.Name="Material preview" ToolTip.Tip="Drag to turn the shape; right-drag or Shift-drag to turn the light" />
+                    <TextBlock Classes="muted" Text="Preview unavailable" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding PreviewPixels, Converter={x:Static ObjectConverters.IsNull}}" />
+                  </Panel>
+                </Border>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding Parent, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="muted" Text="Parent" VerticalAlignment="Center" />
+                  <ContentControl Grid.Column="1" Content="{Binding Parent}" HorizontalContentAlignment="Stretch" />
+                  <TextBlock Grid.Column="2" Classes="muted" Text="Lighting" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding Mood}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </controls:PanelCard>
+            <ItemsControl ItemsSource="{Binding Sections}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="materials:MaterialSectionViewModel">
+                  <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                                      Note="{Binding Note}" IsExpanded="{Binding IsExpanded}">
+                    <ItemsControl ItemsSource="{Binding Parameters}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="materials:MaterialParameterViewModel">
+                          <Border Padding="0,5,0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource EditorLineBrush}">
+                            <StackPanel Spacing="6">
+                              <DockPanel>
+                                <ToggleButton DockPanel.Dock="Right" Classes="quiet origin" IsChecked="{Binding IsOverridden}"
+                                              ToolTip.Tip="{Binding OriginHint}" AutomationProperties.Name="{Binding OriginHint}">
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Rename}" IsVisible="{Binding IsOverridden}" />
+                                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.CornerDownRight}" IsVisible="{Binding !IsOverridden}" />
+                                    <TextBlock Text="{Binding Origin}" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
+                              </DockPanel>
+                              <ContentControl Content="{Binding Field}" HorizontalContentAlignment="Stretch" IsEnabled="{Binding IsOverridden}"
+                                              ToolTip.Tip="{Binding Source}" AutomationProperties.Name="{Binding Label}" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </controls:PanelCard>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Margin="12,8" IsVisible="{Binding !!Sections.Count}">
+              <PathIcon DockPanel.Dock="Left" Classes="small" Foreground="{DynamicResource EditorAccentBrush}" VerticalAlignment="Top"
+                        Data="{x:Static shell:LucideIcons.Info}" Margin="0,0,8,0" />
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Select Inherited or Default to edit a local copy. Select Overridden to restore the source value." />
+            </DockPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

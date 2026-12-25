@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Assets.BlendSpaces;
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Assets.BlendSpaces;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Assets.Tests.BlendSpaces;
+namespace Straylight.Editor.Assets.Tests.BlendSpaces;
 
 public sealed class BlendSpacePhasesViewModelTests : IDisposable
 {

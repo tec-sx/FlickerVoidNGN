@@ -1,24 +1,21 @@
 using System.Text.Json;
-
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.Tools.Builder.Importing;
-
 using StbImageSharp;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Makes an image (PNG, JPEG, TGA or BMP) an sRGB texture with its full mip chain, in <c>Name.dds</c>: as its
-/// <c>Name.png.fvtexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
-/// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c>, when its settings ask for one.
+/// <c>Name.png.sltexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
+/// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c> (BC4, half of BC7's size), when its settings ask for one.
 /// </summary>
 public sealed class TextureImporter : IAssetImporter
 {
     public string Name => "Texture";
 
-    public int Version => 4;
+    public int Version => 6;
 
     public IReadOnlyList<string> Extensions { get; } = [".png", ".jpg", ".jpeg", ".tga", ".bmp"];
 
@@ -51,7 +48,7 @@ public sealed class TextureImporter : IAssetImporter
         if (settings.Relief)
         {
             byte[] heights = RaiseRelief(edited.Rgba);
-            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc7UNorm);
+            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc4UNorm);
             Write(context, relief, ".relief.dds");
         }
     }
@@ -84,7 +81,7 @@ public sealed class TextureImporter : IAssetImporter
     /// <summary>The image's settings, recorded as a dependency whether or not they exist, so adding them builds it again.</summary>
     private static TextureSettings ReadSettings(AssetImportContext context)
     {
-        string fullPath = TextureSettings.GetPath(context.SourceFullPath);
+        string fullPath = context.SourceFullPath + ContentFiles.TextureSettings;
         context.AddDependency(fullPath);
         if (!File.Exists(fullPath))
         {
@@ -92,7 +89,7 @@ public sealed class TextureImporter : IAssetImporter
         }
 
         using FileStream stream = File.OpenRead(fullPath);
-        TextureSettings? settings = JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.TextureSettings);
+        TextureSettings? settings = JsonSerializer.Deserialize(stream, FormatsJsonContext.Default.TextureSettings);
         return settings ?? new TextureSettings();
     }
 }

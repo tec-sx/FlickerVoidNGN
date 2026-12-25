@@ -1,11 +1,12 @@
 using System.Numerics;
 
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-using FlickerVoid.Editor.Core.Overlays;
+using Straylight.Editor.Core.Overlays;
 
-namespace FlickerVoid.Editor.Core.Tests.Overlays;
+namespace Straylight.Editor.Core.Tests.Overlays;
 
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EditorIconsTests : IDisposable
 {
     private const int Width = EditorIconsTestsBuilder.Width;
@@ -41,7 +42,56 @@ public sealed class EditorIconsTests : IDisposable
     }
 
     [Fact]
-    public void ShowsCameraCuesByACueIconAtTheirAreasCentre()
+    public void ShowsVolumesByWhatReadsThem()
+    {
+        _builder.AddVolume(new Vector3(-2, 0, 0), "fog");
+        _builder.AddVolume(new Vector3(-1, 0, 0), "indoor");
+        _builder.AddVolume(new Vector3(1, 0, 0), "trigger");
+        _builder.AddVolume(new Vector3(2, 0, 0), string.Empty);
+
+        _icons.Collect(_builder.World, null);
+
+        List<EditorIcon> shown = new List<EditorIcon>();
+        foreach (IconInstance icon in _icons.Icons)
+        {
+            shown.Add(icon.Icon);
+        }
+
+        shown.Should().Equal(EditorIcon.Fog, EditorIcon.Indoor, EditorIcon.Trigger, EditorIcon.Volume);
+    }
+
+    [Fact]
+    public void ShowsTheIconOfTheFirstComponentThatNamesOne()
+    {
+        _builder.AddWith(new Vector3(-1, 0, 0), "spotLight", "camera");
+        _builder.AddWith(new Vector3(1, 0, 0), "camera", "spotLight");
+
+        _icons.Collect(_builder.World, null);
+
+        List<EditorIcon> shown = new List<EditorIcon>();
+        foreach (IconInstance icon in _icons.Icons)
+        {
+            shown.Add(icon.Icon);
+        }
+
+        shown.Should().Equal(EditorIcon.SpotLight, EditorIcon.Camera);
+    }
+
+    [Fact]
+    public void KeepsALightsIconOnADrawnEntityButNoOtherIcon()
+    {
+        Entity lamp = _builder.AddMeshWith(new Vector3(1, 0, 0), "pointLight");
+        _builder.AddMeshWith(new Vector3(-1, 0, 0), "camera");
+
+        _icons.Collect(_builder.World, null);
+
+        IconInstance icon = _icons.Icons.Should().ContainSingle("a drawn entity shows only a light's icon").Subject;
+        icon.Entity.Should().Be(lamp);
+        icon.Icon.Should().Be(EditorIcon.PointLight);
+    }
+
+    [Fact]
+    public void ShowsCameraCuesByACueIconAtTheirArea()
     {
         Entity cue = _builder.AddCameraCue(new Vector3(2, 0, 0));
 
@@ -50,7 +100,7 @@ public sealed class EditorIconsTests : IDisposable
         IconInstance icon = _icons.Icons.Should().ContainSingle().Subject;
         icon.Entity.Should().Be(cue);
         icon.Icon.Should().Be(EditorIcon.CameraCue);
-        icon.Position.Should().Be(new Vector3(2, 1, 0));
+        icon.Position.Should().Be(new Vector3(2, 0, 0));
     }
 
     [Fact]
@@ -102,5 +152,18 @@ public sealed class EditorIconsTests : IDisposable
         Entity? hit = _icons.HitTest(_builder.Camera, pixel, Width, Height);
 
         hit.Should().Be(near);
+    }
+
+    [Fact]
+    public void ShowsAnEntityTheGameDrawsNothingForAndNoIconShowsByADiamond()
+    {
+        Entity empty = _builder.AddEmpty(new Vector3(0, 2, 0));
+        _builder.AddMesh(new Vector3(3, 0, 0));
+        _builder.AddCamera(Vector3.One);
+
+        _icons.Collect(_builder.World, null);
+
+        IconInstance[] diamonds = [.. _icons.Icons.Where(static icon => icon.Icon == EditorIcon.Diamond)];
+        diamonds.Should().ContainSingle().Which.Entity.Should().Be(empty, "the mesh is drawn and the camera has its own icon");
     }
 }

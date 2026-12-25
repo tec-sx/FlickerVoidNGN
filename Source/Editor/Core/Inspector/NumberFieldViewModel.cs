@@ -3,7 +3,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A float or integer value, kept within the <see cref="RangeAttribute"/> that refines it, if any.</summary>
 public partial class NumberFieldViewModel : FieldViewModel
@@ -16,6 +16,20 @@ public partial class NumberFieldViewModel : FieldViewModel
         {
             Minimum = Convert.ToDouble(range.Minimum, CultureInfo.InvariantCulture);
             Maximum = Convert.ToDouble(range.Maximum, CultureInfo.InvariantCulture);
+        }
+
+        Straylight.Framework.Rules.EditRangeAttribute? edit = property.GetAttribute<Straylight.Framework.Rules.EditRangeAttribute>();
+        if (edit is not null)
+        {
+            if (!double.IsInfinity(edit.Minimum))
+            {
+                Minimum = edit.Minimum;
+            }
+
+            if (!double.IsInfinity(edit.Maximum))
+            {
+                Maximum = edit.Maximum;
+            }
         }
     }
 

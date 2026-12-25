@@ -1,39 +1,52 @@
+using System;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.EngineLegacy.Flow;
-using FlickerVoid.EngineLegacy.Flow.Graphs;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Core.Flows;
+using Straylight.Framework.Flow;
+using Straylight.Framework.Reading;
 
-using Microsoft.Extensions.Logging.Abstractions;
+namespace Straylight.Editor.Core.Tests.Flows;
 
-namespace FlickerVoid.Editor.Core.Tests.Flows;
-
-/// <summary>Builds the canvas of a graph written as JSON, with the node types of a game with flow, counting the edits it reports.</summary>
-internal sealed class FlowGraphViewModelTestsBuilder : IDisposable
+/// <summary>
+/// Builds the canvas of a graph written as JSON, with the kinds of node the Framework's root declares and a game's <c>ring</c>,
+/// counting the edits it reports.
+/// </summary>
+internal sealed class FlowGraphViewModelTestsBuilder
 {
-    private readonly Game _game = CreateGame();
+    private readonly FlowNodeTypes _types = CreateTypes();
 
-    public FlowGraph Graph { get; private set; } = new();
+    public JsonObject File { get; private set; } = new JsonObject();
 
     public int Edits { get; private set; }
 
     public FlowGraphViewModel Build(string json)
     {
-        JsonObject file = JsonNode.Parse(json)!.AsObject();
-        Graph = FlowGraphs.Read("Test.fvflow", file, _game.Data);
-        return new FlowGraphViewModel("Test", Graph, _game.Data, () => Edits++);
+        JsonNode? parsed = JsonNode.Parse(json);
+        File = parsed!.AsObject();
+        return new FlowGraphViewModel("Test", File, _types, CountEdit);
     }
 
-    public void Dispose()
+    private void CountEdit()
     {
-        _game.Dispose();
+        Edits++;
     }
 
-    private static Game CreateGame()
+    private static FlowNodeTypes CreateTypes()
     {
-        Game game = new(NullLoggerFactory.Instance);
-        game.AddFlow();
-        return game;
+        FlowNodeTypes types = new FlowNodeTypes();
+        types.Register("start", ReadNothing);
+        types.Register("end", ReadNothing);
+        types.Register("wait", ReadNothing);
+        types.Register("waitFor", ReadNothing);
+        types.Register("branch", ReadNothing, new string[] { "true", "false" });
+        types.Register("applyEffects", ReadNothing);
+        types.Register("ring", ReadNothing);
+        types.SetStart("wait", "{ \"seconds\": 1 }");
+        return types;
+    }
+
+    private static FlowNode ReadNothing(FieldReader fields)
+    {
+        throw new InvalidOperationException("The editor never reads a node.");
     }
 }

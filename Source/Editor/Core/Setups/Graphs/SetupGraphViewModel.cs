@@ -5,19 +5,19 @@ using System.Text.Json.Serialization.Metadata;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Data;
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Data;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Editor.Core.Setups.Files;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>
 /// The setup editor's Pose graph view (board 11): the setup's nodes and wires on an endless canvas, moved, wired, added from the
@@ -54,7 +54,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
         [SetupNodeCategory.Combine, SetupNodeCategory.Sample, SetupNodeCategory.Modify, SetupNodeCategory.Shape, SetupNodeCategory.Values];
 
     private readonly PoseGraphFile _setup;
-    private readonly DataTypes _types;
+    private readonly SetupTypes _types;
     private readonly Action _edited;
     private readonly FindContentFiles? _files;
     private readonly ISetupAssets? _assets;
@@ -72,7 +72,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     /// <param name="edited">Told after each edit.</param>
     /// <param name="files">The content's files, for the node forms' file pickers.</param>
     /// <param name="assets">The content's animation assets: blend spaces give their axes' pins, the skeleton its masks.</param>
-    public SetupGraphViewModel(PoseGraphFile setup, DataTypes types, Action edited, FindContentFiles? files = null, ISetupAssets? assets = null)
+    public SetupGraphViewModel(PoseGraphFile setup, SetupTypes types, Action edited, FindContentFiles? files = null, ISetupAssets? assets = null)
     {
         _setup = setup;
         _types = types;
@@ -83,12 +83,11 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
         };
         _files = files;
         _assets = assets;
-        JsonTypeInfo nodeType = types.Options.GetTypeInfo(typeof(GraphNode));
-        foreach (JsonDerivedType derived in nodeType.PolymorphismOptions?.DerivedTypes ?? [])
+        foreach (KeyValuePair<string, Type> derived in types.Kinds.Nodes)
         {
-            string name = derived.TypeDiscriminator?.ToString() ?? derived.DerivedType.Name;
-            _typeNames[derived.DerivedType] = name;
-            _nodeTypes[name] = derived.DerivedType;
+            string name = derived.Key;
+            _typeNames[derived.Value] = name;
+            _nodeTypes[name] = derived.Value;
             if (name != OutputType)
             {
                 SetupNodeLook look = SetupNodeLook.Find(name);
@@ -778,9 +777,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
 
     private SetupGraphNode Create(string type, double x, double y, string name)
     {
-        Type nodeType = _nodeTypes[type];
-        JsonTypeInfo typeInfo = _types.Options.GetTypeInfo(nodeType);
-        GraphNode node = (GraphNode)typeInfo.CreateObject!();
+        GraphNode node = _types.Kinds.Types.CreateNode(type)!;
         node.Id = GetFreeId(name);
         node.X = (float)x;
         node.Y = (float)y;

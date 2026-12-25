@@ -1,11 +1,10 @@
 using System.Collections.ObjectModel;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the transport of an arrangement at 240 BPM (a bar a second) laid out on the timeline, with a mixer of its layers and a
@@ -74,11 +73,11 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
     public MusicTransportViewModel Build()
     {
         ClipCatalog catalog = new(_ => null);
-        Timeline = new ArrangementTimeline(Arrangement, catalog, null, "Music/Street.fvmusic");
+        Timeline = new ArrangementTimeline(Arrangement, catalog, null, "Music/Street.slmusic");
         MusicEditorServices services = new() { Preview = HasPreview ? _content.Preview : null };
         ObservableCollection<MusicLayerViewModel> layers = [];
         MusicMixerViewModel mixer = new(layers, services, () => Arrangement.Bus);
-        return new MusicTransportViewModel("Music/Street.fvmusic", Arrangement, Timeline.Timeline, services, mixer, Shown.Add, Timeline.Shots);
+        return new MusicTransportViewModel("Music/Street.slmusic", Arrangement, Timeline.Timeline, services, mixer, Shown.Add, Timeline.Shots);
     }
 
     /// <summary>Runs the transport until a condition holds or about four seconds passed, sleeping between ticks so the device plays on.</summary>

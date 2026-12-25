@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// A content file or folder: its path in the content folder with forward slashes, its name without extensions, and its type. A file
@@ -11,7 +11,7 @@ public sealed record AssetEntry(string Path, string Name, AssetType Type)
     public IReadOnlyList<AssetEntry> Owned { get; init; } = [];
 
     /// <summary>
-    /// The settings files named after this one (Paper.png.fvtexture, Fox.glb.fvimport), which go with it but the browser never
+    /// The settings files named after this one (Paper.png.sltexture, Fox.glb.slimport), which go with it but the browser never
     /// lists, as only this file's own editor changes them.
     /// </summary>
     public IReadOnlyList<AssetEntry> Settings { get; init; } = [];
@@ -22,7 +22,7 @@ public sealed record AssetEntry(string Path, string Name, AssetType Type)
     /// <summary>The path of the file that owns this one; null when none does.</summary>
     public string? Owner { get; init; }
 
-    /// <summary>The full path of the image its tile shows in place of its type's icon; null when it is not an image the browser draws.</summary>
+    /// <summary>The source of the tile's preview, or null for an icon-only file.</summary>
     public string? Thumbnail { get; init; }
 
     /// <summary>Whether the browser lists the owned files after this one; left out of equality, so expanding keeps the selection.</summary>

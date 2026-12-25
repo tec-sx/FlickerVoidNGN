@@ -1,10 +1,8 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>
 /// What a material keeps from the parents above it: each value it would inherit, from the nearest parent setting it, and the
@@ -23,8 +21,8 @@ public sealed record MaterialLineage(IReadOnlyDictionary<string, InheritedValue>
         return [.. scene, .. Master.Parameters];
     }
 
-    /// <summary>The material's lineage, its parents loaded through the content, unsaved edits included; a chain that comes back to itself throws.</summary>
-    public static MaterialLineage Of(MaterialFile material, IContentManager content)
+    /// <summary>The material's lineage, its parents read through the library, unsaved edits included; a chain that comes back to itself throws.</summary>
+    public static MaterialLineage Of(MaterialFile material, MaterialLibrary library)
     {
         Dictionary<string, InheritedValue> inherited = [];
         HashSet<string> visited = new(ContentManager.PathComparer);
@@ -36,7 +34,7 @@ public sealed record MaterialLineage(IReadOnlyDictionary<string, InheritedValue>
                 throw new InvalidDataException($"The material's parents come back to {parentPath}.");
             }
 
-            MaterialFile parent = content.Load(parentPath, RenderingJsonContext.Default.MaterialFile);
+            MaterialFile parent = library.ReadMaterial(parentPath);
             foreach ((string name, JsonElement value) in parent.Parameters)
             {
                 InheritedValue from = new(value, parentPath);
@@ -49,7 +47,7 @@ public sealed record MaterialLineage(IReadOnlyDictionary<string, InheritedValue>
         MasterFile? master = null;
         if (parentPath is not null)
         {
-            master = content.Load(parentPath, RenderingJsonContext.Default.MasterFile);
+            master = library.ReadMaster(parentPath);
         }
 
         return new MaterialLineage(inherited, parentPath, master);

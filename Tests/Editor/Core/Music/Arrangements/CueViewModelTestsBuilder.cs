@@ -1,25 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 /// <summary>Builds the Cue tab of a cue of the Street arrangement, with the scene's music areas, and records the edits, triggers and removals it makes.</summary>
 internal sealed class CueViewModelTestsBuilder
 {
-    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() =>
-    {
-        Game game = new(NullLoggerFactory.Instance);
-        game.Data.AddResolver(AudioJsonContext.Default);
-        return game.Data.Options;
-    });
+    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() => MusicFiles.Options);
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 96 };
 
@@ -33,7 +24,7 @@ internal sealed class CueViewModelTestsBuilder
 
     public CueViewModelTestsBuilder WithCue(string name, double bar, double bars, params string[] triggers)
     {
-        Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars, Triggers = [.. triggers.Select(tag => new EngineLegacy.Gameplay.Tags.Tag(tag))] });
+        Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars, Triggers = [.. triggers.Select(tag => new Tag(tag))] });
         return this;
     }
 

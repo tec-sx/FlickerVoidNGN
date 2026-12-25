@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:fields="using:Straylight.Editor.Core.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.ToolOptionsView"
+             Classes="properties"
+             x:DataType="viewports:MeshToolsViewModel">
+  <UserControl.Resources>
+    <StreamGeometry x:Key="EdgeBevel">M3 8l6-5h9l3 3v10l-6 5H3ZM3 8h9l3 3v10M12 8l6-5M15 11l6-5</StreamGeometry>
+    <StreamGeometry x:Key="BevelWidth">M3 20V11Q3 4 10 4h11M8 20v-7q0-4 4-4h9</StreamGeometry>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="controls|PanelCard.tool">
+      <Setter Property="Icon" Value="{x:Static shell:LucideIcons.Transform}" />
+    </Style>
+    <Style Selector="controls|PanelCard.tool.bevel">
+      <Setter Property="Icon" Value="{StaticResource BevelWidth}" />
+    </Style>
+    <Style Selector="inspector|DragNumberBox.bevel">
+      <Setter Property="Step" Value="0.001" />
+    </Style>
+  </UserControl.Styles>
+  <!-- The options of the tool in hand, in the inspector's place, as panel cards: its numbers change the result at once, and Apply
+       and Cancel wait at the bottom of the view. -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <StackPanel IsVisible="{Binding ShowsBevel}">
+        <controls:PropertyHeader Title="Edge bevel" Kind="Mesh" Icon="{StaticResource EdgeBevel}" />
+        <controls:PanelCard Header="Edge profile" Icon="{StaticResource EdgeBevel}" Note="{Binding Profile.Name}">
+          <StackPanel Spacing="8">
+            <Border Background="{DynamicResource EditorDiagramBrush}" BorderBrush="{DynamicResource EditorLineBrush}"
+                    BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+              <viewports:BevelDiagram Height="{x:Static viewports:BevelDiagram.DrawingHeight}" Profile="{Binding Profile}"
+                                      ToolTip.Tip="Section and faces of a right-angle edge at the current settings"
+                                      AutomationProperties.Name="Cross section and shaded edge" />
+            </Border>
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+              <TextBlock Classes="muted" Text="Width" />
+              <TextBlock Grid.Column="1" Text="{Binding Profile.Measure}" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="Segments" />
+              <TextBlock Grid.Column="3" Text="{Binding Profile.Segments}" Foreground="{DynamicResource EditorAccentBrush}" FontWeight="SemiBold" />
+            </Grid>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+      <!-- A tool that drags: how far, how thick, how round. -->
+      <controls:PanelCard Header="{Binding ToolName}" Classes="tool" Classes.bevel="{Binding ShowsBevel}" IsVisible="{Binding IsDragging}">
+        <StackPanel>
+          <controls:PanelRow Label="Amount" IsVisible="{Binding ShowsAmount}"
+                             ToolTip.Tip="How far the faces go, in metres; the mouse sets it until a number is typed">
+            <inspector:DragNumberBox Value="{Binding Amount}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="{Binding ThicknessName}" IsVisible="{Binding ShowsThickness}"
+                             ToolTip.Tip="Inset thickness, bevel width or hollow wall, in metres">
+            <inspector:DragNumberBox Value="{Binding Thickness}" Minimum="0" Unit="m" Classes.bevel="{Binding ShowsBevel}" AutomationProperties.Name="{Binding ThicknessName}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Segments" IsVisible="{Binding ShowsBevel}" ToolTip.Tip="How many strips the bevel is made of">
+            <inspector:DragNumberBox Value="{Binding Rows}" Minimum="1" Maximum="8" Step="1" Format="0" AutomationProperties.Name="Bevel segments" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Profile" IsVisible="{Binding ShowsBevel}" ToolTip.Tip="Round bends toward the old edge with two or more segments. Straight stays flat.">
+            <timelines:ButtonGroup Classes="segments" SelectedIndex="{Binding ProfileIndex, Mode=TwoWay}" AutomationProperties.Name="Bevel profile">
+              <ListBoxItem Content="Round" />
+              <ListBoxItem Content="Straight" />
+            </timelines:ButtonGroup>
+          </controls:PanelRow>
+          <controls:PanelRow Label="Cuts" IsVisible="{Binding ShowsLoopCut}" ToolTip.Tip="Loop cuts">
+            <inspector:DragNumberBox Value="{Binding Cuts}" Minimum="1" Maximum="8" Step="1" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Slide" IsVisible="{Binding ShowsLoopCut}" ToolTip.Tip="Loop slide, -1 to 1">
+            <inspector:DragNumberBox Value="{Binding Slide}" Minimum="-1" Maximum="1" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Weld" IsVisible="{Binding ShowsLoopCut}"
+                             ToolTip.Tip="New points this close to a point already there join it, in metres; 0 joins none">
+            <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Distance" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Selected points this close or closer join, in metres">
+            <inspector:DragNumberBox Value="{Binding Distance}" Minimum="0" Step="0.0001" Format="0.#####" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Unselected" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Selected points also join unselected ones near them, which stay where they are">
+            <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding MergeUnselected}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Centroid" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Joined points meet at their middle, else at the point nearest it">
+            <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding MergeCentroid}" />
+          </controls:PanelRow>
+        </StackPanel>
+      </controls:PanelCard>
+      <ContentControl HorizontalContentAlignment="Stretch" IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl.Content>
+          <MultiBinding Converter="{x:Static viewports:BevelTransform.Instance}">
+            <Binding Path="$parent[Window].DataContext" />
+            <Binding Path="$parent[Window].((shell:MainWindowViewModel)DataContext).Inspector.Components" />
+            <Binding Path="ShowsBevel" />
+          </MultiBinding>
+        </ContentControl.Content>
+        <ContentControl.ContentTemplate>
+          <DataTemplate DataType="fields:ComponentViewModel">
+            <controls:PanelCard Header="Transform" Icon="{x:Static shell:LucideIcons.Transform}" Note="Read only"
+                                ToolTip.Tip="Apply or cancel the bevel before editing the shape's transform in the Inspector.">
+              <ItemsControl ItemsSource="{Binding Fields}" ItemTemplate="{StaticResource FieldRow}" IsEnabled="False" />
+            </controls:PanelCard>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <!-- With no tool in hand: the numbers the gizmo's tool takes, and the settings of the tools that act at once. -->
+      <StackPanel IsVisible="{Binding ShowsResting}">
+        <controls:PanelCard Header="Numbers" Icon="{x:Static shell:LucideIcons.Move}">
+          <StackPanel>
+            <controls:PanelRow Label="Do" ToolTip.Tip="Move, rotate or scale the selection by exact numbers">
+              <ComboBox SelectedIndex="{Binding TransformToolIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem>Move</ComboBoxItem>
+                <ComboBoxItem>Rotate</ComboBoxItem>
+                <ComboBoxItem>Scale</ComboBoxItem>
+              </ComboBox>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Values">
+              <controls:NumberStrip>
+                <inspector:DragNumberBox Value="{Binding TransformX}" Axis="X" AutomationProperties.Name="Transform X" />
+                <inspector:DragNumberBox Value="{Binding TransformY}" Axis="Y" AutomationProperties.Name="Transform Y" />
+                <inspector:DragNumberBox Value="{Binding TransformZ}" Axis="Z" AutomationProperties.Name="Transform Z" />
+              </controls:NumberStrip>
+            </controls:PanelRow>
+            <Button Content="Apply numbers" Command="{Binding ApplyTransformCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                    ToolTip.Tip="Do it to the selection" />
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Loop cut" Icon="{x:Static shell:LucideIcons.LoopCut}" Note="{Binding LoopCutKey}">
+          <StackPanel>
+            <controls:PanelRow Label="Cuts" ToolTip.Tip="Loop cuts">
+              <inspector:DragNumberBox Value="{Binding Cuts}" Minimum="1" Maximum="8" Step="1" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Slide" ToolTip.Tip="Loop slide, -1 to 1">
+              <inspector:DragNumberBox Value="{Binding Slide}" Minimum="-1" Maximum="1" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Weld" ToolTip.Tip="New points this close to a point already there join it, in metres; 0 joins none">
+              <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
+            </controls:PanelRow>
+            <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="{Binding KeysHint}" />
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

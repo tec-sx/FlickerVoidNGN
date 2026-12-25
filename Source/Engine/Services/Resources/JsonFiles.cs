@@ -1,6 +1,9 @@
 using System;
 using System.Buffers;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -12,13 +15,19 @@ namespace Straylight.Engine.Services.Resources;
 /// </summary>
 public static class JsonFiles
 {
-    private static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
+    /// <summary>How a document of any text file of ours is read: comments and trailing commas are allowed.</summary>
+    public static readonly JsonDocumentOptions DocumentOptions = CreateDocumentOptions();
+
+    /// <summary>The same for a reader.</summary>
+    public static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
+
     private static readonly JsonWriterOptions WriterOptions = CreateWriterOptions();
+    private static readonly JsonWriterOptions PlainOptions = CreatePlainOptions();
 
     /// <summary>Reads a whole file, with comments and trailing commas allowed; a broken one throws with its path at the front of the message.</summary>
     public static T Read<T>(Stream file, JsonTypeInfo<T> typeInfo, string path)
     {
-        byte[] bytes = ReadAll(file);
+        byte[] bytes = BuiltReader.ReadAll(file);
         ReadOnlySpan<byte> text = bytes;
         if (text.StartsWith(Utf8Bom))
         {
@@ -48,6 +57,31 @@ public static class JsonFiles
         }
 
         return value;
+    }
+
+    /// <summary>Reads one value of a document, whose text still holds the comments and trailing commas its file has there.</summary>
+    public static T? Read<T>(JsonElement value, JsonTypeInfo<T> typeInfo)
+    {
+        ReadOnlySpan<byte> text = JsonMarshal.GetRawUtf8Value(value);
+        Utf8JsonReader reader = new Utf8JsonReader(text, ReaderOptions);
+        return JsonSerializer.Deserialize(ref reader, typeInfo);
+    }
+
+    /// <summary>One value of a document as plain JSON, without the comments and trailing commas its file may have there.</summary>
+    public static string GetText(JsonElement value)
+    {
+        ArrayBufferWriter<byte> buffer = new ArrayBufferWriter<byte>();
+        Utf8JsonWriter writer = new Utf8JsonWriter(buffer, PlainOptions);
+        try
+        {
+            value.WriteTo(writer);
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     /// <summary>Writes the value indented, as people read and edit the files.</summary>
@@ -182,19 +216,12 @@ public static class JsonFiles
         return JsonElement.ParseValue(ref reader);
     }
 
-    private static byte[] ReadAll(Stream file)
+    private static JsonDocumentOptions CreateDocumentOptions()
     {
-        if (file.CanSeek)
-        {
-            long length = file.Length - file.Position;
-            byte[] bytes = new byte[length];
-            file.ReadExactly(bytes);
-            return bytes;
-        }
-
-        MemoryStream copy = new MemoryStream();
-        file.CopyTo(copy);
-        return copy.ToArray();
+        JsonDocumentOptions options = new JsonDocumentOptions();
+        options.CommentHandling = JsonCommentHandling.Skip;
+        options.AllowTrailingCommas = true;
+        return options;
     }
 
     private static JsonReaderOptions CreateReaderOptions()
@@ -202,6 +229,13 @@ public static class JsonFiles
         JsonReaderOptions options = new JsonReaderOptions();
         options.CommentHandling = JsonCommentHandling.Skip;
         options.AllowTrailingCommas = true;
+        return options;
+    }
+
+    private static JsonWriterOptions CreatePlainOptions()
+    {
+        JsonWriterOptions options = new JsonWriterOptions();
+        options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
         return options;
     }
 

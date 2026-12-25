@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>The Marker tab: a marker's name, which gameplay hears, the bar it sits on and the layer it belongs to, and Remove.</summary>
 public sealed partial class MarkerViewModel : ObservableObject

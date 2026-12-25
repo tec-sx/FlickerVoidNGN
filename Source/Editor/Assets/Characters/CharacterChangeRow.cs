@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>A value the character sets differently from what it extends, which Reset gives back to it: parts · Coat.</summary>
 public sealed partial class CharacterChangeRow(CharacterChange change, Action<CharacterChange> reset)

@@ -1,76 +1,124 @@
 using System.Reflection;
-using System.Runtime.Loader;
+using System.Runtime.InteropServices;
 
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Framework;
 
-namespace FlickerVoid.Editor.Core.Projects;
+namespace Straylight.Editor.Core.Projects;
 
 /// <summary>
-/// The project's code in the editor: the game modules of the built game and of the project assemblies it references, loaded
-/// into a collectible context of their own from copies in memory, so the game can be rebuilt and loaded again while the editor
-/// runs. Arch's component registry is static and keeps every type it has seen, so an unloaded game is never fully collected:
-/// each reload leaks a little memory until the editor restarts, as Unreal's Live Coding does.
+/// The game's built code, loaded apart so a rebuild can replace it: its <see cref="GameSetup"/>, made anew for each game the
+/// editor starts, and the native libraries its packages bring, loaded first as some open theirs by name.
 /// </summary>
 public sealed class GameCode
 {
-    private readonly GameLoadContext _context;
+    private readonly GameLoadContext? _context;
+    private readonly ConstructorInfo _setup;
+    private readonly string _builtContent;
 
-    private GameCode(GameLoadContext context, IReadOnlyList<IGameModule> modules)
+    private GameCode(GameLoadContext? context, ConstructorInfo setup, string program, string builtContent)
     {
         _context = context;
-        Modules = modules;
+        _setup = setup;
+        _builtContent = builtContent;
+        Program = program;
     }
 
-    /// <summary>A game module of each type the game's assemblies export.</summary>
-    public IReadOnlyList<IGameModule> Modules { get; }
+    /// <summary>The built game assembly.</summary>
+    public string Program { get; }
 
-    /// <summary>Loads the built game at <paramref name="program"/> and creates each game module it holds.</summary>
+    /// <summary>The built content folder beside the game assembly.</summary>
+    public string BuiltContent
+    {
+        get { return _builtContent; }
+    }
+
     public static GameCode Load(string program)
     {
         string fullPath = Path.GetFullPath(program);
-        GameLoadContext context = new(fullPath);
+        string folder = Path.GetDirectoryName(fullPath) ?? string.Empty;
+        LoadNativeLibraries(folder);
+        GameLoadContext context = new GameLoadContext(fullPath);
         Assembly game = context.LoadCopy(fullPath);
-        List<IGameModule> modules = [];
-        HashSet<string> seen = [];
-        Queue<Assembly> pending = new([game]);
-        while (pending.TryDequeue(out Assembly? assembly))
+        Type[] types = game.GetTypes();
+        for (int index = 0; index < types.Length; index++)
         {
-            AddModules(assembly, modules);
-            foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
-            {
-                if (!seen.Add(reference.FullName))
-                {
-                    continue;
-                }
-
-                Assembly loaded = context.LoadFromAssemblyName(reference);
-                if (AssemblyLoadContext.GetLoadContext(loaded) == context)
-                {
-                    pending.Enqueue(loaded);
-                }
-            }
-        }
-
-        return new GameCode(context, modules);
-    }
-
-    /// <summary>Lets the game's assemblies go once nothing uses their types; the editor must have dropped the game made with them first.</summary>
-    public void Unload()
-    {
-        _context.Unload();
-    }
-
-    private static void AddModules(Assembly assembly, List<IGameModule> modules)
-    {
-        foreach (Type type in assembly.GetExportedTypes())
-        {
-            if (type.IsAbstract || !typeof(IGameModule).IsAssignableFrom(type))
+            Type type = types[index];
+            if (type.IsAbstract || !typeof(GameSetup).IsAssignableFrom(type))
             {
                 continue;
             }
 
-            IGameModule module = (IGameModule)Activator.CreateInstance(type)!;
-            modules.Add(module);
+            ConstructorInfo? constructor = type.GetConstructor(Type.EmptyTypes);
+            if (constructor is not null)
+            {
+                string content = Path.Combine(folder, "Content");
+                return new GameCode(context, constructor, fullPath, content);
+            }
         }
+
+        context.Unload();
+        throw new InvalidOperationException(game.GetName().Name + " has no GameSetup with a constructor the editor can call.");
+    }
+
+    /// <summary>Code already loaded, such as a test's own game: the setup type needs a constructor with no parameters.</summary>
+    public static GameCode FromType(Type setup, string builtContent)
+    {
+        ConstructorInfo? constructor = setup.GetConstructor(Type.EmptyTypes);
+        if (constructor is null || !typeof(GameSetup).IsAssignableFrom(setup))
+        {
+            throw new ArgumentException(setup.Name + " is no GameSetup with a constructor the editor can call.", nameof(setup));
+        }
+
+        string program = setup.Assembly.Location;
+        return new GameCode(null, constructor, program, builtContent);
+    }
+
+    /// <summary>A new setup of the game, which the game made from it disposes.</summary>
+    public GameSetup CreateSetup()
+    {
+        object made = _setup.Invoke(null);
+        return (GameSetup)made;
+    }
+
+    public void Unload()
+    {
+        if (_context is not null)
+        {
+            _context.Unload();
+        }
+    }
+
+    /// <summary>Loads every native library of the game's packages for this machine, so those opened by name are found.</summary>
+    private static void LoadNativeLibraries(string folder)
+    {
+        string runtime = GetRuntime();
+        string native = Path.Combine(folder, "runtimes", runtime, "native");
+        if (!Directory.Exists(native))
+        {
+            return;
+        }
+
+        string[] files = Directory.GetFiles(native);
+        for (int index = 0; index < files.Length; index++)
+        {
+            IntPtr handle;
+            NativeLibrary.TryLoad(files[index], out handle);
+        }
+    }
+
+    private static string GetRuntime()
+    {
+        string system = "linux";
+        if (OperatingSystem.IsWindows())
+        {
+            system = "win";
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            system = "osx";
+        }
+
+        string architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+        return system + "-" + architecture;
     }
 }

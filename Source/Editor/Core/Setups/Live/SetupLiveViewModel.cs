@@ -4,9 +4,9 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// The setup editor's live debugging (boards 10 to 13): a character of the level playing the setup, played on each tick while live,

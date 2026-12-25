@@ -1,16 +1,14 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Editor.Assets;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>Reads a clip file's source take as the builder does, before compression, sized as its model's import settings say.</summary>
 public static class ClipSource
@@ -81,8 +79,8 @@ public static class ClipSource
         try
         {
             using FileStream stream = File.OpenRead(fullPath);
-            SkeletonFile? file = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.SkeletonFile);
-            return file is null ? null : Skeleton.FromFile(file);
+            SkeletonFile file = SkeletonFile.Read(stream, path);
+            return Skeleton.FromFile(file);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
         {
@@ -107,7 +105,7 @@ public static class ClipSource
         try
         {
             using FileStream stream = File.OpenRead(settingsPath);
-            return JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
+            return JsonSerializer.Deserialize(stream, FormatsJsonContext.Default.ModelImportSettings);
         }
         catch (Exception exception) when (exception is IOException or JsonException)
         {

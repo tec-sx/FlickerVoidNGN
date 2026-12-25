@@ -1,8 +1,8 @@
 using System.Diagnostics;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Watching;
+namespace Straylight.Tools.Builder.Watching;
 
 /// <summary>
 /// Watches source content folders and builds a folder again once a file in it was saved and its writes have settled, so a

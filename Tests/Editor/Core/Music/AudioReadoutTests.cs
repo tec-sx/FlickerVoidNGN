@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Devices;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class AudioReadoutTests
 {

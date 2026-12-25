@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// A sound a clip can swap to: its file, its name, its waveform's peaks, its length against the clip's, whether the clip plays it

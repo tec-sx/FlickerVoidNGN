@@ -4,13 +4,12 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Music.Arrangements;
 
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// The mixer dock: a strip per layer (from the layers' own view models) and per bus, the master's limiter, and the project's mix
@@ -59,7 +58,7 @@ public sealed partial class MusicMixerViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LimiterCeilingText))]
-    public partial double LimiterCeiling { get; set; } = Math.Round(AudioSettings.DefaultCeilingDecibels, 2);
+    public partial double LimiterCeiling { get; set; } = Math.Round(SoundSettings.DefaultCeilingDecibels, 2);
 
     /// <summary>How far the limiter turns the mix down now, from 0 to 1, falling as a meter does.</summary>
     [ObservableProperty]
@@ -169,27 +168,28 @@ public sealed partial class MusicMixerViewModel : ObservableObject
         }
 
         AudioBusType own = _bus();
+        SoundMeters meters = _preview.TakeMeters();
         foreach (MusicLayerViewModel layer in _layers)
         {
-            double peak = _preview.Music.TakeLayerLevel(layer.Layer.Name, own);
+            double peak = _preview.Music.GetLayerLevel(layer.Layer.Name, own, meters);
             layer.Level = MeterBallistics.Follow(layer.Level, peak, elapsed);
             layer.PeakHold = Math.Max(layer.PeakHold, peak);
         }
 
         foreach (ShotViewModel shot in Shots)
         {
-            double peak = _preview.Music.TakeShotLevel(shot.Shot.Name, own);
+            double peak = _preview.Music.GetShotLevel(shot.Shot.Name, own, meters);
             shot.Level = MeterBallistics.Follow(shot.Level, peak, elapsed);
         }
 
         foreach (BusStripViewModel bus in Buses)
         {
-            double peak = _preview.Mixer.TakeBusPeak(bus.Bus);
+            double peak = meters.BusPeaks[(int)bus.Bus];
             bus.Level = MeterBallistics.Follow(bus.Level, peak, elapsed);
             bus.PeakHold = Math.Max(bus.PeakHold, peak);
         }
 
-        float limit = _preview.Mixer.TakeLimit();
+        float limit = meters.Limit;
         Reduction = MeterBallistics.Follow(Reduction, 1 - limit, elapsed);
         MarkSounding(playing);
         return limit;
@@ -269,8 +269,8 @@ public sealed partial class MusicMixerViewModel : ObservableObject
             return;
         }
 
-        _preview.Audio.Settings.LimiterInput.Value = (float)LimiterInput;
-        _preview.Audio.Settings.LimiterCeiling.Value = (float)LimiterCeiling;
+        _preview.Settings.LimiterInput.Set((float)LimiterInput);
+        _preview.Settings.LimiterCeiling.Set((float)LimiterCeiling);
     }
 
     private void PushMixState(MixStateViewModel state)
@@ -280,8 +280,8 @@ public sealed partial class MusicMixerViewModel : ObservableObject
             return;
         }
 
-        _preview.Audio.Mix = new MixSet { States = MixStates.Select(model => model.State).ToList() };
-        _preview.Audio.SetMixState(state.Name, state.IsOn);
+        _preview.SetMix(MixStates.Select(model => model.State).ToList());
+        _preview.SetMixState(state.Name, state.IsOn);
     }
 
     private void PushBuses()
@@ -296,7 +296,7 @@ public sealed partial class MusicMixerViewModel : ObservableObject
         {
             bool silent = bus.Muted || (anySolo && !bus.Soloed && bus.Bus != AudioBusType.Master);
             float volume = silent ? 0 : (float)bus.Volume;
-            _preview.Audio.Settings.Variables[(int)bus.Bus].Value = volume;
+            _preview.Settings.Volumes[(int)bus.Bus].Set(volume);
         }
     }
 }

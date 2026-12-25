@@ -1,9 +1,10 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Gizmos;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Gizmos;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Tests.Gizmos;
+namespace Straylight.Editor.Core.Tests.Gizmos;
 
 public sealed class TransformGizmoTests
 {
@@ -57,7 +58,7 @@ public sealed class TransformGizmoTests
     [Fact]
     public void ScalesBothAxesOfTheDraggedPlaneAlike()
     {
-        _builder.Target = new Transform { Scale = new Vector3(1, 2, 3) };
+        _builder.Target = TransformGizmoTestsBuilder.Place(scale: new Vector3(1, 2, 3));
         TransformGizmo gizmo = _builder.InMode(GizmoMode.Scale).Build();
         Vector2 start = _builder.PixelAt(gizmo, new Vector3(0.22f, 0, 0.22f));
         float length = gizmo.GetHandleLength(_builder.Camera, Vector3.Zero, Height);
@@ -92,7 +93,7 @@ public sealed class TransformGizmoTests
     [Fact]
     public void SnapsBothAxesOfTheDraggedPlaneToTheGrid()
     {
-        _builder.Target = new Transform { Position = new Vector3(0.3f, 0.3f, 0.3f) };
+        _builder.Target = TransformGizmoTestsBuilder.Place(position: new Vector3(0.3f, 0.3f, 0.3f));
         TransformGizmo gizmo = _builder.Build();
         gizmo.MoveSnap.IsOn = true;
         gizmo.MoveSnap.Step = 0.5f;
@@ -163,7 +164,7 @@ public sealed class TransformGizmoTests
     public void MovesAlongTheTargetsOwnAxisInLocalSpace()
     {
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
-        _builder.Target = new Transform { Rotation = turned };
+        _builder.Target = TransformGizmoTestsBuilder.Place(rotation: turned);
         TransformGizmo gizmo = _builder.InSpace(GizmoSpace.Local).Build();
         Vector3 localX = Vector3.Transform(Vector3.UnitX, turned);
         Vector2 start = _builder.PixelAt(gizmo, localX * 0.7f);
@@ -182,7 +183,7 @@ public sealed class TransformGizmoTests
     public void KeepsTheWorldAxesInWorldSpace()
     {
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
-        _builder.Target = new Transform { Rotation = turned };
+        _builder.Target = TransformGizmoTestsBuilder.Place(rotation: turned);
         TransformGizmo gizmo = _builder.Build();
         Vector2 pixel = _builder.PixelAt(gizmo, new Vector3(0.7f, 0, 0));
 
@@ -252,7 +253,7 @@ public sealed class TransformGizmoTests
     [Fact]
     public void SnapsTheDraggedAxisToTheGridWhileMoveSnappingIsOn()
     {
-        _builder.Target = new Transform { Position = new Vector3(0.3f, 0.3f, 0) };
+        _builder.Target = TransformGizmoTestsBuilder.Place(position: new Vector3(0.3f, 0.3f, 0));
         TransformGizmo gizmo = _builder.Build();
         gizmo.MoveSnap.IsOn = true;
         gizmo.MoveSnap.Step = 0.5f;
@@ -272,7 +273,7 @@ public sealed class TransformGizmoTests
     public void MovesInGridStepsAlongALocalAxis()
     {
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
-        _builder.Target = new Transform { Position = new Vector3(0.3f, 0, 0), Rotation = turned };
+        _builder.Target = TransformGizmoTestsBuilder.Place(position: new Vector3(0.3f, 0, 0), rotation: turned);
         TransformGizmo gizmo = _builder.InSpace(GizmoSpace.Local).Build();
         gizmo.MoveSnap.IsOn = true;
         gizmo.MoveSnap.Step = 0.5f;
@@ -312,7 +313,7 @@ public sealed class TransformGizmoTests
     [Fact]
     public void ScalesInStepsOfTheStartingScaleWhileScaleSnappingIsOn()
     {
-        _builder.Target = new Transform { Scale = new Vector3(2, 1, 1) };
+        _builder.Target = TransformGizmoTestsBuilder.Place(scale: new Vector3(2, 1, 1));
         TransformGizmo gizmo = _builder.InMode(GizmoMode.Scale).Build();
         gizmo.ScaleSnap.IsOn = true;
         gizmo.ScaleSnap.Step = 0.25f;

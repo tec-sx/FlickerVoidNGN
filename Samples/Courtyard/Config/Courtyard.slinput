@@ -1,0 +1,38 @@
+{
+  "actions": [
+    { "id": "Input.Point", "bindings": [ { "button": "Left" }, { "gamepad": "South" } ] },
+    { "id": "Input.Use", "bindings": [ { "key": "E" }, { "gamepad": "West" } ] },
+    { "id": "Input.Throw", "bindings": [ { "key": "G" }, { "gamepad": "LeftShoulder" } ] },
+    { "id": "Input.Turn", "bindings": [ { "key": "T" }, { "gamepad": "RightShoulder" } ] },
+    { "id": "Input.Ask", "bindings": [ { "key": "F" }, { "gamepad": "DPadLeft" } ] },
+    { "id": "Input.Light", "bindings": [ { "key": "L" }, { "gamepad": "DPadUp" } ] },
+    { "id": "Input.Bow", "bindings": [ { "key": "B" }, { "gamepad": "DPadDown" } ] },
+    { "id": "Input.Hub", "bindings": [ { "key": "Tab" }, { "gamepad": "North" } ] },
+    { "id": "Input.Back", "bindings": [ { "key": "Escape" }, { "gamepad": "Start" }, { "gamepad": "East" } ] },
+    { "id": "Input.Accept", "bindings": [ { "key": "Enter" }, { "gamepad": "South" } ] },
+    { "id": "Input.Navigate", "bindings": [
+      { "key": "Up", "value": [0, 1] }, { "key": "Left", "value": [-1, 0] }, { "key": "Down", "value": [0, -1] }, { "key": "Right", "value": [1, 0] } ] },
+    { "id": "Input.NextPage", "bindings": [ { "key": "R" }, { "gamepad": "RightShoulder" } ] },
+    { "id": "Input.PreviousPage", "bindings": [ { "key": "F" }, { "gamepad": "LeftShoulder" } ] },
+    { "id": "Input.Drive.Move", "bindings": [
+      { "key": "W", "value": [0, 1] }, { "key": "A", "value": [-1, 0] }, { "key": "S", "value": [0, -1] }, { "key": "D", "value": [1, 0] }, { "stick": "Left" } ] },
+    { "id": "Input.Drive.Accelerate", "bindings": [ { "axis": "RightTrigger" } ] },
+    { "id": "Input.Drive.Brake", "bindings": [ { "axis": "LeftTrigger" } ] },
+    { "id": "Input.Drive.HandBrake", "bindings": [ { "key": "Space" }, { "gamepad": "South" } ] },
+    { "id": "Input.Drive.Lamps", "bindings": [ { "key": "L" }, { "gamepad": "DPadUp" } ] },
+    { "id": "Input.Drive.Horn", "bindings": [ { "key": "H" }, { "gamepad": "LeftStick" } ] },
+    { "id": "Input.Drive.Trailer", "bindings": [ { "key": "T" }, { "gamepad": "DPadDown" } ] },
+    { "id": "Input.Drive.Leave", "bindings": [ { "key": "E" }, { "gamepad": "West" } ] },
+    { "id": "Input.Quit", "bindings": [ { "key": "F10" } ] },
+    { "id": "Input.Choice.1", "bindings": [ { "key": "Number1" } ] },
+    { "id": "Input.Choice.2", "bindings": [ { "key": "Number2" } ] },
+    { "id": "Input.Choice.3", "bindings": [ { "key": "Number3" } ] }
+  ],
+  "contexts": [
+    { "id": "Input.Context.Yard", "actions": [ "Input.Point", "Input.Use", "Input.Throw", "Input.Turn", "Input.Ask", "Input.Light", "Input.Bow", "Input.Hub", "Input.Back", "Input.Quit" ] },
+    { "id": "Input.Context.Driving", "actions": [ "Input.Drive.Move", "Input.Drive.Accelerate", "Input.Drive.Brake", "Input.Drive.HandBrake", "Input.Drive.Lamps", "Input.Drive.Horn", "Input.Drive.Trailer", "Input.Drive.Leave", "Input.Hub", "Input.Back", "Input.Quit" ] },
+    { "id": "Input.Context.Menu", "actions": [ "Input.Point", "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage", "Input.Quit" ] },
+    { "id": "Input.Context.Dialogue", "actions": [ "Input.Accept", "Input.Back", "Input.Choice.1", "Input.Choice.2", "Input.Choice.3", "Input.Quit" ] }
+  ],
+  "world": "Input.Context.Yard"
+}

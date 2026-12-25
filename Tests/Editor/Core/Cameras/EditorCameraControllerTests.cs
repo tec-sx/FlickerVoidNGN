@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
+using Straylight.Editor.Core.Cameras;
 
-namespace FlickerVoid.Editor.Core.Tests.Cameras;
+namespace Straylight.Editor.Core.Tests.Cameras;
 
 public sealed class EditorCameraControllerTests
 {

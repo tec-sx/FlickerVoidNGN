@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Persistence.Projects;
+using Straylight.Editor.Persistence.Projects;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Projects;
+namespace Straylight.Editor.Persistence.Tests.Projects;
 
 /// <summary>Builds the recent projects list over a temporary folder holding its file and the projects it remembers.</summary>
 internal sealed class RecentProjectsTestsBuilder : IDisposable
@@ -21,7 +21,7 @@ internal sealed class RecentProjectsTestsBuilder : IDisposable
     {
         string folder = Path.Combine(Folder, name);
         Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, name + EditorProject.Extension);
+        string file = Path.Combine(folder, name + ".slproject");
         System.IO.File.WriteAllText(file, $$"""{ "game": "Source/Launcher/{{name}}.Launcher.csproj" }""");
         return file;
     }

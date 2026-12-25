@@ -70,7 +70,9 @@ public sealed class HandleTable<T>
     /// <summary>Removes the item; the last item moves into its place.</summary>
     public bool Remove(Handle handle)
     {
-        if (!_map.Remove(handle, out int gap, out int moved))
+        int gap;
+        int moved;
+        if (!_map.Remove(handle, out gap, out moved))
         {
             return false;
         }

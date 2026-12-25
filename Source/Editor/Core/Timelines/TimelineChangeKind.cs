@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>What an edit on a timeline does.</summary>
 public enum TimelineChangeKind

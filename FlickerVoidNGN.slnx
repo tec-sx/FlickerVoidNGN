@@ -1,108 +1,157 @@
 <Solution>
-  <Folder Name="/Benchmarks/">
-    <Project Path="Benchmarks/FlickerVoid.EngineLegacy.Benchmarks.csproj" />
-  </Folder>
-  <Folder Name="/Source/" />
-  <Folder Name="/Source/Editor/">
-    <Project Path="Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj" />
-    <Project Path="Source/Editor/Core/FlickerVoid.Editor.Core.csproj" />
-    <Project Path="Source/Editor/Persistence/FlickerVoid.Editor.Persistence.csproj" />
-    <Project Path="Source/Editor/Shell/FlickerVoid.Editor.csproj" />
+  <Folder Name="/Source/">
+    <Project Path="Source/Editor/Straylight.Editor.csproj" />
   </Folder>
   <Folder Name="/Source/Engine/">
     <Project Path="Source/Engine/Core/Straylight.Engine.csproj" />
+    <Project Path="Source/Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+    <Project Path="Source/Engine/Input/Straylight.Engine.Input.csproj" />
     <Project Path="Source/Engine/Services/Straylight.Engine.Services.csproj" />
+    <Project Path="Source/Engine/Sound/Straylight.Engine.Sound.csproj" />
+    <Project Path="Source/Engine/Threads/Straylight.Engine.Threads.csproj" />
   </Folder>
-  <Folder Name="/Source/Engine/Managers/">
-    <Project Path="Source/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
-    <Project Path="Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
-    <Project Path="Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
-    <Project Path="Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
+  <Folder Name="/Source/Extensions/" />
+  <Folder Name="/Source/Extensions/Interface/">
+    <Project Path="Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
   </Folder>
-  <Folder Name="/Source/EngineLegacy/">
-    <Project Path="Source/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.csproj" />
-    <Project Path="Source/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />
-    <Project Path="Source/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.csproj" />
-    <Project Path="Source/EngineLegacy/Attributes/FlickerVoid.EngineLegacy.Attributes.csproj" />
-    <Project Path="Source/EngineLegacy/Audio/FlickerVoid.EngineLegacy.Audio.csproj" />
-    <Project Path="Source/EngineLegacy/Cameras/FlickerVoid.EngineLegacy.Cameras.csproj" />
-    <Project Path="Source/EngineLegacy/Characters/FlickerVoid.EngineLegacy.Characters.csproj" />
-    <Project Path="Source/EngineLegacy/Creations/FlickerVoid.EngineLegacy.Creations.csproj" />
-    <Project Path="Source/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.csproj" />
-    <Project Path="Source/EngineLegacy/Inventory/FlickerVoid.EngineLegacy.Inventory.csproj" />
-    <Project Path="Source/EngineLegacy/Maps/FlickerVoid.EngineLegacy.Maps.csproj" />
-    <Project Path="Source/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.csproj" />
-    <Project Path="Source/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.csproj" />
-    <Project Path="Source/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.csproj" />
-    <Project Path="Source/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.csproj" />
-    <Project Path="Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
-    <Project Path="Source/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.csproj" />
-    <Project Path="Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj" />
-    <Project Path="Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
-    <Project Path="Source/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.csproj" />
-    <Project Path="Source/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
-    <Project Path="Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />
-    <Project Path="Source/EngineLegacy/Story/FlickerVoid.EngineLegacy.Story.csproj" />
-    <Project Path="Source/EngineLegacy/Ui/FlickerVoid.EngineLegacy.Ui.csproj" />
-    <Project Path="Source/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
-    <Project Path="Source/EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.csproj" />
-    <Project Path="Source/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.csproj" />
-    <Project Path="Source/EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.csproj" />
+  <Folder Name="/Source/Extensions/Population/">
+    <Project Path="Source/Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
+    <Project Path="Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
+    <Project Path="Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
+    <Project Path="Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
+  </Folder>
+  <Folder Name="/Source/Extensions/Presentation/">
+    <Project Path="Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
+    <Project Path="Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
+  </Folder>
+  <Folder Name="/Source/Extensions/World/">
+    <Project Path="Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
+    <Project Path="Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <Project Path="Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
+    <Project Path="Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <Project Path="Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <Project Path="Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+    <Project Path="Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
+  </Folder>
+  <Folder Name="/Source/Framework/">
+    <Project Path="Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <Project Path="Source/Framework/Root/Straylight.Framework.csproj" />
+  </Folder>
+  <Folder Name="/Source/Framework/Gameplay/">
+    <Project Path="Source/Framework/Gameplay/Animation/Straylight.Framework.Animation.csproj" />
+    <Project Path="Source/Framework/Gameplay/Navigation/Straylight.Framework.Navigation.csproj" />
+    <Project Path="Source/Framework/Gameplay/Physics/Straylight.Framework.Physics.csproj" />
+  </Folder>
+  <Folder Name="/Source/Framework/Interface/">
+    <Project Path="Source/Framework/Interface/Input/Straylight.Framework.Input.csproj" />
+    <Project Path="Source/Framework/Interface/UI/Straylight.Framework.UI.csproj" />
+  </Folder>
+  <Folder Name="/Source/Framework/Presentation/">
+    <Project Path="Source/Framework/Presentation/Audio/Straylight.Framework.Audio.csproj" />
+    <Project Path="Source/Framework/Presentation/Direction/Straylight.Framework.Direction.csproj" />
+    <Project Path="Source/Framework/Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
+  </Folder>
+  <Folder Name="/Source/Kits/">
+    <Project Path="Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
+  </Folder>
+  <Folder Name="/Source/Kits/Narrative/">
+    <Project Path="Source/Kits/Narrative/Dialogue/Straylight.Kits.Dialogue.csproj" />
+    <Project Path="Source/Kits/Narrative/Story/Straylight.Kits.Story.csproj" />
+  </Folder>
+  <Folder Name="/Source/Kits/Protagonist/">
+    <Project Path="Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
+    <Project Path="Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
+    <Project Path="Source/Kits/Protagonist/Driving/Straylight.Kits.Driving.csproj" />
+    <Project Path="Source/Kits/Protagonist/Handling/Straylight.Kits.Handling.csproj" />
+    <Project Path="Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
+    <Project Path="Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
+  </Folder>
+  <Folder Name="/Source/Kits/World/">
+    <Project Path="Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
+    <Project Path="Source/Kits/World/Map/Straylight.Kits.Map.csproj" />
   </Folder>
   <Folder Name="/Source/Tools/">
-    <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
-    <Project Path="Source/Tools/Generators/FlickerVoid.Tools.Generators.csproj" />
-    <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
+    <Project Path="Source/Tools/Builder/Straylight.Tools.Builder.csproj" />
+    <Project Path="Source/Tools/Language/Straylight.Tools.Language.csproj" />
+    <Project Path="Source/Tools/Project/Straylight.Tools.Project.csproj" />
+    <Project Path="Source/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
-  <Folder Name="/Tests/Editor/">
-    <Project Path="Tests/Editor/Assets/FlickerVoid.Editor.Assets.Tests.csproj" />
-    <Project Path="Tests/Editor/Core/FlickerVoid.Editor.Core.Tests.csproj" />
-    <Project Path="Tests/Editor/Persistence/FlickerVoid.Editor.Persistence.Tests.csproj" />
-    <Project Path="Tests/Editor/Shell/FlickerVoid.Editor.Tests.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Editor/Straylight.Editor.Tests.csproj" />
+    <Project Path="Tests/Levels/Straylight.Levels.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Engine/">
     <Project Path="Tests/Engine/Core/Straylight.Engine.Tests.csproj" />
+    <Project Path="Tests/Engine/Graphics/Straylight.Engine.Graphics.Tests.csproj" />
+    <Project Path="Tests/Engine/Input/Straylight.Engine.Input.Tests.csproj" />
     <Project Path="Tests/Engine/Services/Straylight.Engine.Services.Tests.csproj" />
+    <Project Path="Tests/Engine/Sound/Straylight.Engine.Sound.Tests.csproj" />
+    <Project Path="Tests/Engine/Threads/Straylight.Engine.Threads.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/Engine/Managers/">
-    <Project Path="Tests/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.Tests.csproj" />
-    <Project Path="Tests/Engine/Managers/Input/Straylight.Engine.Managers.Input.Tests.csproj" />
-    <Project Path="Tests/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.Tests.csproj" />
-    <Project Path="Tests/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.Tests.csproj" />
+  <Folder Name="/Tests/Extensions/" />
+  <Folder Name="/Tests/Extensions/Interface/">
+    <Project Path="Tests/Extensions/Interface/Debug/Straylight.Extensions.Debug.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/EngineLegacy/">
-    <Project Path="Tests/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Attributes/FlickerVoid.EngineLegacy.Attributes.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Audio/FlickerVoid.EngineLegacy.Audio.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Cameras/FlickerVoid.EngineLegacy.Cameras.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Characters/FlickerVoid.EngineLegacy.Characters.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Creations/FlickerVoid.EngineLegacy.Creations.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Inventory/FlickerVoid.EngineLegacy.Inventory.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Maps/FlickerVoid.EngineLegacy.Maps.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Story/FlickerVoid.EngineLegacy.Story.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Ui/FlickerVoid.EngineLegacy.Ui.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.Tests.csproj" />
+  <Folder Name="/Tests/Extensions/Population/">
+    <Project Path="Tests/Extensions/Population/Acts/Straylight.Extensions.Acts.Tests.csproj" />
+    <Project Path="Tests/Extensions/Population/Boids/Straylight.Extensions.Boids.Tests.csproj" />
+    <Project Path="Tests/Extensions/Population/Character/Straylight.Extensions.Character.Tests.csproj" />
+    <Project Path="Tests/Extensions/Population/Senses/Straylight.Extensions.Senses.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Extensions/Presentation/">
+    <Project Path="Tests/Extensions/Presentation/Camera/Straylight.Extensions.Camera.Tests.csproj" />
+    <Project Path="Tests/Extensions/Presentation/Music/Straylight.Extensions.Music.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Extensions/World/">
+    <Project Path="Tests/Extensions/World/Architect/Straylight.Extensions.Architect.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Props/Straylight.Extensions.Props.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Foliage/Straylight.Extensions.Foliage.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Terrain/Straylight.Extensions.Terrain.Tests.csproj" />
+    <Project Path="Tests/Extensions/World/Water/Straylight.Extensions.Water.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Framework/">
+    <Project Path="Tests/Framework/Game/Straylight.Framework.Game.Tests.csproj" />
+    <Project Path="Tests/Framework/Root/Straylight.Framework.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Framework/Gameplay/">
+    <Project Path="Tests/Framework/Gameplay/Animation/Straylight.Framework.Animation.Tests.csproj" />
+    <Project Path="Tests/Framework/Gameplay/Navigation/Straylight.Framework.Navigation.Tests.csproj" />
+    <Project Path="Tests/Framework/Gameplay/Physics/Straylight.Framework.Physics.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Framework/Interface/">
+    <Project Path="Tests/Framework/Interface/Input/Straylight.Framework.Input.Tests.csproj" />
+    <Project Path="Tests/Framework/Interface/UI/Straylight.Framework.UI.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Framework/Presentation/">
+    <Project Path="Tests/Framework/Presentation/Audio/Straylight.Framework.Audio.Tests.csproj" />
+    <Project Path="Tests/Framework/Presentation/Direction/Straylight.Framework.Direction.Tests.csproj" />
+    <Project Path="Tests/Framework/Presentation/Graphics/Straylight.Framework.Graphics.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Kits/">
+    <Project Path="Tests/Kits/Interface/Straylight.Kits.Interface.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Kits/Narrative/">
+    <Project Path="Tests/Kits/Narrative/Dialogue/Straylight.Kits.Dialogue.Tests.csproj" />
+    <Project Path="Tests/Kits/Narrative/Story/Straylight.Kits.Story.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Kits/Protagonist/">
+    <Project Path="Tests/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Driving/Straylight.Kits.Driving.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Handling/Straylight.Kits.Handling.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.Tests.csproj" />
+    <Project Path="Tests/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Kits/World/">
+    <Project Path="Tests/Kits/World/Creatures/Straylight.Kits.Creatures.Tests.csproj" />
+    <Project Path="Tests/Kits/World/Map/Straylight.Kits.Map.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Tools/">
-    <Project Path="Tests/Tools/Builder/FlickerVoid.Tools.Builder.Tests.csproj" />
-    <Project Path="Tests/Tools/Generators/FlickerVoid.Tools.Generators.Tests.csproj" />
-    <Project Path="Tests/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.Tests.csproj" />
+    <Project Path="Tests/Tools/Builder/Straylight.Tools.Builder.Tests.csproj" />
+    <Project Path="Tests/Tools/Language/Straylight.Tools.Language.Tests.csproj" />
+    <Project Path="Tests/Tools/Project/Straylight.Tools.Project.Tests.csproj" />
+    <Project Path="Tests/Tools/ShaderCompiler/Straylight.Tools.ShaderCompiler.Tests.csproj" />
   </Folder>
 </Solution>

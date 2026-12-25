@@ -1,0 +1,1 @@
+{ "clips": [ "Sounds/Chirp1.ogg", "Sounds/Chirp2.ogg" ], "bus": "ambience", "volume": 0.4, "pitchSpread": 0.1, "near": 2, "range": 30 }

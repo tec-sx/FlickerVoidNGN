@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>A layer that plays only when asked for, on the cue bar: clicking it asks for it in the preview, as an area would, or lets it go.</summary>
 public sealed partial class LayerToggleViewModel(MusicLayer layer) : ObservableObject

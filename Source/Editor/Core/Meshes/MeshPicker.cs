@@ -1,10 +1,10 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.EngineLegacy.Runtime.Geometry;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// Finds the point, edge or face of a solid under the mouse while its mesh is edited, on the CPU like <c>ScenePicker</c>: a face by
@@ -21,23 +21,106 @@ public sealed class MeshPicker
     private readonly EditorCamera _camera;
     private readonly int _width;
     private readonly int _height;
-    private readonly SolidTopology _topology;
+    private readonly MeshTopology _topology;
     private readonly bool[] _facing;
+    private readonly MeshSelection? _hidden;
 
     /// <summary>Picks in the solid as placed by <paramref name="toWorld"/>, seen by the camera in a viewport of the given size in pixels.</summary>
     public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height)
+        : this(solid, toWorld, camera, width, height, false)
+    {
+    }
+
+    /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) the points and edges behind the solid are picked and boxed too.</summary>
+    public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height, bool seeThrough)
+        : this(solid, toWorld, camera, width, height, seeThrough, null)
+    {
+    }
+
+    /// <summary>As above, leaving out what the selection hides: it is not picked or boxed, and a hidden face hides nothing behind it.</summary>
+    public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height, bool seeThrough, MeshSelection? hidden)
     {
         _solid = solid;
         _toWorld = toWorld;
         _camera = camera;
         _width = width;
         _height = height;
-        _topology = new SolidTopology(solid);
+        _topology = new MeshTopology(solid);
         _facing = new bool[solid.Faces.Count];
+        _hidden = hidden;
         for (int face = 0; face < _facing.Length; face++)
         {
-            _facing[face] = IsFacingCamera(solid, toWorld, camera, face);
+            bool shown = hidden is null || !hidden.HiddenFaces.Contains(face);
+            _facing[face] = shown && (seeThrough || IsFacingCamera(solid, toWorld, camera, face));
         }
+    }
+
+    /// <summary>
+    /// What a box over the view holds, between two corners in pixels: the points inside it, the edges with both ends inside, or the
+    /// faces whose middle is inside, of those that can be seen (all of them with X-ray).
+    /// </summary>
+    public void GetBoxed(MeshElement element, Vector2 corner, Vector2 other, List<int> numbers, List<SolidEdge> edges)
+    {
+        Vector2 min = Vector2.Min(corner, other);
+        Vector2 max = Vector2.Max(corner, other);
+        if (element == MeshElement.Point)
+        {
+            for (int point = 0; point < _solid.Points.Count; point++)
+            {
+                if (IsShown(point) && IsInBox(_solid.Points[point], min, max))
+                {
+                    numbers.Add(point);
+                }
+            }
+
+            return;
+        }
+
+        if (element == MeshElement.Edge)
+        {
+            foreach (SolidEdge edge in _topology.Edges)
+            {
+                if (IsShown(edge) && IsInBox(_solid.Points[edge.A], min, max) && IsInBox(_solid.Points[edge.B], min, max))
+                {
+                    edges.Add(edge);
+                }
+            }
+
+            return;
+        }
+
+        for (int face = 0; face < _solid.Faces.Count; face++)
+        {
+            if (!_facing[face])
+            {
+                continue;
+            }
+
+            IReadOnlyList<int> corners = _solid.Faces[face];
+            Vector3 middle = Vector3.Zero;
+            for (int at = 0; at < corners.Count; at++)
+            {
+                middle += _solid.Points[corners[at]];
+            }
+
+            middle /= corners.Count;
+            if (IsInBox(middle, min, max))
+            {
+                numbers.Add(face);
+            }
+        }
+    }
+
+    private bool IsInBox(Vector3 local, Vector2 min, Vector2 max)
+    {
+        Vector3 world = Vector3.Transform(local, _toWorld);
+        if (!IsInFront(world))
+        {
+            return false;
+        }
+
+        Vector2 screen = _camera.Project(world, _width, _height);
+        return screen.X >= min.X && screen.X <= max.X && screen.Y >= min.Y && screen.Y <= max.Y;
     }
 
     /// <summary>Whether the face's outside turns toward the camera.</summary>
@@ -98,6 +181,11 @@ public sealed class MeshPicker
         float nearestDistance = float.MaxValue;
         for (int face = 0; face < _solid.Faces.Count; face++)
         {
+            if (_hidden is not null && _hidden.HiddenFaces.Contains(face))
+            {
+                continue;
+            }
+
             IReadOnlyList<int> corners = _solid.Faces[face];
             Vector3 first = _solid.Points[corners[0]];
             for (int corner = 1; corner + 1 < corners.Count; corner++)
@@ -201,12 +289,26 @@ public sealed class MeshPicker
 
     private bool IsShown(SolidEdge edge)
     {
-        (int along, int back) = _topology.GetFaces(edge);
-        return _facing[along] || _facing[back];
+        if (_hidden is not null && _hidden.HiddenEdges.Contains(edge))
+        {
+            return false;
+        }
+
+        return _topology.IsSeen(edge, _facing);
     }
 
     private bool IsShown(int point)
     {
+        if (_hidden is not null && _hidden.HiddenPoints.Contains(point))
+        {
+            return false;
+        }
+
+        if (_topology.IsRimOrLoose(point))
+        {
+            return true;
+        }
+
         for (int face = 0; face < _facing.Length; face++)
         {
             if (_facing[face] && _solid.Faces[face].Contains(point))

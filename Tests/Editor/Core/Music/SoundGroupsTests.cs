@@ -1,10 +1,9 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class SoundGroupsTests
 {
@@ -16,7 +15,7 @@ public sealed class SoundGroupsTests
     {
         SoundGroupsTestsBuilder builder = new();
         builder.WithGroups("Sound.Drums", "Sound.Bass", "Music.Street").WithFile("Music/HatsLoop.ogg").WithFile("Music/BassLoop.ogg");
-        builder.WithSound("Music/BassLoop.fvsound", """{ "files": [ "Music/BassLoop.ogg" ], "group": "Sound.Bass" }""");
+        builder.WithSound("Music/BassLoop.slsound", """{ "files": [ "Music/BassLoop.ogg" ], "group": "Sound.Bass" }""");
 
         SoundGroups groups = builder.Build();
 
@@ -36,8 +35,7 @@ public sealed class SoundGroupsTests
 
         groups.SetGroup(["Music/BassLoop.ogg"], Bass);
 
-        JsonNode sound = JsonNode.Parse(builder.Files["Music/BassLoop.fvsound"])!;
-        sound["$schema"]!.GetValue<string>().Should().Be("../.schemas/data.schema.json");
+        JsonNode sound = JsonNode.Parse(builder.Files["Music/BassLoop.slsound"])!;
         sound["files"]!.AsArray().Select(file => file!.GetValue<string>()).Should().Equal("Music/BassLoop.ogg");
         sound["group"]!.GetValue<string>().Should().Be("Sound.Bass");
         sound["bus"]!.GetValue<string>().Should().Be("Music");
@@ -46,21 +44,34 @@ public sealed class SoundGroupsTests
     }
 
     [Fact]
+    public void ChangesTheGroupOfASoundWithCommentsAndKeepsThem()
+    {
+        const string bark = """{ "files": [ "Sounds/DogBark1.wav" ], /* far */ "gain": 0.50, "group": "Sound.Drums" }""";
+        SoundGroupsTestsBuilder builder = new();
+        builder.WithGroups("Sound.Bass", "Sound.Drums").WithFile("Sounds/DogBark1.wav").WithSound("Sounds/DogBark.slsound", bark);
+        SoundGroups groups = builder.Build();
+
+        groups.SetGroup(["Sounds/DogBark.slsound"], Bass);
+
+        builder.Files["Sounds/DogBark.slsound"].Should().Be(bark.Replace("Sound.Drums", "Sound.Bass"));
+    }
+
+    [Fact]
     public void ChangesTheGroupOfASoundKeepingTheRestOfIt()
     {
         SoundGroupsTestsBuilder builder = new();
         builder.WithGroups("Sound.Bass", "Sound.Drums").WithFile("Sounds/DogBark1.wav");
-        builder.WithSound("Sounds/DogBark.fvsound", """{ "files": [ "Sounds/DogBark1.wav" ], "gain": 0.5, "group": "Sound.Drums" }""");
+        builder.WithSound("Sounds/DogBark.slsound", """{ "files": [ "Sounds/DogBark1.wav" ], "gain": 0.5, "group": "Sound.Drums" }""");
         SoundGroups groups = builder.Build();
 
         groups.SetGroup(["Sounds/DogBark1.wav"], Bass);
 
-        JsonNode sound = JsonNode.Parse(builder.Files["Sounds/DogBark.fvsound"])!;
+        JsonNode sound = JsonNode.Parse(builder.Files["Sounds/DogBark.slsound"])!;
         sound["group"]!.GetValue<string>().Should().Be("Sound.Bass");
         sound["gain"]!.GetValue<double>().Should().Be(0.5);
-        groups.GroupOf("Sounds/DogBark.fvsound").Should().Be(Bass);
+        groups.GroupOf("Sounds/DogBark.slsound").Should().Be(Bass);
         groups.GroupOf("Sounds/DogBark1.wav").Should().Be(Bass);
-        builder.Files.Should().NotContainKey("Sounds/DogBark1.fvsound");
+        builder.Files.Should().NotContainKey("Sounds/DogBark1.slsound");
     }
 
     [Fact]
@@ -75,7 +86,7 @@ public sealed class SoundGroupsTests
 
         groups.GroupOf("Music/BassLoop.ogg").Should().Be(Tag.None);
         groups.GroupOf("Music/BassWalk.ogg").Should().Be(Tag.None);
-        JsonNode.Parse(builder.Files["Music/BassLoop.fvsound"])!["group"].Should().BeNull();
+        JsonNode.Parse(builder.Files["Music/BassLoop.slsound"])!["group"].Should().BeNull();
         groups.CountIn(Bass).Should().Be(0);
     }
 
@@ -149,14 +160,14 @@ public sealed class SoundGroupsTests
     {
         SoundGroupsTestsBuilder builder = new();
         builder.WithFile("Music/BassLoop.ogg");
-        builder.WithArrangement("Music/Hub.fvmusic", """{ "layers": [ { "clips": [ { "sound": "Music/BassLoop.ogg" }, { "sound": "Music/Other.ogg" } ] } ] }""");
-        builder.WithArrangement("Music/Street.fvmusic", """{ "layers": [ { "clips": [ { "sound": "Music/BassLoop.ogg" } ] } ] }""");
+        builder.WithArrangement("Music/Hub.slmusic", """{ "layers": [ { "clips": [ { "sound": "Music/BassLoop.ogg" }, { "sound": "Music/Other.ogg" } ] } ] }""");
+        builder.WithArrangement("Music/Street.slmusic", """{ "layers": [ { "clips": [ { "sound": "Music/BassLoop.ogg" } ] } ] }""");
         MusicLayer bass = new() { Clips = [new MusicClip { Sound = "Music/BassLoop.ogg" }] };
         MusicLayer drums = new() { Clips = [new MusicClip { Sound = "Music/BassLoop.ogg" }], Fills = [new MusicFill { Sound = "Music/BassLoop.ogg" }] };
         builder.Arrangement.Layers.AddRange([bass, drums]);
         SoundGroups groups = builder.Build();
 
-        int clips = groups.CountClipsUsing("Music/BassLoop.ogg", builder.Arrangement, "Music/Street.fvmusic", bass);
+        int clips = groups.CountClipsUsing("Music/BassLoop.ogg", builder.Arrangement, "Music/Street.slmusic", bass);
 
         clips.Should().Be(3);
     }

@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Tests;
+namespace Straylight.Tools.Builder.Tests;
 
 /// <summary>
 /// Imports .txt files as upper-case .upper files. A line "include &lt;path&gt;" appends that file, read as a dependency, and a file

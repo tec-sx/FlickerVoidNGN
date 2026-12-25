@@ -1,24 +1,23 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Characters.Prototypes;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
-/// <summary>Builds a content folder holding the engine's skeletons where projects find them, deleted when disposed.</summary>
+/// <summary>Builds a content folder holding the Creatures kit's skeletons where games find them, deleted when disposed.</summary>
 internal sealed class PrototypeCharacterTestsBuilder : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-prototype-" + Guid.NewGuid().ToString("N"));
 
     public PrototypeCharacterTestsBuilder()
     {
-        string skeletons = Path.Combine(_folder, "Engine", "Animation");
-        Directory.CreateDirectory(skeletons);
-        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
-        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        foreach (PrototypeKind kind in Enum.GetValues<PrototypeKind>())
         {
-            File.Copy(file, Path.Combine(skeletons, Path.GetFileName(file)));
+            string skeleton = PrototypeCharacter.GetSkeleton(kind);
+            string target = Path.Combine(_folder, skeleton);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Content", skeleton), target);
         }
 
         Content = new ContentManager(_folder);
@@ -26,7 +25,7 @@ internal sealed class PrototypeCharacterTestsBuilder : IDisposable
 
     public IContentManager Content { get; }
 
-    public CharacterFile Read(string path) => new CharacterFiles(Content).Read(path);
+    public CharacterPrototype ReadSettings(string path) => PrototypeCharacter.ReadSettings(Content, path)!;
 
     public bool Exists(string path) => File.Exists(Content.GetFullPath(path));
 

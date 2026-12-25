@@ -1,8 +1,7 @@
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class ClipCompressionMeasureTests
 {
@@ -27,7 +26,8 @@ public sealed class ClipCompressionMeasureTests
     {
         RawClip raw = ClipCompressionMeasureTestsBuilder.MakeSwing();
         ClipOptions crowd = new() { RootMotion = RootMotionMode.None, Compression = CompressionSettings.Crowd };
-        ClipOptions fine = crowd with { Compression = CompressionSettings.Fine };
+        ClipOptions fine = crowd.Copy();
+        fine.Compression = CompressionSettings.Fine;
 
         ClipCompressionMeasure coarse = ClipCompressionMeasure.Measure(raw, crowd);
         ClipCompressionMeasure close = ClipCompressionMeasure.Measure(raw, fine);

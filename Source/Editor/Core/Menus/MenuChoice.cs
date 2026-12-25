@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Menus;
+namespace Straylight.Editor.Core.Menus;
 
 /// <summary>
 /// One thing a menu offers: its name, the group it belongs to (menus decide whether and how to show groups, see
@@ -14,6 +14,9 @@ public sealed record MenuChoice(
     string? Detail = null,
     bool SearchOnly = false)
 {
+    /// <summary>Makes the picture shown instead of the icon, as a tile's pixels, when the row is first shown; null for none.</summary>
+    public Func<uint[]?>? Picture { get; init; }
+
     /// <summary>Whether the search text is part of the choice's name or group, ignoring case.</summary>
     public bool Matches(string search)
     {

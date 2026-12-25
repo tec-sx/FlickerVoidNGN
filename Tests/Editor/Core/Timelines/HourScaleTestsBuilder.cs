@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>Builds the hour scale and a range showing a day on a number of pixels an hour.</summary>
 internal sealed class HourScaleTestsBuilder

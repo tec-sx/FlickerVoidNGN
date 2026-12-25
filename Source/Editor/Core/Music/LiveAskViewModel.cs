@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A tag in the Live dock: who in the level asks for it, what it brings in here, and whether the preview asks for it now.</summary>
 public sealed partial class LiveAskViewModel(string tag, string who, string brings, bool isWarning) : ObservableObject

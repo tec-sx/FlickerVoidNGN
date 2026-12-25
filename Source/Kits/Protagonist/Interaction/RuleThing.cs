@@ -1,0 +1,41 @@
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Kits.Interaction;
+
+/// <summary>
+/// The thing a lock or toggle rule is about: an entity named by its id (<c>"entity": "&lt;id&gt;"</c>, a gate a lever opens), else
+/// the target, or the instigator (<c>"on": "instigator"</c>).
+/// </summary>
+public readonly struct RuleThing
+{
+    /// <summary>The key of the field naming the entity; an empty one names none.</summary>
+    public const string EntityKey = "entity";
+
+    public readonly EntityId Id;
+    public readonly RuleSubjectType On;
+
+    public RuleThing(EntityId id, RuleSubjectType on)
+    {
+        Id = id;
+        On = on;
+    }
+
+    public Entity Find(in RuleContext context, EntityNames names)
+    {
+        if (!Id.IsNone)
+        {
+            return names.Find(Id);
+        }
+
+        return context.Get(On);
+    }
+
+    public static RuleThing Read(FieldReader fields)
+    {
+        EntityId id = fields.Id("entity"u8);
+        RuleSubjectType on = fields.Subject(RuleSubjectType.Target);
+        return new RuleThing(id, on);
+    }
+}

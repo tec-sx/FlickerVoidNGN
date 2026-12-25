@@ -1,27 +1,19 @@
-using FlickerVoid.Editor.Assets.References;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Assets.References;
+using Straylight.Editor.Assets;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Assets.Tests.References;
+namespace Straylight.Editor.Assets.Tests.References;
 
 /// <summary>
-/// A content folder and a code folder holding the files given, a game that registers a <c>signpost</c> component and an
-/// <c>errand</c> data asset, and the reference index over them.
+/// A content folder and a code folder holding the files given, and the reference index over them.
 /// </summary>
 internal sealed class ReferenceIndexTestsBuilder : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "FlickerVoidReferenceIndexTests", Path.GetRandomFileName());
-    private readonly Game _game = new(NullLoggerFactory.Instance);
 
     public ReferenceIndexTestsBuilder()
     {
         Directory.CreateDirectory(ContentFolder);
         Directory.CreateDirectory(CodeFolder);
-        _game.Spawner.Register("signpost", ReferenceIndexTestsJsonContext.Default.Signpost);
-        _game.Data.AddResolver(ReferenceIndexTestsJsonContext.Default);
-        _game.Data.Register<Errand>("errand");
         Content = new ContentManager(ContentFolder);
     }
 
@@ -37,13 +29,6 @@ internal sealed class ReferenceIndexTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>The project file beside the content folder, as a project keeps it.</summary>
-    public ReferenceIndexTestsBuilder WithProject(string name, string contents)
-    {
-        Write(_root, name, contents);
-        return this;
-    }
-
     public ReferenceIndexTestsBuilder WithCode(string path, string contents)
     {
         Write(CodeFolder, path, contents);
@@ -52,14 +37,13 @@ internal sealed class ReferenceIndexTestsBuilder : IDisposable
 
     public ReferenceIndex Build()
     {
-        ReferenceIndex index = new(Content, () => _game, CodeFolder);
+        ReferenceIndex index = new(Content, CodeFolder);
         index.Build();
         return index;
     }
 
     public void Dispose()
     {
-        _game.Dispose();
         Directory.Delete(_root, recursive: true);
     }
 

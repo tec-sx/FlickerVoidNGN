@@ -1,0 +1,12 @@
+<!-- The courtyard's templates for what it pushes into the Interface kit's shell: its HUD parts and its hub pages. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Views/Hud/CompassView.xaml" />
+    <ResourceDictionary Source="/Views/Hud/WaypointView.xaml" />
+    <ResourceDictionary Source="/Views/Hud/PromptView.xaml" />
+    <ResourceDictionary Source="/Views/Hud/ConversationView.xaml" />
+    <ResourceDictionary Source="/Views/Pages/ItemsView.xaml" />
+    <ResourceDictionary Source="/Views/Pages/MapView.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

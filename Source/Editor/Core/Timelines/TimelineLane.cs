@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>A row of a timeline: its header (name, icon, colour) and its items, with lanes under it (a layer's fills) drawn indented.</summary>
 public sealed class TimelineLane

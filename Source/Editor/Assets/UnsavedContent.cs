@@ -1,21 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Buildings;
-using FlickerVoid.EngineLegacy.Props;
-using FlickerVoid.EngineLegacy.Foliage;
-using FlickerVoid.EngineLegacy.Vehicles;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Persistence.Json;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// The editor's content: the files on disk, with the material, mood, data asset and table files edited but not saved held in memory, so the
@@ -23,12 +12,14 @@ namespace FlickerVoid.Editor.Assets;
 /// </summary>
 public sealed class UnsavedContent : IContentManager
 {
-    private static readonly string[] TrackedExtensions = [".fvmat", ".fvmood", ".fvenv", ".fvlens", ".fvcanvas", ".fvtexture", ".fvdata", ".fvmusic", ".fvsound", ".fvmix", ".fvtable", ".fvflow", VehicleFile.Extension, BuildingFile.Extension, PropFile.Extension, FoliageFile.Extension, CharacterFile.Extension, PoseGraphFile.Extension, MotionMapFile.Extension, ClipFile.Extension, CompressionPresetFile.Extension, BlendSpaceFile.Extension, ModelImportSettings.Extension];
+    private static readonly string[] TrackedExtensions = [".slmat", ".slmood", ".slenv", ".sllens", ".sltexture", ".sldata", ".slmusic", ".slsound", ".slmix", ".slflow", ".slfoliage", ".slvehicle", ".slprop", ".slact", ".slcharacter", ".slanim", ".slmotions", ".slclip", ".slblend", ".slcompression", ".slimport", ".slactor", ".slskeleton", ".slstates", ".slsequence", ".sltags"];
 
     private readonly IContentManager _disk;
     private readonly Dictionary<string, byte[]> _unsaved = new(ContentManager.PathComparer);
     private readonly Dictionary<string, object> _loaded = new(ContentManager.PathComparer);
     private readonly Dictionary<string, byte[]> _saved = new(ContentManager.PathComparer);
+    private string? _saving;
+    private List<string>? _diskChanges;
     private readonly Dictionary<string, UndoHistory> _histories = new(ContentManager.PathComparer);
 
     public UnsavedContent(IContentManager disk)
@@ -39,6 +30,9 @@ public sealed class UnsavedContent : IContentManager
 
     public event Action<string>? Changed;
 
+    /// <summary>The old full path of a file or folder successfully moved or deleted.</summary>
+    public event Action<string>? Removed;
+
     /// <summary>Raised when a file gets unsaved edits or loses them, by saving or discarding.</summary>
     public event Action? UnsavedChanged;
 
@@ -46,8 +40,7 @@ public sealed class UnsavedContent : IContentManager
     public event Action<string>? ChangedOnDisk;
 
     /// <summary>
-    /// Raised with a file's full path after an undo or redo put other contents in it, so whatever shows the file opens it again,
-    /// as after a discard.
+    /// Raised after undo, redo or discard replaced the contents of an open file.
     /// </summary>
     public event Action<string>? Restored;
 
@@ -77,7 +70,8 @@ public sealed class UnsavedContent : IContentManager
             foreach (string fullPath in _unsaved.Keys)
             {
                 string path = Path.GetRelativePath(RootDirectory, fullPath);
-                paths.Add(path);
+                string slashed = path.Replace('\\', '/');
+                paths.Add(slashed);
             }
 
             paths.Sort(StringComparer.OrdinalIgnoreCase);
@@ -92,6 +86,31 @@ public sealed class UnsavedContent : IContentManager
         return _unsaved.ContainsKey(fullPath);
     }
 
+    internal bool HasEditsAt(string path)
+    {
+        string root = GetFullPath(path);
+        foreach (string edited in _unsaved.Keys)
+        {
+            if (ContentManager.ContainsPath(root, edited) || IsSidecar(root, edited))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsSidecar(string root, string path)
+    {
+        if (!AssetTypes.IsSettings(path))
+        {
+            return false;
+        }
+
+        string? owner = Path.ChangeExtension(path, null);
+        return ContentManager.PathComparer.Equals(owner, root);
+    }
+
     /// <summary>The file's contents: its unsaved edits, or the file on disk.</summary>
     public byte[] Read(string path)
     {
@@ -104,8 +123,11 @@ public sealed class UnsavedContent : IContentManager
         return File.ReadAllBytes(fullPath);
     }
 
-    /// <summary>Holds new contents for a file the editor edits, such as a material, without saving them, and reports the file changed.</summary>
-    public void Edit(string path, byte[] contents)
+    /// <summary>
+    /// Holds new contents for a file the editor edits, such as a material, without saving them, and reports the file changed. They are
+    /// written over the text on disk, whose comments and layout stay; <paramref name="rewrite"/> as in <see cref="JsonText.Update"/>.
+    /// </summary>
+    public void Edit(string path, byte[] contents, Func<byte[], byte[]>? rewrite = null)
     {
         string fullPath = GetFullPath(path);
         bool tracked = TrackedExtensions.Any(extension => fullPath.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
@@ -114,15 +136,48 @@ public sealed class UnsavedContent : IContentManager
             throw new ArgumentException($"{path} is not a file whose edits are kept unsaved.", nameof(path));
         }
 
+        byte[]? onDisk = ReadDisk(fullPath);
+        byte[] text = onDisk is null ? contents : JsonText.Update(onDisk, contents, rewrite);
         UndoHistory history = GetHistory(path);
         if (!history.IsApplying)
         {
-            byte[]? before = TryRead(path);
-            ContentStep step = new(this, path, before, contents);
+            byte[]? before = _unsaved.GetValueOrDefault(fullPath) ?? onDisk;
+            ContentStep step = new(this, path, before, text);
             history.Record(step);
         }
 
-        Hold(fullPath, contents);
+        Hold(fullPath, text);
+    }
+
+    /// <summary>
+    /// Holds new contents as <see cref="Edit"/> does, whose undo another history keeps, as a ground's tiles, whose strokes are the scene's
+    /// steps; contents the disk has already leave nothing unsaved.
+    /// </summary>
+    public void Keep(string path, byte[] contents)
+    {
+        string fullPath = GetFullPath(path);
+        byte[]? onDisk = ReadDisk(fullPath);
+        byte[] text = onDisk is null ? contents : JsonText.Update(onDisk, contents);
+        if (onDisk is null || !onDisk.AsSpan().SequenceEqual(text))
+        {
+            Hold(fullPath, text);
+        }
+        else
+        {
+            Release(path);
+        }
+    }
+
+    /// <summary>Holds a file's unsaved contents no longer, as nothing uses them; who kept them gives them to <see cref="Keep"/> again when something does.</summary>
+    public void Release(string path)
+    {
+        string fullPath = GetFullPath(path);
+        if (_unsaved.Remove(fullPath))
+        {
+            _loaded.Remove(fullPath);
+            Changed?.Invoke(fullPath);
+            UnsavedChanged?.Invoke();
+        }
     }
 
     /// <summary>Puts contents an undo or redo brings back in the file: unsaved edits, or none when they are what the disk holds.</summary>
@@ -164,21 +219,9 @@ public sealed class UnsavedContent : IContentManager
         }
     }
 
-    private byte[]? TryRead(string path)
-    {
-        try
-        {
-            return Read(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
     private void ForgetHistory(string fullPath)
     {
-        if (_histories.Remove(fullPath, out UndoHistory? history))
+        if (_histories.TryGetValue(fullPath, out UndoHistory? history))
         {
             history.Clear();
         }
@@ -188,14 +231,24 @@ public sealed class UnsavedContent : IContentManager
     public void Save(string path)
     {
         string fullPath = GetFullPath(path);
-        if (!_unsaved.Remove(fullPath, out byte[]? contents))
+        if (!_unsaved.TryGetValue(fullPath, out byte[]? contents))
         {
             return;
         }
 
-        _loaded.Remove(fullPath);
+        _saving = fullPath;
+        try
+        {
+            _disk.Write(path, contents);
+        }
+        finally
+        {
+            _saving = null;
+        }
+
         _saved[fullPath] = contents;
-        _disk.Write(path, contents);
+        _loaded.Remove(fullPath);
+        _unsaved.Remove(fullPath);
         UnsavedChanged?.Invoke();
     }
 
@@ -211,16 +264,11 @@ public sealed class UnsavedContent : IContentManager
     public void Discard(string path)
     {
         string fullPath = GetFullPath(path);
-        ForgetHistory(fullPath);
-        if (!_unsaved.Remove(fullPath))
+        if (_unsaved.ContainsKey(fullPath))
         {
-            return;
+            ForgetHistory(fullPath);
+            Restore(path, null);
         }
-
-        _loaded.Remove(fullPath);
-        _disk.Unload(path);
-        Changed?.Invoke(fullPath);
-        UnsavedChanged?.Invoke();
     }
 
     public void DiscardAll()
@@ -268,35 +316,65 @@ public sealed class UnsavedContent : IContentManager
     /// <summary>Saves the file at once, in place of any unsaved edits.</summary>
     public void Write(string path, byte[] contents)
     {
-        string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Write(path, contents);
-        if (dropped)
-        {
-            UnsavedChanged?.Invoke();
-        }
+        Replace(path, contents, null);
     }
 
     public string GetSourcePath(string path) => _disk.GetSourcePath(path);
+
+    public bool IsProjectFile(string path) => _disk.IsProjectFile(path);
 
     public void CreateFolder(string path) => _disk.CreateFolder(path);
 
     public void Delete(string path)
     {
-        string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Delete(path);
-        if (dropped)
-        {
-            UnsavedChanged?.Invoke();
-        }
+        Replace(path, null, null);
     }
 
     public void Move(string path, string newPath)
     {
+        Replace(path, null, newPath);
+    }
+
+    private void Replace(string path, byte[]? contents, string? newPath)
+    {
         string fullPath = GetFullPath(path);
-        bool dropped = DropUnsaved(fullPath);
-        _disk.Move(path, newPath);
+        // The disk reports changes synchronously. Publish them only after the operation commits.
+        List<string> changes = new List<string>();
+        _diskChanges = changes;
+        try
+        {
+            if (contents is not null)
+            {
+                _disk.Write(path, contents);
+            }
+            else if (newPath is not null)
+            {
+                _disk.Move(path, newPath);
+            }
+            else
+            {
+                _disk.Delete(path);
+            }
+        }
+        finally
+        {
+            _diskChanges = null;
+        }
+
+        bool dropped = _unsaved.Remove(fullPath);
+        _saved.Remove(fullPath);
+        _loaded.Remove(fullPath);
+        if (contents is null)
+        {
+            dropped |= DropUnsaved(fullPath);
+            Removed?.Invoke(fullPath);
+        }
+
+        foreach (string changed in changes)
+        {
+            HandleDiskChanged(changed);
+        }
+
         if (dropped)
         {
             UnsavedChanged?.Invoke();
@@ -328,54 +406,63 @@ public sealed class UnsavedContent : IContentManager
 
     private static bool HoldsOnDisk(string fullPath, byte[] contents)
     {
+        byte[]? onDisk = ReadDisk(fullPath);
+        return onDisk is not null && onDisk.AsSpan().SequenceEqual(contents);
+    }
+
+    /// <summary>The file's contents on disk; null without one that can be read.</summary>
+    private static byte[]? ReadDisk(string fullPath)
+    {
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
         try
         {
-            byte[] onDisk = File.ReadAllBytes(fullPath);
-            return onDisk.AsSpan().SequenceEqual(contents);
+            return File.ReadAllBytes(fullPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 
     /// <summary>Forgets the unsaved edits of the file at the full path, or of every file in the folder there.</summary>
     private bool DropUnsaved(string fullPath)
     {
-        string folder = Path.TrimEndingDirectorySeparator(fullPath) + Path.DirectorySeparatorChar;
-        List<string> dropped = [];
-        foreach (string unsaved in _unsaved.Keys)
+        bool dropped = false;
+        foreach (string history in _histories.Keys.ToArray())
         {
-            bool inside = ContentManager.PathComparer.Equals(unsaved, fullPath)
-                || unsaved.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
-            if (inside)
+            // A sidecar that was never saved is not in the browser's group.
+            if (ContentManager.ContainsPath(fullPath, history) || (IsSidecar(fullPath, history) && !File.Exists(history)))
             {
-                dropped.Add(unsaved);
+                dropped |= _unsaved.Remove(history);
+                _loaded.Remove(history);
+                _saved.Remove(history);
+                if (_histories.Remove(history, out UndoHistory? previous))
+                {
+                    previous.Clear();
+                }
             }
         }
 
-        foreach (string history in _histories.Keys.ToList())
-        {
-            bool inside = ContentManager.PathComparer.Equals(history, fullPath)
-                || history.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
-            if (inside)
-            {
-                ForgetHistory(history);
-            }
-        }
-
-        foreach (string unsaved in dropped)
-        {
-            _unsaved.Remove(unsaved);
-            _loaded.Remove(unsaved);
-            _saved.Remove(unsaved);
-        }
-
-        return dropped.Count > 0;
+        return dropped;
     }
 
     private void HandleDiskChanged(string fullPath)
     {
+        if (_diskChanges is not null)
+        {
+            _diskChanges.Add(fullPath);
+            return;
+        }
+
+        if (ContentManager.PathComparer.Equals(_saving, fullPath))
+        {
+            return;
+        }
+
         if (_saved.TryGetValue(fullPath, out byte[]? saved))
         {
             if (HoldsOnDisk(fullPath, saved))

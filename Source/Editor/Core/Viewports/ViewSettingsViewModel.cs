@@ -1,43 +1,102 @@
-using System.Text.Json.Serialization.Metadata;
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Serialization;
+using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Viewports;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Direction.Moods;
 
-/// <summary>
-/// The look of the viewport: a field for every setting of the lighting mood it draws the scene with, from the sun to the
-/// tonemapper, generated from the mood's metadata and edited in place, files such as the paper picked among those of their
-/// kind; <see cref="Edited"/> follows each edit.
-/// </summary>
-public sealed class ViewSettingsViewModel
+namespace Straylight.Editor.Core.Viewports;
+
+/// <summary>The base mood's fields in canonical order and a searchable, grouped presentation of the same editors.</summary>
+public sealed partial class ViewSettingsViewModel : ObservableObject
 {
-    public ViewSettingsViewModel(LightingMood mood, FindContentFiles? files = null)
+    /// <param name="sparse">True for the default mood, which keeps only the values that differ from the Engine's defaults.</param>
+    public ViewSettingsViewModel(JsonObject mood, bool sparse, FindContentFiles? files)
     {
         Mood = mood;
-        List<FieldViewModel> fields = [];
-        foreach (JsonPropertyInfo info in RenderingJsonContext.Default.LightingMood.Properties)
+        List<FieldViewModel> fields = new List<FieldViewModel>();
+        for (int value = 0; value < MoodValues.Count; value++)
         {
-            if (info.Name == JsonSchemas.SchemaProperty || info.Get is null)
-            {
-                continue;
-            }
-
-            ObjectProperty property = new(mood, info, RaiseEdited);
+            MoodValueProperty property = new MoodValueProperty(mood, value, sparse, RaiseEdited);
             FieldViewModel field = FieldFactory.Create(property, files);
             fields.Add(field);
         }
 
         Fields = fields;
+        Groups = MakeGroups();
+        UpdateSummaries();
     }
 
     public event Action? Edited;
 
-    public LightingMood Mood { get; }
+    /// <summary>The mood's values by name, as a mood file holds them.</summary>
+    public JsonObject Mood { get; }
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
 
-    private void RaiseEdited() => Edited?.Invoke();
+    public IReadOnlyList<ViewSettingsGroup> Groups { get; }
+
+    [ObservableProperty]
+    public partial string? SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasMatches { get; private set; } = true;
+
+    partial void OnSearchTextChanged(string? value)
+    {
+        string text = value ?? "";
+        string[] terms = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        bool showChannels = false;
+        foreach (string term in terms)
+        {
+            if (term.Equals("rgb", StringComparison.OrdinalIgnoreCase) || term.Equals("red", StringComparison.OrdinalIgnoreCase) ||
+                term.Equals("green", StringComparison.OrdinalIgnoreCase) || term.Equals("blue", StringComparison.OrdinalIgnoreCase))
+            {
+                showChannels = true;
+                break;
+            }
+        }
+
+        bool found = false;
+        foreach (ViewSettingsGroup group in Groups)
+        {
+            group.Filter(terms, showChannels);
+            found |= group.IsVisible;
+        }
+
+        HasMatches = found;
+    }
+
+    internal void RestoreBrowsing(ViewSettingsViewModel previous)
+    {
+        for (int index = 0; index < Groups.Count; index++)
+        {
+            Groups[index].RestoreFold(previous.Groups[index]);
+        }
+
+        SearchText = previous.SearchText;
+    }
+
+    internal void Reveal(FieldViewModel field)
+    {
+        SearchText = "";
+        foreach (ViewSettingsGroup group in Groups)
+        {
+            if (group.Reveal(field))
+            {
+                break;
+            }
+        }
+    }
+
+    private void RaiseEdited()
+    {
+        UpdateSummaries();
+        if (Edited is not null)
+        {
+            Edited();
+        }
+    }
 }

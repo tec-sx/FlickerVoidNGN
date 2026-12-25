@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Music;
+using Straylight.Editor.Core.Music;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class LiveAsksTests
 {

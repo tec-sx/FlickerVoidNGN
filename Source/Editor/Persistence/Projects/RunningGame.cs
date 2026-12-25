@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
 /// A game the editor started to play a scene: <see cref="Shown"/> completes once it drew its first frame (or ended first), and

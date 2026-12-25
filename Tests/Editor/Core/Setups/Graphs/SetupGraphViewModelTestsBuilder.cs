@@ -1,12 +1,13 @@
-using FlickerVoid.Editor.Core.Setups.Graphs;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.EngineLegacy.Animation;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Graphs;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Extensions.Character.Warps;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Graphs;
+namespace Straylight.Editor.Core.Tests.Setups.Graphs;
 
 /// <summary>
 /// Builds the Pose graph view of a humanoid setup as board 11 draws it, counting the edits it reports: the FullBody and UpperBody
@@ -21,10 +22,9 @@ internal sealed class SetupGraphViewModelTestsBuilder
 
     public SetupGraphViewModel Build()
     {
-        DataTypes types = new();
-        types.AddPoseGraphTypes();
+        SetupTypes types = SetupTestTypes.Create();
         ISetupAssets assets = Substitute.For<ISetupAssets>();
-        assets.GetMasks("Skeletons/Humanoid.fvskeleton").Returns(["UpperBody", "Legs"]);
+        assets.GetMasks("Skeletons/Humanoid.slskeleton").Returns(["UpperBody", "Legs"]);
         return new SetupGraphViewModel(Setup, types, () => Edits++, assets: assets);
     }
 
@@ -56,7 +56,7 @@ internal sealed class SetupGraphViewModelTestsBuilder
 
     private static PoseGraphFile CreateSetup()
     {
-        PoseGraphFile setup = new() { Skeleton = "Skeletons/Humanoid.fvskeleton", Scopes = ["FullBody", "UpperBody", "Detail"] };
+        PoseGraphFile setup = new() { Skeleton = "Skeletons/Humanoid.slskeleton", Scopes = ["FullBody", "UpperBody", "Detail"] };
         setup.Parameters["Move.Speed"] = new SetupParameter();
         setup.Parameters["IK.Feet"] = new SetupParameter { Default = 1 };
         setup.Machines["FullBody"] = new SetupMachine { Scope = "FullBody" };
@@ -66,8 +66,8 @@ internal sealed class SetupGraphViewModelTestsBuilder
         setup.Nodes.Add(new BlendByMaskNode { Id = "Layer", Mask = "UpperBody", Weight = 1, X = 250, Y = 40 });
         setup.Nodes.Add(new AdditiveNode { Id = "Additive", Weight = 0.6f, X = 500, Y = 80 });
         setup.Nodes.Add(new ParameterNode { Id = "Speed", Name = "Move.Speed", X = 500, Y = 290 });
-        setup.Nodes.Add(new StrideWarpNode { Id = "Stride", X = 750, Y = 80 });
-        setup.Nodes.Add(new FeetNode { Id = "Feet", FarthestLod = 1, X = 1000, Y = 80 });
+        setup.Nodes.Add(new StrideWarpNode(SetupTestTypes.Trait) { Id = "Stride", X = 750, Y = 80 });
+        setup.Nodes.Add(new FeetNode(SetupTestTypes.Trait) { Id = "Feet", FarthestLod = 1, X = 1000, Y = 80 });
         setup.Nodes.Add(new LookNode { Id = "Look", X = 1250, Y = 80 });
         setup.Nodes.Add(new JiggleNode { Id = "Jiggle", X = 750, Y = 480 });
         setup.Nodes.Add(new ImpulseNode { Id = "Impulse", X = 1000, Y = 480 });

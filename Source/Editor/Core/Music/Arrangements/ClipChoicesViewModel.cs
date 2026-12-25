@@ -1,9 +1,8 @@
 using System.Globalization;
 
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// The list a clip's triangle opens: the sounds of its layer's group (every sound when it has none), those that fit first, then

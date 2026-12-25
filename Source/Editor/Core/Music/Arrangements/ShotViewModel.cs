@@ -2,12 +2,12 @@ using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Data;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Data;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// A shot layer: its header on the lanes (name, trigger tags, gain and meter) and its Shot, Triggered by and Routing cards in the

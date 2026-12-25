@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Kits/Protagonist/Driving/Straylight.Kits.Driving.csproj" />
+    <ProjectReference Include="../../../../Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
+  </ItemGroup>
+  <!-- Builds the vehicles into Content/Extensions/Vehicles beside the tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

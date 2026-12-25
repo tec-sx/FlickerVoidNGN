@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Straylight.Engine.Graphics.Materials;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
 /// Writes the HLSL the content build compiles for a master: the scene shader's surface code, the master's parameters as a
@@ -18,7 +17,8 @@ public static class MasterCode
 
     /// <summary>
     /// The code for the master whose HLSL is <paramref name="hlslFile"/>, with its parameters starting <paramref name="offset"/>
-    /// bytes in, for the pass whose pixel shader <paramref name="passFile"/> holds.
+    /// bytes in, for the pass whose pixel shader <paramref name="passFile"/> holds. A master with a table among its parameters reads a
+    /// row of it by <c>MasterParametersOffset</c> instead of loading them all.
     /// </summary>
     public static string Generate(string hlslFile, IReadOnlyList<ShaderParameter> parameters, int offset, string passFile = GeometryFile)
     {
@@ -47,29 +47,32 @@ public static class MasterCode
 
         code.AppendLine("};");
         code.AppendLine();
-        code.AppendLine("MasterParameters LoadMasterParameters(uint index)");
+        code.AppendLine(CultureInfo.InvariantCulture, $"static const uint MasterParametersOffset = {offset};");
+        code.AppendLine();
+        code.AppendLine("MasterParameters LoadMasterParameters(FrameData frame, uint place)");
         code.AppendLine("{");
-        code.AppendLine("    ByteAddressBuffer buffer = Buffers[NonUniformResourceIndex(index)];");
+        code.AppendLine("    ByteAddressBuffer buffer = Buffers[frame.Materials];");
         code.AppendLine("    MasterParameters parameters = (MasterParameters)0;");
-        int at = offset;
+        code.AppendLine("    uint at = place * MaterialUnit;");
+        int from = offset;
         foreach (ShaderParameter parameter in parameters)
         {
             string field = ToField(parameter.Name);
             switch (parameter.Type)
             {
                 case ShaderParameterType.Color:
-                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<float3>({at});");
+                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<float3>(at + {from});");
                     break;
                 case ShaderParameterType.Texture:
-                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<uint>({at});");
-                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field}Relief = buffer.Load<uint>({at + sizeof(uint)});");
+                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<uint>(at + {from});");
+                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field}Relief = buffer.Load<uint>(at + {from + sizeof(uint)});");
                     break;
                 default:
-                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<float>({at});");
+                    code.AppendLine(CultureInfo.InvariantCulture, $"    parameters.{field} = buffer.Load<float>(at + {from});");
                     break;
             }
 
-            at += parameter.Components * sizeof(float);
+            from += parameter.Components * sizeof(float);
         }
 
         code.AppendLine("    return parameters;");
@@ -77,9 +80,9 @@ public static class MasterCode
         code.AppendLine();
         code.AppendLine(CultureInfo.InvariantCulture, $"#include \"{hlslFile}\"");
         code.AppendLine();
-        code.AppendLine("Surface SurfaceAt(VertexOutput input, Draw draw, Material material)");
+        code.AppendLine("Surface SurfaceAt(FrameData frame, VertexOutput input, Draw draw, Material material)");
         code.AppendLine("{");
-        code.AppendLine("    MasterParameters parameters = LoadMasterParameters(draw.Material);");
+        code.AppendLine("    MasterParameters parameters = LoadMasterParameters(frame, draw.Material);");
         code.AppendLine("    return SurfaceOf(input, draw, material, parameters);");
         code.AppendLine("}");
         code.AppendLine();

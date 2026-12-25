@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>One file naming another, where in it (<c>Innkeeper › dialogue</c>) and how.</summary>
 public sealed record ContentLink(string From, string To, string Where, ContentLinkKind Kind);

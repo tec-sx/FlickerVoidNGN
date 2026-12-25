@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// The seconds of an animation, labelled at round steps from <c>0.0</c> with lines between; a drag snaps to its frames or to tenths

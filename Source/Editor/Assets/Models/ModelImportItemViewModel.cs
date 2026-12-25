@@ -4,18 +4,16 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Buildings.Rows;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Buildings.Rows;
+using Straylight.Editor.Persistence.Json;
+using Straylight.Tools.Builder.Formats;
 
 using SharpGLTF.Validation;
 
-namespace FlickerVoid.Editor.Assets.Models;
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>
-/// One model in the import popup: its import settings (<see cref="ModelImportSettings"/>, the hidden <c>.fvimport</c> beside it),
+/// One model in the import popup: its import settings (<see cref="ModelImportSettings"/>, the hidden <c>.slimport</c> beside it),
 /// written as they change so the content build makes the model again for the preview; what its file holds; the skeletons its
 /// characters may be posed on; and its takes, each kept with a clip written for it on confirming, or left out of its rig.
 /// Cancelling puts its settings back as they were.
@@ -321,8 +319,7 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
                 continue;
             }
 
-            string schema = _context.GetSchemaPath(clipPath, "clip");
-            byte[] clip = WriteClip(schema, source);
+            byte[] clip = WriteClip(source);
             _context.Content.Write(clipPath, clip);
         }
     }
@@ -435,13 +432,12 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         return new string(letters);
     }
 
-    private static byte[] WriteClip(string schema, string source)
+    private static byte[] WriteClip(string source)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
             writer.WriteStartObject();
-            writer.WriteString("$schema", schema);
             writer.WriteString("source", source);
             writer.WriteEndObject();
         }
@@ -458,7 +454,7 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
         try
         {
-            return JsonSerializer.Deserialize(saved, RenderingJsonContext.Default.ModelImportSettings);
+            return JsonSerializer.Deserialize(saved, FormatsJsonContext.Default.ModelImportSettings);
         }
         catch (JsonException)
         {
@@ -482,7 +478,7 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     private bool IsBuilt()
     {
-        string built = System.IO.Path.ChangeExtension(Path, ".fvmodel");
+        string built = System.IO.Path.ChangeExtension(Path, ".slmodel");
         string fullPath = _context.Content.GetFullPath(built);
         return File.Exists(fullPath);
     }
@@ -542,7 +538,6 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         string clips = ClipsFolder.Trim().Trim('/');
         return new ModelImportSettings
         {
-            Schema = _context.GetSchemaPath(_settingsPath, "import"),
             Normals = Normals,
             SmoothingAngle = Math.Clamp(SmoothingAngle, 0, 180),
             Scale = Math.Clamp(Scale, 0.0001f, 10000),
@@ -566,14 +561,30 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     private void Write(ModelImportSettings settings)
     {
+        byte[] bytes = Serialize(settings);
+        if (_saved is not null)
+        {
+            bytes = JsonText.Update(_saved, bytes, Rewrite);
+        }
+
+        _context.Content.Write(_settingsPath, bytes);
+        _written = true;
+    }
+
+    private static byte[] Serialize(ModelImportSettings settings)
+    {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
-            JsonSerializer.Serialize(writer, settings, RenderingJsonContext.Default.ModelImportSettings);
+            JsonSerializer.Serialize(writer, settings, FormatsJsonContext.Default.ModelImportSettings);
         }
 
-        byte[] bytes = stream.ToArray();
-        _context.Content.Write(_settingsPath, bytes);
-        _written = true;
+        return stream.ToArray();
+    }
+
+    private static byte[] Rewrite(byte[] saved)
+    {
+        ModelImportSettings read = Parse(saved) ?? new ModelImportSettings();
+        return Serialize(read);
     }
 }

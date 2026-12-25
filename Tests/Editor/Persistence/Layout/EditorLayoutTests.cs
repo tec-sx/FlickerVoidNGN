@@ -1,6 +1,7 @@
-using FlickerVoid.Editor.Persistence.Layout;
+using Straylight.Editor.Core.Viewports;
+using Straylight.Editor.Persistence.Layout;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Layout;
+namespace Straylight.Editor.Persistence.Tests.Layout;
 
 public sealed class EditorLayoutTests : IDisposable
 {
@@ -66,6 +67,24 @@ public sealed class EditorLayoutTests : IDisposable
     }
 
     [Fact]
+    public void DragKeepsLiveSizesAndCommitsTheLatestPreferencesAtTheEnd()
+    {
+        EditorLayout layout = _builder.Build();
+        layout.BeginResize();
+        layout.DayDockHeight = 280;
+        layout.DayDockHeight = 250;
+        layout.SideWidth = 360;
+        layout.DayDockHeight.Should().Be(250);
+        _builder.Build().DayDockHeight.Should().Be(EditorLayout.DefaultDayDockHeight);
+        layout.EndResize();
+        EditorLayout next = _builder.Build();
+        next.DayDockHeight.Should().Be(250);
+        next.SideWidth.Should().Be(360);
+        layout.DayDockHeight = 310;
+        _builder.Build().DayDockHeight.Should().Be(310);
+    }
+
+    [Fact]
     public void KeepsTheAudioBufferChosenAndStartsAt1024Frames()
     {
         EditorLayout layout = _builder.Build();
@@ -97,13 +116,30 @@ public sealed class EditorLayoutTests : IDisposable
     {
         EditorLayout layout = _builder.Build();
 
-        layout.SetStandIn("Fox.fvanim", "Use.Door", "Door", new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
-        layout.SetStandIn("Fox.fvanim", "Use.PickUp", "Item", new TimelineStandIn { Entity = "Cellar Key" });
+        layout.SetStandIn("Fox.slanim", "Use.Door", "Door", new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
+        layout.SetStandIn("Fox.slanim", "Use.PickUp", "Item", new TimelineStandIn { Entity = "Cellar Key" });
 
         EditorLayout next = _builder.Build();
-        next.GetStandIn("Fox.fvanim", "Use.Door", "Door").Should().BeEquivalentTo(new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
-        next.GetStandIn("Fox.fvanim", "Use.PickUp", "Item")!.Entity.Should().Be("Cellar Key");
-        next.GetStandIn("Fox.fvanim", "Use.PickUp", "Door").Should().BeNull();
-        next.GetStandIn("Innkeeper.fvanim", "Use.Door", "Door").Should().BeNull();
+        next.GetStandIn("Fox.slanim", "Use.Door", "Door").Should().BeEquivalentTo(new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
+        next.GetStandIn("Fox.slanim", "Use.PickUp", "Item")!.Entity.Should().Be("Cellar Key");
+        next.GetStandIn("Fox.slanim", "Use.PickUp", "Door").Should().BeNull();
+        next.GetStandIn("Innkeeper.slanim", "Use.Door", "Door").Should().BeNull();
+    }
+
+    [Fact]
+    public void KeepsEachModesShadingAndStartsWithGameInCompositionAndGreyboxInGreybox()
+    {
+        EditorLayout layout = _builder.Build();
+        ViewportShading composition = layout.CompositionShading;
+        ViewportShading greybox = layout.GreyboxShading;
+
+        layout.CompositionShading = ViewportShading.Greybox;
+        layout.GreyboxShading = ViewportShading.Game;
+
+        composition.Should().Be(ViewportShading.Game);
+        greybox.Should().Be(ViewportShading.Greybox);
+        EditorLayout next = _builder.Build();
+        next.CompositionShading.Should().Be(ViewportShading.Greybox);
+        next.GreyboxShading.Should().Be(ViewportShading.Game);
     }
 }

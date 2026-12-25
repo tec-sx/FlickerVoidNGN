@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Persistence.Layout;
+using Straylight.Editor.Persistence.Layout;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Layout;
+namespace Straylight.Editor.Persistence.Tests.Layout;
 
 /// <summary>Builds the editor's layout over a file in a temporary folder.</summary>
 internal sealed class EditorLayoutTestsBuilder : IDisposable

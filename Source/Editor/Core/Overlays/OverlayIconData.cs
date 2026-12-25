@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>One icon as Icon.hlsl reads it: where, how many pixels across, its tint and the bindless index of its texture.</summary>
 [StructLayout(LayoutKind.Sequential)]

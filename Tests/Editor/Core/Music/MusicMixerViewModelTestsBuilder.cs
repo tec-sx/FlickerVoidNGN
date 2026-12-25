@@ -2,15 +2,10 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the mixer of an arrangement's layers at 240 BPM over a preview that plays one-bar loops from a Content folder of its own;
@@ -18,12 +13,7 @@ namespace FlickerVoid.Editor.Core.Tests.Music;
 /// </summary>
 internal sealed class MusicMixerViewModelTestsBuilder : IDisposable
 {
-    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() =>
-    {
-        Game game = new(NullLoggerFactory.Instance);
-        game.Data.AddResolver(AudioJsonContext.Default);
-        return game.Data.Options;
-    });
+    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() => MusicFiles.Options);
 
     private readonly MusicTestContent _content = new MusicTestContent().WithWav("Loop.wav", 1);
 
@@ -66,7 +56,7 @@ internal sealed class MusicMixerViewModelTestsBuilder : IDisposable
     public void Play(MusicMixerViewModel mixer)
     {
         mixer.Attach(Preview);
-        Preview.Music.Preview("Music/Street.fvmusic", Arrangement);
+        Preview.Music.Preview("Music/Street.slmusic", Arrangement);
     }
 
     /// <summary>Runs the preview and the mixer for ticks of 10 ms, sleeping between them so the device plays on.</summary>

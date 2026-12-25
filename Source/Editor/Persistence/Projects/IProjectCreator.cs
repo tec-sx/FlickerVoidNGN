@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Creates new projects.</summary>
 public interface IProjectCreator

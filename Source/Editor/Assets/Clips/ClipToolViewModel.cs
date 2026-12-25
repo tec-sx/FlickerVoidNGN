@@ -6,12 +6,11 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// The Clip tab over a clip file (the animation mockups' boards 1 and 5): its source and playback, tags, compression, events,
@@ -298,14 +297,14 @@ public sealed partial class ClipToolViewModel : ObservableObject
         }
 
         List<string> tags = [.. Tags, tag];
-        WriteList(tags, AnimationJsonContext.Default.ListString, "tags");
+        WriteList(tags, FormatsJsonContext.Default.ListString, "tags");
     }
 
     /// <summary>Gives the clip these tags in place of its own, as the tag picker picks them.</summary>
     public void SetTags(IReadOnlyList<string> tags)
     {
         List<string> list = [.. tags];
-        WriteList(list, AnimationJsonContext.Default.ListString, "tags");
+        WriteList(list, FormatsJsonContext.Default.ListString, "tags");
     }
 
     /// <summary>Gives the joint a tolerance of its own, at the preset's to begin with.</summary>
@@ -364,7 +363,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
         List<string> tags = [.. Tags];
         if (tags.Remove(tag))
         {
-            WriteList(tags, AnimationJsonContext.Default.ListString, "tags");
+            WriteList(tags, FormatsJsonContext.Default.ListString, "tags");
         }
     }
 
@@ -456,7 +455,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
     {
         ClipFileWarp added = new();
         List<ClipFileWarp> warps = [.. Document.File.Warps, added];
-        WriteList(warps, AnimationJsonContext.Default.ListClipFileWarp, "warps");
+        WriteList(warps, FormatsJsonContext.Default.ListClipFileWarp, "warps");
         SelectedWarp = Warps.FirstOrDefault(row => row.Index == warps.Count - 1);
     }
 
@@ -471,7 +470,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
         List<ClipFileWarp> warps = [.. Document.File.Warps];
         warps.Remove(found);
         SelectedWarp = null;
-        WriteList(warps, AnimationJsonContext.Default.ListClipFileWarp, "warps");
+        WriteList(warps, FormatsJsonContext.Default.ListClipFileWarp, "warps");
     }
 
     [RelayCommand]
@@ -567,7 +566,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
         }
 
         int index = chosen is null ? -1 : events.IndexOf(chosen);
-        WriteList(events, AnimationJsonContext.Default.ListClipFileEvent, "events");
+        WriteList(events, FormatsJsonContext.Default.ListClipFileEvent, "events");
         SelectedEvent = Events.FirstOrDefault(row => row.Index == index);
     }
 
@@ -599,12 +598,12 @@ public sealed partial class ClipToolViewModel : ObservableObject
 
         change(found);
         List<ClipFileWarp> warps = [.. Document.File.Warps];
-        WriteList(warps, AnimationJsonContext.Default.ListClipFileWarp, "warps");
+        WriteList(warps, FormatsJsonContext.Default.ListClipFileWarp, "warps");
     }
 
     private void WriteCurve(string name, List<ClipFileKey> keys)
     {
-        JsonNode? node = JsonSerializer.SerializeToNode(keys, AnimationJsonContext.Default.ListClipFileKey);
+        JsonNode? node = JsonSerializer.SerializeToNode(keys, FormatsJsonContext.Default.ListClipFileKey);
         Document.Edit(json => CharacterJson.Set(json, node, "curves", name));
     }
 

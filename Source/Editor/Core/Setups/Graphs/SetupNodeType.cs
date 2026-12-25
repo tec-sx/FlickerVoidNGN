@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>A node type in the Nodes dock: its <c>$type</c>, its look, and how many nodes of it the graph has.</summary>
 public sealed partial class SetupNodeType(string type, SetupNodeLook look) : ObservableObject

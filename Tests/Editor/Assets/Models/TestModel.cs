@@ -8,7 +8,7 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Editor.Assets.Tests.Models;
+namespace Straylight.Editor.Assets.Tests.Models;
 
 /// <summary>
 /// Writes small glTF models for the import tests: parts of triangles under named nodes, a skinned part on a Hips joint and a

@@ -1,16 +1,19 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Straylight.Editor.Core.Setups.Files;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Core.Setups.Motions;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Editor.Core.Setups.Motions;
 
 /// <summary>
 /// The setup editor's Motion map view (board 13): every motion of the maps the setup previews with, each entry with its tags, what it
@@ -388,18 +391,18 @@ public sealed partial class SetupMotionMapViewModel : ObservableObject
     public void AddEntryTag(string tag)
     {
         string name = tag.Trim();
-        if (SelectedEntry is not { } row || name.Length == 0 || row.Entry.Tags.Contains(new Tag(name)))
+        if (SelectedEntry is not { } row || name.Length == 0 || row.Entry.Tags.Contains(SetupTags.Get(name)))
         {
             return;
         }
 
-        row.Entry.Tags.Add(new Tag(name));
+        row.Entry.Tags.Add(SetupTags.Get(name));
         Edited(row, row.Motion, row.Name);
     }
 
     public void RemoveEntryTag(string tag)
     {
-        if (SelectedEntry is { } row && row.Entry.Tags.Remove(new Tag(tag)))
+        if (SelectedEntry is { } row && row.Entry.Tags.Remove(SetupTags.Get(tag)))
         {
             Edited(row, row.Motion, row.Name);
         }
@@ -637,7 +640,7 @@ public sealed partial class SetupMotionMapViewModel : ObservableObject
             {
                 row.IsCandidate = Holds(row);
                 row.IsWinner = MarksWinners && ReferenceEquals(row.Entry, winner);
-                row.Chips = [.. row.Entry.Tags.Select(tag => new MotionTagChip(tag.Name, HoldsTag(tag)))];
+                row.Chips = [.. row.Entry.Tags.Select(tag => new MotionTagChip(SetupTags.Name(tag), HoldsTag(tag)))];
             }
         }
 
@@ -650,7 +653,7 @@ public sealed partial class SetupMotionMapViewModel : ObservableObject
 
     private MotionEntry? FindWinner(string motion) => Stack.FindEntry(motion, HoldsTag);
 
-    private bool HoldsTag(Tag tag) => PreviewTags.Contains(tag.Name, StringComparer.OrdinalIgnoreCase);
+    private bool HoldsTag(Tag tag) => PreviewTags.Contains(SetupTags.Name(tag), StringComparer.OrdinalIgnoreCase);
 
     private bool Holds(MotionEntryRow row) => row.Entry.Tags.All(HoldsTag);
 
@@ -658,7 +661,7 @@ public sealed partial class SetupMotionMapViewModel : ObservableObject
     {
         if (!Holds(row))
         {
-            string[] missing = [.. row.Entry.Tags.Where(tag => !HoldsTag(tag)).Select(static tag => tag.Name)];
+            string[] missing = [.. row.Entry.Tags.Where(tag => !HoldsTag(tag)).Select(static tag => SetupTags.Name(tag))];
             return $"needs {string.Join(", ", missing)}";
         }
 

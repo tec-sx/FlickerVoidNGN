@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// The replay's rows from its frames, times counted back from the newest: each machine's states with their variations, the tags

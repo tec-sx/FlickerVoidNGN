@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>The Character tab's Files: what the character extends, its skeleton and setup, its motion maps and what it changed.</summary>
 public sealed partial class CharacterFilesViewModel(CharacterDocument document) : ObservableObject
@@ -36,7 +36,7 @@ public sealed partial class CharacterFilesViewModel(CharacterDocument document) 
     public void Refresh()
     {
         Changes.Clear();
-        foreach (EngineLegacy.Animation.Characters.CharacterChange change in document.Changes)
+        foreach (CharacterChange change in document.Changes)
         {
             Changes.Add(new CharacterChangeRow(change, document.Reset));
         }

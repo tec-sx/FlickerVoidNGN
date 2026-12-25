@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
 /// A corner of an overlay triangle: a world position, how it is drawn and a linear colour with alpha; mirrors what Overlay.hlsl reads.

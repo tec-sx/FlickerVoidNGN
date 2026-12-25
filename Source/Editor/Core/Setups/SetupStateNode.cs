@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A state of the machine on the canvas: its name, the scope it plays into, its place and its rows, and whether it plays live.</summary>
 public sealed partial class SetupStateNode(string name, SetupState state, string scope, IReadOnlyList<SetupStateRow> rows) : ObservableObject

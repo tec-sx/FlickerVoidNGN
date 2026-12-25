@@ -1,6 +1,6 @@
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Textures;
 
-namespace FlickerVoid.Tools.Builder.Importing;
+namespace Straylight.Tools.Builder.Importing;
 
 /// <summary>One file's import: where its source is, and what it reads and writes, which the build cache records.</summary>
 public sealed class AssetImportContext
@@ -60,8 +60,12 @@ public sealed class AssetImportContext
         _dependencies.Add(path);
     }
 
-    /// <summary>The full path of a file the source names by its path under the source folder, such as the model a clip is cut from.</summary>
-    public string GetSourceFullPath(string path) => AssetPaths.ToFullPath(_sourceDirectory, path);
+    /// <summary>The full path of a file the source names by its path under the source folder, such as the model a clip is cut from; a path in another case than the file's throws.</summary>
+    public string GetSourceFullPath(string path)
+    {
+        AssetPaths.CheckCase(_sourceDirectory, path);
+        return AssetPaths.ToFullPath(_sourceDirectory, path);
+    }
 
     /// <summary>Whether the file is in the source folder.</summary>
     public bool IsSource(string fullPath)

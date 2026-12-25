@@ -1,10 +1,10 @@
 using System.Text;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Tags;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>Builds the sound groups of a project whose Content is held in memory: its files by content path, its sounds and its tags.</summary>
 internal sealed class SoundGroupsTestsBuilder

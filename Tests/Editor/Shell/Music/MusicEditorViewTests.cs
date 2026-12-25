@@ -3,15 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
-using FlickerVoid.Editor.Controls;
-using FlickerVoid.Editor.Controls.Mix;
-using FlickerVoid.Editor.Controls.Timelines;
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Editor.Music;
+using Straylight.Editor.Controls;
+using Straylight.Editor.Controls.Mix;
+using Straylight.Editor.Controls.Timelines;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music;
 
-namespace FlickerVoid.Editor.Tests.Music;
+namespace Straylight.Editor.Tests.Music;
 
 public sealed class MusicEditorViewTests
 {
@@ -143,7 +143,7 @@ public sealed class MusicEditorViewTests
 
             _builder.DoubleClick(lanes, free);
 
-            EngineLegacy.Audio.Music.MusicClip made = _builder.Arrangement.Layers[1].Clips.Should().ContainSingle().Subject;
+            Straylight.Editor.Music.Files.MusicClip made = _builder.Arrangement.Layers[1].Clips.Should().ContainSingle().Subject;
             (made.Sound, made.Bar, made.Bars).Should().Be(("", 3.0, 1.0));
             _builder.RightClick(lanes, new Point(range.ToX(2.5), drums.Top + 40));
             _builder.View.ShownMenu!.Items.OfType<MenuItem>().Select(item => (item.Header, item.InputGesture?.ToString())).Should().Equal(

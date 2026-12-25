@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 public sealed class AssetImportTests : IDisposable
 {

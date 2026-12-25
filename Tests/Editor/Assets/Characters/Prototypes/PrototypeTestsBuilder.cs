@@ -1,14 +1,11 @@
 using System.Numerics;
-using System.Text.Json;
 
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Assets.Characters.Prototypes;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
-/// <summary>Builds prototype bodies from the engine's skeletons as the content build copies them beside the tests, and measures their poses.</summary>
+/// <summary>Builds prototype bodies from the Creatures kit's skeletons as they are copied beside the tests, and measures their poses.</summary>
 internal sealed class PrototypeTestsBuilder
 {
     private readonly CharacterPrototype _settings = new();
@@ -43,10 +40,10 @@ internal sealed class PrototypeTestsBuilder
 
     public PrototypeBody Build()
     {
-        string name = _settings.Kind.ToString();
-        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation", name + SkeletonFile.Extension);
+        string skeleton = PrototypeCharacter.GetSkeleton(_settings.Kind);
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", skeleton);
         using FileStream stream = File.OpenRead(path);
-        SkeletonFile file = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.SkeletonFile)!;
+        SkeletonFile file = SkeletonFile.Read(stream, skeleton);
         return PrototypeBody.Build(_settings, file);
     }
 

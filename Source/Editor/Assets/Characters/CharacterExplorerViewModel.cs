@@ -2,12 +2,13 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The character's explorer in the outliner's place: its animations, the clips and blend spaces in its clips folder, folders

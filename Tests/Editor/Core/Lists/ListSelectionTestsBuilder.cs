@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Lists;
+using Straylight.Editor.Core.Lists;
 
-namespace FlickerVoid.Editor.Core.Tests.Lists;
+namespace Straylight.Editor.Core.Tests.Lists;
 
 /// <summary>Builds a selection over the shown rows "a" to "f", with nothing selected.</summary>
 internal sealed class ListSelectionTestsBuilder

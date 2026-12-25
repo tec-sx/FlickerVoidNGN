@@ -1,0 +1,1 @@
+{ "type": "attribute", "id": "Body.Strength", "name": { "key": "Body.Strength.Name", "text": "Strength" }, "description": { "key": "Body.Strength.Description", "text": "What you can lift, and for how long." }, "most": 10, "start": 4 }

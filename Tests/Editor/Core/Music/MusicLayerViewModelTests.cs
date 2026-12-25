@@ -1,11 +1,10 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Facts;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using System.Text.Json.Nodes;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
+
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class MusicLayerViewModelTests
 {
@@ -29,7 +28,7 @@ public sealed class MusicLayerViewModelTests
     public void ShowsTheScatterValuesWithTheSeedOnlyForARandomOrder()
     {
         MusicLayerViewModelTestsBuilder builder = new();
-        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.slsound"] });
 
         IEnumerable<string> random = dogs.ScatterForm.Fields.Select(field => field.Label).ToList();
         dogs.Layer.ScatterOrder = MusicScatterOrder.PingPong;
@@ -136,7 +135,7 @@ public sealed class MusicLayerViewModelTests
     {
         MusicLayerViewModelTestsBuilder builder = new();
         MusicLayerViewModel bass = builder.Build(new MusicLayer { Name = "Bass" });
-        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.slsound"] });
         MusicLayerViewModel drums = builder.Build(new MusicLayer { Name = "Drums", Icon = "Drum" });
 
         new[] { bass.Icon, dogs.Icon, drums.Icon }.Should().Equal("Clip", "Scatter", "Drum");
@@ -153,8 +152,7 @@ public sealed class MusicLayerViewModelTests
     [Fact]
     public void SaysWhenALayerPlaysAndInWhichCues()
     {
-        ConditionSet fromDusk = new();
-        fromDusk.Conditions.Add(new FactCondition { Fact = new Tag("Time.Hour"), Compare = FactCompare.GreaterOrEqual, Value = 18 });
+        JsonNode? fromDusk = JsonNode.Parse("[ { \"type\": \"fact\", \"fact\": \"Time.Hour\", \"compare\": \"greaterOrEqual\", \"value\": 18 } ]");
         MusicLayerViewModelTestsBuilder builder = new();
         builder.WithCue("Street", 1, 4).WithCue("Inn", 5, 4);
 
@@ -162,7 +160,7 @@ public sealed class MusicLayerViewModelTests
         MusicLayerViewModel drums = builder.Build(new MusicLayer { Name = "Drums", Clips = [new MusicClip { Sound = "Drums.ogg", Bar = 5, Bars = 4 }] });
         MusicLayerViewModel pad = builder.Build(new MusicLayer { Name = "Pad", Clips = [new MusicClip { Sound = "Pad.ogg" }], When = fromDusk, Triggers = [new Tag("Music.Pad")] });
         MusicLayerViewModel hits = builder.Build(new MusicLayer { Name = "Hits" });
-        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.slsound"] });
         MusicLayerViewModel hats = builder.Build(new MusicLayer { Name = "Hats", Triggers = [new Tag("Music.Hats")] });
         MusicLayerViewModel[] layers = [bass, drums, pad, hits, dogs, hats];
 

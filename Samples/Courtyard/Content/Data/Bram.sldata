@@ -1,0 +1,13 @@
+{ "type": "interactable", "id": "Interactable.Bram", "name": { "key": "Interactable.Bram.Name", "text": "Bram" }, "kind": "Thing.Keeper",
+  "offers": [ { "action": "Interaction.Action.Talk", "display": { "key": "Interactable.Bram.Talk", "text": "Talk" }, "effects": [ { "type": "talk" } ] },
+    { "input": "Input.Turn", "action": "Interaction.Action.Beg", "display": { "key": "Interactable.Bram.Beg", "text": "Ask for a coin" }, "check": "Check.AskPay",
+      "needs": { "key": "Interactable.Bram.Begged", "text": "Asked already" }, "effects": [ { "type": "giveMoney", "amount": 1 } ] },
+    { "input": "Input.Ask", "action": "Interaction.Action.AskApple", "display": { "key": "Interactable.Bram.AskApple", "text": "Ask for the apple" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canAct", "act": "Acts/Handover.slact", "cast": { "Apple": "000000000000001a" } } ],
+      "effects": [ { "type": "startAct", "act": "Acts/Handover.slact", "cast": { "Apple": "000000000000001a" } } ] },
+    { "input": "Input.Ask", "action": "Interaction.Action.AskAlong", "display": { "key": "Interactable.Bram.AskAlong", "text": "Walk with us" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "inAct", "act": "Acts/Lead.slact", "state": "hold" }, { "type": "inAct", "on": "target", "not": true } ],
+      "effects": [ { "type": "joinAct", "role": "Third", "on": "instigator" } ] },
+    { "input": "Input.Ask", "action": "Interaction.Action.LetGo", "display": { "key": "Interactable.Bram.LetGo", "text": "Let him go his way" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "inAct", "act": "Acts/Lead.slact", "state": "hold", "on": "target" } ],
+      "effects": [ { "type": "leaveAct", "on": "target" } ] } ] }

@@ -1,12 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Actors;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The Character tab's IK (board 2): limbs with their root, end and solver; animation-driven targets with where their weight
@@ -150,19 +149,19 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
 
     public bool IsPosesChanged => document.IsChanged("ik", "look", "poses");
 
-    public bool IsFeetLeftChanged => document.IsChanged("ik", "feet", "left");
+    public bool IsFeetLeftChanged => document.IsChanged("feet", "left");
 
-    public bool IsFeetRightChanged => document.IsChanged("ik", "feet", "right");
+    public bool IsFeetRightChanged => document.IsChanged("feet", "right");
 
-    public bool IsFeetFrontLeftChanged => document.IsChanged("ik", "feet", "frontLeft");
+    public bool IsFeetFrontLeftChanged => document.IsChanged("feet", "frontLeft");
 
-    public bool IsFeetFrontRightChanged => document.IsChanged("ik", "feet", "frontRight");
+    public bool IsFeetFrontRightChanged => document.IsChanged("feet", "frontRight");
 
-    public bool IsLockChanged => document.IsChanged("ik", "feet", "lock");
+    public bool IsLockChanged => document.IsChanged("feet", "lock");
 
-    public bool IsAlignChanged => document.IsChanged("ik", "feet", "align");
+    public bool IsAlignChanged => document.IsChanged("feet", "align");
 
-    public bool IsPelvisChanged => document.IsChanged("ik", "feet", "pelvis");
+    public bool IsPelvisChanged => document.IsChanged("feet", "pelvis");
 
     /// <summary>The most the look turns left or right, 0 to 180 degrees.</summary>
     public float Yaw
@@ -262,9 +261,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         set => SetIk(value, value == Pelvis, "feet", "pelvis");
     }
 
-    private CharacterLimb? Limb => SelectedLimb is { } row ? document.File.Ik.Limbs.GetValueOrDefault(row.Name) : null;
+    private ActorLimb? Limb => SelectedLimb is { } row ? document.File.Ik.Limbs.GetValueOrDefault(row.Name) : null;
 
-    private CharacterDrivenTarget? DrivenTarget => SelectedTarget is { } row ? document.File.Ik.AnimationDriven.GetValueOrDefault(row.Name) : null;
+    private ActorDrivenTarget? DrivenTarget => SelectedTarget is { } row ? document.File.Ik.AnimationDriven.GetValueOrDefault(row.Name) : null;
 
     /// <summary>Shows the file as it is now, keeping the limb and target chosen where they still are.</summary>
     public void Refresh()
@@ -273,13 +272,13 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         string? limb = SelectedLimb?.Name;
         string? target = SelectedTarget?.Name;
         List<CharacterIkRow> limbs = [];
-        foreach ((string name, CharacterLimb found) in ik.Limbs)
+        foreach ((string name, ActorLimb found) in ik.Limbs)
         {
             limbs.Add(new CharacterIkRow(name, $"{found.Root} to {found.End}", DescribeSolver(found.Solver)));
         }
 
         List<CharacterIkRow> targets = [];
-        foreach ((string name, CharacterDrivenTarget found) in ik.AnimationDriven)
+        foreach ((string name, ActorDrivenTarget found) in ik.AnimationDriven)
         {
             targets.Add(new CharacterIkRow(name, found.Target, ""));
         }
@@ -343,7 +342,7 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
             {
                 if (footLimbs[foot] == old)
                 {
-                    CharacterJson.Set(json, name, "feet", footNames[foot]);
+                    CharacterJson.Set(own, name, "feet", footNames[foot]);
                 }
             }
         });
@@ -457,6 +456,13 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         // A list's choice is cleared as its items are made anew; that writes nothing.
         if (same || value is null)
         {
+            return;
+        }
+
+        // The feet are the Character extension's own block, beside the IK rather than in it.
+        if (section == "feet")
+        {
+            document.Edit(own => CharacterJson.Set(own, value, section, property));
             return;
         }
 

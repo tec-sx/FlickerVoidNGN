@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>A joint an impulse moves, in turn: its share of the push and how long after the first it comes, in milliseconds.</summary>
 public sealed partial class CharacterImpulseJointRow(string joint, float weight, float delayMs, Action changed) : ObservableObject

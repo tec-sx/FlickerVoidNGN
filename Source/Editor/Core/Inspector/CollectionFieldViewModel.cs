@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// A list or array of anything but plain strings, such as a shot's keys or an area's tags: a field per item, added at the end and
@@ -32,6 +32,7 @@ public sealed partial class CollectionFieldViewModel(IEditableValue property, Fi
         object item = CreateItem();
         items.Add(item);
         EditableJson.WriteItems(Property, items);
+        Refresh();
     }
 
     [RelayCommand]
@@ -46,6 +47,7 @@ public sealed partial class CollectionFieldViewModel(IEditableValue property, Fi
         List<object?> items = EditableJson.ReadItems(Property);
         items.RemoveAt(index);
         EditableJson.WriteItems(Property, items);
+        Refresh();
     }
 
     /// <summary>Makes a field per item when the count changes, else shows each item's value.</summary>

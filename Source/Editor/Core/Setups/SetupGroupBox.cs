@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A group of a machine's states, drawn round them on the canvas.</summary>
 public sealed record SetupGroupBox(string Name, double X, double Y, double Width, double Height)

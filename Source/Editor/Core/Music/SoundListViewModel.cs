@@ -3,12 +3,10 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// The lists under the side panel's tabs: the project's sounds to drop on a lane, each with its group and its bars at the
@@ -29,7 +27,7 @@ public sealed partial class SoundListViewModel : ObservableObject
     private readonly SoundGroups _groups;
     private IReadOnlyList<string> _selectedPaths = [];
     private SoundItem? _playing;
-    private SoundHandle _handle;
+    private int _handle;
     private double _played;
     private double _length;
     private bool _loops;
@@ -208,8 +206,8 @@ public sealed partial class SoundListViewModel : ObservableObject
         }
 
         bool? loop = LoopOf(item);
-        SoundHandle handle = loop is { } loops ? preview.Audio.Play(item.Path, loops) : preview.Audio.Play(item.Path);
-        if (handle.IsNone)
+        int handle = loop is { } loops ? preview.Play(item.Path, loops) : preview.Play(item.Path);
+        if (handle == 0)
         {
             return;
         }
@@ -232,9 +230,9 @@ public sealed partial class SoundListViewModel : ObservableObject
             return;
         }
 
-        _services.Preview?.Invoke()?.Audio.Stop(_handle);
+        _services.Preview?.Invoke()?.Stop(_handle);
         _playing = null;
-        _handle = SoundHandle.None;
+        _handle = 0;
         item.IsPlaying = false;
         item.Progress = 0;
         item.Pulse = 1;
@@ -248,7 +246,7 @@ public sealed partial class SoundListViewModel : ObservableObject
             return;
         }
 
-        if (!preview.Audio.IsPlaying(_handle))
+        if (!preview.IsPlaying(_handle))
         {
             StopPlaying();
             return;

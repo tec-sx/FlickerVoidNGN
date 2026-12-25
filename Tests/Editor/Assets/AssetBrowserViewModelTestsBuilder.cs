@@ -1,16 +1,17 @@
-using System.Text.Json;
+using System;
+using System.IO;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Vehicles;
-using FlickerVoid.EngineLegacy.Vehicles.Serialization;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests;
+using Straylight.Editor.Core.Music;
+
+namespace Straylight.Editor.Assets.Tests;
 
 /// <summary>Builds the asset browser over a temporary content folder.</summary>
 internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
 {
+    public const int PlayedSound = 7;
+
     private const string CodeFolderName = "_Code";
     private const string ContentFolderName = "_Content";
 
@@ -22,6 +23,9 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
         _folder = Path.Combine(Path.GetTempPath(), folderName);
         Directory.CreateDirectory(_folder);
     }
+
+    /// <summary>What the browser plays a sound through; each play answers sound 7, which plays until the test says.</summary>
+    public ISoundPreview Sounds { get; } = Substitute.For<ISoundPreview>();
 
     public AssetBrowserViewModelTestsBuilder WithFile(string path, string text = "{}")
     {
@@ -40,18 +44,25 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
         Directory.CreateDirectory(source);
         File.WriteAllText(fullPath, "{}");
         string manifest = Path.Combine(_folder, ContentBuildManifest.FileName);
-        File.WriteAllLines(manifest, [$"folder={source}|{outputFolder}"]);
+        File.WriteAllLines(manifest, new string[] { "folder=" + source + "|" + outputFolder });
         return this;
     }
 
     /// <summary>A file in the project's code folder, which the browser shows as its Code root.</summary>
-    /// <summary>The engine's skeletons where a project finds them, as New character reads them.</summary>
-    public AssetBrowserViewModelTestsBuilder WithEngineSkeletons()
+    /// <summary>Copies the Creatures kit's skeletons into the content, where a game built on them holds them.</summary>
+    public AssetBrowserViewModelTestsBuilder WithBodySkeletons()
     {
-        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
-        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        string[] bodies = new string[] { "Biped", "Quadruped", "Volant" };
+        for (int index = 0; index < bodies.Length; index++)
         {
-            WithFile("Engine/Animation/" + Path.GetFileName(file), File.ReadAllText(file));
+            string source = Path.Combine(AppContext.BaseDirectory, "Content", "Kits", "Creatures", bodies[index]);
+            string[] files = Directory.GetFiles(source, "*.slskeleton");
+            for (int file = 0; file < files.Length; file++)
+            {
+                string text = File.ReadAllText(files[file]);
+                string name = Path.GetFileName(files[file]);
+                WithFile("Kits/Creatures/" + bodies[index] + "/" + name, text);
+            }
         }
 
         return this;
@@ -59,61 +70,97 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
 
     public AssetBrowserViewModelTestsBuilder WithCodeFile(string path, string text = "")
     {
-        return WithFile(Path.Combine(CodeFolderName, path), text);
+        string codePath = Path.Combine(CodeFolderName, path);
+        return WithFile(codePath, text);
     }
 
-    /// <summary>What the browser plays a sound through; each play answers a new handle that plays until the test says.</summary>
-    public ISoundPreview Sounds { get; } = Substitute.For<ISoundPreview>();
+    /// <summary>A file in the content folder that <see cref="BuildWithCode"/> browses.</summary>
+    public AssetBrowserViewModelTestsBuilder WithContentFile(string path)
+    {
+        string contentPath = Path.Combine(ContentFolderName, path);
+        return WithFile(contentPath);
+    }
 
-    public AssetBrowserViewModel Build() => new(new ContentManager(_folder));
+    /// <summary>Makes the content one built from a folder beside it and from the content of a kit copied into the code folder, with a material in it.</summary>
+    public AssetBrowserViewModelTestsBuilder WithCopiedKit()
+    {
+        WithCodeFile("Handling/Hand.cs");
+        WithCodeFile("Handling/Content/Aim.slmat", "{}");
+        string kit = Path.Combine(_folder, CodeFolderName, "Handling", "Content");
+        string[] manifest = new string[] { "folder=" + Path.Combine(_folder, "Content") + "|", "folder=" + kit + "|Kits/Handling" };
+        return WithFile(Path.Combine(ContentFolderName, ContentBuildManifest.FileName), string.Join('\n', manifest));
+    }
+
+    public AssetBrowserViewModel Build()
+    {
+        ContentManager content = new ContentManager(_folder);
+        return new AssetBrowserViewModel(content);
+    }
+
+    public AssetBrowserViewModel Build(out UnsavedContent edits)
+    {
+        ContentManager disk = new ContentManager(_folder);
+        edits = new UnsavedContent(disk);
+        return new AssetBrowserViewModel(edits);
+    }
 
     /// <summary>The browser with <see cref="Sounds"/> to play through, playing whatever it starts.</summary>
     public AssetBrowserViewModel BuildWithSounds()
     {
-        Sounds.PlayOnce(Arg.Any<string>()).Returns(new SoundHandle(7));
-        Sounds.IsPlaying(Arg.Any<SoundHandle>()).Returns(true);
+        Sounds.PlayOnce(Arg.Any<string>()).Returns(PlayedSound);
+        Sounds.IsPlaying(Arg.Any<int>()).Returns(true);
         AssetBrowserViewModel browser = Build();
-        browser.Sounds = () => Sounds;
+        browser.Sounds = GetSounds;
         return browser;
     }
 
     /// <summary>Lets the sound the browser plays reach its end.</summary>
-    public void EndSounds() => Sounds.IsPlaying(Arg.Any<SoundHandle>()).Returns(false);
+    public void EndSounds()
+    {
+        Sounds.IsPlaying(Arg.Any<int>()).Returns(false);
+    }
 
     /// <summary>The browser over the content folder and the code folder.</summary>
     public AssetBrowserViewModel BuildWithCode()
     {
         string code = Path.Combine(_folder, CodeFolderName);
         Directory.CreateDirectory(code);
-        return new AssetBrowserViewModel(new ContentManager(Path.Combine(_folder, ContentFolderName)), codeFolder: code);
+        string contentFolder = Path.Combine(_folder, ContentFolderName);
+        ContentManager content = new ContentManager(contentFolder);
+        return new AssetBrowserViewModel(content, code);
     }
 
-    /// <summary>A file in the content folder that <see cref="BuildWithCode"/> browses.</summary>
-    public AssetBrowserViewModelTestsBuilder WithContentFile(string path)
+    public string ReadFile(string path)
     {
-        return WithFile(Path.Combine(ContentFolderName, path));
+        string fullPath = Path.Combine(_folder, path);
+        return File.ReadAllText(fullPath);
     }
 
-    public string ReadCodeFile(string path) => ReadFile(Path.Combine(CodeFolderName, path));
-
-    public bool CodeFileExists(string path) => Exists(Path.Combine(CodeFolderName, path));
-
-    /// <summary>The browser with the test barrel and wine types to create.</summary>
-    public AssetBrowserViewModel BuildWithData() => new(new ContentManager(_folder), Data.BarrelJsonContext.CreateTypes());
-
-    public string ReadFile(string path) => File.ReadAllText(Path.Combine(_folder, path));
-
-    /// <summary>Reads a vehicle file as the engine reads one, so a file it would refuse fails the test.</summary>
-    public VehicleFile ReadVehicle(string path)
+    public string ReadCodeFile(string path)
     {
-        string text = ReadFile(path);
-        return JsonSerializer.Deserialize(text, VehiclesJsonContext.Default.VehicleFile)!;
+        string codePath = Path.Combine(CodeFolderName, path);
+        return ReadFile(codePath);
     }
 
-    public bool Exists(string path) => File.Exists(Path.Combine(_folder, path));
+    public bool Exists(string path)
+    {
+        string fullPath = Path.Combine(_folder, path);
+        return File.Exists(fullPath);
+    }
+
+    public bool CodeFileExists(string path)
+    {
+        string codePath = Path.Combine(CodeFolderName, path);
+        return Exists(codePath);
+    }
 
     public void Dispose()
     {
-        Directory.Delete(_folder, recursive: true);
+        Directory.Delete(_folder, true);
+    }
+
+    private ISoundPreview GetSounds()
+    {
+        return Sounds;
     }
 }

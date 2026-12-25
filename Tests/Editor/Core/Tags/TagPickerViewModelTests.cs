@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Tags;
+using Straylight.Editor.Core.Tags;
 
-namespace FlickerVoid.Editor.Core.Tests.Tags;
+namespace Straylight.Editor.Core.Tests.Tags;
 
 public sealed class TagPickerViewModelTests
 {

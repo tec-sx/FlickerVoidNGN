@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Tags;
+namespace Straylight.Editor.Core.Tags;
 
 /// <summary>Orders tags as a tree, part by part ignoring case, so a tag's children follow it before any tag that only shares its start.</summary>
 public sealed class TagOrder : IComparer<string>

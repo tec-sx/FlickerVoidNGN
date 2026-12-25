@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// An entity drawn in the Timelines view's preview as the box round its model, as it stands: its binding, its name and the box's

@@ -1,0 +1,1 @@
+{ "entryPoints": { "NearVertex": "Vertex", "NearPixel": "Pixel", "UnderMain": "Compute" } }

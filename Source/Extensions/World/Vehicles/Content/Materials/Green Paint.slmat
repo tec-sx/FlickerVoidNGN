@@ -1,0 +1,11 @@
+// A tradesman's green.
+{
+  "parent": "Engine/Rendering/Masters/Metal.slmaster",
+  "parameters": {
+    "tint": [0.2, 0.33, 0.24],
+    "rampSoftness": 0.7,
+    "specular": 0.9,
+    "glossiness": 0.62,
+    "metalness": 0.15
+  }
+}

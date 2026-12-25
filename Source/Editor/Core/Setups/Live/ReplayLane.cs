@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// A row of the replay: a machine's states and variations, the tags held, or a parameter's curve (its points, each a time before

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>A blend space's phase, from 0 to 1 and round again, labelled at round steps as seconds are.</summary>
 public sealed class PhaseScale : ITimeScale

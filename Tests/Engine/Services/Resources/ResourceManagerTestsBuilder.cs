@@ -28,12 +28,11 @@ internal sealed class ResourceManagerTestsBuilder : IDisposable
         logOptions.Outputs = new ILogOutput[] { Output };
         Log log = new Log(logOptions);
         MemoryOptions memoryOptions = new MemoryOptions();
-        memoryOptions.FrameArenaBytes = 4096;
         _memory = new MemoryManager(memoryOptions, log.Category("Memory"));
         ResourceOptions options = new ResourceOptions();
         options.Sources = _sources.ToArray();
         ResourceManager resources = new ResourceManager(options, log.Category("Resources"), _memory);
-        ResourceType<Mood> moods = ResourceType.Json(TestJsonContext.Default.Mood, new string[] { ".fvmood" });
+        ResourceType<Mood> moods = ResourceType.Json(TestJsonContext.Default.Mood, new string[] { ".slmood" });
         ResourceType<Shout> shouts = ResourceType.Binary("shout", Shouts, new string[] { ".shout" });
         resources.Register(moods);
         resources.Register(shouts);

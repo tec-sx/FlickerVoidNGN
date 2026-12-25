@@ -1,0 +1,11 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Scrape.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.35,
+  "near": 1,
+  "range": 16,
+  "pitchSpread": 0,
+  "loops": true
+}

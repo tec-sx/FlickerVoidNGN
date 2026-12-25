@@ -1,0 +1,1 @@
+{ "type": "attribute", "id": "Skill.Persuasion", "name": { "key": "Skill.Persuasion.Name", "text": "Persuasion" }, "description": { "key": "Skill.Persuasion.Description", "text": "How well people take what you say." }, "most": 10 }

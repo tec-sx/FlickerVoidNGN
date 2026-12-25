@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>
 /// Builds a timeline in seconds on 200 pixels with two lanes: Bass (84 high, a clip from 1 to 3 s, with a fills lane 30 high

@@ -1,10 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Lists;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Core.Lists;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The shared joint picker (boards 2 and 5): the character's joints narrowed by a mask's pill and a search, in the skeleton's order,

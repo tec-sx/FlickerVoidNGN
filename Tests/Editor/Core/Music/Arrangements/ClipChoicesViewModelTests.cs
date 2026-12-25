@@ -1,8 +1,7 @@
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 public sealed class ClipChoicesViewModelTests
 {

@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-using FlickerVoid.Tools.Builder.Importing;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>Records an HLSL file and the files it includes as an import's dependencies, so it is built again when one changes.</summary>
 public static partial class ShaderIncludes
@@ -44,6 +44,7 @@ public static partial class ShaderIncludes
 
     private static string Find(string name, string folder, IReadOnlyList<string> includeDirectories)
     {
+        AssetPaths.CheckCase(folder, name);
         string local = Path.GetFullPath(name, folder);
         if (File.Exists(local))
         {
@@ -52,6 +53,7 @@ public static partial class ShaderIncludes
 
         foreach (string directory in includeDirectories)
         {
+            AssetPaths.CheckCase(directory, name);
             string candidate = Path.GetFullPath(name, directory);
             if (File.Exists(candidate))
             {

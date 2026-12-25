@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// Bevels edges as Blender's bevel does: each selected edge becomes a strip of faces <c>width</c> wide on each face, flat or
@@ -26,7 +26,16 @@ public static class MeshBevel
             return null;
         }
 
-        SolidTopology topology = new(solid);
+        MeshTopology topology = new(solid);
+        foreach (SolidEdge edge in edges)
+        {
+            // A bevel needs the faces all round each end, which a point on a hole lacks.
+            if (topology.IsRimOrLoose(edge.A) || topology.IsRimOrLoose(edge.B))
+            {
+                return null;
+            }
+        }
+
         Dictionary<int, Corner> corners = [];
         List<Vector3> points = [.. solid.Points];
         foreach (int point in edges.SelectMany(edge => new[] { edge.A, edge.B }).Distinct())
@@ -45,7 +54,8 @@ public static class MeshBevel
         {
             foreach (int end in new[] { edge.A, edge.B })
             {
-                (int along, int back) = topology.GetFaces(edge);
+                int along = topology.GetAlong(edge);
+                int back = topology.GetBack(edge);
                 int first = corners[end].PointOfFace[along];
                 int last = corners[end].PointOfFace[back];
                 profiles[(edge, end)] = MakeProfile(solid, points, end, first, last, rows, round);
@@ -105,7 +115,7 @@ public static class MeshBevel
 
         }
 
-    private static Corner? MakeCorner(SolidMesh solid, SolidTopology topology, IReadOnlySet<SolidEdge> selected, int point, float width, List<Vector3> points)
+    private static Corner? MakeCorner(SolidMesh solid, MeshTopology topology, IReadOnlySet<SolidEdge> selected, int point, float width, List<Vector3> points)
     {
         IReadOnlyList<SolidEdge> around = topology.GetPointEdges(point);
         if (around.Count < 3)

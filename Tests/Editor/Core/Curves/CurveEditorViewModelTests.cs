@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Core.Curves;
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Tests.Curves;
+namespace Straylight.Editor.Core.Tests.Curves;
 
 public sealed class CurveEditorViewModelTests
 {

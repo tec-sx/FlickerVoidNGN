@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>A joint mask of a compression preset in the Preset tab: the mask's name and how much it scales the tolerance.</summary>
 public sealed partial class PresetMaskViewModel : ObservableObject

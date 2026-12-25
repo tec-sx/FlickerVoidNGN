@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Rendering.Materials;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>A master or material in the material browser's tree, with the instances of it nested under it.</summary>
 public sealed record MaterialTreeNode(string Path, IReadOnlyList<MaterialTreeNode> Children)

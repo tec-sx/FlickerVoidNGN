@@ -2,15 +2,16 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Music.Files;
+using Straylight.Editor.Persistence.Json;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Audio;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// The project's groups of sounds, from which a layer picks its clips: tags under <c>Sound</c>, each sound in at most one. A sound
-/// keeps its group in its <c>.fvsound</c>; a sound file joins one through the sound that lists it, or one written beside it.
+/// keeps its group in its <c>.slsound</c>; a sound file joins one through the sound that lists it, or one written beside it.
 /// </summary>
 public sealed class SoundGroups
 {
@@ -348,11 +349,8 @@ public sealed class SoundGroups
     private void WriteBeside(string file, Tag group)
     {
         string path = FreeSoundPath(file);
-        int depth = path.Count(letter => letter == '/');
-        string up = string.Concat(Enumerable.Repeat("../", depth));
         JsonObject sound = new()
         {
-            ["$schema"] = $"{up}.schemas/data.schema.json",
             ["files"] = new JsonArray(file),
             ["bus"] = "Music",
             ["spatial"] = false,
@@ -386,7 +384,7 @@ public sealed class SoundGroups
 
         try
         {
-            return JsonNode.Parse(bytes) as JsonObject;
+            return JsonNode.Parse(bytes, null, JsonFiles.DocumentOptions) as JsonObject;
         }
         catch (JsonException)
         {
@@ -398,6 +396,12 @@ public sealed class SoundGroups
     {
         string text = json.ToJsonString(Indented) + Environment.NewLine;
         byte[] bytes = Encoding.UTF8.GetBytes(text);
+        byte[]? file = _services.ReadFile(path);
+        if (file is not null)
+        {
+            bytes = JsonText.Update(file, bytes);
+        }
+
         _services.WriteFile?.Invoke(path, bytes);
     }
 }

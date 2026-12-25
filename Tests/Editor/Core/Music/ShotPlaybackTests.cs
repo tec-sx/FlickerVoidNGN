@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class ShotPlaybackTests
 {
@@ -70,7 +70,7 @@ public sealed class ShotPlaybackTests
         ShotPlayback shots = _builder.Build();
         MusicShot bell = _builder.Arrangement.Shots[0];
 
-        shots.Handle(new MusicShotEvent("Music/Hub.fvmusic", "Bell", MusicShotEventKind.Queued, 0, 0, 0));
+        shots.Handle(new MusicShotEvent("Music/Hub.slmusic", "Bell", MusicShotEventKind.Queued, 0, 0, 0));
         shots.IsQueued(bell, 0).Should().BeFalse();
 
         shots.Handle(ShotPlaybackTestsBuilder.Queued("Bell", 0));

@@ -1,0 +1,603 @@
+{
+  "entities": [
+    {
+      "id": "0000000000000005",
+      "name": "Ground",
+      "transform": {
+        "position": [
+          0,
+          -0.5,
+          0
+        ]
+      },
+      "rigidBody": {
+        "shape": {
+          "box": [
+            12,
+            0.5,
+            12
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Ground.glb"
+      }
+    },
+    {
+      "id": "000000000000000f",
+      "name": "Ground 2",
+      "transform": {
+        "position": [
+          -49.29678,
+          -0.5,
+          -48.242508
+        ]
+      },
+      "rigidBody": {
+        "shape": {
+          "box": [
+            12,
+            0.5,
+            12
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Ground.glb"
+      }
+    },
+    {
+      "id": "0000000000000001",
+      "name": "Bell",
+      "transform": {
+        "position": [
+          0,
+          1,
+          0
+        ]
+      },
+      "trigger": {
+        "kind": "Area.BellYard",
+        "activatedBy": "Role.Keeper",
+        "shape": {
+          "box": [
+            2.5,
+            1,
+            2.5
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Bell.glb"
+      },
+      "interactable": {
+        "definition": "Interactable.Bell"
+      },
+      "mapMarker": {
+        "definition": "Marker.Bell"
+      }
+    },
+    {
+      "id": "0000000000000008",
+      "name": "Lantern",
+      "transform": {
+        "position": [
+          0.6,
+          1.9,
+          0
+        ]
+      },
+      "pointLight": {
+        "color": [
+          1,
+          0.72,
+          0.42
+        ],
+        "intensity": 8,
+        "range": 7,
+        "sourceRadius": 0.1
+      },
+      "soundEmitter": {
+        "sound": "Sounds/Lantern.slsound"
+      }
+    },
+    {
+      "id": "0000000000000009",
+      "name": "Yard Sound",
+      "sceneMusic": {
+        "ambience": "Music/Yard.slmusic"
+      }
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Yard Camera",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          -0.300786,
+          0.361834,
+          0.12459,
+          0.873545
+        ]
+      },
+      "camera": {
+        "projection": "perspective",
+        "far": 100
+      },
+      "boom": {
+        "length": 16.560736,
+        "layers": [],
+        "turnSettle": 0.5
+      },
+      "startCamera": {}
+    },
+    {
+      "id": "000000000000000b",
+      "name": "Bell Camera",
+      "transform": {
+        "position": [
+          0.082442254,
+          0.6236206,
+          0.14279546
+        ],
+        "rotation": [
+          -0.08968738,
+          0.257701,
+          0.024031278,
+          0.961753
+        ]
+      },
+      "camera": {
+        "projection": "perspective",
+        "far": 100
+      },
+      "boom": {
+        "length": 11.34,
+        "layers": [],
+        "cameraRotation": [
+          -0.048948,
+          0,
+          -0,
+          0.998801
+        ]
+      }
+    },
+    {
+      "id": "000000000000000c",
+      "name": "Day",
+      "sceneEnvironment": {
+        "environment": "Environments/Yard.slenv",
+        "speed": 0,
+        "startHour": 18,
+        "startDay": 10,
+        "latitude": 45,
+        "north": 0,
+        "declination": 20.9
+      }
+    },
+    {
+      "id": "0000000000000002",
+      "name": "Ada",
+      "transform": {
+        "position": [
+          6,
+          0.9,
+          0
+        ]
+      },
+      "tags": [
+        "Role.Keeper"
+      ],
+      "rigidBody": {
+        "kind": "kinematic",
+        "layer": "character",
+        "shape": {
+          "capsule": [
+            0.3,
+            1.8
+          ]
+        }
+      },
+      "mover": {
+        "speed": 1.5,
+        "groundOffset": 0.9
+      },
+      "walker": {
+        "radius": 2,
+        "gather": "0000000000000001"
+      },
+      "animator": {
+        "actor": "Characters/Keeper.slcharacter"
+      },
+      "meshLook": {},
+      "interactor": {
+        "definition": "Interactor.Keeper",
+        "focus": "nearest"
+      },
+      "player": {},
+      "dialogue": {
+        "speaker": "Speaker.Ada"
+      },
+      "attributes": {
+        "sheet": "Person.Ada"
+      },
+      "inventory": {
+        "money": 7,
+        "items": [
+          {
+            "item": "Item.Lamp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Bram",
+      "transform": {
+        "position": [
+          -4,
+          0.9,
+          3
+        ]
+      },
+      "tags": [
+        "Role.Keeper"
+      ],
+      "rigidBody": {
+        "kind": "kinematic",
+        "layer": "character",
+        "shape": {
+          "capsule": [
+            0.3,
+            1.8
+          ]
+        }
+      },
+      "mover": {
+        "speed": 1.2,
+        "groundOffset": 0.9
+      },
+      "walker": {
+        "radius": 3,
+        "gather": "0000000000000001"
+      },
+      "animator": {
+        "actor": "Characters/Keeper.slcharacter"
+      },
+      "meshLook": {},
+      "interactable": {
+        "definition": "Interactable.Bram"
+      },
+      "dialogue": {
+        "speaker": "Speaker.Bram",
+        "conversation": "Flows/Bram.slflow"
+      }
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Cleo",
+      "transform": {
+        "position": [
+          0,
+          0.9,
+          -7
+        ]
+      },
+      "tags": [
+        "Role.Keeper"
+      ],
+      "rigidBody": {
+        "kind": "kinematic",
+        "layer": "character",
+        "shape": {
+          "capsule": [
+            0.3,
+            1.8
+          ]
+        }
+      },
+      "mover": {
+        "speed": 1,
+        "groundOffset": 0.9
+      },
+      "walker": {
+        "radius": 1.5,
+        "gather": "0000000000000001"
+      },
+      "animator": {
+        "actor": "Characters/Keeper.slcharacter"
+      },
+      "interactable": {
+        "definition": "Interactable.Cleo"
+      },
+      "meshLook": {}
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Cart",
+      "transform": {
+        "position": [
+          -2,
+          0.6,
+          1.6
+        ]
+      },
+      "rigidBody": {
+        "shape": {
+          "box": [
+            1.2,
+            0.6,
+            0.5
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Cart.glb"
+      },
+      "mapMarker": {
+        "definition": "Marker.Cart"
+      }
+    },
+    {
+      "id": "0000000000000012",
+      "name": "Car",
+      "transform": {
+        "position": [
+          8.5,
+          0,
+          -7
+        ]
+      },
+      "vehicle": {
+        "file": "Extensions/Vehicles/SmallCar.slvehicle"
+      },
+      "interactable": {
+        "definition": "Interactable.Car"
+      }
+    },
+    {
+      "id": "0000000000000019",
+      "name": "Trailer",
+      "transform": {
+        "position": [
+          8.9,
+          0,
+          -11.8
+        ]
+      },
+      "vehicle": {
+        "file": "Extensions/Vehicles/Trailer.slvehicle"
+      }
+    },
+    {
+      "id": "0000000000000013",
+      "name": "Apple Crate",
+      "transform": {
+        "position": [
+          1.4,
+          0,
+          1.1
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Crate.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Crate"
+      }
+    },
+    {
+      "id": "0000000000000018",
+      "name": "Bench",
+      "transform": {
+        "position": [
+          -6.5,
+          0,
+          -4
+        ],
+        "rotation": [
+          0,
+          0.4886,
+          0,
+          0.8725
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Bench.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Seat"
+      }
+    },
+    {
+      "id": "0000000000000014",
+      "name": "Pot",
+      "transform": {
+        "position": [
+          -0.9,
+          0,
+          -0.9
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Pot.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Loose"
+      }
+    },
+    {
+      "id": "0000000000000015",
+      "name": "Hand Lantern",
+      "transform": {
+        "position": [
+          2.3,
+          0,
+          2.2
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Lantern.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Lantern"
+      }
+    },
+    {
+      "id": "0000000000000016",
+      "name": "Chest",
+      "transform": {
+        "position": [
+          2.9,
+          0,
+          2.7
+        ],
+        "rotation": [
+          0,
+          0.9239,
+          0,
+          0.3827
+        ]
+      },
+      "prop": {
+        "file": "Extensions/Props/Chest.slprop"
+      },
+      "interactable": {
+        "definition": "Interactable.Chest"
+      }
+    },
+    {
+      "id": "000000000000001a",
+      "name": "Apple",
+      "transform": {
+        "position": [
+          -4,
+          0.5,
+          3
+        ]
+      },
+      "socket": {
+        "joint": "hand_r",
+        "carrier": "0000000000000003",
+        "offset": [
+          0,
+          -0.13,
+          0.03
+        ]
+      },
+      "pickup": {
+        "item": "Item.Apple"
+      },
+      "meshLook": {
+        "mesh": "Models/Apple.glb"
+      }
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Basket",
+      "transform": {
+        "position": [
+          -1.2,
+          0.5,
+          2.4
+        ]
+      },
+      "pickup": {
+        "item": "Item.Apple",
+        "count": 3
+      },
+      "interactable": {
+        "definition": "Interactable.Basket"
+      }
+    },
+    {
+      "id": "000000000000000e",
+      "name": "Gate",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -14
+        ]
+      },
+      "mapMarker": {
+        "definition": "Marker.Gate",
+        "discoveredFact": "Found.Gate"
+      }
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Crate",
+      "transform": {
+        "position": [
+          3,
+          3,
+          -3
+        ]
+      },
+      "rigidBody": {
+        "kind": "dynamic",
+        "mass": 20,
+        "shape": {
+          "box": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        }
+      },
+      "meshLook": {
+        "mesh": "Models/Crate.glb"
+      }
+    },
+    {
+      "name": "Bird",
+      "transform": {
+        "position": [
+          0.47466755,
+          5.4670224,
+          0.19743824
+        ]
+      },
+      "id": "0000000000000010",
+      "animator": {
+        "actor": "Characters/New Volant.slcharacter"
+      },
+      "meshLook": {
+        "mesh": ""
+      }
+    },
+    {
+      "name": "Doves",
+      "transform": {
+        "position": [
+          0,
+          7,
+          0
+        ]
+      },
+      "id": "0000000000000011",
+      "instanceBatch": {
+        "mesh": "Kits/Creatures/Volant/Bird.glb",
+        "minScale": 0.2,
+        "maxScale": 0.28,
+        "copies": []
+      },
+      "flock": {
+        "count": 24,
+        "size": [
+          18,
+          3,
+          18
+        ],
+        "speed": 4,
+        "sight": 2.5,
+        "spacing": 1
+      }
+    }
+  ]
+}

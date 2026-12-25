@@ -2,16 +2,16 @@ using System;
 
 using Microsoft.Extensions.Logging;
 
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Windowing;
-using Straylight.Engine.Managers.Input;
-using Straylight.Engine.Managers.Sound;
-using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Windowing;
+using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
+using Straylight.Engine.Sound;
+using Straylight.Engine.Threads;
 
 namespace Straylight.Engine;
 
@@ -73,7 +73,7 @@ public sealed class EngineCore : IDisposable
 
             if (options.Sound != null)
             {
-                Sound = new SoundManager(options.Sound, Resources, Configuration, Memory, Log.Category("Sound"));
+                Sound = new SoundManager(options.Sound, Resources, Configuration, Memory, Threads, Log.Category("Sound"));
             }
         }
         catch (Exception exception)
@@ -83,7 +83,17 @@ public sealed class EngineCore : IDisposable
                 _log.Write(LogLevel.Critical, "The engine could not start.", exception);
             }
 
-            DisposeParts();
+            // What failed while starting is the exception the caller gets; a failure while taking down is logged, never thrown over it.
+            try
+            {
+                DisposeParts();
+            }
+            catch (Exception second)
+            {
+                _log.Write(LogLevel.Error, "Taking down the parts made before that failed as well.", second);
+                Log.Dispose();
+            }
+
             throw;
         }
     }
@@ -95,14 +105,27 @@ public sealed class EngineCore : IDisposable
     }
 
     /// <summary>
-    /// Starts a frame: the clock, the window's events, input, and the files that changed. Returns false, with no frame to run, once
-    /// exit was asked or the window is closing.
+    /// Starts a frame: the clock, which waits where frames are limited, the window's events, input, and the files that changed. Returns false, with no frame to run, once
+    /// exit was asked, the window is closing or the graphics device is lost.
     /// </summary>
     public bool BeginFrame()
     {
         if (_exitRequested)
         {
             return false;
+        }
+
+        if (Graphics != null && Graphics.IsDeviceLost)
+        {
+            // The device logged what it lost and why; this line says what the engine does about it.
+            _log.Write(LogLevel.Critical, "The graphics device is lost, so the engine begins no more frames.");
+            _exitRequested = true;
+            return false;
+        }
+
+        if (Graphics != null)
+        {
+            Time.MaxFrameRate = Graphics.MaxFrameRate;
         }
 
         Time.BeginFrame();
@@ -126,8 +149,8 @@ public sealed class EngineCore : IDisposable
     }
 
     /// <summary>
-    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the frame arena empties, and the clock
-    /// closes the frame's timings.
+    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the clock
+    /// closes the frame's timings, and the log's outputs are flushed when the frame wrote a line.
     /// </summary>
     public void EndFrame()
     {
@@ -143,6 +166,7 @@ public sealed class EngineCore : IDisposable
 
         Memory.EndFrame();
         Time.EndFrame();
+        Log.EndFrame();
     }
 
     /// <summary>The next <see cref="BeginFrame"/> returns false.</summary>
@@ -192,6 +216,20 @@ public sealed class EngineCore : IDisposable
         {
             string json = Resources.ReadText(options.UserSettingsFile);
             Configuration.ApplyPlayer(json);
+        }
+
+        for (int i = 0; i < options.RunSettings.Length; i++)
+        {
+            string setting = options.RunSettings[i];
+            int equals = setting.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("'" + setting + "' is no setting: give a variable's name and its value, as in r.VSync=true.");
+            }
+
+            string name = setting.Substring(0, equals);
+            string text = setting.Substring(equals + 1);
+            Configuration.SetForRun(name, text);
         }
     }
 

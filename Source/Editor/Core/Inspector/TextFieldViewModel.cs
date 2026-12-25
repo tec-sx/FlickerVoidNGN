@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A string property; clearing an optional one sets it to null.</summary>
 public sealed partial class TextFieldViewModel(IEditableValue property) : FieldViewModel(property)

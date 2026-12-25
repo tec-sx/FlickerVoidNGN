@@ -1,36 +1,59 @@
-using FlickerVoid.EngineLegacy.Rendering.Moods;
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using System;
+using System.IO;
+using System.Text;
 
-namespace FlickerVoid.Editor.Assets.Tests.Environments;
+using Straylight.Editor.Assets.Environments;
+using Straylight.Editor.Core.Curves;
+
+namespace Straylight.Editor.Assets.Tests.Environments;
 
 public sealed class EnvironmentDocumentTests : IDisposable
 {
-    private readonly EnvironmentDocumentTestsBuilder _builder = new();
+    private const string Path = "Environments/Yard.slenv";
 
-    public void Dispose() => _builder.Dispose();
+    private const string Yard = "{ \"values\": { \"ambient\": { \"keys\": [ { \"time\": 0, \"value\": 0.1 } ] } } }";
 
-    [Fact]
-    public void ReadsTheEnvironmentFile()
+    private readonly string _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.IO.Path.GetRandomFileName());
+    private readonly UnsavedContent _content;
+
+    public EnvironmentDocumentTests()
     {
-        Editor.Assets.Environments.EnvironmentDocument document = _builder.Build();
+        string environments = System.IO.Path.Combine(_folder, "Environments");
+        Directory.CreateDirectory(environments);
+        File.WriteAllText(System.IO.Path.Combine(environments, "Yard.slenv"), Yard);
+        ContentManager manager = new ContentManager(_folder);
+        _content = new UnsavedContent(manager);
+    }
 
-        document.Environment.Numbers["exposure"].Keys.Should().ContainSingle().Which.Value.Should().Be(0.4f);
+    public void Dispose()
+    {
+        Directory.Delete(_folder, true);
     }
 
     [Fact]
-    public void HoldsEditsUnsavedAndSavesThemWithItsSchema()
+    public void ReadsTheFilesCurves()
     {
-        Editor.Assets.Environments.EnvironmentDocument document = _builder.Build();
+        EnvironmentDocument document = new EnvironmentDocument(_content, Path);
 
-        document.Environment.Numbers["exposure"] = new Curve([new CurveKey { Time = 18, Value = 0.1f }]);
+        document.Environment.Numbers["ambient"].Keys.Should().ContainSingle().Which.Value.Should().BeApproximately(0.1f, 1e-5f);
+    }
+
+    [Fact]
+    public void HoldsAnEditUnsavedAsOneUndoStep()
+    {
+        EnvironmentDocument document = new EnvironmentDocument(_content, Path);
+        CurveKey key = new CurveKey();
+        key.Time = 12;
+        key.Value = 0.4f;
+        document.Environment.Numbers["exposure"] = new Curve(new CurveKey[] { key });
+
         document.Hold();
 
-        _builder.Content.IsUnsaved(EnvironmentDocumentTestsBuilder.Street).Should().BeTrue();
-        LightingEnvironment loaded = _builder.Load();
-        loaded.Numbers["exposure"].Keys[0].Time.Should().Be(18);
-        _builder.Content.Save(EnvironmentDocumentTestsBuilder.Street);
-        string file = _builder.ReadFile();
-        file.Should().Contain("\"time\": 18");
-        file.Should().Contain("\"$schema\": \".schemas/environment.schema.json\"");
+        _content.IsUnsaved(Path).Should().BeTrue();
+        string held = Encoding.UTF8.GetString(_content.Read(Path));
+        held.Should().Contain("\"exposure\": { \"keys\": [ { \"time\": 12, \"value\": 0.4 } ] }");
+        File.ReadAllText(System.IO.Path.Combine(_folder, Path)).Should().Be(Yard);
+        _content.GetHistory(Path).Undo().Should().BeTrue();
+        _content.IsUnsaved(Path).Should().BeFalse();
     }
 }

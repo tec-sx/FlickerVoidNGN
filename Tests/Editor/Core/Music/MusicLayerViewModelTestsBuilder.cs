@@ -1,25 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>Builds a layer's view model in an arrangement at 96 BPM on the Music bus, reading its types as a game with audio does, and counts the edits.</summary>
 internal sealed class MusicLayerViewModelTestsBuilder
 {
-    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() =>
-    {
-        Game game = new(NullLoggerFactory.Instance);
-        game.Data.AddResolver(AudioJsonContext.Default);
-        return game.Data.Options;
-    });
+    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() => MusicFiles.Options);
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 96, Bus = AudioBusType.Music };
 

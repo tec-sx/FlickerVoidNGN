@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:lists="using:Straylight.Editor.Controls.Lists"
+             xmlns:local="using:Straylight.Editor.Inspector"
+             x:Class="Straylight.Editor.Inspector.BuildingPlanView"
+             Classes="properties"
+             x:DataType="inspector:BuildingViewModel">
+  <StackPanel>
+    <controls:PanelCard Header="Storeys" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding Storeys.Count}"
+                        Summary="{Binding Selected.Summary}">
+      <StackPanel>
+        <TextBlock Text="Add the first room in Architect." Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !Storeys.Count}" />
+        <lists:RowList ItemsSource="{Binding Storeys}" SelectedItem="{Binding Selected}" IsVisible="{Binding !!Storeys.Count}"
+                       AutomationProperties.Name="Storeys">
+          <lists:RowList.ItemTemplate>
+            <DataTemplate DataType="inspector:BuildingStoreyViewModel">
+              <Panel ToolTip.Tip="{Binding Summary}">
+                <TextBlock Text="{Binding Name}" IsVisible="{Binding $parent[ListBoxItem].IsSelected}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Summary}" IsVisible="{Binding !$parent[ListBoxItem].IsSelected}" TextTrimming="CharacterEllipsis" />
+              </Panel>
+            </DataTemplate>
+          </lists:RowList.ItemTemplate>
+        </lists:RowList>
+        <controls:NumberStrip IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="2" IsVisible="{Binding Selected.Level, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Level" Classes="fieldLabel" />
+            <local:DragNumberBox Value="{Binding Selected.Level.Value}" Unit="m" AutomationProperties.Name="Level in metres" />
+          </StackPanel>
+          <StackPanel Spacing="2" IsVisible="{Binding Selected.Height, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Height" Classes="fieldLabel" />
+            <local:DragNumberBox Value="{Binding Selected.Height.Value}" Unit="m" Minimum="0.01"
+                                 AutomationProperties.Name="Height in metres" />
+          </StackPanel>
+        </controls:NumberStrip>
+        <controls:PanelCard Header="More" IsExpanded="False" IsVisible="{Binding !!Selected.Advanced.Count}" Padding="0">
+          <ItemsControl ItemsSource="{Binding Selected.Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+        </controls:PanelCard>
+      </StackPanel>
+    </controls:PanelCard>
+
+    <controls:PanelCard Header="Corners" Icon="{x:Static shell:LucideIcons.MoveCorner}" Note="{Binding Selected.Corners.Count}"
+                        IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" Summary="{Binding Selected.Name}">
+      <StackPanel>
+        <TextBlock Text="Draw a wall in Architect to add corners." Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !Selected.Corners.Count}" />
+        <lists:RowList ItemsSource="{Binding Selected.Corners}" IsSelectable="False" IsVisible="{Binding !!Selected.Corners.Count}"
+                       AutomationProperties.Name="Corner coordinates in metres">
+          <lists:RowList.Header>
+            <Grid ColumnSpacing="5">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="CornerId" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="#" Classes="faint small" />
+              <TextBlock Grid.Column="1" Text="X (m)" Classes="faint small" />
+              <TextBlock Grid.Column="2" Text="Z (m)" Classes="faint small" />
+            </Grid>
+          </lists:RowList.Header>
+          <lists:RowList.ItemTemplate>
+            <DataTemplate DataType="inspector:BuildingCornerViewModel">
+              <StackPanel>
+                <Grid ColumnSpacing="5" Margin="0,1">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="CornerId" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Id}" Classes="muted" VerticalAlignment="Center" />
+                  <controls:NumberStrip Grid.Column="1" IsEnabled="{Binding Id, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <local:DragNumberBox Value="{Binding X}" Axis="X" AxisBrush="{StaticResource EditorAxisXBrush}"
+                                         AutomationProperties.Name="{Binding Id, StringFormat='Corner {0} X in metres'}" />
+                    <local:DragNumberBox Value="{Binding Z}" Axis="Z" AxisBrush="{StaticResource EditorAxisZBrush}"
+                                         AutomationProperties.Name="{Binding Id, StringFormat='Corner {0} Z in metres'}" />
+                  </controls:NumberStrip>
+                </Grid>
+                <controls:PanelCard Header="More" IsVisible="{Binding !!Advanced.Count}" IsExpanded="False" Padding="0">
+                  <ItemsControl ItemsSource="{Binding Advanced}" ItemTemplate="{StaticResource FieldRow}" />
+                </controls:PanelCard>
+              </StackPanel>
+            </DataTemplate>
+          </lists:RowList.ItemTemplate>
+        </lists:RowList>
+      </StackPanel>
+    </controls:PanelCard>
+    <ItemsControl ItemsSource="{Binding Selected.Parts}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="inspector:BuildingCollectionViewModel">
+          <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                              Note="{Binding Items.Count}" IsExpanded="{Binding IsExpanded}" Summary="{Binding Selected.Name}">
+            <StackPanel>
+              <TextBlock Text="Edit in Architect to add parts." Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !Items.Count}" />
+              <lists:RowList ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{Binding Title}">
+                <lists:RowList.ItemTemplate>
+                  <DataTemplate DataType="inspector:BuildingPartViewModel">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
+              <ItemsControl ItemsSource="{Binding Selected.Fields}" ItemTemplate="{StaticResource FieldRow}" />
+            </StackPanel>
+          </controls:PanelCard>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:acts="using:Straylight.Editor.Acts"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Acts.ActBarView"
+             x:DataType="acts:ActBarViewModel">
+  <StackPanel Spacing="6">
+    <Border Classes="viewportBar" HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <timelines:ButtonGroup Classes="segments" ItemsSource="{Binding Editor.Versions}" SelectedIndex="{Binding Editor.VersionIndex, Mode=TwoWay}"
+                               AutomationProperties.Name="Version" ToolTip.Tip="The first version that fits plays (V)">
+          <timelines:ButtonGroup.ItemTemplate>
+            <DataTemplate x:DataType="acts:ActVersionRow">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small warning" Data="{x:Static shell:LucideIcons.Warning}" IsVisible="{Binding IsLacking}" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </timelines:ButtonGroup.ItemTemplate>
+        </timelines:ButtonGroup>
+        <Border Classes="vsep" />
+        <ItemsControl ItemsSource="{Binding Pieces}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="acts:ActPieceRow">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsThere}" ToolTip.Tip="Try the versions on it; drag it" AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{Binding Icon}" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding Editor.ShowsLacks}" ToolTip.Tip="Why the versions can't play (Shift+V)" AutomationProperties.Name="Why the versions can't play">
+          <PathIcon Data="{x:Static shell:LucideIcons.Warning}" />
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+    <Border Classes="viewportBar" HorizontalAlignment="Left" IsVisible="{Binding Editor.HasLacks}">
+      <TextBlock Classes="small" Text="{Binding Editor.Lacks}" Margin="6,2" />
+    </Border>
+  </StackPanel>
+</UserControl>

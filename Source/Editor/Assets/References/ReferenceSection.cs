@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>The files of one kind in a group, as a card of the side column: folded, it says how many and the first.</summary>
 public sealed partial class ReferenceSection(AssetType type, string title, IReadOnlyList<ReferenceEntry> entries) : ObservableObject

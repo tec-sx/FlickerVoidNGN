@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Tests.Projects;
+namespace Straylight.Editor.Persistence.Tests.Projects;
 
 /// <summary>Makes folder trees in a temporary folder for the engine lookup to walk.</summary>
 internal sealed class DotnetCliTestsBuilder : IDisposable
@@ -18,6 +18,12 @@ internal sealed class DotnetCliTestsBuilder : IDisposable
         string path = Path.Combine(Folder, relative);
         Directory.CreateDirectory(path);
         return path;
+    }
+
+    public void WithFile(string folder, string name)
+    {
+        string path = Path.Combine(Folder, folder, name);
+        File.WriteAllText(path, "");
     }
 
     public void Dispose()

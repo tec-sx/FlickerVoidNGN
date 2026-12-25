@@ -1,10 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.Tools.Builder.Models;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 /// <summary>A flat skinned grid of quads, its left half on joint 0 and its right on joint 1, for the <see cref="MeshSimplifier"/> to simplify.</summary>
 internal sealed class MeshSimplifierTestsBuilder

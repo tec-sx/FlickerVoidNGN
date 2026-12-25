@@ -1,0 +1,28 @@
+using System.IO;
+using System.Text.Json;
+using Straylight.Framework.Curves;
+using Straylight.Framework.Reading;
+
+namespace Straylight.Framework.Direction.Moods;
+
+/// <summary>Reading mood values drawn over time, for whoever lays them in a layer: a file's JSON and a value's curves.</summary>
+public static class MoodCurves
+{
+    /// <summary>The file's JSON, comments and trailing commas allowed; not JSON is an <see cref="InvalidDataException"/>.</summary>
+    public static JsonDocument Parse(Stream file, string path)
+    {
+        return DirectionReading.Parse(file, path);
+    }
+
+    /// <summary>
+    /// The curves of the mood value's <c>{ "keys": [ { "time": 0, "value": 1, "ease": "smooth" } ] }</c> over the period, one for
+    /// each number a key's value holds (<paramref name="curves"/> long: a colour's three); a key that can't be read is told and left
+    /// out, and a number key outside the value's range is told and held inside it.
+    /// </summary>
+    public static void Read(FieldReader fields, int value, float period, Curve[] curves)
+    {
+        float lowest = MoodValues.GetLowest(value);
+        float highest = MoodValues.GetHighest(value);
+        DirectionReading.ReadCurves(fields, period, curves, lowest, highest);
+    }
+}

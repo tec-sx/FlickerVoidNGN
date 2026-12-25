@@ -1,20 +1,18 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization.Metadata;
-
+using Straylight.Editor.Core.Setups.Files;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Core.Data;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Rules;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
-using FlickerVoid.Editor.Core.Data;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-
-using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
-
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// The Clip tab of the Timelines view: the selected clip's or event's own values, its target picked from the bound entities' places
@@ -232,7 +230,7 @@ public sealed partial class SetupTimelinesViewModel
     /// <summary>The tag the player holds while the timeline plays.</summary>
     public string Motion
     {
-        get => File?.Motion.Name ?? "";
+        get => File is null ? "" : SetupTags.Name(File.Motion);
         set
         {
             if (value is null)
@@ -241,12 +239,12 @@ public sealed partial class SetupTimelinesViewModel
             }
 
             string name = value.Trim();
-            if (File is not { } file || file.Motion.Name == name)
+            if (File is not { } file || SetupTags.Name(file.Motion) == name)
             {
                 return;
             }
 
-            file.Motion = name.Length == 0 ? Tag.None : new Tag(name);
+            file.Motion = name.Length == 0 ? Tag.None : SetupTags.Get(name);
             Edited();
         }
     }
@@ -380,7 +378,7 @@ public sealed partial class SetupTimelinesViewModel
     /// <summary>The kind of interactable a target binding accepts (<c>Interactable.Door</c>); empty for any.</summary>
     public string BindingAccepts
     {
-        get => SelectedBinding?.Binding.Accepts.Name ?? "";
+        get => SelectedBinding is null ? "" : SetupTags.Name(SelectedBinding.Binding.Accepts);
         set
         {
             if (value is null || SelectedBinding is not { } row)
@@ -389,12 +387,12 @@ public sealed partial class SetupTimelinesViewModel
             }
 
             string name = value.Trim();
-            if (row.Binding.Accepts.Name == name)
+            if (SetupTags.Name(row.Binding.Accepts) == name)
             {
                 return;
             }
 
-            row.Binding.Accepts = name.Length == 0 ? Tag.None : new Tag(name);
+            row.Binding.Accepts = name.Length == 0 ? Tag.None : SetupTags.Get(name);
             BindingsEdited(row.Binding);
         }
     }
@@ -611,9 +609,9 @@ public sealed partial class SetupTimelinesViewModel
             AddTarget(binding.Name, TimelinePlace.Reach);
         }
 
-        if (file.Stance?.At.Binding == binding.Name)
+        if (TimelineStances.Get(file)?.At.Binding == binding.Name)
         {
-            AddTarget(binding.Name, TimelinePlace.Stand);
+            AddTarget(binding.Name, TimelineStances.Stand);
         }
 
         AddTarget(binding.Name, "");
@@ -681,7 +679,7 @@ public sealed partial class SetupTimelinesViewModel
             }
         }
 
-        if (file.Stance?.At is { } at && at.Binding == old)
+        if (TimelineStances.Get(file)?.At is { } at && at.Binding == old)
         {
             at.Binding = name;
         }
@@ -739,9 +737,9 @@ public sealed partial class SetupTimelinesViewModel
         foreach ((string name, TimelineFile timeline) in _setup.Timelines)
         {
             motions.Add(name);
-            if (timeline.Motion.Name.Length > 0)
+            if (SetupTags.Name(timeline.Motion).Length > 0)
             {
-                motions.Add(timeline.Motion.Name);
+                motions.Add(SetupTags.Name(timeline.Motion));
             }
         }
 

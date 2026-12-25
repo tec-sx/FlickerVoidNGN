@@ -1,0 +1,24 @@
+// The ground a level has before it names its own: grass, dirt, rock, sand, snow and cobbles, rock wherever it is steep.
+{
+  "parent": "Extensions/Terrain/Masters/Ground.slmaster",
+  "parameters": {
+    "layer0": "Extensions/Terrain/Paintings/Grass.jpg",
+    "scale0": 4,
+    "layer1": "Extensions/Terrain/Paintings/Dirt.jpg",
+    "scale1": 4,
+    "layer2": "Extensions/Terrain/Paintings/Rock.jpg",
+    "scale2": 6,
+    "layer3": "Extensions/Terrain/Paintings/Sand.jpg",
+    "scale3": 4,
+    "layer4": "Extensions/Terrain/Paintings/Snow.jpg",
+    "scale4": 6,
+    "layer5": "Extensions/Terrain/Paintings/Cobble.jpg",
+    "scale5": 3.5,
+    "scatter5": 0,
+    "cliff": 2,
+    "wrap": 0.3,
+    "specular": 0.1,
+    "glossiness": 0.15,
+    "reliefDepth": 0.03
+  }
+}

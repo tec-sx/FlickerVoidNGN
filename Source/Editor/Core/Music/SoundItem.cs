@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A file of Content the music editor lists to drag onto a lane: a sound file, a sound or a cue, with what is known of it.</summary>
 public sealed partial class SoundItem(string path, Func<string, string> describe) : ObservableObject

@@ -1,28 +1,9 @@
-using System.Text;
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Flow.Graphs;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Moods;
-using FlickerVoid.EngineLegacy.Runtime.Data;
-using FlickerVoid.Editor.Core.Buildings;
-using FlickerVoid.EngineLegacy.Buildings;
-using FlickerVoid.EngineLegacy.Buildings.Serialization;
-using FlickerVoid.EngineLegacy.Props;
-using FlickerVoid.EngineLegacy.Props.Serialization;
-using FlickerVoid.EngineLegacy.Foliage;
-using FlickerVoid.EngineLegacy.Foliage.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Vehicles;
-using FlickerVoid.EngineLegacy.Vehicles.Serialization;
+using Straylight.Engine.Services.Resources;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>The kinds of content file the editor knows, each in one place: a new file type is one more <see cref="AssetType"/> here.</summary>
 public static class AssetTypes
@@ -32,148 +13,131 @@ public static class AssetTypes
     private const string SoundGroup = "Sound";
     private const string TempoProperty = "tempo";
 
-    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
-
-    private static readonly JsonReaderOptions ReaderOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     /// <summary>A file of no type the editor knows.</summary>
     public static AssetType Other { get; } = new("Other", "File", "#9C9A88");
 
     public static AssetType Folder { get; } = new("Folder", "Folder", "#DCBC98");
 
-    public static AssetType Scene { get; } = new("Scene", "Scene", "#A6C33F", ".fvscene")
+    public static AssetType Scene { get; } = new("Scene", "Scene", "#A6C33F", ".slscene")
     {
-        New = new AssetNew("Scene", "New Scene", "scene", AssetNew.Json("\"entities\": []")),
+        New = new AssetNew("Scene", "New Scene", AssetNew.Json("\"entities\": []")),
     };
 
-    /// <summary>A vehicle creation: New makes a car on four wheels.</summary>
-    public static AssetType Vehicle { get; } = new("Vehicle", "Vehicle", "#D97BA6", VehicleFile.Extension)
+    /// <summary>A character: its model, skeleton, animation and feet; New opens the New character popover.</summary>
+    public static AssetType Character { get; } = new("Character", "Person", "#E8B04A", ".slcharacter")
     {
-        New = new AssetNew("Vehicle", "New Vehicle", "vehicle", WriteVehicle),
-        IsCreation = true,
-    };
-
-    /// <summary>A building creation: New makes a ground floor with an entrance, under a roof.</summary>
-    public static AssetType Building { get; } = new("Building", "Building", "#C9A36B", BuildingFile.Extension)
-    {
-        New = new AssetNew("Building", "New Building", "building", WriteBuilding),
-        IsCreation = true,
-    };
-
-    /// <summary>A prop: an object with no rules of its own, made of boxes; New makes one metre box.</summary>
-    public static AssetType Prop { get; } = new("Prop", "Prop", "#B5A58C", PropFile.Extension)
-    {
-        New = new AssetNew("Prop", "New Prop", "prop", WriteProp),
-        IsCreation = true,
-    };
-
-    /// <summary>A foliage creation: New makes a tree grown from a seed, which its creator can turn into a bush.</summary>
-    public static AssetType Foliage { get; } = new("Foliage", "Tree", "#7FB069", FoliageFile.Extension)
-    {
-        New = new AssetNew("Tree", "New Tree", "foliage", WriteFoliage),
-        IsCreation = true,
-    };
-
-    /// <summary>A character: New opens the New character popover, which makes a prototype to play with before it has a model.</summary>
-    public static AssetType Character { get; } = new("Character", "Person", "#E8B04A", CharacterFile.Extension)
-    {
-        New = new AssetNew("Character", "New Character", "character", AssetNew.Json(null)),
+        New = new AssetNew("Character", "New Character", AssetNew.Json(null)),
         IsCreation = true,
     };
 
     /// <summary>An animation clip: a take of a model, its events, curves and compression.</summary>
-    public static AssetType Clip { get; } = new("Clip", "Film", "#F0868C", ".fvclip");
+    public static AssetType Clip { get; } = new("Clip", "Film", "#F0868C", ClipFile.Extension);
 
     /// <summary>A blend space: clips placed on axes of parameters, blended by where the parameters are.</summary>
-    public static AssetType BlendSpace { get; } = new("Blend Space", "ChartScatter", "#9A8CF0", ".fvblend");
+    public static AssetType BlendSpace { get; } = new("Blend Space", "ChartScatter", "#9A8CF0", ".slblend");
 
-    public static AssetType Skeleton { get; } = new("Skeleton", "Bone", "#D3E07A", ".fvskeleton");
-
-    /// <summary>A compression preset: how closely clips keep their takes, and which clips it applies to.</summary>
-    public static AssetType Compression { get; } = new("Compression", "Shrink", "#E77BD6", ".fvcompression");
+    public static AssetType Skeleton { get; } = new("Skeleton", "Bone", "#D3E07A", ".slskeleton");
 
     /// <summary>An animation setup: a character's states, pose graph and parameters.</summary>
-    public static AssetType AnimationSetup { get; } = new("Animation", "Network", "#4FD67C", ".fvanim");
+    public static AssetType AnimationSetup { get; } = new("Animation", "Network", "#4FD67C", ".slanim");
 
     /// <summary>A motion map: what each motion plays for the tags a character holds, edited in the setup editor's Motion map view.</summary>
-    public static AssetType MotionMap { get; } = new("Motion Map", "Data", "#6FC9A4", MotionMapFile.Extension);
+    public static AssetType MotionMap { get; } = new("Motion Map", "Data", "#6FC9A4", ".slmotions");
 
-    public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".fvmodel");
-
-    public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".fvmat")
+    /// <summary>What a few people do together, as handing something over or leading by the arm: its roles, marks and timelines.</summary>
+    public static AssetType Act { get; } = new("Act", "People", "#E39A6F", ".slact")
     {
-        New = new AssetNew("Material", "New Material", "material", AssetNew.Json("\"parameters\": {}")) { Group = LookGroup },
+        New = new AssetNew("Act", "New Act", Acts.ActPresets.WriteNew),
+        OpensNew = true,
+    };
+
+    public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".slmodel");
+
+    public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".slmat")
+    {
+        New = new AssetNew("Material", "New Material", AssetNew.Json("\"parameters\": {}")) { Group = LookGroup },
     };
 
     public static AssetType Texture { get; } = new("Texture", "Texture", "#C8553D", ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".reb", ".dds");
 
-    public static AssetType Mood { get; } = new("Mood", "Mood", "#E0AC2C", ".fvmood")
+    public static AssetType Mood { get; } = new("Mood", "Mood", "#E0AC2C", ".slmood")
     {
-        New = new AssetNew("Mood", "New Mood", "mood", AssetNew.Json(null)) { Group = LookGroup },
+        New = new AssetNew("Mood", "New Mood", AssetNew.Json(null)) { Group = LookGroup },
     };
 
     /// <summary>A place's light and air over the day, edited in the environment editor.</summary>
-    public static AssetType Environment { get; } = new("Environment", "Mood", "#D9B23A", LightingEnvironment.Extension)
+    public static AssetType Environment { get; } = new("Environment", "Mood", "#D9B23A", ".slenv")
     {
-        New = new AssetNew("Environment", "New Environment", "environment", AssetNew.Json("\"numbers\": {},\n  \"colors\": {}")) { Group = LookGroup },
+        New = new AssetNew("Environment", "New Environment", AssetNew.Json("\"values\": {}")) { Group = LookGroup },
     };
 
     /// <summary>The glass the main camera draws with: bloom, tonemapper, canvas and depth fade.</summary>
-    public static AssetType Lens { get; } = new("Lens", "Camera", "#9FC7D8", CameraLens.Extension)
+    public static AssetType Lens { get; } = new("Lens", "Camera", "#9FC7D8", ".sllens")
     {
-        New = new AssetNew("Lens", "New Lens", "lens", AssetNew.Json(null)) { Group = LookGroup },
+        New = new AssetNew("Lens", "New Lens", AssetNew.Json(null)) { Group = LookGroup },
     };
 
-    public static AssetType Canvas { get; } = new("Canvas", "Canvas", "#E8DCC0", ".fvcanvas")
+    /// <summary>A plant grown from a habit and a few numbers, made in the New Plant creator.</summary>
+    public static AssetType Plant { get; } = new("Plant", "Sprout", "#8FBF5A", ".slfoliage")
     {
-        New = new AssetNew("Canvas", "New Canvas", "canvas", AssetNew.Json(null)) { Group = LookGroup },
+        New = new AssetNew("Plant", "New Plant", AssetNew.Json("\"habit\": \"round\",\n  \"seed\": 1")) { Group = LookGroup },
+        OpensNew = true,
     };
 
-    public static AssetType Shader { get; } = new("Shader", "Shader", "#B9C5CF", ".fvshader", ".hlsl", ".hlsli", ".spv");
-
-    public static AssetType Data { get; } = new("Data", "Data", "#8FB8A0", DataAssets.AssetExtension);
-
-    public static AssetType Table { get; } = new("Table", "Table", "#7FA6C9", DataAssets.TableExtension);
-
-    public static AssetType Flow { get; } = new("Flow", "Flow", "#B48EC9", FlowGraph.Extension)
+    /// <summary>A vehicle: its body, wheels, engine and seats, made in the vehicle creator.</summary>
+    public static AssetType Vehicle { get; } = new("Vehicle", "Vehicle", "#D98A5B", ".slvehicle")
     {
-        New = new AssetNew("Flow Graph", "New Flow", "flow", AssetNew.Json("\"nodes\": [ { \"$type\": \"start\", \"id\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
+        New = new AssetNew("Vehicle", "New Vehicle", Vehicles.VehiclePresets.WriteNew),
+        OpensNew = true,
+    };
+
+    /// <summary>A prop: a thing to fill a level with, made of simple solids in the prop creator.</summary>
+    public static AssetType Prop { get; } = new("Prop", "Prop", "#C9A06A", ".slprop")
+    {
+        New = new AssetNew("Prop", "New Prop", Props.PropPresets.WriteNew),
+        OpensNew = true,
+    };
+
+    public static AssetType Shader { get; } = new("Shader", "Shader", "#B9C5CF", ".slshader", ".hlsl", ".hlsli", ".spv");
+
+    public static AssetType Data { get; } = new("Data", "Data", "#8FB8A0", ".sldata");
+
+    public static AssetType Flow { get; } = new("Flow", "Flow", "#B48EC9", ".slflow")
+    {
+        New = new AssetNew("Flow Graph", "New Flow", AssetNew.Json("\"nodes\": [ { \"id\": \"start\", \"type\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
     };
 
     /// <summary>Layered music on a grid of bars, edited in the music editor.</summary>
-    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", MusicArrangement.Extension)
+    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", ".slmusic")
     {
-        New = new AssetNew("Music", "New Music", "data", AssetNew.Json("\"tempo\": 120,\n  \"bus\": \"Music\",\n  \"layers\": []")) { Group = SoundGroup },
+        New = new AssetNew("Music", "New Music", AssetNew.Json("\"tempo\": 120,\n  \"bus\": \"Music\",\n  \"layers\": []")) { Group = SoundGroup },
     };
 
     /// <summary>
     /// An ambience: a music file without a grid (a tempo of 0), whose layers loop and keep the hours; told from music by reading the
     /// file (<see cref="Read"/>), as both share the extension.
     /// </summary>
-    public static AssetType Ambience { get; } = new("Ambience", "Wind", "#9FB98A", MusicArrangement.Extension)
+    public static AssetType Ambience { get; } = new("Ambience", "Wind", "#9FB98A", ".slmusic")
     {
-        New = new AssetNew("Ambience", "New Ambience", "data", AssetNew.Json("\"tempo\": 0,\n  \"bus\": \"Ambience\",\n  \"layers\": []")) { Group = SoundGroup },
+        New = new AssetNew("Ambience", "New Ambience", AssetNew.Json("\"tempo\": 0,\n  \"bus\": \"Ambience\",\n  \"layers\": []")) { Group = SoundGroup },
     };
 
     /// <summary>A sound: a clip, or a few to pick from, with gain, pitch, spread and the bus it plays on.</summary>
-    public static AssetType Sound { get; } = new("Sound", "Waveform", "#7FC4B8", SoundDefinition.Extension);
+    public static AssetType Sound { get; } = new("Sound", "Waveform", "#7FC4B8", ".slsound");
 
     /// <summary>A recorded or exported sound file, imported into Content; sounds and music cues play them.</summary>
     public static AssetType Audio { get; } = new("Audio", "Waveform", "#B8A27F", ".wav", ".ogg");
 
     /// <summary>The mix states of a game: what lowers and dulls which bus while the player is indoors, talking or in the hub.</summary>
-    public static AssetType Mix { get; } = new("Mix", "Mixer", "#D9A66B", MixSet.Extension)
-    {
-        New = new AssetNew("Mix", "Mix", "data", WriteMix) { Group = SoundGroup },
-    };
+    public static AssetType Mix { get; } = new("Mix", "Mixer", "#D9A66B", ".slmix");
 
     public static AssetType Code { get; } = new("Code", "Code", "#6FC2B0", ".cs");
 
     /// <summary>The project file beside the content, which names the startup scene; only the references show it.</summary>
-    public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".fvproject");
+    public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".slproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Clip, BlendSpace, Skeleton, Compression, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Prop, Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Act, Model, Material, Texture, Mood, Environment, Lens, Plant, Shader, Data, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -187,18 +151,18 @@ public static class AssetTypes
     public static IReadOnlyList<AssetFilter> Filters { get; } =
     [
         new("All", []),
-        new("Scenes", [Scene, Character, Vehicle, Building, Prop, Foliage], Scene.Color),
-        new("Art", [Model, Material, Texture, Canvas, Shader], Model.Color),
-        new("Animation", [Clip, BlendSpace, Skeleton, Compression, AnimationSetup, MotionMap], Clip.Color),
+        new("Scenes", [Scene, Character], Scene.Color),
+        new("Art", [Model, Material, Texture, Plant, Vehicle, Prop, Shader], Model.Color),
+        new("Animation", [Clip, BlendSpace, Skeleton, AnimationSetup, MotionMap, Act], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
-        new("Data", [Data, Table, Flow], Flow.Color),
+        new("Data", [Data, Flow], Flow.Color),
         new("Code", [Code], Code.Color),
     ];
 
     /// <summary>
-    /// Whether the file holds the settings of the file it is named after (an image's <c>.fvtexture</c>, a model's
-    /// <c>.fvimport</c>), which that file's editor changes and the browser never lists.
+    /// Whether the file holds the settings of the file it is named after (an image's <c>.sltexture</c>, a model's
+    /// <c>.slimport</c>), which that file's editor changes and the browser never lists.
     /// </summary>
     public static bool IsSettings(string path)
     {
@@ -249,7 +213,7 @@ public static class AssetTypes
             return false;
         }
 
-        Utf8JsonReader reader = new(bytes, ReaderOptions);
+        Utf8JsonReader reader = new(bytes, JsonFiles.ReaderOptions);
         try
         {
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
@@ -275,76 +239,5 @@ public static class AssetTypes
         }
 
         return false;
-    }
-
-    private static string WriteMix(string schemaPath)
-    {
-        MixSet mix = MixSet.Default();
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
-        {
-            JsonSerializer.Serialize(writer, mix, AudioJsonContext.Default.MixSet);
-        }
-
-        string body = Encoding.UTF8.GetString(stream.ToArray());
-        string header = "{\n  \"$schema\": \"" + schemaPath + "\",\n";
-        return header + body.TrimStart('{').TrimStart('\r', '\n') + "\n";
-    }
-
-    private static string WriteFoliage(string schemaPath)
-    {
-        FoliageFile tree = FoliageFile.Create(FoliageKind.Tree);
-        tree.Schema = schemaPath;
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
-        {
-            JsonSerializer.Serialize(writer, tree, FoliageJsonContext.Default.FoliageFile);
-        }
-
-        byte[] written = stream.ToArray();
-        return Encoding.UTF8.GetString(written) + "\n";
-    }
-
-    private static string WriteProp(string schemaPath)
-    {
-        PropFile prop = PropFile.Create();
-        prop.Schema = schemaPath;
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
-        {
-            JsonSerializer.Serialize(writer, prop, PropsJsonContext.Default.PropFile);
-        }
-
-        byte[] written = stream.ToArray();
-        return Encoding.UTF8.GetString(written) + "\n";
-    }
-
-    private static string WriteBuilding(string schemaPath)
-    {
-        BuildingFile building = BuildingFile.Create();
-        BuildingTools.Rebuild(building);
-        building.Schema = schemaPath;
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
-        {
-            JsonSerializer.Serialize(writer, building, BuildingsJsonContext.Default.BuildingFile);
-        }
-
-        byte[] written = stream.ToArray();
-        return Encoding.UTF8.GetString(written) + "\n";
-    }
-
-    private static string WriteVehicle(string schemaPath)
-    {
-        VehicleFile vehicle = VehicleFile.Create(VehicleType.Car);
-        vehicle.Schema = schemaPath;
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
-        {
-            JsonSerializer.Serialize(writer, vehicle, VehiclesJsonContext.Default.VehicleFile);
-        }
-
-        byte[] written = stream.ToArray();
-        return Encoding.UTF8.GetString(written) + "\n";
     }
 }

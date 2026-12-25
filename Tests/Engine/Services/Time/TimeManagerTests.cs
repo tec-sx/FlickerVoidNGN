@@ -51,6 +51,43 @@ public class TimeManagerTests
     }
 
     [Fact]
+    public void WaitsOutTheFrameSoNoMoreAreBegunASecondThanAllowed()
+    {
+        TimeManager time = new TimeManager(false);
+        time.BeginFrame();
+        long start = TimeManager.GetTimestamp();
+
+        time.MaxFrameRate = 100;
+        for (int frame = 0; frame < 5; frame++)
+        {
+            time.BeginFrame();
+        }
+
+        double limited = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+        time.MaxFrameRate = 0;
+        start = TimeManager.GetTimestamp();
+        time.BeginFrame();
+        double free = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+
+        limited.Should().BeGreaterThanOrEqualTo(49.5);
+        free.Should().BeLessThan(5);
+    }
+
+    [Fact]
+    public void AFrameLongEnoughAlreadyIsNotWaitedFor()
+    {
+        TimeManager time = new TimeManager(false);
+        time.MaxFrameRate = 50;
+        time.BeginFrame();
+        Thread.Sleep(25);
+        long start = TimeManager.GetTimestamp();
+
+        time.BeginFrame();
+
+        TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp()).Should().BeLessThan(5);
+    }
+
+    [Fact]
     public void ALongerFrameCountsAsTheLongestAllowed()
     {
         TimeManager time = new TimeManager(false);

@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Music.Arrangements;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 public sealed class MarkerViewModelTests
 {

@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// Shows an arrangement on the timeline kit (the adapter between the two models): a lane per layer, with a thin lane of its fills

@@ -1,0 +1,1 @@
+{ "entryPoints": { "ClearMain": "Compute", "EdgesMain": "Compute", "ShapesMain": "Compute", "VertexMain": "Vertex", "ApplyMain": "Pixel" } }

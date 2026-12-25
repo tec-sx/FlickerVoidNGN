@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the sound lists of an arrangement at 96 BPM over the project's files held in memory, with the lengths of the sound files
@@ -76,7 +76,7 @@ internal sealed class SoundListViewModelTestsBuilder : IDisposable
         return new SoundListViewModel(Arrangement, catalog, services, SoundGroups);
     }
 
-    private SoundClip? Load(string path)
+    private ClipInfo? Load(string path)
     {
         if (!_seconds.TryGetValue(path, out double seconds))
         {
@@ -84,7 +84,7 @@ internal sealed class SoundListViewModelTestsBuilder : IDisposable
         }
 
         int frames = (int)(seconds * 48000);
-        return new SoundClip(new float[frames], 1, 48000);
+        return ClipCatalog.Measure(new float[frames], 1, 48000);
     }
 
     public void Dispose() => _content?.Dispose();

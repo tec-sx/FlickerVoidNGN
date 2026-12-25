@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>Edits that move the points of a solid and leave its faces as they are, so the solid stays closed and valid.</summary>
 public static class MeshEdit
@@ -58,7 +58,8 @@ public static class MeshEdit
         return Transform(solid, points, about);
     }
 
-    private static SolidMesh Transform(SolidMesh solid, IReadOnlySet<int> points, in Matrix4x4 matrix)
+    /// <summary>Moves the points by a matrix in the solid's own space.</summary>
+    public static SolidMesh Transform(SolidMesh solid, IReadOnlySet<int> points, in Matrix4x4 matrix)
     {
         Vector3[] moved = [.. solid.Points];
         foreach (int point in points)

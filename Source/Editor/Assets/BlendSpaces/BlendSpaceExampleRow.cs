@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Assets.BlendSpaces;
+namespace Straylight.Editor.Assets.BlendSpaces;
 
 /// <summary>
 /// An example of the built blend space: its clip, its place on the first two axes, and whether it is a copy the build made of

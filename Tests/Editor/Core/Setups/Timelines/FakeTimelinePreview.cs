@@ -1,10 +1,12 @@
+using Straylight.Framework.Rules;
+using Straylight.Editor.Core.Setups.Files;
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 /// <summary>
 /// A level with the protagonist and the innkeeper playing the setup, the cellar door with its handle, the ale and the cellar key,
@@ -40,7 +42,7 @@ internal sealed class FakeTimelinePreview : ITimelinePreview
             case TimelineBindingSource.Player:
                 return [TimelineChoice.Of("Protagonist")];
             case TimelineBindingSource.Target:
-                return [.. Targets.Where(target => !binding.Accepts.IsValid || target.Kind.StartsWith(binding.Accepts.Name, StringComparison.Ordinal)).Select(static target => target.Choice)];
+                return [.. Targets.Where(target => binding.Accepts.IsNone || target.Kind.StartsWith(SetupTags.Name(binding.Accepts), StringComparison.Ordinal)).Select(static target => target.Choice)];
             default:
                 return binding.Entity.Length > 0 ? [TimelineChoice.Of(binding.Entity)] : [];
         }

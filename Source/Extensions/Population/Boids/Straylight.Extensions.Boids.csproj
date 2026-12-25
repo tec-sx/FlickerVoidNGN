@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../../Framework/Presentation/Graphics/Straylight.Framework.Graphics.csproj" />
+    <ProjectReference Include="../../../Framework/Root/Straylight.Framework.csproj" />
+    <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+    <ProjectReference Include="../../../Engine/Threads/Straylight.Engine.Threads.csproj" />
+  </ItemGroup>
+</Project>

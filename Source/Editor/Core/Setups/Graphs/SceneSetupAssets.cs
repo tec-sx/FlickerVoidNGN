@@ -1,27 +1,54 @@
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Frames;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
-/// <summary>The editor's level's animation library as the Pose graph view's assets.</summary>
-public sealed class SceneSetupAssets(EditorScene scene) : ISetupAssets
+/// <summary>The edited game's animation library as the Pose graph view's assets.</summary>
+public sealed class SceneSetupAssets : ISetupAssets
 {
-    private EngineLegacy.Animation.Animators.AnimationLibrary? Library => scene.Game.Services.GetService<AnimationSystem>()?.Library;
+    private readonly EditorScene _scene;
 
-    public Clip? FindClip(string path) => Library?.FindClip(path);
+    public SceneSetupAssets(EditorScene scene)
+    {
+        _scene = scene;
+    }
 
-    public BlendSpace? FindBlendSpace(string path) => Library?.FindBlendSpace(path);
+    private AnimationLibrary Library
+    {
+        get
+        {
+            return _scene.Game.Animation.Library;
+        }
+    }
+
+    public Clip? FindClip(string path)
+    {
+        return Library.FindClip(path);
+    }
+
+    public BlendSpace? FindBlendSpace(string path)
+    {
+        return Library.FindBlendSpace(path);
+    }
 
     public IReadOnlyList<string> GetMasks(string skeleton)
     {
-        if (skeleton.Length == 0 || Library?.FindSkeleton(skeleton) is not { } found)
+        if (skeleton.Length == 0)
         {
             return [];
         }
 
-        return [.. found.Masks.Keys.Order(StringComparer.Ordinal)];
+        Skeleton? found = Library.FindSkeleton(skeleton);
+        if (found is null)
+        {
+            return [];
+        }
+
+        List<string> names = new List<string>(found.Masks.Keys);
+        names.Sort(StringComparer.Ordinal);
+        return names;
     }
 }

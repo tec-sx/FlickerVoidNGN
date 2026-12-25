@@ -4,10 +4,10 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The character's parts and sockets (board 5): the explorer's list of them, and the chosen one's card, a skin, a mesh on a joint,
@@ -28,7 +28,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
         nameof(Shape), nameof(IsSphere), nameof(Radius), nameof(Length), nameof(Detail))]
     public partial CharacterPartItem? Selected { get; set; }
 
-    public static IReadOnlyList<CharacterPartKind> Kinds { get; } = Enum.GetValues<CharacterPartKind>();
+    public static IReadOnlyList<ActorPartKind> Kinds { get; } = Enum.GetValues<ActorPartKind>();
 
     public static IReadOnlyList<ProxyShape> Shapes { get; } = Enum.GetValues<ProxyShape>();
 
@@ -36,13 +36,13 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
 
     public bool IsSocket => Socket is not null;
 
-    public CharacterPartKind Kind => Part?.Kind ?? CharacterPartKind.Skin;
+    public ActorPartKind Kind => Part?.Kind ?? ActorPartKind.Skin;
 
-    public bool IsSkin => IsPart && Kind == CharacterPartKind.Skin;
+    public bool IsSkin => IsPart && Kind == ActorPartKind.Skin;
 
-    public bool IsJoint => IsPart && Kind == CharacterPartKind.Joint;
+    public bool IsJoint => IsPart && Kind == ActorPartKind.Joint;
 
-    public bool IsProxy => IsPart && Kind == CharacterPartKind.Proxy;
+    public bool IsProxy => IsPart && Kind == ActorPartKind.Proxy;
 
     public bool HasMesh => IsSkin || IsJoint;
 
@@ -61,7 +61,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
                 return "";
             }
 
-            if (part.Kind == CharacterPartKind.Skin)
+            if (part.Kind == ActorPartKind.Skin)
             {
                 return part.Mesh;
             }
@@ -136,9 +136,9 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
         set => SetPart(value, value == Length, "length");
     }
 
-    private CharacterPart? Part => Selected is { IsSocket: false } row ? document.File.Parts.GetValueOrDefault(row.Name) : null;
+    private ActorPart? Part => Selected is { IsSocket: false } row ? document.File.Parts.GetValueOrDefault(row.Name) : null;
 
-    private CharacterSocket? Socket => Selected is { IsSocket: true } row ? document.File.Sockets.GetValueOrDefault(row.Name) : null;
+    private ActorSocket? Socket => Selected is { IsSocket: true } row ? document.File.Sockets.GetValueOrDefault(row.Name) : null;
 
     private Vector3 Offset => Socket?.Offset ?? Part?.Offset ?? Vector3.Zero;
 
@@ -153,7 +153,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
     {
         CharacterPartItem? chosen = Selected;
         List<CharacterPartItem> rows = [];
-        foreach ((string name, CharacterPart part) in document.File.Parts)
+        foreach ((string name, ActorPart part) in document.File.Parts)
         {
             rows.Add(new CharacterPartItem(name, part.Kind.ToString(), IsSocket: false));
         }
@@ -232,7 +232,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
     private void AddPart()
     {
         string name = CharacterJson.FindFreeName("Part", document.File.Parts.ContainsKey);
-        JsonObject part = new() { ["kind"] = nameof(CharacterPartKind.Skin) };
+        JsonObject part = new() { ["kind"] = nameof(ActorPartKind.Skin) };
         document.Edit(own => CharacterJson.Set(own, part, PartsKey, name));
         Selected = Rows.FirstOrDefault(row => row.Name == name && !row.IsSocket);
     }
@@ -295,7 +295,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
     }
 
     [RelayCommand]
-    private void ChooseKind(CharacterPartKind kind) => SetPart(kind.ToString(), kind == Kind, "kind");
+    private void ChooseKind(ActorPartKind kind) => SetPart(kind.ToString(), kind == Kind, "kind");
 
     [RelayCommand]
     private void ChooseShape(ProxyShape shape) => SetPart(shape.ToString(), shape == Shape, "shape");

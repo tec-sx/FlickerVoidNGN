@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Setups.Timelines;
+using Straylight.Editor.Core.Setups.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 /// <summary>A target binding of the preview bar offered the cellar door and the given number of the Coaching Inn's doors; it counts its changes.</summary>
 internal sealed class TimelinePreviewBindingTestsBuilder

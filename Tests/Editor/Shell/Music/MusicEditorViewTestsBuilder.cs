@@ -9,17 +9,12 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Editor.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Tags;
+using Straylight.Editor.Music;
+using Straylight.Editor.Music.Files;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
-namespace FlickerVoid.Editor.Tests.Music;
+namespace Straylight.Editor.Tests.Music;
 
 /// <summary>
 /// Shows the arrangement editor in a headless window 1200 by 800 with its side column beside it, with nothing to play it through, over the Street arrangement at
@@ -29,19 +24,14 @@ namespace FlickerVoid.Editor.Tests.Music;
 internal sealed class MusicEditorViewTestsBuilder
 {
     /// <summary>The options a game with audio reads its data with, so a layer's values have their types as in the editor.</summary>
-    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() =>
-    {
-        Game game = new(NullLoggerFactory.Instance);
-        game.Data.AddResolver(AudioJsonContext.Default);
-        return game.Data.Options;
-    });
+    private static readonly Lazy<JsonSerializerOptions> GameOptions = new(() => MusicFiles.Options);
 
     private readonly Dictionary<string, byte[]> _files = [];
 
     private Window? _window;
 
     /// <summary>The project's sound files and sounds; the bass's two are in the group <c>Sound.Bass</c>, which the Bass layer picks from.</summary>
-    public List<string> Sounds { get; } = ["Bass.wav", "BassWalk.wav", "Bass.fvsound", "BassWalk.fvsound"];
+    public List<string> Sounds { get; } = ["Bass.wav", "BassWalk.wav", "Bass.slsound", "BassWalk.slsound"];
 
     public TagCatalog Tags { get; } = new();
 
@@ -182,8 +172,8 @@ internal sealed class MusicEditorViewTestsBuilder
         JsonTypeInfo layerType = options.GetTypeInfo(typeof(MusicLayer));
         ClipCatalog catalog = new(_ => null);
         Tags.Load(["Sound.Bass"]);
-        _files["Bass.fvsound"] = Encoding.UTF8.GetBytes("""{ "files": [ "Bass.wav" ], "group": "Sound.Bass" }""");
-        _files["BassWalk.fvsound"] = Encoding.UTF8.GetBytes("""{ "files": [ "BassWalk.wav" ], "group": "Sound.Bass" }""");
+        _files["Bass.slsound"] = Encoding.UTF8.GetBytes("""{ "files": [ "Bass.wav" ], "group": "Sound.Bass" }""");
+        _files["BassWalk.slsound"] = Encoding.UTF8.GetBytes("""{ "files": [ "BassWalk.wav" ], "group": "Sound.Bass" }""");
         MusicEditorServices services = new()
         {
             Sounds = () => Sounds,
@@ -191,7 +181,7 @@ internal sealed class MusicEditorViewTestsBuilder
             WriteFile = (path, bytes) => _files[path] = bytes,
             Tags = Tags,
         };
-        Editor = new MusicEditorViewModel("Music/Street.fvmusic", "Street", Arrangement, arrangementType, layerType, () => { }, catalog, services);
+        Editor = new MusicEditorViewModel("Music/Street.slmusic", "Street", Arrangement, arrangementType, layerType, () => { }, catalog, services);
         View = new MusicEditorView { DataContext = Editor };
         Side = new MusicSideView { DataContext = Editor, Width = 320 };
         DockPanel.SetDock(Side, Dock.Right);

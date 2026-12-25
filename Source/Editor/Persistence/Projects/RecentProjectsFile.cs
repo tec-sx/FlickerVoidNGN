@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>The recent projects file: the project files the editor opened, newest first.</summary>
 public sealed class RecentProjectsFile

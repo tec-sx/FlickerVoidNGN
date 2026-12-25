@@ -1,0 +1,8 @@
+{
+  // A plant's wood, which sways with its leaves.
+  "shadingModel": "Painted",
+  "sways": true,
+  "parameters": [
+    { "name": "variation", "type": "float", "default": 0.1, "minimum": 0, "maximum": 0.5 }
+  ]
+}

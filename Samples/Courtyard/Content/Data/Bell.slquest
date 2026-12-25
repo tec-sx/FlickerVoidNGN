@@ -1,0 +1,11 @@
+{
+  "id": "Quest.Bell", "name": { "key": "Quest.Bell.Name", "text": "The evening bell" },
+  "description": { "key": "Quest.Bell.Description", "text": "Bram wants the bell rung before dark." },
+  "objectives": [
+    { "id": "Quest.Bell.Ring", "text": { "key": "Quest.Bell.Ring", "text": "Ring the bell" }, "doneWhen": [ { "type": "fact", "fact": "Bell.Hand" } ] },
+    { "id": "Quest.Bell.Tell", "text": { "key": "Quest.Bell.Tell", "text": "Tell Bram it rang" }, "doneWhen": [ { "type": "fact", "fact": "Bram.Told" } ] },
+    { "id": "Quest.Bell.Apple", "text": { "key": "Quest.Bell.Apple", "text": "Take an apple from the basket" }, "optional": true,
+      "doneWhen": [ { "type": "carries", "item": "Item.Apple" } ] }
+  ],
+  "onCompleted": [ { "type": "giveMoney", "amount": 3 } ]
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [
+      1,
+      0.72,
+      0.4
+    ],
+    "glow": 14,
+    "lit": 0
+  }
+}

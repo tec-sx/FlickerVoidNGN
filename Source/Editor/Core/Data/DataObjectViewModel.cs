@@ -1,9 +1,10 @@
 using System.Collections;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Data;
+namespace Straylight.Editor.Core.Data;
 
 /// <summary>
 /// The form of one object in a data asset, generated from its source-generated metadata and edited in place: a field per value,
@@ -19,7 +20,7 @@ public sealed class DataObjectViewModel
         List<FieldViewModel> fields = [];
         List<DataObjectViewModel> objects = [];
         List<DataListViewModel> lists = [];
-        foreach (JsonPropertyInfo info in typeInfo.Properties)
+        foreach (JsonPropertyInfo info in Order(typeInfo))
         {
             if (info.Get is null || hidden?.Contains(info.Name) == true)
             {
@@ -31,7 +32,8 @@ public sealed class DataObjectViewModel
             object? value = info.Get(target);
             if (IsList(propertyType, value, out JsonTypeInfo? elementType))
             {
-                DataListViewModel list = new(label, (IList)value!, elementType!, edited, files);
+                ObjectProperty listed = new(target, info, edited);
+                DataListViewModel list = new(listed, elementType!, edited, files);
                 lists.Add(list);
                 continue;
             }
@@ -59,6 +61,9 @@ public sealed class DataObjectViewModel
     /// <summary>The name of the icon its card shows before the title; none for a plain card.</summary>
     public string? Icon { get; init; }
 
+    /// <summary>The object as the player will see it, above its card; none for one that is no definition.</summary>
+    public DefinitionPreviewViewModel? Preview { get; init; }
+
     public object Target { get; }
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
@@ -66,6 +71,27 @@ public sealed class DataObjectViewModel
     public IReadOnlyList<DataObjectViewModel> Objects { get; }
 
     public IReadOnlyList<DataListViewModel> Lists { get; }
+
+    // What every definition has, its name first, stands over what its kind adds; the metadata has it last.
+    private static List<JsonPropertyInfo> Order(JsonTypeInfo typeInfo)
+    {
+        List<JsonPropertyInfo> ordered = new List<JsonPropertyInfo>(typeInfo.Properties.Count);
+        int shared = 0;
+        foreach (JsonPropertyInfo info in typeInfo.Properties)
+        {
+            if (info.DeclaringType == typeof(Definition))
+            {
+                ordered.Insert(shared, info);
+                shared++;
+            }
+            else
+            {
+                ordered.Add(info);
+            }
+        }
+
+        return ordered;
+    }
 
     /// <summary>Whether the value is a list of objects, which gets a section per item rather than one field.</summary>
     private static bool IsList(JsonTypeInfo typeInfo, object? value, out JsonTypeInfo? elementType)

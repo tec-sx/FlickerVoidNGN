@@ -1,0 +1,12 @@
+// A plate.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "looks": [
+    { "name": "Cream", "file": "Extensions/Props/Materials/Cream Glaze.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.06, 0], [0.075, 0.008], [0.115, 0.02]], "sides": 20, "wall": 0.006, "position": [0, 0, 0], "look": "Cream" }
+  ],
+  "break": { "type": "cells", "pieces": 6, "layers": 1 }
+}

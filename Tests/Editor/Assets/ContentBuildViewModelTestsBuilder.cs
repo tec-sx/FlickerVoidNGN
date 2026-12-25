@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 /// <summary>Makes the view model over a new temporary content folder, deleted when disposed, whose builder's status a test writes.</summary>
 internal sealed class ContentBuildViewModelTestsBuilder : IDisposable

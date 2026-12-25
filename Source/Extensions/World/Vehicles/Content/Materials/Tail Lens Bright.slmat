@@ -1,0 +1,9 @@
+// Red glass with the brake's bulb behind it.
+{
+  "parent": "Engine/Rendering/Masters/Glow.slmaster",
+  "parameters": {
+    "tint": [1, 0.07, 0.04],
+    "glow": 7,
+    "lit": 0.3
+  }
+}

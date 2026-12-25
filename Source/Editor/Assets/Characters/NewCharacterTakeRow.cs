@@ -3,9 +3,9 @@ using System.Text;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
+using Straylight.Editor.Assets.Characters.Prototypes;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>A generated take in the New character popover: made with the character, or left out.</summary>
 public sealed partial class NewCharacterTakeRow(PrototypeTake take, bool included, Action changed) : ObservableObject

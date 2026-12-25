@@ -5,7 +5,7 @@ using Silk.NET.Core.Native;
 using Silk.NET.Direct3D.Compilers;
 using DxcBuffer = Silk.NET.Direct3D.Compilers.Buffer;
 
-namespace FlickerVoid.Tools.ShaderCompiler;
+namespace Straylight.Tools.ShaderCompiler;
 
 /// <summary>Compiles HLSL with DXC to SPIR-V for Vulkan 1.3. Not thread-safe; use one per thread.</summary>
 public sealed unsafe class DxcShaderCompiler : IShaderCompiler, IDisposable

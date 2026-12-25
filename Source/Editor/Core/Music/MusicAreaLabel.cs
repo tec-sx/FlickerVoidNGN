@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A music area's name chip over the viewport: its name, the tags it asks for, and the pixel it hangs at.</summary>
 public sealed record MusicAreaLabel(string Name, IReadOnlyList<AreaAsk> Asks, double X, double Y)

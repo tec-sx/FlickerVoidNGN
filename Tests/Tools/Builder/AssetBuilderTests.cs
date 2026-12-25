@@ -1,4 +1,6 @@
-namespace FlickerVoid.Tools.Builder.Tests;
+using Straylight.Tools.Builder.Caching;
+
+namespace Straylight.Tools.Builder.Tests;
 
 public sealed class AssetBuilderTests : IDisposable
 {
@@ -20,6 +22,39 @@ public sealed class AssetBuilderTests : IDisposable
         report.Built.Should().Equal("Notes/Hello.txt");
         _files.ReadOutput("Notes/Hello.upper").Should().Be("HELLO");
         _files.OutputExists("Notes/Hello.txt").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TwoBuildersOfOneFolderBuildEachFileOnce()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            _files.WithSource("Texts/" + i + ".txt", "text " + i);
+        }
+
+        AssetBuilder builder = _files.Build();
+        AssetBuilder other = _files.Build();
+
+        BuildReport[] reports = await Task.WhenAll(Task.Run(() => _files.BuildAll(builder)), Task.Run(() => _files.BuildAll(other)));
+
+        reports.Sum(report => report.Built.Count).Should().Be(20);
+        reports.Sum(report => report.Skipped.Count).Should().Be(20);
+        reports.Sum(report => report.Failed.Count).Should().Be(0);
+    }
+
+    [Fact]
+    public void ABuildWithNothingToDoLeavesTheCacheAsItIs()
+    {
+        _files.WithSource("Text.txt", "text");
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        string cache = Path.Combine(_files.OutputDirectory, BuildCache.FileName);
+        DateTime then = DateTime.UtcNow.AddHours(-1);
+        File.SetLastWriteTimeUtc(cache, then);
+
+        _files.BuildAll(builder);
+
+        File.GetLastWriteTimeUtc(cache).Should().BeCloseTo(then, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -51,24 +86,24 @@ public sealed class AssetBuilderTests : IDisposable
     [Fact]
     public void LeavesBlenderFilesAndTheirBackupsOut()
     {
-        _files.WithSource("Vans/Van.blend", "b").WithSource("Vans/Van.blend1", "b").WithSource("Vans/Van.fvvehicle", "{}");
+        _files.WithSource("Vans/Van.blend", "b").WithSource("Vans/Van.blend1", "b").WithSource("Vans/Van.slvehicle", "{}");
         AssetBuilder builder = _files.Build();
 
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Equal("Vans/Van.fvvehicle");
+        report.Built.Should().Equal("Vans/Van.slvehicle");
     }
 
     [Fact]
     public void CopiesFilesNoImporterTakes()
     {
-        _files.WithSource("Scenes/Room.fvscene", """{ "entities": [] }""");
+        _files.WithSource("Scenes/Room.slscene", """{ "entities": [] }""");
         AssetBuilder builder = _files.Build();
 
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Equal("Scenes/Room.fvscene");
-        _files.ReadOutput("Scenes/Room.fvscene").Should().Be("""{ "entities": [] }""");
+        report.Built.Should().Equal("Scenes/Room.slscene");
+        _files.ReadOutput("Scenes/Room.slscene").Should().Be("""{ "entities": [] }""");
     }
 
     [Fact]

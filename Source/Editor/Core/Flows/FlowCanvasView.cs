@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Flows;
+namespace Straylight.Editor.Core.Flows;
 
 /// <summary>
 /// Which part of the endless graph canvas the window shows: a canvas point appears at <c>point * Zoom + Offset</c> on screen.

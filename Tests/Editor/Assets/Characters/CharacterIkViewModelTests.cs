@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterIkViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -71,7 +71,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
         ik.WeightFrom = DrivenWeight.Curve;
         ik.Weight = "IK.Arm.Left";
 
-        CharacterDrivenTarget target = _builder.OpenTool(Hero).Document.File.Ik.AnimationDriven["Target"];
+        ActorDrivenTarget target = _builder.OpenTool(Hero).Document.File.Ik.AnimationDriven["Target"];
         target.Target.Should().Be("ik_hand_l");
         target.WeightFrom.Should().Be(DrivenWeight.Curve);
         target.Weight.Should().Be("IK.Arm.Left");
@@ -114,7 +114,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
         jiggle.Stiffness = 80;
         jiggle.ConeAngle = 30;
 
-        CharacterJiggle chain = _builder.OpenTool(Hero).Document.File.Jiggle["Chain"];
+        ActorJiggle chain = _builder.OpenTool(Hero).Document.File.Jiggle["Chain"];
         chain.Joints.Should().Equal("spine_05", "neck_01");
         chain.Kind.Should().Be(JiggleKind.Hinge);
         chain.Stiffness.Should().Be(80);
@@ -185,7 +185,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
     [Fact]
     public void AValueTheFileSetsOverWhatItExtendsIsMarked()
     {
-        _builder.WithHumanoidAndHero().Edit("Characters/Humanoid.fvcharacter", static json =>
+        _builder.WithHumanoidAndHero().Edit("Characters/Humanoid.slcharacter", static json =>
             json["ik"] = JsonNode.Parse("""{ "look": { "yaw": 80, "pitch": 45 }, "limbs": { "Arm.Left": { "root": "upperarm_l", "end": "hand_l" } } }"""));
         CharacterIkViewModel ik = _builder.OpenTool(Hero).Ik;
         ik.SelectedLimb = ik.Limbs.Single();
@@ -246,7 +246,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
     [Fact]
     public void AChainCollidesWithTheProxiesTicked()
     {
-        _builder.WithHumanoidAndHero().Edit("Characters/Hero.fvcharacter", static json =>
+        _builder.WithHumanoidAndHero().Edit("Characters/Hero.slcharacter", static json =>
             json["parts"] = JsonNode.Parse("""
                 {
                   "Back proxy": { "kind": "Proxy", "joint": "spine_03", "shape": "Capsule" },

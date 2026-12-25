@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder;
+namespace Straylight.Tools.Builder;
 
 /// <summary>What a build did with each source file, by its path under the source folder.</summary>
 public sealed record BuildReport(

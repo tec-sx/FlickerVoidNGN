@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// A live character's pose graph in one frame, read while the Pose graph view shows it: how many pose nodes run at most, the level of

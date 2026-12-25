@@ -1,10 +1,9 @@
 using System.Text.Json;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>The master or material the edited material is an instance of, picked among the content's materials and masters.</summary>
 public sealed class MaterialParentValue(MaterialDocument document) : IEditableValue

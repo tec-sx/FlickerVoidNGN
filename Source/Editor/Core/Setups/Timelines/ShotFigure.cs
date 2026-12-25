@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Setups.Live;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// A character drawn in the Timelines view's preview: its binding, the level's entity it is shown with, its joints in the world, the

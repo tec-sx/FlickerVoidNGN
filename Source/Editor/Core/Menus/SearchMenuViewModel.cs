@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Menus;
+namespace Straylight.Editor.Core.Menus;
 
 /// <summary>
 /// A menu with a search box: its rows show the choices grouped as the menu asks (<see cref="MenuGrouping"/>), or, while there is
@@ -11,11 +11,13 @@ public sealed partial class SearchMenuViewModel : ObservableObject
 {
     private readonly IReadOnlyList<MenuChoice> _choices;
     private readonly MenuGrouping _grouping;
+    private readonly Func<string, IReadOnlyList<MenuChoice>>? _searchFiles;
 
-    public SearchMenuViewModel(IReadOnlyList<MenuChoice> choices, MenuGrouping grouping)
+    public SearchMenuViewModel(IReadOnlyList<MenuChoice> choices, MenuGrouping grouping, Func<string, IReadOnlyList<MenuChoice>>? searchFiles = null)
     {
         _choices = choices;
         _grouping = grouping;
+        _searchFiles = searchFiles;
         Rebuild();
     }
 
@@ -73,6 +75,31 @@ public sealed partial class SearchMenuViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => Rebuild();
 
+    public void RefreshResults()
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+        {
+            return;
+        }
+
+        MenuChoice? previous = Selected?.Choice;
+        Rebuild();
+        if (previous is null)
+        {
+            return;
+        }
+
+        foreach (MenuRow row in Rows)
+        {
+            MenuChoice? choice = row.Choice;
+            if (choice is not null && choice.Name == previous.Name && choice.Detail == previous.Detail && choice.Group == previous.Group)
+            {
+                Selected = row;
+                return;
+            }
+        }
+    }
+
     private void Rebuild()
     {
         string search = SearchText.Trim();
@@ -81,6 +108,11 @@ public sealed partial class SearchMenuViewModel : ObservableObject
         {
             IEnumerable<MenuChoice> shown = search.Length > 0 ? _choices.Where(choice => choice.Matches(search)) : _choices.Where(choice => !choice.SearchOnly);
             AddSections(rows, shown);
+            if (search.Length > 0 && _searchFiles is not null)
+            {
+                IReadOnlyList<MenuChoice> files = _searchFiles(search);
+                AddSections(rows, files);
+            }
         }
         else if (search.Length > 0)
         {

@@ -1,20 +1,15 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Numerics;
-using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Curves;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Rendering.Moods;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Environments;
+namespace Straylight.Editor.Core.Environments;
 
 /// <summary>
 /// An environment file's curves edited over its day: every value an environment can draw, in its group and shown at the
@@ -24,7 +19,7 @@ namespace FlickerVoid.Editor.Core.Environments;
 /// </summary>
 public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITransport
 {
-    private const float Day = LightingEnvironment.DayHours;
+    private const float Day = EnvironmentCurves.DayHours;
 
     /// <summary>The step keys written from the fields snap to: a quarter of an hour.</summary>
     private const float KeyStep = 0.25f;
@@ -32,42 +27,51 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
     /// <summary>Keys nearer each other than this, in hours, are at the same time.</summary>
     private const float SameTime = 1e-3f;
 
-    private static readonly LightingMood Defaults = new();
+    /// <summary>The headings in the order the dock's tabs show them.</summary>
+    private static readonly string[] GroupOrder = ["Sun", "Sky", "Fog", "Weather", "Grade"];
 
-    private readonly LightingEnvironment _environment;
+    private readonly EnvironmentCurves _environment;
     private readonly Action _edited;
-    private readonly LightingMood _atHour = new();
+    private readonly MoodValueSet _atHour = new();
     private readonly Dictionary<string, EnvironmentValueViewModel> _values = [];
     private bool _refreshing;
 
-    public EnvironmentEditorViewModel(string title, LightingEnvironment environment, Action edited, FindContentFiles? files = null)
+    public EnvironmentEditorViewModel(string title, EnvironmentCurves environment, Action edited, FindContentFiles? files = null)
     {
         Title = title;
         _environment = environment;
         _edited = edited;
         Timeline = new TimelineViewModel(new HourScale(), Curves.Range.Time) { Cursor = Hour };
         Timeline.PropertyChanged += HandleTimelineChanged;
+        Curves.PropertyChanged += HandleActiveTrackChanged;
         environment.Apply(Hour, _atHour);
         List<EnvironmentGroupViewModel> groups = [];
-        IEnumerable<IGrouping<MoodGroup, MoodValue>> grouped = MoodValues.All.Where(IsDrawable).GroupBy(value => value.Group);
-        foreach (IGrouping<MoodGroup, MoodValue> group in grouped.OrderBy(group => group.Key))
+        foreach (string group in GroupOrder)
         {
             List<EnvironmentValueViewModel> values = [];
-            foreach (MoodValue value in group)
+            foreach (MoodValueInfo value in MoodValueInfo.All)
             {
-                EnvironmentValueViewModel created = CreateValue(value, files);
+                if (value.Group != group)
+                {
+                    continue;
+                }
+
+                EnvironmentValueViewModel created = CreateValue(value);
                 values.Add(created);
                 _values.Add(value.Name, created);
             }
 
-            groups.Add(new EnvironmentGroupViewModel(group.Key.ToString(), values));
+            if (values.Count > 0)
+            {
+                groups.Add(new EnvironmentGroupViewModel(group, values));
+            }
         }
 
         Groups = groups;
         SelectedGroup = groups.FirstOrDefault();
     }
 
-    /// <summary>The group whose values the dock lists: one of the tabs Sun, Sky, Fog and Grade.</summary>
+    /// <summary>The group whose values the dock lists, independent of the visible tracks.</summary>
     [ObservableProperty]
     public partial EnvironmentGroupViewModel? SelectedGroup { get; set; }
 
@@ -83,6 +87,8 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
 
     /// <summary>The selected colors' curves, each on its gradient strip.</summary>
     public ObservableCollection<ColorTrack> ColorTracks { get; } = [];
+
+    public ObservableCollection<EnvironmentValueViewModel> ShownNumbers { get; } = new ObservableCollection<EnvironmentValueViewModel>();
 
     /// <summary>The hour of the day the cursor is at, from 0 up to 24.</summary>
     [ObservableProperty]
@@ -140,7 +146,7 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
     public void RemoveCurve(EnvironmentValueViewModel value)
     {
         value.IsSelected = false;
-        bool removed = _environment.Numbers.Remove(value.Name) | _environment.Colors.Remove(value.Name);
+        bool removed = _environment.Remove(value.Name);
         if (!removed)
         {
             return;
@@ -164,26 +170,18 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         }
     }
 
-    private static bool IsDrawable(MoodValue value)
+    private EnvironmentValueViewModel CreateValue(MoodValueInfo value)
     {
-        return value.Owner == MoodOwner.Environment && value is MoodNumber or MoodColor;
-    }
-
-    private EnvironmentValueViewModel CreateValue(MoodValue value, FindContentFiles? files)
-    {
-        JsonPropertyInfo info = RenderingJsonContext.Default.LightingMood.Properties.First(property => property.Name == value.Name);
         EnvironmentValueViewModel? created = null;
-        ObjectProperty property = new(_atHour, info, () => HandleFieldEdited(created!));
-        FieldViewModel field = FieldFactory.Create(property, files);
+        MoodFieldValue property = new(value, _atHour, () => HandleFieldEdited(created!));
+        FieldViewModel field = FieldFactory.Create(property);
         created = new EnvironmentValueViewModel(value, field, HandleSelected)
         {
-            IsDrawn = IsDrawn(value.Name),
+            IsDrawn = _environment.Draws(value.Name),
         };
         field.Refresh();
         return created;
     }
-
-    private bool IsDrawn(string name) => _environment.Numbers.ContainsKey(name) || _environment.Colors.ContainsKey(name);
 
     private void HandleFieldEdited(EnvironmentValueViewModel value)
     {
@@ -198,17 +196,17 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
             time -= Day;
         }
 
-        if (value.Value is MoodNumber number)
+        if (value.IsColor)
         {
-            float written = number.Get(_atHour);
-            Curve curve = WriteKey(number.Name, time, written);
-            FindTrack(number.Name)?.Reset(curve);
+            Vector3 written = _atHour.GetColor(value.Info);
+            ColorCurve curve = WriteKey(value.Name, time, written);
+            ColorTracks.FirstOrDefault(track => track.Name == value.Name)?.Reset(curve);
         }
-        else if (value.Value is MoodColor color)
+        else
         {
-            Vector3 written = color.Get(_atHour);
-            ColorCurve curve = WriteKey(color.Name, time, written);
-            ColorTracks.FirstOrDefault(track => track.Name == color.Name)?.Reset(curve);
+            float written = _atHour.GetNumber(value.Info);
+            Curve curve = WriteKey(value.Name, time, written);
+            FindTrack(value.Name)?.Reset(curve);
         }
 
         Refresh();
@@ -267,7 +265,7 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
 
     private void HandleSelected(EnvironmentValueViewModel value)
     {
-        if (value.Value is MoodColor)
+        if (value.IsColor)
         {
             ShowColor(value);
         }
@@ -275,17 +273,18 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         {
             ShowNumber(value);
         }
-
-        NumberTracks();
     }
 
-    /// <summary>Tells every value which of the shown curves is its own.</summary>
-    private void NumberTracks()
+    private void HandleActiveTrackChanged(object? sender, PropertyChangedEventArgs e)
     {
-        foreach (EnvironmentValueViewModel value in _values.Values)
+        if (e.PropertyName != nameof(CurveEditorViewModel.Active))
         {
-            CurveTrack? track = FindTrack(value.Name);
-            value.TrackIndex = track is null ? EnvironmentValueViewModel.NoTrack : Curves.Tracks.IndexOf(track);
+            return;
+        }
+
+        foreach (EnvironmentValueViewModel value in ShownNumbers)
+        {
+            value.IsActive = value.Name == Curves.Active?.Name;
         }
     }
 
@@ -297,6 +296,14 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
             if (shown is not null)
             {
                 Curves.Tracks.Remove(shown);
+                ShownNumbers.Remove(value);
+                value.IsActive = false;
+                value.TrackIndex = EnvironmentValueViewModel.NoTrack;
+                for (int i = 0; i < ShownNumbers.Count; i++)
+                {
+                    ShownNumbers[i].TrackIndex = i;
+                }
+
                 if (ReferenceEquals(Curves.Active, shown))
                 {
                     Curves.Active = Curves.Tracks.LastOrDefault();
@@ -314,6 +321,8 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         Curve curve = _environment.Numbers.GetValueOrDefault(value.Name) ?? new Curve();
         CurveTrack track = new(value.Name, curve, edited => HandleCurveCommitted(value.Name, edited), Day);
         Curves.Tracks.Add(track);
+        value.TrackIndex = ShownNumbers.Count;
+        ShownNumbers.Add(value);
         Curves.Active = track;
     }
 
@@ -360,15 +369,11 @@ public sealed partial class EnvironmentEditorViewModel : ObservableObject, ITran
         _refreshing = true;
         try
         {
-            foreach (EnvironmentValueViewModel value in _values.Values)
-            {
-                value.Value.Copy(Defaults, _atHour);
-            }
-
+            _atHour.Reset();
             _environment.Apply(Hour, _atHour);
             foreach (EnvironmentValueViewModel value in _values.Values)
             {
-                value.IsDrawn = IsDrawn(value.Name);
+                value.IsDrawn = _environment.Draws(value.Name);
                 value.Field.Refresh();
             }
         }

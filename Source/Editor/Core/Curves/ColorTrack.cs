@@ -2,9 +2,10 @@ using System.Numerics;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>
 /// A color curve on its gradient strip, edited along time: one key selected, dragged (times snapped to
@@ -18,6 +19,8 @@ public sealed partial class ColorTrack(string name, ColorCurve curve, Action<Col
     private bool _moved;
 
     public string Name { get; } = name;
+
+    public string Label { get; } = DisplayNames.FromIdentifier(name);
 
     public float Period { get; } = period;
 

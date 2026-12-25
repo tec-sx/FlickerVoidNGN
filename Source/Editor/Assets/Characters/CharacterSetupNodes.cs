@@ -1,11 +1,12 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Core.Characters;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Extensions.Character.Styles;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The nodes of the setup the character plays beside its tool, by the section of the Character tab each reads: a section's header
@@ -79,15 +80,35 @@ public sealed partial class CharacterSetupNodes : ObservableObject
     }
 
     /// <summary>The section the node reads, or null for a node reading none.</summary>
-    public static CharacterSetupSection? FindSection(GraphNode node) => node switch
+    public static CharacterSetupSection? FindSection(GraphNode node)
     {
-        LimbIkNode or LocomotionStyleNode => CharacterSetupSection.Limbs,
-        LookNode => CharacterSetupSection.Look,
-        FeetNode => CharacterSetupSection.Feet,
-        JiggleNode => CharacterSetupSection.Chains,
-        ImpulseNode => CharacterSetupSection.Impulses,
-        _ => null,
-    };
+        if (node is LimbIkNode || node is LocomotionStyleNode)
+        {
+            return CharacterSetupSection.Limbs;
+        }
+
+        if (node is LookNode)
+        {
+            return CharacterSetupSection.Look;
+        }
+
+        if (node is FeetNode)
+        {
+            return CharacterSetupSection.Feet;
+        }
+
+        if (node is JiggleNode)
+        {
+            return CharacterSetupSection.Chains;
+        }
+
+        if (node is ImpulseNode)
+        {
+            return CharacterSetupSection.Impulses;
+        }
+
+        return null;
+    }
 
     /// <summary>The section the node reads and the limbs or chains of it the node names; null for a node reading none.</summary>
     public static CharacterLight? FindLight(GraphNode node)

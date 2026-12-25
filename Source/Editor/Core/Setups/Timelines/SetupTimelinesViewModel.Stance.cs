@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Extensions.Character.Stances;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Timelines;
 
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// The Timeline tab's Stance card: where the timeline's player stands before it plays, before which place and reaching it with which
@@ -13,15 +13,15 @@ public sealed partial class SetupTimelinesViewModel
 {
     private readonly Dictionary<string, TimelinePlace> _stancePlaces = new(StringComparer.Ordinal);
 
-    public bool HasStance => File?.Stance is not null;
+    public bool HasStance => TimelineStances.Get(File) is not null;
 
     /// <summary>The place the stance stands before (<c>Door · Reach</c>), picked from <see cref="StanceAtChoices"/>.</summary>
     public string? StanceAt
     {
-        get => File?.Stance is { } stance ? TimelineLabels.Target(stance.At) : null;
+        get => TimelineStances.Get(File) is { } stance ? TimelineLabels.Target(stance.At) : null;
         set
         {
-            if (value is null || File?.Stance is not { } stance || !_stancePlaces.TryGetValue(value, out TimelinePlace? picked))
+            if (value is null || TimelineStances.Get(File) is not { } stance || !_stancePlaces.TryGetValue(value, out TimelinePlace? picked))
             {
                 return;
             }
@@ -43,11 +43,11 @@ public sealed partial class SetupTimelinesViewModel
     /// <summary>The limb the stance stands the player to reach with, in the character file.</summary>
     public string StanceLimb
     {
-        get => File?.Stance?.Limb ?? "";
+        get => TimelineStances.Get(File)?.Limb ?? "";
         set
         {
             string limb = (value ?? "").Trim();
-            if (value is not null && File?.Stance is { } stance && stance.Limb != limb)
+            if (value is not null && TimelineStances.Get(File) is { } stance && stance.Limb != limb)
             {
                 stance.Limb = limb;
                 Edited();
@@ -58,11 +58,11 @@ public sealed partial class SetupTimelinesViewModel
     /// <summary>Metres to stand from the place without a limb; zero takes the engine's default.</summary>
     public double StanceDistance
     {
-        get => File?.Stance?.Distance ?? 0;
+        get => TimelineStances.Get(File)?.Distance ?? 0;
         set
         {
             float distance = (float)Math.Max(value, 0);
-            if (File?.Stance is { } stance && stance.Distance != distance)
+            if (TimelineStances.Get(File) is { } stance && stance.Distance != distance)
             {
                 stance.Distance = distance;
                 Edited();
@@ -93,28 +93,28 @@ public sealed partial class SetupTimelinesViewModel
     /// </summary>
     public void AddStance()
     {
-        if (File is not { } file || file.Stance is not null || FindTarget(file, "") is not { Length: > 0 } target)
+        if (File is not { } file || TimelineStances.Get(file) is not null || FindTarget(file, "") is not { Length: > 0 } target)
         {
             return;
         }
 
         string? reached = file.Lanes.SelectMany(static lane => lane.Clips).OfType<ReachClip>().Select(static reach => reach.Limb).FirstOrDefault(static limb => limb.Length > 0);
-        file.Stance = new TimelineStance
+        TimelineStances.Set(file, new TimelineStance
         {
             At = new TimelinePlace { Binding = target, Place = TimelinePlace.Reach },
             Limb = reached ?? FindIkLimb(),
-        };
+        });
         Edited();
     }
 
     public void RemoveStance()
     {
-        if (File is not { Stance: not null } file)
+        if (File is not { } file || TimelineStances.Get(file) is null)
         {
             return;
         }
 
-        file.Stance = null;
+        TimelineStances.Set(file, null);
         Edited();
     }
 
@@ -135,7 +135,7 @@ public sealed partial class SetupTimelinesViewModel
                 }
             }
 
-            if (file.Stance is { } stance)
+            if (TimelineStances.Get(file) is { } stance)
             {
                 AddStancePlace(stance.At.Binding, stance.At.Place);
             }

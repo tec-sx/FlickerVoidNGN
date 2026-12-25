@@ -1,53 +1,86 @@
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 
-using Arch.Core;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Scenes;
 
-using FlickerVoid.Editor.Core.Music;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class ListenerAreasTests : IDisposable
 {
-    private readonly ListenerAreasTestsBuilder _builder = new();
+    private readonly ListenerAreasTestsBuilder _builder = new ListenerAreasTestsBuilder();
 
-    public void Dispose() => _builder.Dispose();
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
 
     [Fact]
     public void ListsWhatTheMusicAreasTheListenerStandsInAskForOnceEach()
     {
-        _builder.WithArea("Inn Room", new Vector3(0, 0, 0), "Music.Street.Inn", "Music.Drums");
-        _builder.WithArea("Counter", new Vector3(2, 0, 0), "Music.Drums", "Music.Hats");
+        _builder.WithArea("Inn Room", new Vector3(0, 0, 0), "Music.Inn");
+        _builder.WithArea("Counter", new Vector3(2, 0, 0), "Music.Drums");
         _builder.WithArea("Cellar", new Vector3(40, 0, 0), "Music.Cellar");
         _builder.WithListener(new Vector3(1, 0.5f, 1));
+        EditorScene scene = _builder.Build();
 
-        IReadOnlyList<string> asks = ListenerAreas.FindAsks(_builder.World);
+        IReadOnlyList<string> asks = ListenerAreas.FindAsks(scene);
 
-        asks.Should().Equal("Music.Drums", "Music.Hats", "Music.Street.Inn");
+        asks.Should().Equal("Music.Drums", "Music.Inn");
     }
 
     [Fact]
     public void HearsNothingWithoutAListenerOrOutsideEveryArea()
     {
-        _builder.WithArea("Inn Room", Vector3.Zero, "Music.Street.Inn");
+        _builder.WithArea("Inn Room", Vector3.Zero, "Music.Inn");
+        _builder.WithEntity("Bell", new Vector3(1, 0, 0));
+        EditorScene alone = _builder.Build();
+        ListenerAreas.FindListener(alone).Should().BeNull();
+        ListenerAreas.FindAsks(alone).Should().BeEmpty();
+    }
 
-        ListenerAreas.FindListener(_builder.World).Should().BeNull();
-        ListenerAreas.FindAsks(_builder.World).Should().BeEmpty();
+    [Fact]
+    public void FindsTheListenerByTheRoleTheAreasAreActivatedBy()
+    {
+        _builder.WithArea("Inn Room", Vector3.Zero, "Music.Inn");
+        _builder.WithListener(new Vector3(20, 0, 0));
+        EditorScene scene = _builder.Build();
 
-        Entity fox = _builder.WithListener(new Vector3(20, 0, 0));
+        Entity? fox = ListenerAreas.FindListener(scene);
 
-        ListenerAreas.FindListener(_builder.World).Should().Be(fox);
-        ListenerAreas.FindAsks(_builder.World).Should().BeEmpty();
+        fox.Should().NotBeNull();
+        fox!.Name.Should().Be("Fox");
+        ListenerAreas.FindAsks(scene).Should().BeEmpty("the fox stands outside the area");
     }
 
     [Fact]
     public void StandsTheListenerAtTheMiddleOfAnAreasFloor()
     {
-        Entity area = _builder.WithArea("Inn Room", new Vector3(4, 1, 2), "Music.Street.Inn");
+        _builder.WithArea("Inn Room", new Vector3(4, 1, 2), "Music.Inn");
+        _builder.WithListener(new Vector3(30, 0, 0));
+        EditorScene scene = _builder.Build();
+        Entity area = scene.Find("Inn Room")!;
 
-        Vector3 point = ListenerAreas.FindStandingPoint(_builder.World, area);
+        Vector3 point = ListenerAreas.FindStandingPoint(scene, area);
 
-        point.Should().Be(new Vector3(4, 1, 2));
-        _builder.WithListener(point);
-        ListenerAreas.FindAsks(_builder.World).Should().Equal("Music.Street.Inn");
+        point.Should().Be(new Vector3(4, -0.5f, 2));
+        ListenerAreas.Holds(scene, area, point).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakesOnlyTriggersUnderMusicForMusicAreas()
+    {
+        _builder.WithArea("Bell Yard", Vector3.Zero, "Area.BellYard");
+        _builder.WithArea("Inn Room", Vector3.Zero, "Music.Inn");
+        EditorScene scene = _builder.Build();
+
+        List<Entity> areas = ListenerAreas.FindAreas(scene);
+
+        areas.Should().ContainSingle().Which.Name.Should().Be("Inn Room");
+        ListenerAreas.GetAsk(areas[0]).Should().Be("Music.Inn");
     }
 }

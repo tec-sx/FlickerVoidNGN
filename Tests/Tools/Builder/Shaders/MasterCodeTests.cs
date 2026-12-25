@@ -1,10 +1,11 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.Tools.Builder.Shaders;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Shaders;
 
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+using Straylight.Engine.Graphics.Materials;
+
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 public sealed class MasterCodeTests
 {
@@ -19,18 +20,26 @@ public sealed class MasterCodeTests
         }
         """;
 
-    private readonly IReadOnlyList<ShaderParameter> _parameters = JsonSerializer.Deserialize(Declared, RenderingJsonContext.Default.ShaderParameters)!.Parameters;
+    private readonly IReadOnlyList<ShaderParameter> _parameters = JsonSerializer.Deserialize(Declared, FormatsJsonContext.Default.ShaderParameters)!.Parameters;
 
     [Fact]
     public void LoadsEachParameterAfterTheSceneShadersInTheOrderTheyPack()
     {
         string code = MasterCode.Generate("Brick.hlsl", _parameters, 96);
 
-        code.Should().Contain("parameters.Mortar = buffer.Load<float>(96);")
-            .And.Contain("parameters.Grime = buffer.Load<float3>(100);")
-            .And.Contain("parameters.Dirt = buffer.Load<uint>(112);")
-            .And.Contain("parameters.DirtRelief = buffer.Load<uint>(116);")
-            .And.Contain("parameters.Wear = buffer.Load<float>(120);");
+        code.Should().Contain("parameters.Mortar = buffer.Load<float>(at + 96);")
+            .And.Contain("parameters.Grime = buffer.Load<float3>(at + 100);")
+            .And.Contain("parameters.Dirt = buffer.Load<uint>(at + 112);")
+            .And.Contain("parameters.DirtRelief = buffer.Load<uint>(at + 116);")
+            .And.Contain("parameters.Wear = buffer.Load<float>(at + 120);");
+    }
+
+    [Fact]
+    public void SaysWhereTheParametersStartSoAMasterMayReadARowOfThemByItself()
+    {
+        string code = MasterCode.Generate("Brick.hlsl", _parameters, 96);
+
+        code.Should().Contain("static const uint MasterParametersOffset = 96;");
     }
 
     [Fact]

@@ -1,8 +1,8 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 public sealed class CueViewModelTests
 {

@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Straylight · Inspector study</title>
+<style>
+:root {
+  color-scheme:dark;
+  --base:#1d1611; --line:#40352b; --soft:#30271f; --text:#f4ebdc; --secondary:#d2c4b2;
+  --dim:#b2a28f; --amber:#ffb545; --active:#463019; --field:#15100d; --frame:#493b2e;
+  --x:#ff8975; --y:#aad778; --z:#7fb8ff; --s:#f3ca5f;
+  font:12.5px/1.4 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; background:#100e0c; color:var(--text);
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; min-height:100vh; background:radial-gradient(#f8c68b0b .8px,transparent .9px) center/16px 16px,linear-gradient(#181410,#100e0c) fixed}
+button, input, select {font:inherit; color:inherit; font-variant-numeric:inherit; border:0; background:none; margin:0; padding:0; min-width:0}
+button, select {cursor:pointer}
+button {display:inline-flex; justify-content:center; align-items:center; gap:6px; border-radius:4px}
+button:not(:disabled):hover {color:var(--text); background-color:#ffffff0c}
+button:disabled {opacity:.36; cursor:default}
+:focus-visible {outline:2px solid var(--amber); outline-offset:1px}
+button, .cap, .label, .grip {user-select:none}
+svg.i {height:16px; width:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle}
+.tools, .brand, .actions, .help, nav, .bar, .tabs, .status, .head, .label, .segment, .caption, .search, .mood, .legend, .foot, .swatch, .sectionTitle {display:flex; align-items:center}
+.tools, .bar {gap:12px; justify-content:space-between; max-width:1776px; margin:auto; padding:0 20px}
+.tools {min-height:48px; flex-wrap:wrap}
+header {background:#19140f; border-bottom:1px solid var(--line)}
+.brand {font-size:14px; font-weight:600; gap:9px}
+.mark {width:25px; height:25px}
+.slash {color:#79624b; font-weight:400}
+.brand .sub {font-weight:450; color:var(--secondary)}
+.status {gap:6px; font-size:12px; color:var(--dim); font-weight:400; margin-left:7px}
+.status:before {content:""; display:inline-block; width:6px; height:6px; border:1px solid var(--amber); border-radius:50%}
+.actions {gap:5px}
+.actions button {height:28px; padding:0 8px; color:var(--secondary); font-size:12px}
+button[aria-pressed=true], button[aria-pressed=true]:not(:disabled):hover {color:var(--amber); background:var(--active)}
+.actions .sep {width:1px; height:16px; background:var(--line); margin:0 4px}
+.navwrap {position:sticky; top:0; z-index:4; background:#15110ef7; border-bottom:1px solid #372b21; box-shadow:0 2px 8px #0002}
+.bar {min-height:42px}
+nav {gap:2px}
+nav button {color:var(--dim); border-radius:0; height:42px; padding:0 12px; border-bottom:2px solid transparent}
+nav button[aria-pressed=true], nav button[aria-pressed=true]:not(:disabled):hover {border-bottom-color:var(--amber); background:linear-gradient(transparent,#ffb54510)}
+.help, .foot, .caption, .legend {color:var(--dim); font-size:12px; gap:6px}
+.help .i, .legend .i, .caption .i, .foot .i {color:var(--amber)}
+.help b {color:var(--secondary); font-weight:500}
+.kbd {display:inline-block; background:#28221c; border:1px solid #463b2f; border-radius:4px; padding:0 4px; font-size:11px; line-height:16px; color:var(--secondary); margin-left:4px}
+main {--width:420px; --cols:1; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,var(--width))); justify-content:center; padding:22px 16px 36px; gap:18px; align-items:start}
+@media(min-width:760px){main {--cols:2}}
+@media(min-width:1530px){main {--cols:4}}
+main.narrow {--width:290px}
+main.single {--cols:1}
+.dock {container-type:inline-size; min-width:0; background:var(--base); box-shadow:0 8px 20px #0003,0 1px 2px #0005; border-radius:8px; border:1px solid #4a3d31; --label:103px; --pad:12px}
+.head {padding:10px var(--pad); gap:9px; background:linear-gradient(120deg,#302419,#231c15 68%); border-radius:8px 8px 0 0}
+.tile {width:30px; height:30px; background:#48311a; color:var(--amber); border-radius:6px; display:grid; place-items:center; border:1px solid #624223}
+.tile .i {width:19px; height:19px}
+h2 {font-size:15px; font-weight:600; letter-spacing:-.15px; margin:0}
+.kind {margin-left:auto; color:var(--dim); font-size:12px}
+.dirty {height:6px; width:6px; background:var(--amber); border-radius:50%; display:none}
+.modified .dirty {display:block}
+details {border-top:1px solid #493b2e}
+details:last-child {border-radius:0 0 8px 8px}
+summary {list-style:none; cursor:pointer; user-select:none; font-size:13px; font-weight:600; background:#2b221a; border-radius:inherit}
+summary::-webkit-details-marker {display:none}
+details[open]>summary {border-bottom:1px solid #392e23; border-radius:0}
+.sectionTitle {padding:0 var(--pad); min-height:32px; gap:7px; flex-wrap:wrap; row-gap:1px}
+summary:hover {background:#35291e}
+.sectionTitle>.i {color:#e2b577}
+.sectionTitle>.chev {color:var(--dim); width:12px; height:14px}
+details[open]>summary>.chev {transform:rotate(90deg)}
+.brief {font-weight:400; margin-left:auto; font-size:12px; color:var(--dim); text-align:right; overflow-wrap:anywhere}
+.count {min-width:18px; color:#e0c6a3; background:#403328; border-radius:4px; text-align:center; font-size:11px; line-height:17px; font-weight:500}
+.body {padding:9px var(--pad) 11px; display:grid; gap:6px; grid-template-columns:minmax(0,1fr)}
+.row {display:grid; grid-template-columns:var(--label) minmax(0,1fr); align-items:center; column-gap:8px; row-gap:3px}
+.label {color:var(--secondary); min-height:21px; justify-content:space-between; gap:2px}
+.num {display:flex; align-items:stretch; min-width:0; height:25px; background:var(--field); border:1px solid var(--frame); border-radius:4px; --tone:var(--s)}
+.num.x {--tone:var(--x)} .num.y {--tone:var(--y)} .num.z {--tone:var(--z)}
+.num:hover, .select:hover {border-color:#776451}
+.num:focus-within,.num.dragging, .num.related {border-color:var(--amber); background:#251b11}
+.num.related {border-color:#997037}
+.num.invalid {border-color:var(--x)}
+.grip {position:relative; flex:0 0 24px; height:100%; padding-left:3px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:650; cursor:ew-resize; touch-action:none; color:var(--tone); background:color-mix(in srgb,var(--tone) 8%,transparent); border-radius:3px 0 0 3px}
+.grip:before {content:""; position:absolute; left:2px; top:3px; bottom:3px; width:3px; border-radius:2px; background:var(--tone); opacity:.85}
+.grip:after {content:""; background:radial-gradient(currentColor 1px,transparent 1.2px) 0 0 / 4px 4px; width:8px; height:12px; opacity:.8}
+.grip:not(:empty):after {display:none}
+.grip:not(:empty) {font-size:12px}
+.grip:hover, .dragging .grip {background:color-mix(in srgb,var(--tone) 21%,transparent)}
+body.scrub, body.scrub * {cursor:ew-resize!important; user-select:none!important}
+.num input {width:0; flex:1 1 auto; text-align:right; outline:none; padding:0 6px; font-size:12.5px}
+.num input::selection {background:#85541f; color:white}
+.unit {color:var(--dim); font-size:12px; align-self:center; padding-right:6px}
+.num:has(.unit) input {padding-right:3px}
+.num:has(.degrees) input {padding-right:0}
+.link {flex:none; width:24px; height:24px; color:#b6a794}
+.link .i {width:16px; height:16px; stroke-width:1.85}
+.fields {display:grid; gap:5px; grid-template-columns:repeat(var(--n,1),minmax(0,1fr))}
+.row.over {grid-template-columns:minmax(0,1fr)}
+.row.over .label {justify-content:flex-start; gap:6px}
+.fields.stack {grid-template-columns:minmax(0,1fr)}
+.fields.stack .prefix {min-width:34px}
+.segment, .select, .search, .swatch {border:1px solid var(--frame); border-radius:5px; min-height:26px; background:var(--field)}
+.segment {padding:2px; gap:3px}
+.segment button {flex:1; font-size:12px; min-height:22px; color:var(--secondary); border:1px solid transparent; border-radius:3px}
+.segment button[aria-pressed=true] {color:#ffd593; border-color:#795329; background:#4c341a}
+.select {position:relative; display:flex}
+.select .i {pointer-events:none; position:absolute; right:7px; top:5px; width:13px; height:13px; transform:rotate(90deg); color:var(--dim)}
+select {width:100%; appearance:none; padding:2px 24px 2px 8px; border-radius:4px}
+option {background:#241d17}
+.switch {height:18px; width:33px; background:#14100d; border:1px solid #776654; padding:2px; justify-content:start; border-radius:16px}
+.switch:before {content:""; background:var(--dim); border-radius:50%; height:12px; width:12px}
+.switch[aria-pressed=true], .switch[aria-pressed=true]:not(:disabled):hover {background:var(--amber); border-color:var(--amber); justify-content:end}
+.switch[aria-pressed=true]:before {background:#271807}
+.cap {color:#dbb985; font-size:11px; letter-spacing:1px; text-transform:uppercase; font-weight:600; margin:5px 0 2px; border-top:1px solid var(--line); padding-top:8px}
+.caption {justify-content:space-between; padding:2px 0 4px; flex-wrap:wrap}
+.caption b {color:var(--text); font-size:13px; font-weight:600}
+.caption .brief {margin:0}
+#storeys[open] summary .brief {display:none}
+.dual {display:flex; flex-wrap:wrap; gap:6px 12px}
+.dual .row {flex:1 1 139px; grid-template-columns:auto minmax(84px,1fr)}
+.dual .row.over {grid-template-columns:minmax(0,1fr)}
+.dual .row.over .label {justify-content:start}
+.row .dual {gap:5px}
+.row .dual .fields {flex:1 1 100px}
+.prefix {font-size:11.5px; color:var(--secondary); padding-left:6px; align-self:center}
+.legend {line-height:1.45; padding:3px 0 0; align-items:flex-start}
+.legend .i {margin-top:1px; width:14px; height:14px}
+.foot {padding:9px var(--pad) 11px; border-top:1px solid var(--line)}
+.drawing {margin:0; background-color:#171410; background-image:linear-gradient(#bda6800a 1px,transparent 1px),linear-gradient(90deg,#bda6800a 1px,transparent 1px),linear-gradient(#bda68009 1px,transparent 1px),linear-gradient(90deg,#bda68009 1px,transparent 1px); background-size:12px 12px,12px 12px,60px 60px,60px 60px; background-position:center; border:1px solid #3d3228; border-radius:5px}
+.drawing svg {display:block; width:100%; height:190px; color:var(--amber)}
+.drawing text {font:12px "Segoe UI",sans-serif; fill:#cfbea8; text-anchor:middle}
+.drawing .point {fill:#21190e; stroke:var(--amber); stroke-width:1.8}
+.drawing .point.lit {fill:var(--amber); stroke:#fff0cf; stroke-width:2.5}
+.drawing .guide {fill:none; stroke:#907857; stroke-width:1; stroke-dasharray:3 3}
+.drawing .meas {fill:none; stroke:#907857; stroke-width:1}
+.drawing text.tag {fill:#bca587; font:600 10px "Segoe UI",sans-serif; letter-spacing:1.25px}
+.drawing text.accent {fill:var(--amber)}
+.drawing .edge {fill:none; stroke:var(--amber); stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round}
+.mode {padding:0 var(--pad) 10px; background:#241c15}
+.mode .row {display:block}
+.mode .label {display:none}
+.mode .segment button {min-height:25px}
+.mode .i {width:14px; height:14px}
+.setting-group {display:grid; gap:6px; grid-template-columns:minmax(0,1fr)}
+.metrics {display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; padding:3px 0 0; color:var(--dim); font-size:12px}
+.metrics b {font-weight:500; color:var(--text); margin-left:4px}
+.metrics .accent {color:var(--amber)}
+.sphere {height:192px; display:grid; place-items:center; position:relative; isolation:isolate; overflow:hidden}
+.sphere:before {content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 32%,#94775b47,transparent 72%); z-index:-1}
+.sphere:after {content:""; position:absolute; bottom:5px; width:205px; height:24px; background:radial-gradient(ellipse,#000c 0%,#0005 48%,transparent 72%); z-index:-1}
+#sample {width:158px; height:158px}
+.origin {display:flex; align-items:center; justify-content:space-between; gap:4px; color:var(--text); font-size:12px}
+.origin button {height:24px; padding:0 6px; color:var(--dim); font-size:11.5px}
+.origin button[aria-pressed=true] {color:var(--amber)}
+.origin button .i {width:14px}
+.origin:not(:first-child) {border-top:1px solid var(--line); padding-top:6px; margin-top:1px}
+.origin + .row {grid-template-columns:minmax(0,1fr)}
+.origin + .row .label {display:none}
+.num:has(input:disabled) {border-color:#392e25; background:#1a1410; color:var(--dim)}
+.num:has(input:disabled) .grip {cursor:default; opacity:.45}
+.drawing .plane {fill:#c98f3933; stroke:#e7a547; stroke-width:1.25}
+.drawing .hatch {fill:none; stroke:#cb9d5e; stroke-width:.8; opacity:.68}
+#material .rgb {border:0; padding:0}
+.swatch .hex {font-variant-numeric:tabular-nums}
+@media(min-width:1121px) and (max-width:1460px){
+  nav button {padding:0 8px}
+  .help {display:block; text-align:right; padding:4px 0}
+  .help .keys {display:block; margin-top:2px}
+}
+table {width:100%; border-spacing:0; table-layout:fixed; font-size:12px; text-align:center; color:var(--dim)}
+th:first-child {width:32px}
+th {font-weight:500; padding:1px 4px 5px; color:var(--secondary)}
+td {padding:3px 4px; border-top:1px solid #342a22}
+tr:nth-child(even) td {background:#241c16}
+tr:focus-within td {background:#412f19; color:var(--amber)}
+table.stack thead {position:absolute; clip-path:inset(50%)}
+table.stack tbody {display:block}
+table.stack tr {display:grid; grid-template-columns:32px minmax(0,1fr)}
+table.stack td:first-child {grid-row:span 2; align-content:center}
+.search {padding:0 6px; gap:7px; color:var(--dim); height:28px; margin:0 var(--pad) 10px}
+.search input {outline:none; flex:1; color:var(--text)}
+.search input::placeholder {color:#b3a491}
+.search:focus-within {border-color:var(--amber)}
+.mood {gap:6px; padding:9px var(--pad); font-size:13px; font-weight:500}
+.mood .i {color:var(--amber)}
+.scene {width:100%; display:block; height:auto; background:#120f0c}
+.swatch {justify-content:start; padding:2px 6px 2px 3px; gap:7px; color:var(--secondary); font-size:12px}
+.swatch i {display:block; height:17px; flex:1; border-radius:2px; border:1px solid #ffffff30}
+.swatch .i {width:12px}
+.swatch[aria-expanded=true] .i {transform:rotate(90deg)}
+.rgb {margin:0 0 3px; border-left:2px solid #644929; padding:0 0 0 7px}
+.noresult {padding:14px; color:var(--secondary); text-align:center}
+#toast {position:fixed; z-index:6; bottom:14px; left:50%; transform:translateX(-50%); width:max-content; max-width:94vw; padding:7px 12px; border:1px solid #78502a; border-radius:5px; background:#342416; box-shadow:0 4px 16px #0007; color:#ffe2b5; pointer-events:none}
+@container(max-width:369px) {
+  .head,.body,.sectionTitle,.foot,.search,.mood {--pad:10px; --label:90px}
+  .proj {grid-template-columns:minmax(0,1fr)}
+  .sectionTitle {padding-top:5px; padding-bottom:5px}
+}
+@container(max-width:343px) {
+  .mode {padding-inline:10px}
+  .mode .i {display:none}
+  .head,.body,.sectionTitle,.foot,.search,.mood {--label:86px}
+  .vector, .clip {grid-template-columns:minmax(0,1fr)}
+  .vector .label {justify-content:start; gap:6px}
+  .dual .row {flex-basis:120px; grid-template-columns:minmax(0,1fr)}
+  .kind {font-size:11.5px}
+  .segment button {gap:3px}
+}
+@container(max-width:270px) {
+  .row {grid-template-columns:minmax(0,1fr)}
+  .segment {flex-wrap:wrap}
+  .segment button {flex-basis:98px}
+  .kind {display:none}
+}
+@media(min-width:821px) and (max-width:1120px) {
+  .help {display:block; text-align:right; padding:4px 0}
+  .help .keys {display:block; margin-top:2px}
+  nav button {padding:0 8px}
+  nav button .i {display:none}
+}
+@media(max-width:820px) {
+  .navwrap {position:static}
+  .bar {flex-direction:column; gap:0; padding:0 8px}
+  .help {padding:6px 0 9px; flex-wrap:wrap; justify-content:center; row-gap:4px}
+  .help .keys {display:inline}
+  .tools {padding:8px 12px; gap:6px}
+  .status {margin-left:1px}
+  main {padding:12px 8px 24px; gap:12px}
+  nav {width:100%; max-width:480px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr))}
+  nav button {height:32px; padding:0 1px}
+}
+@media(max-width:630px) {
+  .tools {justify-content:center}
+  .brand {width:100%; justify-content:center; font-size:13px; gap:6px}
+  .mark {width:21px}
+  .status {font-size:11px}
+  .actions button {padding:0 6px}
+  nav {width:100%; max-width:420px; justify-content:space-between}
+  nav button {height:37px; padding:0 5px; font-size:12px; flex:1}
+  nav button .i {display:none}
+  .help {font-size:11.5px; gap:3px; max-width:380px}
+  .help .keys {width:100%; text-align:center}
+}
+@media(max-width:360px) {
+  .brand .slash,.brand .sub {display:none}
+  nav button {padding:0 2px}
+  .actions,nav {gap:0}
+  .actions button {font-size:11.5px; gap:4px}
+  .actions .sep {margin:0 1px}
+  main {padding-inline:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="tools">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><path fill="#ffb545" d="M16 1 16.5 11.5 27 12 17 16 11 27 11.5 16.5 1 16 11 12Z"/><path d="M5 4 9 8M19 20 23 24M20 7 23 4" stroke="#ffcf87" stroke-width="1.7" stroke-linecap="round"/></svg>
+      Straylight <span class="slash">/</span><span class="sub">Inspector study</span><span class="status">Sample data only</span>
+    </div>
+    <div class="actions">
+      <button id="width" aria-pressed="false" title="Limit each dock to 290 pixels">290 px</button><span class="sep"></span>
+      <button id="undo" disabled title="Undo last change (Ctrl+Z)">Undo</button>
+      <button id="reset" title="Restore all sample values, sections and search">Reset examples</button>
+    </div>
+  </div>
+</header>
+<div class="navwrap">
+  <div class="bar">
+    <nav aria-label="Show examples"></nav>
+    <div class="help"><span id="hint"></span><span class="keys"><span class="kbd">Shift</span> fine <span class="kbd">Ctrl</span> coarse <span class="kbd">Esc</span> cancel</span></div>
+  </div>
+</div>
+<main></main>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $ = (selector, root=document) => root.querySelector(selector);
+const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
+const paths = {
+  all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  opening:'M4 21V10Q4 5 12 2Q20 5 20 10V21ZM8 21V11Q8 8 12 6Q16 8 16 11V21M12 6V21M8 13H16',
+  door:'M3 21h18M5 21V3h14v18M8 21V6h8v15M13 14h1',
+  doorway:'M4 21V10a8 8 0 0 1 16 0v11h-3V10a5 5 0 0 0-10 0v11Z',
+  wall:'M2 9Q12 -1 22 9L18 14Q12 8 6 14ZM2 9v7l4 5v-7M6 21Q12 15 18 21v-7M18 21l4-5V9M9 5l1 6M15 5l-1 6',
+  bevel:'M3 8l6-5h9l3 3v10l-6 5H3ZM3 8h9l3 3v10M12 8l6-5M15 11l6-5',
+  material:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5 17Q19 18 18 6M6.5 11Q8 7 11 7',
+  curve:'M3 18Q11 0 21 16M3 15v5h5M16 19h5v-5',
+  surface:'M3 18 17 4l4 4L7 22H3ZM12 9l4 4M3 5h5M5.5 2.5v5',
+  inherit:'M4 4v8q0 4 4 4h12M15 11l5 5-5 5',
+  override:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',
+  building:'M3 21h18M5 21V5l10-3v19M15 9h5v12M8 8h1M11 7h1M8 12h1M11 11h1M8 16h1M11 15h1M18 12v1M18 16v1',
+  camera:'M5 5h9q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM16 10l6-4v12l-6-4Z',
+  view:'M2 12Q12-3 22 12Q12 27 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  width:'M3 4h18v16H3ZM14 4v16M5 12h7M7 10l-2 2 2 2M10 10l2 2-2 2',
+  reset:'M3 11a9 9 0 1 1 3 8M3 4v7h7',
+  undo:'M9 4 3 10l6 6M3 10h11q7 0 7 7v2',
+  drag:'M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4',
+  chevron:'m9 5 7 7-7 7',
+  link:'M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-1.8 1.9M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l1.8-1.9',
+  unlink:'M15 3.3a4.5 4.5 0 0 1 6 6L17.8 13Q16.4 14.4 14 14M9 20.7a4.5 4.5 0 0 1-6-6L6.2 11Q7.6 9.6 10 10M10 3v3M4 5l2 2M14 21v-3M20 19l-2-2',
+  transform:'M5 3v16h16M2 6l3-3 3 3M18 16l3 3-3 3M5 19l11-11M11 8h5v5',
+  storeys:'m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+  corners:'M3 3h5v5H3zM16 3h5v5h-5zM16 16h5v5h-5zM3 16h5v5H3zM8 5h8M19 8v8M16 19H8M5 16V8',
+  profile:'M3 20V11Q3 4 10 4h11M8 20v-7q0-4 4-4h9',
+  frame:'M3 3h18v18H3ZM12 3v18M3 12h18',
+  follow:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5M12 17v5M2 12h5M17 12h5M12 11v2',
+  start:'M5 4v16M10 4l11 8-11 8Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
+  moon:'M21 14A9 9 0 1 1 10 3 8 8 0 0 0 21 14Z',
+  sky:'M2 16h20M6 16a6 6 0 0 1 12 0M5 20h14M12 3v3M3 7l2 2M21 7l-2 2',
+  search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M15.5 15.5 21 21',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7.5v.5',
+  perspective:'M3 6l18-3v18L3 18ZM3 6l7 3v6l-7 3M10 9l11-6M10 15l11 6',
+  ortho:'M3 6h14v15H3zM7 6V3h14v15h-4'
+};
+const icon = (key, cls='') => `<svg viewBox="0 0 24 24" class="i ${cls}" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+const names = {all:'All',opening:'Opening',building:'Building',camera:'Camera',view:'View',wall:'Wall',bevel:'Bevel',material:'Material'};
+const main = $('main');
+for(const key of ['width','undo','reset']) $('#'+key).insertAdjacentHTML('afterbegin',icon(key));
+$('#hint').innerHTML = `${icon('drag')} <b>Drag a grip</b> or click a number to type.`;
+$('nav').innerHTML = Object.entries(names).map(([key,name])=>`<button data-tab="${key}">${icon(key)}${name}</button>`).join('');
+
+const openingDefaults = {
+  Window:{profile:'Pointed', top:[1,1], bottom:[1,0], topLink:true, bottomLink:false, width:.9, height:1.2, lift:.9, frame:.05, glass:true},
+  Door:{profile:'Straight', top:[0,0], bottom:[0,0], topLink:true, bottomLink:true, width:.95, height:2.1, frame:.055, leaves:'Single',hinge:'Left',swing:75},
+  Doorway:{profile:'Round', top:[1,1], bottom:[0,0], topLink:true, bottomLink:true, width:1.45, height:2.3, frame:.08, framed:true}
+};
+const inherited={tint:[.58,.53,.45],roughness:.28,metallic:1};
+const base = {
+  opening:{mode:'Window',...openingDefaults.Window,variants:{Door:openingDefaults.Door,Doorway:openingDefaults.Doorway}},
+  building:{position:[11,0,-8],rotation:[0,0,0],scale:[1,2,1],scaleLink:true,ratio:[1,2,1],
+    wall:.3,floor:.2,level:0,height:7.5,corner1:[0,.5],corner2:[-14,.5],corner3:[-14,-9.5],corner4:[0,-9.5]},
+  camera:{position:[2.894,3.192,5.808],rotation:[-29.999,25.386,0],scale:[1,1,1],scaleLink:true,ratio:[1,1,1],
+    projection:'Perspective',fov:60,ortho:10,near:.1,far:100,target:'Fox',offset:[-.1,3.2,5.8],space:false,
+    settle:.4,lag:0,look:'Target',lookOffset:[0,.4,0],turn:0,transition:'Cut',seconds:.5},
+  view:{canvas:true,ambient:.35,sunDir:[-.4,-.799,-.449],sunColor:[1,1,1],sunPower:1,shadow:30,angle:1,disc:2,discPower:8,
+    moonDir:[.4,.799,.449],moonColor:[.55,.65,.9],moonPower:.25,zenith:[.039,.087,.133],horizon:[.258,.237,.164],ground:[.02,.018,.011],softness:.02},
+  wall:{chord:4.8,thickness:.3,bulge:1.2,segments:12,side:'Out'},
+  bevel:{width:.04,segments:5,profile:'Round',position:[0,1.25,0],rotation:[0,30,0],scale:[1,1,1],ratio:[1,1,1],scaleLink:true},
+  material:{tint:[.83,.46,.27],roughness:.36,metallic:1,overrides:{tint:true,roughness:true,metallic:false}}
+};
+let data=structuredClone(base), tab='all', activeDrag=null, toastTimer;
+const undoStack=[], specs=new Map(), titles={};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const fmt=n=>String(+n.toFixed(6));
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const m={unit:'m'}, positive={...m,min:0}, seconds={unit:'s',min:0}, angle={unit:'°',step:.1}, fraction={min:0,max:1};
+function field(panel,key,title,options={},axis='',index=null){
+  const id=`${panel}-${key}`+(index===null?'':'-'+index);
+  const label=title+(axis?' '+axis:'');
+  const {unit='',min=-999999,max=999999,step=.01,prefix=''}=options;
+  specs.set(id,{panel,key,index,label,unit,min,max,step});
+  const tone=panel==='opening'?'s':({X:'x',Y:'y',Z:'z',R:'x',G:'y',B:'z'})[axis]||'s';
+  return `<div class="num ${tone}"><span class="grip" data-grip="${id}" title="Drag ${label} horizontally · Shift fine · Ctrl coarse" aria-hidden="true">${axis}</span>${prefix?`<span class="prefix">${prefix}</span>`:''}<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" id="${id}" aria-label="${label}${unit?' ('+unit+')':''}">${unit?`<span class="unit${unit==='°'?' degrees':''}">${unit}</span>`:''}</div>`;
+}
+function row(title,control,cls='',extra=''){
+  return `<div class="row ${cls}" ${extra}><div class="label">${title}</div>${control}</div>`;
+}
+function scalar(panel,key,title,options={},extra=''){
+  return row(title,`<div class="fields">${field(panel,key,title,options)}</div>`,'',extra);
+}
+function fields(panel,key,title,axes,options={}){
+  return `<div class="fields" style="--n:${axes.length}">${[...axes].map((axis,i)=>field(panel,key,title,options,axis,i)).join('')}</div>`;
+}
+function vector(panel,key,title,options={},axes='XYZ',link=false){
+  const chain=link?`<button class="link" data-link="${key}" aria-label="${title}: ${key==='scale'?'preserve proportions':'mirror left and right'}"></button>`:'';
+  return row(title+chain,fields(panel,key,title,axes,options),axes.length===3?'vector':'pair');
+}
+function pick(key,title,options){
+  return row(title,`<div class="select"><select aria-label="${title}" data-pick="${key}">${options.map(x=>`<option>${x}</option>`).join('')}</select>${icon('chevron')}</div>`);
+}
+function segment(key,title,items,cls=''){
+  return row(title,`<div class="segment" role="group" aria-label="${title}">${items.map(([value,i])=>`<button data-segment="${key}" data-value="${value}">${i?icon(i):''}${value}</button>`).join('')}</div>`,cls);
+}
+function toggle(key,title){
+  return row(title,`<button class="switch" data-toggle="${key}" aria-label="${title}"></button>`);
+}
+function section(id,title,i,content,open=true,count=0){
+  titles[id]=title;
+  return `<details id="${id}" ${open?'open':''}><summary class="sectionTitle">${icon('chevron','chev')}${icon(i)}<span class="sectionName">${title}</span>${count?`<span class="count">${count}</span>`:''}<span class="brief"></span></summary><div class="body">${content}</div></details>`;
+}
+function dock(key,title,kind,body){
+  return `<article class="dock" id="${key}" aria-label="${title}"><div class="head"><span class="tile">${icon(key)}</span><h2>${title}</h2><span class="dirty" title="Edited sample" aria-label="Edited sample"></span><span class="kind">${kind}</span></div>${body}</article>`;
+}
+const drawing=`<figure class="drawing"><svg viewBox="0 0 258 190" role="img" aria-label="Opening elevation showing the current dimensions and corner profile">
+  <defs><linearGradient id="pane" x2=".7" y2="1"><stop stop-color="#c9a870" stop-opacity=".3"/><stop offset="1" stop-color="#c9a870" stop-opacity=".07"/></linearGradient></defs>
+  <defs><clipPath id="leafClip"><path id="leafShape"/></clipPath>
+    <linearGradient id="leafPaint" x2=".6" y2="1"><stop stop-color="#805d34"/><stop offset="1" stop-color="#49321d"/></linearGradient>
+  </defs>
+  <path id="bounds" class="guide"/><path id="dimension" class="meas"/>
+  <text id="measureW"/><text id="measureH"/>
+  <path id="outline" fill="url(#pane)" fill-rule="evenodd" stroke="#ffb545" stroke-width="1.6" stroke-linejoin="round"/>
+  <g id="leaf" clip-path="url(#leafClip)"></g>
+  <path id="inset" fill="none" stroke="#e2b578" stroke-width="1"/>
+  <path id="glint" fill="none" stroke="#f5d098" stroke-opacity=".5" stroke-width="1.2"/>
+  <g id="plan"></g>
+  ${['topL','topR','bottomL','bottomR'].map(id=>`<circle id="${id}" class="point" r="3.2"/>`).join('')}
+</svg></figure>`;
+function opening(){
+  const p='opening';
+  return dock(p,'New opening','Architect',
+    `<div class="mode">${segment('mode','Opening type',[['Window','opening'],['Door','door'],['Doorway','doorway']])}</div>`+
+    section('profile','Corners','profile',drawing+pick('profile','Profile',['Round','Pointed','Straight','Scooped'])+
+      vector(p,'top','Top',fraction,'LR',true)+vector(p,'bottom','Bottom',fraction,'LR',true)+
+      `<div class="legend">${icon('link')}<span>Link a row to mirror the next edit. Values run from 0 to 1.</span></div>`)+
+    section('size','Dimensions','width',scalar(p,'width','Width',{...m,min:.01})+scalar(p,'height','Height',{...m,min:.01})+scalar(p,'lift','Lift',m,'data-for="Window"'))+
+    section('frame','Frame','frame',`<div data-for="Doorway">${toggle('framed','Add frame')}</div>`+
+      scalar(p,'frame','Frame width',positive,'id="frameWidth"')+
+      `<div data-for="Window">${toggle('glass','Glass')}</div>
+       <div data-for="Door" class="setting-group">${segment('leaves','Leaf',[['Single'],['Double']])}
+       <div id="hinge">${segment('hinge','Hinge',[['Left'],['Right']])}</div>${scalar(p,'swing','Swing angle',{...angle,min:0,max:90,step:1})}</div>`));
+}
+function transform(p){
+  return section(p+'Transform','Transform','transform',vector(p,'position','Position',m)+vector(p,'rotation','Rotation',angle)+vector(p,'scale','Scale',{},'XYZ',true)+
+    (p==='building'?`<div class="legend">${icon('info')}<span id="ratioHint"></span></div>`:''));
+}
+function building(){
+  const p='building';
+  const table=`<table aria-label="Storey 1 corners in metres"><thead><tr><th>#</th><th>X (m)</th><th>Z (m)</th></tr></thead><tbody>${[1,2,3,4].map(n=>`<tr><td>${n}</td>${['X','Z'].map((a,i)=>`<td>${field(p,'corner'+n,'Corner '+n,{},a,i)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return dock(p,'Building 2','Building',transform(p)+
+    section('thickness','Thickness','building',scalar(p,'wall','Wall',positive)+scalar(p,'floor','Floor',positive))+
+    section('storeys','Storeys','storeys',`<div class="caption"><b>Storey 1</b><span class="brief" id="storeyInfo"></span></div><div class="dual">${scalar(p,'level','Level',{step:1})}${scalar(p,'height','Height',{...m,min:.01})}</div>`,true,1)+
+    section('corners','Corners','corners',table,true,4));
+}
+function camera(){
+  const p='camera';
+  return dock(p,'Camera','Entity',transform(p)+
+    section('lens','Lens','camera',segment('projection','Projection',[['Perspective','perspective'],['Orthographic','ortho']],'proj')+
+    scalar(p,'fov','Field of view',{...angle,min:1,max:179},'data-if="perspective"')+scalar(p,'ortho','Ortho height',{...m,min:.001},'data-if="orthographic"')+
+    row('Clipping',`<div class="dual">${['Near','Far'].map(x=>`<div class="fields">${field(p,x.toLowerCase(),x,{...m,prefix:x,min:.001,step:x==='Near'?.01:.1})}</div>`).join('')}</div>`,'clip'))+
+    section('follow','Follow','follow',pick('target','Target',['Fox','Building 2','None'])+
+      `<div class="body" style="padding:0" data-if="target"><div class="cap">Position</div>${vector(p,'offset','Offset',m)}${toggle('space','In target space')}
+      <div class="dual">${scalar(p,'settle','Settle',seconds)}${scalar(p,'lag','Max lag',positive)}</div><div class="cap">Aim</div>${pick('look','Look at',['Target','Fixed direction'])}
+      <div class="body" style="padding:0" data-if="look">${vector(p,'lookOffset','Look offset',m)}${scalar(p,'turn','Turn settle',seconds)}</div></div>`)+
+    section('start','Start camera','start',segment('transition','Transition',[['Cut'],['Blend']])+scalar(p,'seconds','Seconds',{...seconds,min:.001},'data-if="blend"')));
+}
+const scene=`<svg class="scene" viewBox="0 0 420 90" preserveAspectRatio="none" role="img" aria-label="Illustrative sky palette preview">
+  <defs>
+    <linearGradient id="atmosphere" x2="0" y2="1"><stop id="zenithStop"/><stop id="horizonStop" offset=".8"/><stop id="groundStop" offset="1"/></linearGradient>
+    <radialGradient id="bloom"><stop stop-color="#ffdfae" stop-opacity=".6"/><stop offset="1" stop-color="#ffc584" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="420" height="90" fill="url(#atmosphere)"/>
+  <g fill="#fff1d1" opacity=".65">${Array.from({length:34},(_,i)=>`<circle cx="${(i*71+15)%420}" cy="${(i*i*11+i*3+7)%39}" r="${.35+(i%5)*.1}"/>`).join('')}</g>
+  <g id="sunDisc"><circle r="64" fill="url(#bloom)"/><circle id="disc" r="7"/></g>
+  <path id="moonDisc" d="M0-6A6 6 0 1 0 6 2A7 7 0 0 1 0-6Z"/>
+  <path d="M0 46 21 48 39 42 69 55 96 52 113 58 157 57 190 64 224 61 237 57 260 59 296 48 310 50 342 39 351 45 375 43 420 54V90H0Z" fill="#292632" opacity=".45"/>
+  <path d="M0 54 24 57 49 51 82 63 102 60 137 67 182 65 196 70 237 66 267 60 299 62 324 54 340 53 363 51 386 43 420 38V90H0Z" fill="#1c1b21" opacity=".7"/>
+  <path id="groundShape" d="M0 47 21 51 47 64 75 65 118 79 198 82 235 79 275 75 337 64 351 67 383 55 420 53V90H0Z"/>
+  <g fill="#101011" opacity=".85">${Array.from({length:76},(_,j)=>{const x=j*6-6,y=82-32*Math.abs(x-207)/210,h=4+(j*j*17%13);return `<path d="M${x} ${y-h}l-4 ${h}h8ZM${x} ${y-h*.7}l-6 ${h}h12Z"/>`}).join('')}</g>
+  <path fill="#101011" d="M0 54Q200 112 420 54V90H0Z"/>
+</svg>`;
+function color(key,title){
+  return `<div class="colorRow" data-key="${key}">${row(title,`<button class="swatch" aria-label="${title} RGB values" aria-expanded="false" aria-controls="${key}RGB"><i></i>RGB ${icon('chevron')}</button>`)}</div>
+    <div class="rgb" id="${key}RGB" hidden>${fields('view',key,title,'RGB',fraction)}</div>`;
+}
+function view(){
+  const p='view';
+  return dock(p,'View','Environment',scene+`<div class="mood">${icon('sun')} Default mood <span class="brief">Not saved</span></div>
+    <label class="search">${icon('search')}<input id="query" type="search" aria-label="Search view settings" placeholder="Search view settings"></label>
+    <div class="noresult" hidden>No matching settings. Clear the search to see all.</div>`+
+    section('general','General','view',toggle('canvas','Canvas')+scalar(p,'ambient','Ambient',fraction),false)+
+    section('sun','Sun','sun',vector(p,'sunDir','Direction')+color('sunColor','Sun color')+scalar(p,'sunPower','Intensity',{min:0})+
+      scalar(p,'shadow','Shadow distance',positive)+scalar(p,'angle','Angle',{...angle,min:0,max:180})+scalar(p,'disc','Disc size',{...angle,min:0})+scalar(p,'discPower','Disc intensity',{min:0}),false)+
+    section('moon','Moon','moon',vector(p,'moonDir','Direction')+color('moonColor','Moon color')+scalar(p,'moonPower','Intensity',{min:0}),true)+
+    section('sky','Sky','sky',color('zenith','Zenith')+color('horizon','Horizon')+color('ground','Ground')+scalar(p,'softness','Softness',fraction))+
+    `<div class="foot">${icon('info')}Sky palette preview · Select a swatch to edit RGB.</div>`);
+}
+function diagram(id,title){
+  return `<figure class="drawing"><svg id="${id}" viewBox="0 0 258 190" role="img" aria-label="${title}"></svg></figure>`;
+}
+function wall(){
+  const p='wall';
+  return dock(p,'Curved wall','Architect',
+    section('wallPlan','Plan','wall',diagram('wallSketch','Segmented wall, chord and bulge in plan')+`<div class="metrics" id="wallMetrics"></div>`)+
+    section('wallSize','Dimensions','width',scalar(p,'chord','Chord',{...m,min:.1,max:100})+scalar(p,'thickness','Thickness',{...m,min:.01,max:5}))+
+    section('wallCurve','Curve','curve',scalar(p,'bulge','Bulge',{...m,min:0})+segment('side','Side',[['Out'],['In']])+scalar(p,'segments','Segments',{min:2,max:48,step:1})+
+      `<div class="legend">${icon('info')}<span>Bulge is the rise from the chord. Length follows the segmented centerline.</span></div>`));
+}
+function bevel(){
+  const p='bevel';
+  return dock(p,'Edge bevel','Mesh',
+    section('edgeView','Edge profile','bevel',diagram('edgeSketch','Cross section and shaded edge preview')+`<div class="metrics" id="edgeMetrics"></div>`)+
+    section('edgeSettings','Bevel','profile',scalar(p,'width','Width',{...m,min:0,max:.1,step:.001})+scalar(p,'segments','Segments',{min:1,max:8,step:1})+
+      segment('profile','Profile',[['Round'],['Straight']]))+
+    transform(p));
+}
+function material(){
+  const origin=(key,title)=>`<div class="origin"><span>${title}</span><button data-override="${key}" aria-label="Override ${title}"></button></div>`;
+  return dock('material','Brushed copper','Material instance',
+    section('materialView','Preview','material',`<figure class="drawing sphere"><canvas id="sample" width="396" height="396" aria-label="Illustrative sphere lit by studio lights"></canvas></figure>
+      <div class="metrics"><span>Parent <b>Studio metal</b></span><span>Lighting <b>Studio</b></span></div>`)+
+    section('parameters','Parameters','surface',origin('tint','Base color')+
+    `<div class="colorRow" data-key="tint"><button class="swatch" aria-label="Base color RGB values" aria-expanded="true" aria-controls="tintRGB" style="width:100%"><i></i><span class="hex"></span> RGB ${icon('chevron')}</button></div>
+    <div class="rgb" id="tintRGB">${fields('material','tint','Base color','RGB',fraction)}</div>`+
+    origin('roughness','Roughness')+scalar('material','roughness','Roughness',fraction)+
+    origin('metallic','Metallic')+scalar('material','metallic','Metallic',fraction)+
+    `<div class="legend">${icon('info')}<span>Select Inherited to edit a local copy. Select Overridden to use the parent value.</span></div>`));
+}
+main.innerHTML=opening()+building()+camera()+view()+wall()+bevel()+material();
+
+function notify(text){
+  clearTimeout(toastTimer);
+  const toast=$('#toast');
+  toast.textContent=text;
+  toast.hidden=false;
+  toastTimer=setTimeout(()=>toast.hidden=true,2400);
+}
+function showTab(key){
+  tab=key;
+  main.classList.toggle('single',key!=='all');
+  for(const panel of $$('.dock')) panel.hidden=key!=='all' && panel.id!==key;
+  for(const b of $$('[data-tab]')) b.setAttribute('aria-pressed',b.dataset.tab===key);
+  fit();
+}
+function setAttrs(el,attrs){
+  for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+}
+function openingPlan(o,frame){
+  const door=o.mode==='Door', double=o.leaves==='Double', clear=o.width-2*frame;
+  const trim=frame/o.width*82;
+  const x=152+trim, end=234-trim, span=end-x;
+  const y=door?132:91;
+  let plan=`<path d="M127 20V158" stroke="#463a2b"/>
+    <text class="tag" x="61" y="178">ELEVATION</text><text class="tag" x="193" y="178">PLAN</text>
+    <path d="M134 ${y-7}h18v14h-18M252 ${y-7}h-18v14h18" fill="#4b3a28" stroke="#aa8a5d"/>
+    <path d="M152 ${y-8}h${trim}v16h${-trim}ZM234 ${y-8}h${-trim}v16h${trim}Z" fill="#faba5d"/>
+    <path class="guide" d="M${x} ${y}H${end}"/>`;
+  if(door){
+    const rad=o.swing*Math.PI/180, arm=span/(double?2:1);
+    for(const left of double?[true,false]:[o.hinge==='Left']){
+      const pivot=left?x:end, sign=left?1:-1;
+      const tip=pivot+sign*arm*Math.cos(rad), top=y-arm*Math.sin(rad);
+      plan+=`<path d="M${pivot} ${y}h${sign*arm}A${arm} ${arm} 0 0 ${left?0:1} ${tip} ${top}Z" fill="#ffa83c14"/>
+        <path d="M${pivot+sign*arm} ${y}A${arm} ${arm} 0 0 ${left?0:1} ${tip} ${top}" fill="none" stroke="#ffc36c" stroke-dasharray="3 3"/>
+        <path d="M${pivot} ${y}L${tip} ${top}" stroke="#ffb545" stroke-width="3.4"/>
+        <circle class="point" cx="${pivot}" cy="${y}" r="3.3"/>`;
+    }
+    plan+=`<text x="193" y="36" class="accent">${fmt(o.swing)}° swing</text>`;
+  } else {
+    plan+=`<path class="guide" d="M${x} 46V135M${end} 46V135"/>
+      <path class="meas" d="M${x} 49H${end}M${x-3} 52l6-6M${end-3} 52l6-6"/>
+      <text x="193" y="36" class="accent">${fmt(clear)} m clear</text>
+      <path class="edge" d="M193 125V66m-5 5 5-5 5 5M188 120l5 5 5-5"/>
+      <text x="193" y="151">Open passage</text>`;
+  }
+  return plan;
+}
+function doorLeaf(o,x,y,w,h){
+  const double=o.leaves==='Double', width=w/(double?2:1);
+  let leaf=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#leafPaint)"/>`;
+  for(let i=0;i<(double?2:1);i++){
+    const left=double?i===0:o.hinge==='Left', start=x+width*i, handleX=start+width*(left?.84:.16);
+    leaf+=`<g stroke="#ffda9988" stroke-width=".9" fill="#220f0524">
+      <rect x="${start+width*.16}" y="${y+h*.11}" width="${width*.68}" height="${h*.34}"/>
+      <rect x="${start+width*.16}" y="${y+h*.58}" width="${width*.68}" height="${h*.34}"/></g>
+      <circle cx="${handleX}" cy="${y+h*.515}" r="2.5" fill="#2e2115" stroke="#ffd187"/>
+      <path d="M${handleX} ${y+h*.515}h${(left?-1:1)*Math.min(9,width*.25)}" stroke="#ffdb9b" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  if(double) leaf+=`<path d="M${x+width} ${y}v${h}" stroke="#2b1b0d" stroke-width="1.6"/>`;
+  return leaf;
+}
+function previewOpening(o){
+  const win=o.mode==='Window', door=o.mode==='Door', mid=win?119:55, measureX=win?211:104;
+  const zoom=Math.min((win?152:84)/o.width,119/o.height);
+  const w=o.width*zoom, h=o.height*zoom, l=mid-w/2, t=91-h/2, r=l+w, b=t+h;
+  const radius=Math.min(w,h)*.5;
+  const pad=o.framed===false?0:Math.min(o.frame*zoom,radius*.9);
+  function shape(pad){
+    const x=l+pad,y=t+pad,a=r-pad,z=win?b-pad:b;
+    const [tl,tr,bl,br]=[...o.top,...o.bottom].map((n,i)=>n*Math.max(0,radius-pad)*(i<2?1:.65));
+    const bend=(cx,cy,ex,ey,straightX,straightY)=>{
+      if(o.profile==='Straight') return `L${ex},${ey}`;
+      if(o.profile==='Round') return `Q${cx},${cy} ${ex},${ey}`;
+      if(o.profile==='Scooped') return `Q${cx+(cx===x?1:-1)*Math.abs(ey-cy||ex-cx)},${cy+(cy===y?1:-1)*Math.abs(ey-cy||ex-cx)} ${ex},${ey}`;
+      return `Q${straightX},${straightY} ${ex},${ey}`;
+    };
+    const floor=win||door?`H${x+bl}`:`M${x+bl} ${z}`;
+    return `M${x} ${y+tl}`+bend(x,y,x+tl,y,x,y+tl*.4)+`H${a-tr}`+bend(a,y,a,y+tr,a,y+tr*.4)+
+      `V${z-br}`+bend(a,z,a-br,z,a,z-br*.4)+floor+bend(x,z,x,z-bl,x,z-bl*.4)+`V${y+tl}`+(win||door?'Z':'');
+  }
+  setAttrs($('#bounds'),{d:`M${l} ${t}H${r}V${b}H${l}ZM${l} ${t}V16M${r} ${t}V16M${r} ${t}H${measureX+4}M${r} ${b}H${measureX+4}`});
+  setAttrs($('#dimension'),{d:`M${l} 20H${r}M${l-3} 23l6-6M${r-3} 23l6-6M${measureX} ${t}V${b}M${measureX-3} ${t+3}l6-6M${measureX-3} ${b+3}l6-6`});
+  setAttrs($('#measureW'),{x:mid,y:13}); $('#measureW').textContent=fmt(o.width)+' m';
+  setAttrs($('#measureH'),{transform:`translate(${measureX+15} 91) rotate(-90)`}); $('#measureH').textContent=fmt(o.height)+' m';
+  setAttrs($('#outline'),{d:shape(0),fill:win?(o.glass?'url(#pane)':'#15100d'):door?'#2d1e11':'none'});
+  setAttrs($('#inset'),{d:pad?shape(pad):'',stroke:win?'#e2b578':'#ffcf88'});
+  $('#leafShape').setAttribute('d',door?shape(pad):'');
+  $('#leaf').innerHTML=door?doorLeaf(o,l+pad,t+pad,w-2*pad,h-pad):'';
+  $('#plan').innerHTML=win?'':openingPlan(o,pad/zoom);
+  const g=radius*.28;
+  setAttrs($('#glint'),{d:win&&o.glass?`M${119-g} ${91+g}l${2*g} ${-2*g}M119 ${91+g}l${g} ${-g}`:''});
+  for(const [id,cx,cy] of [['topL',l,t],['topR',r,t],['bottomL',l,b],['bottomR',r,b]]) setAttrs($('#'+id),{cx,cy});
+}
+function rgb(values){
+  return `rgb(${values.map(n=>Math.round(255*n)).join(',')})`;
+}
+const point=([x,y],r=3)=>`<circle class="point" cx="${x}" cy="${y}" r="${r}"/>`;
+const poly=points=>'M'+points.map(pt=>pt.join(' ')).join('L');
+function previewWall(o){
+  const {chord:c,bulge:b,thickness:t,segments:n}=o;
+  const sign=o.side==='Out'?-1:1;
+  const scale=Math.min(208/(c+t),98/(b+t)), y=89-sign*scale*b/2;
+  const half=2*Math.atan(2*b/c), radius=b?c*c/(8*b)+b/2:0;
+  const length=b?2*n*radius*Math.sin(half/n):c;
+  function sample(offset){
+    return Array.from({length:n+1},(_,i)=>{
+      const a=half*(2*i/n-1);
+      const x=b?(radius+offset)*Math.sin(a):c*(i/n-.5);
+      const z=b+(radius+offset)*Math.cos(a)-radius;
+      return [129+x*scale,y+sign*z*scale];
+    });
+  }
+  const outer=sample(t/2), inner=sample(-t/2), line=sample(0);
+  const first=line[0][0],last=line[n][0],peak=y+sign*b*scale;
+  $('#wallSketch').innerHTML=`
+    <text x="129" y="17" class="tag">${o.side.toUpperCase()} · ${n} SEGMENTS</text>
+    <path class="guide" d="M${first} ${y}V158M${last} ${y}V158M${first} ${y}H${last}"/>
+    <path class="plane" d="${poly([...outer,...inner.slice().reverse()])}Z"/>
+    ${outer.map((p,i)=>`<path class="hatch" d="${poly([p,inner[i]])}"/>`).join('')}
+    <path d="${poly(line)}" fill="none" stroke="#fbd295" stroke-width="1" stroke-dasharray="4 3"/>
+    <path class="meas" d="M${first} 155H${last}M${first-3} 158l6-6M${last-3} 158l6-6"/>
+    <path class="edge" d="M129 ${y}V${peak}M125 ${y}h8"/>
+    ${point(line[0])}${point(line[n])}${point([129,peak],3.5)}
+    ${b*scale>30?`<text x="158" y="${(peak+y)/2+5}" class="accent">${fmt(b)} m</text>`:''}
+    <text x="129" y="175">${fmt(c)} m chord</text>`;
+  $('#wallMetrics').innerHTML=`<span>Chord <b>${fmt(c)} m</b></span><span>Length <b class="accent">${length.toFixed(3)} m</b></span>`;
+  summary('wallPlan',o.side==='Out'?'Outside':'Inside');
+  summary('wallCurve',`${n} segments`);
+}
+function previewBevel(o){
+  const n=o.segments, round=o.profile==='Round', width=o.width;
+  const size=width*850;
+  function curve(startX,startY,r){
+    return Array.from({length:n+1},(_,i)=>{
+      const a=i/n*Math.PI/2;
+      return [startX-r+(round?Math.sin(a):i/n)*r,startY+(round?1-Math.cos(a):i/n)*r];
+    });
+  }
+  const front=curve(109,54,size);
+  const face=`M17 54${poly(front).replace('M','L')}V143H17Z`;
+  const edge=curve(202,75,size*.67);
+  const back=edge.map(([x,y])=>[x+40,y-32]);
+  $('#edgeSketch').innerHTML=`
+    <defs><pattern id="sectionLines" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V6" stroke="#b58c59" opacity=".32"/></pattern></defs>
+    <path d="M130 29V155" stroke="#493b2e"/>
+    <path d="${face}" fill="#49321d60"/><path d="${face}" fill="url(#sectionLines)"/>
+    <path d="M17 54H109V143" class="guide"/>
+    <path class="edge" d="M17 54${poly(front).replace('M','L')}V143"/>
+    <path class="meas" d="M${109-size} 27V48M109 27V48M${109-size} 32H109M${106-size} 35l6-6M106 35l6-6"/>
+    <text x="${Math.min(90,109-size/2)}" y="21" class="accent">${fmt(width)} m</text>
+    ${front.map(p=>point(p,2.45)).join('')}
+    <path d="M142 75l40-32H${back[0][0]}l-40 32Z" fill="#926633" stroke="#d6a866"/>
+    <path d="M202 ${edge[n][1]}l40-32V109l-40 32Z" fill="#49311e" stroke="#c48d43"/>
+    ${edge.slice(1).map((pt,i)=>`<path d="${poly([edge[i],pt,back[i+1],back[i]])}Z" fill="hsl(36 62% ${62-22*(i/n)+16*Math.sin((i+1)*Math.PI/n)}%)" stroke="#9c6e32" stroke-width=".8"/>`).join('')}
+    <path d="M142 75${poly(edge).replace('M','L')}V141H142Z" fill="#33271c" stroke="#c48d43"/>
+    <path class="edge" d="${poly(edge)}"/>
+    ${edge.map(p=>point(p,1.9)).join('')}
+    <text x="64" y="175" class="tag">SECTION</text>
+    <text x="193" y="175" class="tag">EDGE</text>`;
+  $('#edgeMetrics').innerHTML=`<span>Width <b>${fmt(width)} m</b></span><span>Segments <b class="accent">${n}</b></span>`;
+  summary('edgeView',o.profile);
+}
+function shadeSphere(color,rough,metal){
+  const canvas=$('#sample'), ctx=canvas.getContext('2d'), size=canvas.width;
+  const pixels=ctx.createImageData(size,size), out=pixels.data;
+  // Analytic studio reflections for a standalone material illustration.
+  const spread=.028+rough*rough*.31;
+  for(let i=0;i<size*size;i++){
+    const x=((i%size)+.5)*2/size-1,y=1-(Math.floor(i/size)+.5)*2/size;
+    const depth=1-x*x-y*y;
+    if(depth<=0) continue;
+    const z=Math.sqrt(depth), rx=2*x*z, ry=2*y*z, rz=2*z*z-1;
+    const diffuse=.18+.85*Math.max(0,-.48*x+.7*y+.52*z);
+    const key=Math.exp(-((rx+.55)**2+(ry-.55)**2*.58+(rz-.62)**2*.56)/spread);
+    const rim=Math.exp(-((rx-.7)**2*.9+(ry-.14)**2*.05+(rz+.63)**2*.7)/spread);
+    const horizon=.5+.5*Math.tanh((ry+.12)/(.045+rough*.45));
+    const studio=.11+.57*horizon+.3*Math.max(0,ry)+.16*Math.max(0,-ry)+.15*Math.max(0,-rx);
+    const glint=(key*2.5+rim*1.45)*(1-.85*rough);
+    const fresnel=(1-z)**3;
+    const grain=(Math.sin(i*628.17+Math.cos(i*3.1))*.012+Math.sin(y*2570)*.009)*(1-rough);
+    for(let c=0;c<3;c++){
+      const base=color[c]*((1-metal)*diffuse+metal*studio);
+      const light=base+glint*(.38+metal*.68*color[c])+.19*fresnel+grain;
+      out[4*i+c]=255*(light>.83?.83+.17*(1-Math.exp(-5*(light-.83))):light);
+    }
+    out[4*i+3]=Math.min(255,depth*size*64);
+  }
+  ctx.putImageData(pixels,0,0);
+}
+function previewMaterial(d){
+  const active=Object.values(d.overrides).filter(Boolean).length;
+  summary('parameters',`${active} overridden · ${3-active} inherited`);
+  for(const b of $$('[data-override]')){
+    const key=b.dataset.override, local=d.overrides[key];
+    b.setAttribute('aria-pressed',local);
+    b.innerHTML=local?`${icon('override')}Overridden`:`${icon('inherit')}Inherited`;
+    b.title=local?'Use the parent value':'Edit a local copy';
+    for(const input of $$(`#material input[id^="material-${key}"]`)) input.disabled=!local;
+  }
+  $('#material .swatch i').style.background=rgb(d.tint);
+  $('#material .hex').textContent='#'+d.tint.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+  shadeSphere(d.tint,d.roughness,d.metallic);
+}
+function previewView(v){
+  for(const group of $$('#view .colorRow')){
+    const key=group.dataset.key;
+    $('i',group).style.background=rgb(v[key]);
+    $('button',group).title=`RGB: ${v[key].map(fmt).join(', ')}`;
+  }
+  for(const key of ['zenith','horizon','ground']){
+    const color=rgb(v[key].map(n=>Math.pow(n,.72)));
+    $('#'+key+'Stop').setAttribute('stop-color',color);
+    if(key==='ground') $('#groundShape').setAttribute('fill',color);
+  }
+  setAttrs($('#horizonStop'),{offset:.77-v.softness*.3});
+  setAttrs($('#sunDisc'),{transform:`translate(${210+v.sunDir[0]*155} ${36-v.sunDir[1]*20})`,opacity:Math.min(1,v.sunPower*v.discPower/8)});
+  setAttrs($('#disc'),{fill:rgb(v.sunColor),r:Math.min(24,v.disc*3.5)});
+  setAttrs($('#moonDisc'),{fill:rgb(v.moonColor),transform:`translate(${210+v.moonDir[0]*155} ${36-v.moonDir[1]*20})`,opacity:Math.min(1,v.moonPower*3)});
+  $('.scene').style.display=v.canvas?'':'none';
+}
+function summary(id,text){
+  $('#'+id+' .brief').textContent=text;
+}
+function current(spec,state=data[spec.panel]){
+  return spec.index===null ? state[spec.key] : state[spec.key][spec.index];
+}
+function sync(panel){
+  const root=$('#'+panel), d=data[panel];
+  const changed=panel==='opening'
+    ? Object.entries(openingDefaults[d.mode]).some(([key,v])=>!same(d[key],v))
+    : !same(d,base[panel]);
+  root.classList.toggle('modified',changed);
+  for(const input of $$('.num input',root)){
+    if(input===document.activeElement) continue;
+    const spec=specs.get(input.id);
+    if(!(spec.key in d)) continue;
+    const value=fmt(current(spec));
+    input.value=value;
+    input.title=value+(spec.unit?' '+spec.unit:'');
+  }
+  for(const button of $$('[data-link]',root)){
+    const key=button.dataset.link, linked=d[key+'Link'];
+    button.setAttribute('aria-pressed',linked);
+    button.title=key==='scale'?(linked?'Unlink scale axes':'Link scale · keep current proportions'):(linked?`Unlink ${key} corners`:`Link ${key} corners · mirror the next edit`);
+    button.innerHTML=icon(linked?'link':'unlink');
+  }
+  for(const button of $$('[data-segment]',root)) button.setAttribute('aria-pressed',d[button.dataset.segment]===button.dataset.value);
+  for(const button of $$('[data-toggle]',root)) button.setAttribute('aria-pressed',d[button.dataset.toggle]);
+  for(const select of $$('select',root)) select.value=d[select.dataset.pick];
+  if(panel==='opening'){
+    for(const el of $$('[data-for]',root)) el.hidden=el.dataset.for!==d.mode;
+    $('#frameWidth').hidden=d.framed===false;
+    $('#hinge').hidden=d.leaves==='Double';
+    $('.head .tile',root).innerHTML=icon(d.mode==='Window'?'opening':d.mode.toLowerCase());
+    $('#frame .sectionName').textContent=d.mode==='Door'?'Frame and door':d.mode==='Window'?'Frame and window':'Frame';
+    previewOpening(d);
+    summary('profile',d.profile);
+    summary('size',`${fmt(d.width)} × ${fmt(d.height)} m`);
+    summary('frame',d.mode==='Door'?`${d.leaves} · ${fmt(d.swing)}°`:d.mode==='Doorway'?(d.framed?'Framed':'Unframed'):(d.glass?'Glass on':'No glass'));
+  }
+  if(panel==='wall') previewWall(d);
+  if(panel==='bevel') previewBevel(d);
+  if(panel==='material') previewMaterial(d);
+  if(panel==='building'){
+    $('#ratioHint').textContent=d.scaleLink?'Linked scale keeps the current proportions.':'Independent axes. Link to keep this ratio.';
+    summary('storeys',`Level ${d.level} · ${fmt(d.height)} m`);
+    $('#storeyInfo').textContent=`Level ${d.level} · ${fmt(d.height)} m high`;
+    summary('corners','Storey 1 · m');
+  }
+  if(panel==='camera'){
+    const perspective=d.projection==='Perspective';
+    const show={perspective,orthographic:!perspective,target:d.target!=='None',look:d.look==='Target',blend:d.transition==='Blend'};
+    for(const el of $$('[data-if]',root)) el.hidden=!show[el.dataset.if];
+    summary('lens',perspective?`${fmt(d.fov)}°`:`${fmt(d.ortho)} m`);
+    summary('follow',d.target);
+    summary('start',d.transition==='Cut'?'Cut':`Blend · ${fmt(d.seconds)} s`);
+  }
+  if(panel==='view'){
+    previewView(d);
+    summary('general',`Canvas ${d.canvas?'on':'off'} · Ambient ${fmt(d.ambient)}`);
+    summary('sun',`Intensity ${fmt(d.sunPower)} · ${fmt(d.shadow)} m`);
+    summary('moon',`Intensity ${fmt(d.moonPower)}`);
+    summary('sky','Zenith · Horizon · Ground');
+  }
+  fit(root);
+}
+// Size the row against its longest actual number, including sign, unit and grip.
+const measure=document.createElement('canvas').getContext('2d');
+measure.font='12.5px "Segoe UI",system-ui,sans-serif';
+function fit(root=main){
+  const table=$('table',root);
+  if(table?.offsetWidth){
+    const available=(table.clientWidth-32)/2-8;
+    table.classList.toggle('stack',$$('input',table).some(input=>40+measure.measureText(input.value).width>available));
+  }
+  for(const group of $$('.fields',root)){
+    if(!group.offsetWidth) continue;
+    const inputs=$$('input',group);
+    const maxWidth=Math.max(...inputs.map(input=>{
+      const unit=$('.unit',input.parentElement), prefix=$('.prefix',input.parentElement);
+      return 24+2+14+Math.ceil(measure.measureText(input.value).width)+(unit?.offsetWidth||0)+(prefix?.offsetWidth||0);
+    }));
+    const needed=maxWidth*inputs.length+(inputs.length-1)*5;
+    const row=group.parentElement;
+    if(row.classList.contains('row')){
+      const labelWidth=row.closest('.dual')?measure.measureText($('.label',row).textContent).width:parseFloat(getComputedStyle(row).getPropertyValue('--label'));
+      row.classList.toggle('over',needed>row.clientWidth-labelWidth-8);
+      if(row.closest('.dual')) row.style.minWidth=`min(100%, ${needed}px)`;
+    } else if(row.classList.contains('dual')){
+      group.style.minWidth=`min(100%, ${needed}px)`;
+    }
+    group.classList.toggle('stack',needed>group.clientWidth);
+  }
+}
+new ResizeObserver(()=>fit()).observe(main);
+function save(panel,before){
+  if(same(before,data[panel])) return;
+  undoStack.push({panel,before});
+  $('#undo').disabled=false;
+}
+function change(panel,fn){
+  const before=structuredClone(data[panel]);
+  fn(data[panel]);
+  save(panel,before);
+  sync(panel);
+}
+function undo(){
+  if(activeDrag || !undoStack.length) return;
+  const {panel,before}=undoStack.pop();
+  data[panel]=before;
+  if(tab!=='all') showTab(panel);
+  sync(panel);
+  $('#undo').disabled=!undoStack.length;
+  notify(`Undone · ${names[panel]}`);
+}
+function update(spec,raw,before){
+  const {panel,key,index,min,max}=spec;
+  const d=data[panel];
+  let lower=key==='far'?d.near+.001:min;
+  let upper=key==='near'?Math.min(max-.001,d.far-.001):max;
+  if(panel==='opening'){
+    if(key==='frame') upper=.45*Math.min(d.width,d.height);
+    if((key==='width'||key==='height')&&d.framed!==false) lower=Math.max(min,d.frame/.45);
+  }
+  if(panel==='wall'){
+    if(key==='chord') lower=Math.max(min,2*d.bulge,d.thickness+.01);
+    if(key==='bulge') upper=d.chord/2;
+    if(key==='thickness') upper=Math.min(max,d.chord-.01);
+  }
+  let next=clamp(key==='level'||key==='segments'?Math.round(raw):raw,lower,upper);
+  if(next===current(spec,before)){
+    data[panel]=structuredClone(before);
+  } else if(index===null) d[key]=+fmt(next);
+  else {
+    const result=[...before[key]];
+    if(key==='scale' && before.scaleLink){
+      const ratio=before.ratio;
+      if(ratio[index]!==0){
+        const bound=max*Math.abs(ratio[index])/Math.max(...ratio.map(Math.abs));
+        next=clamp(next,-bound,bound);
+        d.scale=ratio.map(v=>+fmt(v*(next/ratio[index])));
+      } else if(ratio.every(v=>!v)){
+        d.scale=result.fill(+fmt(next));
+        d.ratio=[1,1,1];
+      } else {
+        result[index]=+fmt(next);
+        d.scale=result;
+        d.ratio=[...result];
+      }
+    } else {
+      result[index]=+fmt(next);
+      if(before[key+'Link']) result[1-index]=+fmt(next);
+      d[key]=result;
+    }
+  }
+  sync(panel);
+}
+function highlight(spec){
+  for(const el of $$('.related,.lit')) el.classList.remove('related','lit');
+  if(!spec || spec.index===null) return;
+  const {key,index,panel}=spec, linked=data[panel][key+'Link'];
+  if(linked) for(const input of $$(`input[id^="${panel}-${key}-"]`)){
+    if(specs.get(input.id).index!==index) input.parentElement.classList.add('related');
+  }
+  if(panel==='opening'){
+    for(const [i,suffix] of ['L','R'].entries()) if(linked||i===index) $('#'+key+suffix).classList.add('lit');
+  }
+}
+function multiplier(event){return event.shiftKey?.1:event.ctrlKey?10:1}
+function stopDrag(cancel){
+  if(!activeDrag) return;
+  const {spec,before,handle,id}=activeDrag;
+  activeDrag=null;
+  if(handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+  handle.parentElement.classList.remove('dragging');
+  document.body.classList.remove('scrub');
+  highlight(null);
+  if(cancel){
+    data[spec.panel]=before;
+    sync(spec.panel);
+    notify('Drag cancelled');
+  } else save(spec.panel,before);
+}
+document.addEventListener('pointerdown',event=>{
+  if(activeDrag){event.preventDefault();return}
+  const handle=event.target.closest('.grip');
+  if(!handle || event.button!==0 || $('#'+handle.dataset.grip).disabled) return;
+  event.preventDefault();
+  document.activeElement.blur();
+  const spec=specs.get(handle.dataset.grip), id=event.pointerId;
+  activeDrag={spec,before:structuredClone(data[spec.panel]),handle,id,x:event.clientX,delta:0};
+  handle.setPointerCapture(id);
+  handle.parentElement.classList.add('dragging');
+  document.body.classList.add('scrub');
+  highlight(spec);
+});
+document.addEventListener('pointermove',event=>{
+  const drag=activeDrag;
+  if(!drag||drag.id!==event.pointerId) return;
+  const {spec,before}=drag;
+  drag.delta+=(event.clientX-drag.x)*multiplier(event)*spec.step/(['level','segments'].includes(spec.key)?10:1);
+  drag.x=event.clientX;
+  update(spec,current(spec,before)+drag.delta,before);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  document.addEventListener(type,event=>{
+    if(activeDrag?.id===event.pointerId) stopDrag(type!=='pointerup');
+  });
+}
+window.addEventListener('blur',()=>stopDrag(true));
+main.addEventListener('focusin',event=>{
+  const input=event.target,spec=specs.get(input.id);
+  if(!spec) return;
+  input.select();
+  highlight(spec);
+});
+main.addEventListener('click',event=>{
+  if(specs.has(event.target.id) && event.detail===1) event.target.select();
+});
+function parse(input){
+  const text=input.value.trim().replace(',','.');
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)?Number(text):NaN;
+}
+main.addEventListener('input',event=>{
+  const input=event.target;
+  if(!specs.has(input.id)) return;
+  input.parentElement.classList.toggle('invalid',!Number.isFinite(parse(input)));
+  fit(input.closest('.dock'));
+});
+main.addEventListener('focusout',event=>{
+  const input=event.target,spec=specs.get(input.id);
+  if(!spec) return;
+  highlight(null);
+  input.parentElement.classList.remove('invalid');
+  const raw=parse(input);
+  if(!Number.isFinite(raw)){
+    notify('Enter a number. Previous value restored.');
+    input.value=fmt(current(spec));
+    fit(input.closest('.dock'));
+    return;
+  }
+  if(raw!==current(spec)){
+    const before=structuredClone(data[spec.panel]);
+    update(spec,raw,before);
+    save(spec.panel,before);
+    if(raw!==current(spec)) notify(`${spec.label} limited to ${fmt(current(spec))}${spec.unit}`);
+  }
+  input.value=fmt(current(spec));
+});
+document.addEventListener('keydown',event=>{
+  if(activeDrag){
+    if(event.key==='Escape') stopDrag(true);
+    event.preventDefault();
+    return;
+  }
+  const input=event.target,spec=specs.get(input.id);
+  if(spec){
+    if(event.key==='Escape') input.value=fmt(current(spec));
+    if(['Escape','Enter'].includes(event.key)){event.preventDefault();input.blur()}
+    if(['ArrowUp','ArrowDown'].includes(event.key)){
+      event.preventDefault();
+      const v=parse(input);
+      input.value=fmt((Number.isFinite(v)?v:current(spec))+(event.key==='ArrowUp'?1:-1)*spec.step*multiplier(event));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.select();
+    }
+  }
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z' && !event.shiftKey && input.tagName!=='INPUT'){
+    event.preventDefault();
+    undo();
+  }
+});
+const query=$('#query');
+let folds=null;
+function expandColor(group,open){
+  const b=$('button',group);
+  b.setAttribute('aria-expanded',open);
+  $('#'+b.getAttribute('aria-controls')).hidden=!open;
+}
+function filter(){
+  const terms=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const sections=$$('#view details');
+  if(terms.length && !folds){
+    folds=new Map(sections.map(s=>[s,s.open]));
+    for(const color of $$('#view .colorRow')) folds.set(color,!color.nextElementSibling.hidden);
+  }
+  let found=0;
+  for(const section of sections){
+    const rows=$$('.body > .row,.body > .colorRow',section);
+    for(const item of rows){
+      const label=$('.label',item).textContent;
+      const isColor=item.classList.contains('colorRow');
+      const text=`${titles[section.id]} ${label} ${isColor?'color colour rgb red green blue':item.textContent}`.toLowerCase();
+      item.hidden=!terms.every(t=>text.includes(t));
+      if(isColor && folds){
+        expandColor(item,!item.hidden && (folds.get(item)||terms.some(t=>['rgb','red','green','blue'].includes(t))));
+      }
+    }
+    section.hidden=rows.every(row=>row.hidden);
+    if(!section.hidden) found++;
+    if(folds) section.open=terms.length?!section.hidden:folds.get(section);
+  }
+  if(!terms.length) folds=null;
+  $('.noresult').hidden=found!==0;
+  fit($('#view'));
+}
+query.addEventListener('input',filter);
+for(const detail of $$('details')) detail.addEventListener('toggle',()=>fit(detail));
+main.addEventListener('change',event=>{
+  const select=event.target;
+  if(select.dataset.pick) change(select.closest('.dock').id,d=>d[select.dataset.pick]=select.value);
+});
+document.addEventListener('click',event=>{
+  const b=event.target.closest('button');
+  if(!b || activeDrag) return;
+  const {link,segment,toggle,tab:key}=b.dataset, panel=b.closest('.dock')?.id;
+  if(key) showTab(key);
+  else if(b.id==='width'){
+    b.setAttribute('aria-pressed',main.classList.toggle('narrow'));
+    fit();
+  } else if(b.id==='undo') undo();
+  else if(b.id==='reset'){
+    data=structuredClone(base);
+    undoStack.length=0;
+    $('#undo').disabled=true;
+    query.value='';
+    filter();
+    for(const detail of $$('details')) detail.open=!['general','sun'].includes(detail.id);
+    for(const item of $$('.colorRow')) expandColor(item,item.dataset.key==='tint');
+    for(const id of Object.keys(data)) sync(id);
+    notify('All sample values restored');
+  } else if(link){
+    change(panel,d=>{
+      d[link+'Link']=!d[link+'Link'];
+      if(link==='scale') d.ratio=[...d.scale];
+    });
+    notify(data[panel][link+'Link']?(link==='scale'?'Linked · Keep proportions':'Linked · Mirror the next edit'):'Unlinked · Edit independently');
+  } else if(b.dataset.override){
+    const key=b.dataset.override;
+    change(panel,d=>{
+      d.overrides[key]=!d.overrides[key];
+      if(!d.overrides[key]) d[key]=structuredClone(inherited[key]);
+    });
+  } else if(segment==='mode'){
+    const next=b.dataset.value;
+    if(next===data.opening.mode) return;
+    change('opening',({mode,variants,...settings})=>{
+      variants[mode]=settings;
+      data.opening={mode:next,...variants[next],variants};
+      delete variants[next];
+    });
+  } else if(segment) change(panel,d=>d[segment]=b.dataset.value);
+  else if(toggle) change(panel,d=>{
+    d[toggle]=!d[toggle];
+    if(toggle==='framed'&&d.framed) d.frame=+fmt(Math.min(d.frame,.45*Math.min(d.width,d.height)));
+  });
+  else if(b.classList.contains('swatch')){
+    expandColor(b.closest('.colorRow'),b.getAttribute('aria-expanded')!=='true');
+    fit($('#'+panel));
+  }
+});
+for(const id of Object.keys(data)) sync(id);
+showTab(tab);
+</script>
+</body>
+</html>

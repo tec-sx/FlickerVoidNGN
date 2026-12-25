@@ -1,7 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
@@ -9,7 +8,7 @@ using SharpGLTF.Materials;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>
 /// Writes a prototype body and its takes as a <c>.glb</c>: a joint node per joint at rest, one mesh of a rounded capsule around each

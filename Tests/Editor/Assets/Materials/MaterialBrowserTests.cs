@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Materials;
+using Straylight.Editor.Assets.Materials;
 
-namespace FlickerVoid.Editor.Assets.Tests.Materials;
+namespace Straylight.Editor.Assets.Tests.Materials;
 
 public sealed class MaterialBrowserTests : IDisposable
 {
@@ -11,34 +11,34 @@ public sealed class MaterialBrowserTests : IDisposable
     [Fact]
     public void ListsTheMaterialFilesInTheContentFolderByPath()
     {
-        _builder.WithFile("Walls/Plaster.fvmat").WithFile("Brick.fvmat").WithFile("Room.fvscene");
+        _builder.WithFile("Walls/Plaster.slmat").WithFile("Brick.slmat").WithFile("Room.slscene");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<string> materials = browser.Find("");
 
-        materials.Should().Equal("Brick.fvmat", "Walls/Plaster.fvmat");
+        materials.Should().Equal("Brick.slmat", "Walls/Plaster.slmat");
     }
 
     [Fact]
     public void FindsMaterialsWhosePathHoldsTheSearchText()
     {
-        _builder.WithFile("Walls/Plaster.fvmat").WithFile("Brick.fvmat");
+        _builder.WithFile("Walls/Plaster.slmat").WithFile("Brick.slmat");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<string> materials = browser.Find("wall");
 
-        materials.Should().Equal("Walls/Plaster.fvmat");
+        materials.Should().Equal("Walls/Plaster.slmat");
     }
 
     [Fact]
     public void CreatesAnEmptyMaterialUnderAFreeName()
     {
-        _builder.WithFile("New Material.fvmat");
+        _builder.WithFile("New Material.slmat");
         MaterialBrowser browser = _builder.Build();
 
         string created = browser.Create("New Material");
 
-        created.Should().Be("New Material 2.fvmat");
+        created.Should().Be("New Material 2.slmat");
         string text = File.ReadAllText(Path.Combine(_builder.Folder, created));
         text.Should().Contain("parameters");
     }
@@ -47,25 +47,25 @@ public sealed class MaterialBrowserTests : IDisposable
     public void ArrangesTheMaterialsUnderTheMastersAndMaterialsTheyAreInstancesOf()
     {
         _builder
-            .WithFile("Brick.fvmat", """{ "parent": "Masters/Surface.fvmaster" }""")
-            .WithFile("Red Brick.fvmat", """{ "parent": "Brick.fvmat" }""")
-            .WithFile("Concrete.fvmat", """{ "parent": "Masters/Surface.fvmaster" }""")
-            .WithFile("Plain.fvmat");
+            .WithFile("Brick.slmat", """{ "parent": "Masters/Surface.slmaster" }""")
+            .WithFile("Red Brick.slmat", """{ "parent": "Brick.slmat" }""")
+            .WithFile("Concrete.slmat", """{ "parent": "Masters/Surface.slmaster" }""")
+            .WithFile("Plain.slmat");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<MaterialTreeNode> tree = browser.FindTree("");
 
-        tree.Select(node => node.Path).Should().Equal("Masters/Surface.fvmaster", "Plain.fvmat");
+        tree.Select(node => node.Path).Should().Equal("Masters/Surface.slmaster", "Plain.slmat");
         MaterialTreeNode master = tree[0];
         master.IsMaster.Should().BeTrue();
-        master.Children.Select(node => node.Path).Should().Equal("Brick.fvmat", "Concrete.fvmat");
+        master.Children.Select(node => node.Path).Should().Equal("Brick.slmat", "Concrete.slmat");
         master.Children[0].Children.Select(node => node.Name).Should().Equal("Red Brick");
     }
 
     [Fact]
     public void ListsTheMastersOfTheContentWithoutInstancesToo()
     {
-        _builder.WithFile("Engine/Rendering/Masters/Painted.fvmaster", """{ "parameters": [] }""");
+        _builder.WithFile("Engine/Rendering/Masters/Painted.slmaster", """{ "parameters": [] }""");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<MaterialTreeNode> tree = browser.FindTree("");
@@ -77,25 +77,25 @@ public sealed class MaterialBrowserTests : IDisposable
     public void KeepsTheParentsOfAMatchInTheTree()
     {
         _builder
-            .WithFile("Brick.fvmat", """{ "parent": "Masters/Surface.fvmaster" }""")
-            .WithFile("Red Brick.fvmat", """{ "parent": "Brick.fvmat" }""")
-            .WithFile("Concrete.fvmat", """{ "parent": "Masters/Surface.fvmaster" }""");
+            .WithFile("Brick.slmat", """{ "parent": "Masters/Surface.slmaster" }""")
+            .WithFile("Red Brick.slmat", """{ "parent": "Brick.slmat" }""")
+            .WithFile("Concrete.slmat", """{ "parent": "Masters/Surface.slmaster" }""");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<MaterialTreeNode> tree = browser.FindTree("red");
 
-        tree.Should().ContainSingle().Which.Children.Should().ContainSingle().Which.Children.Should().ContainSingle().Which.Path.Should().Be("Red Brick.fvmat");
+        tree.Should().ContainSingle().Which.Children.Should().ContainSingle().Which.Children.Should().ContainSingle().Which.Path.Should().Be("Red Brick.slmat");
     }
 
     [Fact]
     public void ShowsAMaterialWhoseFileCantBeReadAtTheTop()
     {
-        _builder.WithFile("Broken.fvmat", "not json");
+        _builder.WithFile("Broken.slmat", "not json");
         MaterialBrowser browser = _builder.Build();
 
         IReadOnlyList<MaterialTreeNode> tree = browser.FindTree("");
 
-        tree.Should().ContainSingle().Which.Path.Should().Be("Broken.fvmat");
+        tree.Should().ContainSingle().Which.Path.Should().Be("Broken.slmat");
     }
 
     [Fact]
@@ -103,10 +103,10 @@ public sealed class MaterialBrowserTests : IDisposable
     {
         MaterialBrowser browser = _builder.Build();
 
-        string path = browser.Create("Brick Instance", "Masters/Surface.fvmaster");
+        string path = browser.Create("Brick Instance", "Masters/Surface.slmaster");
 
-        path.Should().Be("Brick Instance.fvmat");
+        path.Should().Be("Brick Instance.slmat");
         string written = File.ReadAllText(Path.Combine(_builder.Folder, path));
-        written.Should().Be("""{ "parent": "Masters/Surface.fvmaster", "parameters": {} }""");
+        written.Should().Be("""{ "parent": "Masters/Surface.slmaster", "parameters": {} }""");
     }
 }

@@ -1,9 +1,9 @@
 using System;
 
 using Straylight.Engine;
-using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Samples.InputBoard;
@@ -32,7 +32,8 @@ public static class Program
         }
 
         EngineOptions options = new EngineOptions();
-        options.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
+        options.Log.Outputs = LogOutputs.ForProgram("InputBoard");
+        options.Log.WriteBehind = true;
         options.Input = true;
         options.Graphics = new GraphicsOptions();
         options.Graphics.Window = new WindowOptions();

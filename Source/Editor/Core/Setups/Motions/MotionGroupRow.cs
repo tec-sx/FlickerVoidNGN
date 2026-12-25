@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Setups.Motions;
+namespace Straylight.Editor.Core.Setups.Motions;
 
 /// <summary>A motion of the motion map's table, heading its entries from every map of the stack, folded or not.</summary>
 public sealed partial class MotionGroupRow(string name, IReadOnlyList<MotionEntryRow> entries) : ObservableObject

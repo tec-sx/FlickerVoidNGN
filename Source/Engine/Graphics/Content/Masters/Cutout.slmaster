@@ -1,0 +1,9 @@
+{
+  // Cards with holes seen from both sides: leaves, fences, grass, cloth banners. Their instances set the scene shader's cutoff,
+  // below which the painting's coverage is a hole; the back of a card is lit as it faces the camera, and a batch of them moves in
+  // the wind as its profile says.
+  "shadingModel": "Painted",
+  "twoSided": true,
+  "sways": true,
+  "parameters": []
+}

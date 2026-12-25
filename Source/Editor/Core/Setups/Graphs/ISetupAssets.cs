@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>The content's animation assets as the Pose graph view reads them: blend spaces for their axes' pins, skeletons for their masks.</summary>
 public interface ISetupAssets : IAnimationAssets

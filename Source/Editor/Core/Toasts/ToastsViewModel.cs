@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace FlickerVoid.Editor.Core.Toasts;
+namespace Straylight.Editor.Core.Toasts;
 
 /// <summary>
 /// The warnings shown over the viewport when something asked for can't be done, each saying why and what to do: the newest last, a

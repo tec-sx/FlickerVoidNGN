@@ -1,3 +1,0 @@
-<Project>
-  <Import Project="../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
-</Project>

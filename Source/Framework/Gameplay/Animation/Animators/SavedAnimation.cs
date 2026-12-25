@@ -1,0 +1,16 @@
+using System;
+using System.Collections.Generic;
+using Straylight.Framework.Animation.Logic;
+
+namespace Straylight.Framework.Animation.Animators;
+
+/// <summary>
+/// An actor's animation as a save keeps it: what plays in each scope with its time and phase, and its logic's machines and smoothed
+/// parameters; a load plays them on where they were, without the cross-fades that were under way.
+/// </summary>
+public sealed class SavedAnimation
+{
+    public readonly Dictionary<string, SavedPlay> Scopes = new Dictionary<string, SavedPlay>(StringComparer.Ordinal);
+
+    public LogicSnapshot? Logic;
+}

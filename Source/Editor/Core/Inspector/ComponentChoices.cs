@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>The Add Component menu's choices: each component under its module, with an icon for what it is.</summary>
 public static class ComponentChoices
@@ -10,9 +9,18 @@ public static class ComponentChoices
     private static readonly Dictionary<string, string> ByComponent = new()
     {
         ["camera"] = "Camera",
+        ["follow"] = "Crosshair",
+        ["startCamera"] = "Play",
         ["pointLight"] = "PointLight",
         ["spotLight"] = "SpotLight",
-        ["irradianceVolume"] = "Probe",
+        ["probes"] = "Probe",
+        ["fog"] = "Environment",
+        ["indoor"] = "Grid",
+        ["volume"] = "Grid",
+        ["meshLook"] = "Look",
+        ["animator"] = "Character",
+        ["rigidBody"] = "Physics",
+        ["trigger"] = "Trigger",
         ["sceneMood"] = "Mood",
         ["sceneEnvironment"] = "Environment",
         ["meshRenderer"] = "Look",
@@ -23,6 +31,12 @@ public static class ComponentChoices
         ["scannable"] = "Scan",
         ["mapMarker"] = "Pin",
         ["perception"] = "Visible",
+        ["perceiver"] = "Eye",
+        ["perceivable"] = "Eye",
+        ["senses"] = "Eye",
+        ["footsteps"] = "Ear",
+        ["soundPortal"] = "Ear",
+        ["soundMask"] = "Ear",
         ["outline"] = "Outline",
         ["vehicle"] = "Vehicle",
         ["building"] = "Building",
@@ -35,6 +49,16 @@ public static class ComponentChoices
     private static readonly Dictionary<string, string> ByModule = new()
     {
         ["Rendering"] = "Look",
+        ["Graphics"] = "Look",
+        ["Camera"] = "Film",
+        ["Architect"] = "Building",
+        ["Animation"] = "Character",
+        ["Character"] = "Character",
+        ["Navigation"] = "Behaviour",
+        ["Audio"] = "Music",
+        ["Music"] = "Music",
+        ["Environment"] = "Environment",
+        ["Direction"] = "Camera",
         ["Cameras"] = "Camera",
         ["Characters"] = "Behaviour",
         ["Ai"] = "Behaviour",
@@ -54,6 +78,10 @@ public static class ComponentChoices
         ["Props"] = "Prop",
         ["Foliage"] = "Tree",
         ["Creations"] = "Cube",
+        ["Perception"] = "Eye",
+        ["Awareness"] = "Eye",
+        ["Subjects"] = "Eye",
+        ["Hearing"] = "Ear",
     };
 
     /// <summary>The icon of everything: the inspector rail's All.</summary>
@@ -61,35 +89,35 @@ public static class ComponentChoices
 
     private const string OtherIcon = "Entity";
 
-    public static IReadOnlyList<MenuChoice> Build(IEnumerable<SceneComponent> components, Action<SceneComponent> add)
+    public static IReadOnlyList<MenuChoice> Build(IEnumerable<string> components, Action<string> add, Func<string, string> module)
     {
         List<MenuChoice> choices = [];
-        foreach (SceneComponent component in components)
+        foreach (string component in components)
         {
-            Type type = component.TypeInfo.Type;
-            string name = DisplayNames.FromIdentifier(type.Name);
-            string group = GetModule(type);
-            choices.Add(new MenuChoice(name, () => add(component), group, GetIcon(component.Name, group)));
+            string name = DisplayNames.FromIdentifier(component);
+            string group = module(component);
+            choices.Add(new MenuChoice(name, () => add(component), group, GetIcon(component, group)));
         }
 
         return [.. choices.OrderBy(choice => choice.Group, StringComparer.Ordinal).ThenBy(choice => choice.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>The module from the namespace: Rendering for <c>FlickerVoid.EngineLegacy.Rendering.Lighting</c>, Gameplay for <c>Bleeders.Gameplay.Doors</c>.</summary>
-    internal static string GetModule(Type type)
+    /// <summary>The module from the namespace of the kind that reads the component: Physics for <c>Straylight.Framework.Physics</c>.</summary>
+    internal static string GetModule(string? space)
     {
-        string[] parts = (type.Namespace ?? "").Split('.');
-        if (parts.Length >= 3 && parts[0] == "FlickerVoid" && parts[1] == "EngineLegacy")
+        if (string.IsNullOrEmpty(space))
         {
-            return parts[2];
+            return "Other";
         }
 
-        if (parts.Length >= 2)
+        string[] parts = space.Split('.');
+        string last = parts[^1];
+        if (last == "Entities" || last == "Framework")
         {
-            return parts[1];
+            return "Runtime";
         }
 
-        return "Other";
+        return last;
     }
 
     /// <summary>The icon of a module on the inspector's category rail.</summary>

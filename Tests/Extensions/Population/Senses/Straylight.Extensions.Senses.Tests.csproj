@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
+  </ItemGroup>
+</Project>

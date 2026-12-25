@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// What the Timelines view's preview draws at one time of the timeline: the bound characters, the other bound entities as boxes,

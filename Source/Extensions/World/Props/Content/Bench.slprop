@@ -1,0 +1,23 @@
+// A bench for two.
+{
+  "matter": "Hardwood",
+  "body": "loose",
+  "mass": 14,
+  "looks": [
+    { "name": "Oak", "file": "Extensions/Props/Materials/Oak.slmat" }
+  ],
+  "variants": [
+    { "name": "Dark", "looks": { "Oak": "Extensions/Props/Materials/Dark Wood.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "box": [1.2, 0.04, 0.3], "bevel": 0.01, "position": [0.0, 0.42, 0.0], "look": "Oak" },
+    { "id": 2, "box": [0.05, 0.42, 0.27], "bevel": 0.008, "position": [-0.47, 0.0, 0.0], "look": "Oak" },
+    { "id": 3, "box": [0.05, 0.42, 0.27], "bevel": 0.008, "position": [0.47, 0.0, 0.0], "look": "Oak" },
+    { "id": 4, "box": [0.9, 0.07, 0.03], "bevel": 0.008, "position": [0.0, 0.165, 0.0], "look": "Oak", "solid": false }
+  ],
+  "helpers": [
+    { "name": "Seat.Left", "type": "seat", "position": [0.29, 0.46, -0.13] },
+    { "name": "Seat.Right", "type": "seat", "position": [-0.29, 0.46, -0.13] }
+  ],
+  "break": { "type": "parts", "speed": 7 }
+}

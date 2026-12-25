@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Menus;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Core.Tests.Menus;
+namespace Straylight.Editor.Core.Tests.Menus;
 
 public sealed class SearchMenuViewModelTests
 {
@@ -75,7 +75,7 @@ public sealed class SearchMenuViewModelTests
         [
             new("Play", () => { }, "Commands"),
             new("Bake probes", () => { }, "Commands"),
-            new("Plank.fvmat", () => { }, "Content", Detail: "Materials", SearchOnly: true),
+            new("Plank.slmat", () => { }, "Content", Detail: "Materials", SearchOnly: true),
         ];
         SearchMenuViewModel menu = new(choices, MenuGrouping.Sections);
         string[] unsearched = [.. menu.Rows.Select(row => $"{row.Kind}:{row.Text}")];
@@ -83,7 +83,7 @@ public sealed class SearchMenuViewModelTests
         menu.SearchText = "pl";
 
         unsearched.Should().Equal("Heading:Commands", "Choice:Play", "Choice:Bake probes");
-        menu.Rows.Select(row => $"{row.Kind}:{row.Text}").Should().Equal("Heading:Commands", "Choice:Play", "Heading:Content", "Choice:Plank.fvmat");
+        menu.Rows.Select(row => $"{row.Kind}:{row.Text}").Should().Equal("Heading:Commands", "Choice:Play", "Heading:Content", "Choice:Plank.slmat");
         menu.Rows[3].Detail.Should().Be("Materials");
         menu.Selected!.Text.Should().Be("Play");
     }

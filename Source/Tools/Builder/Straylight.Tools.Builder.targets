@@ -1,0 +1,94 @@
+<Project>
+  <!--
+    Builds content for a game: each StraylightContent item is a source folder, built by the engine's builder into
+    obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
+    Example: <StraylightContent Include="Content" />, or <StraylightContent Include="../Shared" OutputFolder="Shared" />.
+    The shaders and content of the engine modules the project references are added as Content/Engine/<module>, and the content of
+    the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>. They are built once for every
+    project and game on this engine, into the engine's artifacts/content (SharedContent.proj).
+    The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
+    so the running game keeps them built (ContentBuildProcess); publish folders get neither.
+  -->
+
+  <!-- The reference only gets the builder restored and built first; the game doesn't load it, so a self-contained game may reference it. -->
+  <PropertyGroup>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Straylight.Tools.Builder.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
+         keeps its paths; a program references one engine or the other. -->
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Graphics/Content" Assembly="Straylight.Engine.Graphics" OutputFolder="Engine/Rendering" />
+    <!-- An extension's content goes to Extensions/<Name> and a kit's to Kits/<Name>, for a program that references it. -->
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Debug" OutputFolder="Extensions/Debug" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Architect/Content" Assembly="Straylight.Extensions.Architect" OutputFolder="Extensions/Architect" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Props/Content" Assembly="Straylight.Extensions.Props" OutputFolder="Extensions/Props" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Vehicles/Content" Assembly="Straylight.Extensions.Vehicles" OutputFolder="Extensions/Vehicles" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Foliage/Content" Assembly="Straylight.Extensions.Foliage" OutputFolder="Extensions/Foliage" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Terrain/Content" Assembly="Straylight.Extensions.Terrain" OutputFolder="Extensions/Terrain" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Water/Content" Assembly="Straylight.Extensions.Water" OutputFolder="Extensions/Water" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/Protagonist/Handling/Content" Assembly="Straylight.Kits.Handling" OutputFolder="Kits/Handling" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Kits/World/Creatures/Content" Assembly="Straylight.Kits.Creatures" OutputFolder="Kits/Creatures" />
+  </ItemGroup>
+
+  <Target Name="BuildStraylightContent" AfterTargets="ResolveReferences">
+    <PropertyGroup>
+      <_StraylightReferences>;@(ReferencePath->'%(Filename)');</_StraylightReferences>
+    </PropertyGroup>
+    <ItemGroup>
+      <_StraylightEngineContentToBuild Include="@(StraylightEngineContent)" Condition="$(_StraylightReferences.Contains(';%(StraylightEngineContent.Assembly);'))" />
+    </ItemGroup>
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Straylight.Tools.Builder.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)"
+             RemoveProperties="TargetFramework"
+             Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''">
+      <Output TaskParameter="TargetOutputs" PropertyName="_StraylightBuilderPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_StraylightDotnet>$(DOTNET_HOST_PATH)</_StraylightDotnet>
+      <_StraylightDotnet Condition="'$(_StraylightDotnet)' == ''">dotnet</_StraylightDotnet>
+      <_StraylightBuiltContent>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), "Content"))/</_StraylightBuiltContent>
+      <_StraylightSharedContent>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)../../../artifacts/content"))/</_StraylightSharedContent>
+    </PropertyGroup>
+    <!-- One build runs this once for each folder, however many projects ask for it. An IDE's design-time build builds no content:
+         it runs before the builder is built, and a failure there leaves the project without its packages' versions (NU1010). -->
+    <MSBuild Projects="$(MSBuildThisFileDirectory)SharedContent.proj"
+             Properties="Dotnet=$(_StraylightDotnet);Builder=$(_StraylightBuilderPath);ContentSource=%(_StraylightEngineContentToBuild.FullPath);ContentOutput=$(_StraylightSharedContent)%(_StraylightEngineContentToBuild.OutputFolder)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained"
+             Condition="'$(DesignTimeBuild)' != 'true' And '@(_StraylightEngineContentToBuild)' != ''" />
+    <Exec Command="&quot;$(_StraylightDotnet)&quot; &quot;$(_StraylightBuilderPath)&quot; &quot;%(StraylightContent.FullPath)&quot; &quot;$(_StraylightBuiltContent)%(StraylightContent.OutputFolder)&quot;"
+          Condition="'$(DesignTimeBuild)' != 'true' And '@(StraylightContent)' != ''" />
+    <ItemGroup>
+      <_StraylightManifestLine Include="dotnet=$(_StraylightDotnet)" />
+      <_StraylightManifestLine Include="builder=$(_StraylightBuilderPath)" />
+      <_StraylightManifestLine Include="@(StraylightContent->'folder=%(FullPath)|%(OutputFolder)')" />
+      <_StraylightManifestLine Include="@(_StraylightEngineContentToBuild->'engine=%(FullPath)|%(OutputFolder)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_StraylightBuiltContent).content-build"
+                      Lines="@(_StraylightManifestLine)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''" />
+    <ItemGroup>
+      <_StraylightBuiltFile Include="$(_StraylightBuiltContent)**"
+                            Exclude="$(_StraylightBuiltContent)**/.texture-cache/**;$(_StraylightBuiltContent)**/.build-lock"
+                            Condition="'@(StraylightContent)@(_StraylightEngineContentToBuild)' != ''"
+                            Publish="PreserveNewest" />
+      <_StraylightBuiltFile Include="$(_StraylightSharedContent)%(_StraylightEngineContentToBuild.OutputFolder)/**"
+                            Exclude="$(_StraylightSharedContent)**/.texture-cache/**;$(_StraylightSharedContent)**/.build-lock"
+                            Condition="'@(_StraylightEngineContentToBuild)' != ''"
+                            Under="%(_StraylightEngineContentToBuild.OutputFolder)/"
+                            Publish="PreserveNewest" />
+      <_StraylightBuiltFile Condition="'%(Filename)%(Extension)' == '.build-cache.json' Or '%(Filename)%(Extension)' == '.content-build'"
+                            Publish="Never" />
+      <ContentWithTargetPath Include="@(_StraylightBuiltFile)"
+                             TargetPath="Content/%(_StraylightBuiltFile.Under)%(RecursiveDir)%(Filename)%(Extension)"
+                             CopyToOutputDirectory="PreserveNewest"
+                             CopyToPublishDirectory="%(_StraylightBuiltFile.Publish)" />
+    </ItemGroup>
+  </Target>
+</Project>

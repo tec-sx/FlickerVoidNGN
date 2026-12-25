@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:landscape="using:Straylight.Editor.Core.Landscape"
+             x:Class="Straylight.Editor.Viewports.LayerSwatches"
+             x:DataType="landscape:TerrainToolSettings">
+  <!-- The ground's layers by their colours, the one Paint lays ringed. -->
+  <ItemsControl ItemsSource="{Binding Swatches}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="landscape:TerrainLayerSwatch">
+        <ToggleButton Classes="layerSwatch" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                      ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+          <StackPanel>
+            <Border Classes="colorChip" Height="28" Background="{Binding Color, Converter={x:Static inspector:SrgbColorConverter.Instance}, ConverterParameter=Brush}" />
+            <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

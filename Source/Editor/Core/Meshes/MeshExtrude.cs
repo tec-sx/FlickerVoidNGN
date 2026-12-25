@@ -1,13 +1,16 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>A solid a tool made and what the tool leaves selected in it: the faces, or the edges when it names none.</summary>
 public sealed record MeshResult(SolidMesh Solid, IReadOnlyList<int> Faces)
 {
     public IReadOnlyList<SolidEdge> Edges { get; init; } = [];
+
+    /// <summary>The points a weld leaves selected; empty for the tools that leave faces or edges.</summary>
+    public IReadOnlySet<int> Points { get; init; } = new HashSet<int>();
 }
 
 /// <summary>

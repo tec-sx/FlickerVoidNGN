@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Samples/Courtyard/Straylight.Samples.Courtyard.csproj" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content (the shaders the interface is laid over the frame with) beside the tests. -->
+  <Import Project="../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

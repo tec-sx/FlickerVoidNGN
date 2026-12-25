@@ -1,8 +1,9 @@
+using Straylight.Editor.Core.Setups.Files;
 using System.Globalization;
 
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>How the Timelines view names what is on a timeline: places, clips, lanes, bindings and times.</summary>
 public static class TimelineLabels
@@ -94,7 +95,7 @@ public static class TimelineLabels
     /// <summary>What a binding takes, as the Bindings card says it: the kind a target accepts, or the entity a named binding names.</summary>
     public static string Detail(TimelineBinding binding) => binding.Source switch
     {
-        TimelineBindingSource.Target => binding.Accepts.Name,
+        TimelineBindingSource.Target => SetupTags.Name(binding.Accepts),
         TimelineBindingSource.Named => binding.Entity,
         _ => "",
     };

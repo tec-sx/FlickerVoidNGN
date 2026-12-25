@@ -1,12 +1,13 @@
 using System.Globalization;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-
-namespace FlickerVoid.Editor.Assets.BlendSpaces;
+namespace Straylight.Editor.Assets.BlendSpaces;
 
 /// <summary>
 /// The Phases dock under the blend space (board 6): the transport over the blend space's phase, and on the timeline kit a lane for

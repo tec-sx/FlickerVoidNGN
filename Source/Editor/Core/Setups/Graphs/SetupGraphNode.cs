@@ -1,12 +1,13 @@
+using Straylight.Editor.Core.Setups.Files;
 using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>
 /// A node on the Pose graph view (board 11): its title and category, its input pins down the left and its output on the first row's
@@ -216,7 +217,7 @@ public sealed partial class SetupGraphNode : ObservableObject
             ClipNode clip => Path.GetFileNameWithoutExtension(clip.Clip),
             BlendSpaceNode space => Path.GetFileNameWithoutExtension(space.BlendSpace),
             BlendByMaskNode mask => mask.Mask,
-            SwitchByTagNode tag => tag.Tag.ToString(),
+            SwitchByTagNode tag => SetupTags.Name(tag.Tag),
             _ => "",
         };
     }

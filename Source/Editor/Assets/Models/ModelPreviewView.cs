@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Models;
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>
 /// What the import popup's preview shows: the model, the take posing it (null for its rest pose), its skeleton and mesh or not,

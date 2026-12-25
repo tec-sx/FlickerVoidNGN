@@ -1,6 +1,5 @@
-using FlickerVoid.EngineLegacy.Animation.Characters;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>How thick a prototype body's flesh is around each bone: a share of the body's size by the bone's kind, stouter with weight.</summary>
 internal static class PrototypeFlesh

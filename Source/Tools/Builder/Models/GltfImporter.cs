@@ -1,21 +1,17 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-
-using FlickerVoid.Tools.Builder.Textures;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Textures;
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
-
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
 using GltfAnimation = SharpGLTF.Schema2.Animation;
+using SkinMethod = Straylight.Engine.Graphics.Meshes.SkinMethod;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Reads glTF models into mesh parts, one per primitive, with each node's transform baked in and the names of the nodes it hangs

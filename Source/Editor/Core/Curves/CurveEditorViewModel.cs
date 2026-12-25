@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>
 /// Number curves overlaid on one view, the active one edited with the pointer: keys selected, dragged (times snapped to

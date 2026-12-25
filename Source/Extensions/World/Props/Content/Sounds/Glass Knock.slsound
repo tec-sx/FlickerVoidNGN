@@ -1,0 +1,12 @@
+{
+  "clips": [
+    "Extensions/Props/Sounds/Glass Knock 1.ogg",
+    "Extensions/Props/Sounds/Glass Knock 2.ogg",
+    "Extensions/Props/Sounds/Glass Knock 3.ogg"
+  ],
+  "bus": "effects",
+  "volume": 0.45,
+  "near": 1.5,
+  "range": 22,
+  "pitchSpread": 0.06
+}

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 /// <summary>A content folder of its own for <see cref="Assets.Clips.ClipSource"/>, with the files written into it.</summary>
 internal sealed class ClipSourceTestsBuilder : IDisposable

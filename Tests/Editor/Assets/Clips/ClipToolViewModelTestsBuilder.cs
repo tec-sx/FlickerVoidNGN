@@ -1,14 +1,14 @@
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Tests.Clips;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Extensions.Character.Tests.Feet;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 /// <summary>Builds clip files in a temporary content folder, edited through the editor's unsaved content; deleted when disposed.</summary>
 internal sealed class ClipToolViewModelTestsBuilder : IDisposable
 {
-    public const string OpenDoor = "Animations/Hero/OpenDoor.fvclip";
+    public const string OpenDoor = "Animations/Hero/OpenDoor.slclip";
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-clip-" + Guid.NewGuid().ToString("N"));
 

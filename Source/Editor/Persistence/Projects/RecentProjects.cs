@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
 /// The project files the editor opened, newest first and at most <see cref="Limit"/>, kept in a file of the user's (by default

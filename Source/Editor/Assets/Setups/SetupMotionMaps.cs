@@ -1,11 +1,12 @@
-using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Motions;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Setups;
+namespace Straylight.Editor.Assets.Setups;
 
 /// <summary>The motion maps one setup editor edits, each opened once as a <see cref="MotionMapDocument"/> and held unsaved once edited.</summary>
-public sealed class SetupMotionMaps(UnsavedContent content) : ISetupMotionMaps
+public sealed class SetupMotionMaps(UnsavedContent content, Straylight.Editor.Core.Setups.Files.SetupTypes types) : ISetupMotionMaps
 {
     private readonly Dictionary<string, MotionMapDocument?> _documents = new(ContentManager.PathComparer);
 
@@ -32,7 +33,7 @@ public sealed class SetupMotionMaps(UnsavedContent content) : ISetupMotionMaps
     {
         try
         {
-            return new MotionMapDocument(content, path);
+            return new MotionMapDocument(content, types, path);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {

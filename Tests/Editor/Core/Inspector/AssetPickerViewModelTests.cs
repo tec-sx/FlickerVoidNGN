@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Tests.Inspector;
+namespace Straylight.Editor.Core.Tests.Inspector;
 
 public sealed class AssetPickerViewModelTests
 {

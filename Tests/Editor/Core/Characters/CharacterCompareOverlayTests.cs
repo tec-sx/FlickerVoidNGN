@@ -1,15 +1,15 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Core.Tests.Characters;
+namespace Straylight.Editor.Core.Tests.Characters;
 
 public sealed class CharacterCompareOverlayTests
 {
-    private static readonly Transform Right = new() { Position = new Vector3(2, 0, 0) };
+    private static readonly Transform Right = Place(new Vector3(2, 0, 0));
 
     private readonly CharacterOverlayTestsBuilder _builder = new();
 
@@ -18,7 +18,7 @@ public sealed class CharacterCompareOverlayTests
     {
         JointTransform[] left = Pose();
         JointTransform[] right = Pose();
-        right[3] = right[3] with { Translation = right[3].Translation + new Vector3(0, 0.0008f, 0) };
+        right[3] = new JointTransform(right[3].Rotation, right[3].Translation + new Vector3(0, 0.0008f, 0), right[3].Scale);
         Dictionary<string, float> errors = new() { ["hand_r"] = 0.0008f, ["head"] = 0.0006f, ["spine"] = 0.0001f };
         OverlayBuilder overlay = new();
 
@@ -46,4 +46,11 @@ public sealed class CharacterCompareOverlayTests
 
     /// <summary>The test skeleton's rest pose in the model's space.</summary>
     private JointTransform[] Pose() => _builder.Skeleton.ModelRestPose.ToArray();
+
+    private static Transform Place(Vector3 position)
+    {
+        Transform place = Transform.Identity;
+        place.Position = position;
+        return place;
+    }
 }

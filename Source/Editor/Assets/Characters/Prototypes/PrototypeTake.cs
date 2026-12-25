@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>
 /// One generated take: its name, whether it loops, its frames (every joint in its parent's space, the last a loop's first again)

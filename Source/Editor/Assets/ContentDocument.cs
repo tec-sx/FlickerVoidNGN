@@ -1,10 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.EngineLegacy.Runtime.Serialization;
+using Straylight.Engine.Services.Resources;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// A content file being edited as an object: read from the file's current contents, unsaved edits included, into an object nothing
@@ -14,20 +13,10 @@ namespace FlickerVoid.Editor.Assets;
 public abstract class ContentDocument<T>
     where T : class
 {
-    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
-
     private readonly UnsavedContent _content;
+    private readonly Func<JsonObject, T> _read;
     private readonly Func<T, string?, byte[]> _write;
     private readonly string? _schema;
-
-    /// <summary>Reads a JSON file of the type <paramref name="typeInfo"/> describes, and writes it back the same way.</summary>
-    protected ContentDocument(UnsavedContent content, string path, JsonTypeInfo<T> typeInfo)
-    {
-        _content = content;
-        _write = (value, _) => Serialize(value, typeInfo);
-        Path = path;
-        Value = LoadFresh(content, path, typeInfo);
-    }
 
     /// <summary>
     /// Reads the file's JSON into an object with <paramref name="read"/>, and writes the object back with <paramref name="write"/>,
@@ -36,11 +25,11 @@ public abstract class ContentDocument<T>
     protected ContentDocument(UnsavedContent content, string path, Func<JsonObject, T> read, Func<T, string?, byte[]> write)
     {
         _content = content;
+        _read = read;
         _write = write;
         Path = path;
-        JsonObject file = LoadFresh(content, path, RuntimeJsonContext.Default.JsonObject);
-        _schema = file[JsonSchemas.SchemaProperty]?.GetValue<string>();
-        Value = read(file);
+        byte[] contents = content.Read(path);
+        Value = Read(contents, out _schema);
     }
 
     public string Path { get; }
@@ -52,27 +41,35 @@ public abstract class ContentDocument<T>
     public void Hold()
     {
         byte[] contents = _write(Value, _schema);
-        _content.Edit(Path, contents);
+        _content.Edit(Path, contents, Rewrite);
     }
 
-    // Unloading around the load reads the file's current contents, unsaved edits included, into an object nothing else holds.
-    private static TLoaded LoadFresh<TLoaded>(UnsavedContent content, string path, JsonTypeInfo<TLoaded> typeInfo)
-        where TLoaded : class
+    private byte[] Rewrite(byte[] contents)
     {
-        content.Unload(path);
-        TLoaded loaded = content.Load(path, typeInfo);
-        content.Unload(path);
-        return loaded;
+        string? schema;
+        T value = Read(contents, out schema);
+        return _write(value, schema);
     }
 
-    private static byte[] Serialize(T value, JsonTypeInfo<T> typeInfo)
+    private T Read(byte[] contents, out string? schema)
     {
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
+        JsonNode? root;
+        try
         {
-            JsonSerializer.Serialize(writer, value, typeInfo);
+            root = JsonNode.Parse(contents, null, JsonFiles.DocumentOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(Path + " is not JSON: " + exception.Message, exception);
         }
 
-        return stream.ToArray();
+        JsonObject? file = root as JsonObject;
+        if (file is null)
+        {
+            throw new InvalidDataException(Path + " holds no object.");
+        }
+
+        schema = file["$schema"]?.GetValue<string>();
+        return _read(file);
     }
 }

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Models;
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>
 /// A skeleton the import popup offers to pose a model's characters on: the model's own rig (an empty path) or a skeleton file,

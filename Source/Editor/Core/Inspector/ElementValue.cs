@@ -2,7 +2,7 @@ using System.Collections;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>One item of a list or array value, such as a shot's key; written by writing a new list with the item replaced.</summary>
 public sealed class ElementValue(IEditableValue list, Type elementType, int index) : IEditableValue

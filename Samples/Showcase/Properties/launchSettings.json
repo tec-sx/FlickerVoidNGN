@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "Showcase": {
+      "commandName": "Project"
+    },
+    "Showcase (the wood)": {
+      "commandName": "Project",
+      "commandLineArgs": "--scene Wood"
+    },
+    "Showcase (profile)": {
+      "commandName": "Project",
+      "commandLineArgs": "--profile"
+    },
+    "Showcase (check)": {
+      "commandName": "Project",
+      "commandLineArgs": "--check"
+    }
+  }
+}

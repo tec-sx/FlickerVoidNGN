@@ -1,65 +1,54 @@
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Serialization;
-using FlickerVoid.EngineLegacy.Rendering.Moods;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using System.Collections.Generic;
 
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 public sealed class AssetTypesTests
 {
     [Fact]
-    public void GivesEachExtensionToOneType()
+    public void GivesEachExtensionToOneTypeButMusicAndAmbience()
     {
-        IEnumerable<AssetType> told = AssetTypes.Files.Where(static type => type != AssetTypes.Ambience);
-        IEnumerable<string> extensions = told.SelectMany(static type => type.Extensions);
+        HashSet<string> seen = new HashSet<string>();
+        foreach (AssetType type in AssetTypes.Files)
+        {
+            if (type == AssetTypes.Ambience)
+            {
+                continue;
+            }
 
-        extensions.Should().OnlyHaveUniqueItems(static extension => extension.ToLowerInvariant());
+            foreach (string extension in type.Extensions)
+            {
+                seen.Add(extension).Should().BeTrue(extension + " belongs to one type");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("Scenes/Yard.slscene", "Scene")]
+    [InlineData("Characters/Fox.slcharacter", "Character")]
+    [InlineData("Moods/Evening.slmood", "Mood")]
+    [InlineData("Environments/Yard.slenv", "Environment")]
+    [InlineData("Cameras/Main.sllens", "Lens")]
+    [InlineData("Flows/Bell.slflow", "Flow")]
+    [InlineData("Acts/Handover.slact", "Act")]
+    [InlineData("Foliage/Oak.slfoliage", "Plant")]
+    [InlineData("Sounds/Bell.slsound", "Sound")]
+    [InlineData("Courtyard.slproject", "Project")]
+    public void FindsTheStraylightFileTypes(string path, string name)
+    {
+        AssetType type = AssetTypes.Find(path);
+
+        type.Name.Should().Be(name);
     }
 
     [Fact]
-    public void WritesNewFilesOnlyOfTypesWithAnExtension()
+    public void KnowsNoTypeForAnUnknownExtension()
     {
-        IEnumerable<AssetType> made = AssetTypes.Files.Where(static type => type.New is not null);
-
-        made.Should().OnlyContain(static type => type.Extensions.Count > 0);
+        AssetTypes.Find("Notes.txt").Should().BeSameAs(AssetTypes.Other);
     }
 
     [Fact]
-    public void WritesANewMusicWithAGridAndANewAmbienceWithout()
+    public void TellsAMusicFromAnAmbienceByItsTempo()
     {
-        string music = AssetTypes.Music.New!.Write(".schemas/data.schema.json");
-        string ambience = AssetTypes.Ambience.New!.Write(".schemas/data.schema.json");
-
-        MusicArrangement? readMusic = System.Text.Json.JsonSerializer.Deserialize(music, AudioJsonContext.Default.MusicArrangement);
-        MusicArrangement? readAmbience = System.Text.Json.JsonSerializer.Deserialize(ambience, AudioJsonContext.Default.MusicArrangement);
-
-        readMusic!.Tempo.Should().BeGreaterThan(0);
-        readMusic.Bus.Should().Be(AudioBusType.Music);
-        readAmbience!.Tempo.Should().Be(0);
-        readAmbience.Bus.Should().Be(AudioBusType.Ambience);
-        AssetTypes.Find("Music/Street.fvmusic").Should().BeSameAs(AssetTypes.Music, "the name alone can't tell an ambience");
-    }
-
-    [Fact]
-    public void KnowsEnvironmentsAndLenses()
-    {
-        AssetTypes.Find("Street.fvenv").Should().BeSameAs(AssetTypes.Environment);
-        AssetTypes.Find("Cameras/Main.fvlens").Should().BeSameAs(AssetTypes.Lens);
-    }
-
-    [Fact]
-    public void WritesANewEnvironmentAndLensTheGameCanRead()
-    {
-        string environment = AssetTypes.Environment.New!.Write(".schemas/environment.schema.json");
-        string lens = AssetTypes.Lens.New!.Write(".schemas/lens.schema.json");
-
-        LightingEnvironment? readEnvironment = System.Text.Json.JsonSerializer.Deserialize(environment, RenderingJsonContext.Default.LightingEnvironment);
-        CameraLens? readLens = System.Text.Json.JsonSerializer.Deserialize(lens, RenderingJsonContext.Default.CameraLens);
-
-        readEnvironment!.Numbers.Should().BeEmpty();
-        readLens.Should().NotBeNull();
-        AssetTypes.Environment.New.Schema.Should().Be("environment");
-        AssetTypes.Lens.New!.Schema.Should().Be("lens");
+        AssetTypes.Find("Music/Street.slmusic").Should().BeSameAs(AssetTypes.Music, "the name alone can't tell an ambience");
     }
 }

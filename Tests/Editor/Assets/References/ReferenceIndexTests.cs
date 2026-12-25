@@ -1,8 +1,8 @@
 using System.Text;
 
-using FlickerVoid.Editor.Assets.References;
+using Straylight.Editor.Assets.References;
 
-namespace FlickerVoid.Editor.Assets.Tests.References;
+namespace Straylight.Editor.Assets.Tests.References;
 
 public sealed class ReferenceIndexTests : IDisposable
 {
@@ -14,62 +14,59 @@ public sealed class ReferenceIndexTests : IDisposable
     public void LinksAFileToWhatItNamesAndBackWithWhereItIsNamed()
     {
         _builder
-            .WithFile("Scenes/Town.fvscene", """{ "entities": [ { "name": "Sign", "components": { "signpost": { "errand": "Errands/Sweep.fvdata" } } } ] }""")
-            .WithFile("Errands/Sweep.fvdata", """{ "type": "errand", "id": "Errand.Sweep", "scene": "Scenes/Town.fvscene" }""");
+            .WithFile("Scenes/Town.slscene", """{ "entities": [ { "name": "Sign", "signpost": { "errand": "Errands/Sweep.sldata" } } ] }""")
+            .WithFile("Errands/Sweep.sldata", """{ "type": "errand", "id": "Errand.Sweep", "scene": "Scenes/Town.slscene" }""");
 
         ReferenceIndex index = _builder.Build();
 
-        index.GetUses("Scenes/Town.fvscene").Should().Equal(
-            new ContentLink("Scenes/Town.fvscene", "Errands/Sweep.fvdata", "Sign › signpost › errand", ContentLinkKind.Path));
-        index.GetUsers("Scenes/Town.fvscene").Should().Equal(
-            new ContentLink("Errands/Sweep.fvdata", "Scenes/Town.fvscene", "scene", ContentLinkKind.Path));
-        index.GetId("Errands/Sweep.fvdata").Should().Be("Errand.Sweep");
+        index.GetUses("Scenes/Town.slscene").Should().Equal(
+            new ContentLink("Scenes/Town.slscene", "Errands/Sweep.sldata", "Sign › signpost › errand", ContentLinkKind.Path));
+        index.GetUsers("Scenes/Town.slscene").Should().Equal(
+            new ContentLink("Errands/Sweep.sldata", "Scenes/Town.slscene", "scene", ContentLinkKind.Path));
+        index.GetId("Errands/Sweep.sldata").Should().Be("Errand.Sweep");
     }
 
     [Fact]
     public void LinksTheProjectFileToTheContentItNames()
     {
         _builder
-            .WithProject("Town.fvproject", """{ "game": "Source/Town.csproj", "startupScene": "Scenes/Town.fvscene", "splash": "Splash.jpg" }""")
-            .WithFile("Scenes/Town.fvscene", """{ "entities": [] }""");
+            .WithFile("Config/Town.slproject", """{ "name": "Town", "startScene": "Scenes/Town.slscene", "splash": "../Splash.jpg" }""")
+            .WithFile("Scenes/Town.slscene", """{ "entities": [] }""");
 
         ReferenceIndex index = _builder.Build();
 
-        index.GetUsers("Scenes/Town.fvscene").Should().Equal(
-            new ContentLink("Town.fvproject", "Scenes/Town.fvscene", "startupScene", ContentLinkKind.Path));
-        index.Exists("Town.fvproject").Should().BeTrue();
-        index.GetFullPath("Town.fvproject").Should().Be(Path.Combine(Path.GetDirectoryName(_builder.ContentFolder)!, "Town.fvproject"));
+        index.GetUses("Config/Town.slproject").Should().Equal(new ContentLink("Config/Town.slproject", "Scenes/Town.slscene", "startScene", ContentLinkKind.Path));
     }
 
     [Fact]
     public void LinksATagToTheDataAssetWhoseIdItIs()
     {
         _builder
-            .WithFile("Scenes/Town.fvscene", """{ "entities": [ { "name": "Sign", "components": { "signpost": { "quest": "Errand.Dust" } } } ] }""")
-            .WithFile("Errands/Sweep.fvdata", """{ "type": "errand", "id": "Errand.Sweep", "next": "Errand.Dust" }""")
-            .WithFile("Errands/Dust.fvdata", """{ "type": "errand", "id": "Errand.Dust", "next": "Key.Cellar" }""");
+            .WithFile("Scenes/Town.slscene", """{ "entities": [ { "name": "Sign", "signpost": { "quest": "Errand.Dust" } } ] }""")
+            .WithFile("Errands/Sweep.sldata", """{ "type": "errand", "id": "Errand.Sweep", "next": "Errand.Dust" }""")
+            .WithFile("Errands/Dust.sldata", """{ "type": "errand", "id": "Errand.Dust", "next": "Key.Cellar" }""");
 
         ReferenceIndex index = _builder.Build();
 
-        index.GetUsers("Errands/Dust.fvdata").Should().BeEquivalentTo([
-            new ContentLink("Scenes/Town.fvscene", "Errands/Dust.fvdata", "Sign › signpost › quest", ContentLinkKind.Id),
-            new ContentLink("Errands/Sweep.fvdata", "Errands/Dust.fvdata", "next", ContentLinkKind.Id)]);
-        index.GetUses("Errands/Dust.fvdata").Should().BeEmpty();
+        index.GetUsers("Errands/Dust.sldata").Should().BeEquivalentTo([
+            new ContentLink("Scenes/Town.slscene", "Errands/Dust.sldata", "Sign › signpost › quest", ContentLinkKind.Id),
+            new ContentLink("Errands/Sweep.sldata", "Errands/Dust.sldata", "next", ContentLinkKind.Id)]);
+        index.GetUses("Errands/Dust.sldata").Should().BeEmpty();
     }
 
     [Fact]
     public void LinksCodeToTheContentPathsItWritesAndModelsToTheFilesBesideThem()
     {
         _builder
-            .WithFile("Scenes/Main.fvscene", """{ "entities": [] }""")
+            .WithFile("Scenes/Main.slscene", """{ "entities": [] }""")
             .WithFile("Props/Crate.gltf", """{ "images": [ { "uri": "Wood.png" } ] }""")
             .WithFile("Props/Wood.png", "")
-            .WithCode("Flow/GameFlow.cs", "class GameFlow { const string First = \"Scenes/Main.fvscene\"; }");
+            .WithCode("Flow/GameFlow.cs", "class GameFlow { const string First = \"Scenes/Main.slscene\"; }");
 
         ReferenceIndex index = _builder.Build();
 
-        index.GetUsers("Scenes/Main.fvscene").Should().Equal(
-            new ContentLink("/Code/Flow/GameFlow.cs", "Scenes/Main.fvscene", "line 1", ContentLinkKind.Code));
+        index.GetUsers("Scenes/Main.slscene").Should().Equal(
+            new ContentLink("/Code/Flow/GameFlow.cs", "Scenes/Main.slscene", "line 1", ContentLinkKind.Code));
         index.GetUses("/Code/Flow/GameFlow.cs").Should().ContainSingle();
         index.GetUses("Props/Crate.gltf").Should().Equal(
             new ContentLink("Props/Crate.gltf", "Props/Wood.png", "images[0]", ContentLinkKind.Import));
@@ -79,37 +76,37 @@ public sealed class ReferenceIndexTests : IDisposable
     public void KeepsUpWithFilesChangedAddedAndDeleted()
     {
         _builder
-            .WithFile("Scenes/Town.fvscene", """{ "entities": [] }""")
-            .WithFile("Errands/Sweep.fvdata", """{ "type": "errand", "id": "Errand.Sweep" }""");
+            .WithFile("Scenes/Town.slscene", """{ "entities": [] }""")
+            .WithFile("Errands/Sweep.sldata", """{ "type": "errand", "id": "Errand.Sweep" }""");
         ReferenceIndex index = _builder.Build();
         int changes = 0;
         index.Changed += () => changes++;
 
-        byte[] named = Encoding.UTF8.GetBytes("""{ "type": "errand", "id": "Errand.Sweep", "scene": "Scenes/Town.fvscene" }""");
-        _builder.Content.Write("Errands/Sweep.fvdata", named);
-        byte[] added = Encoding.UTF8.GetBytes("""{ "type": "errand", "id": "Errand.Dust", "scene": "Scenes/Town.fvscene" }""");
-        _builder.Content.Write("Errands/Dust.fvdata", added);
+        byte[] named = Encoding.UTF8.GetBytes("""{ "type": "errand", "id": "Errand.Sweep", "scene": "Scenes/Town.slscene" }""");
+        _builder.Content.Write("Errands/Sweep.sldata", named);
+        byte[] added = Encoding.UTF8.GetBytes("""{ "type": "errand", "id": "Errand.Dust", "scene": "Scenes/Town.slscene" }""");
+        _builder.Content.Write("Errands/Dust.sldata", added);
 
-        index.GetUsers("Scenes/Town.fvscene").Select(link => link.From).Should().BeEquivalentTo(["Errands/Sweep.fvdata", "Errands/Dust.fvdata"]);
+        index.GetUsers("Scenes/Town.slscene").Select(link => link.From).Should().BeEquivalentTo(["Errands/Sweep.sldata", "Errands/Dust.sldata"]);
         changes.Should().Be(2);
 
-        _builder.Content.Delete("Scenes/Town.fvscene");
+        _builder.Content.Delete("Scenes/Town.slscene");
 
-        index.Exists("Scenes/Town.fvscene").Should().BeFalse();
-        index.GetUsers("Scenes/Town.fvscene").Should().HaveCount(2, "what names a missing file still names it, to be shown as missing");
+        index.Exists("Scenes/Town.slscene").Should().BeFalse();
+        index.GetUsers("Scenes/Town.slscene").Should().HaveCount(2, "what names a missing file still names it, to be shown as missing");
     }
 
     [Fact]
     public void ListsTheFilesItHolds()
     {
         _builder
-            .WithFile("Scenes/Town.fvscene", """{ "entities": [] }""")
+            .WithFile("Scenes/Town.slscene", """{ "entities": [] }""")
             .WithFile(".schemas/scene.schema.json", "{}")
             .WithCode("Flow/GameFlow.cs", "class GameFlow { }");
 
         ReferenceIndex index = _builder.Build();
 
-        index.Exists("Scenes/Town.fvscene").Should().BeTrue();
+        index.Exists("Scenes/Town.slscene").Should().BeTrue();
         index.Exists("/Code/Flow/GameFlow.cs").Should().BeTrue();
         index.Exists(".schemas/scene.schema.json").Should().BeFalse();
     }

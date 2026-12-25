@@ -1,0 +1,21 @@
+// A lamp that hangs from the ceiling by its cord: the level's own, beside the presets. Its origin is 75 cm under the ceiling.
+{
+  "matter": "Metal",
+  "body": "still",
+  "obstacle": false,
+  "burns": false,
+  "looks": [
+    { "name": "Iron", "file": "Extensions/Props/Materials/Iron.slmat" },
+    { "name": "Shade", "file": "Extensions/Props/Materials/Teal Paint.slmat" },
+    { "name": "Bulb", "file": "Extensions/Props/Materials/Lamp Shade.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "cylinder": [0.006, 0.52, 6], "position": [0, 0.22, 0], "look": "Iron", "solid": false },
+    { "id": 2, "lathe": [[0.05, 0], [0.055, 0.012], [0.02, 0.03]], "sides": 14, "position": [0, 0.72, 0], "look": "Iron", "solid": false },
+    { "id": 3, "lathe": [[0.2, 0], [0.17, 0.06], [0.08, 0.13], [0.03, 0.2], [0.025, 0.24]], "sides": 22, "wall": 0.006, "position": [0, 0, 0], "look": "Shade", "solid": false },
+    { "id": 4, "lathe": [[0.004, 0], [0.04, 0.02], [0.05, 0.05], [0.035, 0.085], [0.02, 0.12]], "sides": 14, "position": [0, 0.01, 0], "look": "Bulb", "solid": false }
+  ],
+  "helpers": [
+    { "name": "Light", "type": "light", "position": [0, -0.03, 0], "color": [1, 0.7, 0.4], "intensity": 9, "range": 7, "shadows": true, "glow": { "look": "Bulb", "file": "Extensions/Props/Materials/Lamp Shade Lit.slmat" } }
+  ]
+}

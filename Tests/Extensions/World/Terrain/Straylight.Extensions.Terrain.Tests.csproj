@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content and the extension's into Content beside the tests, for the drawing tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

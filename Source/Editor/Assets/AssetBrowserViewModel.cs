@@ -4,14 +4,10 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Flows;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.EngineLegacy.Flow.Graphs;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// The asset browser: the content folder's tree, the files of the selected folder, and a type filter and search that look
@@ -21,40 +17,28 @@ namespace FlickerVoid.Editor.Assets;
 /// </summary>
 public sealed partial class AssetBrowserViewModel : ObservableObject
 {
-    private const string FlowGroup = "Flow";
-    private const string DataGroup = "Data Asset";
-    private const string TableGroup = "Table";
-
     private readonly ImportSources _imports;
     private readonly IContentManager _content;
+    private readonly UnsavedContent? _edits;
     private readonly List<AssetCatalog> _catalogs;
-    private readonly AssetCatalog? _code;
-    private readonly bool _hasCode;
     private readonly HashSet<string> _expanded = [];
     private readonly Stack<string> _back = new();
     private bool _goingBack;
 
-    /// <summary>
-    /// Browses the content; <paramref name="data"/> lists the data asset and table types it can create, and
-    /// <paramref name="codeFolder"/> is the project's source folder, where flow node classes go.
-    /// </summary>
-    private DataTypes? _data;
-
-    public AssetBrowserViewModel(IContentManager content, DataTypes? data = null, string? codeFolder = null)
+    /// <summary>Browses the content; <paramref name="codeFolder"/> is the project's source folder, shown as Code.</summary>
+    public AssetBrowserViewModel(IContentManager content, string? codeFolder = null)
     {
         _content = content;
+        _edits = content as UnsavedContent;
         _imports = new ImportSources(content);
-        _hasCode = codeFolder is not null;
-        _data = data;
-        ListDataTypes(data);
+        ListNewChoices();
         ImportChoices = ListImports();
         Build = new ContentBuildViewModel(content);
         Build.PropertyChanged += HandleBuildChanged;
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {
-            _code = AssetCatalog.ForCode(codeFolder);
-            _catalogs.Add(_code);
+            _catalogs.Add(AssetCatalog.ForCode(codeFolder, _catalogs));
         }
 
         Filters = AssetTypes.Filters;
@@ -62,14 +46,10 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>
-    /// Lists what <see cref="NewChoices"/> creates: a folder, each asset type New makes, and the data asset and table types
-    /// <paramref name="data"/> registers, as again after the project's code is reloaded.
-    /// </summary>
+    /// <summary>Lists what <see cref="NewChoices"/> creates: a folder and each asset type New makes.</summary>
     [MemberNotNull(nameof(NewChoices))]
-    public void ListDataTypes(DataTypes? data)
+    private void ListNewChoices()
     {
-        _data = data;
         List<MenuChoice> choices = [new("Folder", CreateFolder, Icon: "NewFolder")];
         foreach (AssetType type in AssetTypes.Files)
         {
@@ -80,27 +60,12 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 {
                     create = OpenNewCharacter;
                 }
+                else if (type.OpensNew)
+                {
+                    create = () => AskName(type);
+                }
 
                 choices.Add(new MenuChoice(made.Label, create, made.Group, type.Icon));
-            }
-        }
-        if (_hasCode)
-        {
-            choices.Add(new MenuChoice("Flow Node", NewFlowNode, FlowGroup, "Code"));
-        }
-
-        if (data is not null)
-        {
-            foreach (string type in data.AssetTypes.Keys)
-            {
-                string name = DisplayNames.FromIdentifier(type);
-                choices.Add(new MenuChoice(name, () => CreateData(type), DataGroup, "Data"));
-            }
-
-            foreach (string type in data.RowTypes.Keys)
-            {
-                string name = DisplayNames.FromIdentifier(type);
-                choices.Add(new MenuChoice(name, () => CreateTable(type), TableGroup, "Table"));
             }
         }
 
@@ -109,6 +74,34 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
     /// <summary>Raised when a file is opened, by double-click or Enter.</summary>
     public event Action<AssetEntry>? Opened;
+
+    /// <summary>
+    /// Raised by New for a type whose file opens at once in its creator: the view asks its name first, as the colours made with it
+    /// are named after it, and calls <see cref="Create(AssetType, string?)"/>.
+    /// </summary>
+    public event Action<AssetType>? NameAsked;
+
+    public event Action? Dropped;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusyInDrawer))]
+    internal partial bool IsInteracting { get; set; }
+
+    public bool IsBusyInDrawer
+    {
+        get { return IsInteracting || ModelImport is not null || NewCharacter is not null; }
+    }
+
+    internal void EndDrag(bool dropped)
+    {
+        IsInteracting = false;
+        if (dropped)
+        {
+            Dropped?.Invoke();
+        }
+    }
+
+    public string? OpenScene { get; set; }
 
     /// <summary>Raised with a file's path to show what it names and what names it.</summary>
     public event Action<string>? ReferencesRequested;
@@ -168,10 +161,6 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanReimport))]
     public partial AssetEntry? SelectedAsset { get; set; }
 
-    /// <summary>The name and folder of the flow node class being created, while the browser asks for them.</summary>
-    [ObservableProperty]
-    public partial FlowNodePrompt? Prompt { get; set; }
-
     /// <summary>Why the last file operation was refused, or what it did when that isn't plain to see; else empty.</summary>
     [ObservableProperty]
     public partial string Status { get; set; } = "";
@@ -180,28 +169,42 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     [RelayCommand]
     public void Refresh()
     {
-        string? selected = SelectedFolder?.Path;
-        List<AssetFolder> roots = [];
+        _folders.Clear();
+        IReadOnlyList<AssetFolder> roots = LoadFolders();
+        ShowFolders(roots);
+        StartScan();
+    }
+
+    private List<AssetFolder> LoadFolders()
+    {
+        List<AssetFolder> roots = new List<AssetFolder>();
         foreach (AssetCatalog catalog in _catalogs)
         {
             AssetFolder root = catalog.GetFolders();
             roots.Add(root);
         }
 
+        return roots;
+    }
+
+    private void ShowFolders(IReadOnlyList<AssetFolder> roots)
+    {
+        string? selected = SelectedFolder?.Path;
         Folders = roots;
         SelectFolder(selected ?? roots[0].Path);
     }
 
     /// <summary>Every file of every catalog, for searches outside the browser (the command palette).</summary>
-    public IReadOnlyList<AssetEntry> FindFiles()
+    public IReadOnlyList<AssetEntry> FindFiles(string search = "")
     {
-        List<AssetEntry> files = [];
-        foreach (AssetCatalog catalog in _catalogs)
+        List<AssetEntry> files = new List<AssetEntry>();
+        string query = search.Replace('\\', '/');
+        foreach (AssetFolder root in Folders)
         {
-            IReadOnlyList<AssetEntry> found = catalog.Find("", recursive: true, type: null, "");
-            files.AddRange(found.Where(entry => entry.Type != AssetTypes.Folder));
+            Collect(root, true, Array.Empty<AssetType>(), query, files, matchPath: true);
         }
 
+        files.Sort(ComparePaths);
         return files;
     }
 
@@ -239,6 +242,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public AssetEntry? Reveal(string path)
     {
         string folder = GetFolder(path);
+        SelectedFilter = Filters[0];
+        SearchText = "";
+        ReloadFiles(folder);
         SelectFolder(folder);
         AssetEntry? owner = Assets.FirstOrDefault(asset => asset.Owned.Any(owned => owned.Path == path));
         if (owner is not null && _expanded.Add(owner.Path))
@@ -319,7 +325,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        bool intoItself = folder == item.Path || folder.StartsWith(item.Path + "/", StringComparison.Ordinal);
+        bool intoItself = ContentManager.PathComparer.Equals(folder, item.Path) || folder.StartsWith(item.Path + "/", ContentManager.PathComparison);
         if (item.Type == AssetTypes.Folder && intoItself)
         {
             Status = $"{item.Name} can't go into itself.";
@@ -358,29 +364,64 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public void Create(AssetType type)
     {
         AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
-        CreateFile(made.FileName, type.Extensions[0], made.Schema, made.Write);
+        Create(type, made.FileName);
     }
 
-    /// <summary>Creates a data asset of the type registered under <paramref name="type"/>, with its default values.</summary>
-    public void CreateData(string type)
+    /// <summary>Creates a file of the type under the name, numbered while it is taken.</summary>
+    public void Create(AssetType type, string? name)
     {
-        string name = DisplayNames.FromIdentifier(type);
-        Func<string, string> write = AssetNew.Json($"\"type\": \"{type}\"");
-        string extension = DataAssets.AssetExtension;
-        if (_data is not null && _data.AssetExtensions.TryGetValue(type, out string? own))
+        AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
+        Status = "";
+        if (RefuseName(name))
         {
-            extension = own;
+            return;
         }
 
-        CreateFile($"New {name}", extension, "data", write);
+        bool isMade = CreateFile(name.Trim(), type.Extensions[0], made.Write);
+        if (isMade && type.OpensNew && SelectedAsset is not null)
+        {
+            Open(SelectedAsset);
+        }
     }
 
-    /// <summary>Creates an empty data table of the row type registered under <paramref name="type"/>.</summary>
-    public void CreateTable(string type)
+    /// <summary>The name New gives a file of the type in the selected folder when nobody gives another.</summary>
+    public string FindNewName(AssetType type)
     {
-        string name = DisplayNames.FromIdentifier(type);
-        Func<string, string> write = AssetNew.Json($"\"type\": \"{type}\",\n  \"rows\": {{}}");
-        CreateFile($"New {name} Table", DataAssets.TableExtension, "table", write);
+        AssetNew made = type.New ?? throw new ArgumentException($"New makes no {type.Name} files.", nameof(type));
+        string extension = type.Extensions[0];
+        string path = FindFreePath(made.FileName, extension);
+        string file = Path.GetFileName(path);
+        return file.Substring(0, file.Length - extension.Length);
+    }
+
+    private void AskName(AssetType type)
+    {
+        Status = "";
+        if (RefuseCode(SelectedFolder?.Path))
+        {
+            return;
+        }
+
+        if (NameAsked is null)
+        {
+            Create(type);
+        }
+        else
+        {
+            NameAsked.Invoke(type);
+        }
+    }
+
+    /// <summary>Refuses what can't be a file's name.</summary>
+    private bool RefuseName([NotNullWhen(false)] string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && name.IndexOfAny(['/', '\\']) < 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+        {
+            return false;
+        }
+
+        Status = $"'{name}' can't be a file name.";
+        return true;
     }
 
     /// <summary>
@@ -397,9 +438,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(['/', '\\']) >= 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (RefuseName(name))
         {
-            Status = $"'{name}' can't be a file name.";
             return;
         }
 
@@ -414,7 +454,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                     Refresh();
                 }
 
-                FindAssets();
+                ReloadFiles(assetFolder);
                 SelectedAsset = Items.FirstOrDefault(entry => entry.Path == newPath);
             }
 
@@ -424,7 +464,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         if (SelectedFolder is { Path.Length: > 0 } folder)
         {
             string newPath = Combine(GetFolder(folder.Path), name);
-            if (Move(folder.Path, newPath))
+            if (CanMove(folder.Path, newPath, false) && Move(folder.Path, newPath))
             {
                 Refresh();
                 SelectFolder(newPath);
@@ -442,7 +482,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             SelectedAsset = null;
         }
 
-        FindAssets();
+        string parent = GetFolder(path);
+        ReloadFiles(parent);
     }
 
     /// <summary>
@@ -461,11 +502,14 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
         if (SelectedAsset is { } asset)
         {
-            List<AssetEntry> files = asset.GroupFiles;
+            AssetEntry target = asset.Owner is null ? GetGroup(asset) : asset;
+            List<AssetEntry> files = target.GroupFiles;
             foreach (AssetEntry file in files)
             {
-                _content.Delete(file.Path);
-                _imports.Remove(file.Path);
+                if (!DeleteEntry(file.Path))
+                {
+                    return;
+                }
             }
 
             SelectedAsset = null;
@@ -474,17 +518,35 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 Refresh();
             }
 
-            FindAssets();
+            string containingFolder = GetFolder(asset.Path);
+            ReloadFiles(containingFolder);
             return;
         }
 
         if (SelectedFolder is { Path.Length: > 0 } folder)
         {
             string parent = GetFolder(folder.Path);
-            _content.Delete(folder.Path);
-            _imports.Remove(folder.Path);
+            if (DeleteEntry(folder.Path))
+            {
+                Refresh();
+                SelectFolder(parent);
+            }
+        }
+    }
+
+    private bool DeleteEntry(string path)
+    {
+        try
+        {
+            _content.Delete(path);
+            _imports.Remove(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
             Refresh();
-            SelectFolder(parent);
+            Status = "Delete stopped at " + path + ". Check the remaining files: " + exception.Message;
+            return false;
         }
     }
 
@@ -508,7 +570,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         string folder = GetFolder(asset.Path);
         string name = FindFreeName(asset, folder);
         string? copy = MoveGroup(asset, folder, name, copy: true);
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Items.FirstOrDefault(entry => entry.Path == copy);
     }
 
@@ -529,81 +591,6 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         }
 
         return _content.GetFullPath(entry.Path);
-    }
-
-    /// <summary>
-    /// Asks for a new flow node class's name and folder: the selected folder in the code, or else the code folder whose path
-    /// ends most like the selected content folder's, or else the first folder holding a C# project.
-    /// </summary>
-    public void NewFlowNode()
-    {
-        if (_code is null)
-        {
-            return;
-        }
-
-        List<string> folders = [];
-        AssetFolder root = _code.GetFolders();
-        CollectFolders(root, folders);
-        if (folders.Count == 0)
-        {
-            Status = $"{_code.Root} has no folders to put a flow node in.";
-            return;
-        }
-
-        string selected = SelectedFolder?.Path ?? "";
-        string folder;
-        if (_code.Holds(selected) && selected != AssetCatalog.CodePrefix)
-        {
-            folder = _code.GetLocalPath(selected);
-        }
-        else
-        {
-            AssetCatalog catalog = FindCatalog(selected);
-            string local = catalog.GetLocalPath(selected);
-            folder = SuggestCodeFolder(folders, local);
-        }
-
-        Status = "";
-        Prompt = new FlowNodePrompt(folders, folder);
-    }
-
-    /// <summary>Writes the prompted flow node class and shows it; a class that can't be written keeps the prompt and says why.</summary>
-    [RelayCommand]
-    public void ConfirmPrompt()
-    {
-        if (Prompt is not { } prompt || _code is null)
-        {
-            return;
-        }
-
-        string codePath = Combine(AssetCatalog.CodePrefix, prompt.Folder);
-        string fullFolder = _code.GetFullPath(codePath);
-        string file;
-        try
-        {
-            file = FlowNodeSource.Create(fullFolder, prompt.Name);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            Status = exception.Message;
-            return;
-        }
-
-        Prompt = null;
-        string fileName = Path.GetFileName(file);
-        string path = Combine(codePath, fileName);
-        SearchText = "";
-        Refresh();
-        SelectFolder(codePath);
-        SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == path);
-        Status = $"Wrote {fileName}. Build the project to add the node to flow graphs.";
-    }
-
-    [RelayCommand]
-    public void CancelPrompt()
-    {
-        Prompt = null;
     }
 
     partial void OnSelectedFolderChanged(AssetFolder? oldValue, AssetFolder? newValue)
@@ -658,12 +645,17 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             return;
         }
 
-        string folder = SelectedFolder?.Path ?? Folders[0].Path;
+        AssetFolder folder = SelectedFolder ?? Folders[0];
         IReadOnlyList<AssetType> types = SelectedFilter?.Types ?? [];
         string text = SearchText ?? "";
         bool recursive = types.Count > 0 || text.Length > 0;
-        AssetCatalog catalog = FindCatalog(folder);
-        IReadOnlyList<AssetEntry> found = catalog.Find(folder, recursive, types, text);
+        List<AssetEntry> found = new List<AssetEntry>();
+        Collect(folder, recursive, types, text, found);
+        if (recursive)
+        {
+            found.Sort(ComparePaths);
+        }
+
         Assets = MarkImporting(found);
         List<AssetEntry> items = [];
         if (!recursive && SelectedFolder is not null)
@@ -686,27 +678,64 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             items.AddRange(asset.Owned);
         }
 
+        if (SameItems(items))
+        {
+            return;
+        }
+
+        AssetEntry? selected = SelectedAsset;
         Items = items;
+        if (selected is not null)
+        {
+            SelectedAsset = null;
+            foreach (AssetEntry entry in items)
+            {
+                if (ContentManager.PathComparer.Equals(selected.Path, entry.Path))
+                {
+                    SelectedAsset = entry;
+                    break;
+                }
+            }
+        }
     }
 
-    private void CreateFile(string name, string extension, string schema, Func<string, string> write)
+    private bool SameItems(List<AssetEntry> items)
+    {
+        if (Items.Count != items.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            AssetEntry next = items[i];
+            AssetEntry current = Items[i];
+            if (!ReferenceEquals(next, current) && (next.Type != AssetTypes.Folder || next != current))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool CreateFile(string name, string extension, Func<string> write)
     {
         Status = "";
         string folder = SelectedFolder?.Path ?? "";
         if (RefuseCode(folder))
         {
-            return;
+            return false;
         }
 
         string path = FindFreePath(name, extension);
-        AssetCatalog catalog = FindCatalog(folder);
-        string schemaPath = catalog.GetSchemaPath(folder, schema);
-        string contents = write(schemaPath);
+        string contents = write();
         byte[] bytes = Encoding.UTF8.GetBytes(contents);
         _content.Write(path, bytes);
         SearchText = "";
-        FindAssets();
+        ReloadFiles(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == path);
+        return SelectedAsset is not null;
     }
 
     /// <summary>The name with the extension in the selected folder, numbered from 2 while it is taken.</summary>
@@ -741,36 +770,78 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         return true;
     }
 
-    private bool Move(string path, string newPath)
+    private bool CanMove(string path, string newPath, bool copy)
     {
+        if (_edits is not null && ((!copy && _edits.HasEditsAt(path)) || _edits.HasEditsAt(newPath)))
+        {
+            Status = "Save or discard edits to " + path + " and its related files before moving to " + newPath + ".";
+            return false;
+        }
+
+        if (!copy && OpenScene is not null)
+        {
+            string root = _content.GetFullPath(path);
+            string scene = _content.GetFullPath(OpenScene);
+            if (ContentManager.ContainsPath(root, scene))
+            {
+                Status = "Save or discard edits to " + OpenScene + " and open another scene before moving it.";
+                return false;
+            }
+        }
+
         if (Exists(newPath))
         {
             Status = $"{newPath} already exists.";
             return false;
         }
 
-        _content.Move(path, newPath);
-        _imports.Move(path, newPath);
+        return true;
+    }
+
+    private bool Move(string path, string newPath)
+    {
+        try
+        {
+            _content.Move(path, newPath);
+            _imports.Move(path, newPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Refresh();
+            Status = "Move stopped at " + path + " to " + newPath + ". Earlier files may have moved. " + exception.Message;
+            return false;
+        }
+
         return true;
     }
 
     /// <summary>The group a file is part of: its owner with the owned files, or the file itself when no file owns it.</summary>
     private AssetEntry GetGroup(AssetEntry entry)
     {
-        if (entry.Owner is not { } owner)
+        if (entry.Type == AssetTypes.Folder)
         {
             return entry;
         }
 
+        // A sidecar may have been saved since the drawer listed this group.
+        string owner = entry.Owner ?? entry.Path;
         string folder = GetFolder(owner);
         AssetCatalog catalog = FindCatalog(folder);
         IReadOnlyList<AssetEntry> entries = catalog.Find(folder, recursive: false, type: null, text: "");
-        return entries.FirstOrDefault(found => found.Path == owner) ?? entry;
+        foreach (AssetEntry found in entries)
+        {
+            if (ContentManager.PathComparer.Equals(found.Path, owner))
+            {
+                return found;
+            }
+        }
+
+        return entry;
     }
 
     /// <summary>
     /// Moves or copies a group to the name in the folder, each file keeping what follows the group's name (Van.blend goes as
-    /// Truck.blend with Van.fvvehicle as Truck.fvvehicle); refused, with nothing moved, when any new path is taken. Returns the
+    /// Truck.blend with Van.slvehicle as Truck.slvehicle); refused, with nothing moved, when any new path is taken. Returns the
     /// group's new path.
     /// </summary>
     private string? MoveGroup(AssetEntry group, string folder, string name, bool copy)
@@ -780,9 +851,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         foreach (AssetEntry file in files)
         {
             string newPath = GetGroupPath(file, group, folder, name);
-            if (Exists(newPath))
+            if (!CanMove(file.Path, newPath, copy))
             {
-                Status = $"{newPath} already exists.";
                 return null;
             }
 
@@ -798,10 +868,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 byte[] bytes = File.ReadAllBytes(sourcePath);
                 _content.Write(newPaths[index], bytes);
             }
-            else
+            else if (!Move(path, newPaths[index]))
             {
-                _content.Move(path, newPaths[index]);
-                _imports.Move(path, newPaths[index]);
+                return null;
             }
         }
 
@@ -862,64 +931,19 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             found ??= FindFolder(root, path);
         }
 
-        SelectedFolder = found ?? Folders[0];
-        FindAssets();
+        AssetFolder next = found ?? Folders[0];
+        if (SelectedFolder == next)
+        {
+            FindAssets();
+        }
+        else
+        {
+            SelectedFolder = next;
+        }
     }
 
     /// <summary>The catalog whose root holds the content path, the one with the longest prefix when roots nest.</summary>
     private AssetCatalog FindCatalog(string path) => AssetCatalog.FindHolding(_catalogs, path);
-
-    private static void CollectFolders(AssetFolder folder, List<string> paths)
-    {
-        foreach (AssetFolder child in folder.Children)
-        {
-            string local = child.Path[(AssetCatalog.CodePrefix.Length + 1)..];
-            paths.Add(local);
-            CollectFolders(child, paths);
-        }
-    }
-
-    /// <summary>The code folder sharing the most trailing folder names with the content folder; with none, the first holding a C# project.</summary>
-    private string SuggestCodeFolder(List<string> folders, string contentFolder)
-    {
-        string[] content = contentFolder.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        string? best = null;
-        int bestScore = 0;
-        foreach (string folder in folders)
-        {
-            string[] code = folder.Split('/');
-            int score = 0;
-            while (score < content.Length && score < code.Length
-                && string.Equals(content[^(score + 1)], code[^(score + 1)], StringComparison.OrdinalIgnoreCase))
-            {
-                score++;
-            }
-
-            if (score > bestScore)
-            {
-                best = folder;
-                bestScore = score;
-            }
-        }
-
-        if (best is not null)
-        {
-            return best;
-        }
-
-        foreach (string folder in folders)
-        {
-            string codePath = Combine(AssetCatalog.CodePrefix, folder);
-            string fullFolder = _code!.GetFullPath(codePath);
-            bool hasProject = Directory.EnumerateFiles(fullFolder, "*.csproj").Any();
-            if (hasProject)
-            {
-                return folder;
-            }
-        }
-
-        return folders[0];
-    }
 
     private static string GetFolder(string path)
     {

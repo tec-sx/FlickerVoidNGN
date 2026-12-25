@@ -1,11 +1,12 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Lists;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Core.Lists;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The shared clip picker (board 5): the character's clips and blend spaces by name, a pill per folder of its clips folder with how

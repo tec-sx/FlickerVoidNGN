@@ -1,10 +1,10 @@
-using FlickerVoid.Editor.Assets.Characters;
+using Straylight.Editor.Assets.Characters;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class JointPickerViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 

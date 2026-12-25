@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>The last seconds of a live character, frame by frame, which the replay plays back; older frames fall off.</summary>
 public sealed class SetupReplay

@@ -1,17 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Editor.Core.Undo;
+using Straylight.Engine.Services.Resources;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>A clip file being edited: each edit changes its JSON and is kept unsaved as one undo step of the file.</summary>
 public sealed class ClipDocument
 {
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent _content;
@@ -76,7 +75,7 @@ public sealed class ClipDocument
     {
         try
         {
-            return json.Deserialize(AnimationJsonContext.Default.ClipFile) ?? new ClipFile();
+            return json.Deserialize(FormatsJsonContext.Default.ClipFile) ?? new ClipFile();
         }
         catch (JsonException exception)
         {
@@ -89,7 +88,7 @@ public sealed class ClipDocument
         byte[] bytes = _content.Read(Path);
         try
         {
-            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject() ?? [];
+            return JsonNode.Parse(bytes, documentOptions: JsonFiles.DocumentOptions)?.AsObject() ?? [];
         }
         catch (JsonException exception)
         {

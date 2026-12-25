@@ -1,11 +1,9 @@
 using System.Text.Json;
 
-using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Materials;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Tests.Materials;
+namespace Straylight.Editor.Assets.Tests.Materials;
 
 /// <summary>Builds materials and masters in a temporary content folder, served unsaved edits included, to edit and trace their lineage.</summary>
 internal sealed class MaterialLineageTestsBuilder : IDisposable
@@ -15,6 +13,9 @@ internal sealed class MaterialLineageTestsBuilder : IDisposable
 
     public UnsavedContent Content => _content ??= new UnsavedContent(new ContentManager(_files.Folder));
 
+    /// <summary>The materials and masters of the content folder alone, with no built content.</summary>
+    public MaterialLibrary Library => new(Content, null);
+
     public MaterialLineageTestsBuilder WithFile(string path, string text)
     {
         _files.WithFile(path, text);
@@ -23,10 +24,18 @@ internal sealed class MaterialLineageTestsBuilder : IDisposable
 
     public static MaterialFile Material(string json)
     {
-        return JsonSerializer.Deserialize(json, RenderingJsonContext.Default.MaterialFile)!;
+        byte[] contents = System.Text.Encoding.UTF8.GetBytes(json);
+        return MaterialFiles.ReadMaterial(contents, "Test.slmat");
     }
 
-    public MaterialFile Load(string path) => Content.Load(path, RenderingJsonContext.Default.MaterialFile);
+    public MaterialFile Load(string path) => Library.ReadMaterial(path);
+
+    /// <summary>A parameter as a shader declares it, its default given as JSON.</summary>
+    public static ShaderParameter Parameter(string name, ShaderParameterType type, string defaultValue)
+    {
+        using JsonDocument parsed = JsonDocument.Parse(defaultValue);
+        return new ShaderParameter { Name = name, Type = type, Default = parsed.RootElement.Clone() };
+    }
 
     public MaterialDocument Open(string path) => new(Content, path);
 

@@ -1,10 +1,9 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class MusicTransportViewModelTests
 {
@@ -33,19 +32,19 @@ public sealed class MusicTransportViewModelTests
     }
 
     [Fact]
-    public void LetsTheAsksPickTheCueWhenATagThatTriggersOneIsAskedForAndGoesBackWhenItIsLetGo()
+    public void LetsTheAsksPickTheCueWhenATagUnderItsNameIsAskedForAndGoesBackWhenItIsLetGo()
     {
         using MusicTransportViewModelTestsBuilder builder = new();
-        builder.WithCue("Street", 1, 2).WithCue("Inn", 3, 2, "Music.Street.Inn").WithLayer("Bass", 4);
+        builder.WithCue("Street", 1, 2).WithCue("Inn", 3, 2).WithLayer("Bass", 4);
         MusicTransportViewModel transport = builder.Build();
         transport.TogglePlay();
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street");
 
-        transport.AskTag(new Tag("Music.Street.Inn"), true);
+        transport.AskTag(new Tag("Inn.Door"), true);
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Inn");
 
         transport.State.Live.Should().Be("Inn", "an area asking for the cue's tag brings it in, as the game would");
-        transport.AskTag(new Tag("Music.Street.Inn"), false);
+        transport.AskTag(new Tag("Inn.Door"), false);
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street");
         transport.State.Live.Should().Be("Street");
         transport.Stop();
@@ -279,16 +278,16 @@ public sealed class MusicTransportViewModelTests
     public void ShowsTheStackWhileAnotherArrangementIsPushedOverIt()
     {
         using MusicTransportViewModelTestsBuilder builder = new();
-        builder.WithContent("Music/Hub.fvmusic", """{ "type": "music", "tempo": 240, "layers": [ { "name": "Song", "clips": [ { "sound": "Loop.wav", "bars": 1 } ] } ] }""");
+        builder.WithContent("Music/Hub.slmusic", """{ "type": "music", "tempo": 240, "layers": [ { "name": "Song", "clips": [ { "sound": "Loop.wav", "bars": 1 } ] } ] }""");
         builder.WithCue("Street", 1, 4).WithLayer("Bass", 4);
         MusicTransportViewModel transport = builder.Build();
         transport.TogglePlay();
         MusicTransportViewModelTestsBuilder.Pump(transport, 20);
 
-        transport.PushCommand.Execute("Music/Hub.fvmusic");
+        transport.PushCommand.Execute("Music/Hub.slmusic");
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.StackEntries.Count == 2 && transport.StackEntries[1].State.StartsWith("held", StringComparison.Ordinal));
 
-        transport.StackEntries.Select(entry => entry.Name).Should().Equal("Music/Hub.fvmusic", "Music/Street.fvmusic");
+        transport.StackEntries.Select(entry => entry.Name).Should().Equal("Music/Hub.slmusic", "Music/Street.slmusic");
         transport.StackEntries[1].State.Should().StartWith("held at bar");
         transport.IsPlaying.Should().BeTrue("the arrangement edited is held under the one pushed, not stopped");
         transport.PopCommand.Execute(null);

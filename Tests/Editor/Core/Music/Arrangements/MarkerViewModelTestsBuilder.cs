@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 /// <summary>Builds the Marker tab of a marker of the Street arrangement and records the edits and removals it makes.</summary>
 internal sealed class MarkerViewModelTestsBuilder

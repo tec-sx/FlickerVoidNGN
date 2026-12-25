@@ -1,0 +1,40 @@
+<Project>
+  <!-- The four levels' rules, which the compiler keeps, so speed does not depend on remembering them. Each level's props
+       imports it, setting LevelBannedSymbols where its list is not the Engine's. -->
+  <PropertyGroup>
+    <!-- Every namespace a file uses is written at its top; System.Linq is never there by default. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <LevelBannedSymbols Condition="'$(LevelBannedSymbols)' == ''">$(MSBuildThisFileDirectory)Engine/BannedSymbols.txt</LevelBannedSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Locals and stackalloc are not cleared: every one is written before it is read. -->
+    <Compile Include="$(MSBuildThisFileDirectory)LevelModule.cs" Link="LevelModule.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(LevelBannedSymbols)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+  </ItemGroup>
+  <!-- A level uses only the levels below it (CLAUDE.md, Levels). -->
+  <PropertyGroup>
+    <LevelsAbove>Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Extensions.'))">Kits|Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Framework'))">Extensions|Kits|Editor</LevelsAbove>
+    <LevelsAbove Condition="$(MSBuildProjectName.StartsWith('Straylight.Engine'))">Framework|Extensions|Kits|Editor</LevelsAbove>
+    <!-- The Framework's branches, its folders, use only those below them too (Docs/Framework.md). -->
+    <BranchesAbove>-</BranchesAbove>
+    <BranchesAbove Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/Framework/Gameplay/'))">Presentation|Interface</BranchesAbove>
+    <BranchesAbove Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/Framework/Presentation/'))">Interface</BranchesAbove>
+  </PropertyGroup>
+  <!-- Before the references of the references are added: the game object brings the whole Framework to every extension. -->
+  <Target Name="CheckLevels" BeforeTargets="IncludeTransitiveProjectReferences">
+    <ItemGroup>
+      <LevelTooHigh Include="@(ProjectReference->'%(Filename)')" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ProjectReference.Filename)', '^Straylight\.($(LevelsAbove))(\.|$)'))" />
+      <LevelTooHigh Include="@(ProjectReference->'%(Filename)')" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ProjectReference.FullPath)', '[\\/]Framework[\\/]($(BranchesAbove))[\\/]'))" />
+    </ItemGroup>
+    <Error Condition="'@(LevelTooHigh)' != ''" Text="$(MSBuildProjectName) references @(LevelTooHigh, ', '), of a level or branch above its own; each uses only those below it (CLAUDE.md, Levels)." />
+  </Target>
+</Project>

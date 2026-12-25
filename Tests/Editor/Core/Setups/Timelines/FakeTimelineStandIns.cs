@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Setups.Timelines;
+using Straylight.Editor.Core.Setups.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 /// <summary>Stand-ins kept in a dictionary, as the editor's layout keeps them.</summary>
 internal sealed class FakeTimelineStandIns : ITimelineStandIns

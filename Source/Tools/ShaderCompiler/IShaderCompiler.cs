@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.ShaderCompiler;
+namespace Straylight.Tools.ShaderCompiler;
 
 /// <summary>Compiles HLSL to SPIR-V, the bytecode Vulkan loads.</summary>
 public interface IShaderCompiler

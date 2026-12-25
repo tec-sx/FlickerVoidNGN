@@ -1,0 +1,13 @@
+{
+  "source": "Characters/New Volant.glb#TakeOff",
+  "loop": false,
+  "rootMotion": "Mover",
+  "speed": null,
+  "events": [],
+  "curves": {},
+  "tags": [],
+  "warps": [],
+  "compression": "",
+  "joints": {},
+  "namesPresetFile": false
+}

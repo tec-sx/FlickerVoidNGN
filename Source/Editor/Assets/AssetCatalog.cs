@@ -1,6 +1,7 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
 
-namespace FlickerVoid.Editor.Assets;
+using Straylight.Tools.Builder.Formats;
+
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// Lists the files and folders of a content folder for the asset browser, skipping hidden ones (a leading dot, such as the
@@ -8,9 +9,9 @@ namespace FlickerVoid.Editor.Assets;
 /// its folder named after it (<see cref="AssetType.IsCreation"/>), which are listed with it rather than on their own. Paths are
 /// content paths: a source folder built into a folder of the content folder lists its files under that folder's path, the
 /// <paramref name="prefix"/>. A code catalog (<see cref="ForCode"/>) lists a game project's source folder instead, without its
-/// build output.
+/// build output and what other catalogs list of it.
 /// </summary>
-public sealed class AssetCatalog(string root, string prefix = "", string? name = null)
+public sealed class AssetCatalog(string root, string prefix = "")
 {
     /// <summary>The path a code catalog lists its files under, which no content path starts with.</summary>
     public const string CodePrefix = "/Code";
@@ -23,11 +24,14 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
     /// <summary>The content path of <see cref="Root"/>, with forward slashes; empty for the content folder itself.</summary>
     public string Prefix { get; } = prefix;
 
-    /// <summary>The visible folders as a tree, sorted by name, under a root named after the folder.</summary>
+    /// <summary>The full folders under <see cref="Root"/> that another catalog lists.</summary>
+    private HashSet<string> ListedElsewhere { get; } = new HashSet<string>(ContentManager.PathComparer);
+
+    /// <summary>The visible folders as a tree, sorted by name, under a root named after the prefix, or the folder without one.</summary>
     public AssetFolder GetFolders()
     {
-        string rootName = name ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(Root));
-        return ReadFolder(Root, Prefix, rootName);
+        string named = Prefix.Length > 0 ? Prefix : Path.TrimEndingDirectorySeparator(Root);
+        return ReadFolder(Root, Prefix, Path.GetFileName(named));
     }
 
     /// <summary>Whether the content path is this catalog's root or below it.</summary>
@@ -96,23 +100,6 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return "";
     }
 
-    /// <summary>
-    /// The schema a new file in the folder (a content path this catalog holds) names: the catalog's own <c>.schemas</c> folder,
-    /// which development runs write, by a path relative to the folder.
-    /// </summary>
-    public string GetSchemaPath(string folder, string schema)
-    {
-        string local = GetLocalPath(folder);
-        int depth = 0;
-        if (local.Length > 0)
-        {
-            depth = local.Count(static character => character == '/') + 1;
-        }
-
-        string up = string.Concat(Enumerable.Repeat("../", depth));
-        return $"{up}.schemas/{schema}.schema.json";
-    }
-
     /// <summary>The catalog whose root holds the content path, the one with the longest prefix when roots nest; else the first.</summary>
     public static AssetCatalog FindHolding(IReadOnlyList<AssetCatalog> catalogs, string path)
     {
@@ -128,8 +115,20 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return found;
     }
 
-    /// <summary>A catalog over a game project's source folder, named Code, under <see cref="CodePrefix"/>.</summary>
-    public static AssetCatalog ForCode(string folder) => new(folder, CodePrefix, "Code");
+    /// <summary>
+    /// A catalog over a game project's source folder under <see cref="CodePrefix"/>, without the folders that the content's catalogs
+    /// list, such as a copied kit's content.
+    /// </summary>
+    public static AssetCatalog ForCode(string folder, IReadOnlyList<AssetCatalog> content)
+    {
+        AssetCatalog code = new(folder, CodePrefix);
+        foreach (AssetCatalog catalog in content)
+        {
+            code.ListedElsewhere.Add(Path.TrimEndingDirectorySeparator(catalog.Root));
+        }
+
+        return code;
+    }
 
     /// <summary>One catalog per game source folder the build manifest names, else one over the content folder.</summary>
     public static List<AssetCatalog> ForContent(IContentManager content)
@@ -198,9 +197,10 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         }
     }
 
-    private static bool Matches(AssetEntry entry, IReadOnlyList<AssetType> types, string text)
+    internal static bool Matches(AssetEntry entry, IReadOnlyList<AssetType> types, string text, bool matchPath = false)
     {
-        return entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase) && (types.Count == 0 || types.Contains(entry.Type));
+        string name = matchPath ? entry.Path : entry.Name;
+        return name.Contains(text, StringComparison.OrdinalIgnoreCase) && (types.Count == 0 || types.Contains(entry.Type));
     }
 
     /// <summary>The folder's visible files that no other file owns, each with the files it owns and its settings, sorted by name.</summary>
@@ -217,33 +217,50 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         }
 
         fileNames.Sort(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, string> owners = [];
+        Dictionary<string, string> keys = new Dictionary<string, string>(ContentManager.PathComparer);
         foreach (string fileName in fileNames)
         {
-            if (FindOwner(fileName, fileNames) is { } owner)
+            string key = GetKey(fileName);
+            keys.TryAdd(key, fileName);
+        }
+
+        HashSet<string> ownedFiles = new HashSet<string>(ContentManager.PathComparer);
+        Dictionary<string, List<string>> children = new Dictionary<string, List<string>>(ContentManager.PathComparer);
+        foreach (string fileName in fileNames)
+        {
+            string? owner = FindOwner(fileName, keys);
+            if (owner is not null)
             {
-                owners.Add(fileName, owner);
+                if (!children.TryGetValue(owner, out List<string>? names))
+                {
+                    names = new List<string>();
+                    children.Add(owner, names);
+                }
+
+                names.Add(fileName);
+                ownedFiles.Add(fileName);
             }
         }
 
         List<AssetEntry> groups = [];
         foreach (string fileName in fileNames)
         {
-            if (owners.ContainsKey(fileName))
+            if (ownedFiles.Contains(fileName))
             {
                 continue;
             }
 
             AssetEntry entry = CreateEntry(fullFolder, fileName);
+            if (!children.TryGetValue(fileName, out List<string>? members))
+            {
+                groups.Add(entry);
+                continue;
+            }
+
             List<AssetEntry> owned = [];
             List<AssetEntry> settings = [];
-            foreach (string ownedName in fileNames)
+            foreach (string ownedName in members)
             {
-                if (owners.GetValueOrDefault(ownedName) != fileName)
-                {
-                    continue;
-                }
-
                 AssetEntry file = CreateEntry(fullFolder, ownedName);
                 if (AssetTypes.IsSettings(ownedName))
                 {
@@ -265,21 +282,19 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
     /// The file that owns the named one: of the files whose key (<see cref="GetKey"/>) and a dot start its name, the one with the
     /// shortest key, shorter than its own, so the files of a group all start with the group's name.
     /// </summary>
-    private static string? FindOwner(string fileName, List<string> fileNames)
+    private static string? FindOwner(string fileName, Dictionary<string, string> keys)
     {
-        string? owner = null;
-        int ownerKeyLength = GetKey(fileName).Length;
-        foreach (string other in fileNames)
+        string key = GetKey(fileName);
+        for (int dot = key.IndexOf('.'); dot > 0; dot = key.IndexOf('.', dot + 1))
         {
-            string key = GetKey(other);
-            if (key.Length < ownerKeyLength && fileName.StartsWith(key + ".", StringComparison.OrdinalIgnoreCase))
+            string prefix = key.Substring(0, dot);
+            if (keys.TryGetValue(prefix, out string? owner))
             {
-                owner = other;
-                ownerKeyLength = key.Length;
+                return owner;
             }
         }
 
-        return owner;
+        return null;
     }
 
     /// <summary>What a file's owned files are named after: a creation's name without extensions, else the whole file name.</summary>
@@ -301,20 +316,12 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         string name = GetName(fileName);
         AssetType type = AssetTypes.Read(fullPath);
         string? thumbnail = null;
-        if (IsDrawnImage(fileName))
+        if (AssetThumbnails.Supports(fileName))
         {
             thumbnail = fullPath;
         }
 
         return new AssetEntry(path, name, type) { Thumbnail = thumbnail };
-    }
-
-    /// <summary>Whether the browser can decode the image for a thumbnail (the formats Avalonia reads).</summary>
-    private static bool IsDrawnImage(string fileName)
-    {
-        string extension = Path.GetExtension(fileName);
-        return extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase);
     }
 
     private AssetFolder ReadFolder(string fullFolder, string path, string name)
@@ -352,10 +359,10 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return $"{Prefix}/{path}";
     }
 
-    /// <summary>Hidden folders, and in code the build output.</summary>
+    /// <summary>Hidden folders, those another catalog lists, and in code the build output.</summary>
     private bool IsSkipped(string fullFolder)
     {
-        if (IsHidden(fullFolder))
+        if (IsHidden(fullFolder) || ListedElsewhere.Contains(fullFolder))
         {
             return true;
         }
@@ -370,7 +377,7 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return name.StartsWith('.');
     }
 
-    /// <summary>The file name without its extensions: Room for Room.fvscene.</summary>
+    /// <summary>The file name without its extensions: Room for Room.slscene.</summary>
     private static string GetName(string fileName)
     {
         string name = Path.GetFileName(fileName);

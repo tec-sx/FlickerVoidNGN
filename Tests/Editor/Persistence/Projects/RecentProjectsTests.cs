@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Persistence.Projects;
+using Straylight.Editor.Persistence.Projects;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Projects;
+namespace Straylight.Editor.Persistence.Tests.Projects;
 
 public sealed class RecentProjectsTests : IDisposable
 {

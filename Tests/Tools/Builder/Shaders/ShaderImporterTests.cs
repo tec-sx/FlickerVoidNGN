@@ -1,9 +1,10 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+using Straylight.Engine.Graphics.Materials;
+
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 public sealed class ShaderImporterTests : IDisposable
 {
@@ -44,7 +45,7 @@ public sealed class ShaderImporterTests : IDisposable
     [Fact]
     public void CompilesEachEntryPointToSpirvAndLeavesTheHlslOut()
     {
-        _files.WithSource("Shaders/Simple.fvshader", SimpleManifest)
+        _files.WithSource("Shaders/Simple.slshader", SimpleManifest)
             .WithSource("Shaders/Simple.hlsl", Simple)
             .WithSource("Shaders/Common/Colors.hlsli", Colors);
         AssetBuilder builder = _files.Build();
@@ -63,7 +64,7 @@ public sealed class ShaderImporterTests : IDisposable
     [Fact]
     public void RebuildsWhenAnIncludedFileChanges()
     {
-        _files.WithSource("Shaders/Simple.fvshader", SimpleManifest)
+        _files.WithSource("Shaders/Simple.slshader", SimpleManifest)
             .WithSource("Shaders/Simple.hlsl", Simple)
             .WithSource("Shaders/Common/Colors.hlsli", Colors);
         AssetBuilder builder = _files.Build();
@@ -72,13 +73,27 @@ public sealed class ShaderImporterTests : IDisposable
 
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Contain("Shaders/Simple.fvshader");
+        report.Built.Should().Contain("Shaders/Simple.slshader");
+    }
+
+    [Fact]
+    public void FailsWhenAnIncludeNamesAFileInAnotherCase()
+    {
+        string included = Simple.Replace("Common/Colors.hlsli", "common/colors.hlsli");
+        _files.WithSource("Shaders/Simple.slshader", SimpleManifest)
+            .WithSource("Shaders/Simple.hlsl", included)
+            .WithSource("Shaders/Common/Colors.hlsli", Colors);
+        AssetBuilder builder = _files.Build();
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Failed.Should().ContainSingle().Which.Message.Should().Contain("common/colors.hlsli").And.Contain("Common/Colors.hlsli");
     }
 
     [Fact]
     public void ACompileErrorFailsWithTheCompilerMessage()
     {
-        _files.WithSource("Broken.fvshader", """{ "entryPoints": { "PixelMain": "Pixel" } }""")
+        _files.WithSource("Broken.slshader", """{ "entryPoints": { "PixelMain": "Pixel" } }""")
             .WithSource("Broken.hlsl", "float4 PixelMain() : SV_Target { return undefinedValue; }");
         AssetBuilder builder = _files.Build();
 
@@ -90,7 +105,7 @@ public sealed class ShaderImporterTests : IDisposable
     [Fact]
     public void WritesTheMaterialParametersAShaderDeclaresBesideIt()
     {
-        _files.WithSource("Shaders/Lit.fvshader", """
+        _files.WithSource("Shaders/Lit.slshader", """
                 {
                   "entryPoints": { "PixelMain": "Pixel" },
                   "parameters": [
@@ -105,8 +120,8 @@ public sealed class ShaderImporterTests : IDisposable
         BuildReport report = _files.BuildAll(builder);
 
         report.Failed.Should().BeEmpty();
-        byte[] json = _files.ReadOutput("Shaders/Lit.fvparams");
-        ShaderParameters? parameters = JsonSerializer.Deserialize(json, RenderingJsonContext.Default.ShaderParameters);
+        byte[] json = _files.ReadOutput("Shaders/Lit.slparams");
+        ShaderParameters? parameters = JsonSerializer.Deserialize(json, FormatsJsonContext.Default.ShaderParameters);
         string[] names = [.. parameters!.Parameters.Select(parameter => parameter.Name)];
         names.Should().Equal("wrap", "emissive");
         parameters.Parameters[0].Maximum.Should().Be(1);
@@ -116,13 +131,13 @@ public sealed class ShaderImporterTests : IDisposable
     [Fact]
     public void WritesNoParametersForAShaderThatDeclaresNone()
     {
-        _files.WithSource("Shaders/Simple.fvshader", SimpleManifest)
+        _files.WithSource("Shaders/Simple.slshader", SimpleManifest)
             .WithSource("Shaders/Simple.hlsl", Simple)
             .WithSource("Shaders/Common/Colors.hlsli", Colors);
         AssetBuilder builder = _files.Build();
 
         _files.BuildAll(builder);
 
-        _files.OutputExists("Shaders/Simple.fvparams").Should().BeFalse();
+        _files.OutputExists("Shaders/Simple.slparams").Should().BeFalse();
     }
 }

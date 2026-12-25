@@ -3,15 +3,17 @@ using System.Numerics;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+using SkinMethod = Straylight.Engine.Graphics.Meshes.SkinMethod;
+
+namespace Straylight.Tools.Builder.Tests.Models;
 
 public sealed class GltfImporterTests
 {
@@ -388,13 +390,13 @@ public sealed class GltfImporterTests
     [Fact]
     public void LeavesOutOfTheRigTheTakesTheSettingsSkipAndNamesTheirSkeleton()
     {
-        ModelImportSettings settings = new() { SkippedTakes = ["Move"], Skeleton = "Engine/Animation/Humanoid.fvskeleton" };
+        ModelImportSettings settings = new() { SkippedTakes = ["Move"], Skeleton = "Kits/Creatures/Biped/Humanoid.slskeleton" };
         ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildModel();
 
         Rig rig = GltfImporter.ImportRig(model, settings: settings)!;
 
         rig.Takes.Should().BeEmpty();
-        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+        rig.Skeleton.Should().Be("Kits/Creatures/Biped/Humanoid.slskeleton");
     }
 
     [Fact]

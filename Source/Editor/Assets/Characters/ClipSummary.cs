@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>What a list of animations shows of a clip or blend space: whether it loops, and its length or how many clips it blends.</summary>
 public readonly record struct ClipSummary(bool IsLoop, string Detail)
@@ -18,11 +18,11 @@ public readonly record struct ClipSummary(bool IsLoop, string Detail)
         {
             if (path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
             {
-                BlendSpaceFile blend = content.Load(path, AnimationJsonContext.Default.BlendSpaceFile);
+                BlendSpaceFile blend = AnimationFiles.ReadBlendSpace(content, path);
                 return new ClipSummary(true, $"{blend.Examples.Count} clips");
             }
 
-            ClipFile clip = content.Load(path, AnimationJsonContext.Default.ClipFile);
+            ClipFile clip = content.Load(path, FormatsJsonContext.Default.ClipFile);
             return new ClipSummary(clip.Loop, ReadLength(content, path));
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)

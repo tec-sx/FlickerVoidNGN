@@ -1,0 +1,7 @@
+{
+  "$note": "The plain pack's door: a doorway of 1 by 2.1 metres with a frame and one leaf the Architect makes, hinged at its right, opening out.",
+  "entities": [
+    { "id": "0000000000000001", "name": "Door",
+      "fitting": { "width": 1, "height": 2.1, "anchor": "bottom", "frame": 0.06, "door": { "leaves": 1, "motion": "swing", "hinge": "right", "opens": "out", "angle": 90 } } }
+  ]
+}

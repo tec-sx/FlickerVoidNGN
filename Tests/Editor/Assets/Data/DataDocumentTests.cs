@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Data;
+using Straylight.Editor.Assets.Data;
 
-namespace FlickerVoid.Editor.Assets.Tests.Data;
+namespace Straylight.Editor.Assets.Tests.Data;
 
 public sealed class DataDocumentTests : IDisposable
 {
@@ -29,7 +29,17 @@ public sealed class DataDocumentTests : IDisposable
         _builder.ReadFile().Should().Contain("80");
         _builder.Content.Save(DataDocumentTestsBuilder.Cellar);
         string saved = _builder.ReadFile();
-        saved.Should().Contain("\"litres\": 120").And.Contain("\"type\": \"barrel\"").And.Contain("\"$schema\": \"../.schemas/data.schema.json\"");
+        saved.Should().Contain("\"litres\": 120").And.Contain("\"type\": \"barrel\"").And.Contain("\"id\": \"Barrel.Cellar\"").And.Contain("\"$schema\": \"../.schemas/data.schema.json\"");
+    }
+
+    [Fact]
+    public void ThrowsForAKindTheGameDoesNotDeclare()
+    {
+        _builder.WithFile("Ale.sldata", """{ "type": "item", "id": "Item.Ale" }""");
+
+        Action open = () => _builder.Build("Ale.sldata");
+
+        open.Should().Throw<InvalidDataException>();
     }
 
     [Fact]

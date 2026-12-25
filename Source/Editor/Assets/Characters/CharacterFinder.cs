@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>Finds the character whose clips folder holds a clip or blend space, so opening one opens its character.</summary>
 public static class CharacterFinder

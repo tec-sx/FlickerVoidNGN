@@ -1,0 +1,14 @@
+namespace Straylight.Framework.Animation.Actors;
+
+/// <summary>What an actor's part is.</summary>
+public enum ActorPartKind
+{
+    /// <summary>A mesh skinned to the actor's skeleton, which may bring joints of its own, such as a coat or a braid.</summary>
+    Skin,
+
+    /// <summary>A mesh hung on one joint, such as a lantern in a hand.</summary>
+    Joint,
+
+    /// <summary>An unseen capsule or sphere on a joint that jiggle chains collide with.</summary>
+    Proxy,
+}

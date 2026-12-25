@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Lists;
+namespace Straylight.Editor.Core.Lists;
 
 /// <summary>A pill of a filter row: its name, how many rows it shows, what it filters by (null for all), or the pill that adds one.</summary>
 public sealed record FilterPill(string Name, int Count, object? Key = null, bool IsAdd = false)

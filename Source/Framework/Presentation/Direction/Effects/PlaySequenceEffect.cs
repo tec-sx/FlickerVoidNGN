@@ -1,0 +1,57 @@
+using Straylight.Framework.Direction.Sequences;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Framework.Direction.Effects;
+
+/// <summary>
+/// The effect "playSequence": <c>{ "type": "playSequence", "sequence": "Sequences/Gate.slsequence" }</c> plays on the target, or on
+/// the instigator with <c>"on": "instigator"</c>. A game without Direction reads it and does nothing.
+/// </summary>
+public sealed class PlaySequenceEffect : Effect
+{
+    public const string Name = "playSequence";
+
+    private readonly DirectionManager? _direction;
+
+    public string Sequence = "";
+
+    /// <summary>Who it plays on.</summary>
+    public RuleSubjectType On = RuleSubjectType.Target;
+
+    public PlaySequenceEffect(DirectionManager? direction)
+    {
+        _direction = direction;
+    }
+
+    public override void Apply(in RuleContext context)
+    {
+        if (_direction is null)
+        {
+            return;
+        }
+
+        Sequence? sequence = _direction.Library.FindSequence(Sequence);
+        if (sequence is null)
+        {
+            return;
+        }
+
+        Entity on = context.Get(On);
+        _direction.Sequences.Play(sequence, on);
+    }
+
+    internal static PlaySequenceEffect Read(DirectionManager? direction, FieldReader fields)
+    {
+        PlaySequenceEffect effect = new PlaySequenceEffect(direction);
+        effect.Sequence = fields.Text("sequence"u8, "");
+        if (effect.Sequence.Length == 0)
+        {
+            fields.Tell("sequence"u8, "is left out.");
+        }
+
+        effect.On = fields.Subject(RuleSubjectType.Target);
+        return effect;
+    }
+}

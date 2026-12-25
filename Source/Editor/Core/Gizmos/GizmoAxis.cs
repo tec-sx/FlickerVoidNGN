@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Gizmos;
+namespace Straylight.Editor.Core.Gizmos;
 
 /// <summary>
 /// The handle of a gizmo under the mouse or being dragged; All is the uniform scale handle at the centre, and XY, YZ and XZ the

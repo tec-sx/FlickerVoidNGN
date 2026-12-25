@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// A live character in one frame, as the setup editor shows and records it: when (seconds since it went live), its machines, the

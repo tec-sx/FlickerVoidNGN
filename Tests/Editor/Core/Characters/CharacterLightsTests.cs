@@ -1,7 +1,8 @@
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Core.Characters;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Editor.Assets.Characters;
 
-namespace FlickerVoid.Editor.Core.Tests.Characters;
+namespace Straylight.Editor.Core.Tests.Characters;
 
 public sealed class CharacterLightsTests
 {
@@ -10,7 +11,7 @@ public sealed class CharacterLightsTests
     [Fact]
     public void ALimbLightsItsBonesFromRootToEnd()
     {
-        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
 
         IReadOnlyList<int> joints = CharacterLights.FindJoints(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Right"]), _builder.File, _builder.Skeleton);
 
@@ -21,12 +22,12 @@ public sealed class CharacterLightsTests
     public void TheLookFeetChainsAndImpulsesLightTheJointsTheyName()
     {
         CharacterFile file = _builder.File;
-        file.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
+        file.Ik.Limbs["Leg.Left"] = new ActorLimb { Root = "pelvis", End = "foot_l" };
         file.Ik.Feet.Left = "Leg.Left";
         file.Ik.Look.Joints["spine"] = 0.3f;
         file.Ik.Look.Joints["head"] = 0.7f;
-        file.Jiggle["Tail"] = new CharacterJiggle { Joints = ["foot_r"] };
-        file.Impulses["Hit"] = new CharacterImpulse { Joints = [new CharacterImpulseJoint { Joint = "hand_r" }] };
+        file.Jiggle["Tail"] = new ActorJiggle { Joints = ["foot_r"] };
+        file.Impulses["Hit"] = new ActorImpulse { Joints = [new ActorImpulseJoint { Joint = "hand_r" }] };
 
         string[] look = Names(new CharacterLight(CharacterSetupSection.Look, []));
         string[] feet = Names(new CharacterLight(CharacterSetupSection.Feet, []));
@@ -43,9 +44,9 @@ public sealed class CharacterLightsTests
     public void AJointLightsTheChainOrLimbItBelongsToFirstThenTheLook()
     {
         CharacterFile file = _builder.File;
-        file.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        file.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
         file.Ik.Look.Joints["head"] = 1;
-        file.Jiggle["Tail"] = new CharacterJiggle { Joints = ["foot_r"] };
+        file.Jiggle["Tail"] = new ActorJiggle { Joints = ["foot_r"] };
 
         CharacterLight? hand = CharacterLights.FindAt(file, _builder.Skeleton, "hand_r");
         CharacterLight? tail = CharacterLights.FindAt(file, _builder.Skeleton, "foot_r");
@@ -61,7 +62,7 @@ public sealed class CharacterLightsTests
     [Fact]
     public void TheOverlayDrawsTheLitBonesNamed()
     {
-        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
         _builder.Overlay.ShowsFootprints = false;
         int unlit = _builder.Draw().Vertices.Length;
 

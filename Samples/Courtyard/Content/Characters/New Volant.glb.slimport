@@ -1,0 +1,10 @@
+{
+  "$schema": null,
+  "normals": "Import",
+  "smoothingAngle": 60,
+  "scale": 1,
+  "skeleton": "Kits/Creatures/Volant/Volant.slskeleton",
+  "skippedTakes": [],
+  "clips": "",
+  "lods": []
+}

@@ -1,28 +1,43 @@
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Facts;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
+using System.Text.Json.Nodes;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>The hours of the day a layer keeps, read from its <c>Time.Hour</c> conditions, and how the editor words them.</summary>
 public static class LayerHours
 {
-    public const double DayHours = WorldClock.DayHours;
+    public const double DayHours = 24;
+
+    /// <summary>The fact the day's hour is told to, by the Atmosphere extension.</summary>
+    public const string HourFact = "Time.Hour";
 
     /// <summary>The spans of whole hours the conditions hold through; the whole day when they don't read the hour.</summary>
-    public static IReadOnlyList<HourSpan> GetHours(ConditionSet when)
+    public static IReadOnlyList<HourSpan> GetHours(JsonNode? when)
     {
         int hours = (int)DayHours;
-        bool all = when.Mode == ConditionMode.All;
+        JsonArray? conditions = when as JsonArray;
+        bool all = true;
+        if (when is JsonObject set)
+        {
+            all = !string.Equals(ReadText(set["mode"]), "any", StringComparison.OrdinalIgnoreCase);
+            conditions = set["conditions"] as JsonArray;
+        }
+
         bool[] held = new bool[hours];
         Array.Fill(held, all);
         bool read = false;
-        foreach (FactCondition test in when.Conditions.OfType<FactCondition>().Where(test => test.Fact.ToString() == WorldClock.HourFact.ToString() && !test.Invert))
+        foreach (JsonNode? test in conditions ?? [])
         {
+            if (test is not JsonObject fact || ReadText(fact["type"]) != "fact" || ReadText(fact["fact"]) != HourFact)
+            {
+                continue;
+            }
+
+            string compare = ReadText(fact["compare"]) ?? "equal";
+            double value = ReadNumber(fact["value"]);
             read = true;
             for (int hour = 0; hour < hours; hour++)
             {
-                bool passes = test.Compare.Test(hour, test.Value);
+                bool passes = Test(compare, hour, value);
                 held[hour] = all ? held[hour] && passes : held[hour] || passes;
             }
         }
@@ -88,6 +103,49 @@ public static class LayerHours
         }
 
         return "Some hours";
+    }
+
+    private static double ReadNumber(JsonNode? node)
+    {
+        if (node is not JsonValue value)
+        {
+            return 0;
+        }
+
+        if (value.TryGetValue(out double number))
+        {
+            return number;
+        }
+
+        if (value.TryGetValue(out int whole))
+        {
+            return whole;
+        }
+
+        return 0;
+    }
+
+    private static string? ReadText(JsonNode? node)
+    {
+        if (node is JsonValue value && value.TryGetValue(out string? text))
+        {
+            return text;
+        }
+
+        return null;
+    }
+
+    private static bool Test(string compare, double hour, double value)
+    {
+        return compare switch
+        {
+            "notEqual" => hour != value,
+            "less" => hour < value,
+            "lessOrEqual" => hour <= value,
+            "greater" => hour > value,
+            "greaterOrEqual" => hour >= value,
+            _ => hour == value,
+        };
     }
 
     private static string WordHour(double hour) => $"{(int)hour:00}:00";

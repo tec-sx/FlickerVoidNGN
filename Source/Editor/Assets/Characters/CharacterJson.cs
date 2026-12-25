@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>Finds or makes the objects of a character file's own JSON that an edit writes into.</summary>
 internal static class CharacterJson

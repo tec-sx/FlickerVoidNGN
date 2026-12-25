@@ -1,8 +1,9 @@
+using Straylight.Editor.Core.Setups.Files;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups.Motions;
+namespace Straylight.Editor.Core.Setups.Motions;
 
 /// <summary>A line of the motion map's table (board 13): an entry of a motion, in the map it is from, and how the preview's tags take it.</summary>
 public sealed partial class MotionEntryRow(string motion, MotionEntry entry, string map, string plays, string kind) : ObservableObject
@@ -18,7 +19,7 @@ public sealed partial class MotionEntryRow(string motion, MotionEntry entry, str
 
     public string Name => Entry.Name;
 
-    public IReadOnlyList<string> Tags => [.. Entry.Tags.Select(static tag => tag.Name)];
+    public IReadOnlyList<string> Tags => [.. Entry.Tags.Select(static tag => SetupTags.Name(tag))];
 
     /// <summary>Whether the entry is for no tags, its motion's default.</summary>
     public bool IsDefault => Entry.Tags.Count == 0;

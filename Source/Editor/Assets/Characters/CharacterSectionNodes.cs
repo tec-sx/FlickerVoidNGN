@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Characters;
+using Straylight.Editor.Core.Characters;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>The setup's nodes reading one section of the Character tab, named on its header; unused while a setup has none.</summary>
 public sealed partial class CharacterSectionNodes(CharacterSetupSection section, Action<string> choose, Action<CharacterSetupSection> add) : ObservableObject

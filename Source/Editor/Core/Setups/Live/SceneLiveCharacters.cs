@@ -1,66 +1,70 @@
 using System.Numerics;
 
-using Arch.Core;
+using Straylight.Editor.Assets;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.BlendSpaces;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Rules;
 
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.EngineLegacy.Animation.Animators;
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Frames;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Animation.Poses;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using SceneEntity = Straylight.Editor.Game.SceneEntity;
 
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>The editor's level as the setup editor's live characters: its animation system plays, reads and holds them.</summary>
 public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
 {
-    private readonly Dictionary<Entity, (bool Nodes, string? Watched)> _inspected = [];
-    private AnimationSystem? Animation => scene.Game.Services.GetService<AnimationSystem>();
+    private readonly Dictionary<Entity, HashSet<string>> _mocked = [];
 
-    private World World => scene.Game.World;
+    private AnimatorTable Animators => scene.Game.Animation.Animators;
+
+    private AnimationLibrary Library => scene.Game.Animation.Library;
 
     public IReadOnlyList<LiveCharacter> Find(string setup)
     {
-        if (Animation is not { } animation)
-        {
-            return [];
-        }
-
         List<LiveCharacter> found = [];
-        foreach (Entity entity in scene.Entities)
+        foreach (SceneEntity placed in scene.Entities)
         {
-            if (!World.IsAlive(entity) || animation.FindSetupPath(entity) is not { } played || !ContentManager.PathComparer.Equals(played, setup))
+            if (!EntityId.TryParse(placed.Id, out EntityId id))
             {
                 continue;
             }
 
-            string name = World.TryGet(entity, out EntityName named) ? named.Value : $"Entity {entity.Id}";
+            Entity entity = scene.Game.Names.Find(id);
+            if (entity.IsNone || !ContentManager.PathComparer.Equals(Animators.GetSetupPath(entity), setup))
+            {
+                continue;
+            }
+
+            string name = scene.TryGetName(placed, out string named) ? named : $"Entity {placed.Id}";
             found.Add(new LiveCharacter(name, entity));
         }
 
         return found;
     }
 
-    public void Play(float seconds) => scene.Animate(seconds);
+    /// <summary>Nothing to do: the edited game poses the characters each frame it draws, and plays the one shown live by the real clock.</summary>
+    public void Play(float seconds)
+    {
+    }
 
     public LiveFrame? Read(LiveCharacter character, float time) => Read(character, time, withPose: true);
 
-    /// <summary>The character's frame; without its pose when nothing shows it, as beside the Character Tool's character, which shows its own.</summary>
     public LiveFrame? Read(LiveCharacter character, float time, bool withPose)
     {
-        if (Animation is not { } animation || animation.FindInstance(character.Entity) is not { } instance)
+        if (Animators.GetInstance(character.Entity) is not { } instance)
         {
             return null;
         }
 
         List<LiveMachine> machines = [];
-        if (animation.FindLogic(character.Entity) is { } logic)
+        if (Animators.GetLogic(character.Entity) is { } logic)
         {
             LogicSnapshot snapshot = logic.Snapshot();
             foreach ((string name, MachineSnapshot machine) in snapshot.Machines)
@@ -83,45 +87,71 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
             parameters[name] = instance.GetParameter(name);
         }
 
-        string[] tags = [.. instance.Tags.Select(static tag => tag.ToString())];
+        string[] tags = [.. instance.Tags.Select(static tag => SetupTags.Name(tag))];
         LivePose? pose = null;
         if (withPose)
         {
-            pose = ReadPose(animation, character.Entity);
+            pose = ReadPose(character.Entity);
         }
-        LiveGraph? graph = ReadGraph(character.Entity, instance);
+
+        LiveGraph graph = ReadGraph(instance);
         return new LiveFrame(time, machines, parameters, tags, pose, graph);
     }
 
+    /// <summary>Plays the character by the real clock, so it moves while the game is still; the nodes' readings are always read.</summary>
     public void Inspect(LiveCharacter character, bool nodes, string? watched)
     {
-        _inspected[character.Entity] = (nodes, watched);
-        if (Animation?.FindInstance(character.Entity) is { } instance)
+        Animators.SetRealTime(character.Entity, true);
+    }
+
+    public void Mock(LiveCharacter character, string parameter, float value)
+    {
+        Animators.SetParameter(character.Entity, parameter, value);
+        if (!_mocked.TryGetValue(character.Entity, out HashSet<string>? names))
         {
-            Apply(instance, nodes, watched);
+            names = new HashSet<string>(StringComparer.Ordinal);
+            _mocked[character.Entity] = names;
+        }
+
+        names.Add(parameter);
+    }
+
+    public void Unmock(LiveCharacter character, string parameter)
+    {
+        Animators.ClearParameter(character.Entity, parameter);
+        if (_mocked.TryGetValue(character.Entity, out HashSet<string>? names))
+        {
+            names.Remove(parameter);
         }
     }
 
-    public void Mock(LiveCharacter character, string parameter, float value) => Animation?.Mock(character.Entity, parameter, value);
-
-    public void Unmock(LiveCharacter character, string parameter) => Animation?.Unmock(character.Entity, parameter);
-
     public void MockTags(LiveCharacter character, IReadOnlyList<string> tags)
     {
-        Tag[] held = [.. tags.Select(static tag => new Tag(tag))];
-        Animation?.MockTags(character.Entity, held);
+        Tag[] held = [.. tags.Select(static tag => SetupTags.Get(tag))];
+        Animators.GetInstance(character.Entity)?.SetTags(held);
     }
 
-    public void ClearMocks(LiveCharacter character) => Animation?.ClearMocks(character.Entity);
+    public void ClearMocks(LiveCharacter character)
+    {
+        if (_mocked.Remove(character.Entity, out HashSet<string>? names))
+        {
+            foreach (string name in names)
+            {
+                Animators.ClearParameter(character.Entity, name);
+            }
+        }
+
+        Animators.GetInstance(character.Entity)?.SetTags([]);
+    }
 
     public LivePose? Sample(string played, string skeleton, float time)
     {
-        if (Animation?.Library is not { } library || FindClip(library, played) is not { } clip)
+        if (FindClip(Library, played) is not { } clip)
         {
             return null;
         }
 
-        Skeleton? body = skeleton.Length > 0 ? library.FindSkeleton(skeleton) : null;
+        Skeleton? body = skeleton.Length > 0 ? Library.FindSkeleton(skeleton) : null;
         body ??= Skeleton.FromRig(clip.Joints, clip.Parents, clip.SourceRest);
         Body bound = new(body);
         ClipBinding binding = new(clip, bound);
@@ -135,7 +165,6 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
         return new LivePose(joints, parents);
     }
 
-    /// <summary>The clip a played file plays: a clip or model take itself, or a blend space's first clip.</summary>
     private static Clip? FindClip(AnimationLibrary library, string played)
     {
         if (played.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
@@ -147,63 +176,27 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
         return played.Length > 0 ? library.FindClip(played) : null;
     }
 
-    /// <summary>Each node's report and the watched pose, while the character is inspected; the instance is told again, as a reload makes it anew.</summary>
-    private LiveGraph? ReadGraph(Entity entity, PoseGraphInstance instance)
+    /// <summary>Which nodes ran and the values the value nodes gave; costs, readings and the pinned pose are not read yet.</summary>
+    private static LiveGraph ReadGraph(PoseGraphInstance instance)
     {
-        if (!_inspected.TryGetValue(entity, out (bool Nodes, string? Watched) inspected) || !inspected.Nodes)
-        {
-            if (instance.MeasuresCost)
-            {
-                Apply(instance, false, null);
-            }
-
-            return null;
-        }
-
-        Apply(instance, true, inspected.Watched);
         PoseGraph graph = instance.Graph;
         Dictionary<string, LiveNode> nodes = new(StringComparer.Ordinal);
-        NodeReport report = new();
         foreach (string id in graph.NodeIds)
         {
-            instance.Report(id, report);
+            bool ran = instance.HasRun(id);
+            float value = instance.GetNodeValue(id);
             int order = graph.GetOrder(id);
-            nodes[id] = new LiveNode(report.Ran, report.Idle, report.Value, report.Writes, report.Seconds, order, report.Summary, [.. report.Reads], [.. report.Readings]);
+            nodes[id] = new LiveNode(ran, false, value, 0, 0, order, "", [], []);
         }
 
-        LivePose? watched = ReadWatched(instance);
-        return new LiveGraph(graph.RunCount, instance.Lod, nodes, watched);
+        return new LiveGraph(graph.RunCount, instance.Lod, nodes, null);
     }
 
-    private static void Apply(PoseGraphInstance instance, bool nodes, string? watched)
+    private LivePose? ReadPose(Entity entity)
     {
-        instance.MeasuresCost = nodes;
-        string? node = nodes ? watched : null;
-        if (instance.WatchedNode != node)
-        {
-            instance.WatchedNode = node;
-        }
-    }
-
-    /// <summary>The watched node's pose in the model's space, joints it was not worked out at left at the rest pose's places.</summary>
-    private static LivePose? ReadWatched(PoseGraphInstance instance)
-    {
-        if (instance.WatchedPose is not { } local)
-        {
-            return null;
-        }
-
-        Skeleton skeleton = instance.Graph.Body.Skeleton;
-        JointTransform[] model = new JointTransform[local.JointCount];
-        PoseMath.ToModel(local, skeleton.Parents, model);
-        Vector3[] joints = [.. model.Select(static joint => joint.Translation)];
-        int[] parents = skeleton.Parents.ToArray();
-        return new LivePose(joints, parents);
-    }
-
-    private static LivePose? ReadPose(AnimationSystem animation, Entity entity)
-    {
-        if (!animation.TryGetPose(entity, out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose) || pose.Length == 0)
+        ReadOnlySpan<JointTransform> pose = Animators.GetModelPose(entity);
+        Skeleton? skeleton = Animators.GetSkeleton(entity);
+        if (skeleton is null || pose.Length == 0)
         {
             return null;
         }

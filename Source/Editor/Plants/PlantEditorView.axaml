@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:plants="using:Straylight.Editor.Plants"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Plants.PlantEditorView"
+             x:DataType="plants:PlantEditorViewModel">
+  <!-- The plant fills the working area; what the preview alone has, its wind, season and turning, is on the bar at its foot. -->
+  <Panel Background="{DynamicResource EditorPreviewBrush}" ClipToBounds="True">
+    <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" AutomationProperties.Name="The plant" />
+    <TextBlock Classes="muted" Text="The game draws nothing here, so the plant can't be shown." HorizontalAlignment="Center" VerticalAlignment="Center"
+               IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+    <Border Classes="viewportBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2">
+        <TextBlock Classes="muted small" Text="Wind" VerticalAlignment="Center" />
+        <inspector:DragNumberBox Width="96" Value="{Binding Wind}" Unit="m/s" Minimum="0" Maximum="30" Step="1" Format="0" AutomationProperties.Name="Wind" />
+        <TextBlock Classes="muted small" Text="Season" VerticalAlignment="Center" />
+        <inspector:DragNumberBox Width="140" Value="{Binding Season}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" AutomationProperties.Name="Season" />
+        <TextBlock Classes="small" Width="52" Text="{Binding SeasonName}" VerticalAlignment="Center" />
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsTurning}" ToolTip.Tip="Turn the plant" AutomationProperties.Name="Turn the plant">
+          <PathIcon Data="{x:Static shell:LucideIcons.Rotate}" />
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

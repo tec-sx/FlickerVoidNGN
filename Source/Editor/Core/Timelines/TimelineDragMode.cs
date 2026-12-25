@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>What a drag on a timeline does as the pointer moves.</summary>
 public enum TimelineDragMode

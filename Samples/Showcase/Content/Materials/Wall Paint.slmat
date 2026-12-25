@@ -1,0 +1,16 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "texture": "Textures/Plaster.png",
+    "textureScale": 0.3,
+    "tint": [
+      1.25,
+      1.42,
+      1.24
+    ],
+    "variation": 0.3,
+    "variationScale": 1.4,
+    "wrap": 0.3,
+    "rampSoftness": 0.9
+  }
+}

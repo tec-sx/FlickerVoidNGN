@@ -1,12 +1,12 @@
-using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.EngineLegacy.Animation;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 /// <summary>
 /// Builds the Timelines view of a humanoid setup as board 12 draws it, counting the edits it reports: Use.Door (the actor reaches
@@ -18,7 +18,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
 {
     public PoseGraphFile Setup { get; } = CreateSetup();
 
-    public const string Path = "Animations/Humanoid/Humanoid.fvanim";
+    public const string Path = "Animations/Humanoid/Humanoid.slanim";
 
     public FakeTimelinePreview Preview { get; } = new();
 
@@ -28,8 +28,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
 
     public SetupTimelinesViewModel Build()
     {
-        DataTypes types = new();
-        types.AddPoseGraphTypes();
+        SetupTypes types = SetupTestTypes.Create();
         return new SetupTimelinesViewModel(Path, Setup, () => Edits++, types, preview: Preview, standIns: StandIns);
     }
 
@@ -46,7 +45,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
 
     private static PoseGraphFile CreateSetup()
     {
-        PoseGraphFile setup = new() { Skeleton = "Skeletons/Humanoid.fvskeleton", Scopes = ["FullBody", "UpperBody"] };
+        PoseGraphFile setup = new() { Skeleton = "Skeletons/Humanoid.slskeleton", Scopes = ["FullBody", "UpperBody"] };
         setup.Timelines["Use.Door"] = CreateDoor();
         setup.Timelines["Use.Door_OneHand"] = CreateShort(2.55f);
         setup.Timelines["Use.Lever"] = CreateShort(1.9f);
@@ -63,12 +62,12 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
 
     private static TimelineFile CreateDoor()
     {
-        TimelineFile door = new() { Motion = new Tag("Use.Door"), CutUntil = "Interact.Use" };
+        TimelineFile door = new() { Motion = SetupTags.Get("Use.Door"), CutUntil = "Interact.Use" };
         door.Bindings.Add(new TimelineBinding { Name = "Actor", Source = TimelineBindingSource.Player });
         door.Bindings.Add(new TimelineBinding { Name = "Door", Source = TimelineBindingSource.Target });
         TimelineLane body = new() { Binding = "Actor", Kind = TimelineLaneKind.Play, Scope = "FullBody" };
-        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/Reach_Door.fvclip", Start = 0, Length = 0.9f });
-        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/OpenDoor.fvclip", Start = 0.6f, Length = 1.8f });
+        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/Reach_Door.slclip", Start = 0, Length = 0.9f });
+        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/OpenDoor.slclip", Start = 0.6f, Length = 1.8f });
         TimelineLane warp = new() { Binding = "Actor", Kind = TimelineLaneKind.Warp };
         warp.Clips.Add(new WarpClip { Start = 0, Length = 0.5f, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } });
         warp.Clips.Add(new WarpClip { Joint = "Hand.Right", Start = 0.7f, Length = 0.6f, BlendIn = 0.1f, BlendOut = 0.15f, Target = new TimelinePlace { Binding = "Door", Place = "Handle" } });
@@ -80,7 +79,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
         events.Events.Add(new TimelineEvent { Name = "Sound.Door.Handle", Time = 0.9f });
         events.Events.Add(new TimelineEvent { Name = "Interact.Use", Time = 1.3f });
         TimelineLane swing = new() { Binding = "Door", Kind = TimelineLaneKind.Play, Scope = "Swing" };
-        swing.Clips.Add(new PlayClip { Plays = "Animations/Doors/Door_Swing.fvclip", Start = 1.3f, Length = 1.1f });
+        swing.Clips.Add(new PlayClip { Plays = "Animations/Doors/Door_Swing.slclip", Start = 1.3f, Length = 1.1f });
         TimelineLane opened = new() { Binding = "Door", Kind = TimelineLaneKind.Events };
         opened.Events.Add(new TimelineEvent { Name = "Door.Opened", Time = 2.2f });
         door.Lanes.AddRange([body, warp, look, reach, events, swing, opened]);
@@ -92,7 +91,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
         TimelineFile timeline = new();
         timeline.Bindings.Add(new TimelineBinding { Name = "Actor", Source = TimelineBindingSource.Player });
         TimelineLane body = new() { Binding = "Actor", Kind = TimelineLaneKind.Play, Scope = "FullBody" };
-        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/Use.fvclip", Length = length });
+        body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/Use.slclip", Length = length });
         timeline.Lanes.Add(body);
         return timeline;
     }

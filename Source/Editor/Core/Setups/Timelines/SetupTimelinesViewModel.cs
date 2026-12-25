@@ -2,22 +2,19 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Editor.Core.Setups.Files;
+using CompiledTimeline = Straylight.Framework.Animation.Timelines.Timeline;
+using KitLane = Straylight.Editor.Core.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Runtime.Data;
-
-using CompiledTimeline = FlickerVoid.EngineLegacy.Animation.Timelines.Timeline;
-using KitLane = FlickerVoid.Editor.Core.Timelines.TimelineLane;
-using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
-
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// The setup editor's Timelines view (board 12): the timelines open in tabs, the chosen one's bindings over their lanes on the
@@ -44,7 +41,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     private readonly string _path;
     private readonly PoseGraphFile _setup;
     private readonly Action _edited;
-    private readonly DataTypes _types;
+    private readonly SetupTypes _types;
     private readonly FindContentFiles? _files;
     private readonly ITimelinePreview? _preview;
     private readonly ITimelineStandIns _standIns;
@@ -65,7 +62,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         string path,
         PoseGraphFile setup,
         Action edited,
-        DataTypes types,
+        SetupTypes types,
         FindContentFiles? files = null,
         ITimelinePreview? preview = null,
         ITimelineStandIns? standIns = null)
@@ -87,6 +84,18 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             Open(first);
         }
     }
+
+    /// <summary>Whether what the lanes play is held against the setup's scopes and nodes; an act's roles have a setup each.</summary>
+    public bool ChecksSetup { get; init; } = true;
+
+    /// <summary>The theme's colour of a binding's header by its name, for an act's roles; none is as plain as a setup's.</summary>
+    public IReadOnlyDictionary<string, string> Tints { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The icon of a binding's header by its name, where it is another than its source's.</summary>
+    public IReadOnlyDictionary<string, string> Icons { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The binding picked by its header, which a new lane goes under.</summary>
+    public string PickedBinding { get; private set; } = "";
 
     /// <summary>The name of the timeline shown, or empty for none.</summary>
     [ObservableProperty]
@@ -206,12 +215,51 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         ShowLanes();
     }
 
+    /// <summary>Folds the lanes of all but the binding, or opens all again when it is alone already.</summary>
+    public void ToggleAlone(string binding)
+    {
+        HashSet<string> others = new HashSet<string>(StringComparer.Ordinal);
+        foreach (TimelineHeaderRow row in Rows)
+        {
+            if (row.IsBinding && row.Binding != binding)
+            {
+                others.Add(row.Binding);
+            }
+        }
+
+        bool isAlone = _folded.SetEquals(others);
+        _folded.Clear();
+        if (!isAlone)
+        {
+            _folded.UnionWith(others);
+        }
+
+        ShowLanes();
+    }
+
+    /// <summary>Draws the lanes again where the clips were moved in the file by its owner, keeping what is picked.</summary>
+    public void ShowMoved()
+    {
+        ShowLanes();
+        ShowTimes();
+    }
+
+    /// <summary>Picks a binding, which a new lane goes under.</summary>
+    public void PickBinding(string binding)
+    {
+        PickedBinding = binding;
+        SelectedLane = null;
+        Timeline.Select(null);
+        MarkHeaders();
+    }
+
     /// <summary>Picks a lane by its header, where a new clip goes; a binding's header picks its first lane.</summary>
     public void SelectHeader(TimelineHeaderRow row)
     {
         TimelineLane? lane = row.Lane ?? File?.Lanes.FirstOrDefault(lane => lane.Binding == row.Binding);
         Timeline.Select(null);
         SelectedLane = lane;
+        PickedBinding = row.Binding;
         MarkHeaders();
     }
 
@@ -256,7 +304,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             return;
         }
 
-        string? binding = SelectedLane?.Binding ?? file.Bindings.FirstOrDefault()?.Name;
+        string? binding = SelectedLane?.Binding ?? file.Bindings.FirstOrDefault(found => found.Name == PickedBinding)?.Name ?? file.Bindings.FirstOrDefault()?.Name;
         if (binding is null)
         {
             return;
@@ -528,8 +576,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         TimelineHeaderRow header = new(row, binding, null)
         {
             Title = binding,
-            Icon = TimelineLabels.Icon(source),
-            Tint = "EditorHintBrush",
+            Icon = Icons.GetValueOrDefault(binding) ?? TimelineLabels.Icon(source),
+            Tint = Tints.GetValueOrDefault(binding) ?? "EditorHintBrush",
             Height = BindingHeight,
             IsFolded = _folded.Contains(binding),
         };
@@ -626,7 +674,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     {
         foreach (TimelineHeaderRow header in Rows)
         {
-            header.IsSelected = header.Lane is not null && header.Lane == SelectedLane;
+            bool isPicked = header.Lane is null && SelectedLane is null && header.Binding == PickedBinding;
+            header.IsSelected = isPicked || (header.Lane is not null && header.Lane == SelectedLane);
         }
     }
 
@@ -718,12 +767,13 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
 
     private string FindNewLimb()
     {
-        if (File?.Stance is { Limb.Length: > 0 } stance)
+        if (TimelineStances.Get(File) is { Limb.Length: > 0 } stance)
         {
             return stance.Limb;
         }
 
-        return FindIkLimb();
+        string limb = FindIkLimb();
+        return limb.Length == 0 && _limbs.Count > 0 ? _limbs[0] : limb;
     }
 
     /// <summary>What the setup reports its timeline can't do, without refusing it; nothing for a timeline it refuses, which the preview says.</summary>
@@ -731,7 +781,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     {
         try
         {
-            CompiledTimeline compiled = CompiledTimeline.Compile(Chosen, file, _setup.Scopes, _setup.Nodes);
+            CompiledTimeline compiled = CompiledTimeline.Compile(Chosen, file, ChecksSetup ? _setup.Scopes : null, ChecksSetup ? _setup.Nodes : null);
             return compiled.Problems;
         }
         catch (Exception exception) when (exception is InvalidDataException or KeyNotFoundException)
@@ -773,7 +823,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     /// <summary>Whether the place names an entity nested under the binding's stand-in that it lacks; roles and joints are never lacked.</summary>
     private bool LacksPlace(TimelinePlace place, Dictionary<string, IReadOnlyList<string>> places)
     {
-        if (place.Place.Length == 0 || place.Place == TimelinePlace.Reach || place.Place == TimelinePlace.Stand || PreviewEntity(place.Binding) is null)
+        if (place.Place.Length == 0 || place.Place == TimelinePlace.Reach || place.Place == TimelineStances.Stand || PreviewEntity(place.Binding) is null)
         {
             return false;
         }
@@ -818,9 +868,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     /// <summary>A copy of a timeline, through its file form, sharing nothing with it.</summary>
     private TimelineFile Copy(TimelineFile timeline)
     {
-        JsonTypeInfo typeInfo = _types.Options.GetTypeInfo(typeof(TimelineFile));
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(timeline, typeInfo);
-        return (TimelineFile)JsonSerializer.Deserialize(bytes, typeInfo)!;
+        return _types.Copy(timeline);
     }
 
     /// <summary>After an edit: the preview plays the edited setup, the tab is marked unsaved and the file is kept unsaved.</summary>

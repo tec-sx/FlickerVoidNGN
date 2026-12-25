@@ -1,33 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Numerics;
 
-using Arch.Core;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Tests.Scenes;
 
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Audio.Sounds;
-using FlickerVoid.EngineLegacy.Cameras.Triggers;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+namespace Straylight.Editor.Core.Tests.Music;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
-
-/// <summary>Builds a world of music areas, each a box of 8 by 3 by 8 metres standing on the ground, and a listener placed in it.</summary>
+/// <summary>Builds a scene of music areas, each a box of 8 by 3 by 8 metres around its place activated by the role Role.Fox, and a fox with that role.</summary>
 internal sealed class ListenerAreasTestsBuilder : IDisposable
 {
-    public World World { get; } = World.Create();
+    private readonly EditorSceneTestsBuilder _scene = new EditorSceneTestsBuilder();
+    private readonly List<string> _entries = new List<string>();
+    private int _next = 1;
 
-    public Entity WithArea(string name, Vector3 position, params string[] asks)
+    public ListenerAreasTestsBuilder WithArea(string name, Vector3 position, string kind)
     {
-        Transform transform = new() { Position = position };
-        TriggerArea area = new() { Size = new Vector3(8, 3, 8), Offset = new Vector3(0, 1.5f, 0) };
-        MusicArea music = new() { Asks = [.. asks.Select(ask => new Tag(ask))] };
-        return World.Create(transform, area, music, new EntityName(name));
+        string entry = "{ \"id\": \"" + NextId() + "\", \"name\": \"" + name + "\", \"transform\": { \"position\": " + Write(position) + " }, "
+            + "\"trigger\": { \"kind\": \"" + kind + "\", \"activatedBy\": \"Role.Fox\", \"shape\": { \"box\": [4, 1.5, 4] } } }";
+        _entries.Add(entry);
+        return this;
     }
 
-    public Entity WithListener(Vector3 position)
+    public ListenerAreasTestsBuilder WithListener(Vector3 position)
     {
-        Transform transform = new() { Position = position };
-        return World.Create(transform, new AudioListener(), new EntityName("Fox"));
+        string entry = "{ \"id\": \"" + NextId() + "\", \"name\": \"Fox\", \"transform\": { \"position\": " + Write(position) + " }, \"tags\": [ \"Role.Fox\" ] }";
+        _entries.Add(entry);
+        return this;
     }
 
-    public void Dispose() => World.Dispose();
+    public ListenerAreasTestsBuilder WithEntity(string name, Vector3 position)
+    {
+        string entry = "{ \"id\": \"" + NextId() + "\", \"name\": \"" + name + "\", \"transform\": { \"position\": " + Write(position) + " } }";
+        _entries.Add(entry);
+        return this;
+    }
+
+    public EditorScene Build()
+    {
+        string entities = string.Join(", ", _entries);
+        return _scene.Open("Scenes/Areas.slscene", entities);
+    }
+
+    public void Dispose()
+    {
+        _scene.Dispose();
+    }
+
+    private string NextId()
+    {
+        string id = _next.ToString("x16", CultureInfo.InvariantCulture);
+        _next++;
+        return id;
+    }
+
+    private static string Write(Vector3 point)
+    {
+        return string.Format(CultureInfo.InvariantCulture, "[{0}, {1}, {2}]", point.X, point.Y, point.Z);
+    }
 }

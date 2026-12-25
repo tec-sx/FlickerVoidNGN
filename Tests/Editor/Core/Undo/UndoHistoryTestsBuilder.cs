@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Undo;
+using Straylight.Editor.Core.Undo;
 
-namespace FlickerVoid.Editor.Core.Tests.Undo;
+namespace Straylight.Editor.Core.Tests.Undo;
 
 /// <summary>Builds a history over one number, edited through steps that set it.</summary>
 internal sealed class UndoHistoryTestsBuilder

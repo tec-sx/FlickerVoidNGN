@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>
 /// A number curve in the curve view: shown as it is edited, and handed to <c>committed</c> once an edit is done; with a

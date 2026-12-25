@@ -1,0 +1,24 @@
+{
+  "$format": 1,
+  "extends": "Kits/Creatures/Volant/Bird.slcharacter",
+  "prototype": {
+    "kind": "Volant",
+    "gender": "Male",
+    "height": 1.8,
+    "weight": 75,
+    "size": 1,
+    "tail": true,
+    "tailSegments": 5,
+    "wingSpan": 1.6,
+    "legs": 2,
+    "skipped": [],
+    "clips": "Animations/New Volant"
+  },
+  "skeleton": "Kits/Creatures/Volant/Volant.slskeleton",
+  "parts": {
+    "Body": {
+      "kind": "skin",
+      "mesh": "Characters/New Volant.glb"
+    }
+  }
+}

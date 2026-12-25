@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A number with both limits, which the view drags across them in about two hundred steps as well as taking typed values.</summary>
 public sealed class RangedNumberFieldViewModel(IEditableValue property) : NumberFieldViewModel(property)

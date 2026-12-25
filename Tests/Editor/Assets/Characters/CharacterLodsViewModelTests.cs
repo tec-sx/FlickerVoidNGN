@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Actors;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterLodsViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -46,7 +46,7 @@ public sealed class CharacterLodsViewModelTests : IDisposable
         tool.Lods.ChooseMaxWeightsCommand.Execute(2);
 
         CharacterToolViewModel reopened = _builder.OpenTool(Hero);
-        CharacterLod lod = reopened.Document.File.Lods.Single();
+        ActorLod lod = reopened.Document.File.Lods.Single();
         lod.Drop.Should().Equal("Twist", "Fingers");
         lod.Keep.Should().Equal("index_metacarpal_l");
         lod.SwitchBelow.Should().BeApproximately(0.3f, 1e-5f);
@@ -82,9 +82,9 @@ public sealed class CharacterLodsViewModelTests : IDisposable
 
         tool.Lods.Meshes.Single(static row => row.Part == "Body").KeepPercent = 25;
 
-        JsonObject settings = _builder.ReadHeld("Characters/Body.glb.fvimport");
+        JsonObject settings = _builder.ReadHeld("Characters/Body.glb.slimport");
         settings["lods"]!.AsArray().Select(static share => share!.GetValue<float>()).Should().Equal(0.5f, 0.25f);
-        _builder.ReadHeld("Characters/Coat.glb.fvimport")["lods"]!.AsArray().Should().HaveCount(2);
+        _builder.ReadHeld("Characters/Coat.glb.slimport")["lods"]!.AsArray().Should().HaveCount(2);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class CharacterLodsViewModelTests : IDisposable
         CharacterLodMeshRow coat = tool.Lods.Meshes.Single(static row => row.Part == "Coat");
         coat.File = "Characters/Coat_1.glb";
 
-        CharacterLod lod = _builder.OpenTool(Hero).Document.File.Lods.Single();
+        ActorLod lod = _builder.OpenTool(Hero).Document.File.Lods.Single();
         lod.Meshes["Body"].Keep.Should().BeApproximately(0.33f, 1e-5f);
         lod.Meshes["Coat"].File.Should().Be("Characters/Coat_1.glb");
     }

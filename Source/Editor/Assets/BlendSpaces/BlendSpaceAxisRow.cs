@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using Straylight.Framework.Animation.BlendSpaces;
 
-namespace FlickerVoid.Editor.Assets.BlendSpaces;
+namespace Straylight.Editor.Assets.BlendSpaces;
 
 /// <summary>
 /// A blend space's axis as the Dimensions card lists it: its letter, its parameter, what it measures and its range, the build's

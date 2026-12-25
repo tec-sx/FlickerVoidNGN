@@ -3,9 +3,9 @@ using System.Text.Json;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// The Timelines view's preview: the level's entity each binding is shown with (its stand-in, kept per timeline apart from the

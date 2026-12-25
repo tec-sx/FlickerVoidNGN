@@ -3,11 +3,10 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>
 /// One parameter the shader or the material's master declares, read from the material being edited, else from the parent that

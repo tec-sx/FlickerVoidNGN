@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A value a field edits, such as a component's property or a material's parameter.</summary>
 public interface IEditableValue

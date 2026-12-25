@@ -1,35 +1,33 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Caching;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.Tools.ShaderCompiler;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Tools.Builder.Caching;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
+using Straylight.Tools.ShaderCompiler;
 
-namespace FlickerVoid.Tools.Builder.Shaders;
+namespace Straylight.Tools.Builder.Shaders;
 
 /// <summary>
-/// Compiles <c>Name.fvshader</c> assets: each listed entry point of <c>Name.hlsl</c> becomes <c>Name.EntryPoint.spv</c>.
+/// Compiles <c>Name.slshader</c> assets: each listed entry point of <c>Name.hlsl</c> becomes <c>Name.EntryPoint.spv</c>.
 /// The HLSL and the files it includes are recorded as dependencies. Declared material parameters are written to
-/// <c>Name.fvparams</c>, where the renderer and the editor read them.
+/// <c>Name.slparams</c>, where the renderer and the editor read them.
 /// </summary>
 public sealed class ShaderImporter(IShaderCompiler compiler) : IAssetImporter
 {
-    private const string Extension = ".fvshader";
-
     public string Name => "Shader";
 
-    public int Version => 3;
+    public int Version => 4;
 
-    public IReadOnlyList<string> Extensions { get; } = [Extension];
+    public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Shader];
 
     public void Import(AssetImportContext context)
     {
         string json = File.ReadAllText(context.SourceFullPath);
         ShaderAssetData asset = JsonSerializer.Deserialize(json, BuilderJsonContext.Default.ShaderAssetData)
             ?? throw new InvalidDataException($"{context.SourcePath} is empty.");
-        string name = context.SourcePath[..^Extension.Length];
-        string hlslPath = context.SourceFullPath[..^Extension.Length] + ".hlsl";
+        string name = context.SourcePath[..^ContentFiles.Shader.Length];
+        string hlslPath = context.SourceFullPath[..^ContentFiles.Shader.Length] + ".hlsl";
         ShaderIncludes.Record(context, hlslPath);
         string code = File.ReadAllText(hlslPath);
 
@@ -49,8 +47,8 @@ public sealed class ShaderImporter(IShaderCompiler compiler) : IAssetImporter
         if (asset.Parameters is { Count: > 0 } parameters)
         {
             ShaderParameters declared = new() { Parameters = parameters };
-            string parametersPath = context.GetOutputPath($"{name}.fvparams");
-            byte[] parametersJson = JsonSerializer.SerializeToUtf8Bytes(declared, RenderingJsonContext.Default.ShaderParameters);
+            string parametersPath = context.GetOutputPath(name + ContentFiles.ShaderParameters);
+            byte[] parametersJson = JsonSerializer.SerializeToUtf8Bytes(declared, FormatsJsonContext.Default.ShaderParameters);
             File.WriteAllBytes(parametersPath, parametersJson);
         }
     }

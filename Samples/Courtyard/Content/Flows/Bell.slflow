@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    { "id": "start", "type": "start" },
+    { "id": "later", "type": "wait", "seconds": 4 },
+    { "id": "rung", "type": "applyEffects", "effects": [ { "type": "setFact", "fact": "Bell.Rung", "value": true }, { "type": "playSound", "sound": "Sounds/Bell.slsound" },
+      { "type": "shakeCamera", "strength": 0.3, "seconds": 0.8 }, { "type": "breakProp", "entity": "0000000000000014" } ] },
+    { "id": "ring", "type": "ring", "signal": "Signal.Bell" },
+    { "id": "closer", "type": "switchCamera", "switch": "push", "camera": "000000000000000b", "transition": { "type": "blend", "seconds": 1.2 } },
+    { "id": "look", "type": "wait", "seconds": 1.5 },
+    { "id": "back", "type": "switchCamera", "switch": "pop", "transition": { "type": "dissolve", "seconds": 1 } },
+    { "id": "end", "type": "end" }
+  ],
+  "links": [
+    { "from": "start", "to": "later" },
+    { "from": "later", "to": "rung" },
+    { "from": "rung", "to": "ring" },
+    { "from": "ring", "to": "closer" },
+    { "from": "closer", "to": "look" },
+    { "from": "look", "to": "back" },
+    { "from": "back", "to": "end" }
+  ]
+}

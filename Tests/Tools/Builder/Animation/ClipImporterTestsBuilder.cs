@@ -1,15 +1,12 @@
 using System.Numerics;
-
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Poses;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.Tools.Builder.Animation;
-using FlickerVoid.Tools.Builder.Tests.Models;
-
 using SharpGLTF.Schema2;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Animation;
+using Straylight.Tools.Builder.Tests.Models;
 
-namespace FlickerVoid.Tools.Builder.Tests.Animation;
+namespace Straylight.Tools.Builder.Tests.Animation;
 
 /// <summary>
 /// Builds an asset builder with the clip importer under test, over new temporary source and output folders that are deleted
@@ -31,10 +28,10 @@ internal sealed class ClipImporterTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Writes the model's import settings (<c>Name.glb.fvimport</c>).</summary>
+    /// <summary>Writes the model's import settings (<c>Name.glb.slimport</c>).</summary>
     public ClipImporterTestsBuilder WithModelSettings(string modelPath, string json)
     {
-        string path = ModelImportSettings.GetPath(modelPath);
+        string path = modelPath + ContentFiles.ModelSettings;
         _files.WriteSource(path, json);
         return this;
     }
@@ -52,7 +49,7 @@ internal sealed class ClipImporterTestsBuilder : IDisposable
     /// <summary>Reads the clip built from the clip file at <paramref name="path"/>.</summary>
     public Clip ReadClip(string path)
     {
-        string builtPath = path + ClipBinary.BuiltSuffix;
+        string builtPath = path + ContentFiles.BuiltClipSuffix;
         string fullPath = Path.Combine(_files.OutputDirectory, builtPath);
         using FileStream stream = File.OpenRead(fullPath);
         return ClipBinary.Read(stream);

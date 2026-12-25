@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
+  </ItemGroup>
+  <!-- Builds the extension's props into Content/Extensions/Props beside the tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

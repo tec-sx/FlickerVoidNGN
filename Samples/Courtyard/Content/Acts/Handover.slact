@@ -1,0 +1,51 @@
+// Something small goes from one hand to another: the giver stays where they are and lifts it, the taker reaches a moment later, takes it
+// in and looks it over. Its last event is whose it is then.
+{
+  "tag": "Act.Handover",
+  "patience": 30,
+  "roles": [ { "name": "Taker" }, { "name": "Giver" } ],
+  "things": [ { "name": "Apple" } ],
+  "spot": { "at": "Giver", "turnToPicture": 60 },
+  "versions": [
+    {
+      "name": "Standing",
+      "marks": {
+        "Taker": { "at": [0, -1.05], "fit": { "limb": "Arm.Right", "meet": "Taking" } },
+        "Giver": { "at": [0, 0], "facing": 180 }
+      },
+      "meets": {
+        "Giving": { "at": [-0.035, -0.4], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.26 },
+        "Taking": { "at": [0.035, -0.64], "joint": "upperarm_r", "of": ["Taker", "Giver"], "height": -0.24 }
+      },
+      "enter": {
+        "cutUntil": "Use",
+        "lanes": [
+          { "binding": "Giver", "kind": "play", "scope": "FullBody",
+            "clips": [ { "type": "play", "plays": "Clips/Give.slclip", "start": 0, "length": 3, "blendIn": 0.2, "blendOut": 0.4 } ] },
+          { "binding": "Taker", "kind": "play", "scope": "FullBody",
+            "clips": [ { "type": "play", "plays": "Clips/Take.slclip", "start": 0, "length": 3.2, "blendIn": 0.2, "blendOut": 0.4 } ] },
+          { "binding": "Giver", "kind": "reach",
+            "clips": [ { "type": "reach", "limb": "Arm.Right", "target": { "binding": "Spot", "place": "Giving" }, "start": 0.3, "length": 1.9, "blendIn": 0.8, "blendOut": 0.6 } ] },
+          { "binding": "Taker", "kind": "reach",
+            "clips": [ { "type": "reach", "limb": "Arm.Right", "target": { "binding": "Spot", "place": "Taking" }, "start": 0.7, "length": 1.4, "blendIn": 0.7, "blendOut": 0.6 } ] },
+          { "binding": "Giver", "kind": "attach",
+            "clips": [ { "type": "attach", "item": "Apple", "socket": "hand_r", "offset": [0, -0.13, 0.03], "start": 0, "length": 1.5 } ] },
+          { "binding": "Taker", "kind": "attach",
+            "clips": [ { "type": "attach", "item": "Apple", "socket": "hand_r", "offset": [0, -0.13, 0.03], "start": 1.5, "length": 1.7 } ] },
+          { "binding": "Giver", "kind": "look",
+            "clips": [
+              { "type": "look", "target": { "binding": "Apple" }, "start": 0, "length": 0.6, "blendIn": 0.2, "blendOut": 0.1 },
+              { "type": "look", "target": { "binding": "Taker", "place": "head" }, "start": 0.6, "length": 2.6, "blendIn": 0.1, "blendOut": 0.4 } ] },
+          { "binding": "Taker", "kind": "look",
+            "clips": [
+              { "type": "look", "target": { "binding": "Giver", "place": "head" }, "start": 0, "length": 0.9, "blendIn": 0.2, "blendOut": 0.1 },
+              { "type": "look", "target": { "binding": "Apple" }, "start": 0.9, "length": 1.4, "blendIn": 0.1, "blendOut": 0.1 },
+              { "type": "look", "target": { "binding": "Giver", "place": "head" }, "start": 2.3, "length": 0.9, "blendIn": 0.1, "blendOut": 0.4 } ] },
+          { "binding": "Taker", "kind": "events", "events": [ { "name": "Use", "time": 1.5 } ] },
+          { "binding": "Apple", "kind": "events",
+            "events": [ { "name": "Kept", "time": 3.1, "effects": [ { "type": "pickUp" } ] } ] }
+        ]
+      }
+    }
+  ]
+}

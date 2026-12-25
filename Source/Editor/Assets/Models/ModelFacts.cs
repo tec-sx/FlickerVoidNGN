@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Tools.Builder.Formats;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
 
 using StbImageSharp;
 
-namespace FlickerVoid.Editor.Assets.Models;
+namespace Straylight.Editor.Assets.Models;
 
 /// <summary>
 /// What a glTF model holds, as the import popup shows it: the triangles drawn at each level of detail its nodes name (as the
@@ -73,7 +73,7 @@ public sealed record ModelFacts
             }
         }
 
-        MeshLevels levels = MeshLods.Plan(partNodes);
+        MeshLevels levels = MeshLevels.Plan(partNodes);
         int[] drawn = new int[levels.Count];
         for (int level = 0; level < levels.Count; level++)
         {

@@ -1,11 +1,14 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.EngineLegacy.Runtime.Geometry;
-using FlickerVoid.EngineLegacy.Rendering.Cameras;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Engine.Services.Mathematics;
 
-namespace FlickerVoid.Editor.Core.Tests.Cameras;
+using Straylight.Engine.Graphics.Cameras;
+using Straylight.Framework.Entities;
+
+using CameraProjection = Straylight.Editor.Core.Cameras.CameraProjection;
+
+namespace Straylight.Editor.Core.Tests.Cameras;
 
 public sealed class EditorCameraTests
 {
@@ -215,11 +218,10 @@ public sealed class EditorCameraTests
         camera.FieldOfView = 90;
         camera.Projection = CameraProjection.Orthographic;
 
-        Camera view = camera.ToCamera();
+        CameraSetup view = camera.ToSetup();
 
-        view.Projection.Should().Be(CameraProjection.Orthographic);
-        view.FieldOfView.Should().Be(90);
-        view.OrthographicHeight.Should().BeApproximately(20, Precision);
+        view.Projection.Kind.Should().Be(ProjectionKind.Orthographic);
+        view.Projection.OrthographicHeight.Should().BeApproximately(20, Precision);
     }
 
     [Fact]
@@ -240,10 +242,10 @@ public sealed class EditorCameraTests
         camera.Projection = CameraProjection.Orthographic;
 
         Transform transform = camera.ToTransform();
-        Camera view = camera.ToCamera();
+        CameraSetup view = camera.ToSetup();
 
         float eyeDistance = transform.Position.Length();
-        eyeDistance.Should().BeApproximately(view.FarPlane / 2, Precision);
+        eyeDistance.Should().BeApproximately(view.Projection.FarPlane / 2, Precision);
         transform.Rotation.Should().Be(camera.Rotation);
     }
 

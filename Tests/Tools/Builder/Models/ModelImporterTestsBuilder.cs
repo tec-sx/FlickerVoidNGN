@@ -1,11 +1,11 @@
-using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 /// <summary>
 /// Builds an asset builder with the model importer under test, over new temporary source and output folders that are deleted
@@ -34,10 +34,10 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Writes the model's import settings, <c>Name.glb.fvimport</c>, beside it.</summary>
+    /// <summary>Writes the model's import settings, <c>Name.glb.slimport</c>, beside it.</summary>
     public ModelImporterTestsBuilder WithSettings(string modelPath, string json)
     {
-        string fullPath = CreateFolderFor(modelPath + ModelImportSettings.Extension);
+        string fullPath = CreateFolderFor(modelPath + ContentFiles.ModelSettings);
         File.WriteAllText(fullPath, json);
         return this;
     }

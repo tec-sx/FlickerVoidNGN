@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Setups.Live;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Live;
+namespace Straylight.Editor.Core.Tests.Setups.Live;
 
 /// <summary>Characters the tests play by hand: each Play moves time on, and Read gives the frame the test set for it.</summary>
 internal sealed class FakeLiveCharacters : ILiveCharacters

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets;
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// A kind of content file as the editor knows it: the name its filter shows, the extensions that mark it, its icon (a
@@ -20,9 +20,12 @@ public sealed class AssetType(string name, string icon, string color, params str
 
     /// <summary>
     /// Whether files of this type are creations, which own the files named after them with any extension (Van.blend and Van.png for
-    /// Van.fvvehicle); any other file owns only the files named after its whole name (Paper.png.fvtexture for Paper.png).
+    /// Van.slvehicle); any other file owns only the files named after its whole name (Paper.png.sltexture for Paper.png).
     /// </summary>
     public bool IsCreation { get; init; }
+
+    /// <summary>Whether a new file of it opens at once, as its editor is where it is made.</summary>
+    public bool OpensNew { get; init; }
 
     /// <summary>Whether the path ends in one of the type's extensions, ignoring case.</summary>
     public bool Marks(string path)

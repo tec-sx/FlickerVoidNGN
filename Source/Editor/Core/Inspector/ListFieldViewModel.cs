@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>A string array property, such as a material per mesh part: a line per item (an asset picker when the list names content files), added and removed one by one; an empty optional list is null.</summary>
 public sealed partial class ListFieldViewModel(IEditableValue property, Func<IReadOnlyList<string>>? find) : FieldViewModel(property)

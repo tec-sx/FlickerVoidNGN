@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Starts a built game in a process of its own.</summary>
 public interface IGameLauncher

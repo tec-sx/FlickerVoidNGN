@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Opens a project's solution in the newest Visual Studio installed (found by <c>vswhere</c>), else in whatever the system opens solutions with.</summary>
 public static class VisualStudio

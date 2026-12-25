@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>What a transport bar plays and shows: whether it plays and loops, where it is, and play, pause and stop.</summary>
 public interface ITransport : INotifyPropertyChanged

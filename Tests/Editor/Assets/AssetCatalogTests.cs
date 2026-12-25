@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 public sealed class AssetCatalogTests : IDisposable
 {
@@ -7,16 +7,15 @@ public sealed class AssetCatalogTests : IDisposable
     public void Dispose() => _builder.Dispose();
 
     [Theory]
-    [InlineData("Scenes/Room.fvscene", "Scene")]
+    [InlineData("Scenes/Room.slscene", "Scene")]
     [InlineData("Room.glb", "Model")]
-    [InlineData("Paint/Wall.fvmat", "Material")]
+    [InlineData("Paint/Wall.slmat", "Material")]
     [InlineData("Paper.png", "Texture")]
     [InlineData("Wall.reb", "Texture")]
     [InlineData("Mesh.hlsl", "Shader")]
-    [InlineData("Mesh.fvshader", "Shader")]
-    [InlineData("Moods/Night.fvmood", "Mood")]
-    [InlineData("Canvases/Paper.fvcanvas", "Canvas")]
-    [InlineData("Vans/Van.fvvehicle", "Vehicle")]
+    [InlineData("Mesh.slshader", "Shader")]
+    [InlineData("Moods/Night.slmood", "Mood")]
+    [InlineData("Characters/Fox.slcharacter", "Character")]
     [InlineData("Notes.txt", "Other")]
     public void TellsTheTypeOfAnAssetFromItsName(string path, string type)
     {
@@ -31,12 +30,12 @@ public sealed class AssetCatalogTests : IDisposable
     public void TellsAnAmbienceFromMusicByItsTempoOfNone()
     {
         AssetCatalog catalog = _builder
-            .WithFile("Music/Street.fvmusic", """{ "tempo": 96, "layers": [] }""")
-            .WithFile("Music/Bed.fvmusic", """
+            .WithFile("Music/Street.slmusic", """{ "tempo": 96, "layers": [] }""")
+            .WithFile("Music/Bed.slmusic", """
                 // The street's bed, with a comment as content files may have.
                 { "layers": [], "tempo": 0, }
                 """)
-            .WithFile("Music/Plain.fvmusic", "{}")
+            .WithFile("Music/Plain.slmusic", "{}")
             .Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, type: null, text: "");
@@ -49,8 +48,11 @@ public sealed class AssetCatalogTests : IDisposable
     [Theory]
     [InlineData("Paper.png", true)]
     [InlineData("Brick.jpg", true)]
+    [InlineData("Light/Day.slenv", true)]
+    [InlineData("Stone.slmat", true)]
+    [InlineData("Fox.glb", true)]
     [InlineData("Wall.reb", false)]
-    [InlineData("Rooms/Room.fvscene", false)]
+    [InlineData("Rooms/Room.slscene", false)]
     public void AnImageTheBrowserCanDrawIsItsTilesThumbnail(string path, bool drawn)
     {
         AssetCatalog catalog = _builder.WithFile(path).Build();
@@ -71,30 +73,30 @@ public sealed class AssetCatalogTests : IDisposable
     [Fact]
     public void KeepsTheSettingsOfAnImageAndAModelWithThemButNeverListsThem()
     {
-        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.fvtexture").WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.sltexture").WithFile("Fox.glb").WithFile("Fox.glb.slimport").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, type: null, text: "");
 
         assets.Select(static asset => asset.Path).Should().Equal("Fox.glb", "Paper.png");
         assets.Should().AllSatisfy(static asset => asset.Owned.Should().BeEmpty());
         assets.Should().AllSatisfy(static asset => asset.IsGrouped.Should().BeFalse("a file whose only companion is its settings shows alone"));
-        assets[0].Settings.Select(static settings => settings.Path).Should().Equal("Fox.glb.fvimport");
-        assets[1].Settings.Select(static settings => settings.Path).Should().Equal("Paper.png.fvtexture");
+        assets[0].Settings.Select(static settings => settings.Path).Should().Equal("Fox.glb.slimport");
+        assets[1].Settings.Select(static settings => settings.Path).Should().Equal("Paper.png.sltexture");
     }
 
     [Fact]
     public void GroupsTheFilesNamedAfterACreationUnderIt()
     {
-        AssetCatalog catalog = _builder.WithFile("Van.fvvehicle").WithFile("Van.blend").WithFile("Van.png").WithFile("Van.png.fvtexture")
-            .WithFile("Vandal.fvscene").Build();
+        AssetCatalog catalog = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png").WithFile("Van.png.sltexture")
+            .WithFile("Vandal.slscene").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: false, type: null, text: "");
 
-        assets.Select(static asset => asset.Path).Should().Equal("Van.fvvehicle", "Vandal.fvscene");
+        assets.Select(static asset => asset.Path).Should().Equal("Van.slcharacter", "Vandal.slscene");
         AssetEntry van = assets[0];
         van.Owned.Select(static owned => owned.Path).Should().Equal("Van.blend", "Van.png");
-        van.Settings.Select(static settings => settings.Path).Should().Equal("Van.png.fvtexture");
-        van.Owned.Should().AllSatisfy(static owned => owned.Owner.Should().Be("Van.fvvehicle"));
+        van.Settings.Select(static settings => settings.Path).Should().Equal("Van.png.sltexture");
+        van.Owned.Should().AllSatisfy(static owned => owned.Owner.Should().Be("Van.slcharacter"));
         van.Owned[0].Name.Should().Be("Van");
         van.Owned[0].Label.Should().Be("Van.blend");
         van.IsGrouped.Should().BeTrue();
@@ -104,40 +106,40 @@ public sealed class AssetCatalogTests : IDisposable
     [Fact]
     public void ListsAnOwnedFileOfTheFilteredTypeOnItsOwn()
     {
-        AssetCatalog catalog = _builder.WithFile("Van.fvvehicle").WithFile("Van.png").Build();
+        AssetCatalog catalog = _builder.WithFile("Van.slcharacter").WithFile("Van.png").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, AssetTypes.Texture, text: "");
 
         AssetEntry image = assets.Should().ContainSingle().Which;
         image.Path.Should().Be("Van.png");
-        image.Owner.Should().Be("Van.fvvehicle");
+        image.Owner.Should().Be("Van.slcharacter");
     }
 
     [Fact]
     public void ListsAFoldersOwnAssetsSortedByName()
     {
-        AssetCatalog catalog = _builder.WithFile("Scenes/b.fvscene").WithFile("Scenes/A.fvscene").WithFile("Scenes/Old/C.fvscene").WithFile("Room.glb").Build();
+        AssetCatalog catalog = _builder.WithFile("Scenes/b.slscene").WithFile("Scenes/A.slscene").WithFile("Scenes/Old/C.slscene").WithFile("Room.glb").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("Scenes", recursive: false, type: null, text: "");
 
-        assets.Select(static asset => asset.Path).Should().Equal("Scenes/A.fvscene", "Scenes/b.fvscene");
+        assets.Select(static asset => asset.Path).Should().Equal("Scenes/A.slscene", "Scenes/b.slscene");
         assets[0].Name.Should().Be("A");
     }
 
     [Fact]
     public void FiltersByKindAndTextBelowTheFolder()
     {
-        AssetCatalog catalog = _builder.WithFile("Scenes/Room.fvscene").WithFile("Scenes/Old/Hall.fvscene").WithFile("Hall.glb").Build();
+        AssetCatalog catalog = _builder.WithFile("Scenes/Room.slscene").WithFile("Scenes/Old/Hall.slscene").WithFile("Hall.glb").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, AssetTypes.Scene, text: "hall");
 
-        assets.Select(static asset => asset.Path).Should().Equal("Scenes/Old/Hall.fvscene");
+        assets.Select(static asset => asset.Path).Should().Equal("Scenes/Old/Hall.slscene");
     }
 
     [Fact]
     public void ListsFoldersAsATreeWithoutHiddenOnes()
     {
-        AssetCatalog catalog = _builder.WithFile("Scenes/Old/C.fvscene").WithFile("Moods/Day.fvmood").WithFile(".schemas/scene.schema.json").Build();
+        AssetCatalog catalog = _builder.WithFile("Scenes/Old/C.slscene").WithFile("Moods/Day.slmood").WithFile(".schemas/scene.schema.json").Build();
 
         AssetFolder root = catalog.GetFolders();
 

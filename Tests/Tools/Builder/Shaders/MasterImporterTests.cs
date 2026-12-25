@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Tests.Shaders;
+namespace Straylight.Tools.Builder.Tests.Shaders;
 
 public sealed class MasterImporterTests : IDisposable
 {
@@ -37,7 +37,7 @@ public sealed class MasterImporterTests : IDisposable
     [Fact]
     public void CompilesTheMastersGeometryPassAndCopiesItsFile()
     {
-        _files.WithSource("Masters/Brick.fvmaster", Master)
+        _files.WithSource("Masters/Brick.slmaster", Master)
             .WithSource("Masters/Brick.hlsl", Surface)
             .WithSource("Masters/Grime.hlsli", Grime);
         AssetBuilder builder = _files.Build();
@@ -47,14 +47,14 @@ public sealed class MasterImporterTests : IDisposable
         report.Failed.Should().BeEmpty();
         byte[] geometry = _files.ReadOutput("Masters/Brick.GeometryMain.spv");
         BitConverter.ToUInt32(geometry, 0).Should().Be(SpirvMagic);
-        _files.ReadOutputText("Masters/Brick.fvmaster").Should().Be(Master);
+        _files.ReadOutputText("Masters/Brick.slmaster").Should().Be(Master);
         _files.OutputExists("Masters/Brick.hlsl").Should().BeFalse();
     }
 
     [Fact]
     public void CompilesAGlassMastersTransparentPassInPlaceOfItsGeometryPass()
     {
-        _files.WithSource("Masters/Pane.fvmaster", """{ "shadingModel": "Glass", "parameters": [{ "name": "bend", "type": "float", "default": 0 }] }""")
+        _files.WithSource("Masters/Pane.slmaster", """{ "shadingModel": "Glass", "parameters": [{ "name": "bend", "type": "float", "default": 0 }] }""")
             .WithSource("Masters/Pane.hlsl", "Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParameters parameters) { return ReadSurface(input, draw, material); }");
         AssetBuilder builder = _files.Build();
 
@@ -69,7 +69,7 @@ public sealed class MasterImporterTests : IDisposable
     [Fact]
     public void BuildsTheMasterAgainWhenItsHlslOrAnIncludeChanges()
     {
-        _files.WithSource("Masters/Brick.fvmaster", Master)
+        _files.WithSource("Masters/Brick.slmaster", Master)
             .WithSource("Masters/Brick.hlsl", Surface)
             .WithSource("Masters/Grime.hlsli", Grime);
         AssetBuilder builder = _files.Build();
@@ -78,14 +78,14 @@ public sealed class MasterImporterTests : IDisposable
         _files.WriteSource("Masters/Grime.hlsli", "float3 Dirty(float3 color, float3 grime) { return color * grime; }");
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Contain("Masters/Brick.fvmaster");
+        report.Built.Should().Contain("Masters/Brick.slmaster");
     }
 
     [Fact]
     public void BuildsTheMasterAgainWhenTheEngineShadersItIsWrappedInChange()
     {
         _files.WithEngineCopy()
-            .WithSource("Masters/Brick.fvmaster", Master)
+            .WithSource("Masters/Brick.slmaster", Master)
             .WithSource("Masters/Brick.hlsl", Surface)
             .WithSource("Masters/Grime.hlsli", Grime);
         AssetBuilder builder = _files.Build();
@@ -94,13 +94,13 @@ public sealed class MasterImporterTests : IDisposable
         _files.AppendEngineShader("Geometry.hlsl", "\n// Changed.\n");
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Contain("Masters/Brick.fvmaster");
+        report.Built.Should().Contain("Masters/Brick.slmaster");
     }
 
     [Fact]
     public void FailsAMasterWhoseSurfaceDoesNotCompile()
     {
-        _files.WithSource("Masters/Brick.fvmaster", Master)
+        _files.WithSource("Masters/Brick.slmaster", Master)
             .WithSource("Masters/Brick.hlsl", "Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParameters parameters) { return nothing; }");
         AssetBuilder builder = _files.Build();
 
@@ -112,7 +112,7 @@ public sealed class MasterImporterTests : IDisposable
     [Fact]
     public void FailsAMasterWithoutItsHlsl()
     {
-        _files.WithSource("Masters/Brick.fvmaster", Master);
+        _files.WithSource("Masters/Brick.slmaster", Master);
         AssetBuilder builder = _files.Build();
 
         BuildReport report = _files.BuildAll(builder);

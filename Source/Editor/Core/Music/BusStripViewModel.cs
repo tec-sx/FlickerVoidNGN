@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>One bus of the mixer dock: its fader (the volume heard while editing), mute and solo, and its meter.</summary>
 public sealed partial class BusStripViewModel(AudioBusType bus, Action changed) : ObservableObject

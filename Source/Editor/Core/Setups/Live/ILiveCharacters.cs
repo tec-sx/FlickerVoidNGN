@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>The level's characters as the setup editor plays and reads them live, and holds their parameters and tags.</summary>
 public interface ILiveCharacters

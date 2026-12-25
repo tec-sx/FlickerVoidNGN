@@ -1,19 +1,19 @@
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Tools.Builder.Textures;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
-namespace FlickerVoid.Tools.Builder.Paintings;
+namespace Straylight.Tools.Builder.Paintings;
 
 /// <summary>
 /// Turns a Rebelle painting (<c>Name.reb</c>) into a texture, <c>Name.dds</c>: its visible layers laid over each other, as
 /// sRGB BC7 with alpha keeping how thick the paint is, so the paper shows through where it is thin, and its impasto, when it
-/// has any, into <c>Name.relief.dds</c>: how high the paint stands, grey linear BC7. The paper is left out.
+/// has any, into <c>Name.relief.dds</c>: how high the paint stands, one channel in BC4. The paper is left out.
 /// </summary>
 public sealed class PaintingImporter : IAssetImporter
 {
     public string Name => "Painting";
 
-    public int Version => 2;
+    public int Version => 3;
 
     public IReadOnlyList<string> Extensions { get; } = [".reb"];
 
@@ -36,7 +36,7 @@ public sealed class PaintingImporter : IAssetImporter
         Write(context, ".dds", image);
         if (relief is not null)
         {
-            DdsImage reliefImage = context.Textures.Compress(relief, width, height, PixelFormat.Bc7UNorm);
+            DdsImage reliefImage = context.Textures.Compress(relief, width, height, PixelFormat.Bc4UNorm);
             Write(context, ".relief.dds", reliefImage);
         }
     }

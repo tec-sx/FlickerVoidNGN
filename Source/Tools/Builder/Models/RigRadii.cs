@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
 /// Measures how far each joint of a rig reaches into its model's skin: the farthest vertex it weighs, from where it is bound, and

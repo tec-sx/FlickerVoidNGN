@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// The pointer and keyboard logic of every timeline, as pure functions over its view model: what is under a point, and the drags,

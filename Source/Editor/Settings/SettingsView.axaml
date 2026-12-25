@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:settings="using:Straylight.Editor.Core.Settings"
+             x:Class="Straylight.Editor.Settings.SettingsView"
+             x:DataType="settings:SettingsViewModel">
+  <!-- The Editor and Project tabs, each with its own categories down the side; a category's page is its collapsible sections. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="railTitle" Height="34">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <ToggleButton Classes="segment" Padding="14,3" IsChecked="{Binding IsEditor, Mode=OneWay}" Command="{Binding ChooseEditorCommand}" Content="Editor"
+                      ToolTip.Tip="The editor's own settings, kept for you" />
+        <ToggleButton Classes="segment" Padding="14,3" BorderThickness="1" IsChecked="{Binding IsProject, Mode=OneWay}" Command="{Binding ChooseProjectCommand}" Content="Project"
+                      ToolTip.Tip="The project's settings, kept with the game" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Left" Width="200" Background="{StaticResource EditorFrameBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,1,0">
+      <ListBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Background="Transparent" Margin="0,6">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="settings:SettingsCategory">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Classes="small" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="transport">
+      <DockPanel Margin="10,0">
+        <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding ResetToDefaultsCommand}" IsVisible="{Binding CanReset}" VerticalAlignment="Center"
+                ToolTip.Tip="Put every setting of this category back to its default.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Discard}" />
+            <TextBlock Text="Reset to defaults" />
+          </StackPanel>
+        </Button>
+        <TextBlock Text="{Binding Note}" Classes="faint small" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" />
+      </DockPanel>
+    </Border>
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Sections}" Width="640" HorizontalAlignment="Left">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="settings:SettingsSection">
+            <controls:PanelCard Header="{Binding Name}" IsExpanded="{Binding IsExpanded}">
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.DataTemplates>
+                  <DataTemplate DataType="settings:SwitchSettingViewModel">
+                    <controls:PanelRow Label="{Binding Label}" ToolTip.Tip="{Binding Help}">
+                      <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding IsOn}" HorizontalAlignment="Left" />
+                    </controls:PanelRow>
+                  </DataTemplate>
+                  <DataTemplate DataType="settings:ChoiceSettingViewModel">
+                    <controls:PanelRow Label="{Binding Label}" ToolTip.Tip="{Binding Help}">
+                      <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" />
+                    </controls:PanelRow>
+                  </DataTemplate>
+                  <DataTemplate DataType="settings:TextSettingViewModel">
+                    <controls:PanelRow Label="{Binding Label}" ToolTip.Tip="{Binding Help}">
+                      <TextBox Width="200" HorizontalAlignment="Left" Text="{Binding Text}" />
+                    </controls:PanelRow>
+                  </DataTemplate>
+                  <DataTemplate DataType="settings:KeyBindingRowViewModel">
+                    <controls:PanelRow Label="{Binding Label}" ToolTip.Tip="{Binding Help}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="toolAction" MinWidth="110" HorizontalContentAlignment="Center" Command="{Binding ListenCommand}"
+                                Classes.accent="{Binding IsListening}" Content="{Binding KeyText}" ToolTip.Tip="Click, then press the new key (Escape keeps this one)" />
+                        <Button Classes="quiet" Command="{Binding ClearCommand}" ToolTip.Tip="No key">
+                          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Close}" />
+                        </Button>
+                        <Button Classes="quiet" Command="{Binding ResetCommand}" IsVisible="{Binding IsChanged}" ToolTip.Tip="Put the default key back">
+                          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Discard}" />
+                        </Button>
+                        <TextBlock Text="{Binding Clash}" IsVisible="{Binding HasClash}" Foreground="{StaticResource EditorWarningBrush}" Classes="small" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </controls:PanelRow>
+                  </DataTemplate>
+                </ItemsControl.DataTemplates>
+              </ItemsControl>
+            </controls:PanelCard>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

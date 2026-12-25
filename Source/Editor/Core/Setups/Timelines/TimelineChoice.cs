@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// An entity of the level a binding may be previewed with: an entity by its name, or a part a creation spawned, by its placed

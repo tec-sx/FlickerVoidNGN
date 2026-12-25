@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A parameter of the setup in the Parameters dock: its name, what fills it (<c>C#</c> when game code sets it) and its value.</summary>
 public sealed partial class SetupParameterRow(SetupParametersViewModel owner, string name, SetupParameter parameter) : ObservableObject

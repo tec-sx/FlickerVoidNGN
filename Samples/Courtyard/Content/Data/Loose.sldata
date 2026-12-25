@@ -1,0 +1,10 @@
+{ "type": "interactable", "id": "Interactable.Loose", "name": { "key": "Interactable.Loose.Name", "text": "Loose thing" }, "kind": "Thing.Loose",
+  "offers": [
+    { "action": "Interaction.Action.PickUp", "display": { "key": "Interactable.Loose.PickUp", "text": "Pick up" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle" } ], "effects": [ { "type": "pickUpProp" } ] },
+    { "action": "Interaction.Action.PutDown", "display": { "key": "Interactable.Loose.PutDown", "text": "Put down" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "propState", "is": "held" } ], "effects": [ { "type": "putDown" } ] },
+    { "action": "Interaction.Action.Throw", "input": "Input.Throw", "display": { "key": "Interactable.Loose.Throw", "text": "Throw" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle", "by": "throw" } ], "effects": [ { "type": "throwAt" } ] },
+    { "action": "Interaction.Action.Turn", "input": "Input.Turn", "display": { "key": "Interactable.Loose.Turn", "text": "Turn" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle", "by": "throw" } ], "effects": [ { "type": "turnHeld", "degrees": 45 } ] } ] }

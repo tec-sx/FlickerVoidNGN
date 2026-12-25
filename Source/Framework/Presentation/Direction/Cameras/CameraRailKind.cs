@@ -1,0 +1,196 @@
+using System;
+using System.Text.Json;
+using Straylight.Framework.Curves;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Direction.Cameras;
+
+/// <summary>
+/// Riders in scene files: <c>"cameraRail": { "rail": "&lt;id&gt;", "target": "&lt;id&gt;", "drive": "target", "distance": 0,
+/// "ahead": 0, "look": "target", "lookOffset": [0, 1, 0], "settle": 0, "turnSettle": 0 }</c>; the rail is an entity with a rail,
+/// the rest left out for its defaults (with a target it is driven by it and looks at it, without by distance and along the rail).
+/// Saves keep a distance once code set it.
+/// </summary>
+internal sealed class CameraRailKind : ComponentKind
+{
+    public const string Key = "cameraRail";
+
+    private static readonly string[] DriveNames = new string[] { "target", "distance" };
+    private static readonly string[] LookNames = new string[] { "target", "along", "none" };
+
+    private readonly CameraRailTable _riders;
+    private readonly RailTable _rails;
+    private readonly EntityNames _names;
+
+    public CameraRailKind(CameraRailTable riders, RailTable rails, EntityNames names)
+        : base(Key, 63)
+    {
+        SetEntity("rail");
+        SetEntity("target");
+        SetChoices("drive", DriveNames);
+        SetChoices("look", LookNames);
+        SetMinimum("settle", 0);
+        SetMinimum("turnSettle", 0);
+        _riders = riders;
+        _rails = rails;
+        _names = names;
+    }
+
+    public override bool IsSaved
+    {
+        get
+        {
+            return true;
+        }
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+
+            bool missing;
+            Entity rail = fields.Reference("rail"u8, out missing);
+            if (missing)
+            {
+                continue;
+            }
+
+            if (!_rails.Has(rail))
+            {
+                context.Problem(i, "its cameraRail names no entity with a rail.");
+                continue;
+            }
+
+            Entity target = fields.Reference("target"u8, out missing);
+            if (missing)
+            {
+                continue;
+            }
+
+            CameraRailDescription description = CameraRailDescription.Of(rail, target);
+            description.Drive = (CameraRailDriveType)fields.Word("drive"u8, DriveNames, (int)description.Drive);
+            description.Look = (CameraRailLookType)fields.Word("look"u8, LookNames, (int)description.Look);
+            description.Distance = fields.Number("distance"u8, 0);
+            description.Ahead = fields.Number("ahead"u8, 0);
+            description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            _riders.Add(entities[i], in description);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        ref readonly CameraRailDescription description = ref _riders.GetDescription(entity);
+        CameraRailDescription defaults = CameraRailDescription.Of(description.Rail, description.Target);
+        writer.WriteStartObject();
+        DirectionReading.WriteEntity(writer, "rail", description.Rail, _names);
+        DirectionReading.WriteEntity(writer, "target", description.Target, _names);
+        if (description.Drive != defaults.Drive)
+        {
+            if (description.Drive == CameraRailDriveType.Target)
+            {
+                writer.WriteString("drive", "target");
+            }
+            else
+            {
+                writer.WriteString("drive", "distance");
+            }
+        }
+
+        if (description.Distance != 0)
+        {
+            writer.WriteNumber("distance", description.Distance);
+        }
+
+        if (description.Ahead != 0)
+        {
+            writer.WriteNumber("ahead", description.Ahead);
+        }
+
+        if (description.Look != defaults.Look)
+        {
+            switch (description.Look)
+            {
+                case CameraRailLookType.Target:
+                    writer.WriteString("look", "target");
+                    break;
+                case CameraRailLookType.Along:
+                    writer.WriteString("look", "along");
+                    break;
+                default:
+                    writer.WriteString("look", "none");
+                    break;
+            }
+        }
+
+        if (description.LookOffset != defaults.LookOffset)
+        {
+            FieldWriter.Vector(writer, "lookOffset"u8, description.LookOffset);
+        }
+
+        if (description.Settle != 0)
+        {
+            writer.WriteNumber("settle", description.Settle);
+        }
+
+        if (description.TurnSettle != 0)
+        {
+            writer.WriteNumber("turnSettle", description.TurnSettle);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _riders.Has(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _riders.Remove(entity);
+    }
+
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        _riders.RemoveDestroyed(destroyed);
+    }
+
+    public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            Entity entity = entities[i];
+            if (!_riders.Has(entity) || !_riders.WasChanged(entity))
+            {
+                continue;
+            }
+
+            writer.Write(names.GetId(entity));
+            writer.Write(_riders.GetDistance(entity));
+        }
+    }
+
+    public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
+    {
+        while (!reader.IsAtEnd)
+        {
+            EntityId id = reader.ReadId();
+            float distance = reader.ReadNumber();
+            Entity entity = names.Find(id);
+            if (entity.IsNone || !_riders.Has(entity))
+            {
+                continue;
+            }
+
+            _riders.SetDistance(entity, distance);
+            _riders.Snap(entity);
+        }
+    }
+}

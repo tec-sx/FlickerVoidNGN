@@ -1,9 +1,8 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Tags;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the Live dock's asks over a street arrangement (cues Street and Inn on Music.Street.Inn, a Drums layer on Music.Drums, a

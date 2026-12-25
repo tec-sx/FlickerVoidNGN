@@ -1,7 +1,8 @@
-using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Editor.Core.Tags;
+using Straylight.Editor.Music.Files;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>What the music editor asks of the editor around it: the preview to listen through, the game's areas, the project's files and its mix.</summary>
 public sealed class MusicEditorServices

@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Flows;
+using Straylight.Editor.Core.Flows;
 
-namespace FlickerVoid.Editor.Core.Tests.Flows;
+namespace Straylight.Editor.Core.Tests.Flows;
 
 public sealed class FlowCanvasViewTests
 {

@@ -1,10 +1,11 @@
-using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Motions;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Rules;
 
-using B = FlickerVoid.Editor.Core.Tests.Setups.Motions.SetupMotionMapViewModelTestsBuilder;
+using B = Straylight.Editor.Core.Tests.Setups.Motions.SetupMotionMapViewModelTestsBuilder;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Motions;
+namespace Straylight.Editor.Core.Tests.Setups.Motions;
 
 public sealed class SetupMotionMapViewModelTests
 {
@@ -17,14 +18,14 @@ public sealed class SetupMotionMapViewModelTests
 
         map.Motions.Select(static motion => (motion.Name, motion.Count)).Should().Equal(("Idle", 5), ("Move", 3), ("Use.Door", 2));
         map.Motions[0].Entries.Select(static entry => (entry.Name, entry.From)).Should().Equal(
-            ("Idle_Lantern_Wary", "Protagonist.fvmotions"),
-            ("Idle_Lantern", "Humanoid.fvmotions"),
-            ("Idle_Wary", "Humanoid.fvmotions"),
-            ("Idle_Hurt", "Humanoid.fvmotions"),
-            ("Idle", "Humanoid.fvmotions"));
+            ("Idle_Lantern_Wary", "Protagonist.slmotions"),
+            ("Idle_Lantern", "Humanoid.slmotions"),
+            ("Idle_Wary", "Humanoid.slmotions"),
+            ("Idle_Hurt", "Humanoid.slmotions"),
+            ("Idle", "Humanoid.slmotions"));
         MotionEntryRow lantern = map.Motions[0].Entries[0];
         lantern.Tags.Should().Equal("Carry.Lantern", "Mood.Wary");
-        lantern.Plays.Should().Be("Idle/Idle_Lantern_Wary.fvclip");
+        lantern.Plays.Should().Be("Idle/Idle_Lantern_Wary.slclip");
         lantern.Kind.Should().Be("Clip");
         map.Motions[0].Entries[4].IsDefault.Should().BeTrue();
         map.Motions[1].Entries[0].Kind.Should().Be("Blend space");
@@ -77,7 +78,7 @@ public sealed class SetupMotionMapViewModelTests
         map.Select("Idle", "Idle_Wary");
 
         map.EntryTitle.Should().Be("Idle_Wary");
-        map.EntrySubtitle.Should().Be("Idle · Humanoid.fvmotions");
+        map.EntrySubtitle.Should().Be("Idle · Humanoid.slmotions");
         map.EntryWins.Should().BeFalse();
         map.EntryKind.Should().Be("Clip, 4.20 s, loop");
         map.Candidates.Select(static candidate => (candidate.Name, candidate.Note, candidate.IsWinner, candidate.IsCandidate)).Should().Equal(
@@ -100,13 +101,13 @@ public sealed class SetupMotionMapViewModelTests
         map.AddEntryTag("Place.Street");
         map.RemoveEntryTag("Mood.Wary");
         map.EntryBlendIn = "0.25";
-        map.PlaysPicker.Choose("Characters/Idle/Idle.fvclip");
+        map.PlaysPicker.Choose("Characters/Idle/Idle.slclip");
 
         MotionEntry entry = _builder.Base.Motions["Idle"][1];
         entry.Name.Should().Be("Idle_Watchful");
-        entry.Tags.Should().Equal(new Tag("Place.Street"));
+        entry.Tags.Should().Equal(SetupTags.Get("Place.Street"));
         entry.BlendIn.Should().Be(0.25f);
-        entry.Plays.Should().Be("Characters/Idle/Idle.fvclip");
+        entry.Plays.Should().Be("Characters/Idle/Idle.slclip");
 
         map.PlaysPicker.Choose("Timelines/Use.Door");
         entry.Timeline.Should().Be("Use.Door");
@@ -156,15 +157,15 @@ public sealed class SetupMotionMapViewModelTests
     public void EditsTheStackOfMapsTheSetupPreviewsWith()
     {
         SetupMotionMapViewModel map = _builder.Build();
-        _builder.Maps.Files["Characters/Guard.fvmotions"] = new MotionMapFile { Motions = { ["Idle"] = [new MotionEntry { Name = "Guard_Idle" }] } };
+        _builder.Maps.Files["Characters/Guard.slmotions"] = new MotionMapFile { Motions = { ["Idle"] = [new MotionEntry { Name = "Guard_Idle" }] } };
 
-        map.Maps.Select(static row => (row.Name, row.Count)).Should().Equal(("Protagonist.fvmotions", 2), ("Humanoid.fvmotions", 8));
-        map.MapPicker.Choose("Characters/Guard.fvmotions");
-        map.Maps[0].Name.Should().Be("Guard.fvmotions");
+        map.Maps.Select(static row => (row.Name, row.Count)).Should().Equal(("Protagonist.slmotions", 2), ("Humanoid.slmotions", 8));
+        map.MapPicker.Choose("Characters/Guard.slmotions");
+        map.Maps[0].Name.Should().Be("Guard.slmotions");
         map.MoveMap(map.Maps[0], 2);
         map.RemoveMap(map.Maps[1]);
 
-        _builder.Setup.PreviewMotions.Should().Equal(B.Protagonist, "Characters/Guard.fvmotions");
+        _builder.Setup.PreviewMotions.Should().Equal(B.Protagonist, "Characters/Guard.slmotions");
         _builder.SetupEdits.Should().Be(3);
         map.Motions.Select(static motion => motion.Name).Should().Equal("Idle", "Use.Door");
         map.Motions[0].Entries.Select(static entry => entry.Name).Should().Equal("Idle_Lantern_Wary", "Guard_Idle");

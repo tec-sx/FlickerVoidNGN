@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:landscape="using:Straylight.Editor.Core.Landscape"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.TerrainShapeView"
+             x:DataType="landscape:TerrainShapeSettings">
+  <!-- The road or area in hand, or what the next one starts with. -->
+  <controls:PanelCard Header="{Binding Title}" Icon="{x:Static shell:LucideIcons.Ruler}" Note="{Binding PointsText}">
+    <StackPanel Spacing="2">
+      <viewports:SectionDiagram Flat="{Binding Width}" Bank="{Binding Bank}" Mode="{Binding Mode}" IsHole="{Binding IsHole}" Caption="{Binding SectionCaption}"
+                                Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The ground cut across the shape" />
+      <controls:PanelRow Label="Width" IsVisible="{Binding IsRoad}" ToolTip.Tip="Across the flat part">
+        <inspector:DragNumberBox Value="{Binding Width}" Unit="m" Minimum="0.2" Maximum="200" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Kind" IsVisible="{Binding IsArea}" ToolTip.Tip="Level the ground inside, or cut it out for a cellar or a cave">
+        <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Area kind" SelectedIndex="{Binding HoleIndex, Mode=TwoWay}">
+          <ListBoxItem>Level</ListBoxItem>
+          <ListBoxItem>Hole</ListBoxItem>
+        </timelines:ButtonGroup>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Height" IsVisible="{Binding ShowsHeight}" ToolTip.Tip="The height the ground inside comes to, in the world">
+        <inspector:DragNumberBox Value="{Binding Height}" Unit="m" Minimum="-512" Maximum="1535" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Bank" IsVisible="{Binding ShowsBanks}" ToolTip.Tip="From its edge to where the ground is as it was">
+        <inspector:DragNumberBox Value="{Binding Bank}" Unit="m" Minimum="0" Maximum="100" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Mode" IsVisible="{Binding ShowsBanks}" ToolTip.Tip="Set: cuts and fills. Raise: a dam, never cuts. Lower: a cutting, never fills.">
+        <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Shape mode" SelectedIndex="{Binding Mode, Mode=TwoWay}">
+          <ListBoxItem>Set</ListBoxItem>
+          <ListBoxItem>Raise</ListBoxItem>
+          <ListBoxItem>Lower</ListBoxItem>
+        </timelines:ButtonGroup>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Layer" IsVisible="{Binding ShowsBanks}" ToolTip.Tip="The layer laid over the flat part">
+        <ComboBox ItemsSource="{Binding Layers}" SelectedIndex="{Binding LayerIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape layer" />
+      </controls:PanelRow>
+    </StackPanel>
+  </controls:PanelCard>
+</UserControl>

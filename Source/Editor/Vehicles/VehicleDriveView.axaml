@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vehicles="using:Straylight.Editor.Vehicles"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Vehicles.VehicleDriveView"
+             x:DataType="vehicles:VehicleDriveViewModel">
+  <Border Classes="viewportBar">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsDriving, Mode=OneWay}" Command="{Binding ToggleCommand}" IsEnabled="{Binding CanDrive}"
+                    Click="HandleClick" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Test drive">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{x:Static shell:LucideIcons.Gauge}" />
+          <TextBlock Text="Test drive" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StartKey}" Classes="faint small" VerticalAlignment="Center" />
+        </StackPanel>
+      </ToggleButton>
+      <TextBlock Text="{Binding Speed}" Width="64" TextAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsDriving}" />
+      <Border Classes="vsep" IsVisible="{Binding IsDriving}" />
+      <TextBlock Classes="muted small" Text="{Binding Measured}" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding IsDriving}" />
+    </StackPanel>
+  </Border>
+</UserControl>

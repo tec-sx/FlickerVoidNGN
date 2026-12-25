@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Flows;
+using Straylight.Editor.Core.Flows;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>
 /// A cubic piece of a wire on the Pose graph view: a wire going right is one, bending alike at both ends; a wire going back left is

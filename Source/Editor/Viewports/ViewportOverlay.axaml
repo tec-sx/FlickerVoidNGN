@@ -1,0 +1,487 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:senses="using:Straylight.Editor.Core.Senses"
+             xmlns:toasts="using:Straylight.Editor.Core.Toasts"
+             xmlns:buildings="using:Straylight.Editor.Buildings"
+             xmlns:characters="using:Straylight.Editor.Core.Characters"
+             xmlns:assetClips="using:Straylight.Editor.Assets.Clips"
+             x:Class="Straylight.Editor.Viewports.ViewportOverlay"
+             x:DataType="viewports:ViewportViewModel">
+  <Panel>
+    <Panel.Styles>
+      <Style Selector="Border.areaChip">
+        <Setter Property="Background" Value="{DynamicResource EditorPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="7,3" />
+      </Style>
+    </Panel.Styles>
+    <!-- Music areas: the name chip of each area of the scene, with the tags it asks for in the colours of what they bring in. -->
+    <Canvas x:Name="AreaChips" IsHitTestVisible="False" ClipToBounds="True" />
+    <!-- Warnings, under the bars at the top: why something asked for wasn't done and what to do; a click or a few seconds takes one away. -->
+    <ItemsControl x:Name="Toasts" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="60,52,60,0">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="toasts:ToastViewModel">
+          <Button Classes="toast" Command="{Binding DismissCommand}" HorizontalAlignment="Center" ToolTip.Tip="Click to dismiss">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Warning}" VerticalAlignment="Top" Margin="0,2,0,0" />
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="460" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <!-- The compare's buttons (board 7): the right's errors as heat, the left's skeleton as a ghost, how much larger errors draw. -->
+    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding Compare, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Orientation="Horizontal" DataContext="{Binding Compare}" x:DataType="assetClips:ClipCompareViewModel">
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsHeat}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Flame}" />
+            <TextBlock Text="Heat" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsGhost}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ghost}" />
+            <TextBlock Text="Ghost" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <Border Classes="vsep" />
+        <TextBlock Text="Exaggerate" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <ComboBox Classes="viewportSnap" ItemsSource="{x:Static assetClips:ClipCompareViewModel.Exaggerations}" SelectedItem="{Binding Exaggerate}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32"><TextBlock Text="{Binding StringFormat='{}{0} ×'}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Border Classes="vsep" />
+        <TextBlock Text="0" Classes="faint small" VerticalAlignment="Center" Margin="6,0,4,0" />
+        <Border Width="110" Height="6" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource EditorHeatBrush}" />
+        <TextBlock Text="{x:Static assetClips:ClipCompareViewModel.AllowedText}" Classes="faint small" VerticalAlignment="Center" Margin="4,0,6,0" />
+      </StackPanel>
+    </Border>
+    <!-- A music area picked in the level: add another, stand the fox in it, and hear the music from where the fox stands. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="4,3"
+            IsVisible="{Binding ShowsMusicTools}">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="viewportIcon text" Command="{Binding AddMusicAreaCommand}" ToolTip.Tip="Add a music area at the camera's pivot">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Music area" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <Button Classes="viewportIcon text" Command="{Binding WalkFoxHereCommand}" IsEnabled="{Binding IsMusicAreaSelected}"
+                ToolTip.Tip="Stand the scene's listener, the fox, in the middle of this area (undo takes it back)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+            <TextBlock Text="Walk the fox here" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsListening, Mode=OneWay}" Command="{Binding ToggleListeningCommand}"
+                      ToolTip.Tip="Hear the music the fox asks for where it stands, as the game would; it follows the fox as you move it">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ear}" />
+            <TextBlock Text="Listen from the fox" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+    <!-- "What do they notice?": whose senses are asked, what the one at the mouse does and wears, and a way out. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+            IsVisible="{Binding Notice.IsOn}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Eye}" />
+        <TextBlock Text="{Binding Notice.Watcher}" VerticalAlignment="Center" />
+        <Border Classes="vsep" />
+        <timelines:ButtonGroup Classes="segments" SelectedIndex="{Binding Notice.PaceIndex, Mode=TwoWay}" AutomationProperties.Name="What the one at the mouse does">
+          <ListBoxItem Content="Still" ToolTip.Tip="Standing still" />
+          <ListBoxItem Content="Walks" ToolTip.Tip="Walking" />
+          <ListBoxItem Content="Runs" ToolTip.Tip="Running" />
+        </timelines:ButtonGroup>
+        <ItemsControl ItemsSource="{Binding Notice.Wears}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="senses:WearChoice">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsWorn}" ToolTip.Tip="{Binding Tag}">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="vsep" />
+        <Button Classes="viewportIcon text" Command="{Binding ToggleNoticeCommand}" ToolTip.Tip="Leave (Escape or N)">
+          <TextBlock Text="Leave" VerticalAlignment="Center" />
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- What would be noticed of one at the mouse. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding Notice.HasReadout}">
+      <Border Classes="planTag" Canvas.Left="{Binding Notice.Left}" Canvas.Top="{Binding Notice.Top}">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="title small" Text="{Binding Notice.Verdict}" />
+          <TextBlock Classes="faint small" Text="{Binding Notice.Reason}" IsVisible="{Binding Notice.Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="1">
+            <TextBlock Classes="faint small" Text="Light" />
+            <TextBlock Grid.Column="1" Classes="small" Text="{Binding Notice.LightText}" />
+            <TextBlock Grid.Row="1" Classes="faint small" Text="Seen" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding Notice.SeenText}" />
+            <TextBlock Grid.Row="2" Classes="faint small" Text="Heard" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="small" Text="{Binding Notice.HeardText}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Canvas>
+    <!-- The character's names over the view: joints, sockets and IK targets. -->
+    <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCreating}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.Styles>
+        <Style Selector="ContentPresenter" x:DataType="buildings:PlanLabelView">
+          <Setter Property="Canvas.Left" Value="{Binding Left}" />
+          <Setter Property="Canvas.Top" Value="{Binding Top}" />
+        </Style>
+      </ItemsControl.Styles>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="buildings:PlanLabelView">
+          <Panel Width="320" Height="80">
+            <Border Classes="planTag" Classes.drag="{Binding IsDrag}" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
+                <TextBlock Classes="title small" Text="{Binding Title}" />
+                <TextBlock Classes="faint small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              </StackPanel>
+            </Border>
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <!-- Inside a building: its storeys, at the right under the axes. -->
+    <viewports:StoreyBarView DataContext="{Binding ArchitectTools}" IsVisible="{Binding IsInside}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                             Margin="12,136,12,0" />
+    <!-- The labels of a building or a Landscape tool over the view: rooms, lengths, heights and what a drag changes. -->
+    <ItemsControl ItemsSource="{Binding ArchitectLabels}" IsHitTestVisible="False" IsVisible="{Binding ShowsLabels}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.Styles>
+        <Style Selector="ContentPresenter" x:DataType="buildings:PlanLabelView">
+          <Setter Property="Canvas.Left" Value="{Binding Left}" />
+          <Setter Property="Canvas.Top" Value="{Binding Top}" />
+        </Style>
+      </ItemsControl.Styles>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="buildings:PlanLabelView">
+          <Panel Width="320" Height="80">
+            <Border Classes="planTag" Classes.drag="{Binding IsDrag}" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
+                <TextBlock Classes="title small" Text="{Binding Title}" />
+                <TextBlock Classes="faint small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              </StackPanel>
+            </Border>
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <viewports:ToolRailView x:Name="Rail" Margin="12,50,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" DataContext="{Binding ToolRail}" />
+    <!-- A tool with a pending result waits here, over the editor bar: Apply (Enter) keeps it, Cancel (Escape) puts the mesh back. -->
+    <Border Classes="viewportBar low" Margin="12,12,12,52" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+            IsVisible="{Binding MeshTools.IsConfirming}">
+      <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
+        <TextBlock Text="{Binding ToolName}" VerticalAlignment="Center" FontWeight="Medium" />
+        <TextBlock Text="·" Classes="faint" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding DragSummary}" Classes="faint" VerticalAlignment="Center" />
+        <Border Classes="vsep" Margin="0" />
+        <Button Classes="viewportIcon text" Height="26" Command="{Binding CancelCommand}" ToolTip.Tip="Put the mesh back (Escape)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Cancel" VerticalAlignment="Center" />
+            <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="viewportIcon text accent" Height="26" Padding="10,0" Command="{Binding ApplyCommand}" ToolTip.Tip="Keep the result (Enter)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Apply" VerticalAlignment="Center" />
+            <TextBlock Text="Enter" Classes="small" VerticalAlignment="Center" Opacity="0.7" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- A building being drawn waits here: Apply (Enter) closes its shape or keeps its walls, Cancel (Escape) takes a step back. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+            IsVisible="{Binding IsDrawingBuilding}">
+      <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding ArchitectTools}" x:DataType="viewports:ArchitectToolsViewModel">
+        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Building}" VerticalAlignment="Center" />
+        <TextBlock Text="Building" VerticalAlignment="Center" FontWeight="Medium" />
+        <TextBlock Text="·" Classes="faint" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding DrawSummary}" Classes="faint" VerticalAlignment="Center" />
+        <Border Classes="vsep" Margin="0" />
+        <Button Classes="viewportIcon text" Height="26" Command="{Binding CancelDrawCommand}" ToolTip.Tip="Take a step back (Escape)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Cancel" VerticalAlignment="Center" />
+            <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="viewportIcon text accent" Height="26" Padding="10,0" Command="{Binding ApplyDrawCommand}" ToolTip.Tip="Close the shape, or keep the walls (Enter)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Apply" VerticalAlignment="Center" />
+            <TextBlock Text="Enter" Classes="small" VerticalAlignment="Center" Opacity="0.7" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- The box a drag on empty space draws over the mesh. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding MeshTools.IsBoxing}">
+      <Border Classes="selectBox" Canvas.Left="{Binding MeshTools.BoxLeft}" Canvas.Top="{Binding MeshTools.BoxTop}"
+              Width="{Binding MeshTools.BoxWidth}" Height="{Binding MeshTools.BoxHeight}" />
+    </Canvas>
+    <!-- The pending tool's amount beside the mouse. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding MeshTools.IsFollowing}">
+      <Border Classes="planTag" Canvas.Left="{Binding MeshTools.CursorLeft}" Canvas.Top="{Binding MeshTools.CursorTop}">
+        <TextBlock Classes="title small" Text="{Binding MeshTools.CursorText}" />
+      </Border>
+    </Canvas>
+    <!-- The bars along the top (rule R30): the tools in hand at the left, the picture at the right; they wrap rather than cover
+         each other as the view narrows. -->
+    <controls:OverlayBars x:Name="TopBars" Margin="12" VerticalAlignment="Top">
+      <!-- The character's overlay buttons (board 1): what is drawn over it. -->
+      <Border Classes="viewportBar" Margin="{Binding CharacterBarMargin}" IsVisible="{Binding IsCharacter}">
+        <StackPanel Orientation="Horizontal" Spacing="4" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJoints}" ToolTip.Tip="Joints">
+            <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsNames}" ToolTip.Tip="Joint names">
+            <PathIcon Data="{x:Static shell:LucideIcons.Tag}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsSockets}" ToolTip.Tip="Sockets">
+            <PathIcon Data="{x:Static shell:LucideIcons.Pin}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsFootprints}" ToolTip.Tip="Footprints">
+            <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsIkTargets}" ToolTip.Tip="IK targets">
+            <PathIcon Data="{x:Static shell:LucideIcons.Where}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJiggle}" ToolTip.Tip="Jiggle cones and proxies">
+            <PathIcon Data="{x:Static shell:LucideIcons.Wind}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsBounds}" ToolTip.Tip="Bounds">
+            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <TextBlock Text="LOD" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+          <ComboBox Classes="viewportSnap" ItemsSource="{Binding Levels}" SelectedIndex="{Binding LevelIndex}" ToolTip.Tip="Level of detail" />
+          <Border Classes="vsep" />
+          <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
+        </StackPanel>
+      </Border>
+      <!-- What a creation on its stage is tried with. -->
+      <ContentControl Content="{Binding CreationBar}" IsVisible="{Binding CreationBar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <!-- Ctrl+Tab switches editing modes independently of shading. -->
+      <Border Classes="viewportBar" IsVisible="{Binding !IsCreating}">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton x:Name="CompositionButton" Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}"
+                        IsChecked="{Binding IsComposition, Mode=OneWay}" Command="{Binding ChooseCompositionCommand}" ToolTip.Tip="Composition: the scene as the game draws it (Ctrl+Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
+              <TextBlock Text="Composition" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}"
+                        IsChecked="{Binding IsGreybox, Mode=OneWay}" Command="{Binding ChooseGreyboxCommand}" ToolTip.Tip="Greybox: make and shape (Ctrl+Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Cube}" />
+              <TextBlock Text="Greybox" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="LandscapeButton" Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}" IsVisible="{Binding OffersLandscape}"
+                        IsChecked="{Binding IsLandscape, Mode=OneWay}" Command="{Binding ChooseLandscapeCommand}" ToolTip.Tip="Landscape: shape and paint the ground, its water and plants (Ctrl+Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Mountain}" />
+              <TextBlock Text="Landscape" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <!-- In an entered solid: what clicks select (1, 2, 3). -->
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMeshMode}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
+            <Border Classes="vsep" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsPoint}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Points (1)" Content="Point" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsEdge}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Edges (2)" Content="Edge" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsFace}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Faces (3)" Content="Face" />
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding SeeThrough}" ToolTip.Tip="X-ray (Alt+Z)">
+              <PathIcon Data="{x:Static shell:LucideIcons.Scan}" />
+            </ToggleButton>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <!-- Landscape's tools of the group chosen on the rail. -->
+      <Border x:Name="LandscapeStrip" Classes="viewportBar" IsVisible="{Binding ShowsLandscapeStrip}">
+        <ItemsControl ItemsSource="{Binding LandscapeChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="viewports:ToolItem">
+              <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding Command}"
+                            ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
+      <Border Classes="viewportBar" IsVisible="{Binding ShowsGizmoBar}">
+        <StackPanel Orientation="Horizontal">
+          <!-- A creator's object or mesh, and in the mesh the kind of element a click selects. -->
+          <ToggleButton Classes="viewportIcon text flat" IsChecked="{Binding IsLocalSpace}" ToolTip.Tip="The axes the handles follow: the world's, or the selected entity's own.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Panel>
+                <PathIcon Data="{x:Static shell:LucideIcons.WorldSpace}" IsVisible="{Binding !IsLocalSpace}" />
+                <PathIcon Data="{x:Static shell:LucideIcons.LocalSpace}" IsVisible="{Binding IsLocalSpace}" />
+              </Panel>
+              <Panel>
+                <TextBlock Text="World" IsVisible="{Binding !IsLocalSpace}" VerticalAlignment="Center" />
+                <TextBlock Text="Local" IsVisible="{Binding IsLocalSpace}" VerticalAlignment="Center" />
+              </Panel>
+            </StackPanel>
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowsMoveSnap}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.MoveSnap.IsOn}" ToolTip.Tip="Snap moves to the grid">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.MoveSnap.Steps}" SelectedItem="{Binding Gizmo.MoveSnap.Step}"
+                      ToolTip.Tip="Grid size, in metres">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0} m'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsRotateMode}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.RotateSnap.IsOn}" ToolTip.Tip="Snap turns to steps">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.RotateSnap.Steps}" SelectedItem="{Binding Gizmo.RotateSnap.Step}"
+                      ToolTip.Tip="Turn step, in degrees">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0}°'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsScaleMode}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.ScaleSnap.IsOn}" ToolTip.Tip="Snap scaling to steps of the starting scale">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.ScaleSnap.Steps}" SelectedItem="{Binding Gizmo.ScaleSnap.Step}"
+                      ToolTip.Tip="Scale step, as a share of the starting scale">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0} x'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <!-- The picture: the hour of the day, what is drawn over the scene, the projection and the game's view. -->
+      <Border Classes="viewportBar" controls:OverlayBars.Side="Right">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="viewportIcon text" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ToggleDayDockCommand}"
+                  ToolTip.Tip="The hour the viewport is lit at; opens the Day dock, where the scene's environment is edited over the day.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Sun}" />
+              <TextBlock Text="{Binding HourText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- The music playing, while it plays: its cue, bar and beat, which opens its arrangement, and the speaker that mutes it. -->
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="2,0" IsVisible="{Binding Music.Transport.IsPlaying, FallbackValue=False}">
+            <Button Classes="viewportIcon text accent" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ShowMusicEditorCommand}"
+                    ToolTip.Tip="The music playing, at its bar and beat; opens its arrangement.">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{x:Static shell:LucideIcons.Music}" />
+                <TextBlock Text="{Binding Music.ChipText, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ToggleButton x:Name="MusicMute" Classes="viewportIcon flat" IsChecked="{Binding Music.Mixer.Master.Muted, FallbackValue=False}"
+                          ToolTip.Tip="Mutes the music in the editor; it keeps its time.">
+              <Panel>
+                <PathIcon Data="{x:Static shell:LucideIcons.Volume}" IsVisible="{Binding !#MusicMute.IsChecked}" />
+                <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.VolumeOff}" IsVisible="{Binding #MusicMute.IsChecked}" />
+              </Panel>
+            </ToggleButton>
+          </StackPanel>
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon" AutomationProperties.Name="Show" ToolTip.Tip="Show overlays: grid, bones, depth fade and canvas.">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <PathIcon Data="{x:Static shell:LucideIcons.Eye}" />
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <!-- What the viewport draws, each a checkbox with its size beside it where it has one (the owner's design B). -->
+                <Grid ColumnDefinitions="*,84" RowDefinitions="26,26,26,26" Width="200">
+                  <CheckBox Content="Grid" IsChecked="{Binding ShowGrid, Mode=TwoWay}" VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Column="1" Margin="16,0,0,0" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
+                                           VerticalAlignment="Center" IsEnabled="{Binding ShowGrid}" />
+                  <CheckBox Grid.Row="1" Content="Bones" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}"
+                            VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Row="1" Grid.Column="1" Margin="16,0,0,0" Value="{Binding BoneCentimetres, Mode=TwoWay}" Minimum="0.2" Maximum="6" Step="0.1" Axis="cm"
+                                           VerticalAlignment="Center" IsVisible="{Binding IsCharacter}" IsEnabled="{Binding CharacterOverlay.ShowsJoints}" />
+                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                            VerticalAlignment="Center" />
+                  <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Canvas" IsChecked="{Binding ShowCanvas, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                            VerticalAlignment="Center" />
+                </Grid>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPerspective}" AutomationProperties.Name="Perspective" ToolTip.Tip="Perspective or orthographic view">
+            <PathIcon Data="{x:Static shell:LucideIcons.Perspective}" />
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsGameView}" AutomationProperties.Name="Game View"
+                        ToolTip.Tip="Game View (Numpad 0): hides the grid, sky, icons, selection and gizmo to show the world as the game will.">
+            <PathIcon Data="{x:Static shell:LucideIcons.GameView}" />
+          </ToggleButton>
+          <!-- How the scene is drawn, kept per mode: Game at first in Composition, Greybox in Greybox. -->
+          <Button Classes="viewportIcon" AutomationProperties.Name="Shading" ToolTip.Tip="Shading: Game or Greybox">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.Shading}" />
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Game" Command="{Binding ChooseShadingCommand}" CommandParameter="Game" ToggleType="Radio"
+                          IsChecked="{Binding IsGameShading, Mode=OneWay}" />
+                <MenuItem Header="Greybox" Command="{Binding ChooseShadingCommand}" CommandParameter="Greybox" ToggleType="Radio"
+                          IsChecked="{Binding IsGreyboxShading, Mode=OneWay}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Border>
+    </controls:OverlayBars>
+    <viewports:NavigationGizmo x:Name="Gizmo" Width="80" Height="80" Camera="{Binding Camera}" Margin="12,48,12,0" HorizontalAlignment="Right" VerticalAlignment="Top" />
+  </Panel>
+</UserControl>

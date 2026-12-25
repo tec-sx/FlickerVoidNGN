@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A line of a state's box: a variation and the tags it plays for, or what the state does, with its icon's name.</summary>
 public sealed partial class SetupStateRow(string name, string note, bool isVariation, string icon = "Clip") : ObservableObject

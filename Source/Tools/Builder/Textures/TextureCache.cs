@@ -1,11 +1,13 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
 
 using StbImageSharp;
 
-namespace FlickerVoid.Tools.Builder.Textures;
+using Straylight.Tools.Builder.Formats;
+
+namespace Straylight.Tools.Builder.Textures;
 
 /// <summary>
 /// Keeps each texture <see cref="TextureCompressor"/> made in a folder by a hash of what it was made from, so building the same

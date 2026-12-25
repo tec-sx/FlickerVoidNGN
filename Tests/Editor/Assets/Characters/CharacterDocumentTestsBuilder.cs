@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 /// <summary>Builds character files in a temporary content folder holding the engine's skeletons, edited through the editor's unsaved content; deleted when disposed.</summary>
 internal sealed class CharacterDocumentTestsBuilder : IDisposable
@@ -13,10 +13,10 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
 
     public CharacterDocumentTestsBuilder()
     {
-        string skeletons = Path.Combine(_folder, "Engine", "Animation");
+        string skeletons = Path.Combine(_folder, "Kits", "Creatures", "Biped");
         Directory.CreateDirectory(skeletons);
-        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
-        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Kits", "Creatures", "Biped");
+        foreach (string file in Directory.GetFiles(source, "*.slskeleton"))
         {
             File.Copy(file, Path.Combine(skeletons, Path.GetFileName(file)));
         }
@@ -32,18 +32,18 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
     /// <summary>A humanoid on dual quaternions with up to eight weights, and a hero extending it with a coat.</summary>
     public CharacterDocumentTestsBuilder WithHumanoidAndHero()
     {
-        WithFile("Characters/Humanoid.fvcharacter", """
+        WithFile("Characters/Humanoid.slcharacter", """
             {
               "$format": 1,
-              "skeleton": "Engine/Animation/Humanoid.fvskeleton",
+              "skeleton": "Kits/Creatures/Biped/Humanoid.slskeleton",
               "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Body.glb" } },
               "skinning": { "method": "DualQuaternion", "maxWeights": 8 }
             }
             """);
-        WithFile("Characters/Hero.fvcharacter", """
+        WithFile("Characters/Hero.slcharacter", """
             {
               "$format": 1,
-              "extends": "Characters/Humanoid.fvcharacter",
+              "extends": "Characters/Humanoid.slcharacter",
               "parts": { "Coat": { "kind": "Skin", "mesh": "Characters/Coat.glb" } }
             }
             """);
@@ -61,10 +61,10 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
     /// <summary>A hero's clips beside it: a walk and a run looping, and a jump in a folder of actions.</summary>
     public CharacterDocumentTestsBuilder WithHeroClips()
     {
-        WithFile("Animations/Hero/Walk.fvclip", """{ "source": "Characters/Hero.glb#Walk", "loop": true }""");
-        WithFile("Animations/Hero/Run.fvclip", """{ "source": "Characters/Hero.glb#Run", "loop": true }""");
-        WithFile("Animations/Hero/Move.fvblend", """{ "examples": [] }""");
-        WithFile("Animations/Hero/Actions/Jump.fvclip", """{ "source": "Characters/Hero.glb#Jump", "loop": false }""");
+        WithFile("Animations/Hero/Walk.slclip", """{ "source": "Characters/Hero.glb#Walk", "loop": true }""");
+        WithFile("Animations/Hero/Run.slclip", """{ "source": "Characters/Hero.glb#Run", "loop": true }""");
+        WithFile("Animations/Hero/Move.slblend", """{ "examples": [] }""");
+        WithFile("Animations/Hero/Actions/Jump.slclip", """{ "source": "Characters/Hero.glb#Jump", "loop": false }""");
         return this;
     }
 

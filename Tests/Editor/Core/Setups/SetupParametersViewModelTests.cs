@@ -1,8 +1,8 @@
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Editor.Core.Setups;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups;
+namespace Straylight.Editor.Core.Tests.Setups;
 
 public sealed class SetupParametersViewModelTests
 {

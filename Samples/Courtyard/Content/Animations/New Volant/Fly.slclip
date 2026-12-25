@@ -1,0 +1,13 @@
+{
+  "source": "Characters/New Volant.glb#Fly",
+  "loop": true,
+  "rootMotion": "Mover",
+  "speed": null,
+  "events": [],
+  "curves": {},
+  "tags": [],
+  "warps": [],
+  "compression": "",
+  "joints": {},
+  "namesPresetFile": false
+}

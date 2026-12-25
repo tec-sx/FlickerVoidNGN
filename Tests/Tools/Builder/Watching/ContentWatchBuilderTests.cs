@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Tests.Watching;
+namespace Straylight.Tools.Builder.Tests.Watching;
 
 public sealed class ContentWatchBuilderTests : IDisposable
 {

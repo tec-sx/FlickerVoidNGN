@@ -8,8 +8,6 @@ public struct MemoryStatistics
     /// <summary>Managed bytes the collector holds now.</summary>
     public long ManagedBytes;
     public long NativeBytes;
-    public long ArenaBytes;
-    public long ArenaPeakBytes;
     public long FrameAllocatedBytes;
 
     /// <summary>Collections since the start; a collection of an older generation counts in the younger ones too.</summary>

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 public sealed class ContentBuildViewModelTests : IDisposable
 {

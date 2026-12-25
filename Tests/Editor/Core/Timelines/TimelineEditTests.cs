@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 public sealed class TimelineEditTests
 {

@@ -1,0 +1,12 @@
+// Fired clay, unglazed.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Clay.png",
+    "tint": [0.72, 0.36, 0.21],
+    "rampSoftness": 0.8,
+    "wrap": 0.2,
+    "specular": 0.1,
+    "glossiness": 0.25
+  }
+}

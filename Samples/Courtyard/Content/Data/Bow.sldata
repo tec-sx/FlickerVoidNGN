@@ -1,0 +1,2 @@
+{ "type": "ability", "id": "Ability.Bow", "name": { "key": "Ability.Bow.Name", "text": "Bow" }, "description": { "key": "Ability.Bow.Description", "text": "People are kinder to you for an hour." },
+  "input": "Input.Bow", "timeline": "Keeper.Bow", "effects": [ { "type": "applyModifier", "modifier": "Modifier.Polite" } ] }

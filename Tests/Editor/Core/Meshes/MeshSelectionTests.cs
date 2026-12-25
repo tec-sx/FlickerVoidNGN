@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Tests.Meshes;
+namespace Straylight.Editor.Core.Tests.Meshes;
 
 public sealed class MeshSelectionTests
 {
@@ -139,7 +139,7 @@ public sealed class MeshSelectionTests
         SolidMesh box = MeshTestsBuilder.Box();
         MeshSelection selection = Select(box);
         selection.SetElement(MeshElement.Edge);
-        foreach (SolidEdge edge in new SolidTopology(box).GetFaceEdges(4))
+        foreach (SolidEdge edge in new MeshTopology(box).GetFaceEdges(4))
         {
             selection.Select(MeshHit.OfEdge(edge), additive: true);
         }
@@ -205,6 +205,152 @@ public sealed class MeshSelectionTests
     }
 
     [Fact]
+    public void AltClickingAnEdgeInPointModeSelectsTheLoopsPoints()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(3));
+
+        selection.SelectLoop(MeshHit.OfEdge(SolidEdge.Of(4, 5)), additive: false);
+
+        selection.Points.Should().BeEquivalentTo(new int[] { 4, 5, 6, 7 });
+    }
+
+    [Fact]
+    public void AltClickingTheRimOfAHoleSelectsTheWholeRim()
+    {
+        SolidMesh open = MeshFillTestsBuilder.OpenTop();
+        MeshSelection selection = new MeshSelection(open);
+        selection.SetElement(MeshElement.Edge);
+
+        selection.SelectLoop(MeshHit.OfEdge(SolidEdge.Of(2, 3)), additive: false);
+
+        SolidEdge[] rim = new SolidEdge[] { SolidEdge.Of(2, 3), SolidEdge.Of(3, 7), SolidEdge.Of(6, 7), SolidEdge.Of(2, 6) };
+        selection.Edges.Should().BeEquivalentTo(rim);
+    }
+
+    [Fact]
+    public void ShiftAltClickingASelectedLoopTakesItOut()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(3));
+        selection.SetElement(MeshElement.Edge);
+        selection.SelectLoop(MeshHit.OfEdge(SolidEdge.Of(4, 5)), additive: false);
+        selection.Select(MeshHit.OfEdge(SolidEdge.Of(0, 1)), additive: true);
+
+        selection.SelectLoop(MeshHit.OfEdge(SolidEdge.Of(5, 6)), additive: true);
+
+        selection.Edges.Should().BeEquivalentTo(new SolidEdge[] { SolidEdge.Of(0, 1) });
+    }
+
+    [Fact]
+    public void CtrlAltClickingAnEdgeSelectsItsRing()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(3));
+        selection.SetElement(MeshElement.Edge);
+
+        selection.SelectRing(MeshHit.OfEdge(SolidEdge.Of(0, 4)), additive: false);
+
+        SolidEdge[] ring = new SolidEdge[] { SolidEdge.Of(0, 4), SolidEdge.Of(1, 5), SolidEdge.Of(2, 6), SolidEdge.Of(3, 7) };
+        selection.Edges.Should().BeEquivalentTo(ring);
+    }
+
+    [Fact]
+    public void CtrlAltClickingInFaceModeSelectsTheFaceLoopAsBlender()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+        selection.SetElement(MeshElement.Face);
+
+        selection.SelectRing(MeshHit.OfFace(4, SolidEdge.Of(4, 8)), additive: false);
+
+        selection.Faces.Should().BeEquivalentTo(new int[] { 4, 5, 6, 7 });
+    }
+
+    [Fact]
+    public void CtrlClickingAPointSelectsTheShortestPathFromTheActiveOne()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+        selection.Select(MeshHit.OfPoint(0), additive: false);
+
+        selection.SelectPath(MeshHit.OfPoint(12));
+
+        selection.Points.Should().BeEquivalentTo(new int[] { 0, 4, 8, 12 });
+        selection.LastPicked.Should().Be(12, "the point clicked becomes the active one");
+    }
+
+    [Fact]
+    public void CtrlClickingAlongASelectedPathTakesItOut()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+        selection.Select(MeshHit.OfPoint(0), additive: false);
+        selection.SelectPath(MeshHit.OfPoint(12));
+
+        selection.SelectPath(MeshHit.OfPoint(0));
+
+        selection.Points.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CtrlClickingWithNothingSelectedSelectsTheElementClicked()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+
+        selection.SelectPath(MeshHit.OfPoint(8));
+
+        selection.Points.Should().BeEquivalentTo(new int[] { 8 });
+    }
+
+    [Fact]
+    public void CtrlClickingAFaceSelectsTheFacesBetween()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, SolidEdge.Of(0, 1)), additive: false);
+
+        selection.SelectPath(MeshHit.OfFace(8, SolidEdge.Of(8, 9)));
+
+        selection.Faces.Should().BeEquivalentTo(new int[] { 0, 4, 8 });
+    }
+
+    [Fact]
+    public void CtrlClickingAnEdgeSelectsTheEdgesBetween()
+    {
+        MeshSelection selection = new MeshSelection(MeshTestsBuilder.Bar(4));
+        selection.SetElement(MeshElement.Edge);
+        selection.Select(MeshHit.OfEdge(SolidEdge.Of(0, 4)), additive: false);
+
+        selection.SelectPath(MeshHit.OfEdge(SolidEdge.Of(8, 12)));
+
+        SolidEdge[] path = new SolidEdge[] { SolidEdge.Of(0, 4), SolidEdge.Of(4, 8), SolidEdge.Of(8, 12) };
+        selection.Edges.Should().BeEquivalentTo(path);
+    }
+
+    [Fact]
+    public void LSelectsTheBoxUnderTheMouseAndShiftLTakesItOut()
+    {
+        SolidMesh boxes = MeshPathTestsBuilder.TwoBoxes();
+        MeshSelection selection = new MeshSelection(boxes);
+        selection.Select(MeshHit.OfPoint(0), additive: false);
+
+        selection.SelectLinked(MeshHit.OfPoint(9), deselect: false);
+
+        selection.Points.Should().HaveCount(9);
+        selection.SelectLinked(MeshHit.OfPoint(9), deselect: true);
+        selection.Points.Should().BeEquivalentTo(new int[] { 0 });
+    }
+
+    [Fact]
+    public void CtrlLSelectsEverythingJoinedToTheSelection()
+    {
+        SolidMesh boxes = MeshPathTestsBuilder.TwoBoxes();
+        MeshSelection selection = new MeshSelection(boxes);
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(6, SolidEdge.Of(8, 9)), additive: false);
+
+        selection.SelectLinkedToSelection();
+
+        HashSet<int> second = MeshPathTestsBuilder.Range(6, 6);
+        selection.Faces.Should().BeEquivalentTo(second);
+    }
+
+    [Fact]
     public void FollowsAMovedCopyOfTheSolidButNotOneWithOtherFaces()
     {
         SolidMesh box = MeshTestsBuilder.Box();
@@ -219,5 +365,166 @@ public sealed class MeshSelectionTests
         followsMoved.Should().BeTrue();
         followsBar.Should().BeFalse();
         selection.Points.Should().Equal(1);
+    }
+
+    [Fact]
+    public void HidingASelectedFaceHidesOnlyItAndLeavesTheEdgesAndPointsOtherFacesShow()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, default(SolidEdge)), additive: false);
+
+        bool hid = selection.Hide(false);
+
+        hid.Should().BeTrue();
+        selection.HiddenFaces.Should().Equal(0);
+        selection.HiddenEdges.Should().BeEmpty();
+        selection.HiddenPoints.Should().BeEmpty();
+        selection.Faces.Should().BeEmpty("what is hidden is no longer selected");
+    }
+
+    [Fact]
+    public void HidingTheThreeFacesOfACornerHidesTheCornerAndTheEdgesBetweenThem()
+    {
+        SolidMesh box = MeshTestsBuilder.Box();
+        MeshSelection selection = Select(box);
+        selection.SetElement(MeshElement.Face);
+        List<int> faces = MeshSelectionTestsBuilder.GetFacesOf(box, 0);
+        selection.SelectFaces(faces);
+
+        selection.Hide(false);
+
+        selection.HiddenFaces.Should().BeEquivalentTo(faces);
+        selection.HiddenPoints.Should().Equal(0);
+        selection.HiddenEdges.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void HidingAPointHidesItsEdgesAndFaces()
+    {
+        SolidMesh box = MeshTestsBuilder.Box();
+        MeshSelection selection = Select(box);
+        selection.Select(MeshHit.OfPoint(0), additive: false);
+
+        selection.Hide(false);
+
+        List<int> faces = MeshSelectionTestsBuilder.GetFacesOf(box, 0);
+        selection.HiddenPoints.Should().Equal(0);
+        selection.HiddenEdges.Should().HaveCount(3);
+        selection.HiddenFaces.Should().BeEquivalentTo(faces);
+        selection.Points.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void HidingTheUnselectedHidesEverythingButTheSelection()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, default(SolidEdge)), additive: false);
+
+        selection.Hide(true);
+
+        selection.HiddenFaces.Should().HaveCount(5);
+        selection.HiddenEdges.Should().HaveCount(8, "only the selected face's four edges still touch a shown face");
+        selection.HiddenPoints.Should().HaveCount(4);
+        selection.Faces.Should().Equal(0);
+    }
+
+    [Fact]
+    public void SelectAllAndInvertLeaveOutWhatIsHidden()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, default(SolidEdge)), additive: false);
+        selection.Hide(false);
+
+        selection.SelectAll();
+        int all = selection.Faces.Count;
+        selection.Select(MeshHit.OfFace(1, default(SolidEdge)), additive: false);
+        selection.InvertSelection();
+
+        all.Should().Be(5);
+        selection.Faces.Should().HaveCount(4);
+        selection.Faces.Should().NotContain(0);
+        selection.Faces.Should().NotContain(1);
+    }
+
+    [Fact]
+    public void RevealShowsEverythingAndSelectsWhatWasHiddenBesideTheSelection()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, default(SolidEdge)), additive: false);
+        selection.Hide(false);
+        selection.Select(MeshHit.OfFace(1, default(SolidEdge)), additive: false);
+
+        bool revealed = selection.Reveal();
+
+        revealed.Should().BeTrue();
+        selection.HiddenFaces.Should().BeEmpty();
+        selection.Faces.Should().BeEquivalentTo(new int[] { 0, 1 });
+        selection.Reveal().Should().BeFalse("nothing is hidden any more");
+    }
+
+    [Fact]
+    public void WhatIsHiddenStaysHiddenInAnEditedSolidWhereItStillIs()
+    {
+        SolidMesh box = MeshTestsBuilder.Box();
+        MeshSelection selection = Select(box);
+        selection.SetElement(MeshElement.Face);
+        selection.Select(MeshHit.OfFace(0, default(SolidEdge)), additive: false);
+        selection.Hide(false);
+        int far = MeshSelectionTestsBuilder.GetFarFace(box, 0);
+        HashSet<int> pushed = new HashSet<int>();
+        pushed.Add(far);
+        MeshResult extruded = MeshExtrude.Faces(box, pushed, 0.5f)!;
+        MeshSelection next = new MeshSelection(extruded.Solid);
+
+        next.KeepHidden(selection);
+
+        next.HiddenFaces.Should().ContainSingle();
+        int kept = -1;
+        foreach (int face in next.HiddenFaces)
+        {
+            kept = face;
+        }
+
+        MeshSelectionTestsBuilder.GetMiddle(extruded.Solid, kept).Should().Be(MeshSelectionTestsBuilder.GetMiddle(box, 0));
+    }
+
+    [Fact]
+    public void ClickedPointsAreRememberedInTheOrderTheyWerePicked()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.Select(MeshHit.OfPoint(3), additive: false);
+        selection.Select(MeshHit.OfPoint(5), additive: true);
+        selection.Select(MeshHit.OfPoint(6), additive: true);
+        int first = selection.FirstPicked;
+        int last = selection.LastPicked;
+
+        selection.Select(MeshHit.OfPoint(6), additive: true);
+        int lastAfterToggle = selection.LastPicked;
+        selection.Select(MeshHit.OfPoint(1), additive: false);
+
+        first.Should().Be(3);
+        last.Should().Be(6);
+        lastAfterToggle.Should().Be(5, "a point clicked off leaves the order");
+        selection.FirstPicked.Should().Be(1, "a plain click starts the order again");
+        selection.LastPicked.Should().Be(1);
+    }
+
+    [Fact]
+    public void PointsSelectedOtherwiseThanByAClickHaveNoOrder()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.Select(MeshHit.OfPoint(3), additive: false);
+
+        selection.SelectAll();
+        int kept = selection.FirstPicked;
+        selection.Clear();
+
+        kept.Should().Be(3, "selecting all keeps the clicked order, as Blender's");
+        selection.FirstPicked.Should().Be(-1);
+        selection.LastPicked.Should().Be(-1);
     }
 }

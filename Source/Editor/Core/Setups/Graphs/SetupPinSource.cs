@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>
 /// What feeds a value pin of the node selected on the Pose graph view: its own constant, set in <see cref="Field"/>, a parameter

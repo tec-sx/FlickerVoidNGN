@@ -10,10 +10,10 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
-using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Tools.Builder.Models;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Tests.Models;
+namespace Straylight.Tools.Builder.Tests.Models;
 
 /// <summary>
 /// Builds glTF models in memory and imports them: triangles facing +Z, wound counter-clockwise as glTF requires. A moving
@@ -105,7 +105,7 @@ internal sealed class GltfImporterTestsBuilder
         return this;
     }
 
-    /// <summary>Imports with these settings, as a model's <c>.fvimport</c> file gives them.</summary>
+    /// <summary>Imports with these settings, as a model's <c>.slimport</c> file gives them.</summary>
     public GltfImporterTestsBuilder WithSettings(ModelImportSettings settings)
     {
         _settings = settings;

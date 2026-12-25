@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:local="using:Straylight.Editor.Inspector"
+             x:Class="Straylight.Editor.Inspector.ColorFieldView"
+             x:Name="Root" x:DataType="inspector:ColorFieldViewModel">
+  <StackPanel Spacing="5">
+    <ToggleButton Classes="swatch" IsChecked="{Binding #Root.IsExpanded, Mode=TwoWay}"
+                  ToolTip.Tip="Show linear RGB values and the colour picker"
+                  AutomationProperties.Name="{Binding Label, StringFormat='{}{0} RGB values'}">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+        <Border Classes="colorChip" Background="{Binding Color, Converter={x:Static local:SrgbColorConverter.Instance}, ConverterParameter=Brush}" />
+        <TextBlock Grid.Column="1" IsVisible="{Binding #Root.ShowHex}" VerticalAlignment="Center"
+                   Text="{Binding Color, Converter={x:Static local:SrgbColorConverter.Instance}, ConverterParameter=Hex}" />
+        <TextBlock Grid.Column="2" Text="RGB" VerticalAlignment="Center" />
+        <Panel Grid.Column="3">
+          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding !#Root.IsExpanded}" />
+          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding #Root.IsExpanded}" />
+        </Panel>
+      </Grid>
+    </ToggleButton>
+    <StackPanel Spacing="4" IsVisible="{Binding #Root.IsExpanded}" IsEnabled="{Binding !IsReadOnly}">
+      <controls:NumberStrip>
+        <local:DragNumberBox Axis="R" AxisBrush="{StaticResource EditorAxisXBrush}" Value="{Binding R}" Step="0.01"
+                             AutomationProperties.Name="{Binding Label, StringFormat='{}{0} linear red'}" />
+        <local:DragNumberBox Axis="G" AxisBrush="{StaticResource EditorAxisYBrush}" Value="{Binding G}" Step="0.01"
+                             AutomationProperties.Name="{Binding Label, StringFormat='{}{0} linear green'}" />
+        <local:DragNumberBox Axis="B" AxisBrush="{StaticResource EditorAxisZBrush}" Value="{Binding B}" Step="0.01"
+                             AutomationProperties.Name="{Binding Label, StringFormat='{}{0} linear blue'}" />
+      </controls:NumberStrip>
+      <DockPanel>
+        <ColorPicker x:Name="Picker" DockPanel.Dock="Right" Color="{Binding Color, Converter={x:Static local:SrgbColorConverter.Instance}}"
+                     AutomationProperties.Name="{Binding Label, StringFormat='{}{0} sRGB picker'}" IsAlphaEnabled="False" />
+        <TextBlock Classes="muted small" Text="Linear RGB · sRGB picker" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

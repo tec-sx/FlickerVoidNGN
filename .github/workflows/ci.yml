@@ -9,8 +9,13 @@ jobs:
   build-and-test:
     strategy:
       fail-fast: false
+      # Windows' software GPU keeps no compiled shaders, so its two longest test programs have a machine each.
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - { os: ubuntu-latest, part: all }
+          - { os: windows-latest, part: rest }
+          - { os: windows-latest, part: Tests/Engine/Graphics/Straylight.Engine.Graphics.Tests.csproj }
+          - { os: windows-latest, part: Tests/Editor/Straylight.Editor.Tests.csproj }
     runs-on: ${{ matrix.os }}
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -37,6 +42,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: bash .github/scripts/install-newer-lavapipe.sh
+      # The SDK comes from the action's cache, which keeps its files but not the registry's list of layers.
+      - name: Register the validation layer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $layer = Get-ChildItem "$env:VULKAN_SDK\Bin" -Filter VkLayer_khronos_validation.json | Select-Object -First 1
+          if (-not $layer) { throw "The Vulkan SDK in $env:VULKAN_SDK has no validation layer." }
+          New-Item -Path HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers -Force | Out-Null
+          New-ItemProperty -Path HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers -Name $layer.FullName -Value 0 -PropertyType DWord -Force | Out-Null
       # Beside the tests and samples, NGX finds no DLSS on these GPUs, so the devices turn it off as on every GPU without it.
       - name: Build the engine's DLSS library
         shell: bash
@@ -46,11 +60,6 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/SteamAudio/build.ps1; else bash Source/Native/SteamAudio/build.sh; fi
-      # The editor's mesh Booleans: its tests need the library, so they fail here when it is missing instead of skipping.
-      - name: Build Manifold, the mesh Boolean library
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/Manifold/build.ps1; else bash Source/Native/Manifold/build.sh; fi
       # The builder's simplified levels of detail: its tests need the library.
       - name: Build meshoptimizer, the mesh simplifier
         shell: bash
@@ -59,26 +68,50 @@ jobs:
       - name: Build the engine and the samples, and pack the engine
         shell: bash
         run: |
+          if [ "${{ matrix.part }}" != all ] && [ "${{ matrix.part }}" != rest ]; then
+            dotnet build ${{ matrix.part }} -c Release
+            exit
+          fi
           dotnet build FlickerVoidNGN.slnx -c Release
-          dotnet build Samples/FlickerVoid.Samples.slnx -c Release
+          dotnet build Samples/Straylight.Samples.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
-      # The slowest green Windows run takes about 20 minutes. A test program that reports no test for 10 minutes is dumped
-      # and stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
+      # What "straylight new" makes, every kit copied into it by its first build, builds and plays.
+      - name: Make a new game, build it and play it
+        if: matrix.part == 'all'
+        run: |
+          ./straylight new Harbour --folder "$RUNNER_TEMP" --modules Abilities,Creatures,Driving,Handling,Interaction,Inventory,Map,Dialogue,Story,Interface
+          cd "$RUNNER_TEMP/Harbour"
+          dotnet build Source/Game -c Release
+          artifacts/bin/Harbour.Game/release/Harbour --headless
+        env:
+          FLICKERVOID_ENGINE: ${{ github.workspace }}
+      # Windows' machines differ several times in speed. A test program that reports no test for 10 minutes is dumped and
+      # stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
       - name: Test
         shell: bash
-        timeout-minutes: 40
+        timeout-minutes: 90
         # Linux opens the swapchain tests' windows on a virtual X server.
         run: |
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
-          $display dotnet test --solution FlickerVoidNGN.slnx -c Release --no-build \
+          tests="--solution FlickerVoidNGN.slnx"
+          case "${{ matrix.part }}" in
+            all) ;;
+            rest) dotnet sln FlickerVoidNGN.slnx remove Tests/Engine/Graphics/Straylight.Engine.Graphics.Tests.csproj Tests/Editor/Straylight.Editor.Tests.csproj ;;
+            *) tests="--project ${{ matrix.part }}" ;;
+          esac
+          $display dotnet test $tests -c Release --no-build \
             --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 10m --hangdump-type Full \
             --long-running 120 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
             --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics"
+          if [ "$tests" = "--solution FlickerVoidNGN.slnx" ]; then
+            $display dotnet test --solution Samples/Straylight.Samples.slnx -c Release --no-build
+          fi
         env:
           # llvmpipe's linear rasterizer reads push constants past the first 16 bytes as zero on full-rectangle draws.
           LP_PERF: no_rast_linear
-          FLICKERVOID_REQUIRE_MANIFOLD: "1"
+          # The editor's tests start dotnet for a project, which builds against the engine this names.
+          FLICKERVOID_ENGINE: ${{ github.workspace }}
       - name: Report a stalled test run
         if: failure()
         shell: bash
@@ -86,39 +119,26 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-hang-dumps-${{ runner.os }}
+          name: test-hang-dumps-${{ runner.os }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/test-results/**/*.dmp
           if-no-files-found: ignore
           retention-days: 7
-      - name: Create a project from the template, build it and run it on lavapipe (under Xvfb on Linux)
-        shell: bash
-        env:
-          FLICKERVOID_ENGINE: ${{ github.workspace }}
-          LP_PERF: no_rast_linear
-        run: |
-          display=""
-          if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
-          dotnet new install ./Templates/Project
-          dotnet new flickervoid -n TemplateCheck -o "$RUNNER_TEMP/TemplateCheck" --engine "$FLICKERVOID_ENGINE"
-          cd "$RUNNER_TEMP/TemplateCheck"
-          bash build.sh --release
-          $display dotnet run --project Source/Launcher -c Release --no-build -- --validation --frames 60
       - name: Publish the samples with NativeAOT
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         run: |
-          dotnet publish Samples/FallingBodies -c Release --use-current-runtime -o artifacts/aot/FallingBodies
-          dotnet publish Samples/Window -c Release --use-current-runtime -o artifacts/aot/Window
-          dotnet publish Samples/TexturedMesh -c Release --use-current-runtime -o artifacts/aot/TexturedMesh
-          dotnet publish Samples/SceneViewer -c Release --use-current-runtime -o artifacts/aot/SceneViewer
           dotnet publish Samples/InputBoard -c Release --use-current-runtime -o artifacts/aot/InputBoard
+          dotnet publish Samples/Courtyard -c Release --use-current-runtime -o artifacts/aot/Courtyard
       - name: Run the samples
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          ./artifacts/aot/FallingBodies/FlickerVoid.Samples.FallingBodies
-          ./artifacts/aot/Window/FlickerVoid.Samples.Window --frames 120
-      - name: Run the input board, textured mesh and scene viewer samples on lavapipe (under Xvfb on Linux)
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --check
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --headless
+      - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
+        if: matrix.part == 'all' || matrix.part == 'rest'
         shell: bash
         env:
           LP_PERF: no_rast_linear
@@ -126,60 +146,7 @@ jobs:
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
           $display ./artifacts/aot/InputBoard/Straylight.Samples.InputBoard --validation --frames 120
-          $display ./artifacts/aot/TexturedMesh/FlickerVoid.Samples.TexturedMesh --validation --frames 120
-          $display ./artifacts/aot/SceneViewer/FlickerVoid.Samples.SceneViewer --validation --frames 120 --lights 8 --moods Moods/Day.fvmood,Moods/Night.fvmood
-          $display ./artifacts/aot/SceneViewer/FlickerVoid.Samples.SceneViewer --validation --frames 60 --scene Scenes/PaintedRoom.fvscene --moods Moods/Night.fvmood
-
-  # The game built and tested on the engine as this change leaves it: Bleeders' branch of the same name when there is one, else its main.
-  # The game's repository is private: the job needs the BLEEDERS_TOKEN secret (a token that reads tec-sx/Bleeders) and passes without building where there is none.
-  game:
-    runs-on: ubuntu-latest
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-      FLICKERVOID_ENGINE: ${{ github.workspace }}/FlickerVoidNGN
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          path: FlickerVoidNGN
-      - name: Find the game's branch
-        id: game
-        shell: bash
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          BLEEDERS_TOKEN: ${{ secrets.BLEEDERS_TOKEN }}
-        run: |
-          if [ -z "$BLEEDERS_TOKEN" ]; then
-            echo "::notice::This run has no BLEEDERS_TOKEN secret, so the game was not built here. The game's own CI builds it against the engine."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          remote="https://x-access-token:${BLEEDERS_TOKEN}@github.com/tec-sx/Bleeders.git"
-          ref=main
-          if git ls-remote --exit-code --heads "$remote" "$BRANCH" > /dev/null; then ref="$BRANCH"; fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "found=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
-        if: steps.game.outputs.found == 'true'
-        with:
-          repository: tec-sx/Bleeders
-          ref: ${{ steps.game.outputs.ref }}
-          path: Bleeders
-          token: ${{ secrets.BLEEDERS_TOKEN }}
-      - uses: actions/setup-dotnet@v5
-        if: steps.game.outputs.found == 'true'
-        with:
-          global-json-file: Bleeders/global.json
-      # The game's content builds simplified levels of detail where its models' import settings ask for them.
-      - name: Build meshoptimizer, the mesh simplifier
-        if: steps.game.outputs.found == 'true'
-        run: bash FlickerVoidNGN/Source/Native/MeshOptimizer/build.sh
-      - name: Build and test the game
-        if: steps.game.outputs.found == 'true'
-        working-directory: Bleeders
-        run: |
-          dotnet build Bleeders.slnx -c Release
-          dotnet test --solution Bleeders.slnx -c Release --no-build
+          $display ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --validation --frames 120
 
   # When main's engine version (Source/Directory.Build.props) has no tag yet, tag the commit v<Version> and pack the engine modules.
   release:
@@ -200,7 +167,6 @@ jobs:
         id: version
         shell: bash
         run: |
-          version=$(dotnet msbuild Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj -getProperty:Version)
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "new=false" >> "$GITHUB_OUTPUT"
@@ -218,5 +184,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.version.outputs.new == 'true'
         with:
-          name: FlickerVoid.EngineLegacy-${{ steps.version.outputs.tag }}
+          name: Straylight.Engine-${{ steps.version.outputs.tag }}
           path: artifacts/packages/*.nupkg

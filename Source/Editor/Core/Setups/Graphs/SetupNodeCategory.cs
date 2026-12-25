@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>What a pose graph node does, as the Nodes dock groups them and their headers are tinted.</summary>
 public enum SetupNodeCategory

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>A layer's fill at a cue's edge as the Cue tab toggles it: the layer, the kind, the sound it plays and whether it plays here.</summary>
 public sealed record CueFillToggle(MusicLayer Layer, MusicFillKind Kind, string Sound, bool IsOn)

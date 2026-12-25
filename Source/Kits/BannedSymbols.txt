@@ -1,0 +1,10 @@
+// The Engine's banned symbols but GetType, which the JSON code generated for kit data calls (Docs/Kits.md).
+N:System.Linq;The Engine loops over spans: LINQ allocates and runs through interfaces, 5 to 9 times slower under NativeAOT (Docs/Engine.md)
+T:System.Collections.Concurrent.ConcurrentBag`1;Allocates on every add; use a manager's own queue
+M:System.GC.Collect;Collections go through MemoryManager.HoldCollector, where a pause cannot be seen
+M:System.GC.Collect(System.Int32);Collections go through MemoryManager.HoldCollector, where a pause cannot be seen
+M:System.GC.Collect(System.Int32,System.GCCollectionMode);Collections go through MemoryManager.HoldCollector, where a pause cannot be seen
+M:System.Enum.ToString;Allocates and reflects; keep names in a table
+M:System.GC.Collect(System.Int32,System.GCCollectionMode,System.Boolean);Collections go through MemoryManager.HoldCollector, where a pause cannot be seen
+M:System.GC.Collect(System.Int32,System.GCCollectionMode,System.Boolean,System.Boolean);Collections go through MemoryManager.HoldCollector, where a pause cannot be seen
+M:System.GC.TryStartNoGCRegion(System.Int64,System.Boolean);The collector is held through MemoryManager.HoldCollector

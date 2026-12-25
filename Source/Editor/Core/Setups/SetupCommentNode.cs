@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A note on the machine's canvas: where it stands and what it says, each edit reported to <paramref name="edited"/>.</summary>
 public sealed partial class SetupCommentNode(SetupComment comment, Action edited) : ObservableObject

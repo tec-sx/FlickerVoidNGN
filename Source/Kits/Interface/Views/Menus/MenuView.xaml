@@ -1,0 +1,79 @@
+<!-- A menu over the game (the hub, the title's and pause menu): the yellow bar of pages with its strips and Close, a word at its left
+     (PAUSED), the page shown, and the yellow bottom bar with where the player is and what the keys do; a question asked dims it all
+     but the bottom bar. What the pointer moves over takes the focus, and the content shown takes it as the menu opens. Its dark
+     background takes every click, and a cover takes them all while the content takes every key. Its data context is a MenuViewModel. -->
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI"
+      Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" ui:PointerFocus.IsEnabled="True" ui:FocusOnShow.IsEnabled="True">
+  <Grid.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Menus/MenuTemplates.xaml" />
+        <ResourceDictionary Source="/Menus/MenuContents.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Grid.Resources>
+  <ContentControl Style="{StaticResource Backdrop}" Content="{Binding}" />
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="64" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="28" />
+    </Grid.RowDefinitions>
+    <ui:PageSlider x:Name="Pages" Grid.Row="1" ItemsSource="{Binding Pages}" SelectedItem="{Binding Root.Selected, Mode=OneWay}"
+                   ItemTemplate="{StaticResource MenuPage}" FocusArriving="True" />
+
+    <Grid Grid.Row="0" Margin="0,14,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <!-- The strips lean away from the bar, their thinnest one's foot at the lane's left edge: shapes, not a masked picture. -->
+      <Grid x:Name="Strips" Grid.Column="0" Margin="300,0,0,0">
+        <Path Fill="{StaticResource AccentBrush}" HorizontalAlignment="Left"
+              Data="M 204.87,0 L 361.87,0 L 333,50 L 176,50 Z M 175.87,0 L 198.87,0 L 170,50 L 147,50 Z M 150.87,0 L 167.87,0 L 139,50 L 122,50 Z M 129.87,0 L 143.87,0 L 115,50 L 101,50 Z M 112.87,0 L 125.87,0 L 97,50 L 84,50 Z M 96.87,0 L 107.87,0 L 79,50 L 68,50 Z M 79.87,0 L 89.87,0 L 61,50 L 51,50 Z M 62.87,0 L 71.87,0 L 43,50 L 34,50 Z M 45.87,0 L 53.87,0 L 25,50 L 17,50 Z M 28.87,0 L 34.87,0 L 6,50 L 0,50 Z" />
+        <Rectangle Fill="{StaticResource AccentBrush}" Margin="300,0,0,0" />
+      </Grid>
+      <ItemsControl Grid.Column="1" ItemsSource="{Binding Pages}" Focusable="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <RadioButton Style="{StaticResource BarTab}" Content="{Binding Text}" IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding SelectCommand}"
+                         IsEnabled="{Binding IsEnabled}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Grid.Column="2" Style="{StaticResource Close}" Command="{Binding CloseCommand}"
+              Visibility="{Binding CanClose, Converter={StaticResource Visible}}">
+        <Path Data="M0,0 L16,16 M16,0 L0,16" Stroke="{StaticResource InkBrush}" StrokeThickness="2" />
+      </Button>
+      <Rectangle Grid.Column="2" Width="50" Fill="{StaticResource AccentBrush}"
+                 Visibility="{Binding CanClose, Converter={StaticResource Visible}, ConverterParameter=Not}" />
+    </Grid>
+    <TextBlock Grid.Row="0" Style="{StaticResource Title}" Text="{Binding BarLabel, Converter={StaticResource Words}}" Margin="48,24,0,0" HorizontalAlignment="Left"
+               Visibility="{Binding BarLabel, Converter={StaticResource Visible}}" />
+
+    <Grid Grid.Row="2" Margin="48,0">
+      <Rectangle Fill="{StaticResource AccentBrush}" />
+      <TextBlock Style="{StaticResource Crumb}" Text="{Binding Path}" Margin="14,0,0,0" HorizontalAlignment="Left" />
+      <ItemsControl ItemsSource="{Binding Hints}" ItemTemplate="{StaticResource KeyHint}" HorizontalAlignment="Right" Margin="0,0,14,0"
+                    Focusable="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="22" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </Grid>
+  </Grid>
+  <!-- While the content shown takes every key, as the key bindings do while they listen, a click is heard as a key and acts on nothing. -->
+  <Rectangle Fill="Transparent" Visibility="{Binding TakesKeys, Converter={StaticResource Visible}}" />
+  <ContentControl Content="{Binding Question}" ContentTemplate="{StaticResource Question}" Focusable="False"
+                  Visibility="{Binding Question, Converter={StaticResource Visible}}" />
+</Grid>

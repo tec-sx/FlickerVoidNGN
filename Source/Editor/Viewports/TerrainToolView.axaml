@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:landscape="using:Straylight.Editor.Core.Landscape"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.TerrainToolView"
+             x:DataType="landscape:TerrainToolSettings">
+  <!-- The rows of the ground's tool in hand, under its brush. -->
+  <controls:PanelCard Header="Settings" Icon="{x:Static shell:LucideIcons.Settings}" IsVisible="{Binding HasRows}">
+    <StackPanel Spacing="2">
+      <controls:PanelRow Label="Direction" IsVisible="{Binding HasDirection}" ToolTip.Tip="Ctrl turns it round while it is held">
+        <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Direction" SelectedIndex="{Binding Direction, Mode=TwoWay}">
+          <ListBoxItem Content="{Binding DoesName}" />
+          <ListBoxItem Content="{Binding UndoesName}" />
+        </timelines:ButtonGroup>
+      </controls:PanelRow>
+      <TextBlock Classes="faint small" Text="{Binding CellText}" TextWrapping="Wrap" IsVisible="{Binding IsHole}" Margin="0,4,0,0" />
+      <StackPanel Spacing="2" IsVisible="{Binding IsLevel}">
+        <controls:PanelRow Label="Height" ToolTip.Tip="The height the ground comes to, in the world; Ctrl+click picks it from the ground">
+          <inspector:DragNumberBox Value="{Binding LevelHeight}" Unit="m" Minimum="-512" Maximum="1535" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Pick on press" ToolTip.Tip="Each drag takes the height from where it starts">
+          <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding PicksOnPress}" />
+        </controls:PanelRow>
+      </StackPanel>
+      <StackPanel Spacing="2" IsVisible="{Binding IsRamp}">
+        <controls:PanelRow Label="Width">
+          <inspector:DragNumberBox Value="{Binding RampWidth}" Unit="m" Minimum="0.5" Maximum="200" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Edge" ToolTip.Tip="How much of its width fades into the ground beside it">
+          <inspector:DragNumberBox Value="{Binding RampEdge}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+        </controls:PanelRow>
+      </StackPanel>
+      <StackPanel Spacing="2" IsVisible="{Binding IsNoise}">
+        <controls:PanelRow Label="Size" ToolTip.Tip="From one rise to the next">
+          <inspector:DragNumberBox Value="{Binding NoiseSize}" Unit="m" Minimum="1" Maximum="500" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Seed" ToolTip.Tip="Another number, other hills">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <inspector:DragNumberBox Value="{Binding NoiseSeed}" Minimum="0" Maximum="9999" Step="1" Format="0" />
+            <Button Grid.Column="1" Classes="icon small" Command="{Binding RollSeedCommand}" ToolTip.Tip="Another seed" AutomationProperties.Name="Another seed">
+              <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
+            </Button>
+          </Grid>
+        </controls:PanelRow>
+      </StackPanel>
+      <StackPanel Spacing="2" IsVisible="{Binding IsTerrace}">
+        <controls:PanelRow Label="Step" ToolTip.Tip="The height of each step">
+          <inspector:DragNumberBox Value="{Binding TerraceStep}" Unit="m" Minimum="0.1" Maximum="20" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Sharpness">
+          <inspector:DragNumberBox Value="{Binding TerraceSharpness}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+        </controls:PanelRow>
+      </StackPanel>
+      <StackPanel Spacing="2" IsVisible="{Binding IsTone}">
+        <controls:PanelRow Label="Tint" ToolTip.Tip="Multiplies what is painted; the grey of linear 0.5 changes nothing">
+          <inspector:ColorFieldView DataContext="{Binding Tone}" />
+        </controls:PanelRow>
+      </StackPanel>
+      <viewports:LayerSwatches IsVisible="{Binding IsPaint}" Margin="0,8,0,0" />
+      <StackPanel Spacing="2" IsVisible="{Binding IsStamp}">
+        <controls:PanelRow Label="Shape">
+          <ComboBox ItemsSource="{Binding Pictures}" SelectedIndex="{Binding StampPicture}" HorizontalAlignment="Stretch" AutomationProperties.Name="Stamp shape" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Size" ToolTip.Tip="Metres a side (Ctrl+wheel)">
+          <inspector:DragNumberBox Value="{Binding StampSize}" Unit="m" Minimum="2" Maximum="512" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Height" ToolTip.Tip="How far its highest place stands over where it is laid">
+          <inspector:DragNumberBox Value="{Binding StampHeight}" Unit="m" Minimum="0.1" Maximum="500" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Turn" ToolTip.Tip="Shift+wheel">
+          <inspector:DragNumberBox Value="{Binding StampTurn}" Unit="°" Minimum="0" Maximum="360" Step="1" Format="0" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Mode" ToolTip.Tip="Set: the ground becomes the shape. Raise: only where the shape is higher. Lower: turned over, only where it is lower.">
+          <timelines:ButtonGroup Classes="segments" AutomationProperties.Name="Stamp mode" SelectedIndex="{Binding StampMode, Mode=TwoWay}">
+            <ListBoxItem>Set</ListBoxItem>
+            <ListBoxItem>Raise</ListBoxItem>
+            <ListBoxItem>Lower</ListBoxItem>
+          </timelines:ButtonGroup>
+        </controls:PanelRow>
+      </StackPanel>
+    </StackPanel>
+  </controls:PanelCard>
+</UserControl>

@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Poses;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Poses;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// A clip compressed as a preset says, measured against its source for the Compression dock (board 7): its bytes beside the

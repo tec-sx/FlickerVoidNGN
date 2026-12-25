@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Assets.Characters.Prototypes;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
 public sealed class PrototypeBodyTests
 {

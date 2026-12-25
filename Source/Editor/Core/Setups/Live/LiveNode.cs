@@ -1,6 +1,4 @@
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// What a node of a live character's pose graph did in one frame: whether it ran, whether it left its pose as it came, its value, the joints it wrote, its cost in

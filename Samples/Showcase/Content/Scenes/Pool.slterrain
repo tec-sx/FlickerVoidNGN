@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "cell": 0.5,
+  "tiles": [
+    2,
+    2
+  ],
+  "material": "Extensions/Terrain/Materials/Ground.slmat",
+  "layers": [
+    {
+      "name": "Grass",
+      "surface": "Surface.Grass",
+      "color": [
+        0.117,
+        0.159,
+        0.034
+      ]
+    },
+    {
+      "name": "Dirt",
+      "surface": "Surface.Dirt",
+      "color": [
+        0.2,
+        0.14,
+        0.08
+      ]
+    },
+    {
+      "name": "Rock",
+      "surface": "Surface.Stone",
+      "color": [
+        0.2,
+        0.19,
+        0.17
+      ]
+    },
+    {
+      "name": "Sand",
+      "surface": "Surface.Sand",
+      "color": [
+        0.45,
+        0.34,
+        0.2
+      ]
+    },
+    {
+      "name": "Snow",
+      "surface": "Surface.Snow",
+      "color": [
+        0.8,
+        0.82,
+        0.86
+      ]
+    },
+    {
+      "name": "Cobble",
+      "surface": "Surface.Cobble",
+      "color": [
+        0.2,
+        0.18,
+        0.16
+      ]
+    }
+  ]
+}

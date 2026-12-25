@@ -1,8 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
 
-namespace FlickerVoid.Editor.Assets;
+using Straylight.Tools.Builder.Formats;
+
+namespace Straylight.Editor.Assets;
 
 /// <summary>
 /// What the watching content builder is doing, read from its <see cref="ContentBuildStatus"/> file each time it changes: the

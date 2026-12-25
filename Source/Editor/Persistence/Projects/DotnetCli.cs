@@ -1,14 +1,14 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Runs <c>dotnet</c> commands with <c>FLICKERVOID_ENGINE</c> set to the engine folder, so builds find the engine.</summary>
 internal static class DotnetCli
 {
     public const string EngineVariable = "FLICKERVOID_ENGINE";
 
-    public static readonly string TemplateFolder = Path.Combine("Templates", "Project");
+    public const string EngineSolution = "FlickerVoidNGN.slnx";
 
     private static readonly string[] MSBuildVariables = ["MSBuildSDKsPath", "MSBuildExtensionsPath", "MSBUILD_EXE_PATH"];
 
@@ -25,8 +25,8 @@ internal static class DotnetCli
 
         for (DirectoryInfo? dir = new(start); dir != null; dir = dir.Parent)
         {
-            string template = Path.Combine(dir.FullName, TemplateFolder);
-            if (Directory.Exists(template))
+            string solution = Path.Combine(dir.FullName, EngineSolution);
+            if (File.Exists(solution))
             {
                 return dir.FullName;
             }

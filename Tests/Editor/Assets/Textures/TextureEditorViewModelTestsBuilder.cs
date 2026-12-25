@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Textures;
+using Straylight.Editor.Assets.Textures;
 
-namespace FlickerVoid.Editor.Assets.Tests.Textures;
+namespace Straylight.Editor.Assets.Tests.Textures;
 
 /// <summary>
 /// Builds a texture editor over a temporary content folder holding images written as uncompressed TGA files, with the

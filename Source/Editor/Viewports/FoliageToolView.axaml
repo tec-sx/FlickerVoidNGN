@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:landscape="using:Straylight.Editor.Core.Landscape"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.FoliageToolView"
+             x:DataType="landscape:FoliageToolSettings">
+  <UserControl.Styles>
+    <!-- Of the plants in hand, ringed, the one whose rule shows. -->
+    <Style Selector="ToggleButton.plant.active TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel>
+  <controls:PanelCard Header="Plants" Icon="{x:Static shell:LucideIcons.Sprout}" Note="{Binding Summary}">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="faint small" Text="The project has no plants yet: make one with New, Plant." TextWrapping="Wrap" IsVisible="{Binding !HasPlants}" />
+      <ItemsControl ItemsSource="{Binding Plants}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="landscape:FoliagePlantChoice">
+            <ToggleButton Classes="layerSwatch plant" Classes.active="{Binding IsActive}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ToggleCommand}"
+                          ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+              <StackPanel Spacing="2">
+                <Border Classes="picture">
+                  <Panel>
+                    <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
+                  </Panel>
+                </Border>
+                <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </controls:PanelCard>
+  <controls:PanelCard Header="Shares" Icon="{x:Static shell:LucideIcons.Layers}" IsVisible="{Binding ShowsShares}">
+    <ItemsControl ItemsSource="{Binding Chosen}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="landscape:FoliagePlantChoice">
+          <controls:PanelRow Label="{Binding Name}" ToolTip.Tip="How many of its places it takes, at the brush's full strength">
+            <inspector:DragNumberBox Value="{Binding Share}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+          </controls:PanelRow>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </controls:PanelCard>
+  <controls:PanelCard Header="{Binding ActiveName}" Icon="{x:Static shell:LucideIcons.Ruler}" Note="where it grows" IsVisible="{Binding ShowsRule}">
+    <StackPanel Spacing="2">
+      <controls:PanelRow Label="Spacing" ToolTip.Tip="From one plant to the next at a share of 100 %">
+        <inspector:DragNumberBox Value="{Binding Spacing}" Unit="m" Minimum="0.1" Maximum="50" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Slope" ToolTip.Tip="How steep the ground may be">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding SlopeLeast}" Unit="°" Minimum="0" Maximum="90" Step="1" Format="0" AutomationProperties.Name="Slope, least" />
+          <inspector:DragNumberBox Value="{Binding SlopeMost}" Unit="°" Minimum="0" Maximum="90" Step="1" Format="0" AutomationProperties.Name="Slope, most" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Height" ToolTip.Tip="Heights in the world; empty for any">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding HeightLeast}" Unit="m" Minimum="-10000" Maximum="10000" Step="1" Format="0" AutomationProperties.Name="Height, least" />
+          <inspector:DragNumberBox Value="{Binding HeightMost}" Unit="m" Minimum="-10000" Maximum="10000" Step="1" Format="0" AutomationProperties.Name="Height, most" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Layer" ToolTip.Tip="Only where the ground is painted with it">
+        <ComboBox ItemsSource="{Binding Layers}" SelectedIndex="{Binding LayerIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Ground layer" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Layer from" IsVisible="{Binding HasLayer}" ToolTip.Tip="How much of the ground must be the layer">
+        <inspector:DragNumberBox Value="{Binding LayerLeast}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Shore" ToolTip.Tip="How far from the water it may be; empty for any">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding ShoreLeast}" Unit="m" Minimum="0" Maximum="1000" AutomationProperties.Name="Shore, least" />
+          <inspector:DragNumberBox Value="{Binding ShoreMost}" Unit="m" Minimum="0" Maximum="1000" AutomationProperties.Name="Shore, most" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="In water" ToolTip.Tip="How deep the water it stands in may be; 0 to 0 for dry ground">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding DepthLeast}" Unit="m" Minimum="0" Maximum="10" AutomationProperties.Name="In water, least" />
+          <inspector:DragNumberBox Value="{Binding DepthMost}" Unit="m" Minimum="0" Maximum="10" AutomationProperties.Name="In water, most" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Patches" ToolTip.Tip="How wide the patches are it grows in, and how far it thins between them">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding PatchSize}" Unit="m" Minimum="0" Maximum="500" Step="1" Format="0" AutomationProperties.Name="Patch size" />
+          <inspector:DragNumberBox Value="{Binding PatchStrength}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" AutomationProperties.Name="Patch strength" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Keeps clear" ToolTip.Tip="How far round it none of its own stand">
+        <inspector:DragNumberBox Value="{Binding KeepsClear}" Unit="m" Minimum="0" Maximum="20" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Scale" ToolTip.Tip="The smallest and the largest">
+        <controls:NumberStrip>
+          <inspector:DragNumberBox Value="{Binding ScaleLeast}" Unit="×" Minimum="0.25" Maximum="4" AutomationProperties.Name="Scale, least" />
+          <inspector:DragNumberBox Value="{Binding ScaleMost}" Unit="×" Minimum="0.25" Maximum="4" AutomationProperties.Name="Scale, most" />
+        </controls:NumberStrip>
+      </controls:PanelRow>
+      <controls:PanelRow Label="Keep to these" IsVisible="{Binding ShowsFollows}" ToolTip.Tip="Off paints on any ground">
+        <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding FollowsRules}" />
+      </controls:PanelRow>
+    </StackPanel>
+  </controls:PanelCard>
+  <controls:PanelCard Header="{Binding ActiveName}" Icon="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding ShowsSingle}">
+    <StackPanel Spacing="2">
+      <controls:PanelRow Label="Scale" ToolTip.Tip="Ctrl+wheel in the view">
+        <inspector:DragNumberBox Value="{Binding SingleScale}" Unit="×" Minimum="0.25" Maximum="4" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Any turn" ToolTip.Tip="A drag before letting go turns it by hand">
+        <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding TurnsAtRandom}" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Turn" IsVisible="{Binding !TurnsAtRandom}">
+        <inspector:DragNumberBox Value="{Binding SingleTurn}" Unit="°" Minimum="0" Maximum="360" Step="1" Format="0" />
+      </controls:PanelRow>
+    </StackPanel>
+  </controls:PanelCard>
+  <controls:PanelCard Header="Picked" Icon="{x:Static shell:LucideIcons.Select}" Note="{Binding PickedText}" IsVisible="{Binding ShowsPicked}">
+    <StackPanel Spacing="2" IsEnabled="{Binding HasPicked}">
+      <controls:PanelRow Label="Scale">
+        <inspector:DragNumberBox Value="{Binding PickedScale}" Unit="×" Minimum="0.25" Maximum="4" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Turn">
+        <inspector:DragNumberBox Value="{Binding PickedTurn}" Unit="°" Minimum="0" Maximum="360" Step="1" Format="0" />
+      </controls:PanelRow>
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ReplaceText}" IsEnabled="{Binding CanReplace}" Command="{Binding ReplacePickedCommand}"
+              ToolTip.Tip="Make them the plant chosen last above" Margin="0,4,0,0" />
+      <Button Classes="delete" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Delete" Command="{Binding DeletePickedCommand}" />
+    </StackPanel>
+  </controls:PanelCard>
+  </StackPanel>
+</UserControl>

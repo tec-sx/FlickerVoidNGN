@@ -1,9 +1,10 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Overlays;
+using Straylight.Editor.Core.Overlays;
 
-namespace FlickerVoid.Editor.Core.Tests.Overlays;
+namespace Straylight.Editor.Core.Tests.Overlays;
 
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class OverlayPassTests : IDisposable
 {
     private const int Size = OverlayPassTestsBuilder.TargetSize;
@@ -61,8 +62,9 @@ public sealed class OverlayPassTests : IDisposable
         for (int row = 0; row < Size; row++)
         {
             (byte red, byte green, byte blue) pixel = OverlayPassTestsBuilder.Channels(pixels[(row * Size) + Centre]);
-            covered += pixel.green / 255f;
-            if (pixel.green > 0)
+            byte background = OverlayPassTestsBuilder.Channels(_builder.Empty[(row * Size) + Centre]).Green;
+            covered += (pixel.green - background) / 255f;
+            if (pixel.green > background)
             {
                 touched++;
             }
@@ -153,6 +155,6 @@ public sealed class OverlayPassTests : IDisposable
         (byte red, byte green, byte blue) middle = OverlayPassTestsBuilder.Channels(pixels[((Centre - 4) * Size) + Centre]);
         middle.red.Should().BeGreaterThan(200);
         middle.green.Should().BeLessThan(30);
-        OverlayPassTestsBuilder.Channels(pixels[0]).Should().Be(((byte)0, (byte)0, (byte)0));
+        pixels[0].Should().Be(_builder.Background);
     }
 }

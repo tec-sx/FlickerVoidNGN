@@ -1,23 +1,29 @@
-using Arch.Core;
+using Straylight.Framework.Entities;
 
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.EngineLegacy.Animation.Animators;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// The Character Tool's character as the setup editor's one live character while it plays the setup: the viewport plays it on
 /// each frame, so <see cref="Play"/> leaves it be, and the level's animation reads it and holds its parameters and tags.
 /// </summary>
-public sealed class BodyLiveCharacters(EditorScene scene, Entity body, string name) : ILiveCharacters
+public sealed class BodyLiveCharacters(EditorScene scene, CharacterStage stage, string name) : ILiveCharacters
 {
     private readonly SceneLiveCharacters _scene = new(scene);
 
     public IReadOnlyList<LiveCharacter> Find(string setup)
     {
-        World world = scene.Game.World;
-        if (!world.IsAlive(body) || !world.TryGet(body, out Animator animator) || !ContentManager.PathComparer.Equals(animator.Setup, setup))
+        if (!stage.TryGetRoot(out Entity body))
+        {
+            return [];
+        }
+
+        string played = scene.Game.Animation.Animators.GetSetupPath(body);
+        if (!ContentManager.PathComparer.Equals(played, setup))
         {
             return [];
         }

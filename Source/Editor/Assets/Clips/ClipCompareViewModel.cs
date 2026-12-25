@@ -2,9 +2,10 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// The side-by-side view of the Compression tab (board 7): the character on the left played with one preset (the source at first)

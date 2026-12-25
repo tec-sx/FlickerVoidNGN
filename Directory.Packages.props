@@ -3,11 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="Arch" Version="2.1.0" />
-    <PackageVersion Include="Arch.System" Version="1.1.0" />
-    <PackageVersion Include="HotAvalonia" Version="3.1.5" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers" Version="18.13.37903.2" />
     <PackageVersion Include="System.Numerics.Tensors" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup Label="Physics">
@@ -20,16 +16,12 @@
   <ItemGroup Label="Debug">
     <PackageVersion Include="Hexa.NET.ImGui" Version="2.2.9" />
   </ItemGroup>
-  <ItemGroup Label="Platform">
-    <PackageVersion Include="Silk.NET.Input.Sdl" Version="2.23.0" />
-    <PackageVersion Include="Silk.NET.Windowing.Sdl" Version="2.23.0" />
-  </ItemGroup>
   <ItemGroup Label="Audio">
     <PackageVersion Include="NVorbis" Version="0.10.5" />
+    <PackageVersion Include="Silk.NET.Core" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.SDL" Version="2.23.0" />
   </ItemGroup>
   <ItemGroup Label="Graphics">
-    <PackageVersion Include="Silk.NET.Core" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.Vulkan" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.Vulkan.Extensions.EXT" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.Vulkan.Extensions.KHR" Version="2.23.0" />
@@ -37,7 +29,6 @@
   <ItemGroup Label="Rendering">
     <PackageVersion Include="SharpGLTF.Core" Version="1.0.7" />
     <PackageVersion Include="StbImageSharp" Version="2.30.16" />
-    <PackageVersion Include="StbImageWriteSharp" Version="1.16.7" />
     <PackageVersion Include="BCnEncoder.Net" Version="2.3.0" />
   </ItemGroup>
   <ItemGroup Label="Shaders">
@@ -62,16 +53,9 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
   </ItemGroup>
-  <ItemGroup Label="Benchmarks">
-    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
-  </ItemGroup>
   <ItemGroup Label="Engine">
     <!-- Refuses the calls listed in Source/Engine/BannedSymbols.txt. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" />
-  </ItemGroup>
-  <ItemGroup Label="Generators">
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="SharpGLTF.Toolkit" Version="1.0.7" />

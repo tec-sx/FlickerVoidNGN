@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-using FlickerVoid.Editor.Core.Cameras;
+using Straylight.Editor.Core.Cameras;
 
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
 /// Collects the coloured triangles the editor draws over the scene, such as gizmos and selection boxes. Sizes are in pixels and
@@ -186,6 +186,12 @@ public sealed class OverlayBuilder
     /// <summary>A circle round a centre in the plane across an axis, drawn as lines.</summary>
     public void AddCircle(Vector3 centre, Vector3 axis, float radius, Vector4 color, float widthPixels)
     {
+        AddCircle(centre, axis, radius, color, widthPixels, false);
+    }
+
+    /// <summary>A circle round a centre in the plane across an axis, drawn as lines, or dashed as every other segment.</summary>
+    public void AddCircle(Vector3 centre, Vector3 axis, float radius, Vector4 color, float widthPixels, bool dashed)
+    {
         GetPlaneAxes(axis, out Vector3 first, out Vector3 second);
         Vector3 previous = centre + (first * radius);
         for (int segment = 1; segment <= RoundSegments; segment++)
@@ -193,7 +199,11 @@ public sealed class OverlayBuilder
             float angle = MathF.Tau * segment / RoundSegments;
             Vector3 offset = (first * MathF.Cos(angle)) + (second * MathF.Sin(angle));
             Vector3 point = centre + (offset * radius);
-            AddLine(previous, point, color, widthPixels);
+            if (!dashed || (segment & 1) == 0)
+            {
+                AddLine(previous, point, color, widthPixels);
+            }
+
             previous = point;
         }
     }
@@ -245,6 +255,19 @@ public sealed class OverlayBuilder
             Vector3 from = corners[BoxEdges[edge]];
             Vector3 to = corners[BoxEdges[edge + 1]];
             AddLine(from, to, color, widthPixels);
+        }
+    }
+
+    /// <summary>The twelve edges of a box, dashed, given in the space a matrix carries into the world.</summary>
+    public void AddDashedBox(Vector3 min, Vector3 max, in Matrix4x4 world, Vector4 color, float widthPixels)
+    {
+        Span<Vector3> corners = stackalloc Vector3[8];
+        GetCorners(min, max, world, corners);
+        for (int edge = 0; edge < BoxEdges.Length; edge += 2)
+        {
+            Vector3 from = corners[BoxEdges[edge]];
+            Vector3 to = corners[BoxEdges[edge + 1]];
+            AddDashedLine(from, to, color, widthPixels);
         }
     }
 

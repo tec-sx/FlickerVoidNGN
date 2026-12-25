@@ -1,9 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>
 /// Makes a prototype body's takes from its proportions, so its feet stay planted whatever its size: an idle, a walk and a run for

@@ -5,11 +5,11 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Assets;
+using Straylight.Engine.Services.Resources;
 
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>
 /// The references of one file, as a graph on the endless canvas: the file in the middle, what uses it in columns to the left and
@@ -542,7 +542,7 @@ public sealed partial class ReferenceGraphViewModel : ObservableObject, ICanvasG
 
     internal static string GetPlural(AssetType type)
     {
-        if (type == AssetTypes.Code || type == AssetTypes.Audio || type == AssetTypes.Data || type == AssetTypes.Foliage)
+        if (type == AssetTypes.Code || type == AssetTypes.Audio || type == AssetTypes.Data)
         {
             return type.Name;
         }
@@ -578,7 +578,7 @@ public sealed partial class ReferenceGraphViewModel : ObservableObject, ICanvasG
         try
         {
             byte[] bytes = File.ReadAllBytes(fullPath);
-            using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using JsonDocument document = JsonDocument.Parse(bytes, JsonFiles.DocumentOptions);
             if (!document.RootElement.TryGetProperty("nodes", out JsonElement nodes) || nodes.ValueKind != JsonValueKind.Array)
             {
                 return [];

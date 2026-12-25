@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Menus;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Core.Tests.Menus;
+namespace Straylight.Editor.Core.Tests.Menus;
 
 public sealed class MenuNodeTests
 {

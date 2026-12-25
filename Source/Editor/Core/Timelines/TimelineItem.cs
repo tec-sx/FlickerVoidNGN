@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// Something on a lane of a timeline: a span (a clip, a fill) or a point when its length is 0 (a key, a marker). Its kind names

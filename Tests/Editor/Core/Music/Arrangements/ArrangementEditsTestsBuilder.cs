@@ -1,11 +1,11 @@
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Music.Files;
 
 using NSubstitute;
 
-namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+namespace Straylight.Editor.Core.Tests.Music.Arrangements;
 
 /// <summary>
 /// Builds the edits of an arrangement laid out by <see cref="ArrangementTimelineTestsBuilder"/>, with an undo history that each

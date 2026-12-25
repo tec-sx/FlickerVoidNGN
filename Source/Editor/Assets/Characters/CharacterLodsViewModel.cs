@@ -5,12 +5,11 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The Character tab's LODs (board 4): the levels from the whole character down, and the chosen one's switch size, the skeleton's
@@ -90,7 +89,7 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
 
     public ObservableCollection<CharacterLodMeshRow> Meshes { get; } = [];
 
-    private CharacterLod? Lod
+    private ActorLod? Lod
     {
         get
         {
@@ -112,7 +111,7 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
         rows.Add(new CharacterLodRow(0, "LOD 0", CountJoints(0), file.Skinning.MaxWeights, "100 %"));
         for (int level = 1; level <= file.Lods.Count; level++)
         {
-            CharacterLod lod = file.Lods[level - 1];
+            ActorLod lod = file.Lods[level - 1];
             string screen = string.Create(CultureInfo.InvariantCulture, $"{MathF.Round(lod.SwitchBelow * Percent):0} %");
             rows.Add(new CharacterLodRow(level, $"LOD {level}", CountJoints(level), lod.MaxWeights, screen));
         }
@@ -139,15 +138,15 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
     private void AddLevel()
     {
         CharacterFile file = _document.File;
-        CharacterLod lod = new() { SwitchBelow = FirstSwitch, MaxWeights = Math.Max(file.Skinning.MaxWeights / 2, 1) };
+        ActorLod lod = new() { SwitchBelow = FirstSwitch, MaxWeights = Math.Max(file.Skinning.MaxWeights / 2, 1) };
         if (file.Lods.Count > 0)
         {
-            CharacterLod last = file.Lods[^1];
+            ActorLod last = file.Lods[^1];
             lod.SwitchBelow = last.SwitchBelow * NextSwitch;
             lod.MaxWeights = Math.Max(last.MaxWeights / 2, 1);
         }
 
-        List<CharacterLod> lods = [.. file.Lods, lod];
+        List<ActorLod> lods = [.. file.Lods, lod];
         int level = lods.Count;
         Write(lods);
         Selected = Rows.FirstOrDefault(row => row.Level == level);
@@ -179,7 +178,7 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
         {
             foreach (CharacterLodMeshRow row in Meshes)
             {
-                CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(row.Part) ?? new CharacterLodMesh();
+                ActorLodMesh mesh = lod.Meshes.GetValueOrDefault(row.Part) ?? new ActorLodMesh();
                 row.File = mesh.File;
                 row.KeepPercent = mesh.Keep * Percent;
             }
@@ -191,9 +190,9 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
         Meshes.Clear();
         int level = Selected!.Level;
         _meshesLevel = level;
-        foreach ((string part, CharacterPart found) in _document.File.Parts)
+        foreach ((string part, ActorPart found) in _document.File.Parts)
         {
-            CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(part) ?? new CharacterLodMesh();
+            ActorLodMesh mesh = lod.Meshes.GetValueOrDefault(part) ?? new ActorLodMesh();
             string handMade = $"{Path.ChangeExtension(found.Mesh, null)}_{level}{Path.GetExtension(found.Mesh)}";
             Meshes.Add(new CharacterLodMeshRow(part, mesh.File, mesh.Keep * Percent, handMade, WriteMesh));
         }
@@ -208,24 +207,24 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
             return;
         }
 
-        EditLod(lod => lod.Meshes[row.Part] = new CharacterLodMesh { File = row.File, Keep = row.KeepPercent / Percent });
+        EditLod(lod => lod.Meshes[row.Part] = new ActorLodMesh { File = row.File, Keep = row.KeepPercent / Percent });
     }
 
-    private void EditLod(Action<CharacterLod> change)
+    private void EditLod(Action<ActorLod> change)
     {
         if (Selected is not { Level: > 0 } row || Lod is null)
         {
             return;
         }
 
-        List<CharacterLod> lods = Copy(_document.File.Lods);
+        List<ActorLod> lods = Copy(_document.File.Lods);
         change(lods[row.Level - 1]);
         Write(lods);
     }
 
-    private void Write(List<CharacterLod> lods)
+    private void Write(List<ActorLod> lods)
     {
-        System.Text.Json.Nodes.JsonNode? json = JsonSerializer.SerializeToNode(lods, AnimationJsonContext.Default.ListCharacterLod);
+        System.Text.Json.Nodes.JsonNode? json = ActorLodJson.Write(lods);
         _document.Edit(own => own["lods"] = json);
         WriteSimplified(lods);
     }
@@ -234,19 +233,19 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
     /// Writes each skin's shares into its model's import settings, level by level, so the builder simplifies the model into the
     /// levels; a model whose shares are already there is left as it is.
     /// </summary>
-    private void WriteSimplified(List<CharacterLod> lods)
+    private void WriteSimplified(List<ActorLod> lods)
     {
-        foreach ((string name, CharacterPart part) in _document.File.Parts)
+        foreach ((string name, ActorPart part) in _document.File.Parts)
         {
-            if (part.Kind != CharacterPartKind.Skin || part.Mesh.Length == 0)
+            if (part.Kind != ActorPartKind.Skin || part.Mesh.Length == 0)
             {
                 continue;
             }
 
             System.Text.Json.Nodes.JsonArray shares = [];
-            foreach (CharacterLod lod in lods)
+            foreach (ActorLod lod in lods)
             {
-                CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(name) ?? new CharacterLodMesh();
+                ActorLodMesh mesh = lod.Meshes.GetValueOrDefault(name) ?? new ActorLodMesh();
                 shares.Add(mesh.Keep);
             }
 
@@ -256,10 +255,9 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
     }
 
     // The levels as plain copies, so an edit never changes the document's own until it is written.
-    private static List<CharacterLod> Copy(List<CharacterLod> lods)
+    private static List<ActorLod> Copy(List<ActorLod> lods)
     {
-        string text = JsonSerializer.Serialize(lods, AnimationJsonContext.Default.ListCharacterLod);
-        return JsonSerializer.Deserialize(text, AnimationJsonContext.Default.ListCharacterLod) ?? [];
+        return ActorLodJson.Copy(lods);
     }
 
     // The joints a level poses: the skeleton's, less those of the masks it and the levels before it drop, with the joints it keeps.

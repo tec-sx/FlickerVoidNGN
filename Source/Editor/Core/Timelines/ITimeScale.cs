@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// What a unit of a timeline's time means: where its lines and labels fall at a zoom, what a drag snaps to, how a time reads and

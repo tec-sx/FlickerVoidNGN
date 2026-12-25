@@ -4,9 +4,9 @@ using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Inspector;
+using Straylight.Editor.Core.Inspector;
 
-namespace FlickerVoid.Editor.Core.Data;
+namespace Straylight.Editor.Core.Data;
 
 /// <summary>
 /// A list of objects in a data asset, such as a definition's fragments: a form per item, items added by type (each derived type a
@@ -14,19 +14,21 @@ namespace FlickerVoid.Editor.Core.Data;
 /// </summary>
 public sealed partial class DataListViewModel
 {
-    private readonly IList _list;
+    private readonly ObjectProperty _list;
     private readonly JsonTypeInfo _elementType;
     private readonly Action _edited;
     private readonly FindContentFiles? _files;
     private readonly Dictionary<string, Type> _choices = [];
+    private readonly LineShape? _lines;
 
-    public DataListViewModel(string label, IList list, JsonTypeInfo elementType, Action edited, FindContentFiles? files = null)
+    public DataListViewModel(ObjectProperty list, JsonTypeInfo elementType, Action edited, FindContentFiles? files = null)
     {
-        Label = label;
+        Label = list.Label;
         _list = list;
         _elementType = elementType;
         _edited = edited;
         _files = files;
+        _lines = LineShape.Read(list.Info, elementType);
         if (elementType.PolymorphismOptions is { } polymorphism)
         {
             foreach (JsonDerivedType derived in polymorphism.DerivedTypes)
@@ -49,7 +51,7 @@ public sealed partial class DataListViewModel
         }
 
         AddChoices = addChoices;
-        foreach (object? item in list)
+        foreach (object? item in (IList)list.Get()!)
         {
             if (item is not null)
             {
@@ -75,10 +77,9 @@ public sealed partial class DataListViewModel
         Type type = _choices[choice];
         JsonTypeInfo typeInfo = _elementType.Options.GetTypeInfo(type);
         object item = typeInfo.CreateObject!();
-        _list.Add(item);
         DataListItemViewModel created = CreateItem(item);
         Items.Add(created);
-        _edited();
+        EditableList.Add(_list, item);
     }
 
     [RelayCommand]
@@ -91,8 +92,18 @@ public sealed partial class DataListViewModel
         }
 
         Items.RemoveAt(index);
-        _list.RemoveAt(index);
-        _edited();
+        EditableList.RemoveAt(_list, index);
+    }
+
+    /// <summary>What an item says in short, for a list whose items give numbers; empty for any other.</summary>
+    internal string Write(object item)
+    {
+        if (_lines is null)
+        {
+            return string.Empty;
+        }
+
+        return _lines.Write(item);
     }
 
     private DataListItemViewModel CreateItem(object item)
@@ -100,7 +111,6 @@ public sealed partial class DataListViewModel
         Type type = item.GetType();
         string title = _choices.FirstOrDefault(pair => pair.Value == type).Key ?? DisplayNames.FromIdentifier(type.Name);
         JsonTypeInfo typeInfo = _elementType.Options.GetTypeInfo(type);
-        DataObjectViewModel form = new(title, item, typeInfo, _edited, _files);
-        return new DataListItemViewModel(this, form);
+        return new DataListItemViewModel(this, title, item, typeInfo, _edited, _files);
     }
 }

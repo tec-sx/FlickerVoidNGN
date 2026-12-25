@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Blender;
+namespace Straylight.Editor.Assets.Blender;
 
 /// <summary>
 /// Finds the Blender program: the one the <c>FLICKERVOID_BLENDER</c> environment variable names, else the one on the path, else the
@@ -8,21 +8,32 @@ public static class BlenderLocator
 {
     public const string Variable = "FLICKERVOID_BLENDER";
 
-    public static string Program { get; } = OperatingSystem.IsWindows() ? "blender.exe" : "blender";
+    public static string Program
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return "blender.exe";
+            }
+
+            return "blender";
+        }
+    }
 
     public static string? Find()
     {
         string? named = Environment.GetEnvironmentVariable(Variable);
         string path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         string[] folders = path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-        List<string> installs = [];
+        List<string> installs = new List<string>();
         if (OperatingSystem.IsWindows())
         {
             string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            installs.Add(Path.Combine(programs, "Blender Foundation"));
+            string foundation = Path.Combine(programs, "Blender Foundation");
+            installs.Add(foundation);
         }
 
-        // TODO(Linux): look where Blender's archive is usually unpacked (/opt, ~/blender) once the owner's setup is known.
         return Find(named, folders, installs);
     }
 
@@ -34,26 +45,28 @@ public static class BlenderLocator
             return named;
         }
 
-        foreach (string folder in pathFolders)
+        for (int index = 0; index < pathFolders.Count; index++)
         {
-            string candidate = Path.Combine(folder, Program);
+            string candidate = Path.Combine(pathFolders[index], Program);
             if (File.Exists(candidate))
             {
                 return candidate;
             }
         }
 
-        foreach (string root in installRoots)
+        for (int index = 0; index < installRoots.Count; index++)
         {
+            string root = installRoots[index];
             if (!Directory.Exists(root))
             {
                 continue;
             }
 
-            IEnumerable<string> newestFirst = Directory.GetDirectories(root).OrderByDescending(folder => folder, StringComparer.OrdinalIgnoreCase);
-            foreach (string folder in newestFirst)
+            string[] folders = Directory.GetDirectories(root);
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            for (int folder = folders.Length - 1; folder >= 0; folder--)
             {
-                string candidate = Path.Combine(folder, Program);
+                string candidate = Path.Combine(folders[folder], Program);
                 if (File.Exists(candidate))
                 {
                     return candidate;

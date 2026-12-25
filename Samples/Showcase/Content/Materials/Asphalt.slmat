@@ -1,0 +1,14 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [
+      0.3,
+      0.295,
+      0.3
+    ],
+    "variation": 0.25,
+    "variationScale": 0.25,
+    "rampSoftness": 0.9,
+    "wrap": 0.3
+  }
+}

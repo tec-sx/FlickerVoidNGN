@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// One property of a settings object, such as a lighting mood, read and written in place through its source-generated metadata;
@@ -12,6 +12,8 @@ public sealed class ObjectProperty(object target, JsonPropertyInfo property, Act
     public string Label { get; } = DisplayNames.FromIdentifier(property.Name);
 
     public Type Type => property.PropertyType;
+
+    public JsonPropertyInfo Info => property;
 
     public bool CanWrite => property.Set is not null;
 

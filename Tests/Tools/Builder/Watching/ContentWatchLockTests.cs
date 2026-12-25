@@ -1,11 +1,7 @@
-using AwesomeAssertions;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Watching;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.Tools.Builder.Watching;
-
-using Xunit;
-
-namespace FlickerVoid.Tools.Builder.Tests.Watching;
+namespace Straylight.Tools.Builder.Tests.Watching;
 
 public sealed class ContentWatchLockTests
 {

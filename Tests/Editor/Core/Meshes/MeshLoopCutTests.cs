@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Tests.Meshes;
+namespace Straylight.Editor.Core.Tests.Meshes;
 
 public sealed class MeshLoopCutTests
 {

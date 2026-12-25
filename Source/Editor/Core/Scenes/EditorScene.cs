@@ -1,412 +1,1398 @@
-using Arch.Core;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Core.Selection;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Animation;
-using FlickerVoid.EngineLegacy.Animation.Frames;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Flow;
-using FlickerVoid.EngineLegacy.Platform.Input;
-using FlickerVoid.EngineLegacy.Rendering;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
-using FlickerVoid.EngineLegacy.Runtime.Scenes;
-using FlickerVoid.EngineLegacy.Runtime.Settings;
-using FlickerVoid.EngineLegacy.Buildings;
-using FlickerVoid.EngineLegacy.Props;
-using FlickerVoid.EngineLegacy.Foliage;
-using FlickerVoid.EngineLegacy.Vehicles;
+using Straylight.Editor.Core.Projects;
+using Straylight.Editor.Core.Selection;
+using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Game;
+using Straylight.Editor.Persistence.Projects;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
 
-using Microsoft.Extensions.Logging;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-namespace FlickerVoid.Editor.Core.Scenes;
+namespace Straylight.Editor.Core.Scenes;
 
 /// <summary>
-/// The world being edited and the content it is built from. The game in it never ticks: the editor shows and changes the world
-/// as the scene file describes it, and Play runs the game in its own process. Every edit goes through its methods, which raise
-/// <see cref="Edited"/> and leave the scene unsaved until it is saved or another scene opens.
+/// The scene being edited: its file kept as JSON (<see cref="SceneDocument"/>) and the game that shows it (<see cref="EditorView"/>).
+/// Every edit goes through its methods, which record undo steps, raise <see cref="Edited"/> and leave the scene unsaved until it is
+/// saved or another scene opens. The view loads the scene again after an edit; a transform being dragged moves in the game at once.
 /// </summary>
-public sealed partial class EditorScene : IDisposable
+public sealed class EditorScene : IDisposable
 {
-    private readonly ILoggerFactory _loggerFactory;
-    private IReadOnlyList<IGameModule> _modules;
-    private readonly ILogger<EditorScene> _logger;
-    private SceneLoader _loader;
-    private ContentWatcher _watcher;
+    public const string FolderKey = "$folder";
+    public const string TemplateKey = "template";
+    private const string TransformName = SceneEntity.TransformKey;
 
-    /// <summary>Opens an empty world over the content.</summary>
-    public EditorScene(ILoggerFactory loggerFactory, IContentManager content)
-        : this(loggerFactory, content, [])
+    private const string SceneEnvironmentKey = "sceneEnvironment";
+    private const string EnvironmentKey = "environment";
+
+    private readonly HashSet<Entity> _hidden = new HashSet<Entity>();
+    private readonly Dictionary<string, string> _shownFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _shownBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    private string? _environment;
+    private float _hour = -1;
+    private readonly ILogOutput[] _log;
+    private SceneDocument? _document;
+    private EditorView _view;
+    private GameCode _code;
+    private bool _reload = true;
+    private string? _alonePath;
+    private string _aloneText = string.Empty;
+
+    public EditorScene(EditorProject project, GameCode code, ILogOutput[] log)
     {
+        Project = project;
+        _code = code;
+        _log = log;
+        GameSetup setup = code.CreateSetup();
+        _view = new EditorView(setup, code.BuiltContent, 64, 64, log);
+        History.Changed += HandleHistoryChanged;
     }
 
-    /// <summary>Opens an empty world over the content, with the project's game modules added (see <see cref="Projects.GameCode"/>).</summary>
-    public EditorScene(ILoggerFactory loggerFactory, IContentManager content, IReadOnlyList<IGameModule> modules)
+    public EditorProject Project { get; }
+
+    /// <summary>The editor's tools: what Greybox adds and picks, and the kinds whose edits show at once.</summary>
+    public EditorTools Tools { get; } = EditorTools.CreateDefault();
+
+    /// <summary>The game's code the scene is shown with; <see cref="Reload"/> replaces it.</summary>
+    public GameCode Code
     {
-        _loggerFactory = loggerFactory;
-        Content = content;
-        _logger = loggerFactory.CreateLogger<EditorScene>();
-        _modules = modules;
-        Game = CreateGame(loggerFactory, content, modules);
-        LoadSettings();
-        Content.Changed += HandleContentChanged;
-        Picker = new ScenePicker(Content) { Meshes = Meshes };
-        _loader = CreateLoader(Game);
-        _watcher = CreateWatcher();
+        get { return _code; }
     }
 
-    /// <summary>The game the world is in; <see cref="Reload"/> replaces it, so read it each time rather than keeping it.</summary>
-    public Game Game { get; private set; }
+    /// <summary>The game's built content, which holds the engine's own files beside the project's.</summary>
+    public string BuiltContent
+    {
+        get { return _code.BuiltContent; }
+    }
 
-    public IContentManager Content { get; }
+    /// <summary>The game that shows the scene; <see cref="Reload"/> and <see cref="Restart"/> replace it, so read it each time.</summary>
+    public EditorView View
+    {
+        get { return _view; }
+    }
 
-    /// <summary>Finds the entity under a ray through the viewport.</summary>
-    public ScenePicker Picker { get; }
+    public Straylight.Framework.Game Game
+    {
+        get { return _view.Game; }
+    }
 
-    /// <summary>Turns the world's mesh names into models with the sources the game's modules added; replaced with the game.</summary>
-    public MeshSources Meshes => Game.Services.GetService<MeshSources>()!;
-
-    /// <summary>The posed skins of the edited world's characters, which the viewport's renderers draw.</summary>
-    public SkinPalette Skins => Game.Services.GetService<SkinPalette>()!;
+    public SceneDocument? Document
+    {
+        get { return _document; }
+    }
 
     /// <summary>The entity the viewport and the inspector work on.</summary>
-    public EditorSelection Selection { get; } = new();
+    public EditorSelection Selection { get; } = new EditorSelection();
 
     /// <summary>The scene's undo and redo steps, recorded by its edit methods and cleared when another scene opens.</summary>
-    public UndoHistory History { get; } = new();
+    public UndoHistory History { get; } = new UndoHistory();
 
-    /// <summary>Raised after a scene file was opened.</summary>
     public event Action? Opened;
 
-    /// <summary>Raised when the project's settings file changed on disk and the game's console variables were set from it again.</summary>
     public event Action? SettingsChanged;
 
-    /// <summary>Raised after the editor added or destroyed an entity, or opened a scene.</summary>
+    /// <summary>Raised after an entity was added, destroyed, renamed, nested or filed, or a scene opened.</summary>
     public event Action? EntitiesChanged;
 
-    /// <summary>Raised after each edit of the world: a component set, added or removed, an entity added or destroyed.</summary>
+    /// <summary>Raised after each edit of the scene.</summary>
     public event Action? Edited;
 
-    /// <summary>Raised when the scene gets edits that are not saved, and when it loses them by saving or opening a scene.</summary>
     public event Action? UnsavedChanged;
 
-    /// <summary>Whether the world holds edits that the open scene file doesn't have yet.</summary>
+    /// <summary>Raised when entities are hidden or shown in the editor's views.</summary>
+    public event Action? VisibilityChanged;
+
     public bool IsUnsaved { get; private set; }
 
-    /// <summary>The live entities of the open scene, in the file's order; empty without one.</summary>
+    /// <summary>The entities of the open scene, in the file's order; empty without one.</summary>
     public IReadOnlyList<Entity> Entities
     {
         get
         {
-            if (ScenePath is null)
+            if (_document is null)
             {
-                return [];
+                return Array.Empty<Entity>();
             }
 
-            World world = Game.World;
-            return [.. _loader.GetEntities(ScenePath).Where(world.IsAlive)];
+            return _document.Entities;
         }
     }
 
-    /// <summary>The open scene file, relative to the content folder, or null for an unsaved world.</summary>
-    public string? ScenePath { get; private set; }
+    /// <summary>The open scene file, relative to the content folder, or null.</summary>
+    public string? ScenePath
+    {
+        get
+        {
+            if (_document is null)
+            {
+                return null;
+            }
 
-    /// <summary>Spawns a scene file from the content folder into the world, in place of the scene open before.</summary>
+            return _document.Path;
+        }
+    }
+
+    /// <summary>Opens a scene file of the project in place of the one open before; one that can't be read throws and leaves it.</summary>
     public void Open(string path)
     {
+        string file = Project.GetSourcePath(path);
+        string text = File.ReadAllText(file);
+        SceneDocument document = SceneDocument.Parse(path, text);
         Selection.Select(null);
-        string? previous = ScenePath;
-        if (previous is not null && string.Equals(Content.GetFullPath(previous), Content.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-        {
-            _loader.Unload(previous);
-            ScenePath = null;
-            previous = null;
-        }
-
-        // Loads first, so a scene that can't be read leaves the open one in place.
-        _loader.Load(path);
-        if (previous is not null)
-        {
-            _loader.Unload(previous);
-        }
-
-        ScenePath = path;
-        Game.Hierarchy.Update(Game.World);
+        _document = document;
+        _hidden.Clear();
+        _reload = true;
         History.Clear();
         SetUnsaved(false);
         Opened?.Invoke();
         EntitiesChanged?.Invoke();
     }
 
-    /// <summary>
-    /// Reports content files that changed on disk, so caches reload them; in a development build the watcher also keeps the
-    /// builder running over the source folders, so source edits made outside the editor arrive too. Call it often.
-    /// </summary>
-    public void Poll()
+    /// <summary>Gives the game the scene as edited when it changed since it was last shown; the viewport calls it before each frame.</summary>
+    public void ShowChanges()
     {
-        GameTime time = default;
-        _watcher.Update(in time);
-        Game.Hierarchy.Update(Game.World);
-    }
-
-    /// <summary>
-    /// Poses the scene's characters, moving their animators on by <paramref name="seconds"/>; 0 holds them where they are. The
-    /// edited game runs no frame systems, so the viewport calls this each frame it draws.
-    /// </summary>
-    public void Animate(float seconds)
-    {
-        AnimationSystem? animation = Game.Services.GetService<AnimationSystem>();
-        animation?.Play(seconds);
-    }
-
-    /// <summary>The pose graph playing the character, or null before it has been posed or when the game has no animation.</summary>
-    public PoseGraphInstance? FindAnimation(Entity entity)
-    {
-        AnimationSystem? animation = Game.Services.GetService<AnimationSystem>();
-        return animation?.FindInstance(entity);
-    }
-
-    /// <summary>Writes the world into the open scene file; false when the world has no scene file yet.</summary>
-    public bool Save()
-    {
-        if (ScenePath is null)
-        {
-            return false;
-        }
-
-        _loader.Save(ScenePath);
-        SetUnsaved(false);
-        return true;
-    }
-
-    /// <summary>The open scene file's contents as the world has its entities now, as <see cref="Save"/> would write them; null when the world has no scene file.</summary>
-    public byte[]? Capture()
-    {
-        if (ScenePath is null)
-        {
-            return null;
-        }
-
-        return _loader.Capture(ScenePath);
-    }
-
-    /// <summary>
-    /// A game of its own with the project's modules, spawned with the open scene as the world has it now, edits not saved too, for
-    /// previews that play the level apart from it (the setup editor's timelines); null when no scene is open. The caller disposes it.
-    /// </summary>
-    public SceneCopy? Copy()
-    {
-        if (ScenePath is not { } path || Capture() is not { } captured)
-        {
-            return null;
-        }
-
-        Game game = CreateGame(_loggerFactory, Content, _modules);
-        SceneLoader loader = CreateLoader(game);
-        try
-        {
-            loader.Load(path, captured);
-        }
-        catch
-        {
-            loader.Dispose();
-            game.Dispose();
-            throw;
-        }
-
-        game.Hierarchy.Update(game.World);
-        return new SceneCopy(game, loader);
-    }
-
-    /// <summary>
-    /// Replaces the game with one made with <paramref name="modules"/>, the project's code as built again, and spawns the open
-    /// scene into it as the world has it now, so edits that are not saved survive; the selection follows its entities by name.
-    /// Undo steps hold the old code's components, so they are forgotten. When the new game can't be made or can't spawn the
-    /// scene, such as when a component it uses is gone, it throws and the old game stays.
-    /// </summary>
-    public void Reload(IReadOnlyList<IGameModule> modules)
-    {
-        string? path = ScenePath;
-        byte[]? captured = Capture();
-        Game game = CreateGame(_loggerFactory, Content, modules);
-        SceneLoader loader = CreateLoader(game);
-        try
-        {
-            if (path is not null && captured is not null)
-            {
-                loader.Load(path, captured);
-            }
-        }
-        catch
-        {
-            loader.Dispose();
-            game.Dispose();
-            throw;
-        }
-
-        List<string> selected = GetSelectedNames(out string? primary);
-        Selection.Select(null);
-        Stop();
-        Game = game;
-        _modules = modules;
-        LoadSettings();
-        Picker.Meshes = Meshes;
-        _loader = loader;
-        _watcher = CreateWatcher();
-        History.Clear();
-        Select(selected, primary);
-        Opened?.Invoke();
-        EntitiesChanged?.Invoke();
-    }
-
-    public void Dispose()
-    {
-        Content.Changed -= HandleContentChanged;
-        Stop();
-        Picker.Dispose();
-    }
-
-    /// <summary>A game over the content with what the editor shows (rendering, animation, flows, input, vehicles, buildings and foliage), then the project's modules.</summary>
-    private static Game CreateGame(ILoggerFactory loggerFactory, IContentManager content, IReadOnlyList<IGameModule> modules)
-    {
-        Game game = new(loggerFactory);
-        try
-        {
-            game.Services.AddService(content);
-            game.AddRendering();
-            game.AddAnimation();
-            game.AddFlow();
-            game.AddInput();
-            game.AddVehicles();
-            game.AddBuildings();
-            game.AddProps();
-            game.AddFoliage();
-            foreach (IGameModule module in modules)
-            {
-                module.Add(game);
-            }
-        }
-        catch
-        {
-            game.Dispose();
-            throw;
-        }
-
-        return game;
-    }
-
-    /// <summary>Sets the game's console variables as the project's settings file says, logging what it skipped.</summary>
-    private void LoadSettings()
-    {
-        string path = Content.GetFullPath(SettingsFile.FileName);
-        IReadOnlyList<string> problems = SettingsFile.Load(path, Game.DebugConsole);
-        foreach (string problem in problems)
-        {
-            LogSettingsProblem(path, problem);
-        }
-    }
-
-    private void HandleContentChanged(string fullPath)
-    {
-        string settings = Content.GetFullPath(SettingsFile.FileName);
-        if (!ContentManager.PathComparer.Equals(fullPath, settings))
+        if (!_reload || _view.IsPlaying)
         {
             return;
         }
 
-        LoadSettings();
-        SettingsChanged?.Invoke();
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Path}: {Problem}")]
-    private partial void LogSettingsProblem(string path, string problem);
-
-    private SceneLoader CreateLoader(Game game)
-    {
-        ILogger<SceneLoader> logger = _loggerFactory.CreateLogger<SceneLoader>();
-        return new SceneLoader(game.Spawner, Content, game.World, logger);
-    }
-
-    private ContentWatcher CreateWatcher()
-    {
-        ContentWatcher watcher = new(Content, Game.Schemas);
-        watcher.Initialize();
-        return watcher;
-    }
-
-    private List<string> GetSelectedNames(out string? primary)
-    {
-        World world = Game.World;
-        List<string> names = [];
-        primary = null;
-        foreach (Entity entity in Selection.Entities)
+        if (_alonePath is not null)
         {
-            if (world.IsAlive(entity) && world.TryGet(entity, out EntityName name))
+            _reload = false;
+            _view.Show(_alonePath, _aloneText);
+            if (_hour >= 0)
             {
-                names.Add(name.Value);
+                _view.SetHour(_hour);
             }
+
+            return;
         }
 
-        if (Selection.Selected is { } selected && world.IsAlive(selected) && world.TryGet(selected, out EntityName selectedName))
+        if (_document is null)
         {
-            primary = selectedName.Value;
+            return;
         }
 
-        return names;
-    }
-
-    private void Stop()
-    {
-        _watcher.Dispose();
-        _loader.Dispose();
-        Game.Dispose();
-    }
-
-    private void Select(List<string> names, string? primary)
-    {
-        List<Entity> entities = [];
-        Entity? primaryEntity = null;
-        foreach (string name in names)
+        _reload = false;
+        string text = _document.ToText(_hidden);
+        if (_environment is not null)
         {
-            if (Find(name) is not { } entity)
+            text = ReplaceEnvironment(text, _environment);
+        }
+
+        _view.Show(_document.Path, text);
+        if (_hour >= 0)
+        {
+            _view.SetHour(_hour);
+        }
+    }
+
+    /// <summary>
+    /// The environment the picture's day is drawn from in place of the one the scene names, as while the Day dock edits another;
+    /// null for the scene's own. The file is never changed.
+    /// </summary>
+    public string? EnvironmentOverride
+    {
+        get { return _environment; }
+        set
+        {
+            if (string.Equals(_environment, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _environment = value;
+            _reload = true;
+        }
+    }
+
+    /// <summary>The environment the open scene's day is drawn from, or null when it names none.</summary>
+    public string? FindEnvironment()
+    {
+        IReadOnlyList<Entity> entities = Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            if (!HasComponent(entities[index], SceneEnvironmentKey))
             {
                 continue;
             }
 
-            entities.Add(entity);
-            if (name == primary)
+            string path = ReadText(entities[index], SceneEnvironmentKey, EnvironmentKey, string.Empty);
+            if (path.Length > 0)
             {
-                primaryEntity = entity;
-            }
-        }
-
-        if (entities.Count > 0)
-        {
-            Selection.SelectAll(entities, primaryEntity);
-        }
-    }
-
-    /// <summary>The first live entity of the open scene with the name, or null.</summary>
-    public Entity? Find(string name)
-    {
-        World world = Game.World;
-        foreach (Entity entity in Entities)
-        {
-            if (world.TryGet(entity, out EntityName entityName) && entityName.Value == name)
-            {
-                return entity;
+                return path;
             }
         }
 
         return null;
     }
 
-    /// <summary>Moves nested entities after their parents, so edits of a parent carry its children along.</summary>
+    /// <summary>Shows the day at the hour, held there until another is set; it stays through a reload or a restart.</summary>
+    public void SetHour(float hour)
+    {
+        _hour = hour;
+        _view.SetHour(hour);
+    }
+
+    /// <summary>Whether the game shows a scene of the editor's own in place of the level, as while a character is made alone.</summary>
+    public bool IsAlone
+    {
+        get { return _alonePath is not null; }
+    }
+
+    /// <summary>
+    /// Shows the scene text in place of the level, which stays open and edited as it was, until <see cref="EndAlone"/>; showing
+    /// the same text again loads nothing.
+    /// </summary>
+    public void ShowAlone(string path, string text)
+    {
+        if (string.Equals(_alonePath, path, StringComparison.Ordinal) && string.Equals(_aloneText, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _alonePath = path;
+        _aloneText = text;
+        _reload = true;
+    }
+
+    /// <summary>Shows the level again after <see cref="ShowAlone"/>.</summary>
+    public void EndAlone()
+    {
+        if (_alonePath is null)
+        {
+            return;
+        }
+
+        _alonePath = null;
+        _aloneText = string.Empty;
+        _reload = true;
+    }
+
+    /// <summary>Gives the game a content file as edited, such as an environment the Day dock edits; it stays through a restart.</summary>
+    public void ShowFile(string path, string text)
+    {
+        _shownFiles[path] = text;
+        _view.ShowFile(path, text);
+    }
+
+    /// <summary>Gives the game a file of the editor's own as bytes, such as a clip built in the editor; it stays through a restart.</summary>
+    public void ShowFile(string path, byte[] contents)
+    {
+        _shownBytes[path] = contents;
+        _view.ShowFile(path, contents);
+    }
+
+    /// <summary>Loads the scene into the game again at the next frame, as when a file it reads went back to what the disk has.</summary>
+    public void ShowAgain()
+    {
+        _reload = true;
+    }
+
+    private static string ReplaceEnvironment(string text, string environment)
+    {
+        JsonObject? file = JsonNode.Parse(text) as JsonObject;
+        JsonArray? entries = null;
+        if (file is not null)
+        {
+            entries = file[SceneDocument.EntitiesKey] as JsonArray;
+        }
+
+        if (entries is null)
+        {
+            return text;
+        }
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            JsonObject? entry = entries[index] as JsonObject;
+            JsonObject? day = null;
+            if (entry is not null)
+            {
+                day = entry[SceneEnvironmentKey] as JsonObject;
+            }
+
+            if (day is not null)
+            {
+                day[EnvironmentKey] = environment;
+            }
+        }
+
+        return file!.ToJsonString();
+    }
+
+    /// <summary>Writes the scene into its file; false without an open scene.</summary>
+    public bool Save()
+    {
+        if (_document is null)
+        {
+            return false;
+        }
+
+        string file = Project.GetSourcePath(_document.Path);
+        _document.Save(file);
+        SetUnsaved(false);
+        return true;
+    }
+
+    /// <summary>The scene's text as it would be saved now, or null without one.</summary>
+    public string? Capture()
+    {
+        if (_document is null)
+        {
+            return null;
+        }
+
+        return _document.ToText();
+    }
+
+    /// <summary>Replaces the game with one made by a new setup, such as after the game's code was built again; edits, the View tab's mood and the view's switches stay.</summary>
+    public void Reload(GameCode code)
+    {
+        GameSetup setup = code.CreateSetup();
+        EditorView next = new EditorView(setup, code.BuiltContent, _view.Width, _view.Height, _log);
+        EditorView old = _view;
+        next.MoodPath = old.MoodPath;
+        for (int index = 0; index < (int)ViewSwitchType.Count; index++)
+        {
+            ViewSwitchType type = (ViewSwitchType)index;
+            bool on = old.GetSwitch(type);
+            next.SetSwitch(type, on);
+        }
+
+        _view = next;
+        _code = code;
+        old.Dispose();
+        foreach (KeyValuePair<string, string> shown in _shownFiles)
+        {
+            next.ShowFile(shown.Key, shown.Value);
+        }
+
+        foreach (KeyValuePair<string, byte[]> shown in _shownBytes)
+        {
+            next.ShowFile(shown.Key, shown.Value);
+        }
+
+        _reload = true;
+        SettingsChanged?.Invoke();
+    }
+
+    /// <summary>Makes the game anew from the same code, as Stop does after Play.</summary>
+    public void Restart()
+    {
+        Reload(_code);
+    }
+
+    public void Dispose()
+    {
+        History.Changed -= HandleHistoryChanged;
+        _view.Dispose();
+    }
+
+    /// <summary>The first entity of the open scene with the name, or null.</summary>
+    public Entity? Find(string name)
+    {
+        IReadOnlyList<Entity> entities = Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            if (string.Equals(entities[index].Name, name, StringComparison.Ordinal))
+            {
+                return entities[index];
+            }
+        }
+
+        return null;
+    }
+
+    public Entity? FindById(string id)
+    {
+        if (_document is null || id.Length == 0)
+        {
+            return null;
+        }
+
+        return _document.Find(id);
+    }
+
+    /// <summary>The entity's name, or its id when it has none; false for an entity no longer in the scene.</summary>
+    public bool TryGetName(Entity entity, out string name)
+    {
+        name = entity.Name;
+        return IsAlive(entity);
+    }
+
+    public bool IsAlive(Entity entity)
+    {
+        return _document is not null && _document.IndexOf(entity) >= 0;
+    }
+
+    /// <summary>Adds an entity entry to the open scene, with an id no other entity has; throws without an open scene.</summary>
+    public Entity AddEntity(JsonObject entry)
+    {
+        SceneDocument document = RequireDocument();
+        Entity entity = new Entity(entry);
+        entry[SceneEntity.IdKey] = document.MakeId(1);
+        string name = entity.Name;
+        AddAt(document.Entities.Count, entity);
+        EntitiesStep step = new EntitiesStep("Add " + name, this, entity, document.IndexOf(entity), true);
+        History.Record(step);
+        return entity;
+    }
+
+    /// <summary>A name no other entity of the scene has: the given one, or it with the next free number.</summary>
+    public string MakeName(string name)
+    {
+        HashSet<string> taken = GetNames();
+        if (!taken.Contains(name))
+        {
+            return name;
+        }
+
+        return GetFreeName(name, taken);
+    }
+
+    /// <summary>
+    /// Adds a copy of the entity and of everything nested under it, each with every component it has and a new id, named after it
+    /// with the next free number; references inside the copies to entities copied with them point to the copies. Returns the top copy.
+    /// </summary>
+    public Entity? DuplicateEntity(Entity entity)
+    {
+        SceneDocument document = RequireDocument();
+        if (!IsAlive(entity))
+        {
+            return null;
+        }
+
+        List<Entity> tree = new List<Entity>();
+        tree.Add(entity);
+        tree.AddRange(GetDescendants(entity));
+        HashSet<string> names = GetNames();
+        Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int index = 0; index < tree.Count; index++)
+        {
+            string id = document.MakeId(index + 1);
+            ids[tree[index].Id] = id;
+        }
+
+        History.BeginGroup("Duplicate " + entity.Name);
+        Entity? top = null;
+        int place = document.IndexOf(GetLastOfTree(tree)) + 1;
+        for (int index = 0; index < tree.Count; index++)
+        {
+            JsonObject copy = (JsonObject)tree[index].Entry.DeepClone();
+            RewriteIds(copy, ids);
+            string free = GetFreeName(tree[index].Name, names);
+            names.Add(free);
+            copy[SceneEntity.NameKey] = free;
+            Entity added = new Entity(copy);
+            AddAt(place + index, added);
+            EntitiesStep step = new EntitiesStep("Add " + free, this, added, document.IndexOf(added), true);
+            History.Record(step);
+            if (top is null)
+            {
+                top = added;
+            }
+        }
+
+        History.EndGroup();
+        return top;
+    }
+
+    /// <summary>Takes the entity and everything nested under it out of the scene.</summary>
+    public void DestroyEntity(Entity entity)
+    {
+        if (_document is null || !IsAlive(entity))
+        {
+            return;
+        }
+
+        List<Entity> tree = new List<Entity>();
+        tree.Add(entity);
+        tree.AddRange(GetDescendants(entity));
+        History.BeginGroup("Delete " + entity.Name);
+        for (int index = tree.Count - 1; index >= 0; index--)
+        {
+            Entity doomed = tree[index];
+            int place = _document.IndexOf(doomed);
+            EntitiesStep step = new EntitiesStep("Delete " + doomed.Name, this, doomed, place, false);
+            History.Record(step);
+            RemoveEntry(doomed);
+        }
+
+        History.EndGroup();
+    }
+
+    /// <summary>Renames the entity; false for an empty name. Entities are linked by ids, so names may repeat.</summary>
+    public bool RenameEntity(Entity entity, string name)
+    {
+        string wanted = name.Trim();
+        if (!IsAlive(entity) || wanted.Length == 0)
+        {
+            return false;
+        }
+
+        if (string.Equals(entity.Name, wanted, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        entity.Entry[SceneEntity.NameKey] = wanted;
+        RecordEntry("Rename " + before[SceneEntity.NameKey] + " to " + wanted, entity, before, true);
+        return true;
+    }
+
+    /// <summary>The outline folder the entity is filed under, such as <c>Lights/Hall</c>, or null at the top.</summary>
+    public string? GetFolder(Entity entity)
+    {
+        string folder = ReadText(entity.Entry, FolderKey);
+        if (folder.Length == 0)
+        {
+            return null;
+        }
+
+        return folder;
+    }
+
+    /// <summary>Files the entity under an outline folder, or at the top for null or empty; kept in the file as an editor-only key.</summary>
+    public void SetFolder(Entity entity, string? path)
+    {
+        if (!IsAlive(entity))
+        {
+            return;
+        }
+
+        string current = ReadText(entity.Entry, FolderKey);
+        string wanted = path ?? string.Empty;
+        if (string.Equals(current, wanted, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        if (wanted.Length == 0)
+        {
+            entity.Entry.Remove(FolderKey);
+        }
+        else
+        {
+            entity.Entry[FolderKey] = wanted;
+        }
+
+        RecordEntry("Move " + entity.Name + " to folder", entity, before, true);
+    }
+
+    /// <summary>The entity template the entity starts from, or null.</summary>
+    public string? GetTemplate(Entity entity)
+    {
+        string template = ReadText(entity.Entry, TemplateKey);
+        if (template.Length == 0)
+        {
+            return null;
+        }
+
+        return template;
+    }
+
+    /// <summary>Makes the entity start from the entity template, or from none for null, as one undo step.</summary>
+    public void SetTemplate(Entity entity, string? template)
+    {
+        if (!IsAlive(entity))
+        {
+            return;
+        }
+
+        string current = ReadText(entity.Entry, TemplateKey);
+        string wanted = template ?? string.Empty;
+        if (string.Equals(current, wanted, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        if (wanted.Length == 0)
+        {
+            entity.Entry.Remove(TemplateKey);
+        }
+        else
+        {
+            entity.Entry[TemplateKey] = wanted;
+        }
+
+        RecordEntry("Start " + entity.Name + " from " + (template ?? "no template"), entity, before, true);
+    }
+
+    /// <summary>
+    /// Writes the entity and what is nested under it, but its own place, as a new entity template at <paramref name="path"/> in the
+    /// content folder, and makes the entity start from it; false when a file is there already.
+    /// </summary>
+    public bool SaveAsTemplate(Entity entity, string path)
+    {
+        string fullPath = Project.GetSourcePath(path);
+        if (!IsAlive(entity) || File.Exists(fullPath))
+        {
+            return false;
+        }
+
+        List<Entity> tree = new List<Entity>();
+        tree.Add(entity);
+        tree.AddRange(GetDescendants(entity));
+        Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int index = 0; index < tree.Count; index++)
+        {
+            ulong local = (ulong)(index + 1);
+            ids[tree[index].Id] = local.ToString("x16", CultureInfo.InvariantCulture);
+        }
+
+        JsonArray entries = new JsonArray();
+        for (int index = 0; index < tree.Count; index++)
+        {
+            JsonObject copy = (JsonObject)tree[index].Entry.DeepClone();
+            RewriteIds(copy, ids);
+            copy.Remove(FolderKey);
+            if (index == 0)
+            {
+                copy.Remove(SceneEntity.ParentKey);
+                copy.Remove(TransformName);
+                copy.Remove(TemplateKey);
+            }
+
+            entries.Add(copy);
+        }
+
+        JsonObject root = new JsonObject();
+        root[SceneDocument.EntitiesKey] = entries;
+        JsonSerializerOptions options = new JsonSerializerOptions();
+        options.WriteIndented = true;
+        string text = root.ToJsonString(options);
+        string? folder = Path.GetDirectoryName(fullPath);
+        if (folder is not null)
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        SafeFile.WriteText(fullPath, text + "\n");
+        SetTemplate(entity, path);
+        return true;
+    }
+
+    /// <summary>
+    /// Nests the entity under <paramref name="parent"/>, or takes it off its parent for null, keeping where it stands in the world; false
+    /// when the parent is the entity itself or one of its descendants.
+    /// </summary>
+    public bool SetParent(Entity entity, Entity? parent)
+    {
+        if (!IsAlive(entity))
+        {
+            return false;
+        }
+
+        string wanted = string.Empty;
+        if (parent is not null)
+        {
+            if (ReferenceEquals(parent, entity) || IsDescendant(parent, entity))
+            {
+                return false;
+            }
+
+            wanted = parent.Id;
+        }
+
+        if (string.Equals(entity.ParentId, wanted, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        Transform world = GetWorldTransform(entity);
+        if (wanted.Length == 0)
+        {
+            entity.Entry.Remove(SceneEntity.ParentKey);
+        }
+        else
+        {
+            entity.Entry[SceneEntity.ParentKey] = wanted;
+        }
+
+        Transform parentWorld = Transform.Identity;
+        if (parent is not null)
+        {
+            parentWorld = GetWorldTransform(parent);
+        }
+
+        Transform local = SceneTransforms.ToLocal(in world, in parentWorld);
+        if (entity.Entry[TransformName] is not null || parent is not null)
+        {
+            SceneTransforms.Write(entity.Entry, in local);
+        }
+
+        string verb = "Nest " + entity.Name + " under " + (parent is null ? "nothing" : parent.Name);
+        if (parent is null)
+        {
+            verb = "Take " + entity.Name + " off its parent";
+        }
+
+        RecordEntry(verb, entity, before, true);
+        return true;
+    }
+
+    /// <summary>Nests every entity under <paramref name="parent"/>, or takes them off their parents for null, as one undo step.</summary>
+    public void SetParent(IEnumerable<Entity> entities, Entity? parent)
+    {
+        List<Entity> list = new List<Entity>(entities);
+        string name = "Take off parent";
+        if (parent is not null)
+        {
+            name = "Nest under " + parent.Name;
+        }
+
+        History.BeginGroup(name);
+        for (int index = 0; index < list.Count; index++)
+        {
+            SetParent(list[index], parent);
+        }
+
+        History.EndGroup();
+    }
+
+    /// <summary>The entity this one is nested under, or null at the top or when its parent is gone.</summary>
+    public Entity? GetParent(Entity entity)
+    {
+        string parent = entity.ParentId;
+        if (_document is null || parent.Length == 0)
+        {
+            return null;
+        }
+
+        Entity? found = _document.Find(parent);
+        if (ReferenceEquals(found, entity))
+        {
+            return null;
+        }
+
+        return found;
+    }
+
+    /// <summary>The entities nested directly under this one, in the file's order.</summary>
+    public IReadOnlyList<Entity> GetChildren(Entity entity)
+    {
+        List<Entity> children = new List<Entity>();
+        IReadOnlyList<Entity> entities = Entities;
+        string id = entity.Id;
+        if (id.Length == 0)
+        {
+            return children;
+        }
+
+        for (int index = 0; index < entities.Count; index++)
+        {
+            Entity candidate = entities[index];
+            if (!ReferenceEquals(candidate, entity) && string.Equals(candidate.ParentId, id, StringComparison.Ordinal))
+            {
+                children.Add(candidate);
+            }
+        }
+
+        return children;
+    }
+
+    /// <summary>Every entity nested under this one, at any depth, parents before their children.</summary>
+    public IReadOnlyList<Entity> GetDescendants(Entity entity)
+    {
+        List<Entity> descendants = new List<Entity>();
+        HashSet<Entity> seen = new HashSet<Entity>();
+        seen.Add(entity);
+        Queue<Entity> waiting = new Queue<Entity>();
+        waiting.Enqueue(entity);
+        while (waiting.Count > 0)
+        {
+            Entity current = waiting.Dequeue();
+            IReadOnlyList<Entity> children = GetChildren(current);
+            for (int index = 0; index < children.Count; index++)
+            {
+                if (seen.Add(children[index]))
+                {
+                    descendants.Add(children[index]);
+                    waiting.Enqueue(children[index]);
+                }
+            }
+        }
+
+        return descendants;
+    }
+
+    public bool IsHidden(Entity entity)
+    {
+        return _hidden.Contains(entity);
+    }
+
+    /// <summary>Hides the entities and everything nested under them in the editor's views, or shows them; neither saved nor undone.</summary>
+    public void SetHidden(IEnumerable<Entity> entities, bool hidden)
+    {
+        List<Entity> list = new List<Entity>(entities);
+        for (int index = 0; index < list.Count; index++)
+        {
+            Entity entity = list[index];
+            List<Entity> tree = new List<Entity>();
+            tree.Add(entity);
+            tree.AddRange(GetDescendants(entity));
+            for (int member = 0; member < tree.Count; member++)
+            {
+                if (hidden)
+                {
+                    _hidden.Add(tree[member]);
+                }
+                else
+                {
+                    _hidden.Remove(tree[member]);
+                }
+            }
+        }
+
+        _reload = true;
+        VisibilityChanged?.Invoke();
+    }
+
+    public void ShowAll()
+    {
+        _hidden.Clear();
+        _reload = true;
+        VisibilityChanged?.Invoke();
+    }
+
+    /// <summary>The names of the entity's components, as they stand in its entry.</summary>
+    public IReadOnlyList<string> GetComponents(Entity entity)
+    {
+        return entity.GetComponents();
+    }
+
+    public bool HasComponent(Entity entity, string kind)
+    {
+        return entity.Entry[kind] is not null;
+    }
+
+    /// <summary>The component's JSON in the entity's entry, or null; change it only through <see cref="SetComponent"/>.</summary>
+    public JsonNode? GetComponent(Entity entity, string kind)
+    {
+        return entity.Entry[kind];
+    }
+
+    /// <summary>
+    /// The component as the game's kind writes it, every value the file leaves out at its default, for the inspector's fields; null
+    /// when the game doesn't know the kind or doesn't show the entity.
+    /// </summary>
+    public JsonObject? GetWrittenComponent(Entity entity, string kind)
+    {
+        ShowChanges();
+        return _view.WriteRow(entity.Id, kind);
+    }
+
+    /// <summary>
+    /// The component as the inspector shows it: every field the game's kind takes, at its default
+    /// (<see cref="Straylight.Framework.Entities.ComponentKind.SetDefaults"/>), with the row as the kind writes it over them.
+    /// </summary>
+    public JsonObject? GetShownComponent(Entity entity, string kind)
+    {
+        JsonObject? written = GetWrittenComponent(entity, kind);
+        Straylight.Framework.Entities.ComponentKind? found = _view.Game.Components.Find(kind);
+        string defaults;
+        if (found is null || !found.TryGetDefaults(out defaults))
+        {
+            return written;
+        }
+
+        JsonObject? shown = JsonNode.Parse(defaults) as JsonObject;
+        if (shown is null)
+        {
+            return written;
+        }
+
+        if (written is not null)
+        {
+            List<string> keys = new List<string>();
+            foreach (KeyValuePair<string, JsonNode?> property in written)
+            {
+                keys.Add(property.Key);
+            }
+
+            foreach (string key in keys)
+            {
+                JsonNode? value = written[key];
+                JsonNode? copy = null;
+                if (value is not null)
+                {
+                    copy = value.DeepClone();
+                }
+
+                shown[key] = copy;
+            }
+        }
+
+        return shown;
+    }
+
+    /// <summary>A number of a component: the file's, else the game's default, else <paramref name="fallback"/>.</summary>
+    public float ReadNumber(Entity entity, string kind, string key, float fallback)
+    {
+        JsonObject? held = entity.Entry[kind] as JsonObject;
+        double number;
+        if (TryReadValue(held, key, out number))
+        {
+            return (float)number;
+        }
+
+        JsonObject? written = _view.WriteRow(entity.Id, kind);
+        if (TryReadValue(written, key, out number))
+        {
+            return (float)number;
+        }
+
+        return fallback;
+    }
+
+    /// <summary>A text of a component: the file's, else the game's default, else <paramref name="fallback"/>.</summary>
+    public string ReadText(Entity entity, string kind, string key, string fallback)
+    {
+        JsonObject? held = entity.Entry[kind] as JsonObject;
+        string? text;
+        if (TryReadValue(held, key, out text) && text is not null)
+        {
+            return text;
+        }
+
+        JsonObject? written = _view.WriteRow(entity.Id, kind);
+        if (TryReadValue(written, key, out text) && text is not null)
+        {
+            return text;
+        }
+
+        return fallback;
+    }
+
+    private static bool TryReadValue<T>(JsonObject? component, string key, out T? value)
+    {
+        value = default;
+        if (component is null)
+        {
+            return false;
+        }
+
+        JsonValue? held = component[key] as JsonValue;
+        return held is not null && held.TryGetValue(out value);
+    }
+
+    /// <summary>The names of the components the game knows, which an entity may be given.</summary>
+    public List<string> GetKnownComponents()
+    {
+        List<string> names = new List<string>();
+        ReadOnlySpan<ComponentKind> kinds = Game.Components.All;
+        for (int index = 0; index < kinds.Length; index++)
+        {
+            names.Add(kinds[index].Name);
+        }
+
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>The module a component comes from, by the namespace of the kind that reads it, for the inspector's rail.</summary>
+    public string GetCategory(string kind)
+    {
+        ComponentKind? found = Game.Components.Find(kind);
+        if (found is null)
+        {
+            return "Other";
+        }
+
+        System.Type type = found.GetType();
+        return Inspector.ComponentChoices.GetModule(type.Namespace);
+    }
+
+    /// <summary>Gives the entity the component as the JSON describes it, replacing the one it has, or removes it for null.</summary>
+    public void SetComponent(Entity entity, string kind, JsonNode? value)
+    {
+        if (!IsAlive(entity))
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        if (value is null)
+        {
+            entity.Entry.Remove(kind);
+        }
+        else
+        {
+            entity.Entry[kind] = value.DeepClone();
+        }
+
+        bool moved = string.Equals(kind, TransformName, StringComparison.Ordinal) && value is not null;
+        bool live = Tools.IsLive(kind) && value is not null;
+        bool shown = false;
+        if (moved)
+        {
+            // A move shows at once, and the scene is loaded again once it is recorded, so bodies follow.
+            _view.ShowLive(entity);
+        }
+        else if (live && !_reload)
+        {
+            shown = _view.ShowLiveRow(entity, kind);
+        }
+
+        RecordEntry("Edit " + entity.Name, entity, before, false, shown);
+        if (!shown && !moved)
+        {
+            _reload = true;
+        }
+    }
+
+    /// <summary>Gives the entity the component with its defaults (an empty object), unless it has it already.</summary>
+    public void AddComponent(Entity entity, string kind)
+    {
+        if (!IsAlive(entity) || entity.Entry[kind] is not null)
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        entity.Entry[kind] = CreateComponent(kind);
+        string? companion = EntityPreset.GetCompanion(kind);
+        if (companion is not null && entity.Entry[companion] is null)
+        {
+            entity.Entry[companion] = new JsonObject();
+        }
+
+        RecordEntry("Add " + kind + " to " + entity.Name, entity, before, false);
+        _reload = true;
+    }
+
+    /// <summary>A new component: what the game's kind starts it with, else the editor's preset for it, else an empty object.</summary>
+    private JsonNode CreateComponent(string kind)
+    {
+        Straylight.Framework.Entities.ComponentKind? found = _view.Game.Components.Find(kind);
+        string start;
+        if (found is not null && found.TryGetStart(out start))
+        {
+            JsonNode? parsed = JsonNode.Parse(start);
+            if (parsed is not null)
+            {
+                return parsed;
+            }
+        }
+
+        return EntityPreset.CreateComponent(kind);
+    }
+
+    public void RemoveComponent(Entity entity, string kind)
+    {
+        if (!IsAlive(entity) || entity.Entry[kind] is null)
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        entity.Entry.Remove(kind);
+        RecordEntry("Remove " + kind + " from " + entity.Name, entity, before, false);
+        _reload = true;
+    }
+
+    /// <summary>The entity's place under its parent, as its entry has it.</summary>
+    public Transform GetLocalTransform(Entity entity)
+    {
+        return SceneTransforms.Read(entity.Entry);
+    }
+
+    /// <summary>Sets the entity's place under its parent; a drag records it in the history's open group, and the game moves it at once.</summary>
+    public void SetLocalTransform(Entity entity, in Transform local)
+    {
+        if (!IsAlive(entity))
+        {
+            return;
+        }
+
+        JsonObject before = (JsonObject)entity.Entry.DeepClone();
+        SceneTransforms.Write(entity.Entry, in local);
+        RecordEntry("Move " + entity.Name, entity, before, false);
+        _view.ShowLive(entity);
+    }
+
+    /// <summary>The entity's place in the world: its entry's place under the places of its parents.</summary>
+    public Transform GetWorldTransform(Entity entity)
+    {
+        Transform world = GetLocalTransform(entity);
+        Entity? parent = GetParent(entity);
+        int guard = 0;
+        while (parent is not null && guard < 4096)
+        {
+            Transform parentLocal = GetLocalTransform(parent);
+            world = SceneTransforms.Combine(in world, in parentLocal);
+            parent = GetParent(parent);
+            guard++;
+        }
+
+        return world;
+    }
+
+    /// <summary>Sets the entity's place in the world, written as its place under its parent.</summary>
+    public void SetWorldTransform(Entity entity, in Transform world)
+    {
+        Transform parentWorld = Transform.Identity;
+        Entity? parent = GetParent(entity);
+        if (parent is not null)
+        {
+            parentWorld = GetWorldTransform(parent);
+        }
+
+        Transform local = SceneTransforms.ToLocal(in world, in parentWorld);
+        SetLocalTransform(entity, in local);
+    }
+
+    /// <summary>Puts an entity back as an undo step had it, recording nothing.</summary>
+    internal void ApplyEntry(Entity entity, JsonObject snapshot)
+    {
+        JsonObject entry = entity.Entry;
+        entry.Clear();
+        foreach (KeyValuePair<string, JsonNode?> property in snapshot)
+        {
+            JsonNode? value = null;
+            if (property.Value is not null)
+            {
+                value = property.Value.DeepClone();
+            }
+
+            entry[property.Key] = value;
+        }
+
+        _document?.MarkChanged();
+        _reload = true;
+        EntitiesChanged?.Invoke();
+        MarkEdited();
+    }
+
+    /// <summary>Puts an entity into the scene at a place in its order, recording nothing.</summary>
+    internal void AddAt(int index, Entity entity)
+    {
+        SceneDocument document = RequireDocument();
+        document.Insert(index, entity);
+        _reload = true;
+        EntitiesChanged?.Invoke();
+        MarkEdited();
+    }
+
+    /// <summary>Takes one entity's entry out of the scene, recording nothing.</summary>
+    internal void RemoveEntry(Entity entity)
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
+        Selection.Deselect(entity);
+        _hidden.Remove(entity);
+        _document.Remove(entity);
+        _reload = true;
+        EntitiesChanged?.Invoke();
+        MarkEdited();
+    }
+
+    private void RecordEntry(string verb, Entity entity, JsonObject before, bool entities)
+    {
+        RecordEntry(verb, entity, before, entities, false);
+    }
+
+    private void RecordEntry(string verb, Entity entity, JsonObject before, bool entities, bool shown)
+    {
+        JsonObject after = (JsonObject)entity.Entry.DeepClone();
+        EntryStep step = new EntryStep(verb, this, entity, before, after, shown);
+        History.Record(step);
+        _document?.MarkChanged();
+        if (entities)
+        {
+            _reload = true;
+            EntitiesChanged?.Invoke();
+        }
+
+        MarkEdited();
+    }
+
+    // A step recorded after the game showed it at once (a drag, a live row) needs no reload; every other change does.
+    private void HandleHistoryChanged()
+    {
+        if (History.RecordedShown)
+        {
+            return;
+        }
+
+        _reload = true;
+    }
+
+    private SceneDocument RequireDocument()
+    {
+        if (_document is null)
+        {
+            throw new InvalidOperationException("Open a scene before adding entities.");
+        }
+
+        return _document;
+    }
+
+    private bool IsDescendant(Entity candidate, Entity ancestor)
+    {
+        IReadOnlyList<Entity> descendants = GetDescendants(ancestor);
+        for (int index = 0; index < descendants.Count; index++)
+        {
+            if (ReferenceEquals(descendants[index], candidate))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private Entity GetLastOfTree(List<Entity> tree)
+    {
+        Entity last = tree[0];
+        int lastIndex = _document!.IndexOf(last);
+        for (int index = 1; index < tree.Count; index++)
+        {
+            int place = _document.IndexOf(tree[index]);
+            if (place > lastIndex)
+            {
+                lastIndex = place;
+                last = tree[index];
+            }
+        }
+
+        return last;
+    }
+
+    private HashSet<string> GetNames()
+    {
+        HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+        IReadOnlyList<Entity> entities = Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            names.Add(entities[index].Name);
+        }
+
+        return names;
+    }
+
+    /// <summary>Rewrites every text in the entry that is one of the ids to its new id: its own, its parent's and its references.</summary>
+    private static void RewriteIds(JsonNode node, Dictionary<string, string> ids)
+    {
+        JsonObject? obj = node as JsonObject;
+        if (obj is not null)
+        {
+            List<string> keys = new List<string>();
+            foreach (KeyValuePair<string, JsonNode?> property in obj)
+            {
+                keys.Add(property.Key);
+            }
+
+            for (int index = 0; index < keys.Count; index++)
+            {
+                JsonNode? child = obj[keys[index]];
+                string? replaced = Replace(child, ids);
+                if (replaced is not null)
+                {
+                    obj[keys[index]] = replaced;
+                }
+                else if (child is not null)
+                {
+                    RewriteIds(child, ids);
+                }
+            }
+
+            return;
+        }
+
+        JsonArray? array = node as JsonArray;
+        if (array is null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < array.Count; index++)
+        {
+            JsonNode? child = array[index];
+            string? replaced = Replace(child, ids);
+            if (replaced is not null)
+            {
+                array[index] = replaced;
+            }
+            else if (child is not null)
+            {
+                RewriteIds(child, ids);
+            }
+        }
+    }
+
+    private static string? Replace(JsonNode? node, Dictionary<string, string> ids)
+    {
+        JsonValue? value = node as JsonValue;
+        string? text;
+        if (value is null || !value.TryGetValue(out text) || text is null)
+        {
+            return null;
+        }
+
+        string? replaced;
+        if (ids.TryGetValue(text, out replaced))
+        {
+            return replaced;
+        }
+
+        return null;
+    }
+
+    private static string ReadText(JsonObject entry, string key)
+    {
+        JsonValue? value = entry[key] as JsonValue;
+        string? text;
+        if (value is null || !value.TryGetValue(out text) || text is null)
+        {
+            return string.Empty;
+        }
+
+        return text;
+    }
+
+    /// <summary>The name without a trailing number, numbered from 2 up until none of <paramref name="taken"/> is it.</summary>
+    private static string GetFreeName(string name, HashSet<string> taken)
+    {
+        string baseName = name;
+        int space = name.LastIndexOf(' ');
+        int ignored;
+        if (space > 0 && int.TryParse(name.AsSpan(space + 1), NumberStyles.None, CultureInfo.InvariantCulture, out ignored))
+        {
+            baseName = name.Substring(0, space);
+        }
+
+        int number = 2;
+        string free = baseName + " " + number.ToString(CultureInfo.InvariantCulture);
+        while (taken.Contains(free))
+        {
+            number++;
+            free = baseName + " " + number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return free;
+    }
+
     private void MarkEdited()
     {
-        Game.Hierarchy.Update(Game.World);
         Edited?.Invoke();
         SetUnsaved(true);
     }

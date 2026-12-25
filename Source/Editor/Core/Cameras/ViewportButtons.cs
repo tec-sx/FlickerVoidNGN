@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Cameras;
+namespace Straylight.Editor.Core.Cameras;
 
 /// <summary>The mouse buttons held over the viewport.</summary>
 [Flags]

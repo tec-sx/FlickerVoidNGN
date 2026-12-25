@@ -2,7 +2,7 @@ using System.Windows.Input;
 
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Menus;
+namespace Straylight.Editor.Core.Menus;
 
 /// <summary>An item of a built menu: a choice, a submenu of a group's choices or a separator (<see cref="IsSeparator"/>).</summary>
 public sealed class MenuNode

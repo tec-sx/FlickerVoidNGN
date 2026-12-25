@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>An enum property, chosen from its values.</summary>
 public sealed partial class EnumFieldViewModel : FieldViewModel

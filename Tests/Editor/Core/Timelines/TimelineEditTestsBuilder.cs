@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>
 /// Builds a timeline of 16 bars in 4/4 on 1024 pixels (64 a bar, 16 a beat): a Bass lane 84 high with a resizable clip over bars

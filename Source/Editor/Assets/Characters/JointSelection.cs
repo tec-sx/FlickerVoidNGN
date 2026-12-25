@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>What a joint field holds, set where the field is used: one joint, several, or a chain from a root down to an end.</summary>
 public enum JointSelection

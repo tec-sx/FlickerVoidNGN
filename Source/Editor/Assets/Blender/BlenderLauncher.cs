@@ -1,17 +1,18 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace FlickerVoid.Editor.Assets.Blender;
+namespace Straylight.Editor.Assets.Blender;
 
 /// <summary>Starts Blender as a process of its own.</summary>
 public sealed class BlenderLauncher : IBlenderLauncher
 {
     public bool Launch(string blender, IReadOnlyList<string> arguments)
     {
-        ProcessStartInfo start = new(blender) { UseShellExecute = false };
-        foreach (string argument in arguments)
+        ProcessStartInfo start = new ProcessStartInfo(blender);
+        start.UseShellExecute = false;
+        for (int index = 0; index < arguments.Count; index++)
         {
-            start.ArgumentList.Add(argument);
+            start.ArgumentList.Add(arguments[index]);
         }
 
         try

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Core.Cameras;
+namespace Straylight.Editor.Core.Cameras;
 
 /// <summary>
 /// Moves the editor camera as Unreal's viewport does. With Alt: the left button orbits, the middle button pans and the right button

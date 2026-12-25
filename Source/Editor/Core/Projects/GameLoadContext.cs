@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 
-namespace FlickerVoid.Editor.Core.Projects;
+namespace Straylight.Editor.Core.Projects;
 
 /// <summary>
 /// Loads a project's built game beside the editor: the project's own assemblies come from the game's output folder, while the engine

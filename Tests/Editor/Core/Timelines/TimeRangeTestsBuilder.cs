@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Timelines;
+namespace Straylight.Editor.Core.Tests.Timelines;
 
 /// <summary>Builds a range showing 0 to 24 on a view 240 pixels wide: 10 pixels a unit.</summary>
 internal sealed class TimeRangeTestsBuilder

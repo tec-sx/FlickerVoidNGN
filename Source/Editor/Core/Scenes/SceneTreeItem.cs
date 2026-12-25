@@ -1,9 +1,9 @@
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Scenes;
+namespace Straylight.Editor.Core.Scenes;
 
 /// <summary>
 /// An item of the scene outline: an entity (<see cref="Entity"/>) or a folder (<see cref="IsFolder"/>, its full

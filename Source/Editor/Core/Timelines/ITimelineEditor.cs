@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>The editor that owns a timeline's data: it applies the timeline's edits to its own model, through undo.</summary>
 public interface ITimelineEditor

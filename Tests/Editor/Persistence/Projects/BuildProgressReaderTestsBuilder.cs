@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Persistence.Projects;
+using Straylight.Editor.Persistence.Projects;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Projects;
+namespace Straylight.Editor.Persistence.Tests.Projects;
 
 /// <summary>Builds a reader of a build's output over the projects it builds, or the restore graph MSBuild writes of them.</summary>
 internal sealed class BuildProgressReaderTestsBuilder

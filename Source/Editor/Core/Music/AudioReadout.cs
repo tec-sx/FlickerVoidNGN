@@ -1,9 +1,8 @@
 using System.Globalization;
 
-using FlickerVoid.EngineLegacy.Audio.Devices;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// What the music editor says, once a second, about how its sound kept up: the share of the audio thread's time mixing took, the

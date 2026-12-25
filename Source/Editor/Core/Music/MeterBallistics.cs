@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>
 /// How the mixer's meters move: up to the loudest sample at once, and back down evenly on their decibel scale at

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>Time in hours of a day that wraps at 24, labelled as clock times, snapping to quarter hours.</summary>
 public sealed class HourScale : ITimeScale

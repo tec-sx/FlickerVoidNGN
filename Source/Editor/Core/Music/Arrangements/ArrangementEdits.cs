@@ -1,8 +1,8 @@
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// Turns the timeline's edits into changes of the arrangement, each checked first: cues are made, resized and moved without

@@ -1,29 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
+using System.Text;
+using Straylight.Extensions.Character.Stances;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Extensions.Character;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Animators;
+using Straylight.Framework.Animation.Procedural;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Rules;
+using Entity = Straylight.Framework.Entities.Entity;
+using FrameworkGame = Straylight.Framework.Game;
+using SceneEntity = Straylight.Editor.Game.SceneEntity;
 
-using Arch.Core;
-
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.EngineLegacy.Animation.Animators;
-using FlickerVoid.EngineLegacy.Animation.Frames;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Creations;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Content;
-using FlickerVoid.EngineLegacy.Runtime.Entities;
-using FlickerVoid.EngineLegacy.Runtime.Loop;
-
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
-/// The Timelines view's preview over the editor's level: a copy of the level (<see cref="EditorScene.Copy"/>) plays the setup as
-/// edited, the timeline started on its player's entity standing where its stance stands it, as the game stands it, stepped on to the
-/// time asked; going back puts the bound entities as they stood and plays it again from its start, or makes the copy again once an
-/// event's effects have run in it. New stand-ins or a new timeline make the copy again.
+/// The Timelines view's preview over the editor's level: a game of its own (the project's, nothing drawn or heard) loads the level as
+/// edited and the setup as edited, and plays the timeline on its player's entity, standing where its stance stands it, stepped on to
+/// the time asked; going back puts the bound entities as they stood and plays it again from its start, or makes the copy again once an
+/// event's effects have run in it. New stand-ins, a new timeline or an edit make the copy again.
 /// </summary>
-public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, IDisposable
+public sealed class SceneTimelinePreview : ITimelinePreview, IDisposable
 {
     private const float Step = 1 / 60f;
     private const float GhostGap = 0.2f;
@@ -34,228 +40,271 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
     /// <summary>Seconds the reach mark stays filled after the Use event.</summary>
     private const float UsedFor = 0.3f;
 
-    private readonly Dictionary<string, Entity> _bound = new(StringComparer.Ordinal);
-    private readonly List<(Entity Entity, Transform Transform, SavedAnimation? Animation)> _saved = [];
-    private readonly List<(float Time, ShotFigure Figure)> _trail = [];
-    private SceneCopy? _copy;
+    private readonly EditorScene _scene;
+    private readonly Func<string, byte[]?> _readSetup;
+    private readonly Dictionary<string, Entity> _bound = new Dictionary<string, Entity>(StringComparer.Ordinal);
+    private readonly List<SavedPlace> _saved = new List<SavedPlace>();
+    private readonly List<TrailFigure> _trail = new List<TrailFigure>();
+    private GameSetup? _setup;
+    private FrameworkGame? _copy;
     private string _key = "";
     private int _revision = -1;
     private string _timeline = "";
     private float _time;
     private bool _effected;
-    private Entity _player = Entity.Null;
-    private Entity _target = Entity.Null;
+    private Entity _player = Entity.None;
+    private Entity _target = Entity.None;
     private string _targetBinding = "";
-    private Stance? _stance;
+    private bool _hasStance;
+    private Stance _stance;
     private string _stanceBinding = "";
     private bool _twoSided;
     private Vector3 _focus;
     private float _radius = Room;
 
-    /// <summary>The copy of the level the timeline plays in, or null while there is none.</summary>
-    internal Game? Played => _copy?.Game;
+    /// <param name="readSetup">The setup file's contents as the editor holds them, unsaved edits included; null to read it from the content.</param>
+    public SceneTimelinePreview(EditorScene scene, Func<string, byte[]?> readSetup)
+    {
+        _scene = scene;
+        _readSetup = readSetup;
+    }
 
-    private World World => _copy!.Game.World;
+    /// <summary>The copy of the level the timeline plays in, or null while there is none.</summary>
+    internal FrameworkGame? Played
+    {
+        get
+        {
+            return _copy;
+        }
+    }
 
     public IReadOnlyList<TimelineChoice> FindChoices(string setup, TimelineBinding binding)
     {
-        World world = scene.Game.World;
-        AnimationSystem? animation = scene.Game.Services.GetService<AnimationSystem>();
-        CreationParts? parts = scene.Game.Services.GetService<CreationParts>();
-        List<TimelineChoice> choices = [];
-        foreach (Entity entity in scene.Entities)
+        FrameworkGame game = _scene.Game;
+        AnimationManager animation = game.Animation;
+        List<TimelineChoice> choices = new List<TimelineChoice>();
+        IReadOnlyList<SceneEntity> entities = _scene.Entities;
+        for (int i = 0; i < entities.Count; i++)
         {
-            if (!world.IsAlive(entity) || !world.TryGet(entity, out EntityName name))
+            SceneEntity placed = entities[i];
+            string name = placed.Name;
+            if (name.Length == 0)
             {
                 continue;
             }
 
-            switch (binding.Source)
+            if (binding.Source != TimelineBindingSource.Player && binding.Source != TimelineBindingSource.Target)
             {
-                case TimelineBindingSource.Player:
-                    if (animation?.FindSetupPath(entity) is { } played && ContentManager.PathComparer.Equals(played, setup))
-                    {
-                        choices.Add(TimelineChoice.Of(name.Value));
-                    }
+                if (name == binding.Entity)
+                {
+                    List<TimelineChoice> one = new List<TimelineChoice>();
+                    one.Add(TimelineChoice.Of(name));
+                    return one;
+                }
 
-                    break;
-                case TimelineBindingSource.Target:
-                    AddTargets(choices, animation, parts, entity, name.Value, binding.Accepts);
-                    break;
-                default:
-                    if (name.Value == binding.Entity)
-                    {
-                        return [TimelineChoice.Of(name.Value)];
-                    }
+                continue;
+            }
 
-                    break;
+            Entity entity = FindIn(game, placed.Id);
+            if (entity.IsNone)
+            {
+                continue;
+            }
+
+            if (binding.Source == TimelineBindingSource.Player)
+            {
+                if (animation.Animators.Has(entity) && SamePath(animation.Animators.GetSetupPath(entity), setup))
+                {
+                    choices.Add(TimelineChoice.Of(name));
+                }
+            }
+            else if (Fits(game, entity, binding.Accepts))
+            {
+                choices.Add(TimelineChoice.Of(name));
             }
         }
 
-        choices.Sort(static (one, other) => string.CompareOrdinal(one.Label, other.Label));
+        choices.Sort(CompareLabels);
         return choices;
     }
 
     public IReadOnlyList<string> FindPlaces(TimelineChoice entity)
     {
-        World world = scene.Game.World;
-        Entity placed = scene.Find(entity.Entity) ?? Entity.Null;
-        Entity found = Find(scene.Game, placed, entity);
-        SortedSet<string> names = new(StringComparer.Ordinal);
-        foreach (Entity child in scene.Entities)
+        SortedSet<string> names = new SortedSet<string>(StringComparer.Ordinal);
+        SceneEntity? placed = _scene.Find(entity.Entity);
+        if (placed is not null)
         {
-            if (!world.IsAlive(child) || !world.TryGet(child, out EntityName name))
+            IReadOnlyList<SceneEntity> children = _scene.GetChildren(placed);
+            for (int i = 0; i < children.Count; i++)
             {
-                continue;
-            }
-
-            bool nested = found != Entity.Null && world.TryGet(child, out NestedUnder under) && under.Parent == found;
-            bool byName = entity.Part.Length == 0 && world.TryGet(child, out EntityParent by) && by.Name == entity.Entity;
-            if (nested || byName)
-            {
-                names.Add(name.Value);
+                string name;
+                if (_scene.TryGetName(children[i], out name) && name.Length > 0)
+                {
+                    names.Add(name);
+                }
             }
         }
 
-        return [.. names];
+        List<string> found = new List<string>(names);
+        return found;
     }
 
     public TimelineShot? Show(TimelinePreviewRequest request)
     {
-        if (!request.File.Timelines.TryGetValue(request.Timeline, out TimelineFile? timeline))
+        TimelineFile? timeline;
+        if (!request.File.Timelines.TryGetValue(request.Timeline, out timeline))
         {
             return null;
         }
 
         string key = MakeKey(request, timeline);
-        if ((key != _key || _copy is null) && !Reopen(request, timeline, key))
+        bool remake = key != _key || _copy is null || request.Revision != _revision;
+        bool back = request.Time < _time - (Step / 2);
+        if (!remake && _effected && back)
         {
-            return null;
+            remake = true;
         }
 
-        bool back = request.Time < _time - (Step / 2);
-        if (_effected && (back || request.Revision != _revision))
+        if (remake)
         {
             if (!Reopen(request, timeline, key))
             {
                 return null;
             }
-
-            back = false;
-        }
-
-        AnimationSystem animation = _copy!.Game.Services.GetService<AnimationSystem>()!;
-        if (request.Revision != _revision)
-        {
-            _revision = request.Revision;
-            animation.Library?.UseSetup(request.Setup, request.File);
-            Restart(animation);
         }
         else if (back)
         {
-            Restart(animation);
+            Restart();
         }
 
+        AnimationManager animation = _copy!.Animation;
         float effects = FindEffects(timeline);
         while (_time + (Step / 2) < request.Time)
         {
-            animation.Play(Step);
-            _copy.Game.Hierarchy.Update(World);
+            animation.Update(Step);
             _time += Step;
-            _effected |= _time + (Step / 2) >= effects;
-            Remember(animation);
+            if (_time + (Step / 2) >= effects)
+            {
+                _effected = true;
+            }
+
+            Remember();
         }
 
-        return Read(animation, request, timeline);
+        return Read(request, timeline);
     }
 
     public void Close()
     {
-        _copy?.Dispose();
-        _copy = null;
+        if (_copy is not null)
+        {
+            _copy.Dispose();
+            _copy = null;
+        }
+
+        if (_setup is not null)
+        {
+            _setup.Dispose();
+            _setup = null;
+        }
+
         _key = "";
         _revision = -1;
         _bound.Clear();
         _saved.Clear();
         _trail.Clear();
-        _player = Entity.Null;
-        _target = Entity.Null;
+        _player = Entity.None;
+        _target = Entity.None;
         _targetBinding = "";
-        _stance = null;
+        _hasStance = false;
         _stanceBinding = "";
         _twoSided = false;
         _effected = false;
+        _time = 0;
     }
 
-    public void Dispose() => Close();
+    public void Dispose()
+    {
+        Close();
+    }
+
+    private static int CompareLabels(TimelineChoice one, TimelineChoice other)
+    {
+        return string.CompareOrdinal(one.Label, other.Label);
+    }
+
+    private static bool SamePath(string one, string other)
+    {
+        return Straylight.Editor.Assets.ContentManager.PathComparer.Equals(one, other);
+    }
 
     private static string MakeKey(TimelinePreviewRequest request, TimelineFile timeline)
     {
-        IEnumerable<string> entities = timeline.Bindings.Select(binding => $"{binding.Name}={Describe(request.Entities.GetValueOrDefault(binding.Name))}");
-        return $"{request.Setup}|{request.Timeline}|{string.Join(';', entities)}|{request.OtherSide}";
-    }
+        StringBuilder key = new StringBuilder();
+        key.Append(request.Setup).Append('|').Append(request.Timeline).Append('|');
+        for (int i = 0; i < timeline.Bindings.Count; i++)
+        {
+            TimelineBinding binding = timeline.Bindings[i];
+            key.Append(binding.Name).Append('=');
+            TimelineChoice? choice;
+            if (request.Entities.TryGetValue(binding.Name, out choice))
+            {
+                key.Append(choice.Entity).Append('/').Append(choice.Part);
+            }
 
-    private static string Describe(TimelineChoice? choice) => choice is null ? "" : $"{choice.Entity}/{choice.Part}";
+            key.Append(';');
+        }
+
+        key.Append('|').Append(request.OtherSide ? '1' : '0');
+        return key.ToString();
+    }
 
     /// <summary>When the timeline's first event with effects passes, or never.</summary>
     private static float FindEffects(TimelineFile timeline)
     {
         float first = float.PositiveInfinity;
-        foreach (TimelineEvent moment in timeline.Lanes.SelectMany(static lane => lane.Events))
+        for (int i = 0; i < timeline.Lanes.Count; i++)
         {
-            if (moment.Effects.Count > 0)
+            List<TimelineEvent> events = timeline.Lanes[i].Events;
+            for (int j = 0; j < events.Count; j++)
             {
-                first = MathF.Min(first, moment.Time);
+                if (events[j].Effects.Count > 0)
+                {
+                    first = MathF.Min(first, events[j].Time);
+                }
             }
         }
 
         return first;
     }
 
-    /// <summary>The entity the choice names in the game: the one placed, or the part spawned under it; <see cref="Entity.Null"/> for none.</summary>
-    private static Entity Find(Game game, Entity placed, TimelineChoice choice)
+    /// <summary>An entity of the game by the id of its place in the scene; none when the game has no such entity.</summary>
+    private static Entity FindIn(FrameworkGame game, string id)
     {
-        if (placed == Entity.Null || choice.Part.Length == 0)
+        EntityId parsed;
+        if (!EntityId.TryParse(id, out parsed))
         {
-            return placed;
+            return Entity.None;
         }
 
-        CreationParts? parts = game.Services.GetService<CreationParts>();
-        return parts?.Find(placed, choice.Part) ?? Entity.Null;
+        Entity entity = game.Names.Find(parsed);
+        if (entity.IsNone || !game.Transforms.Has(entity))
+        {
+            return Entity.None;
+        }
+
+        return entity;
     }
 
-    /// <summary>Adds the entity and the parts spawned under it that are of a kind, the kind accepted when one is.</summary>
-    private void AddTargets(List<TimelineChoice> choices, AnimationSystem? animation, CreationParts? parts, Entity entity, string name, Tag accepts)
+    /// <summary>Whether the entity is something a timeline is played toward: it has a reach, of the kind accepted when one is.</summary>
+    private static bool Fits(FrameworkGame game, Entity entity, Tag accepts)
     {
-        if (animation is null)
-        {
-            return;
-        }
-
-        if (Fits(animation, entity, accepts))
-        {
-            choices.Add(TimelineChoice.Of(name));
-        }
-
-        IReadOnlyList<Entity> spawned = parts?.FindAll(entity) ?? [];
-        foreach (Entity part in spawned)
-        {
-            if (Fits(animation, part, accepts) && scene.Game.World.TryGet(part, out CreationPart found))
-            {
-                choices.Add(TimelineChoice.Of(name, found.Id));
-            }
-        }
-    }
-
-    private static bool Fits(AnimationSystem animation, Entity entity, Tag accepts)
-    {
-        Tag kind = animation.FindKind(entity);
-        if (!kind.IsValid)
+        if (!game.Animation.Reaches.Has(entity))
         {
             return false;
         }
 
-        return !accepts.IsValid || kind.MatchesTag(accepts);
+        return accepts.IsNone || game.EntityTags.Has(entity, accepts);
     }
 
     /// <summary>Lets go of the copy and makes it again for the request; false, with no copy, when the timeline can't be played.</summary>
@@ -273,20 +322,37 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         return false;
     }
 
-    /// <summary>Copies the level, binds the timeline's entities in it as the game does and stands the player where its stance says; false without a player.</summary>
+    /// <summary>Makes the copy of the level, binds the timeline's entities in it as the game does and stands the player where its stance says; false without a player.</summary>
     private bool Open(TimelinePreviewRequest request, TimelineFile timeline)
     {
-        _copy = scene.Copy();
-        if (_copy?.Game.Services.GetService<AnimationSystem>() is not { } animation)
+        string? scenePath = _scene.ScenePath;
+        string? text = _scene.Capture();
+        if (scenePath is null || text is null)
         {
             return false;
         }
 
-        _timeline = request.Timeline;
-        foreach (TimelineBinding binding in timeline.Bindings)
+        FrameworkGame? copy = MakeCopy(request.Setup);
+        if (copy is null)
         {
-            Entity entity = Bind(animation, binding, request);
-            if (entity == Entity.Null || !World.IsAlive(entity))
+            return false;
+        }
+
+        _copy = copy;
+        Straylight.Framework.Scenes.Scene? loaded;
+        string problem;
+        if (!copy.Scenes.TryLoad(scenePath, out loaded, out problem))
+        {
+            return false;
+        }
+
+        copy.Animation.Update(0);
+        _timeline = request.Timeline;
+        for (int i = 0; i < timeline.Bindings.Count; i++)
+        {
+            TimelineBinding binding = timeline.Bindings[i];
+            Entity entity = Bind(binding, request);
+            if (entity.IsNone || !copy.Transforms.Has(entity))
             {
                 continue;
             }
@@ -296,88 +362,157 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
             {
                 _player = entity;
             }
-            else if (binding.Source == TimelineBindingSource.Target && _target == Entity.Null)
+            else if (binding.Source == TimelineBindingSource.Target && _target.IsNone)
             {
                 _target = entity;
                 _targetBinding = binding.Name;
             }
         }
 
-        if (_player == Entity.Null)
+        if (_player.IsNone || !copy.Animation.Animators.Has(_player))
         {
             return false;
         }
 
         _revision = request.Revision;
-        animation.Library?.UseSetup(request.Setup, request.File);
-        animation.Play(0);
-        Stand(animation, timeline, request.OtherSide);
-        foreach (Entity entity in _bound.Values)
+        Stand(timeline, request.OtherSide);
+        foreach (KeyValuePair<string, Entity> bound in _bound)
         {
-            Transform transform = World.Get<Transform>(entity);
-            _saved.Add((entity, transform, animation.Save(entity)));
+            Transform local = copy.Transforms.GetLocal(bound.Value);
+            _saved.Add(new SavedPlace(bound.Value, local));
         }
 
-        Transform stands = World.Get<Transform>(_player);
-        _focus = stands.Position + new Vector3(0, Eyes, 0);
+        Vector3 stands = copy.Transforms.GetWorldPosition(_player);
+        _focus = stands + new Vector3(0, Eyes, 0);
         _radius = Room;
-        foreach (Entity entity in _bound.Values)
+        foreach (KeyValuePair<string, Entity> bound in _bound)
         {
-            float apart = Vector3.Distance(World.Get<Transform>(entity).Position, stands.Position);
+            Vector3 at = copy.Transforms.GetWorldPosition(bound.Value);
+            float apart = Vector3.Distance(at, stands);
             _radius = MathF.Max(_radius, apart + Room);
         }
 
-        Begin(animation);
+        Begin();
         return true;
     }
 
-    /// <summary>The binding's entity in the copy: the one a named binding names, found as the game finds it, else the stand-in chosen.</summary>
-    private Entity Bind(AnimationSystem animation, TimelineBinding binding, TimelinePreviewRequest request)
+    /// <summary>A game of the project's own with the level and the setup as edited laid over its content; nothing drawn, heard or felt.</summary>
+    private FrameworkGame? MakeCopy(string setupPath)
     {
+        GameSetup setup = _scene.Code.CreateSetup();
+        GameOptions options = new GameOptions();
+        setup.Configure(options, _scene.BuiltContent);
+        options.Engine.ManualTime = true;
+        options.Engine.Graphics = null;
+        options.Engine.Sound = null;
+        options.Engine.Input = false;
+        options.Engine.SettingsFile = null;
+        options.Engine.UserSettingsFile = null;
+        options.Interface = false;
+        options.UserBindingsFile = null;
+        options.InputMap = null;
+        options.StartScene = null;
+        options.StartPlaying = false;
+        options.SavesFolder = null;
+        options.Saves = null;
+        MemoryFileSource edits = new MemoryFileSource("timeline preview", false);
+        edits.Add(_scene.ScenePath!, _scene.Capture()!);
+        byte[]? held = _readSetup(setupPath);
+        if (held is not null)
+        {
+            edits.Add(setupPath, held);
+        }
+
+        IFileSource[] sources = options.Engine.Resources.Sources;
+        IFileSource[] withEdits = new IFileSource[sources.Length + 1];
+        Array.Copy(sources, withEdits, sources.Length);
+        withEdits[sources.Length] = edits;
+        options.Engine.Resources.Sources = withEdits;
+        FrameworkGame game;
+        try
+        {
+            game = FrameworkGame.Create(options);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or IOException or NotSupportedException)
+        {
+            setup.Dispose();
+            return null;
+        }
+
+        _setup = setup;
+        return game;
+    }
+
+    /// <summary>The binding's entity in the copy: the one a named binding names, found as the game finds it, else the stand-in chosen.</summary>
+    private Entity Bind(TimelineBinding binding, TimelinePreviewRequest request)
+    {
+        FrameworkGame copy = _copy!;
         if (binding.Source == TimelineBindingSource.Named)
         {
-            string name = binding.Entity.Length > 0 ? binding.Entity : binding.Name;
-            return animation.FindNamed(name);
+            string name = binding.Entity;
+            if (name.Length == 0)
+            {
+                name = binding.Name;
+            }
+
+            return copy.Animation.Timelines.FindNamed(name);
         }
 
-        if (!request.Entities.TryGetValue(binding.Name, out TimelineChoice? choice) || choice.Entity.Length == 0)
+        TimelineChoice? choice;
+        if (!request.Entities.TryGetValue(binding.Name, out choice) || choice.Entity.Length == 0)
         {
-            return Entity.Null;
+            return Entity.None;
         }
 
-        Entity placed = animation.FindNamed(choice.Entity);
-        return Find(_copy!.Game, placed, choice);
+        SceneEntity? placed = _scene.Find(choice.Entity);
+        if (placed is null)
+        {
+            return Entity.None;
+        }
+
+        return FindIn(copy, placed.Id);
     }
 
     /// <summary>
     /// Stands the player where the timeline's stance stands it, coming from where it stands in the level, or from as far beyond the
     /// target's face for the other side; without a stance it stays where it is.
     /// </summary>
-    private void Stand(AnimationSystem animation, TimelineFile timeline, bool otherSide)
+    private void Stand(TimelineFile timeline, bool otherSide)
     {
-        if (_target == Entity.Null || !animation.TryFindPlace(_target, TimelinePlace.Reach, out AnimationTarget reach))
+        FrameworkGame copy = _copy!;
+        AnimationTarget reach;
+        if (_target.IsNone || !copy.Animation.Timelines.TryPlace(_target, TimelinePlace.Reach, out reach))
         {
             return;
         }
 
-        StanceTarget target = StanceTarget.From(World, _target, reach.Position);
+        StanceTarget target = copy.Animation.Reaches.GetStanceTarget(_target, reach.Position);
         _twoSided = target.TwoSided;
-        Transform player = World.Get<Transform>(_player);
-        Vector3 from = player.Position;
+        Vector3 from = copy.Transforms.GetWorldPosition(_player);
         if (otherSide)
         {
             from = Mirror(from, reach.Position, target.Face);
         }
 
-        if (timeline.Stance is not { } wanted || !animation.TryFindStance(_player, _timeline, _target, from, out Stance stance))
+        TimelineStance? wanted = TimelineStances.Get(timeline);
+        CharacterExtension? character;
+        if (wanted is null || !copy.Modules.TryGet(out character) || character!.Stances is null)
         {
             return;
         }
 
-        player.Position = stance.Position;
-        player.Rotation = stance.Rotation;
-        World.Set(_player, player);
+        Stance stance;
+        if (!character.Stances.TryStance(_player, _timeline, _target, from, out stance))
+        {
+            return;
+        }
+
+        Transform local = copy.Transforms.GetLocal(_player);
+        local.Position = stance.Position;
+        local.Rotation = stance.Rotation;
+        copy.Transforms.SetLocal(_player, in local);
         _stance = stance;
+        _hasStance = true;
         _stanceBinding = wanted.At.Binding;
     }
 
@@ -387,7 +522,8 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         if (face.LengthSquared() < 1e-8f)
         {
             Vector3 opposite = (2 * point) - from;
-            return opposite with { Y = from.Y };
+            opposite.Y = from.Y;
+            return opposite;
         }
 
         Vector3 normal = Vector3.Normalize(face);
@@ -396,97 +532,119 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
     }
 
     /// <summary>Puts the bound entities as they stood before the timeline and plays it again from its start.</summary>
-    private void Restart(AnimationSystem animation)
+    private void Restart()
     {
-        animation.StopTimeline(_player);
-        foreach ((Entity entity, Transform transform, SavedAnimation? saved) in _saved)
+        FrameworkGame copy = _copy!;
+        copy.Animation.Timelines.Stop(_player);
+        for (int i = 0; i < _saved.Count; i++)
         {
-            if (!World.IsAlive(entity))
+            SavedPlace saved = _saved[i];
+            if (copy.Transforms.Has(saved.Entity))
             {
-                continue;
-            }
-
-            World.Set(entity, transform);
-            if (saved is not null)
-            {
-                animation.Restore(entity, saved);
+                copy.Transforms.SetLocal(saved.Entity, in saved.Local);
             }
         }
 
-        animation.Play(0);
-        Begin(animation);
+        copy.Animation.Update(0);
+        Begin();
     }
 
-    private void Begin(AnimationSystem animation)
+    private void Begin()
     {
-        animation.PlayTimeline(_player, _timeline, _target);
-        _copy!.Game.Hierarchy.Update(World);
+        FrameworkGame copy = _copy!;
+        copy.Animation.Timelines.Play(_player, _timeline, _target);
+        copy.Animation.Update(0);
         _time = 0;
         _trail.Clear();
-        Remember(animation);
+        Remember();
     }
 
     /// <summary>Keeps the player's pose at the time played to, for the ghosts.</summary>
-    private void Remember(AnimationSystem animation)
+    private void Remember()
     {
-        if (ReadFigure(animation, "", _player, true) is { } figure)
+        ShotFigure? figure = ReadFigure("", _player, true);
+        if (figure is not null)
         {
-            _trail.Add((_time, figure));
+            _trail.Add(new TrailFigure(_time, figure));
         }
     }
 
-    private TimelineShot Read(AnimationSystem animation, TimelinePreviewRequest request, TimelineFile timeline)
+    private TimelineShot Read(TimelinePreviewRequest request, TimelineFile timeline)
     {
-        List<ShotFigure> figures = [];
-        List<ShotBox> boxes = [];
+        List<ShotFigure> figures = new List<ShotFigure>();
+        List<ShotBox> boxes = new List<ShotBox>();
         if (request.Ghosts)
         {
             AddGhosts(figures);
         }
 
-        foreach ((string binding, Entity entity) in _bound)
+        foreach (KeyValuePair<string, Entity> bound in _bound)
         {
-            if (ReadFigure(animation, binding, entity, false) is { } figure)
+            ShotFigure? figure = ReadFigure(bound.Key, bound.Value, false);
+            if (figure is not null)
             {
                 figures.Add(figure);
+                continue;
             }
-            else if (ReadBox(binding, entity) is { } box)
+
+            ShotBox? box = ReadBox(bound.Key, bound.Value);
+            if (box is not null)
             {
-                TimelineBindingSource source = timeline.Bindings.FirstOrDefault(found => found.Name == binding)?.Source ?? TimelineBindingSource.Named;
-                boxes.Add(box with { Icon = TimelineLabels.Icon(source) });
+                TimelineBindingSource source = FindSource(timeline, bound.Key);
+                ShotBox shown = box with { Icon = TimelineLabels.Icon(source) };
+                boxes.Add(shown);
             }
         }
 
-        List<ShotMark> marks = [];
-        List<ShotLine> lines = [];
-        ReadPlaces(animation, request, timeline, marks, lines);
+        List<ShotMark> marks = new List<ShotMark>();
+        List<ShotLine> lines = new List<ShotLine>();
+        ReadPlaces(request, timeline, marks, lines);
         float stands = -1;
         float shortBy = 0;
-        if (_stance is { } stance)
+        if (_hasStance)
         {
-            Vector3 apart = stance.Reach - stance.Position;
+            Vector3 apart = _stance.Reach - _stance.Position;
             stands = new Vector2(apart.X, apart.Z).Length();
-            shortBy = stance.Short;
+            shortBy = _stance.Short;
         }
 
-        return new TimelineShot(figures, boxes, marks, lines, _focus, _radius)
+        TimelineShot shot = new TimelineShot(figures, boxes, marks, lines, _focus, _radius);
+        return shot with
         {
             Stands = stands,
             Short = shortBy,
-            Sweep = ReadSweep(animation),
+            Sweep = ReadSweep(),
             HasOtherSide = _twoSided,
             Used = IsUsed(timeline),
         };
     }
 
+    private static TimelineBindingSource FindSource(TimelineFile timeline, string binding)
+    {
+        for (int i = 0; i < timeline.Bindings.Count; i++)
+        {
+            if (timeline.Bindings[i].Name == binding)
+            {
+                return timeline.Bindings[i].Source;
+            }
+        }
+
+        return TimelineBindingSource.Named;
+    }
+
     /// <summary>Whether the timeline's Use event passed less than <see cref="UsedFor"/> ago.</summary>
     private bool IsUsed(TimelineFile timeline)
     {
-        foreach (TimelineEvent moment in timeline.Lanes.SelectMany(static lane => lane.Events))
+        for (int i = 0; i < timeline.Lanes.Count; i++)
         {
-            if (moment.Name == Timeline.UseEvent && _time + (Step / 2) >= moment.Time && _time < moment.Time + UsedFor)
+            List<TimelineEvent> events = timeline.Lanes[i].Events;
+            for (int j = 0; j < events.Count; j++)
             {
-                return true;
+                TimelineEvent moment = events[j];
+                if (moment.Name == Timeline.UseEvent && _time + (Step / 2) >= moment.Time && _time < moment.Time + UsedFor)
+                {
+                    return true;
+                }
             }
         }
 
@@ -494,14 +652,16 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
     }
 
     /// <summary>The ground the target's leaf sweeps, from shut toward the side it opens to; null for a target that sweeps none.</summary>
-    private ShotArc? ReadSweep(AnimationSystem animation)
+    private ShotArc? ReadSweep()
     {
-        if (_target == Entity.Null || !World.IsAlive(_target) || !animation.TryFindPlace(_target, TimelinePlace.Reach, out AnimationTarget reach))
+        FrameworkGame copy = _copy!;
+        AnimationTarget reach;
+        if (_target.IsNone || !copy.Transforms.Has(_target) || !copy.Animation.Timelines.TryPlace(_target, TimelinePlace.Reach, out reach))
         {
             return null;
         }
 
-        StanceTarget target = StanceTarget.From(World, _target, reach.Position);
+        StanceTarget target = copy.Animation.Reaches.GetStanceTarget(_target, reach.Position);
         Vector3 shut = reach.Position - target.Pivot;
         shut.Y = 0;
         if (!target.HasSweep || shut.LengthSquared() < 1e-8f || target.Face.LengthSquared() < 1e-8f)
@@ -510,7 +670,12 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         }
 
         Vector3 face = Vector3.Normalize(target.Face);
-        Vector3 open = target.SweepsFront ? face : -face;
+        Vector3 open = -face;
+        if (target.SweepsFront)
+        {
+            open = face;
+        }
+
         Vector3 along = Vector3.Normalize(shut);
         return new ShotArc(target.Pivot, target.Radius, along, open);
     }
@@ -520,28 +685,49 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         for (int ghost = GhostCount; ghost >= 1; ghost--)
         {
             float at = _time - (ghost * GhostGap);
-            if (at < 0)
+            if (at < 0 || _trail.Count == 0)
             {
                 continue;
             }
 
-            (float Time, ShotFigure Figure) nearest = _trail.MinBy(kept => MathF.Abs(kept.Time - at));
-            if (nearest.Figure is not null)
+            TrailFigure nearest = _trail[0];
+            for (int i = 1; i < _trail.Count; i++)
             {
-                figures.Add(nearest.Figure);
+                if (MathF.Abs(_trail[i].Time - at) < MathF.Abs(nearest.Time - at))
+                {
+                    nearest = _trail[i];
+                }
             }
+
+            figures.Add(nearest.Figure);
         }
     }
 
-    private ShotFigure? ReadFigure(AnimationSystem animation, string binding, Entity entity, bool ghost)
+    private ShotFigure? ReadFigure(string binding, Entity entity, bool ghost)
     {
-        if (!World.IsAlive(entity) || !animation.TryGetPose(entity, out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose) || pose.Length == 0)
+        string name = NameOf(entity);
+        return ReadFigure(_copy!, name, binding, entity, ghost);
+    }
+
+    /// <summary>A character of the game as it stands and is posed, for a stage; null for what is none.</summary>
+    internal static ShotFigure? ReadFigure(FrameworkGame copy, string name, string binding, Entity entity, bool ghost)
+    {
+        AnimatorTable animators = copy.Animation.Animators;
+        if (!copy.Transforms.Has(entity) || !animators.Has(entity))
         {
             return null;
         }
 
-        Transform transform = World.Get<Transform>(entity);
-        Matrix4x4 place = transform.ToMatrix();
+        Skeleton? skeleton = animators.GetSkeleton(entity);
+        ReadOnlySpan<JointTransform> pose = animators.GetModelPose(entity);
+        if (skeleton is null || pose.Length == 0)
+        {
+            return null;
+        }
+
+        Matrix4x4 place = copy.Transforms.GetWorld(entity);
+        Vector3 root = copy.Transforms.GetWorldPosition(entity);
+        Quaternion turned = copy.Transforms.GetWorldRotation(entity);
         Vector3[] joints = new Vector3[pose.Length];
         float top = float.NegativeInfinity;
         for (int index = 0; index < pose.Length; index++)
@@ -551,30 +737,64 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         }
 
         int[] parents = skeleton.Parents.ToArray();
-        string name = NameOf(entity);
-        Vector3 forward = Vector3.Transform(Vector3.UnitZ, transform.Rotation);
-        IEnumerable<string> limbs = animation.FindInstance(entity)?.Rig?.Limbs.Keys ?? [];
-        return new ShotFigure(binding, name, new LivePose(joints, parents), ghost, forward, skeleton.Names)
+        Vector3 forward = Vector3.Transform(Vector3.UnitZ, turned);
+        List<string> limbs = new List<string>();
+        ActorRig? rig = animators.GetRig(entity);
+        if (rig is not null)
         {
-            Height = top - transform.Position.Y,
-            Limbs = [.. limbs.Order(StringComparer.Ordinal)],
+            foreach (string limb in rig.Limbs.Keys)
+            {
+                limbs.Add(limb);
+            }
+
+            limbs.Sort(StringComparer.Ordinal);
+        }
+
+        LivePose live = new LivePose(joints, parents);
+        ShotFigure figure = new ShotFigure(binding, name, live, ghost, forward, skeleton.Names);
+        return figure with
+        {
+            Height = top - root.Y,
+            Limbs = limbs,
         };
     }
 
+    /// <summary>The entity's mesh box as the edited level draws it, put where the copy has the entity; null for an entity with none.</summary>
     private ShotBox? ReadBox(string binding, Entity entity)
     {
-        if (!scene.Picker.TryGetBounds(World, entity, out Vector3 min, out Vector3 max))
+        FrameworkGame copy = _copy!;
+        EntityId id = copy.Names.GetId(entity);
+        string text = id.ToString();
+        Bounds box;
+        if (!_scene.View.TryGetMeshBox(text, out box))
         {
             return null;
         }
 
-        Matrix4x4 place = World.Get<Transform>(entity).ToMatrix();
+        Vector3 min = box.Min;
+        Vector3 max = box.Max;
+        Matrix4x4 place = copy.Transforms.GetWorld(entity);
         Vector3[] corners = new Vector3[8];
         for (int corner = 0; corner < 8; corner++)
         {
-            float x = (corner & 1) == 0 ? min.X : max.X;
-            float y = (corner & 2) == 0 ? min.Y : max.Y;
-            float z = (corner & 4) == 0 ? min.Z : max.Z;
+            float x = min.X;
+            if ((corner & 1) != 0)
+            {
+                x = max.X;
+            }
+
+            float y = min.Y;
+            if ((corner & 2) != 0)
+            {
+                y = max.Y;
+            }
+
+            float z = min.Z;
+            if ((corner & 4) != 0)
+            {
+                z = max.Z;
+            }
+
             corners[corner] = Vector3.Transform(new Vector3(x, y, z), place);
         }
 
@@ -585,62 +805,87 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
     /// Marks each place the timeline's clips name, the reach of its target and where its stance stands the player, those two with the
     /// way they face, and draws each warp's joint to its place.
     /// </summary>
-    private void ReadPlaces(AnimationSystem animation, TimelinePreviewRequest request, TimelineFile timeline, List<ShotMark> marks, List<ShotLine> lines)
+    private void ReadPlaces(TimelinePreviewRequest request, TimelineFile timeline, List<ShotMark> marks, List<ShotLine> lines)
     {
-        HashSet<(string, string)> marked = [];
-        TimelinePlace? chosen = PlaceOf(request.Chosen);
-        foreach (TimelineLane lane in timeline.Lanes)
+        FrameworkGame copy = _copy!;
+        HashSet<string> marked = new HashSet<string>(StringComparer.Ordinal);
+        TimelinePlace? chosen = null;
+        if (request.Chosen is not null)
         {
-            foreach (TimelineClip clip in lane.Clips)
+            chosen = request.Chosen.Place;
+        }
+
+
+        for (int i = 0; i < timeline.Lanes.Count; i++)
+        {
+            TimelineLane lane = timeline.Lanes[i];
+            for (int j = 0; j < lane.Clips.Count; j++)
             {
-                if (PlaceOf(clip) is not { } place || place.Place == TimelinePlace.Stand || !_bound.TryGetValue(place.Binding, out Entity entity))
+                TimelineClip clip = lane.Clips[j];
+                TimelinePlace? place = clip.Place;
+                Entity entity;
+                if (place is null || place.Place == TimelineStances.Stand || !_bound.TryGetValue(place.Binding, out entity))
                 {
                     continue;
                 }
 
-                if (!animation.TryFindPlace(entity, place.Place, _player, _timeline, out AnimationTarget found))
+                AnimationTarget found;
+                if (!copy.Animation.Timelines.TryPlace(entity, place.Place, out found))
                 {
                     continue;
                 }
 
                 bool isChosen = chosen is not null && chosen.Binding == place.Binding && chosen.Place == place.Place;
-                if (marked.Add((place.Binding, place.Place)))
+                if (marked.Add(place.Binding + "\n" + place.Place))
                 {
                     marks.Add(Mark(place, found, isChosen));
                 }
 
                 bool active = clip.Start <= request.Time && request.Time < clip.End;
-                if (clip is WarpClip warp && (active || clip == request.Chosen) && FindJoint(animation, lane.Binding, warp.Joint) is { } from)
+                WarpClip? warp = clip as WarpClip;
+                if (warp is not null && (active || clip == request.Chosen))
                 {
-                    lines.Add(new ShotLine(from, found.Position, clip == request.Chosen));
+                    Vector3 from;
+                    if (TryFindJoint(lane.Binding, warp.Joint, out from))
+                    {
+                        lines.Add(new ShotLine(from, found.Position, clip == request.Chosen));
+                    }
                 }
             }
         }
 
-        TimelinePlace reach = new() { Binding = _targetBinding, Place = TimelinePlace.Reach };
-        bool reachMarked = marked.Contains((reach.Binding, reach.Place));
-        if (!reachMarked && _target != Entity.Null && animation.TryFindPlace(_target, TimelinePlace.Reach, _player, _timeline, out AnimationTarget use))
+        TimelinePlace reach = new TimelinePlace();
+        reach.Binding = _targetBinding;
+        reach.Place = TimelinePlace.Reach;
+        bool reachMarked = marked.Contains(reach.Binding + "\n" + reach.Place);
+        AnimationTarget use;
+        if (!reachMarked && !_target.IsNone && copy.Animation.Timelines.TryPlace(_target, TimelinePlace.Reach, out use))
         {
             marks.Add(Mark(reach, use, false));
         }
 
-        if (_stance is { } stance)
+        if (_hasStance)
         {
-            TimelinePlace stand = new() { Binding = _stanceBinding, Place = TimelinePlace.Stand };
-            AnimationTarget stands = new(stance.Position, stance.Rotation, true);
-            bool standChosen = chosen?.Place == TimelinePlace.Stand;
+            TimelinePlace stand = new TimelinePlace();
+            stand.Binding = _stanceBinding;
+            stand.Place = TimelineStances.Stand;
+            AnimationTarget stands = new AnimationTarget(_stance.Position, _stance.Rotation, true, 1);
+            bool standChosen = chosen is not null && chosen.Place == TimelineStances.Stand;
             marks.Add(Mark(stand, stands, standChosen));
         }
     }
 
     private static ShotMark Mark(TimelinePlace place, AnimationTarget found, bool isChosen)
     {
-        ShotMarkKind kind = place.Place switch
+        ShotMarkKind kind = ShotMarkKind.Place;
+        if (place.Place == TimelinePlace.Reach)
         {
-            TimelinePlace.Reach => ShotMarkKind.Reach,
-            TimelinePlace.Stand => ShotMarkKind.Stand,
-            _ => ShotMarkKind.Place,
-        };
+            kind = ShotMarkKind.Reach;
+        }
+        else if (place.Place == TimelineStances.Stand)
+        {
+            kind = ShotMarkKind.Stand;
+        }
 
         Vector3 facing = Vector3.Zero;
         if (kind != ShotMarkKind.Place && found.HasRotation)
@@ -654,32 +899,73 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
         }
 
         string label = TimelineLabels.Target(place);
-        return new ShotMark(label, found.Position, kind, isChosen) { Facing = facing };
+        ShotMark mark = new ShotMark(label, found.Position, kind, isChosen);
+        return mark with { Facing = facing };
     }
 
     /// <summary>Where the joint of the bound character is in the world; its root, where it stands, for no joint.</summary>
-    private Vector3? FindJoint(AnimationSystem animation, string binding, string joint)
+    private bool TryFindJoint(string binding, string joint, out Vector3 position)
     {
-        if (!_bound.TryGetValue(binding, out Entity entity))
+        FrameworkGame copy = _copy!;
+        position = Vector3.Zero;
+        Entity entity;
+        if (!_bound.TryGetValue(binding, out entity))
         {
-            return null;
+            return false;
         }
 
         if (joint.Length == 0)
         {
-            return World.Get<Transform>(entity).Position;
+            position = copy.Transforms.GetWorldPosition(entity);
+            return true;
         }
 
-        return animation.TryFindPlace(entity, joint, out AnimationTarget found) ? found.Position : null;
+        AnimationTarget found;
+        if (!copy.Animation.Timelines.TryPlace(entity, joint, out found))
+        {
+            return false;
+        }
+
+        position = found.Position;
+        return true;
     }
 
-    private static TimelinePlace? PlaceOf(TimelineClip? clip) => clip switch
+    private string NameOf(Entity entity)
     {
-        WarpClip warp => warp.Target,
-        LookClip look => look.Target,
-        ReachClip reach => reach.Target,
-        _ => null,
-    };
+        FrameworkGame copy = _copy!;
+        EntityId id = copy.Names.GetId(entity);
+        SceneEntity? placed = _scene.FindById(id.ToString());
+        if (placed is null)
+        {
+            return "";
+        }
 
-    private string NameOf(Entity entity) => World.TryGet(entity, out EntityName name) ? name.Value : "";
+        return placed.Name;
+    }
+
+    /// <summary>Where a bound entity stood before the timeline played.</summary>
+    private readonly struct SavedPlace
+    {
+        public readonly Entity Entity;
+        public readonly Transform Local;
+
+        public SavedPlace(Entity entity, Transform local)
+        {
+            Entity = entity;
+            Local = local;
+        }
+    }
+
+    /// <summary>The player's pose at a time played to.</summary>
+    private readonly struct TrailFigure
+    {
+        public readonly float Time;
+        public readonly ShotFigure Figure;
+
+        public TrailFigure(float time, ShotFigure figure)
+        {
+            Time = time;
+            Figure = figure;
+        }
+    }
 }

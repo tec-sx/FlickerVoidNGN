@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
 /// Builds a game with <c>dotnet build</c>, after asking MSBuild for the built program and the projects the build builds (its
@@ -17,10 +17,10 @@ public sealed class DotnetProjectBuilder : IProjectBuilder
         string graphFile = Path.Combine(tempFolder, graphName);
         try
         {
-            string targetPath = DotnetCli.Run("msbuild", gameProject, "-nologo", "-t:GenerateRestoreGraphFile", $"-p:RestoreGraphOutputPath={graphFile}", "-getProperty:TargetPath");
+            string targetPath = DotnetCli.Run("msbuild", gameProject, "-nologo", "-t:GenerateRestoreGraphFile", $"-p:RestoreGraphOutputPath={graphFile}", "-p:UseAppHost=false", "-getProperty:TargetPath");
             string program = targetPath.Trim();
             BuildProgressReader reader = ReadGraph(graphFile);
-            string output = DotnetCli.Run(line => Report(reader, line, progress), "build", gameProject, "-nologo", "-v:minimal");
+            string output = DotnetCli.Run(line => Report(reader, line, progress), "build", gameProject, "-nologo", "-v:minimal", "-p:UseAppHost=false");
             if (program.Length == 0)
             {
                 throw new ProjectBuildException($"{gameProject} built, but MSBuild named no program.\n{output}");

@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Editor.Assets.Characters.Prototypes;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
 public sealed class PrototypeGaitTests
 {

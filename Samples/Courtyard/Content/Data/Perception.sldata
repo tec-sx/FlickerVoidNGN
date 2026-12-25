@@ -1,0 +1,1 @@
+{ "type": "attribute", "id": "Skill.Perception", "name": { "key": "Skill.Perception.Name", "text": "Perception" }, "description": { "key": "Skill.Perception.Description", "text": "What you notice before others do." }, "most": 10, "start": 5 }

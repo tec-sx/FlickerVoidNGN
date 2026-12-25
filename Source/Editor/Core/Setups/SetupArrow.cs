@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Editor.Core.Flows;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>
 /// A transition drawn on the canvas: a curve from the side of the state or group it leaves facing the state it enters, the two

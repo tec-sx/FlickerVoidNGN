@@ -1,13 +1,14 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Core.Tests.Characters;
+namespace Straylight.Editor.Core.Tests.Characters;
 
 /// <summary>
 /// A small standing body (pelvis, spine, head, a hand and both feet, a metre and a half tall) drawn by a <see cref="CharacterOverlay"/>
@@ -23,7 +24,7 @@ internal sealed class CharacterOverlayTestsBuilder
 
     public CharacterFile File { get; } = new();
 
-    public Transform Place { get; set; } = new();
+    public Transform Place { get; set; } = Transform.Identity;
 
     public CharacterFeetPlanted Planted { get; set; }
 

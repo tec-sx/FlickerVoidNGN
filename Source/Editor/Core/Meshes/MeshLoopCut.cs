@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Runtime.Solids;
+using Straylight.Framework.Graphics.Solids;
 
-namespace FlickerVoid.Editor.Core.Meshes;
+namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// Cuts loops across the ring of quads through an edge, as Blender's loop cut does: every edge of the ring gets a new point at each
@@ -20,7 +20,7 @@ public static class MeshLoopCut
     /// </summary>
     public static MeshResult? Cut(SolidMesh solid, SolidEdge edge, int cuts, float slide)
     {
-        SolidTopology topology = new(solid);
+        MeshTopology topology = new(solid);
         if (cuts < 1 || !topology.Edges.Contains(edge))
         {
             return null;

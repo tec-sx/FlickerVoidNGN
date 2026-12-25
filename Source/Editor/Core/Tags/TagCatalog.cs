@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Tags;
+namespace Straylight.Editor.Core.Tags;
 
 /// <summary>
 /// The project's tags as a tree of dot-separated names: tags are picked from it, and added, renamed and removed in it. Adding a

@@ -1,9 +1,10 @@
-using FlickerVoid.EngineLegacy.Runtime.Debugging;
 
-namespace FlickerVoid.Editor.Core.Settings;
+using Straylight.Engine.Services.Configuration;
+
+namespace Straylight.Editor.Core.Settings;
 
 /// <summary>A boolean setting, shown as a check box.</summary>
-public sealed class SwitchSettingViewModel(ConsoleVariable variable, Action saved) : SettingViewModel(variable, saved)
+public sealed class SwitchSettingViewModel(ConfigVariable variable, Action saved) : SettingViewModel(variable, saved)
 {
     public bool IsOn
     {

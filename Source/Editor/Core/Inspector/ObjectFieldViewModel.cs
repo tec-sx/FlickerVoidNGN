@@ -3,7 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// A nested object, such as a camera cue's transition or a body's collider: a field per property, and for a polymorphic value the
@@ -21,7 +21,13 @@ public sealed partial class ObjectFieldViewModel : FieldViewModel
         : base(property)
     {
         _files = files;
-        JsonTypeInfo typeInfo = property.Options!.GetTypeInfo(property.Type);
+        if (property.Options is null)
+        {
+            Kinds = [];
+            return;
+        }
+
+        JsonTypeInfo typeInfo = property.Options.GetTypeInfo(property.Type);
         if (typeInfo.PolymorphismOptions is { } polymorphism)
         {
             foreach (JsonDerivedType derived in polymorphism.DerivedTypes)
@@ -55,6 +61,12 @@ public sealed partial class ObjectFieldViewModel : FieldViewModel
 
     protected override void Show(object? value)
     {
+        if (Property is JsonFieldValue json)
+        {
+            ShowJson(json);
+            return;
+        }
+
         Type? type = value?.GetType();
         if (type != _shownType)
         {
@@ -98,6 +110,34 @@ public sealed partial class ObjectFieldViewModel : FieldViewModel
         }
 
         Write(next);
+    }
+
+    /// <summary>A JSON object: a field per value it holds, made anew when it holds other keys.</summary>
+    private void ShowJson(JsonFieldValue json)
+    {
+        List<JsonFieldValue> children = json.GetChildren();
+        bool same = children.Count == Fields.Count;
+        for (int index = 0; same && index < children.Count; index++)
+        {
+            same = Fields[index].Label == children[index].Label;
+        }
+
+        if (same)
+        {
+            foreach (FieldViewModel field in Fields)
+            {
+                field.Refresh();
+            }
+
+            return;
+        }
+
+        Fields.Clear();
+        foreach (JsonFieldValue child in children)
+        {
+            FieldViewModel field = FieldFactory.Create(child, _files);
+            Fields.Add(field);
+        }
     }
 
     private void Rebuild(Type? type)

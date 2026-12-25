@@ -1,21 +1,26 @@
 using System.Text;
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Engine.Graphics.Materials;
 
-namespace FlickerVoid.Editor.Assets.Materials;
+namespace Straylight.Editor.Assets.Materials;
 
 /// <summary>
-/// Finds and creates material files (<c>Name.fvmat</c>) in a content folder, named by their path in it, and arranges them in a
+/// Finds and creates material files (<c>Name.slmat</c>) in a content folder, named by their path in it, and arranges them in a
 /// tree under the masters and materials they are instances of.
 /// </summary>
-public sealed class MaterialBrowser(IContentManager content)
+public sealed class MaterialBrowser(MaterialLibrary library)
 {
-    private readonly string _folder = content.RootDirectory;
+    private readonly IContentManager _content = library.Content;
+    private readonly string _folder = library.Content.RootDirectory;
 
-    public const string Extension = ".fvmat";
+    /// <summary>Over the project's content alone, without the engine's masters.</summary>
+    public MaterialBrowser(IContentManager content)
+        : this(new MaterialLibrary(content, null))
+    {
+    }
+
+    public const string Extension = ".slmat";
 
     /// <summary>The materials whose path holds the text, ignoring case, sorted, with forward slashes.</summary>
     public IReadOnlyList<string> Find(string text)
@@ -55,6 +60,8 @@ public sealed class MaterialBrowser(IContentManager content)
         List<string> all = Find("", Extension);
         List<string> masters = Find("", MasterFile.Extension);
         all.AddRange(masters);
+        AddMissing(all, library.FindBuilt(Extension));
+        AddMissing(all, library.FindBuilt(MasterFile.Extension));
         Dictionary<string, string?> parents = new(ContentManager.PathComparer);
         foreach (string path in all)
         {
@@ -99,8 +106,21 @@ public sealed class MaterialBrowser(IContentManager content)
         }
 
         byte[] contents = Encoding.UTF8.GetBytes(json);
-        content.Write(path, contents);
+        _content.Write(path, contents);
         return path;
+    }
+
+    /// <summary>Adds the paths the list lacks: the built content's engine files are the content's own when it is the built content.</summary>
+    private static void AddMissing(List<string> paths, List<string> more)
+    {
+        HashSet<string> known = new HashSet<string>(paths, ContentManager.PathComparer);
+        foreach (string path in more)
+        {
+            if (known.Add(path))
+            {
+                paths.Add(path);
+            }
+        }
     }
 
     private static void Show(string path, Dictionary<string, string?> parents, HashSet<string> shown)
@@ -145,7 +165,7 @@ public sealed class MaterialBrowser(IContentManager content)
     {
         try
         {
-            MaterialFile material = content.Load(path, RenderingJsonContext.Default.MaterialFile);
+            MaterialFile material = library.ReadMaterial(path);
             return material.Parent;
         }
         catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException)

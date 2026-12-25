@@ -1,20 +1,5 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
-  <!-- The Engine layer (Docs/Engine.md): rules the compiler keeps, so speed does not depend on remembering them. -->
-  <PropertyGroup>
-    <!-- Every namespace a file uses is written at its top; System.Linq is never there by default. -->
-    <ImplicitUsings>disable</ImplicitUsings>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <IsAotCompatible>true</IsAotCompatible>
-    <AnalysisLevel>latest</AnalysisLevel>
-  </PropertyGroup>
-  <ItemGroup>
-    <!-- Locals and stackalloc are not cleared: every one is written before it is read. -->
-    <Compile Include="$(MSBuildThisFileDirectory)EngineModule.cs" Link="EngineModule.cs" />
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
-  </ItemGroup>
+  <!-- The Engine layer (Docs/Engine.md). -->
+  <Import Project="$(MSBuildThisFileDirectory)../Levels.props" />
 </Project>

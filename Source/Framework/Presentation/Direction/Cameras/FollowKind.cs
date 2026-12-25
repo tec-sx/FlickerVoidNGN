@@ -1,0 +1,122 @@
+using System;
+using System.Text.Json;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Direction.Cameras;
+
+/// <summary>
+/// Followers in scene files: <c>"follow": { "target": "&lt;id&gt;", "offset": [0, 5, 10], "inTargetSpace": false, "settle": 0.4,
+/// "maxLag": 3, "look": "target", "lookOffset": [0, 1, 0], "turnSettle": 0.2 }</c>, each value left out for its default (no
+/// target waits for one set in code; <c>look</c> is <c>none</c>, <c>target</c> or <c>withTarget</c>).
+/// </summary>
+internal sealed class FollowKind : ComponentKind
+{
+    public const string Key = "follow";
+
+    private static readonly string[] LookNames = new string[] { "none", "target", "withTarget" };
+
+    private readonly FollowTable _follows;
+    private readonly EntityNames _names;
+
+    public FollowKind(FollowTable follows, EntityNames names)
+        : base(Key, 61)
+    {
+        SetEntity("target");
+        SetDefaults("{ \"target\": \"\", \"offset\": [0, 0, 0], \"inTargetSpace\": false, \"settle\": 0, \"maxLag\": 0, \"look\": \"none\", \"lookOffset\": [0, 0, 0], \"turnSettle\": 0 }");
+        SetChoices("look", LookNames);
+        SetMinimum("settle", 0);
+        SetMinimum("maxLag", 0);
+        SetMinimum("turnSettle", 0);
+        _follows = follows;
+        _names = names;
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+
+            bool missing;
+            Entity target = fields.Reference("target"u8, out missing);
+            if (missing)
+            {
+                continue;
+            }
+
+            FollowDescription description = FollowDescription.Of(target);
+            description.Offset = fields.Vector("offset"u8, description.Offset);
+            description.InTargetSpace = fields.Switch("inTargetSpace"u8, false);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.MaxLag = fields.Number("maxLag"u8, 0);
+            description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.Look = (FollowLookType)fields.Word("look"u8, LookNames, (int)FollowLookType.None);
+            _follows.Add(entities[i], in description);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        ref readonly FollowDescription description = ref _follows.GetDescription(entity);
+        writer.WriteStartObject();
+        DirectionReading.WriteEntity(writer, "target", description.Target, _names);
+        if (description.Offset != default)
+        {
+            FieldWriter.Vector(writer, "offset"u8, description.Offset);
+        }
+
+        if (description.InTargetSpace)
+        {
+            writer.WriteBoolean("inTargetSpace", true);
+        }
+
+        if (description.Settle != 0)
+        {
+            writer.WriteNumber("settle", description.Settle);
+        }
+
+        if (description.MaxLag != 0)
+        {
+            writer.WriteNumber("maxLag", description.MaxLag);
+        }
+
+        if (description.Look == FollowLookType.AtTarget)
+        {
+            writer.WriteString("look", "target");
+        }
+        else if (description.Look == FollowLookType.WithTarget)
+        {
+            writer.WriteString("look", "withTarget");
+        }
+
+        if (description.LookOffset != default)
+        {
+            FieldWriter.Vector(writer, "lookOffset"u8, description.LookOffset);
+        }
+
+        if (description.TurnSettle != 0)
+        {
+            writer.WriteNumber("turnSettle", description.TurnSettle);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _follows.Has(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _follows.Remove(entity);
+    }
+
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        _follows.RemoveDestroyed(destroyed);
+    }
+}

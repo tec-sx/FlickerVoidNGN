@@ -1,74 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
+using System.Text.Json.Nodes;
 
-using Arch.Core;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Entities;
 
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Editor.Core.Tests.Projects;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Cameras.Triggers;
-using FlickerVoid.EngineLegacy.Rendering.Lighting;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Entities;
-using FlickerVoid.EngineLegacy.Runtime.Saves;
-using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
+namespace Straylight.Editor.Core.Tests.Scenes;
 
-namespace FlickerVoid.Editor.Core.Tests.Scenes;
-
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EditorSceneTests : IDisposable
 {
-    private const string Room = """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""";
+    private const string Yard = "Scenes/Yard.slscene";
 
-    private readonly EditorSceneTestsBuilder _builder = new();
+    private const string Bell = "{ \"id\": \"0000000000000001\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 2, 0] } }";
 
-    public void Dispose() => _builder.Dispose();
+    private const string Rope = "{ \"id\": \"0000000000000002\", \"name\": \"Rope\", \"parent\": \"0000000000000001\", \"transform\": { \"position\": [1, 0, 0] } }";
 
-    [Fact]
-    public void KnowsTheComponentsOfTheProjectsGameModules()
+    private const string Cart = "{ \"id\": \"000000000000000a\", \"name\": \"Cart\" }";
+
+    private readonly EditorSceneTestsBuilder _builder = new EditorSceneTestsBuilder();
+
+    public void Dispose()
     {
-        using EditorSceneTestsBuilder builder = new([new SpinModule()]);
-        builder.WithScene("Room.fvscene", """{ "entities": [ { "name": "Wheel", "components": { "spin": { "speed": 2 } } } ] }""");
-
-        Entity wheel = builder.Open("Room.fvscene");
-
-        Spin spin = builder.Scene.Game.World.Get<Spin>(wheel);
-        spin.Speed.Should().Be(2);
+        _builder.Dispose();
     }
 
     [Fact]
-    public void SavesTheEditedWorldIntoTheOpenSceneFile()
+    public void OpensASceneFileAndListsItsEntitiesInFileOrder()
     {
-        Entity lamp = _builder.WithScene("Scenes/Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""").Open("Scenes/Room.fvscene");
-        Vector3 moved = new(2, 1, 0);
-        _builder.Scene.Game.World.Get<Transform>(lamp).Position = moved;
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
 
-        bool saved = _builder.Scene.Save();
+        scene.ScenePath.Should().Be(Yard);
+        scene.Entities.Count.Should().Be(3);
+        scene.Entities[2].Name.Should().Be("Cart");
+        scene.IsUnsaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void OpensAndSavesAFileOfACopiedKitInTheKitsOwnContent()
+    {
+        const string Hand = "Kits/Handling/Hand.slentity";
+        EditorScene scene = _builder.Open(Hand, Cart);
+
+        scene.RenameEntity(scene.Find("Cart")!, "Wagon");
+        bool saved = scene.Save();
 
         saved.Should().BeTrue();
-        _builder.ReadScene("Scenes/Room.fvscene").Should().Contain("\"position\":[2,1,0]");
-        _builder.Scene.Game.World.Get<Transform>(lamp).Position.Should().Be(moved);
+        _builder.ReadScene(Hand).Should().Contain("Wagon");
+        Directory.Exists(Path.Combine(_builder.ContentFolder, "Kits")).Should().BeFalse();
     }
 
     [Fact]
-    public void AttachesButNeverActivatesEntitiesAndRestartsComponentsItChanges()
+    public void SavesAMoveIntoTheOpenSceneFile()
     {
-        List<string> calls = [];
-        EntityLifecycle lifecycle = _builder.Scene.Game.Lifecycle;
-        lifecycle.OnAttach((Entity _, ref Transform transform) => calls.Add($"attach {transform.Position.X}"));
-        lifecycle.OnActivate((Entity _, ref Transform _) => calls.Add("activate"));
-        lifecycle.OnDetach((Entity _, ref Transform transform) => calls.Add($"detach {transform.Position.X}"));
-        Entity lamp = _builder.WithScene("Scenes/Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""").Open("Scenes/Room.fvscene");
-        Transform moved = new() { Position = new Vector3(2, 0, 0) };
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+        Transform moved = Transform.Identity;
+        moved.Position = new Vector3(2, 1, 0);
 
-        _builder.Scene.SetComponent(lamp, moved);
-        _builder.Scene.DestroyEntity(lamp);
+        scene.SetLocalTransform(cart, in moved);
+        bool saved = scene.Save();
 
-        calls.Should().Equal("attach 0", "detach 0", "attach 2", "detach 2");
+        saved.Should().BeTrue();
+        JsonNode? file = JsonNode.Parse(_builder.ReadScene(Yard));
+        JsonNode? position = file!["entities"]![0]!["transform"]!["position"];
+        position!.ToJsonString().Should().Be("[2,1,0]");
+        scene.IsUnsaved.Should().BeFalse();
     }
 
     [Fact]
-    public void CannotSaveAWorldWithoutASceneFile()
+    public void CannotSaveWithoutAnOpenScene()
     {
         bool saved = _builder.Scene.Save();
 
@@ -76,295 +81,325 @@ public sealed class EditorSceneTests : IDisposable
     }
 
     [Fact]
-    public void OpeningAnotherSceneReplacesTheWorldAndClearsTheSelection()
-    {
-        Entity lamp = _builder
-            .WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""")
-            .WithScene("Hall.fvscene", """{ "entities": [ { "name": "Door", "components": { "transform": {} } } ] }""")
-            .Open("Room.fvscene");
-        _builder.Scene.Selection.Select(lamp);
-
-        _builder.Scene.Open("Hall.fvscene");
-
-        World world = _builder.Scene.Game.World;
-        world.IsAlive(lamp).Should().BeFalse();
-        world.CountEntities(new QueryDescription()).Should().Be(1);
-        _builder.Scene.Selection.Selected.Should().BeNull();
-        _builder.Scene.ScenePath.Should().Be("Hall.fvscene");
-    }
-
-    [Fact]
     public void AFailedOpenKeepsTheOpenScene()
     {
-        Entity lamp = _builder
-            .WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""")
-            .WithScene("Broken.fvscene", """{ "entities": [ { "name": "Door", "components": { "unknown": {} } } ] }""")
-            .Open("Room.fvscene");
+        EditorScene scene = _builder.Open(Yard, Cart);
+        _builder.WithScene("Scenes/Broken.slscene", "{ \"entities\": [ { ");
 
-        Action open = () => _builder.Scene.Open("Broken.fvscene");
+        Action open = OpenBroken;
 
-        open.Should().Throw<InvalidDataException>();
-        _builder.Scene.Game.World.IsAlive(lamp).Should().BeTrue();
-        _builder.Scene.ScenePath.Should().Be("Room.fvscene");
+        open.Should().Throw<Exception>();
+        scene.ScenePath.Should().Be(Yard);
+        scene.Find("Cart").Should().NotBeNull();
     }
 
     [Fact]
-    public void SavesAnAddedPresetWithAUniqueName()
+    public void OpeningAnotherSceneClearsTheSelectionAndTheHistory()
     {
-        _builder.WithScene("Room.fvscene", """{ "entities": [ { "name": "Point Light", "components": { "transform": {} } } ] }""").Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        EntityPreset light = EntityPreset.All.Single(preset => preset.Name == "Point Light");
+        EditorScene scene = _builder.Open(Yard, Cart);
+        _builder.WithScene("Scenes/Hall.slscene", "{ \"entities\": [ " + Bell + " ] }");
+        Entity cart = scene.Find("Cart")!;
+        scene.Selection.Select(cart);
+        scene.RenameEntity(cart, "Wagon");
 
-        Entity added = scene.AddEntity(light.Create(scene.Game.World, scene.Entities, new Vector3(1, 2, 3)));
-        scene.Save();
+        scene.Open("Scenes/Hall.slscene");
 
-        scene.Entities.Should().HaveCount(2).And.Contain(added);
-        string saved = _builder.ReadScene("Room.fvscene");
-        saved.Should().Contain("Point Light 2").And.Contain("pointLight");
+        scene.Selection.Selected.Should().BeNull();
+        scene.History.CanUndo.Should().BeFalse();
+        scene.Find("Bell").Should().NotBeNull();
     }
 
     [Fact]
-    public void DuplicatesAnEntityWithItsComponentsUnderTheNextFreeName()
+    public void GivesAnAddedEntityAnIdNoOtherEntityHas()
     {
-        _builder
-            .WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": { "position": [1, 2, 3] }, "pointLight": { "range": 7 } } }, { "name": "Lamp 2", "components": { "transform": {} } } ] }""")
-            .Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        Entity lamp = scene.Entities[0];
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        JsonObject entry = new JsonObject();
+        entry["id"] = "0000000000000001";
+        entry["name"] = "Lamp";
 
-        Entity copy = scene.DuplicateEntity(lamp);
-        scene.Save();
+        Entity lamp = scene.AddEntity(entry);
 
-        World world = scene.Game.World;
-        world.Get<EntityName>(copy).Value.Should().Be("Lamp 3");
-        world.Get<Transform>(copy).Position.Should().Be(new Vector3(1, 2, 3));
-        world.Get<PointLight>(copy).Range.Should().Be(7);
-        scene.Entities.Should().HaveCount(3);
-        _builder.ReadScene("Room.fvscene").Should().Contain("Lamp 3");
+        lamp.Id.Should().NotBe("0000000000000001").And.NotBe("000000000000000a");
+        scene.Entities.Count.Should().Be(3);
+        scene.IsUnsaved.Should().BeTrue();
     }
 
     [Fact]
-    public void AnEntityAddedWithATakenNameIsNumbered()
+    public void DuplicatesAnEntityWithWhatHangsUnderItUnderFreeNames()
     {
-        _builder.WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""").Open("Room.fvscene");
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
 
-        Entity added = _builder.Scene.AddEntity(new EntityData { Name = "Lamp" });
+        Entity copy = scene.DuplicateEntity(bell)!;
 
-        _builder.Scene.Game.World.Get<EntityName>(added).Value.Should().Be("Lamp 2", "names link entities, so no two share one");
+        copy.Name.Should().Be("Bell 2");
+        IReadOnlyList<Entity> under = scene.GetChildren(copy);
+        under.Should().ContainSingle().Which.Name.Should().Be("Rope 2");
+        scene.Entities.Count.Should().Be(5);
+        scene.Entities[2].Should().BeSameAs(copy, "the copy stands after the original and what hangs under it");
     }
 
     [Fact]
-    public void ACopyOfASaveableEntityGetsASaveIdNoOtherEntityHas()
+    public void DestroysAnEntityWithEverythingNestedUnderIt()
     {
-        _builder
-            .WithScene("Room.fvscene", """{ "entities": [ { "name": "Crate", "components": { "transform": {}, "saveable": { "id": "Crate" } } }, { "name": "Barrel", "components": { "saveable": { "id": "Crate 2" } } } ] }""")
-            .Open("Room.fvscene");
-        Entity crate = _builder.Scene.Entities[0];
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
 
-        Entity copy = _builder.Scene.DuplicateEntity(crate);
+        scene.DestroyEntity(scene.Find("Bell")!);
 
-        _builder.Scene.Game.World.Get<Saveable>(copy).Id.Should().Be("Crate 3", "a save holds one state per id");
+        scene.Entities.Should().ContainSingle().Which.Name.Should().Be("Cart");
+        scene.Capture().Should().NotContain("Rope");
     }
 
     [Fact]
-    public void NumbersTheCopyOfANumberedEntityFromItsBaseName()
+    public void RenamesAnEntityButRefusesAnEmptyName()
     {
-        _builder.WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp 2", "components": { "transform": {} } } ] }""");
-        Entity lamp = _builder.Open("Room.fvscene");
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
 
-        Entity copy = _builder.Scene.DuplicateEntity(lamp);
+        bool renamed = scene.RenameEntity(cart, "  Wagon ");
+        bool emptied = scene.RenameEntity(cart, " ");
 
-        _builder.Scene.Game.World.Get<EntityName>(copy).Value.Should().Be("Lamp 3");
-        _builder.Scene.IsUnsaved.Should().BeTrue();
+        renamed.Should().BeTrue();
+        emptied.Should().BeFalse();
+        cart.Name.Should().Be("Wagon");
     }
 
     [Fact]
-    public void AddsEveryPreset()
+    public void NestsAnEntityUnderAnotherButNeverUnderItselfOrWhatHangsUnderIt()
     {
-        _builder.WithScene("Room.fvscene", """{ "entities": [] }""").Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
+        Entity rope = scene.Find("Rope")!;
+        Entity cart = scene.Find("Cart")!;
 
-        foreach (EntityPreset preset in EntityPreset.All)
+        bool underRope = scene.SetParent(bell, rope);
+        bool underItself = scene.SetParent(bell, bell);
+        bool underCart = scene.SetParent(bell, cart);
+
+        underRope.Should().BeFalse();
+        underItself.Should().BeFalse();
+        underCart.Should().BeTrue();
+        scene.GetParent(bell).Should().BeSameAs(cart);
+    }
+
+    [Fact]
+    public void KeepsAnEntityWhereItWasInTheWorldWhenItIsNested()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
+        Entity cart = scene.Find("Cart")!;
+        Transform away = Transform.Identity;
+        away.Position = new Vector3(5, 0, 0);
+        scene.SetLocalTransform(cart, in away);
+
+        scene.SetParent(bell, cart);
+
+        scene.GetWorldTransform(bell).Position.Should().Be(new Vector3(0, 2, 0));
+        scene.GetLocalTransform(bell).Position.Should().Be(new Vector3(-5, 2, 0));
+    }
+
+    [Fact]
+    public void PlacesANestedEntityUnderItsParentsPlace()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope);
+
+        Transform world = scene.GetWorldTransform(scene.Find("Rope")!);
+
+        world.Position.Should().Be(new Vector3(1, 2, 0));
+    }
+
+    [Fact]
+    public void UndoesAndRedoesAnAddAndARemove()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        JsonObject entry = new JsonObject();
+        entry["name"] = "Lamp";
+        scene.AddEntity(entry);
+        scene.DestroyEntity(scene.Find("Cart")!);
+
+        scene.History.Undo().Should().BeTrue();
+        scene.Find("Cart").Should().NotBeNull();
+        scene.History.Undo().Should().BeTrue();
+        scene.Find("Lamp").Should().BeNull();
+        scene.History.Undo().Should().BeFalse("nothing is left to undo");
+        scene.History.Redo().Should().BeTrue();
+        scene.Find("Lamp").Should().NotBeNull();
+        scene.History.CanRedo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakesAWholeDragBackInOneUndo()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+        Transform moved = Transform.Identity;
+
+        scene.History.BeginGroup("Move Cart");
+        for (int step = 1; step <= 3; step++)
         {
-            EntityData data = preset.Create(scene.Game.World, scene.Entities, Vector3.Zero);
-            scene.AddEntity(data);
+            moved.Position = new Vector3(step, 0, 0);
+            scene.SetLocalTransform(cart, in moved);
         }
 
-        scene.Entities.Should().HaveCount(EntityPreset.All.Count);
+        scene.History.EndGroup();
+        scene.History.Undo();
+
+        scene.Find("Cart")!.Entry["transform"].Should().BeNull("one undo takes the whole drag back");
     }
 
     [Fact]
-    public void AddsAMusicAreaOfARoomsSizeStandingOnTheGroundInAGameWithMusic()
+    public void HidesEntitiesFromTheGameButKeepsThemInTheFile()
     {
-        using EditorSceneTestsBuilder builder = new([new CamerasModule(), new AudioModule()]);
-        builder.WithScene("Room.fvscene", """{ "entities": [] }""").Open("Room.fvscene");
-        EditorScene scene = builder.Scene;
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        Entity cart = scene.Find("Cart")!;
+        Entity[] hidden = new Entity[] { cart };
 
-        EntityData data = EntityPreset.MusicArea.Create(scene.Game.World, scene.Entities, new Vector3(2, 0, 3));
-        Entity area = scene.AddEntity(data);
+        scene.SetHidden(hidden, true);
 
-        TriggerArea trigger = scene.Game.World.Get<TriggerArea>(area);
-        trigger.Size.Should().Be(new Vector3(8, 3, 8));
-        trigger.Offset.Should().Be(new Vector3(0, 1.5f, 0));
-        scene.Game.World.Has<MusicArea>(area).Should().BeTrue();
-        scene.Game.World.Get<Transform>(area).Position.Should().Be(new Vector3(2, 0, 3));
+        scene.IsHidden(cart).Should().BeTrue();
+        scene.Capture().Should().Contain("Cart");
+        scene.ShowAll();
+        scene.IsHidden(cart).Should().BeFalse();
     }
 
     [Fact]
-    public void CannotAddAnEntityWithoutAScene()
+    public void AddsAndRemovesAComponentWithUndo()
     {
-        Action add = () => _builder.Scene.AddEntity(new FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData { Name = "Box" });
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
 
-        add.Should().Throw<InvalidOperationException>();
+        scene.AddComponent(cart, "pointLight");
+
+        scene.HasComponent(cart, "pointLight").Should().BeTrue();
+        scene.History.Undo();
+        scene.HasComponent(scene.Find("Cart")!, "pointLight").Should().BeFalse();
     }
 
     [Fact]
-    public void DestroyedEntitiesAreLeftOutOfTheSave()
+    public void ANewComponentStartsWithTheFieldsTheGamesKindNamesAndAFilePickerForItsFiles()
     {
-        Entity lamp = _builder.WithScene("Room.fvscene", """{ "entities": [ { "name": "Lamp", "components": { "transform": {} } } ] }""").Open("Room.fvscene");
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
 
-        _builder.Scene.DestroyEntity(lamp);
-        _builder.Scene.Save();
+        scene.AddComponent(cart, "animator");
+        Straylight.Editor.Core.Inspector.ComponentViewModel shown = new Straylight.Editor.Core.Inspector.ComponentViewModel(scene, cart, "animator", FindNoFiles);
 
-        _builder.Scene.Entities.Should().BeEmpty();
-        _builder.ReadScene("Room.fvscene").Should().NotContain("Lamp");
+        System.Text.Json.Nodes.JsonObject animator = (System.Text.Json.Nodes.JsonObject)scene.GetComponent(cart, "animator")!;
+        animator["actor"]!.GetValue<string>().Should().BeEmpty("an animator needs an actor, which the game refuses to go without");
+        scene.GetComponent(cart, "meshLook").Should().NotBeNull("the actor's model is drawn by a mesh look beside it");
+        shown.Fields.Should().Contain(static field => field is Straylight.Editor.Core.Inspector.AssetFieldViewModel && field.Label == "Actor");
+    }
+
+    private static IReadOnlyList<string> FindNoFiles(IReadOnlyList<string> extensions, string? dataType, string? kind)
+    {
+        return Array.Empty<string>();
     }
 
     [Fact]
-    public void AnOpenedSceneHasNoUnsavedEdits()
+    public void RestartingMakesANewGameAndKeepsTheEdits()
     {
-        _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
+        EditorScene scene = _builder.Open(Yard, Cart);
+        scene.RenameEntity(scene.Find("Cart")!, "Wagon");
+        object before = scene.View;
 
-        _builder.Scene.IsUnsaved.Should().BeFalse();
-    }
+        scene.Restart();
 
-    [Fact]
-    public void SettingAComponentChangesTheEntityAndLeavesTheSceneUnsaved()
-    {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        int edits = 0;
-        scene.Edited += () => edits++;
-        Transform moved = new() { Position = new Vector3(2, 1, 0) };
-
-        scene.SetComponent(lamp, moved);
-
-        scene.Game.World.Get<Transform>(lamp).Position.Should().Be(moved.Position);
-        scene.IsUnsaved.Should().BeTrue();
-        edits.Should().Be(1);
-    }
-
-    [Fact]
-    public void SettingAComponentByItsSceneNameChangesTheEntity()
-    {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        SceneComponent transform = _builder.FindComponent("transform");
-        object moved = new Transform { Position = new Vector3(0, 3, 0) };
-
-        scene.SetComponent(lamp, transform, moved);
-
-        scene.Game.World.Get<Transform>(lamp).Position.Should().Be(new Vector3(0, 3, 0));
+        scene.View.Should().NotBeSameAs(before);
+        scene.Find("Wagon").Should().NotBeNull();
         scene.IsUnsaved.Should().BeTrue();
     }
 
     [Fact]
-    public void AddingAComponentGivesItItsDefaultsAndRemovingItTakesItAway()
+    public void FindsTheEnvironmentTheScenesDayIsDrawnFrom()
     {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        SceneComponent light = _builder.FindComponent("pointLight");
-        int edits = 0;
-        scene.Edited += () => edits++;
+        string day = "{ \"id\": \"0000000000000003\", \"name\": \"Day\", \"sceneEnvironment\": { \"environment\": \"Environments/Yard.slenv\" } }";
+        EditorScene scene = _builder.Open(Yard, Cart + ", " + day);
 
-        scene.AddComponent(lamp, light);
-        bool added = scene.Game.World.Has<PointLight>(lamp);
-        float range = scene.Game.World.Get<PointLight>(lamp).Range;
-        scene.RemoveComponent(lamp, light);
+        string? found = scene.FindEnvironment();
 
-        added.Should().BeTrue();
-        range.Should().Be(new PointLight().Range);
-        scene.Game.World.Has<PointLight>(lamp).Should().BeFalse();
+        found.Should().Be("Environments/Yard.slenv");
+    }
+
+    [Fact]
+    public void ShowsAnotherEnvironmentWithoutChangingTheFile()
+    {
+        string day = "{ \"id\": \"0000000000000003\", \"name\": \"Day\", \"sceneEnvironment\": { \"environment\": \"Environments/Yard.slenv\" } }";
+        EditorScene scene = _builder.Open(Yard, day);
+
+        scene.EnvironmentOverride = "Environments/Night.slenv";
+        scene.ShowChanges();
+        scene.SetHour(9);
+
+        scene.FindEnvironment().Should().Be("Environments/Yard.slenv");
+        scene.Capture().Should().NotContain("Night");
+        scene.Game.Clock.Hour.Should().Be(9);
+    }
+
+    [Fact]
+    public void AnEditOfASolidShowsAtOnceWithoutLoadingTheSceneAgain()
+    {
+        string block = "{ \"id\": \"0000000000000005\", \"name\": \"Block\", \"transform\": {}, \"solid\": { \"box\": [1, 1, 1] } }";
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + block);
+        scene.ShowChanges();
+        EntityId id = EntityId.Parse("0000000000000005");
+        Straylight.Framework.Entities.Entity before = scene.Game.Names.Find(id);
+        Entity entity = scene.Find("Block")!;
+        JsonNode wide = JsonNode.Parse("{ \"box\": [4, 1, 1] }")!;
+
+        scene.SetComponent(entity, "solid", wide);
+        scene.ShowChanges();
+
+        scene.Game.Names.Find(id).Should().Be(before, "the scene was not loaded again");
+        scene.Game.Solids.GetDescription(before).Box.X.Should().Be(4);
         scene.IsUnsaved.Should().BeTrue();
-        edits.Should().Be(2);
+        scene.History.Undo();
+        scene.ShowChanges();
+        Straylight.Framework.Entities.Entity after = scene.Game.Names.Find(id);
+        scene.Game.Solids.GetDescription(after).Box.X.Should().Be(1);
     }
 
     [Fact]
-    public void AddingAComponentTheEntityHasChangesNothing()
+    public void GreyboxsShapesAreEachASolidTheGameReads()
     {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        SceneComponent transform = _builder.FindComponent("transform");
-        Transform moved = new() { Position = new Vector3(5, 0, 0) };
-        scene.Game.World.Set(lamp, moved);
+        EditorScene scene = _builder.Open(Yard, Bell);
+        IReadOnlyList<Straylight.Editor.Core.Tools.AddEntry> entries = scene.Tools.Entries;
+        List<string> names = new List<string>();
 
-        scene.AddComponent(lamp, transform);
+        for (int index = 0; index < entries.Count; index++)
+        {
+            if (entries[index].Draws is not null)
+            {
+                continue;
+            }
 
-        scene.Game.World.Get<Transform>(lamp).Position.Should().Be(moved.Position);
-        scene.IsUnsaved.Should().BeFalse();
+            names.Add(entries[index].Name);
+            JsonObject made = entries[index].Preset.Create(scene.Entities, Vector3.Zero);
+            scene.AddEntity(made);
+        }
+
+        scene.ShowChanges();
+
+        names.Should().Equal("Box", "Cylinder", "Wedge", "Plane");
+        scene.View.Problem.Should().BeEmpty();
+        for (int index = 0; index < entries.Count; index++)
+        {
+            if (entries[index].Draws is not null)
+            {
+                continue;
+            }
+
+            Entity shape = scene.Find(entries[index].Name)!;
+            EntityId id = EntityId.Parse(shape.Id);
+            Straylight.Framework.Entities.Entity made = scene.Game.Names.Find(id);
+            scene.Game.Solids.Has(made).Should().BeTrue(entries[index].Name + " is a solid");
+            scene.Tools.IsShape(shape).Should().BeTrue();
+        }
+
+        scene.Tools.IsShape(scene.Find("Bell")!).Should().BeFalse();
     }
 
-    [Fact]
-    public void AddingAndDestroyingEntitiesLeaveTheSceneUnsaved()
+    private void OpenBroken()
     {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        int edits = 0;
-        scene.Edited += () => edits++;
-
-        scene.AddEntity(new EntityData { Name = "Box" });
-        scene.DestroyEntity(lamp);
-
-        scene.IsUnsaved.Should().BeTrue();
-        edits.Should().Be(2);
-    }
-
-    [Fact]
-    public void SavingAndOpeningClearTheUnsavedEdits()
-    {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).WithScene("Hall.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        Transform moved = new() { Position = Vector3.One };
-        scene.SetComponent(lamp, moved);
-        scene.Save();
-        bool afterSave = scene.IsUnsaved;
-        Entity first = scene.Entities[0];
-        scene.SetComponent(first, moved);
-
-        scene.Open("Hall.fvscene");
-
-        afterSave.Should().BeFalse();
-        scene.IsUnsaved.Should().BeFalse();
-    }
-
-    [Fact]
-    public void ReportsOnlyWhenTheSceneBecomesUnsavedOrSaved()
-    {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        List<bool> reported = [];
-        scene.UnsavedChanged += () => reported.Add(scene.IsUnsaved);
-        Transform moved = new() { Position = Vector3.One };
-
-        scene.SetComponent(lamp, moved);
-        scene.SetComponent(lamp, moved);
-        scene.Save();
-
-        reported.Should().Equal(true, false);
-    }
-
-    [Fact]
-    public void EditingADestroyedEntityChangesNothing()
-    {
-        Entity lamp = _builder.WithScene("Room.fvscene", Room).Open("Room.fvscene");
-        EditorScene scene = _builder.Scene;
-        scene.Game.World.Destroy(lamp);
-        SceneComponent light = _builder.FindComponent("pointLight");
-
-        scene.SetComponent(lamp, new Transform());
-        scene.AddComponent(lamp, light);
-        scene.RemoveComponent(lamp, light);
-
-        scene.IsUnsaved.Should().BeFalse();
+        _builder.Scene.Open("Scenes/Broken.slscene");
     }
 }

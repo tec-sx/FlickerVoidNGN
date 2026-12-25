@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The editor: the old editor's views and view models, bound to the Straylight Framework through the game's GameSetup. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="SharpGLTF.Toolkit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />
+    <!-- The content build's manifest and status files, which the asset browser reads. -->
+    <ProjectReference Include="../Tools/Builder/Straylight.Tools.Builder.csproj" />
+    <ProjectReference Include="../Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
+    <ProjectReference Include="../Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+    <ProjectReference Include="../Extensions/World/Water/Straylight.Extensions.Water.csproj" />
+    <ProjectReference Include="../Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <ProjectReference Include="../Extensions/World/Props/Straylight.Extensions.Props.csproj" />
+    <ProjectReference Include="../Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <ProjectReference Include="../Extensions/Population/Acts/Straylight.Extensions.Acts.csproj" />
+    <ProjectReference Include="../Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
+    <ProjectReference Include="../Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
+    <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Straylight.Editor.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
+    <AvaloniaResource Include="Vehicles/Presets/*.png" />
+    <EmbeddedResource Include="../Extensions/World/Vehicles/Content/*.slvehicle" LogicalName="Vehicles/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Acts/Presets/*.slact" LogicalName="Acts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Props/Presets/*.slprop" LogicalName="Props/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Tools/Blender/flickervoid_round_trip.py" LogicalName="flickervoid_round_trip.py" />
+  </ItemGroup>
+  <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->
+  <ItemGroup>
+    <StraylightContent Include="Core/Shaders" OutputFolder="Editor" />
+    <StraylightContent Include="Core/Icons" OutputFolder="Editor/Icons" />
+    <None Remove="Core/Shaders/**;Core/Icons/**" />
+  </ItemGroup>
+  <Import Project="../Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

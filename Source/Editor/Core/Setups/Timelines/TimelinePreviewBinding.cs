@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Menus;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// A binding in the Timelines view's preview bar: the level's entity it is shown with, picked from those that fit it; a named

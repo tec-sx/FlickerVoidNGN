@@ -1,31 +1,36 @@
 using System.Numerics;
 
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Editor.Core.Gizmos;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Editor.Core.Selection;
-using FlickerVoid.Editor.Core.Shots;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Gizmos;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Selection;
+using Straylight.Editor.Core.Undo;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Viewports;
+namespace Straylight.Editor.Core.Viewports;
 
 /// <summary>
 /// The viewport's mode over the scene: a click drags the gizmo handle or the selected shot key under the mouse, or selects what is
 /// there, icons first; dragging the gizmo moves the whole selection with it, as one undo step. The game view hides gizmos and icons,
 /// so it selects meshes only.
 /// </summary>
-public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, EditorIcons icons, ShotTimelineViewModel timeline)
+public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, ArmLengthHandle armHandle, EditorIcons icons)
     : IViewportMode
 {
-    private bool _draggingKey;
+    /// <summary>The boom's arm turn when the camera's own gizmo began to turn it: the camera's turn is the drag's after it.</summary>
+    private Quaternion _armTurn = Quaternion.Identity;
 
     /// <summary>Whether the viewport shows the world as the game will, without gizmos and icons.</summary>
     public bool IsGameView { get; set; }
+
+    /// <summary>Whether the scene is in Greybox, where a click picks only shapes and sees through the rest.</summary>
+    public bool IsGreybox { get; set; }
+
+    private readonly List<Entity> _shapes = new List<Entity>();
 
     public UndoHistory History => scene.History;
 
@@ -39,22 +44,40 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     /// </summary>
     public void PointerPressed(Vector2 pixel, int width, int height)
     {
-        World world = scene.Game.World;
+        EditorScene world = scene;
         if (IsGameView)
         {
             SelectAt(pixel, width, height);
             return;
         }
 
-        if (PressShotKey(pixel, width, height))
-        {
-            return;
-        }
-
         if (Selection.Selected is { } selected && world.IsAlive(selected))
         {
-            Transform transform = world.Get<Transform>(selected);
-            if (gizmo.BeginDrag(camera, transform, pixel, width, height))
+            Transform end;
+            bool armed = ScenePlacement.TryGetArmEnd(world, selected, out end);
+            if (armed)
+            {
+                Vector3 toOrigin = ScenePlacement.GetTowardOrigin(world, selected, end);
+                float length = ScenePlacement.GetArmLength(world, selected);
+                if (armHandle.BeginDrag(camera, end.Position, toOrigin, length, pixel, width, height))
+                {
+                    scene.History.BeginGroup("Change arm length of " + selected.Name);
+                    return;
+                }
+            }
+
+            if (armed && cameraGizmo.BeginDrag(camera, end, pixel, width, height))
+            {
+                Quaternion own = ScenePlacement.GetCameraRotation(world, selected);
+                Quaternion undone = Quaternion.Inverse(own);
+                _armTurn = end.Rotation * undone;
+                scene.History.BeginGroup("Turn camera of " + selected.Name);
+                return;
+            }
+
+            Transform transform = world.GetWorldTransform(selected);
+            bool placed = world.View.IsPlacedByGame(selected.Id);
+            if (!placed && gizmo.BeginDrag(camera, transform, pixel, width, height))
             {
                 List<Entity> moved = [.. Selection.Entities];
                 string verb = gizmo.Mode.ToString();
@@ -69,8 +92,17 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     /// <summary>Selects what is under the mouse: an icon first, then a mesh, or nothing; the game view has no icons.</summary>
     public void SelectAt(Vector2 pixel, int width, int height)
     {
-        World world = scene.Game.World;
+        EditorScene world = scene;
         Entity? picked = null;
+        if (IsGreybox)
+        {
+            CollectShapes();
+            string shapeId = scene.View.PickShape(camera, pixel, _shapes);
+            Entity? shape = scene.FindById(shapeId);
+            Selection.Select(shape);
+            return;
+        }
+
         if (!IsGameView)
         {
             icons.Collect(world, Selection.Selected);
@@ -79,36 +111,63 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         if (picked is null)
         {
-            Ray ray = camera.GetRay(pixel, width, height);
-            picked = scene.Picker.Pick(world, ray);
+            string id = scene.View.Pick(camera, pixel, scene.Entities);
+            picked = scene.FindById(id);
         }
 
         Selection.Select(picked);
     }
 
-    public void PointerLeft() => gizmo.Leave();
+    /// <summary>The scene's shapes that are shown: what Greybox picks.</summary>
+    private void CollectShapes()
+    {
+        _shapes.Clear();
+        foreach (Entity entity in scene.Entities)
+        {
+            if (scene.Tools.IsShape(entity) && !scene.IsHidden(entity))
+            {
+                _shapes.Add(entity);
+            }
+        }
+    }
+
+    public void PointerLeft()
+    {
+        gizmo.Leave();
+        cameraGizmo.Leave();
+        armHandle.Leave();
+    }
 
     /// <summary>Drags the gizmo, or finds the handle under the mouse.</summary>
     public void PointerMoved(Vector2 pixel, int width, int height)
     {
-        World world = scene.Game.World;
+        EditorScene world = scene;
         if (Selection.Selected is not { } selected || !world.IsAlive(selected))
         {
             return;
         }
 
-        if (gizmo.IsDragging && _draggingKey)
+        if (armHandle.IsDragging)
         {
-            Transform draggedKey = gizmo.Drag(camera, pixel, width, height);
-            timeline.SetKeyTransform(draggedKey);
+            float length = armHandle.Drag(camera, pixel, width, height);
+            ScenePlacement.SetArmLength(world, selected, length);
+            return;
+        }
+
+        if (cameraGizmo.IsDragging)
+        {
+            Transform turned = cameraGizmo.Drag(camera, pixel, width, height);
+            Quaternion unturned = Quaternion.Inverse(_armTurn);
+            Quaternion own = unturned * turned.Rotation;
+            ScenePlacement.SetCameraRotation(world, selected, own);
             return;
         }
 
         if (gizmo.IsDragging)
         {
-            Transform before = world.Get<Transform>(selected);
+            Transform before = world.GetWorldTransform(selected);
             Transform dragged = gizmo.Drag(camera, pixel, width, height);
-            scene.SetComponent(selected, dragged);
+            scene.SetWorldTransform(selected, dragged);
             MoveOthers(world, selected, before, dragged);
             return;
         }
@@ -118,12 +177,32 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             return;
         }
 
-        Transform transform = world.Get<Transform>(selected);
-        if (timeline.TryGetKeyTransform(out Transform key))
+        Transform end;
+        if (ScenePlacement.TryGetArmEnd(world, selected, out end))
         {
-            transform = key;
+            Vector3 toOrigin = ScenePlacement.GetTowardOrigin(world, selected, end);
+            if (armHandle.Hover(camera, end.Position, toOrigin, pixel, width, height))
+            {
+                cameraGizmo.Leave();
+                gizmo.Leave();
+                return;
+            }
+
+            GizmoAxis turning = cameraGizmo.Hover(camera, end, pixel, width, height);
+            if (turning != GizmoAxis.None)
+            {
+                gizmo.Leave();
+                return;
+            }
         }
 
+        if (world.View.IsPlacedByGame(selected.Id))
+        {
+            gizmo.Leave();
+            return;
+        }
+
+        Transform transform = world.GetWorldTransform(selected);
         gizmo.Hover(camera, transform, pixel, width, height);
     }
 
@@ -131,52 +210,52 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     {
     }
 
-    public void PointerReleased()
+    public bool IsDragging
     {
-        if (gizmo.IsDragging)
+        get { return gizmo.IsDragging || cameraGizmo.IsDragging || armHandle.IsDragging; }
+    }
+
+    public bool CancelDrag()
+    {
+        if (!IsDragging)
         {
-            scene.History.EndGroup();
+            return false;
         }
 
+        EndDrag();
+        scene.History.CancelGroup();
+        return true;
+    }
+
+    public void PointerReleased()
+    {
+        if (IsDragging)
+        {
+            EndDrag();
+            scene.History.EndGroup();
+        }
+    }
+
+    private void EndDrag()
+    {
         gizmo.EndDrag();
-        _draggingKey = false;
+        cameraGizmo.EndDrag();
+        armHandle.EndDrag();
     }
 
     /// <summary>An undo step's name for a verb on entities: the one entity's name, or how many there are.</summary>
-    public static string DescribeMany(World world, string verb, IReadOnlyList<Entity> entities)
+    public static string DescribeMany(EditorScene world, string verb, IReadOnlyList<Entity> entities)
     {
-        if (entities.Count == 1 && world.IsAlive(entities[0]) && world.TryGet(entities[0], out EntityName name))
+        if (entities.Count == 1 && world.IsAlive(entities[0]))
         {
-            return $"{verb} {name.Value}";
+            return $"{verb} {entities[0].Name}";
         }
 
         return $"{verb} {entities.Count} entities";
     }
 
-    /// <summary>
-    /// With a shot selected, starts dragging the gizmo on its selected key, or selects the key under the mouse; true when the
-    /// press was the key's. Anything else leaves the shot's keys unselected.
-    /// </summary>
-    private bool PressShotKey(Vector2 pixel, int width, int height)
-    {
-        if (!timeline.HasShot)
-        {
-            return false;
-        }
-
-        if (timeline.TryGetKeyTransform(out Transform key) && gizmo.BeginDrag(camera, key, pixel, width, height))
-        {
-            _draggingKey = true;
-            return true;
-        }
-
-        int? hit = timeline.HitTestKey(camera, pixel, width, height);
-        timeline.SelectKey(hit);
-        return hit is not null;
-    }
-
     /// <summary>Moves the rest of the selection with the gizmo's entity: by its move, turned about it and scaled by its scaling.</summary>
-    private void MoveOthers(World world, Entity selected, in Transform before, in Transform after)
+    private void MoveOthers(EditorScene world, Entity selected, in Transform before, in Transform after)
     {
         Quaternion turn = after.Rotation * Quaternion.Inverse(before.Rotation);
         Vector3 scaling = Vector3.One;
@@ -187,18 +266,35 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         foreach (Entity other in Selection.Entities)
         {
-            if (other == selected || !world.IsAlive(other) || !world.Has<Transform>(other))
+            if (other == selected || !world.IsAlive(other) || IsUnderSelected(other) || world.View.IsPlacedByGame(other.Id))
             {
                 continue;
             }
 
-            Transform transform = world.Get<Transform>(other);
+            Transform transform = world.GetWorldTransform(other);
             Vector3 offset = transform.Position - before.Position;
             Vector3 turned = Vector3.Transform(offset * scaling, turn);
             transform.Position = after.Position + turned;
             transform.Rotation = Quaternion.Normalize(turn * transform.Rotation);
             transform.Scale *= scaling;
-            scene.SetComponent(other, transform);
+            scene.SetWorldTransform(other, transform);
         }
+    }
+
+    /// <summary>Whether a selected entity holds it, so it moves with that one and is not moved twice.</summary>
+    private bool IsUnderSelected(Entity entity)
+    {
+        Entity? parent = scene.GetParent(entity);
+        while (parent is not null)
+        {
+            if (Selection.Contains(parent))
+            {
+                return true;
+            }
+
+            parent = scene.GetParent(parent);
+        }
+
+        return false;
     }
 }

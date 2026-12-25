@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
+using Straylight.Editor.Core.Flows;
+using Straylight.Framework.Animation.Graphs;
 
-namespace FlickerVoid.Editor.Core.Setups.Graphs;
+namespace Straylight.Editor.Core.Setups.Graphs;
 
 /// <summary>A pin of a node on the Pose graph view: its name, what it carries, its row, and whether a wire meets it.</summary>
 public sealed partial class SetupGraphPin(SetupGraphNode node, string name, PinKind kind, bool isOutput, int row) : ObservableObject

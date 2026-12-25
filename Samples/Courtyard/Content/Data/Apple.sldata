@@ -1,0 +1,1 @@
+{ "type": "item", "id": "Item.Apple", "name": { "key": "Item.Apple.Name", "text": "Apple" }, "description": { "key": "Item.Apple.Description", "text": "From the cart in the yard." }, "category": "Item.Food", "weight": 0.2, "maxStack": 10, "value": 1 }

@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Runtime.Curves;
+using Straylight.Editor.Core.Curves;
 
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>A drag under way in the curve view: the keys as they were when pressed, where the press was, and what it took.</summary>
 internal sealed class CurveDrag(IReadOnlyList<CurveKey> keys, double startTime, double startValue, int handle, bool isOut)

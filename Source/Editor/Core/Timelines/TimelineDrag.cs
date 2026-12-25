@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// One drag on a timeline, from the press to the release: it scrubs the cursor, draws a new region, or moves or resizes an item or

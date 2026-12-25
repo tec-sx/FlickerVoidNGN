@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Animation.Timelines;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>
 /// A row of the Timeline tab's Bindings card: the name the lanes bind to, where its entity comes from, and what a target accepts or

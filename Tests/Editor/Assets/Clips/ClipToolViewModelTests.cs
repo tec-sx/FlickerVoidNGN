@@ -1,7 +1,8 @@
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.EngineLegacy.Animation.Clips;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class ClipToolViewModelTests : IDisposable
 {

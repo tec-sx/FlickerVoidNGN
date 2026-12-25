@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>The overlay shader's push constants; mirrors OverlayConstants in Overlay.hlsl.</summary>
 [StructLayout(LayoutKind.Sequential)]

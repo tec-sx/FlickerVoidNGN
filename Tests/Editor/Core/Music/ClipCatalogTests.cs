@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Mixing;
+using Straylight.Editor.Core.Music;
+using Straylight.Engine.Sound;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class ClipCatalogTests
 {
@@ -14,7 +14,7 @@ public sealed class ClipCatalogTests
             samples[index] = index < 24000 ? 0.5f : -1f;
         }
 
-        ClipCatalog catalog = new(_ => new SoundClip(samples, 1, 48000));
+        ClipCatalog catalog = new(_ => ClipCatalog.Measure(samples, 1, 48000));
 
         ClipInfo? info = catalog.Find("Loop.wav");
 
@@ -32,7 +32,7 @@ public sealed class ClipCatalogTests
         ClipCatalog catalog = new(file =>
         {
             reads++;
-            return file == "Missing.wav" ? null : new SoundClip(new float[4800], 1, 48000);
+            return file == "Missing.wav" ? null : ClipCatalog.Measure(new float[4800], 1, 48000);
         });
 
         catalog.Find("A.wav");
@@ -51,7 +51,7 @@ public sealed class ClipCatalogTests
         ClipCatalog catalog = new(_ =>
         {
             reads++;
-            return new SoundClip(new float[4800], 1, 48000);
+            return ClipCatalog.Measure(new float[4800], 1, 48000);
         });
         catalog.Find("A.wav");
 

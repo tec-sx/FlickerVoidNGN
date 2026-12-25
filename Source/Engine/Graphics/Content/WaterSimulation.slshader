@@ -1,0 +1,9 @@
+{
+  "entryPoints": {
+    "InfoVertex": "Vertex",
+    "InfoPixel": "Pixel",
+    "TouchVertex": "Vertex",
+    "TouchPixel": "Pixel",
+    "StepMain": "Compute"
+  }
+}

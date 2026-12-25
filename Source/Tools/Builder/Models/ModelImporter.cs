@@ -1,25 +1,24 @@
 using System.Text.Json;
 
-using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Tools.Builder.Importing;
 
 using SharpGLTF.Schema2;
 
-namespace FlickerVoid.Tools.Builder.Models;
+namespace Straylight.Tools.Builder.Models;
 
 /// <summary>
-/// Bakes a glTF model (.glb, or .gltf with the buffers and images it names) into <c>Name.fvmodel</c>, which the game loads
-/// without parsing glTF or decoding images, and a skinned one's rig, its skin's reach and takes into <c>Name.fvrig</c>, as its
-/// <c>Name.glb.fvimport</c> settings say when it has them, with simplified levels of detail when they ask for them.
+/// Bakes a glTF model (.glb, or .gltf with the buffers and images it names) into <c>Name.slmodel</c>, which the game loads
+/// without parsing glTF or decoding images, and a skinned one's rig, its skin's reach and takes into <c>Name.slrig</c>, as its
+/// <c>Name.glb.slimport</c> settings say when it has them, with simplified levels of detail when they ask for them.
 /// </summary>
 public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
     /// <summary>The importer's own version, raised when what it bakes changes.</summary>
-    public const int OwnVersion = 10;
+    public const int OwnVersion = 11;
 
     /// <summary>Its own version with the model's and rig's formats, so a change to either builds every model again.</summary>
     public int Version => (OwnVersion * 10000) + (ModelFile.Version * 100) + RigFile.Version;
@@ -34,13 +33,13 @@ public sealed class ModelImporter : IAssetImporter
             context.AddDependency(file);
         }
 
-        string settingsPath = ModelImportSettings.GetPath(context.SourceFullPath);
+        string settingsPath = context.SourceFullPath + ContentFiles.ModelSettings;
         context.AddDependency(settingsPath);
         ModelImportSettings settings = ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(context.SourceFullPath);
         ModelData baked = GltfImporter.Import(root, settings, context.Textures);
         ModelData model = AddSimplifiedLevels(baked, settings.Lods);
-        string outputPath = Path.ChangeExtension(context.SourcePath, ".fvmodel");
+        string outputPath = Path.ChangeExtension(context.SourcePath, ContentFiles.Model);
         string fullOutputPath = context.GetOutputPath(outputPath);
         using (FileStream output = File.Create(fullOutputPath))
         {
@@ -55,7 +54,7 @@ public sealed class ModelImporter : IAssetImporter
 
         float[] radii = RigRadii.Measure(imported, model);
         Rig rig = imported.WithRadii(radii);
-        string rigPath = Rig.GetPath(context.SourcePath);
+        string rigPath = Path.ChangeExtension(context.SourcePath, ContentFiles.Rig);
         string fullRigPath = context.GetOutputPath(rigPath);
         using FileStream rigOutput = File.Create(fullRigPath);
         RigFile.Write(rig, rigOutput);
@@ -150,7 +149,7 @@ public sealed class ModelImporter : IAssetImporter
         }
 
         using FileStream stream = File.OpenRead(fullPath);
-        ModelImportSettings? settings = JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
+        ModelImportSettings? settings = JsonSerializer.Deserialize(stream, FormatsJsonContext.Default.ModelImportSettings);
         return settings ?? new ModelImportSettings();
     }
 }

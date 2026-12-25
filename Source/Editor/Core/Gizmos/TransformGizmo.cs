@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.EngineLegacy.Runtime.Geometry;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Engine.Services.Mathematics;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Framework.Entities;
 
-namespace FlickerVoid.Editor.Core.Gizmos;
+namespace Straylight.Editor.Core.Gizmos;
 
 /// <summary>
 /// The handles that move, rotate and scale a transform along the world axes or the transform's own (<see cref="Space"/>; scale

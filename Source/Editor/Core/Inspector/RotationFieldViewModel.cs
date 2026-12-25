@@ -2,7 +2,7 @@ using System.Numerics;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// A <see cref="Quaternion"/> property edited as angles in degrees about X (pitch), Y (yaw) and Z (roll), in the order

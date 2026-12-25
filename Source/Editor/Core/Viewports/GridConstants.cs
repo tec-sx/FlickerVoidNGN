@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace FlickerVoid.Editor.Core.Viewports;
+namespace Straylight.Editor.Core.Viewports;
 
 /// <summary>The grid shader's push constants; mirrors GridConstants in Grid.hlsl.</summary>
 [StructLayout(LayoutKind.Sequential)]

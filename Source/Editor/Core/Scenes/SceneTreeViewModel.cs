@@ -1,12 +1,10 @@
-using Arch.Core;
+using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Runtime.Components;
-using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
-namespace FlickerVoid.Editor.Core.Scenes;
+namespace Straylight.Editor.Core.Scenes;
 
 /// <summary>
 /// The open scene's outline: folders (from each entity's <see cref="EntityFolder"/>, plus new empty ones until something goes in),
@@ -17,6 +15,9 @@ namespace FlickerVoid.Editor.Core.Scenes;
 /// </summary>
 public sealed partial class SceneTreeViewModel : ObservableObject
 {
+    /// <summary>The extension of an entity template file.</summary>
+    private const string TemplateExtension = ".slentity";
+
     private const char Separator = '/';
 
     private readonly EditorScene _scene;
@@ -179,11 +180,11 @@ public sealed partial class SceneTreeViewModel : ObservableObject
         }
 
         string name = item.Name;
-        string path = $"Templates/{name}{EntityTemplates.Extension}";
+        string path = "Templates/" + name + TemplateExtension;
         int number = 2;
-        while (File.Exists(_scene.Content.GetFullPath(path)))
+        while (File.Exists(_scene.Project.GetSourcePath(path)))
         {
-            path = $"Templates/{name} {number}{EntityTemplates.Extension}";
+            path = "Templates/" + name + " " + number + TemplateExtension;
             number++;
         }
 
@@ -228,7 +229,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     /// <summary>Picks up renames made in the inspector.</summary>
     public void Refresh()
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         foreach (SceneTreeItem item in SceneTreeItem.Flatten(Items))
         {
             if (item.Entity is { } entity && (!world.IsAlive(entity) || NameOf(world, entity) != item.Name))
@@ -242,7 +243,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     /// <summary>Moves everything under <paramref name="from"/> to <paramref name="to"/>, subfolders keeping their place under it.</summary>
     private void Refile(string from, string to)
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         _scene.History.BeginGroup($"Refile {from}");
         foreach (Entity entity in _scene.Entities)
         {
@@ -299,7 +300,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
 
     private IEnumerable<string> GetFolderPaths()
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         HashSet<string> paths = [.. _emptyFolders];
         foreach (Entity entity in _scene.Entities)
         {
@@ -329,7 +330,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
             }
         }
 
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         IReadOnlyList<Entity> entities = _scene.Entities;
         foreach (Entity entity in entities)
         {
@@ -352,7 +353,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     }
 
     /// <summary>Every entity whose name holds the searched text, nested ones too, in the file's order and without folders.</summary>
-    private List<SceneTreeItem> BuildFound(IReadOnlyList<Entity> entities, World world)
+    private List<SceneTreeItem> BuildFound(IReadOnlyList<Entity> entities, EditorScene world)
     {
         string searched = SearchText.Trim();
         List<SceneTreeItem> items = [];
@@ -364,7 +365,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
                 continue;
             }
 
-            string icon = SceneIcons.For(world, entity, _scene.Game.Spawner.Components);
+            string icon = SceneIcons.For(entity);
             SceneTreeItem item = new(name, FolderOf(world, entity), icon, entity, []) { HideToggled = ToggleHidden };
             items.Add(item);
         }
@@ -372,7 +373,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
         return items;
     }
 
-    private List<SceneTreeItem> BuildLevel(string parent, HashSet<string> folders, IReadOnlyList<Entity> entities, World world)
+    private List<SceneTreeItem> BuildLevel(string parent, HashSet<string> folders, IReadOnlyList<Entity> entities, EditorScene world)
     {
         List<SceneTreeItem> items = [];
         IEnumerable<string> children = folders.Where(path => ParentOf(path) == parent).Order(StringComparer.OrdinalIgnoreCase);
@@ -400,7 +401,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
                 nested = BuildNested(entity, parent, world, seen);
             }
 
-            string icon = SceneIcons.For(world, entity, _scene.Game.Spawner.Components);
+            string icon = SceneIcons.For(entity);
             bool hasNested = _scene.GetChildren(entity).Count > 0;
             SceneTreeItem item = new(name, parent, icon, entity, nested)
             {
@@ -416,7 +417,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     }
 
     /// <summary>Everything nested under the entity, marked nested; <paramref name="seen"/> keeps a loop of parents from repeating.</summary>
-    private List<SceneTreeItem> BuildNested(Entity entity, string folder, World world, HashSet<Entity> seen)
+    private List<SceneTreeItem> BuildNested(Entity entity, string folder, EditorScene world, HashSet<Entity> seen)
     {
         List<SceneTreeItem> items = [];
         foreach (Entity child in _scene.GetChildren(entity))
@@ -427,7 +428,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
             }
 
             List<SceneTreeItem> inner = BuildNested(child, folder, world, seen);
-            string icon = SceneIcons.For(world, child, _scene.Game.Spawner.Components);
+            string icon = SceneIcons.For(child);
             SceneTreeItem item = new(NameOf(world, child), folder, icon, child, inner) { IsNested = true, HideToggled = ToggleHidden };
             items.Add(item);
         }
@@ -458,7 +459,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     /// <summary>Reveals the top entity of each selected nested entity; true when one was concealed.</summary>
     private bool RevealSelection()
     {
-        World world = _scene.Game.World;
+        EditorScene world = _scene;
         bool revealed = false;
         foreach (Entity entity in _scene.Selection.Entities)
         {
@@ -541,13 +542,13 @@ public sealed partial class SceneTreeViewModel : ObservableObject
         return slash < 0 ? "" : path[..slash];
     }
 
-    private static string FolderOf(World world, Entity entity)
+    private static string FolderOf(EditorScene world, Entity entity)
     {
-        return world.TryGet(entity, out EntityFolder folder) ? folder.Path : "";
+        return world.GetFolder(entity) ?? "";
     }
 
-    private static string NameOf(World world, Entity entity)
+    private static string NameOf(EditorScene world, Entity entity)
     {
-        return world.TryGet(entity, out EntityName name) ? name.Value : $"Entity {entity.Id}";
+        return entity.Name;
     }
 }

@@ -1,10 +1,10 @@
-using Arch.Core;
+using Straylight.Framework.Entities;
 
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Editor.Core.Tests.Setups;
+using Straylight.Editor.Core.Setups;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Tests.Setups;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Live;
+namespace Straylight.Editor.Core.Tests.Setups.Live;
 
 /// <summary>
 /// Builds the live view of the humanoid setup the states tests edit, over fake characters: the Protagonist and the Innkeeper play it,
@@ -12,14 +12,14 @@ namespace FlickerVoid.Editor.Core.Tests.Setups.Live;
 /// </summary>
 internal sealed class SetupLiveViewModelTestsBuilder
 {
-    public const string Setup = "Characters/Humanoid.fvanim";
+    public const string Setup = "Characters/Humanoid.slanim";
 
     private readonly SetupStatesViewModelTestsBuilder _setup = new();
 
     public SetupLiveViewModelTestsBuilder()
     {
-        Characters.Characters.Add(new LiveCharacter("Protagonist", Entity.Null));
-        Characters.Characters.Add(new LiveCharacter("Innkeeper", Entity.Null));
+        Characters.Characters.Add(new LiveCharacter("Protagonist", Entity.None));
+        Characters.Characters.Add(new LiveCharacter("Innkeeper", Entity.None));
         Show("Protagonist", "Idle", "Idle", 0.5f, 0);
     }
 

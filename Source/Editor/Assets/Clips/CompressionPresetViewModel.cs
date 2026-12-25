@@ -6,10 +6,11 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Engine.Services.Resources;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// The Preset tab (board 7): a compression preset's tolerance, joint masks, keys and the clips it applies to; a preset file's are
@@ -23,7 +24,6 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
     private const float Millimetres = 1000;
     private const float Centimetres = 100;
 
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent? _content;
@@ -250,7 +250,7 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
         JsonObject json = ReadJson();
         try
         {
-            return json.Deserialize(AnimationJsonContext.Default.CompressionPresetFile) ?? new CompressionPresetFile();
+            return json.Deserialize(FormatsJsonContext.Default.CompressionPresetFile) ?? new CompressionPresetFile();
         }
         catch (JsonException exception)
         {
@@ -263,7 +263,7 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
         byte[] bytes = _content!.Read(Path);
         try
         {
-            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: JsonFiles.DocumentOptions);
             if (node is null)
             {
                 return [];

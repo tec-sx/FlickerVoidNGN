@@ -1,12 +1,12 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>Builds the playback of the shot layers of an arrangement at 120 BPM in 4/4, each with blocks on bars 3 and 7.</summary>
 internal sealed class ShotPlaybackTestsBuilder
 {
-    public const string Path = "Music/Street.fvmusic";
+    public const string Path = "Music/Street.slmusic";
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 120, BeatsPerBar = 4, PhraseBars = 4 };
 

@@ -1,8 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class SoundListViewModelTests
 {
@@ -11,8 +10,8 @@ public sealed class SoundListViewModelTests
     {
         SoundListViewModelTestsBuilder builder = new();
         builder.WithSound("Music/BassLoop.wav", 4, 96).WithSound("Music/DrumsFillIn.wav", 1, 96).WithSound("Music/GarageJam.wav", 4, 87.4);
-        builder.Sounds.Add("Sounds/KeyFound.fvsound");
-        builder.Arrangements.Add("Music/Hub.fvmusic");
+        builder.Sounds.Add("Sounds/KeyFound.slsound");
+        builder.Arrangements.Add("Music/Hub.slmusic");
 
         SoundListViewModel list = builder.Build();
 
@@ -52,7 +51,7 @@ public sealed class SoundListViewModelTests
     {
         SoundListViewModelTestsBuilder builder = new();
         builder.Sounds.AddRange(["Music/BassLoop.wav", "Music/DrumsLoop.wav"]);
-        builder.Arrangements.AddRange(["Music/Hub.fvmusic", "Music/Street.fvmusic"]);
+        builder.Arrangements.AddRange(["Music/Hub.slmusic", "Music/Street.slmusic"]);
         SoundListViewModel list = builder.Build();
 
         list.Search = "bass";

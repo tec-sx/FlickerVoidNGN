@@ -1,12 +1,11 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Music.Arrangements;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Editor.Music.Files;
 
 using NSubstitute;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class MusicEditorViewModelTests
 {
@@ -116,7 +115,7 @@ public sealed class MusicEditorViewModelTests
         LaneMenu menu = editor.DescribeMenu(dogs, onItem: false, 1);
         MusicClip? region = editor.AddEmptyClip(dogs, 1);
         LaneMenu onRegion = editor.DescribeMenu(dogs, onItem: true, 1);
-        await editor.DropSound("Sounds/Bark.fvsound", dogs, 6);
+        await editor.DropSound("Sounds/Bark.slsound", dogs, 6);
 
         (menu.AddTo, menu.AddText).Should().Be((builder.Arrangement.Layers[0], "Add a scatter region here"));
         (region!.Sound, region.Bar).Should().Be(("", 2));
@@ -631,7 +630,7 @@ public sealed class MusicEditorViewModelTests
         builder.Arrangement.Shots.Add(new MusicShot { Name = "Crash", Sound = "Loop.wav", Blocks = [new MusicShotBlock { Bar = 1.5 }] });
         MusicEditorViewModel editor = builder.Build();
 
-        editor.StatusLine.Should().Be("Street.fvmusic");
+        editor.StatusLine.Should().Be("Street.slmusic");
         editor.ChipText.Should().BeEmpty();
 
         editor.Transport.TogglePlay();
@@ -641,7 +640,7 @@ public sealed class MusicEditorViewModelTests
         editor.TriggerShotCommand.Execute(null);
         MusicEditorViewModelTestsBuilder.Pump(editor, 10);
 
-        editor.StatusLine.Should().Be("Street.fvmusic · Inn queued, starts after Street bar 1 · Crash queued for bar 1.5", "a cue leaves on its next bar");
+        editor.StatusLine.Should().Be("Street.slmusic · Inn queued, starts after Street bar 1 · Crash queued for bar 1.5", "a cue leaves on its next bar");
         editor.ChipText.Should().MatchRegex("^Street · 1\\.[1-4]$");
         editor.Transport.Stop();
     }
@@ -659,7 +658,7 @@ public sealed class MusicEditorViewModelTests
 
         await editor.DeleteSounds(["Music/BassLoop.ogg", "Music/Bell.ogg"]);
 
-        builder.Deleted.Should().BeEquivalentTo("Music/BassLoop.ogg", "Music/BassLoop.fvsound", "Music/Bell.ogg");
+        builder.Deleted.Should().BeEquivalentTo("Music/BassLoop.ogg", "Music/BassLoop.slsound", "Music/Bell.ogg");
     }
 
     [Fact]

@@ -1,10 +1,10 @@
-using FlickerVoid.Editor.Assets.Characters;
+using Straylight.Editor.Assets.Characters;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class ClipPickerViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -31,7 +31,7 @@ public sealed class ClipPickerViewModelTests : IDisposable
         picker.Rows.Select(static row => row.Name).Should().Equal("Jump", "Run");
 
         picker.Pill = picker.Pills[1];
-        picker.Rows.Select(static row => row.Path).Should().Equal("Animations/Hero/Actions/Jump.fvclip");
+        picker.Rows.Select(static row => row.Path).Should().Equal("Animations/Hero/Actions/Jump.slclip");
 
         picker.Reset();
         picker.Rows.Should().HaveCount(4);
@@ -59,14 +59,14 @@ public sealed class ClipPickerViewModelTests : IDisposable
         ClipPickerViewModel picker = tool.ClipPicker;
 
         picker.Hovered = picker.Rows.Single(static row => row.Name == "Run");
-        tool.PlayingTake.Should().Be("Run");
+        tool.PlayingTake.Should().Be("Characters/Hero.glb#Run");
 
         picker.Hovered = null;
-        tool.PlayingTake.Should().Be("Walk");
+        tool.PlayingTake.Should().Be("Characters/Hero.glb#Walk");
 
         picker.Preview = false;
         picker.Hovered = picker.Rows.Single(static row => row.Name == "Jump");
-        tool.PlayingTake.Should().Be("Walk");
+        tool.PlayingTake.Should().Be("Characters/Hero.glb#Walk");
     }
 
     public void Dispose() => _builder.Dispose();

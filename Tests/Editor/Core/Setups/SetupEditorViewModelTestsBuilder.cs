@@ -1,16 +1,16 @@
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.Editor.Core.Tests.Setups.Timelines;
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Setups;
+using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Editor.Core.Tests.Setups.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups;
+namespace Straylight.Editor.Core.Tests.Setups;
 
 /// <summary>Builds the setup editor over the Timelines view's test setup, with no level to play it on.</summary>
 internal sealed class SetupEditorViewModelTestsBuilder
 {
     private readonly SetupTimelinesViewModelTestsBuilder _timelines = new();
 
-    public SetupEditorViewModel Build() => new("Animations/Humanoid.fvanim", _timelines.Setup, static () => { });
+    public SetupEditorViewModel Build() => new("Animations/Humanoid.slanim", _timelines.Setup, static () => { });
 
     /// <summary>Selects the hand's warp to the door's handle in the Timelines view.</summary>
     public void SelectWarp(SetupEditorViewModel editor)

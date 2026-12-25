@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>The Character tab's Bounds (board 5): the joints the bounds hold and how far past them they reach.</summary>
 public sealed partial class CharacterBoundsViewModel(CharacterDocument document) : ObservableObject

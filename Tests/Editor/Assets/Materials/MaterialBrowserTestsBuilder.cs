@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Materials;
 
-namespace FlickerVoid.Editor.Assets.Tests.Materials;
+namespace Straylight.Editor.Assets.Tests.Materials;
 
 /// <summary>Builds the material browser over a temporary content folder.</summary>
 internal sealed class MaterialBrowserTestsBuilder : IDisposable

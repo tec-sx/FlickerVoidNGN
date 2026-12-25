@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// The eight warm colours a cue can take, each with the name the Cue tab shows and the theme's key the editor draws it with

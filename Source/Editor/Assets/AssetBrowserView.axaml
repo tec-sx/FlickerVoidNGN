@@ -1,0 +1,231 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:Straylight.Editor.Assets"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:timelines="using:Straylight.Editor.Controls.Timelines"
+             x:Class="Straylight.Editor.Assets.AssetBrowserView"
+             x:DataType="assets:AssetBrowserViewModel">
+  <!-- The content drawer: a header with the breadcrumb, the search, the category chips and New, Import and Close; under it the
+       folder tree and the tiles. Everything else is in the context menus (right-click) and the New menu (Shift+A). -->
+  <DockPanel controls:EditorMenus.AddChoices="{Binding NewChoices}" Background="{DynamicResource EditorPanelBrush}">
+    <Border DockPanel.Dock="Top" Classes="drawerHeader" Container.Name="Drawer" Container.Sizing="Width">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="6,0,12,0" ToolTip.Tip="{Binding SelectedFolder.Path}">
+          <Button Classes="icon" Command="{Binding BackCommand}" AutomationProperties.Name="Back" ToolTip.Tip="Back">
+            <PathIcon Data="{x:Static shell:LucideIcons.GoBack}" />
+          </Button>
+          <Button Classes="icon" Command="{Binding UpCommand}" AutomationProperties.Name="Up" ToolTip.Tip="Up (Backspace)" Margin="0,0,8,0">
+            <PathIcon Data="{x:Static shell:LucideIcons.Up}" />
+          </Button>
+          <PathIcon Classes="muted" Data="{x:Static shell:LucideIcons.Folder}" Margin="0,0,7,0" />
+          <TextBlock Text="{Binding FolderTrail}" Classes="muted folderTrail" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
+          <TextBlock x:Name="CurrentFolder" Text="{Binding FolderName}" Classes="currentFolder" FontWeight="SemiBold" VerticalAlignment="Center"
+                     TextTrimming="PrefixCharacterEllipsis" />
+        </StackPanel>
+        <controls:SearchBox x:Name="FileSearch" Classes="fileSearch" DockPanel.Dock="Left" Text="{Binding SearchText}" PlaceholderText="{Binding SearchHint}" VerticalAlignment="Center"
+                            AutomationProperties.Name="Search Content" ToolTip.Tip="Search every file below the selected folder." />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0">
+          <Button x:Name="NewButton" Classes="quiet" Click="HandleNewClick" AutomationProperties.Name="New" ToolTip.Tip="New: a folder or a file of a kind, in the selected folder (Shift+A).">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="New" Classes="fileVerb" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="quiet" Click="HandleImportClick" AutomationProperties.Name="Import" ToolTip.Tip="Import files into the selected folder.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Import}" />
+              <TextBlock Text="Import" Classes="fileVerb" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Classes="vsep" />
+          <Button Classes="icon" Command="{Binding RefreshCommand}" AutomationProperties.Name="Refresh" ToolTip.Tip="Read the folders again.">
+            <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
+          </Button>
+          <ToggleButton Classes="icon" AutomationProperties.Name="Pin Content" ToolTip.Tip="Pin Content to keep browsing while editing the scene."
+                        IsChecked="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).IsContentPinned, Mode=TwoWay}">
+            <PathIcon Data="{x:Static shell:LucideIcons.Pin}" />
+          </ToggleButton>
+          <Button x:Name="CloseDrawer" Classes="icon" AutomationProperties.Name="Close Content" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ToggleContentCommand}"
+                  ToolTip.Tip="Close the drawer (Ctrl+Space).">
+            <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+          </Button>
+        </StackPanel>
+        <Panel>
+        <ComboBox x:Name="MoreFilters" Classes="moreFilters" AutomationProperties.Name="More filters" ToolTip.Tip="Choose a file type below this folder."
+                  ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" Margin="10,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="assets:AssetFilter">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <timelines:ButtonGroup Margin="10,0,0,0" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" Classes="chips fileFilters" VerticalAlignment="Center"
+                 ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                 ToolTip.Tip="Show one kind of file, from every folder below the selected one.">
+          <timelines:ButtonGroup.ItemTemplate>
+            <DataTemplate DataType="assets:AssetFilter">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Border Width="7" Height="7" CornerRadius="2" VerticalAlignment="Center" IsVisible="{Binding !IsAll}"
+                        Background="{Binding Color, Converter={x:Static assets:AssetTypeLooks.HexBrush}}" />
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </timelines:ButtonGroup.ItemTemplate>
+        </timelines:ButtonGroup>
+        </Panel>
+      </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Margin="8,2" Foreground="{StaticResource EditorDeleteBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" />
+    <Grid ColumnDefinitions="200,1,*">
+      <TreeView x:Name="FolderTree" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}" DragDrop.AllowDrop="True">
+        <TreeView.ItemTemplate>
+          <TreeDataTemplate DataType="assets:AssetFolder" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent">
+              <PathIcon Data="{Binding Converter={x:Static assets:AssetTypeLooks.FolderIcon}}"
+                        Foreground="{Binding Converter={x:Static assets:AssetTypeLooks.FolderBrush}}" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+          </TreeDataTemplate>
+        </TreeView.ItemTemplate>
+        <TreeView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="New" ItemsSource="{Binding NewChoices, Converter={x:Static controls:MenuConverters.Separators}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}" InputGesture="Shift+A">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Import" ItemsSource="{Binding ImportChoices, Converter={x:Static controls:MenuConverters.Separators}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Import}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Rename Folder" Click="HandleRenameFolderClick" InputGesture="F2">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Delete Folder" Click="HandleDeleteFolderClick" InputGesture="Delete">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Refresh" Command="{Binding RefreshCommand}">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Refresh}" /></MenuItem.Icon>
+            </MenuItem>
+          </ContextMenu>
+        </TreeView.ContextMenu>
+      </TreeView>
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+      <ListBox x:Name="AssetList" Grid.Column="2" Classes="tiles" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedAsset}" DragDrop.AllowDrop="True"
+               DoubleTapped="HandleDoubleTapped" KeyDown="HandleKeyDown" Background="Transparent" Padding="10,10,2,2"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <assets:AssetTilePanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <!-- A tile: the thumbnail (the picture of an image, else the kind's icon) over the kind's colour, the name and the kind.
+               A model the import popup holds is dashed with an import badge.
+               The selected sound shows a play button, which a second click on the tile presses.
+               A file with files named after it has an arrow that lists them after it, each marked as owned. -->
+          <DataTemplate DataType="assets:AssetEntry">
+            <Panel ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Path}">
+              <Border Classes="folderRow" IsVisible="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFolder}}">
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Left" Data="{x:Static shell:LucideIcons.Folder}" Margin="0,0,6,0" />
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <StackPanel Width="104" IsVisible="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFile}}">
+              <Border Classes="thumb" Classes.importing="{Binding IsImporting}">
+                <Panel>
+                  <assets:AssetThumbnailView IsVisible="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).Docks.Content.IsShown, FallbackValue=True}" />
+                  <Border Classes="typeBar" Classes.importing="{Binding IsImporting}" Height="3" VerticalAlignment="Bottom" Background="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}"
+                          IsVisible="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFile}}" />
+                  <Button Classes="icon small" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2" Click="HandleExpandClick"
+                          IsVisible="{Binding !!Owned.Count}" ToolTip.Tip="Show or hide the files named after it.">
+                    <Panel>
+                      <PathIcon Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding !IsExpanded}" />
+                      <PathIcon Data="{x:Static shell:LucideIcons.Back}" IsVisible="{Binding IsExpanded}" />
+                    </Panel>
+                  </Button>
+                  <Rectangle Classes="importFrame" Classes.importing="{Binding IsImporting}" />
+                  <Border Classes="importBadge" IsVisible="{Binding IsImporting}" ToolTip.Tip="Importing">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Import}" />
+                  </Border>
+                  <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Nested}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
+                            IsVisible="{Binding Owner, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Named after the file before it." />
+                  <!-- On the selected sound: play, or stop while it plays; a second click on the tile does it. -->
+                  <Border Classes="tilePlay" ToolTip.Tip="Click again to listen once.">
+                    <Border.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsSelected" RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                        <Binding Path="Type" Converter="{x:Static assets:AssetTypeLooks.IsSound}" />
+                      </MultiBinding>
+                    </Border.IsVisible>
+                    <Panel>
+                      <PathIcon Data="{x:Static shell:LucideIcons.Play}"
+                                IsVisible="{Binding !$parent[ListBox].((assets:AssetBrowserViewModel)DataContext).IsPreviewPlaying}" />
+                      <PathIcon Data="{x:Static shell:LucideIcons.Stop}"
+                                IsVisible="{Binding $parent[ListBox].((assets:AssetBrowserViewModel)DataContext).IsPreviewPlaying}" />
+                    </Panel>
+                  </Border>
+                </Panel>
+              </Border>
+              <DockPanel Margin="0,5,0,0">
+                <Ellipse DockPanel.Dock="Right" Classes="unsavedDot" Margin="4,0,2,0" ToolTip.Tip="Unsaved changes" AutomationProperties.Name="Unsaved changes">
+                  <Ellipse.IsVisible>
+                    <MultiBinding Converter="{x:Static assets:UnsavedMarker.Instance}">
+                      <Binding Path="Path" />
+                      <Binding Path="$parent[Window].((shell:MainWindowViewModel)DataContext).UnsavedPaths" />
+                    </MultiBinding>
+                  </Ellipse.IsVisible>
+                </Ellipse>
+                <TextBlock Text="{Binding Label}" TextTrimming="PrefixCharacterEllipsis" />
+              </DockPanel>
+              <TextBlock Text="{Binding Type.Name}" Classes="tileKind" />
+              </StackPanel>
+            </Panel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Open" Command="{Binding OpenCommand}" CommandParameter="{Binding SelectedAsset}" InputGesture="Enter">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Open}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="References" Command="{Binding ShowReferencesCommand}" CommandParameter="{Binding SelectedAsset}" InputGesture="Alt+Shift+R">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.References}" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Reimport" Command="{Binding ReimportCommand}" IsEnabled="{Binding CanReimport}">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Reimport}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Rename" Click="HandleRenameClick" InputGesture="F2">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" InputGesture="Ctrl+D">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Delete" Click="HandleDeleteClick" InputGesture="Delete">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="New" ItemsSource="{Binding NewChoices, Converter={x:Static controls:MenuConverters.Submenus}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}" InputGesture="Shift+A">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Import" ItemsSource="{Binding ImportChoices, Converter={x:Static controls:MenuConverters.Separators}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Import}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Up" Command="{Binding UpCommand}" InputGesture="Back">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Up}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Refresh" Command="{Binding RefreshCommand}">
+              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Refresh}" /></MenuItem.Icon>
+            </MenuItem>
+          </ContextMenu>
+        </ListBox.ContextMenu>
+      </ListBox>
+    </Grid>
+  </DockPanel>
+</UserControl>

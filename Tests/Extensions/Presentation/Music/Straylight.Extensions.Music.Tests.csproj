@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
+    <Compile Include="../../../Framework/Root/Sweeps/Sweep.cs;../../../Framework/Root/Sweeps/SweepCase.cs;../../../Framework/Root/Sweeps/SweepResult.cs" LinkBase="Sweeps" />
+  </ItemGroup>
+</Project>

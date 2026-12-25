@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace FlickerVoid.Editor.Core.Inspector;
+namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>Turns identifiers such as <c>castsShadows</c> or <c>PointLight</c> into labels such as "Casts Shadows".</summary>
 public static class DisplayNames

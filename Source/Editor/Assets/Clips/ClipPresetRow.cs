@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace Straylight.Editor.Assets.Clips;
 
 /// <summary>
 /// A line of the Compression dock's table: the source or a preset, what the clip takes compressed with it and how far it strays,

@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
+namespace Straylight.Editor.Assets.Characters.Prototypes;
 
 /// <summary>
 /// One frame of a prototype body being posed: each joint's turn in its parent's space and the hips' place, set in the model's

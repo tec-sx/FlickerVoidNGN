@@ -1,12 +1,10 @@
-using FlickerVoid.EngineLegacy.Audio.Mixing;
-
-namespace FlickerVoid.Editor.Core.Music;
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>A sound file's length in seconds and its loudness at <see cref="ClipCatalog.PeakCount"/> places along it, from 0 to 1.</summary>
 public sealed record ClipInfo(double Seconds, float[] Peaks);
 
 /// <summary>Reads sound files once for the music editor, through <paramref name="load"/>, and keeps what it draws and measures from them.</summary>
-public sealed class ClipCatalog(Func<string, SoundClip?> load)
+public sealed class ClipCatalog(Func<string, ClipInfo?> load)
 {
     public const int PeakCount = 512;
 
@@ -25,28 +23,28 @@ public sealed class ClipCatalog(Func<string, SoundClip?> load)
             return known;
         }
 
-        SoundClip? clip = load(file);
-        ClipInfo? info = clip is null ? null : Measure(clip);
+        ClipInfo? info = load(file);
         _known[file] = info;
         return info;
     }
 
     public void Forget() => _known.Clear();
 
-    private static ClipInfo Measure(SoundClip clip)
+    /// <summary>The length and the peaks of a sound's interleaved samples.</summary>
+    public static ClipInfo Measure(ReadOnlySpan<float> samples, int channels, int sampleRate)
     {
         float[] peaks = new float[PeakCount];
-        int channels = clip.Channels;
+        int frames = samples.Length / channels;
         for (int place = 0; place < PeakCount; place++)
         {
-            int from = (int)((long)clip.Frames * place / PeakCount);
-            int to = (int)((long)clip.Frames * (place + 1) / PeakCount);
+            int from = (int)((long)frames * place / PeakCount);
+            int to = (int)((long)frames * (place + 1) / PeakCount);
             float loudest = 0;
             for (int frame = from; frame < to; frame++)
             {
                 for (int channel = 0; channel < channels; channel++)
                 {
-                    float sample = MathF.Abs(clip.Samples[(frame * channels) + channel]);
+                    float sample = MathF.Abs(samples[(frame * channels) + channel]);
                     loudest = MathF.Max(loudest, sample);
                 }
             }
@@ -54,6 +52,6 @@ public sealed class ClipCatalog(Func<string, SoundClip?> load)
             peaks[place] = MathF.Min(1, loudest);
         }
 
-        return new ClipInfo(clip.Seconds, peaks);
+        return new ClipInfo(frames / (double)sampleRate, peaks);
     }
 }

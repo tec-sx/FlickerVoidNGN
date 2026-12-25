@@ -1,15 +1,15 @@
-using FlickerVoid.Editor.Assets.BlendSpaces;
-using FlickerVoid.Editor.Assets.Tests.Clips;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Tests.Clips;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.BlendSpaces;
+using Straylight.Editor.Assets.Tests.Clips;
+using Straylight.Extensions.Character.Tests.Feet;
+using Straylight.Framework.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.BlendSpaces;
+namespace Straylight.Editor.Assets.Tests.BlendSpaces;
 
 /// <summary>Builds a blend space over built clips in a temporary content folder, edited through the editor's unsaved content; deleted when disposed.</summary>
 internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
 {
-    public const string Locomotion = "Animations/Locomotion.fvblend";
+    public const string Locomotion = "Animations/Locomotion.slblend";
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-blend-" + Guid.NewGuid().ToString("N"));
 
@@ -54,7 +54,7 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
         string[] clips = ["Idle", "Walk", "TurnLeft", "TurnRight", "Run"];
         foreach (string clip in clips)
         {
-            WithClip($"Animations/{clip}.fvclip");
+            WithClip($"Animations/{clip}.slclip");
         }
 
         string fullPath = Path.Combine(_folder, Locomotion);
@@ -62,11 +62,11 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
             {
               "axes": [ { "name": "Move.Direction", "measure": "direction" }, { "name": "Move.Speed" } ],
               "examples": [
-                { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
-                { "clip": "Animations/Walk.fvclip", "position": [0, 1.4] },
-                { "clip": "Animations/TurnLeft.fvclip", "position": [90, 1.4] },
-                { "clip": "Animations/TurnRight.fvclip", "position": [-90, 1.4] },
-                { "clip": "Animations/Run.fvclip", "position": [180, 1.4] }
+                { "clip": "Animations/Idle.slclip", "position": [0, 0] },
+                { "clip": "Animations/Walk.slclip", "position": [0, 1.4] },
+                { "clip": "Animations/TurnLeft.slclip", "position": [90, 1.4] },
+                { "clip": "Animations/TurnRight.slclip", "position": [-90, 1.4] },
+                { "clip": "Animations/Run.slclip", "position": [180, 1.4] }
               ]
             }
             """);
@@ -85,15 +85,15 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
     /// <summary>Idle and Walk over turn, speed and a lean axis, Walk leaning by 0.5.</summary>
     public BlendSpaceToolViewModelTestsBuilder WithLean()
     {
-        WithClip("Animations/Idle.fvclip");
-        WithClip("Animations/Walk.fvclip");
+        WithClip("Animations/Idle.slclip");
+        WithClip("Animations/Walk.slclip");
         string fullPath = Path.Combine(_folder, Locomotion);
         File.WriteAllText(fullPath, """
             {
               "axes": [ { "name": "Turn.Speed" }, { "name": "Move.Speed" }, { "name": "Lean", "minimum": -1, "maximum": 1 } ],
               "examples": [
-                { "clip": "Animations/Idle.fvclip", "position": [0, 0, 0] },
-                { "clip": "Animations/Walk.fvclip", "position": [0, 1.4, 0.5] }
+                { "clip": "Animations/Idle.slclip", "position": [0, 0, 0] },
+                { "clip": "Animations/Walk.slclip", "position": [0, 1.4, 0.5] }
               ]
             }
             """);
@@ -105,7 +105,7 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
         string[] clips = ["Idle", "Walk", "TurnLeft", "TurnRight", "Run"];
         foreach (string clip in clips)
         {
-            WithClip($"Animations/{clip}.fvclip");
+            WithClip($"Animations/{clip}.slclip");
         }
 
         string fullPath = Path.Combine(_folder, Locomotion);
@@ -113,11 +113,11 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
             {
               "axes": {{axes}},
               "examples": [
-                { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
-                { "clip": "Animations/Walk.fvclip", "position": [0, 1.4] },
-                { "clip": "Animations/TurnLeft.fvclip", "position": [-180, 0] },
-                { "clip": "Animations/TurnRight.fvclip", "position": [180, 0] },
-                { "clip": "Animations/Run.fvclip", "position": [0, 4.6] }
+                { "clip": "Animations/Idle.slclip", "position": [0, 0] },
+                { "clip": "Animations/Walk.slclip", "position": [0, 1.4] },
+                { "clip": "Animations/TurnLeft.slclip", "position": [-180, 0] },
+                { "clip": "Animations/TurnRight.slclip", "position": [180, 0] },
+                { "clip": "Animations/Run.slclip", "position": [0, 4.6] }
               ]
             }
             """);

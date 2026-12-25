@@ -5,21 +5,18 @@ using System.Text.Json.Serialization.Metadata;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.PostProcessing;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
-using FlickerVoid.EngineLegacy.Runtime.Serialization;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Undo;
+using Straylight.Tools.Builder.Formats;
+
 
 using StbImageSharp;
 
-namespace FlickerVoid.Editor.Assets.Textures;
+namespace Straylight.Editor.Assets.Textures;
 
 /// <summary>
-/// The texture editor: a field for each setting of an image (its <c>.fvtexture</c> beside it: compression, size limit, tint,
-/// crop) or of a canvas (<c>.fvcanvas</c>: image, tiling, tint, grain, curvature), held unsaved as it changes until saved or
-/// discarded, and a preview drawn on the CPU of what the build makes of the image, or of the canvas repeated by its tiling.
+/// The texture editor: a field for each setting of an image (its <c>.sltexture</c> beside it: compression, size limit, tint,
+/// crop), held unsaved as it changes until saved or discarded, and a preview drawn on the CPU of what the build makes of the image.
 /// </summary>
 public sealed partial class TextureEditorViewModel : ObservableObject, IDisposable
 {
@@ -40,15 +37,7 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
         _findSource = findSource;
         _files = files;
         Path = path;
-        IsCanvas = path.EndsWith(".fvcanvas", StringComparison.OrdinalIgnoreCase);
-        if (IsCanvas)
-        {
-            _settingsPath = path;
-        }
-        else
-        {
-            _settingsPath = TextureSettings.GetPath(path);
-        }
+        _settingsPath = TextureSettings.GetPath(path);
 
         Load();
         _content.Restored += HandleRestored;
@@ -57,10 +46,8 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     /// <summary>The settings file's undo and redo steps.</summary>
     public UndoHistory History => _content.GetHistory(_settingsPath);
 
-    /// <summary>The image or canvas being edited.</summary>
+    /// <summary>The image being edited.</summary>
     public string Path { get; }
-
-    public bool IsCanvas { get; }
 
     public string Heading => System.IO.Path.GetFileName(Path);
 
@@ -71,7 +58,7 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     public partial byte[]? PreviewPixels { get; set; }
 
-    /// <summary>What the build makes of an image (its size and compression), or a canvas's image.</summary>
+    /// <summary>What the build makes of an image: its size and compression.</summary>
     [ObservableProperty]
     public partial string Summary { get; set; } = "";
 
@@ -82,14 +69,21 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     [RelayCommand]
     public void Save()
     {
-        _content.Save(_settingsPath);
+        try
+        {
+            _content.Save(_settingsPath);
+            Status = "";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Status = "Can't save " + _settingsPath + ": " + exception.Message;
+        }
     }
 
     [RelayCommand]
     public void Discard()
     {
         _content.Discard(_settingsPath);
-        Load();
     }
 
     public void Dispose()
@@ -100,7 +94,7 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     private void HandleRestored(string fullPath)
     {
         string settings = _content.GetFullPath(_settingsPath);
-        if (EngineLegacy.Runtime.Content.ContentManager.PathComparer.Equals(settings, fullPath))
+        if (ContentManager.PathComparer.Equals(settings, fullPath))
         {
             Load();
         }
@@ -108,16 +102,8 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
 
     private void Load()
     {
-        if (IsCanvas)
-        {
-            _settings = Read(RenderingJsonContext.Default.CanvasFile) ?? new CanvasFile();
-            Fields = CreateFields(RenderingJsonContext.Default.CanvasFile);
-        }
-        else
-        {
-            _settings = Read(RenderingJsonContext.Default.TextureSettings) ?? new TextureSettings();
-            Fields = CreateFields(RenderingJsonContext.Default.TextureSettings);
-        }
+        _settings = Read(FormatsJsonContext.Default.TextureSettings) ?? new TextureSettings();
+        Fields = CreateFields(FormatsJsonContext.Default.TextureSettings);
 
         ShowPreview();
     }
@@ -143,7 +129,7 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
         List<FieldViewModel> fields = [];
         foreach (JsonPropertyInfo info in typeInfo.Properties)
         {
-            if (info.Name == JsonSchemas.SchemaProperty || info.Get is null)
+            if (info.Name == "$schema" || info.Get is null)
             {
                 continue;
             }
@@ -158,33 +144,31 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
 
     private void HandleEdited()
     {
+        byte[] contents = Write((TextureSettings)_settings);
+        _content.Edit(_settingsPath, contents, Rewrite);
+        ShowPreview();
+    }
+
+    private static byte[] Write(TextureSettings settings)
+    {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
-            if (_settings is CanvasFile canvas)
-            {
-                JsonSerializer.Serialize(writer, canvas, RenderingJsonContext.Default.CanvasFile);
-            }
-            else
-            {
-                JsonSerializer.Serialize(writer, (TextureSettings)_settings, RenderingJsonContext.Default.TextureSettings);
-            }
+            JsonSerializer.Serialize(writer, settings, FormatsJsonContext.Default.TextureSettings);
         }
 
-        byte[] contents = stream.ToArray();
-        _content.Edit(_settingsPath, contents);
-        ShowPreview();
+        return stream.ToArray();
+    }
+
+    private static byte[] Rewrite(byte[] contents)
+    {
+        TextureSettings read = JsonSerializer.Deserialize(contents, FormatsJsonContext.Default.TextureSettings) ?? new TextureSettings();
+        return Write(read);
     }
 
     private void ShowPreview()
     {
-        string? image = Path;
-        if (_settings is CanvasFile canvas)
-        {
-            image = canvas.Image;
-        }
-
-        TextureEdits? decoded = Decode(image);
+        TextureEdits? decoded = Decode(Path);
         if (decoded is not { } source)
         {
             PreviewPixels = null;
@@ -193,14 +177,6 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
         }
 
         Status = "";
-        if (_settings is CanvasFile file)
-        {
-            TextureEdits tinted = Intensify(source, file.Intensity).Tint(file.Tint);
-            Summary = $"{image}, {source.Width} × {source.Height}";
-            PreviewPixels = Tile(tinted, file.Tiling);
-            return;
-        }
-
         TextureSettings settings = (TextureSettings)_settings;
         TextureEdits edited = source.Apply(settings);
         string compression = settings.Compression == TextureCompression.Bc7 ? "BC7" : "uncompressed";
@@ -213,40 +189,6 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
 
         Summary = $"{edited.Width} × {edited.Height}, {compression}";
         PreviewPixels = Fit(edited);
-    }
-
-    /// <summary>The texels moved toward or away from their average colour, as the canvas's intensity does in the game.</summary>
-    private static TextureEdits Intensify(TextureEdits image, float intensity)
-    {
-        if (intensity == 1)
-        {
-            return image;
-        }
-
-        int texels = image.Width * image.Height;
-        Vector3 sum = Vector3.Zero;
-        for (int texel = 0; texel < texels; texel++)
-        {
-            int offset = texel * 4;
-            sum += new Vector3(image.Rgba[offset], image.Rgba[offset + 1], image.Rgba[offset + 2]);
-        }
-
-        Vector3 average = sum / texels;
-        byte[] rgba = new byte[image.Rgba.Length];
-        for (int texel = 0; texel < texels; texel++)
-        {
-            int offset = texel * 4;
-            for (int channel = 0; channel < 3; channel++)
-            {
-                float value = image.Rgba[offset + channel];
-                float moved = float.Lerp(average[channel], value, intensity);
-                rgba[offset + channel] = (byte)Math.Clamp(MathF.Round(moved), 0, 255);
-            }
-
-            rgba[offset + 3] = image.Rgba[offset + 3];
-        }
-
-        return new TextureEdits(rgba, image.Width, image.Height);
     }
 
     /// <summary>The image's texels, or null when it can't be read, saying why.</summary>
@@ -294,26 +236,6 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
                 int sourceX = Math.Min((int)(x / scale), image.Width - 1);
                 int sourceY = Math.Min((int)(y / scale), image.Height - 1);
                 CopyTexel(image, sourceX, sourceY, pixels, left + x, top + y);
-            }
-        }
-
-        return pixels;
-    }
-
-    /// <summary>The texels repeated the tiling's times down the preview, and as often across as their shape allows.</summary>
-    private static byte[] Tile(TextureEdits image, float tiling)
-    {
-        byte[] pixels = new byte[PreviewSize * PreviewSize * 4];
-        float tileHeight = PreviewSize / Math.Max(tiling, 0.01f);
-        float tileWidth = tileHeight * image.Width / image.Height;
-        Vector2 texelsPerPixel = new(image.Width / tileWidth, image.Height / tileHeight);
-        for (int y = 0; y < PreviewSize; y++)
-        {
-            for (int x = 0; x < PreviewSize; x++)
-            {
-                int sourceX = (int)(x * texelsPerPixel.X) % image.Width;
-                int sourceY = (int)(y * texelsPerPixel.Y) % image.Height;
-                CopyTexel(image, sourceX, sourceY, pixels, x, y);
             }
         }
 

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>
 /// Follows a <c>dotnet build</c> at minimal verbosity line by line. MSBuild prints <c>Name -> output</c> as each project finishes,

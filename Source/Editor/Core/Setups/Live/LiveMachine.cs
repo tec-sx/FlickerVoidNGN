@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Live;
+namespace Straylight.Editor.Core.Setups.Live;
 
 /// <summary>
 /// A machine of a live character in one frame: the state it is in, the variation or file it plays, how long it has been in the
@@ -17,7 +17,7 @@ public sealed record LiveMachine(string Name, string State, string Playing, floa
     {
         get
         {
-            bool file = Playing.Contains('/', StringComparison.Ordinal) || Path.GetExtension(Playing).StartsWith(".fv", StringComparison.OrdinalIgnoreCase);
+            bool file = Playing.Contains('/', StringComparison.Ordinal) || Path.GetExtension(Playing).StartsWith(".sl", StringComparison.OrdinalIgnoreCase);
             return file ? Path.GetFileNameWithoutExtension(Playing) : Playing;
         }
     }

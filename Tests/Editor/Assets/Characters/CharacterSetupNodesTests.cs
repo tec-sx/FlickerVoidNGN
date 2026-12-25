@@ -1,14 +1,19 @@
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Editor.Core.Characters;
+using Straylight.Extensions.Character;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Extensions.Character.Styles;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Graphs.Nodes;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterSetupNodesTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private static readonly CharacterTrait Trait = new CharacterTrait(null);
+
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -19,7 +24,7 @@ public sealed class CharacterSetupNodesTests : IDisposable
 
         nodes.Show([
             new LimbIkNode { Id = "Paw", Limb = "Arm.Right" },
-            new LocomotionStyleNode { Id = "Style" },
+            new LocomotionStyleNode(Trait) { Id = "Style" },
             new LookNode { Id = "Look" },
             new JiggleNode { Id = "Tail", Chain = "Tail" },
             new OutputNode { Id = "Output" },
@@ -97,9 +102,9 @@ public sealed class CharacterSetupNodesTests : IDisposable
         CharacterSetupNodes.FindMissing(new LimbIkNode { Limb = "Limb" }, file).Should().BeEmpty();
         CharacterSetupNodes.FindMissing(new LimbIkNode { Limb = "Arm.Right" }, file).Should().Be("No limb Arm.Right");
         CharacterSetupNodes.FindMissing(new LimbIkNode(), file).Should().Be("No limb");
-        CharacterSetupNodes.FindMissing(new LocomotionStyleNode(), file).Should().Be("No limb Arm.Left");
+        CharacterSetupNodes.FindMissing(new LocomotionStyleNode(Trait), file).Should().Be("No limb Arm.Left");
         CharacterSetupNodes.FindMissing(new JiggleNode { Chain = "Tail" }, file).Should().Be("No chain Tail");
-        CharacterSetupNodes.FindMissing(new FeetNode(), file).Should().Be("No feet");
+        CharacterSetupNodes.FindMissing(new FeetNode(Trait), file).Should().Be("No feet");
         CharacterSetupNodes.FindMissing(new ImpulseNode(), file).Should().Be("No impulses");
         CharacterSetupNodes.FindMissing(new LookNode(), file).Should().BeEmpty();
     }
@@ -119,7 +124,7 @@ public sealed class CharacterSetupNodesTests : IDisposable
     public void ANodesLightIsItsSectionAndTheLimbsOrChainsItNames()
     {
         CharacterSetupNodes.FindLight(new LimbIkNode { Limb = "Arm.Right" }).Should().Be(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Right"]));
-        CharacterSetupNodes.FindLight(new LocomotionStyleNode()).Should().Be(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Left", "Arm.Right"]));
+        CharacterSetupNodes.FindLight(new LocomotionStyleNode(Trait)).Should().Be(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Left", "Arm.Right"]));
         CharacterSetupNodes.FindLight(new JiggleNode { Chain = "Tail" }).Should().Be(new CharacterLight(CharacterSetupSection.Chains, ["Tail"]));
         CharacterSetupNodes.FindLight(new LookNode()).Should().Be(new CharacterLight(CharacterSetupSection.Look, []));
         CharacterSetupNodes.FindLight(new OutputNode()).Should().BeNull();
@@ -152,7 +157,7 @@ public sealed class CharacterSetupNodesTests : IDisposable
     {
         CharacterSetupNodes nodes = _builder.WithHumanoidAndHero().OpenTool(Hero).Nodes;
         LimbIkNode paw = new() { Id = "Paw", Limb = "Arm.Right" };
-        LocomotionStyleNode style = new() { Id = "Style" };
+        LocomotionStyleNode style = new LocomotionStyleNode(Trait) { Id = "Style" };
         nodes.Show([paw, style]);
 
         nodes.Light(new CharacterLight(CharacterSetupSection.Limbs, []));

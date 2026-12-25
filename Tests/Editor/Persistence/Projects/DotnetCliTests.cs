@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Persistence.Projects;
+using Straylight.Editor.Persistence.Projects;
 
-namespace FlickerVoid.Editor.Persistence.Tests.Projects;
+namespace Straylight.Editor.Persistence.Tests.Projects;
 
 public sealed class DotnetCliTests : IDisposable
 {
@@ -23,10 +23,10 @@ public sealed class DotnetCliTests : IDisposable
     }
 
     [Fact]
-    public void WithoutTheVariableTheEngineIsTheFolderAboveWithTheProjectTemplate()
+    public void WithoutTheVariableTheEngineIsTheFolderAboveWithItsSolution()
     {
         string engine = _builder.WithFolder(EngineFolder);
-        _builder.WithFolder(EngineFolder, DotnetCli.TemplateFolder);
+        _builder.WithFile(EngineFolder, DotnetCli.EngineSolution);
         string start = _builder.WithFolder(EditorBinFolder);
 
         string? found = DotnetCli.FindEngine("", start);
@@ -35,7 +35,7 @@ public sealed class DotnetCliTests : IDisposable
     }
 
     [Fact]
-    public void WithoutTheVariableOrATemplateThereIsNoEngine()
+    public void WithoutTheVariableOrTheSolutionThereIsNoEngine()
     {
         string start = _builder.WithFolder("Elsewhere", "bin");
 

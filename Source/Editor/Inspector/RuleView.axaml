@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Inspector.RuleView"
+             x:DataType="inspector:RuleFieldViewModel">
+  <!-- One condition or effect: its kind and its buttons in a row, then its fields. -->
+  <StackPanel Spacing="1" Margin="0,2,0,6">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" IsEnabled="{Binding !IsReadOnly}">
+      <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Kind}" AutomationProperties.Name="Kind" />
+      <Button Grid.Column="1" Classes="icon small" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up">
+        <PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" />
+      </Button>
+      <Button Grid.Column="2" Classes="icon small" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down">
+        <PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" />
+      </Button>
+      <Button Grid.Column="3" Classes="icon small delete" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove">
+        <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+      </Button>
+    </Grid>
+    <ItemsControl ItemsSource="{Binding Fields}" ItemTemplate="{StaticResource FieldRow}" Margin="8,0,0,0" />
+  </StackPanel>
+</UserControl>

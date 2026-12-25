@@ -1,0 +1,34 @@
+{
+  "tag": "Act.New",
+  "patience": 20,
+  "roles": [
+    { "name": "Lead" },
+    { "name": "Other" }
+  ],
+  "versions": [
+    {
+      "name": "Standing",
+      "marks": {
+        "Lead": { "at": [0, -0.45] },
+        "Other": { "at": [0, 0.45], "facing": 180 }
+      },
+      "meets": {
+        "Hands": { "at": [0, 0], "joint": "upperarm_r", "of": ["Lead", "Other"], "height": -0.32 }
+      },
+      "enter": {
+        "cutUntil": "Use",
+        "lanes": [
+          { "binding": "Lead", "kind": "reach", "clips": [
+            { "type": "reach", "limb": "Arm.Right", "target": { "binding": "Spot", "place": "Hands" }, "start": 0.2, "length": 2, "blendIn": 0.6, "blendOut": 0.6 } ] },
+          { "binding": "Lead", "kind": "look", "clips": [
+            { "type": "look", "target": { "binding": "Other", "place": "head" }, "start": 0, "length": 2.4, "blendIn": 0.3, "blendOut": 0.4 } ] },
+          { "binding": "Lead", "kind": "events", "events": [ { "name": "Use", "time": 1 } ] },
+          { "binding": "Other", "kind": "reach", "clips": [
+            { "type": "reach", "limb": "Arm.Right", "target": { "binding": "Spot", "place": "Hands" }, "start": 0.4, "length": 1.8, "blendIn": 0.6, "blendOut": 0.6 } ] },
+          { "binding": "Other", "kind": "look", "clips": [
+            { "type": "look", "target": { "binding": "Lead", "place": "head" }, "start": 0, "length": 2.4, "blendIn": 0.3, "blendOut": 0.4 } ] }
+        ]
+      }
+    }
+  ]
+}

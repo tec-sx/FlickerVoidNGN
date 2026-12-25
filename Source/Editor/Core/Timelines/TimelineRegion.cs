@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>A named, coloured span over every lane of a timeline (a cue's loop), with a tab on the ruler and a state.</summary>
 public sealed class TimelineRegion

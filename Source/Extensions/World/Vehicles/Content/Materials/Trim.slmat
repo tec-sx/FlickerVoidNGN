@@ -1,0 +1,10 @@
+// Black trim, rubber seals and what lies in the dark under a vehicle.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.035, 0.034, 0.036],
+    "rampSoftness": 0.9,
+    "specular": 0.35,
+    "glossiness": 0.4
+  }
+}

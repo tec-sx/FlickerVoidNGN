@@ -1,15 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>A condition of the selected transition, edited in place: a parameter's comparison, a tag, or another kind as its text.</summary>
-public sealed partial class SetupConditionRow(Condition condition, Action changed) : ObservableObject
+public sealed partial class SetupConditionRow(SetupTypes types, AnimationCondition condition, Action changed) : ObservableObject
 {
-    public Condition Condition { get; } = condition;
+    public AnimationCondition Condition { get; } = condition;
 
     public SetupConditionKind? Kind => Condition switch
     {
@@ -24,7 +24,7 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
     public bool IsTag => Condition is AnimationTagCondition;
 
     /// <summary>The condition as the arrow's label says it.</summary>
-    public string Text => SetupLabels.Describe(Condition);
+    public string Text => SetupLabels.Describe(types, Condition);
 
     /// <summary>The parameter compared; a list letting go of its choice as its items are made again (null) leaves it.</summary>
     public string Parameter
@@ -33,9 +33,9 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
         set => Change<ParameterCondition>(condition => value is not null && condition.Parameter != value, condition => condition.Parameter = value);
     }
 
-    public Compare Compare
+    public CompareType Compare
     {
-        get => (Condition as ParameterCondition)?.Compare ?? Compare.Greater;
+        get => (Condition as ParameterCondition)?.Compare ?? CompareType.Greater;
         set => Change<ParameterCondition>(condition => condition.Compare != value, condition => condition.Compare = value);
     }
 
@@ -47,8 +47,8 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
 
     public string Tag
     {
-        get => (Condition as AnimationTagCondition)?.Tag.ToString() ?? "";
-        set => Change<AnimationTagCondition>(condition => value is not null && condition.Tag.ToString() != value, condition => condition.Tag = new Tag(value));
+        get => Condition is AnimationTagCondition tagged ? types.GetName(tagged.Tag) : "";
+        set => Change<AnimationTagCondition>(condition => value is not null && types.GetName(condition.Tag) != value, condition => condition.Tag = types.GetTag(value));
     }
 
     public bool Invert
@@ -67,7 +67,7 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
     }
 
     private void Change<T>(Func<T, bool> differs, Action<T> apply)
-        where T : Condition
+        where T : AnimationCondition
     {
         if (Condition is not T typed || !differs(typed))
         {

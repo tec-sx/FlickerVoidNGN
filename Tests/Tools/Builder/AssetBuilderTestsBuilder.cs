@@ -1,4 +1,4 @@
-namespace FlickerVoid.Tools.Builder.Tests;
+namespace Straylight.Tools.Builder.Tests;
 
 /// <summary>
 /// Builds the asset builder under test with a <see cref="TestImporter"/>, over new temporary source and output folders that

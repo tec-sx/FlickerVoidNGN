@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.References;
+using Straylight.Editor.Assets.References;
 
-namespace FlickerVoid.Editor.Assets.Tests.References;
+namespace Straylight.Editor.Assets.Tests.References;
 
 /// <summary>A project of the files given (as <see cref="ReferenceIndexTestsBuilder"/> makes it) and the references of one of its files.</summary>
 internal sealed class ReferenceGraphViewModelTestsBuilder : IDisposable
@@ -22,7 +22,7 @@ internal sealed class ReferenceGraphViewModelTestsBuilder : IDisposable
     /// <summary>A scene whose signposts name the errands given.</summary>
     public ReferenceGraphViewModelTestsBuilder WithScene(string path, params string[] errands)
     {
-        IEnumerable<string> entities = errands.Select((errand, index) => $$"""{ "name": "Sign {{index}}", "components": { "signpost": { "errand": "{{errand}}" } } }""");
+        IEnumerable<string> entities = errands.Select((errand, index) => $$"""{ "name": "Sign {{index}}", "signpost": { "errand": "{{errand}}" } }""");
         string json = $$"""{ "entities": [ {{string.Join(", ", entities)}} ] }""";
         _project.WithFile(path, json);
         return this;

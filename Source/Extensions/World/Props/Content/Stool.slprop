@@ -1,0 +1,22 @@
+// A three legged milking stool.
+{
+  "matter": "Hardwood",
+  "body": "loose",
+  "mass": 3,
+  "looks": [
+    { "name": "Pine", "file": "Extensions/Props/Materials/Pine.slmat" }
+  ],
+  "variants": [
+    { "name": "Dark", "looks": { "Pine": "Extensions/Props/Materials/Dark Wood.slmat" } }
+  ],
+  "parts": [
+    { "id": 1, "name": "Seat", "lathe": [[0.15, 0], [0.165, 0.012], [0.165, 0.03], [0.155, 0.04]], "sides": 18, "position": [0, 0.4, 0], "look": "Pine" },
+    { "id": 2, "box": [0.032, 0.43, 0.032], "bevel": 0.008, "position": [0.0, -0.0067, 0.1524], "rotation": [-0.0872, 0.0, 0.0, 0.9962], "look": "Pine" },
+    { "id": 3, "box": [0.032, 0.43, 0.032], "bevel": 0.008, "position": [-0.132, -0.0067, -0.076], "rotation": [0.0435, 0.0033, -0.0754, 0.9962], "look": "Pine" },
+    { "id": 4, "box": [0.032, 0.43, 0.032], "bevel": 0.008, "position": [0.132, -0.0067, -0.076], "rotation": [0.0435, -0.0033, 0.0754, 0.9962], "look": "Pine" }
+  ],
+  "helpers": [
+    { "name": "Seat", "type": "seat", "position": [0, 0.44, -0.13] }
+  ],
+  "break": { "type": "parts", "speed": 7 }
+}

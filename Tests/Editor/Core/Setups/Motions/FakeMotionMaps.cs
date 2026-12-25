@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Editor.Core.Setups.Motions;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Motions;
+namespace Straylight.Editor.Core.Tests.Setups.Motions;
 
 /// <summary>Motion maps held in memory, recording which were edited.</summary>
 internal sealed class FakeMotionMaps : ISetupMotionMaps

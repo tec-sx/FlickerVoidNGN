@@ -1,14 +1,14 @@
 using System.Text.Json;
 
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class CompressionPresetViewModelTests : IDisposable
 {
-    private const string Hands = "Presets/Hands.fvcompression";
+    private const string Hands = "Presets/Hands.slcompression";
 
     private readonly ClipToolViewModelTestsBuilder _builder = new();
 
@@ -78,6 +78,6 @@ public sealed class CompressionPresetViewModelTests : IDisposable
     private CompressionPresetFile Read(string path)
     {
         byte[] bytes = _builder.Content.Read(path);
-        return JsonSerializer.Deserialize(bytes, AnimationJsonContext.Default.CompressionPresetFile)!;
+        return JsonSerializer.Deserialize(bytes, FormatsJsonContext.Default.CompressionPresetFile)!;
     }
 }

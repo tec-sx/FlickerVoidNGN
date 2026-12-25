@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>straylight</AssemblyName>
+  </PropertyGroup>
+  <!-- The engine whose kits it copies: the one it was built in. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="Engine" Value="$(MSBuildThisFileDirectory)../../../" />
+  </ItemGroup>
+</Project>

@@ -1,9 +1,9 @@
 using System.Text.Json;
 
-using FlickerVoid.Editor.Core.Setups;
-using FlickerVoid.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Setups;
+using Straylight.Editor.Core.Setups.Live;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Live;
+namespace Straylight.Editor.Core.Tests.Setups.Live;
 
 public sealed class SetupLiveViewModelTests
 {
@@ -179,7 +179,7 @@ public sealed class SetupLiveViewModelTests
     {
         SetupLiveViewModel live = _builder.Build();
         live.IsLive = true;
-        _builder.Show("Protagonist", "Move", "Animations/Fox/Move.fvblend", 0.1f, 1.5f);
+        _builder.Show("Protagonist", "Move", "Animations/Fox/Move.slblend", 0.1f, 1.5f);
         live.Tick(0.25f);
         _builder.Statuses[^1].Should().Be("Live: Protagonist in Move, Move");
 
@@ -196,7 +196,7 @@ public sealed class SetupLiveViewModelTests
     {
         SetupLiveViewModel live = _builder.Build();
 
-        live.PreviewPlayed("Idle_Wary", "Characters/Idle/Idle_Wary.fvclip", "Characters/Humanoid.fvskeleton");
+        live.PreviewPlayed("Idle_Wary", "Characters/Idle/Idle_Wary.slclip", "Characters/Humanoid.slskeleton");
         live.Tick(0.25f);
         live.Tick(0.25f);
 
@@ -204,7 +204,7 @@ public sealed class SetupLiveViewModelTests
         live.PreviewTitle.Should().Be("Idle_Wary");
         live.Pose.Should().NotBeNull();
         _builder.Characters.Sampled.Select(static sample => sample.Time).Should().Equal(0, 0.25f, 0.5f);
-        _builder.Characters.Sampled.Should().OnlyContain(static sample => sample.Skeleton == "Characters/Humanoid.fvskeleton");
+        _builder.Characters.Sampled.Should().OnlyContain(static sample => sample.Skeleton == "Characters/Humanoid.slskeleton");
 
         live.IsLive = true;
         live.Tick(0.1f);

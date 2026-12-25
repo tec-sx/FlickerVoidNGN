@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>A timeline open in a tab over the Timelines view's lanes, marked while its edits are unsaved.</summary>
 public sealed partial class TimelineTab(string name) : ObservableObject

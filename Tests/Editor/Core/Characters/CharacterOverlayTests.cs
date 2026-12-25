@@ -1,12 +1,12 @@
 using System.Numerics;
+using Straylight.Editor.Core.Characters;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Tools.Builder.Formats;
 
-using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Components;
-
-namespace FlickerVoid.Editor.Core.Tests.Characters;
+namespace Straylight.Editor.Core.Tests.Characters;
 
 public sealed class CharacterOverlayTests
 {
@@ -29,7 +29,9 @@ public sealed class CharacterOverlayTests
     public void NamesLabelEveryJointWhereThePlaceStandsIt()
     {
         _builder.Overlay.ShowsNames = true;
-        _builder.Place = new Transform { Position = new Vector3(2, 0, 0) };
+        Transform place = Transform.Identity;
+        place.Position = new Vector3(2, 0, 0);
+        _builder.Place = place;
 
         _builder.Draw();
 
@@ -42,8 +44,8 @@ public sealed class CharacterOverlayTests
     [Fact]
     public void ADrivenTargetsWeightIsKeptBetweenNoneAndWholeAndIsNoneWithoutItsJointAsTheIkReadsIt()
     {
-        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
-        _builder.File.Ik.AnimationDriven["Arm.Right"] = new CharacterDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "hand_r" };
+        _builder.File.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.AnimationDriven["Arm.Right"] = new ActorDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "hand_r" };
 
         _builder.Draw();
 
@@ -58,9 +60,9 @@ public sealed class CharacterOverlayTests
     [Fact]
     public void ASocketIsLabelledAtItsOffsetFromItsJointAndADrivenTargetWithTheWeightItsJointGives()
     {
-        _builder.File.Sockets["Hand.Right"] = new CharacterSocket { Joint = "hand_r", Offset = new Vector3(0, 0, 0.1f) };
-        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
-        _builder.File.Ik.AnimationDriven["Arm.Right"] = new CharacterDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "foot_l" };
+        _builder.File.Sockets["Hand.Right"] = new ActorSocket { Joint = "hand_r", Offset = new Vector3(0, 0, 0.1f) };
+        _builder.File.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.AnimationDriven["Arm.Right"] = new ActorDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "foot_l" };
 
         _builder.Draw();
 
@@ -83,7 +85,7 @@ public sealed class CharacterOverlayTests
     {
         _builder.Overlay.ShowsJoints = false;
         _builder.Overlay.ShowsFootprints = false;
-        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "pelvis", End = "hand_r", Solver = IkSolver.ThreeBone };
+        _builder.File.Ik.Limbs["Arm.Right"] = new ActorLimb { Root = "pelvis", End = "hand_r", Solver = IkSolver.ThreeBone };
         int unchosen = _builder.Draw().Vertices.Length;
 
         _builder.Overlay.ChosenLimb = "Arm.Right";
@@ -104,7 +106,7 @@ public sealed class CharacterOverlayTests
         _builder.Overlay.ShowsFootprints = false;
         _builder.File.Ik.Look.Joints["spine"] = 0.4f;
         _builder.File.Ik.Look.Joints["head"] = 0.6f;
-        _builder.File.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
+        _builder.File.Ik.Limbs["Leg.Left"] = new ActorLimb { Root = "pelvis", End = "foot_l" };
         _builder.File.Ik.Feet.Left = "Leg.Left";
         _builder.File.Ik.Feet.Pelvis = false;
         int hidden = _builder.Draw().Vertices.Length;
@@ -130,8 +132,8 @@ public sealed class CharacterOverlayTests
         _builder.Overlay.ShowsJoints = false;
         _builder.Overlay.ShowsFootprints = false;
         _builder.Overlay.ShowsJiggle = true;
-        _builder.File.Jiggle["Hair"] = new CharacterJiggle { Joints = ["spine", "head"], Kind = JiggleKind.HalfCone, ConeAngle = 30 };
-        _builder.File.Parts["Chest"] = new CharacterPart { Kind = CharacterPartKind.Proxy, Joint = "spine", Shape = ProxyShape.Sphere, Radius = 0.2f };
+        _builder.File.Jiggle["Hair"] = new ActorJiggle { Joints = ["spine", "head"], Kind = JiggleKind.HalfCone, ConeAngle = 30 };
+        _builder.File.Parts["Chest"] = new ActorPart { Kind = ActorPartKind.Proxy, Joint = "spine", Shape = ProxyShape.Sphere, Radius = 0.2f };
         int unchosen = _builder.Draw().Vertices.Length;
         bool named = _builder.Overlay.Labels.Any(static label => label.Kind == CharacterLabelKind.Chain);
 
@@ -165,10 +167,10 @@ public sealed class CharacterOverlayTests
     public void EachFootTheFileNamesGetsItsLimbsEndMarkedAndAFootprintForelegsToo()
     {
         _builder.Overlay.ShowsJoints = false;
-        _builder.File.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
-        _builder.File.Ik.Limbs["Leg.Right"] = new CharacterLimb { Root = "pelvis", End = "foot_r" };
-        _builder.File.Ik.Limbs["Fore.Left"] = new CharacterLimb { Root = "spine", End = "head" };
-        _builder.File.Ik.Limbs["Fore.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.Limbs["Leg.Left"] = new ActorLimb { Root = "pelvis", End = "foot_l" };
+        _builder.File.Ik.Limbs["Leg.Right"] = new ActorLimb { Root = "pelvis", End = "foot_r" };
+        _builder.File.Ik.Limbs["Fore.Left"] = new ActorLimb { Root = "spine", End = "head" };
+        _builder.File.Ik.Limbs["Fore.Right"] = new ActorLimb { Root = "spine", End = "hand_r" };
         _builder.File.Ik.Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right", FrontLeft = "Fore.Left", FrontRight = "Fore.Right" };
 
         int footprints = _builder.Draw().Vertices.Length;
@@ -190,7 +192,7 @@ public sealed class CharacterOverlayTests
         _builder.Overlay.ShowsJoints = false;
         _builder.Overlay.ShowsFootprints = false;
         _builder.Overlay.ShowsJiggle = true;
-        _builder.File.Jiggle["Head"] = new CharacterJiggle { Joints = ["spine", "head"], ConeAngle = 30 };
+        _builder.File.Jiggle["Head"] = new ActorJiggle { Joints = ["spine", "head"], ConeAngle = 30 };
         OverlayVertex[] cone = _builder.Draw().Vertices.ToArray();
 
         _builder.File.Jiggle["Head"].Kind = kind;
@@ -206,7 +208,7 @@ public sealed class CharacterOverlayTests
         _builder.Overlay.ShowsJoints = false;
         _builder.Overlay.ShowsFootprints = false;
         _builder.Overlay.ShowsJiggle = true;
-        _builder.File.Jiggle["Head"] = new CharacterJiggle { Joints = ["spine", "head"], Kind = JiggleKind.Hinge, ConeAngle = 30 };
+        _builder.File.Jiggle["Head"] = new ActorJiggle { Joints = ["spine", "head"], Kind = JiggleKind.Hinge, ConeAngle = 30 };
 
         OverlayVertex[] hinge = _builder.Draw().Vertices.ToArray();
 
@@ -221,8 +223,8 @@ public sealed class CharacterOverlayTests
     {
         _builder.Overlay.ShowsJoints = false;
         _builder.Overlay.ShowsFootprints = false;
-        _builder.File.Jiggle["Head"] = new CharacterJiggle { Joints = ["spine", "head"] };
-        _builder.File.Parts["Chest"] = new CharacterPart { Kind = CharacterPartKind.Proxy, Joint = "spine", Shape = ProxyShape.Sphere };
+        _builder.File.Jiggle["Head"] = new ActorJiggle { Joints = ["spine", "head"] };
+        _builder.File.Parts["Chest"] = new ActorPart { Kind = ActorPartKind.Proxy, Joint = "spine", Shape = ProxyShape.Sphere };
         _builder.Overlay.ShowsJiggle = true;
         int jiggle = _builder.Draw().Vertices.Length;
 
@@ -238,16 +240,16 @@ public sealed class CharacterOverlayTests
     [Fact]
     public void TheLevelAndSkinningChosenAreTheMeshPreviewAndTheFileGivesTheirChoices()
     {
-        _builder.File.Lods.Add(new CharacterLod());
-        _builder.File.Lods.Add(new CharacterLod());
-        _builder.File.Skinning.Method = SkinMethod.Linear;
+        _builder.File.Lods.Add(new ActorLod());
+        _builder.File.Lods.Add(new ActorLod());
+        _builder.File.Skinning.Method = SkinMethodType.Linear;
 
         _builder.Overlay.Choose(_builder.File);
 
         _builder.Overlay.Levels.Should().Equal("Auto", "0", "1", "2");
-        _builder.Overlay.Preview.Should().Be(new MeshPreview(-1, SkinMethod.Linear));
+        _builder.Overlay.Preview.Should().Be(new MeshPreview(-1, SkinMethodType.Linear));
         _builder.Overlay.LevelIndex = 2;
         _builder.Overlay.MethodIndex = 0;
-        _builder.Overlay.Preview.Should().Be(new MeshPreview(1, SkinMethod.DualQuaternion));
+        _builder.Overlay.Preview.Should().Be(new MeshPreview(1, SkinMethodType.DualQuaternion));
     }
 }

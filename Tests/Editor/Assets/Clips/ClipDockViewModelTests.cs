@@ -1,9 +1,10 @@
-using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Tests.Clips;
+using Straylight.Editor.Assets.Clips;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Extensions.Character.Feet;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace Straylight.Editor.Assets.Tests.Clips;
 
 public sealed class ClipDockViewModelTests : IDisposable
 {

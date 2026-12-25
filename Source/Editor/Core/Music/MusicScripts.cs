@@ -1,6 +1,8 @@
 using System.Text.Json;
 
-namespace FlickerVoid.Editor.Core.Music;
+using Straylight.Engine.Services.Resources;
+
+namespace Straylight.Editor.Core.Music;
 
 /// <summary>Reads the tags a script asks the music for: its <c>askMusic</c> nodes and effects, wherever they are in its file.</summary>
 public static class MusicScripts
@@ -13,7 +15,7 @@ public static class MusicScripts
         List<string> asks = [];
         try
         {
-            using JsonDocument document = JsonDocument.Parse(json);
+            using JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
             Collect(document.RootElement, asks);
         }
         catch (JsonException)
@@ -56,12 +58,11 @@ public static class MusicScripts
         }
     }
 
-    /// <summary>Whether an object is an ask for a tag: of the ask type, with a tag, and not letting it go.</summary>
+    /// <summary>Whether an object is an ask for a tag: an <c>askMusic</c> effect with a tag (<c>releaseMusic</c> lets it go).</summary>
     private static bool IsAsk(JsonElement element)
     {
-        bool ask = element.TryGetProperty("$type", out JsonElement type) && type.ValueKind == JsonValueKind.String && type.GetString() == AskType;
+        bool ask = element.TryGetProperty("type", out JsonElement type) && type.ValueKind == JsonValueKind.String && type.GetString() == AskType;
         bool tagged = element.TryGetProperty("tag", out JsonElement tag) && tag.ValueKind == JsonValueKind.String;
-        bool releases = element.TryGetProperty("release", out JsonElement release) && release.ValueKind == JsonValueKind.True;
-        return ask && tagged && !releases;
+        return ask && tagged;
     }
 }

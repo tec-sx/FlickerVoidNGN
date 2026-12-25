@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Assets.Models;
+using Straylight.Editor.Assets.Models;
 
-namespace FlickerVoid.Editor.Assets.Tests.Models;
+namespace Straylight.Editor.Assets.Tests.Models;
 
 /// <summary>Writes a test model into a temporary folder and reads its facts.</summary>
 internal sealed class ModelFactsTestsBuilder : IDisposable

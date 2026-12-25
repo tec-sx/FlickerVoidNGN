@@ -1,0 +1,31 @@
+{
+  "profiles": {
+    "Courtyard": {
+      "commandName": "Project"
+    },
+    "Courtyard (debug page)": {
+      "commandName": "Project",
+      "commandLineArgs": "--set debug.Page=true"
+    },
+    "Courtyard (validation)": {
+      "commandName": "Project",
+      "commandLineArgs": "--validation"
+    },
+    "Courtyard (stress, profile)": {
+      "commandName": "Project",
+      "commandLineArgs": "--stress --profile"
+    },
+    "Courtyard (stress x2, profile)": {
+      "commandName": "Project",
+      "commandLineArgs": "--stress --profile --lights 400 --shadowed 16 --props 1200 --crowd 200 --fog 12"
+    },
+    "Courtyard (stress, debug page)": {
+      "commandName": "Project",
+      "commandLineArgs": "--stress --set debug.Page=true"
+    },
+    "Courtyard (headless)": {
+      "commandName": "Project",
+      "commandLineArgs": "--headless"
+    }
+  }
+}

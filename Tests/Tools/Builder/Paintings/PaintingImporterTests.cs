@@ -1,9 +1,10 @@
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Tools.Builder.Tests.Paintings;
+namespace Straylight.Tools.Builder.Tests.Paintings;
 
 public sealed class PaintingImporterTests : IDisposable
 {
@@ -84,8 +85,8 @@ public sealed class PaintingImporterTests : IDisposable
 
         report.Failed.Should().BeEmpty();
         DdsImage relief = _files.ReadOutput("Wall.relief.dds");
-        relief.Format.Should().Be(PixelFormat.Bc7UNorm);
-        ColorRgba32[] texels = DecodeTop(relief);
+        relief.Format.Should().Be(PixelFormat.Bc4UNorm);
+        ColorRgba32[] texels = DecodeRelief(relief, 2);
         texels[0].r.Should().BeInRange(0, 5);
         texels[1].r.Should().BeInRange(122, 133);
     }
@@ -103,7 +104,7 @@ public sealed class PaintingImporterTests : IDisposable
         BuildReport report = _files.BuildAll(builder);
 
         report.Failed.Should().BeEmpty();
-        ColorRgba32[] texels = DecodeTop(_files.ReadOutput("Wall.relief.dds"), 4);
+        ColorRgba32[] texels = DecodeRelief(_files.ReadOutput("Wall.relief.dds"), 4);
         texels[1].r.Should().BeInRange(59, 69);
         texels[2].r.Should().BeInRange(122, 133);
     }
@@ -143,6 +144,12 @@ public sealed class PaintingImporterTests : IDisposable
         BuildReport report = _files.BuildAll(builder);
 
         report.Failed.Should().ContainSingle().Which.Path.Should().Be("Broken.reb");
+    }
+
+    private static ColorRgba32[] DecodeRelief(DdsImage image, int count)
+    {
+        BcDecoder decoder = new();
+        return decoder.DecodeRaw(image.Data[..8], 4, 4, CompressionFormat.Bc4)[..count];
     }
 
     private static ColorRgba32[] DecodeTop(DdsImage image, int count = 2)

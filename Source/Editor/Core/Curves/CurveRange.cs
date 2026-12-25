@@ -2,9 +2,9 @@ using System.ComponentModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Timelines;
+using Straylight.Editor.Core.Timelines;
 
-namespace FlickerVoid.Editor.Core.Curves;
+namespace Straylight.Editor.Core.Curves;
 
 /// <summary>
 /// The part of time and value the curve view shows on its screen: time runs across, value upward. Its time half is a shared

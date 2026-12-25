@@ -1,8 +1,9 @@
 using System.Text.Json;
 
-using FlickerVoid.Editor.Persistence.Projects;
+using Straylight.Editor.Core.Viewports;
+using Straylight.Editor.Persistence.Projects;
 
-namespace FlickerVoid.Editor.Persistence.Layout;
+namespace Straylight.Editor.Persistence.Layout;
 
 /// <summary>
 /// How the user arranged the main window's panels, kept in a file of the user's (by default FlickerVoid/Editor/Layout.json in local
@@ -25,6 +26,8 @@ public sealed class EditorLayout
 
     private readonly string _file;
     private readonly EditorLayoutFile _layout;
+    private bool _resizing;
+    private bool _pending;
 
     public EditorLayout(string file)
     {
@@ -109,6 +112,28 @@ public sealed class EditorLayout
         }
     }
 
+    /// <summary>How the viewport draws the scene in Composition, the game's look at first; saved as it changes.</summary>
+    public ViewportShading CompositionShading
+    {
+        get { return _layout.CompositionShading; }
+        set
+        {
+            _layout.CompositionShading = value;
+            Save();
+        }
+    }
+
+    /// <summary>How the viewport draws the scene in Greybox, flat at first; saved as it changes.</summary>
+    public ViewportShading GreyboxShading
+    {
+        get { return _layout.GreyboxShading; }
+        set
+        {
+            _layout.GreyboxShading = value;
+            Save();
+        }
+    }
+
     /// <summary>The entity the binding of the setup's timeline is previewed with, or null when none was chosen.</summary>
     public TimelineStandIn? GetStandIn(string setup, string timeline, string binding)
     {
@@ -140,18 +165,52 @@ public sealed class EditorLayout
         Save();
     }
 
+    /// <summary>The key bindings changed from their defaults, by binding id.</summary>
+    public IReadOnlyDictionary<string, string> KeyBindings
+    {
+        get { return _layout.KeyBindings; }
+    }
+
+    /// <summary>Keeps the key bindings changed from their defaults; saved at once.</summary>
+    public void SetKeyBindings(Dictionary<string, string> changes)
+    {
+        _layout.KeyBindings = changes;
+        Save();
+    }
+
     public static string GetDefaultFile()
     {
         string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(data, "FlickerVoid", "Editor", "Layout.json");
     }
 
+    public void BeginResize()
+    {
+        _resizing = true;
+    }
+
+    public void EndResize()
+    {
+        _resizing = false;
+        if (_pending)
+        {
+            Save();
+        }
+    }
+
     private void Save()
     {
+        if (_resizing)
+        {
+            _pending = true;
+            return;
+        }
+
         string json = JsonSerializer.Serialize(_layout, EditorJsonContext.Default.EditorLayoutFile);
         string folder = Path.GetDirectoryName(_file)!;
         Directory.CreateDirectory(folder);
         File.WriteAllText(_file, json);
+        _pending = false;
     }
 
     private static EditorLayoutFile Read(string file)

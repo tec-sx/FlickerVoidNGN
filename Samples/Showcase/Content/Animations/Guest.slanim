@@ -1,0 +1,21 @@
+{
+  "skeleton": "Kits/Creatures/Biped/Humanoid.slskeleton",
+  "scopes": ["FullBody"],
+  "nodes": [
+    { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },
+    { "type": "limbIk", "id": "leg_left", "limb": "Leg.Left", "x": 260, "y": 80 },
+    { "type": "limbIk", "id": "leg_right", "limb": "Leg.Right", "x": 480, "y": 80 },
+    { "type": "limbIk", "id": "arm_left", "limb": "Arm.Left", "x": 700, "y": 80 },
+    { "type": "limbIk", "id": "arm_right", "limb": "Arm.Right", "x": 920, "y": 80 },
+    { "type": "look", "id": "look", "x": 1140, "y": 80 },
+    { "type": "output", "id": "output", "x": 1360, "y": 80 }
+  ],
+  "links": [
+    { "from": "body", "to": "leg_left", "input": "Pose" },
+    { "from": "leg_left", "to": "leg_right", "input": "Pose" },
+    { "from": "leg_right", "to": "arm_left", "input": "Pose" },
+    { "from": "arm_left", "to": "arm_right", "input": "Pose" },
+    { "from": "arm_right", "to": "look", "input": "Pose" },
+    { "from": "look", "to": "output", "input": "Pose" }
+  ]
+}

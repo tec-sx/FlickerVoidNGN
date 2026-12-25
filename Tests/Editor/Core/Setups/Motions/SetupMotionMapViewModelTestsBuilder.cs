@@ -1,16 +1,17 @@
-using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Motions;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Motions;
+namespace Straylight.Editor.Core.Tests.Setups.Motions;
 
 internal sealed class SetupMotionMapViewModelTestsBuilder
 {
-    public const string Path = "Characters/Humanoid.fvanim";
-    public const string Protagonist = "Characters/Protagonist.fvmotions";
-    public const string Humanoid = "Characters/Humanoid.fvmotions";
+    public const string Path = "Characters/Humanoid.slanim";
+    public const string Protagonist = "Characters/Protagonist.slmotions";
+    public const string Humanoid = "Characters/Humanoid.slmotions";
 
     public SetupMotionMapViewModelTestsBuilder()
     {
@@ -26,7 +27,7 @@ internal sealed class SetupMotionMapViewModelTestsBuilder
 
     public List<string> Statuses { get; } = [];
 
-    public IReadOnlyList<string> Files { get; set; } = ["Characters/Idle/Idle.fvclip", "Characters/Guard.fvmotions"];
+    public IReadOnlyList<string> Files { get; set; } = ["Characters/Idle/Idle.slclip", "Characters/Guard.slmotions"];
 
     public MotionMapFile Top => Maps.Files[Protagonist];
 
@@ -39,7 +40,7 @@ internal sealed class SetupMotionMapViewModelTestsBuilder
 
     private static IReadOnlyList<string> Asks(string motion) => motion == "Idle" ? ["Residents.Rest"] : [];
 
-    private static string Describe(string path) => path.EndsWith(".fvclip", StringComparison.Ordinal) ? "4.20 s, loop" : "";
+    private static string Describe(string path) => path.EndsWith(".slclip", StringComparison.Ordinal) ? "4.20 s, loop" : "";
 
     private static PoseGraphFile CreateSetup()
     {
@@ -57,7 +58,7 @@ internal sealed class SetupMotionMapViewModelTestsBuilder
     private static MotionMapFile CreateProtagonist()
     {
         MotionMapFile map = new();
-        map.Motions["Idle"] = [Entry("Idle_Lantern_Wary", "Characters/Idle/Idle_Lantern_Wary.fvclip", "Carry.Lantern", "Mood.Wary")];
+        map.Motions["Idle"] = [Entry("Idle_Lantern_Wary", "Characters/Idle/Idle_Lantern_Wary.slclip", "Carry.Lantern", "Mood.Wary")];
         map.Motions["Use.Door"] = [Timeline("Use.Door_OneHand", "Carry.Lantern")];
         return map;
     }
@@ -67,16 +68,16 @@ internal sealed class SetupMotionMapViewModelTestsBuilder
         MotionMapFile map = new();
         map.Motions["Idle"] =
         [
-            Entry("Idle_Lantern", "Characters/Idle/Idle_Lantern.fvclip", "Carry.Lantern"),
-            Entry("Idle_Wary", "Characters/Idle/Idle_Wary.fvclip", "Mood.Wary"),
-            Entry("Idle_Hurt", "Characters/Idle/Idle_Hurt.fvclip", "Injury.Leg"),
-            Entry("Idle", "Characters/Idle/Idle.fvclip"),
+            Entry("Idle_Lantern", "Characters/Idle/Idle_Lantern.slclip", "Carry.Lantern"),
+            Entry("Idle_Wary", "Characters/Idle/Idle_Wary.slclip", "Mood.Wary"),
+            Entry("Idle_Hurt", "Characters/Idle/Idle_Hurt.slclip", "Injury.Leg"),
+            Entry("Idle", "Characters/Idle/Idle.slclip"),
         ];
         map.Motions["Move"] =
         [
-            Entry("Locomotion_Lantern", "Characters/Locomotion/Locomotion_Lantern.fvblend", "Carry.Lantern"),
-            Entry("Locomotion_Hurt", "Characters/Locomotion/Locomotion_Hurt.fvblend", "Injury.Leg"),
-            Entry("Locomotion", "Characters/Locomotion/Locomotion.fvblend"),
+            Entry("Locomotion_Lantern", "Characters/Locomotion/Locomotion_Lantern.slblend", "Carry.Lantern"),
+            Entry("Locomotion_Hurt", "Characters/Locomotion/Locomotion_Hurt.slblend", "Injury.Leg"),
+            Entry("Locomotion", "Characters/Locomotion/Locomotion.slblend"),
         ];
         map.Motions["Use.Door"] = [Timeline("Use.Door")];
         return map;
@@ -84,11 +85,11 @@ internal sealed class SetupMotionMapViewModelTestsBuilder
 
     private static MotionEntry Entry(string name, string plays, params string[] tags)
     {
-        return new MotionEntry { Name = name, Plays = plays, Tags = [.. tags.Select(static tag => new Tag(tag))] };
+        return new MotionEntry { Name = name, Plays = plays, Tags = [.. tags.Select(static tag => SetupTags.Get(tag))] };
     }
 
     private static MotionEntry Timeline(string name, params string[] tags)
     {
-        return new MotionEntry { Name = name, Timeline = name, Tags = [.. tags.Select(static tag => new Tag(tag))] };
+        return new MotionEntry { Name = name, Timeline = name, Tags = [.. tags.Select(static tag => SetupTags.Get(tag))] };
     }
 }

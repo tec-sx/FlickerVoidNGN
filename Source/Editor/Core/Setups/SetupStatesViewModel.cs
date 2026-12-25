@@ -2,14 +2,14 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Framework.Rules;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>
 /// The setup editor's States view (board 10): one machine of the setup on the canvas, its states with the variations the motion
@@ -30,9 +30,10 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
     private readonly PoseGraphFile _setup;
     private readonly Action _edited;
     private readonly Func<MotionStack> _motions;
+    private readonly SetupTypes _types;
 
     /// <summary>The kinds of file a state plays straight.</summary>
-    private static readonly string[] s_playable = [".fvclip", ".fvblend"];
+    private static readonly string[] s_playable = [".slclip", ".slblend"];
 
     /// <param name="setup">The setup file, edited in place.</param>
     /// <param name="edited">Told after each edit.</param>
@@ -42,10 +43,12 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         PoseGraphFile setup,
         Action edited,
         Func<MotionStack>? motions = null,
-        Func<IReadOnlyList<string>, IReadOnlyList<string>>? files = null)
+        Func<IReadOnlyList<string>, IReadOnlyList<string>>? files = null,
+        SetupTypes? types = null)
     {
         _setup = setup;
         _edited = edited;
+        _types = types ?? new SetupTypes();
         _motions = motions ?? (static () => MotionStack.Empty);
         Func<IReadOnlyList<string>, IReadOnlyList<string>> find = files ?? (static _ => []);
         PlaysPicker = new AssetPickerViewModel(() => find(s_playable), true, ChoosePlays);
@@ -487,9 +490,9 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
             return;
         }
 
-        Condition condition = kind switch
+        AnimationCondition condition = kind switch
         {
-            SetupConditionKind.Tag => new AnimationTagCondition { Tag = new Tag("Tag") },
+            SetupConditionKind.Tag => new AnimationTagCondition { Tag = _types.GetTag("Tag") },
             SetupConditionKind.Done => new StateDoneCondition(),
             _ => new ParameterCondition { Parameter = Parameters.FirstOrDefault() ?? "" },
         };
@@ -666,7 +669,7 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
 
             foreach (MotionEntry entry in entries)
             {
-                string tags = entry.Tags.Count > 0 ? string.Join(", ", entry.Tags) : SetupStateRow.Default;
+                string tags = entry.Tags.Count > 0 ? string.Join(", ", entry.Tags.Select(static tag => SetupTags.Name(tag))) : SetupStateRow.Default;
                 rows.Add(new SetupStateRow(entry.Name, tags, true));
             }
         }
@@ -773,7 +776,7 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         double endX = rightward ? to.X : to.X + to.Width;
         double startY = Facing(from, to) + offset;
         double endY = Facing(to, from) + offset;
-        string label = SetupLabels.Describe(transition);
+        string label = SetupLabels.Describe(_types, transition);
         return new SetupArrow(transition, label, new FlowPoint(startX, startY), new FlowPoint(endX, endY));
     }
 
@@ -845,7 +848,7 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
             arrow.IsSelected = row is not null && ReferenceEquals(arrow.Transition, row.Transition);
         }
 
-        Conditions = row is null ? [] : [.. row.Transition.Conditions.Select(condition => new SetupConditionRow(condition, TransitionChanged))];
+        Conditions = row is null ? [] : [.. row.Transition.Conditions.Select(condition => new SetupConditionRow(_types, condition, TransitionChanged))];
     }
 
     private void ListTransitions()
@@ -890,7 +893,7 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
     private SetupTransitionRow CreateRow(SetupTransition transition)
     {
         bool fromGroup = Current?.Groups.ContainsKey(transition.From) ?? false;
-        string label = SetupLabels.Describe(transition);
+        string label = SetupLabels.Describe(_types, transition);
         return new SetupTransitionRow(transition, transition.To, label, fromGroup);
     }
 

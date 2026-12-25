@@ -1,0 +1,6 @@
+{ "type": "interactable", "id": "Interactable.Seat", "name": { "key": "Interactable.Seat.Name", "text": "Bench" }, "kind": "Thing.Seat",
+  "offers": [
+    { "action": "Interaction.Action.Sit", "display": { "key": "Interactable.Seat.Sit", "text": "Sit down" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "seatFree" }, { "type": "sits", "not": true } ], "effects": [ { "type": "sit" } ] },
+    { "action": "Interaction.Action.GetUp", "display": { "key": "Interactable.Seat.GetUp", "text": "Get up" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "sits" } ], "effects": [ { "type": "standUp" } ] } ] }

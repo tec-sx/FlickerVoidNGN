@@ -1,0 +1,11 @@
+// The same, knocked: scraped to the steel, rusting round it.
+{
+  "parent": "Extensions/Vehicles/Materials/Cream Paint.slmat",
+  "parameters": {
+    "specular": 0.5,
+    "glossiness": 0.35,
+    "rust": "Extensions/Vehicles/Materials/Dents.png",
+    "rustTint": [1, 1, 1],
+    "rustAmount": 1
+  }
+}

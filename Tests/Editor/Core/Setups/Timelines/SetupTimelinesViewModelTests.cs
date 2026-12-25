@@ -1,12 +1,14 @@
-using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
+using Straylight.Framework.Rules;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Editor.Core.Timelines;
+using Straylight.Framework.Animation.Clips;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Timelines;
 
-using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
+using TimelineLane = Straylight.Framework.Animation.Timelines.TimelineLane;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 public sealed class SetupTimelinesViewModelTests
 {
@@ -461,7 +463,7 @@ public sealed class SetupTimelinesViewModelTests
 
         builder.Door.AtEnd.Should().Be(TimelineEnd.Hold);
         builder.Door.CanBeCut.Should().BeFalse();
-        builder.Door.Motion.Name.Should().Be("Use.Gate");
+        SetupTags.Name(builder.Door.Motion).Should().Be("Use.Gate");
         builder.Door.CutUntil.Should().Be("Door.Opened");
         builder.Edits.Should().Be(4);
     }
@@ -484,7 +486,7 @@ public sealed class SetupTimelinesViewModelTests
         timelines.MotionChoices.Should().BeSameAs(motions);
         timelines.CutUntilChoices.Should().BeSameAs(cuts);
         timelines.TargetChoices.Should().BeSameAs(targets);
-        builder.Door.Motion.Name.Should().Be("Use.Door");
+        SetupTags.Name(builder.Door.Motion).Should().Be("Use.Door");
         builder.Door.CutUntil.Should().Be("Interact.Use");
         builder.Edits.Should().Be(1);
     }
@@ -520,7 +522,7 @@ public sealed class SetupTimelinesViewModelTests
         builder.Door.Lanes.Select(static lane => lane.Binding).Should().Equal("Actor", "Actor", "Actor", "Actor", "Actor", "Gate", "Gate");
         builder.HandToHandle.Target.Binding.Should().Be("Gate");
         ((ReachClip)builder.Door.Lanes[3].Clips[0]).Target.Binding.Should().Be("Gate");
-        builder.Door.Stance!.At.Binding.Should().Be("Gate");
+        TimelineStances.Get(builder.Door)!.At.Binding.Should().Be("Gate");
         timelines.Bindings.Select(static row => row.Name).Should().Equal("Actor", "Gate");
         timelines.SelectedBinding!.Name.Should().Be("Gate");
         timelines.Rows[6].Title.Should().Be("Gate");
@@ -537,7 +539,7 @@ public sealed class SetupTimelinesViewModelTests
 
         timelines.BindingAccepts = "Interactable.Door";
 
-        builder.Door.Bindings[1].Accepts.Name.Should().Be("Interactable.Door");
+        SetupTags.Name(builder.Door.Bindings[1].Accepts).Should().Be("Interactable.Door");
         timelines.Bindings[1].Detail.Should().Be("Interactable.Door");
         timelines.PreviewBindings[1].Choices.Select(static choice => choice.Label).Should().Equal("Cellar Door", "Coaching Inn · storey.0.door.4");
 
@@ -575,9 +577,9 @@ public sealed class SetupTimelinesViewModelTests
 
         timelines.AddStance();
 
-        builder.Door.Stance.Should().NotBeNull();
-        builder.Door.Stance!.At.Should().Match<TimelinePlace>(static at => at.Binding == "Door" && at.Place == TimelinePlace.Reach);
-        builder.Door.Stance.Limb.Should().Be("Arm.Right");
+        TimelineStances.Get(builder.Door).Should().NotBeNull();
+        TimelineStances.Get(builder.Door)!.At.Should().Match<TimelinePlace>(static at => at.Binding == "Door" && at.Place == TimelinePlace.Reach);
+        TimelineStances.Get(builder.Door)!.Limb.Should().Be("Arm.Right");
         timelines.HasStance.Should().BeTrue();
         timelines.StanceAt.Should().Be("Door · Reach");
         timelines.StanceAtChoices.Should().StartWith("Door · Reach").And.Contain("Door");
@@ -587,13 +589,13 @@ public sealed class SetupTimelinesViewModelTests
         timelines.StanceDistance = 0.8;
         timelines.StanceAt = "Door";
 
-        builder.Door.Stance.Limb.Should().Be("Arm.Left");
-        builder.Door.Stance.Distance.Should().BeApproximately(0.8f, 1e-6f);
-        builder.Door.Stance.At.Place.Should().BeEmpty();
+        TimelineStances.Get(builder.Door)!.Limb.Should().Be("Arm.Left");
+        TimelineStances.Get(builder.Door)!.Distance.Should().BeApproximately(0.8f, 1e-6f);
+        TimelineStances.Get(builder.Door)!.At.Place.Should().BeEmpty();
 
         timelines.RemoveStance();
 
-        builder.Door.Stance.Should().BeNull();
+        TimelineStances.Get(builder.Door).Should().BeNull();
         timelines.HasStance.Should().BeFalse();
         builder.Edits.Should().Be(5);
     }
@@ -708,7 +710,7 @@ public sealed class SetupTimelinesViewModelTests
         timelines.PaletteChoices.Single(static choice => choice.Name == "Other side").Run();
 
         timelines.OtherSide.Should().BeTrue();
-        builder.Door.Stance.Should().NotBeNull();
+        TimelineStances.Get(builder.Door).Should().NotBeNull();
     }
 
     [Fact]

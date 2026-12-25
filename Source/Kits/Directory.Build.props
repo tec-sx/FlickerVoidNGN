@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- The kits (Docs/Kits.md), with their own banned list. -->
+  <PropertyGroup>
+    <LevelBannedSymbols>$(MSBuildThisFileDirectory)BannedSymbols.txt</LevelBannedSymbols>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../Levels.props" />
+</Project>

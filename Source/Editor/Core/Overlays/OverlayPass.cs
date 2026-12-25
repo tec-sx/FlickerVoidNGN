@@ -1,16 +1,17 @@
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Straylight.Engine.Graphics.Buffers;
+using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Devices;
+using Straylight.Engine.Graphics.Pipelines;
+using Straylight.Engine.Graphics.Rendering;
+using Straylight.Engine.Graphics.Samplers;
+using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
 
-using FlickerVoid.EngineLegacy.Graphics.Buffers;
-using FlickerVoid.EngineLegacy.Graphics.Commands;
-using FlickerVoid.EngineLegacy.Graphics.Devices;
-using FlickerVoid.EngineLegacy.Graphics.Pipelines;
-using FlickerVoid.EngineLegacy.Graphics.Samplers;
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering;
-using FlickerVoid.EngineLegacy.Rendering.Pipeline;
-
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
 /// Draws the overlay over the finished image, in front of everything: its triangles, then its icons. Add it last. Each frame's
@@ -18,49 +19,55 @@ namespace FlickerVoid.Editor.Core.Overlays;
 /// </summary>
 public sealed class OverlayPass : IRenderPass
 {
-    private const int FramesInFlight = SceneRenderer.MaxFramesInFlight;
+    /// <summary>Where the editor's shaders and icons are built to, among the game's content.</summary>
+    public const string Folder = "Editor";
 
-    private readonly IGraphicsDevice _device;
-    private readonly IPipeline _shapes;
-    private readonly IPipeline _iconPipeline;
-    private readonly ISampler _sampler;
-    private readonly Dictionary<EditorIcon, ITexture> _iconTextures = [];
-    private readonly IBuffer?[] _vertexBuffers = new IBuffer?[FramesInFlight];
-    private readonly IBuffer?[] _iconBuffers = new IBuffer?[FramesInFlight];
-    private readonly List<OverlayIconData> _iconData = [];
-    private int _slot;
+    private readonly GraphicsDevice _device;
+    private readonly GpuPipeline _shapes;
+    private readonly GpuPipeline _iconPipeline;
+    private readonly GpuSampler _sampler;
+    private readonly Dictionary<EditorIcon, GpuTexture> _iconTextures = new Dictionary<EditorIcon, GpuTexture>();
+    private readonly List<GpuBuffer?> _vertexBuffers = new List<GpuBuffer?>();
+    private readonly List<GpuBuffer?> _iconBuffers = new List<GpuBuffer?>();
+    private readonly List<OverlayIconData> _iconData = new List<OverlayIconData>();
+    private readonly ColorTarget[] _target = new ColorTarget[1];
 
-    /// <summary>Creates the pass with the icons the content build put in the folder, as &lt;icon&gt;.dds.</summary>
-    public OverlayPass(IGraphicsDevice device, ShaderLibrary shaders, PixelFormat colorFormat, string iconFolder)
+    /// <summary>Creates the pass with the shaders and the icons the content build put in <see cref="Folder"/>, the icons as &lt;icon&gt;.dds.</summary>
+    public OverlayPass(GraphicsDevice device, ResourceManager resources, PixelFormat colorFormat)
     {
         _device = device;
-        GraphicsPipelineDescription shapes = new()
-        {
-            VertexShader = shaders.Load("Overlay", "VertexMain"),
-            PixelShader = shaders.Load("Overlay", "PixelMain"),
-            ColorFormats = [colorFormat],
-            CullMode = CullMode.None,
-            Blend = BlendMode.AlphaBlend,
-            Name = "Overlay",
-        };
+        ShaderLibrary shaders = new ShaderLibrary(resources, Folder);
+        PixelFormat[] formats = new PixelFormat[] { colorFormat };
+        ShaderBytecode vertex = shaders.Load("Overlay", "VertexMain");
+        ShaderBytecode pixel = shaders.Load("Overlay", "PixelMain");
+        GraphicsPipelineDescription shapes = new GraphicsPipelineDescription(vertex, pixel, formats);
+        shapes.CullMode = CullMode.None;
+        shapes.Blend = BlendMode.AlphaBlend;
+        shapes.Name = "Overlay";
         _shapes = device.CreateGraphicsPipeline(shapes);
-        GraphicsPipelineDescription icons = shapes with
-        {
-            VertexShader = shaders.Load("Icon", "VertexMain"),
-            PixelShader = shaders.Load("Icon", "PixelMain"),
-            Name = "Overlay icons",
-        };
+        ShaderBytecode iconVertex = shaders.Load("Icon", "VertexMain");
+        ShaderBytecode iconPixel = shaders.Load("Icon", "PixelMain");
+        GraphicsPipelineDescription icons = new GraphicsPipelineDescription(iconVertex, iconPixel, formats);
+        icons.CullMode = CullMode.None;
+        icons.Blend = BlendMode.AlphaBlend;
+        icons.Name = "Overlay icons";
         _iconPipeline = device.CreateGraphicsPipeline(icons);
-        SamplerDescription sampler = new(SamplerFilter.Linear, SamplerAddressMode.Clamp);
+        SamplerDescription sampler = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Clamp);
         _sampler = device.CreateSampler(sampler);
-        foreach (EditorIcon icon in Enum.GetValues<EditorIcon>())
+        EditorIcon[] all = Enum.GetValues<EditorIcon>();
+        for (int index = 0; index < all.Length; index++)
         {
-            _iconTextures[icon] = LoadIcon(iconFolder, icon);
+            _iconTextures[all[index]] = LoadIcon(resources, all[index]);
         }
     }
 
+    public string Name
+    {
+        get { return "Overlay"; }
+    }
+
     /// <summary>What the next frames draw; fill it before rendering.</summary>
-    public OverlayBuilder Overlay { get; } = new();
+    public OverlayBuilder Overlay { get; } = new OverlayBuilder();
 
     public void Prepare(RenderContext context)
     {
@@ -75,20 +82,22 @@ public sealed class OverlayPass : IRenderPass
             return;
         }
 
-        _slot = (_slot + 1) % FramesInFlight;
-        ICommandList commands = context.Commands;
-        commands.Barrier(context.ColorTarget, ResourceState.RenderTarget);
-        ColorTarget color = new(context.ColorTarget, LoadAction.Load);
-        commands.BeginRendering([color]);
-        commands.SetViewport(new Viewport(0, 0, context.Width, context.Height));
+        int slot = context.FrameSlot;
+        CommandList commands = context.Commands;
+        GpuTexture output = context.ColorTarget;
+        commands.Barrier(output, ResourceState.RenderTarget);
+        _target[0] = new ColorTarget(output, LoadAction.Load);
+        commands.BeginRendering(_target);
+        Viewport viewport = new Viewport(0, 0, context.Width, context.Height);
+        commands.SetViewport(viewport);
         commands.SetScissor(0, 0, context.Width, context.Height);
         Matrix4x4 viewProjection = context.View.ViewProjection;
         if (vertices.Length > 0)
         {
             ReadOnlySpan<byte> vertexBytes = MemoryMarshal.AsBytes(vertices);
-            IBuffer buffer = Upload(_vertexBuffers, vertexBytes, "Overlay");
+            GpuBuffer buffer = Upload(_vertexBuffers, slot, vertexBytes, "Overlay");
             commands.SetPipeline(_shapes);
-            OverlayConstants constants = new(viewProjection, buffer.BindlessIndex);
+            OverlayConstants constants = new OverlayConstants(viewProjection, buffer.BindlessIndex);
             commands.PushConstants(constants);
             commands.Draw(vertices.Length);
         }
@@ -97,10 +106,10 @@ public sealed class OverlayPass : IRenderPass
         {
             ReadOnlySpan<OverlayIconData> data = BuildIconData(icons);
             ReadOnlySpan<byte> iconBytes = MemoryMarshal.AsBytes(data);
-            IBuffer buffer = Upload(_iconBuffers, iconBytes, "Overlay icons");
+            GpuBuffer buffer = Upload(_iconBuffers, slot, iconBytes, "Overlay icons");
             commands.SetPipeline(_iconPipeline);
-            Vector2 targetSize = new(context.Width, context.Height);
-            IconConstants constants = new(viewProjection, buffer.BindlessIndex, _sampler.BindlessIndex, targetSize);
+            Vector2 targetSize = new Vector2(context.Width, context.Height);
+            IconConstants constants = new IconConstants(viewProjection, buffer.BindlessIndex, _sampler.BindlessIndex, targetSize);
             commands.PushConstants(constants);
             commands.Draw(icons.Length * 6);
         }
@@ -110,17 +119,9 @@ public sealed class OverlayPass : IRenderPass
 
     public void Dispose()
     {
-        foreach (IBuffer? buffer in _vertexBuffers)
-        {
-            buffer?.Dispose();
-        }
-
-        foreach (IBuffer? buffer in _iconBuffers)
-        {
-            buffer?.Dispose();
-        }
-
-        foreach (ITexture texture in _iconTextures.Values)
+        Release(_vertexBuffers);
+        Release(_iconBuffers);
+        foreach (GpuTexture texture in _iconTextures.Values)
         {
             texture.Dispose();
         }
@@ -130,42 +131,71 @@ public sealed class OverlayPass : IRenderPass
         _shapes.Dispose();
     }
 
-    private ITexture LoadIcon(string folder, EditorIcon icon)
+    private GpuTexture LoadIcon(ResourceManager resources, EditorIcon icon)
     {
-        string path = Path.Combine(folder, $"{icon}.dds");
-        DdsImage image;
-        using (FileStream stream = File.OpenRead(path))
+        string path = Folder + "/Icons/" + icon.ToString() + DdsFile.Extension;
+        byte[] file = resources.ReadBytes(path);
+        TextureDescription description;
+        string? problem;
+        if (!DdsFile.TryRead(file, out description, out problem))
         {
-            image = DdsImage.Read(stream);
+            throw new ResourceException(path, path + ": " + problem, null);
         }
 
-        TextureDescription description = image.Describe(TextureUsage.ShaderRead) with { Name = $"{icon} icon" };
-        return _device.CreateTexture(description, image.Data);
+        description.Usage = TextureUsage.ShaderRead;
+        description.Name = icon.ToString() + " icon";
+        ReadOnlySpan<byte> data = new ReadOnlySpan<byte>(file, DdsFile.HeaderSize, file.Length - DdsFile.HeaderSize);
+        return _device.CreateTexture(in description, data);
     }
 
     private ReadOnlySpan<OverlayIconData> BuildIconData(ReadOnlySpan<OverlayIcon> icons)
     {
         _iconData.Clear();
-        foreach (OverlayIcon icon in icons)
+        for (int index = 0; index < icons.Length; index++)
         {
-            ITexture texture = _iconTextures[icon.Icon];
+            OverlayIcon icon = icons[index];
+            GpuTexture texture = _iconTextures[icon.Icon];
             _iconData.Add(new OverlayIconData(icon.Position, EditorIcons.SizePixels, icon.Color, texture.BindlessIndex));
         }
 
         return CollectionsMarshal.AsSpan(_iconData);
     }
 
-    private IBuffer Upload(IBuffer?[] buffers, ReadOnlySpan<byte> bytes, string name)
+    private static void Release(List<GpuBuffer?> buffers)
     {
-        IBuffer? buffer = buffers[_slot];
+        for (int index = 0; index < buffers.Count; index++)
+        {
+            GpuBuffer? buffer = buffers[index];
+            if (buffer is not null)
+            {
+                buffer.Dispose();
+            }
+        }
+
+        buffers.Clear();
+    }
+
+    private GpuBuffer Upload(List<GpuBuffer?> buffers, int slot, ReadOnlySpan<byte> bytes, string name)
+    {
+        while (buffers.Count <= slot)
+        {
+            buffers.Add(null);
+        }
+
+        GpuBuffer? buffer = buffers[slot];
         if (buffer is null || buffer.Description.Size < bytes.Length)
         {
             // The device releases a disposed buffer only after the GPU finishes the work already submitted, which may still read it.
-            buffer?.Dispose();
+            if (buffer is not null)
+            {
+                buffer.Dispose();
+            }
+
             long capacity = (long)BitOperations.RoundUpToPowerOf2((ulong)bytes.Length);
-            BufferDescription description = new(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload) { Name = $"{name} {_slot}" };
-            buffer = _device.CreateBuffer(description);
-            buffers[_slot] = buffer;
+            BufferDescription description = new BufferDescription(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload);
+            description.Name = name + " " + slot;
+            buffer = _device.CreateBuffer(in description);
+            buffers[slot] = buffer;
         }
 
         buffer.Write(bytes, 0);

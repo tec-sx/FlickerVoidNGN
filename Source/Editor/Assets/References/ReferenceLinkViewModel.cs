@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>
 /// A wire from the card that names to the card it names, left to right, from a row when an open group's file names; one wire

@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:Straylight.Editor.Assets"
+             x:Class="Straylight.Editor.Assets.AssetThumbnailView"
+             x:Name="Tile" IsHitTestVisible="False">
+  <Panel>
+    <StackPanel VerticalAlignment="Center" Spacing="3"
+                IsVisible="{Binding #Tile.Preview.Image, Converter={x:Static ObjectConverters.IsNull}}">
+      <PathIcon Classes="tileIcon thin" Data="{Binding #Tile.Preview.Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                Foreground="{Binding #Tile.Preview.Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+      <TextBlock Classes="small" HorizontalAlignment="Center" Text="Loading…" IsVisible="{Binding #Tile.Preview.IsLoading}" />
+      <TextBlock x:Name="Failure" Classes="small" HorizontalAlignment="Center" Text="Preview failed"
+                 Foreground="{StaticResource EditorWarningBrush}" IsVisible="{Binding #Tile.Preview.HasFailed}" />
+    </StackPanel>
+    <Image Stretch="Uniform" Source="{Binding #Tile.Preview.Image}" />
+  </Panel>
+</UserControl>

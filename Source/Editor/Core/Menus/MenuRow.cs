@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Menus;
+namespace Straylight.Editor.Core.Menus;
 
 /// <summary>What a row of a searchable menu is.</summary>
 public enum MenuRowKind
@@ -28,4 +28,9 @@ public sealed record MenuRow(MenuRowKind Kind, string Text, string? Icon = null,
     public bool IsBack => Kind == MenuRowKind.Back;
 
     public string? Gesture => Choice?.Gesture;
+
+    public bool HasPicture => Choice?.Picture is not null;
+
+    /// <summary>The choice's picture, made as the row is shown.</summary>
+    public uint[]? Picture => Choice?.Picture?.Invoke();
 }

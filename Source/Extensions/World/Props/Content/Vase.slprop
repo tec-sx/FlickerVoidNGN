@@ -1,0 +1,12 @@
+// A tall glazed vase.
+{
+  "matter": "Pottery",
+  "body": "loose",
+  "looks": [
+    { "name": "Blue", "file": "Extensions/Props/Materials/Blue Glaze.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "name": "Body", "lathe": [[0.055, 0], [0.062, 0.02], [0.095, 0.12], [0.1, 0.18], [0.075, 0.27], [0.038, 0.34], [0.036, 0.38], [0.055, 0.42]], "sides": 18, "wall": 0.008, "position": [0, 0, 0], "look": "Blue" }
+  ],
+  "break": { "type": "cells", "pieces": 6, "layers": 3 }
+}

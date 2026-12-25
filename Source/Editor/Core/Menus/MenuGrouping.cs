@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Menus;
+namespace Straylight.Editor.Core.Menus;
 
 /// <summary>How a menu shows the groups of its choices; each menu picks its own.</summary>
 public enum MenuGrouping

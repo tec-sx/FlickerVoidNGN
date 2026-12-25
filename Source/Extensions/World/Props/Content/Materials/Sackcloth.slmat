@@ -1,0 +1,12 @@
+// Rough jute.
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "texture": "Extensions/Props/Materials/Sackcloth.png",
+    "tint": [0.74, 0.6, 0.4],
+    "rampSoftness": 1,
+    "wrap": 0.35,
+    "specular": 0,
+    "glossiness": 0.1
+  }
+}

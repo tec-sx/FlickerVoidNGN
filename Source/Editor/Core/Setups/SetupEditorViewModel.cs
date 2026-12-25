@@ -1,27 +1,27 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Editor.Core.Setups.Graphs;
-using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.EngineLegacy.Animation;
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
-using FlickerVoid.EngineLegacy.Animation.Timelines;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Setups.Graphs;
+using Straylight.Editor.Core.Setups.Live;
+using Straylight.Editor.Core.Setups.Motions;
+using Straylight.Editor.Core.Setups.Timelines;
+using Straylight.Framework.Animation;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
+using Straylight.Framework.Animation.Timelines;
+using Straylight.Editor.Core.Setups.Files;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>
-/// The setup editor (boards 10 to 13), a setup file (<c>.fvanim</c>) opened in place: its States, Pose graph, Timelines and Motion map
+/// The setup editor (boards 10 to 13), a setup file (<c>.slanim</c>) opened in place: its States, Pose graph, Timelines and Motion map
 /// views, the inspector of what is selected in the view shown, the Setup tab of the file's own values, and the Parameters dock. Each
 /// edit changes <paramref name="setup"/> in place and is reported to <paramref name="edited"/>, which keeps the file unsaved.
 /// </summary>
 public sealed partial class SetupEditorViewModel : ObservableObject
 {
-    private static readonly string[] s_skeletons = [".fvskeleton"];
+    private static readonly string[] s_skeletons = [".slskeleton"];
 
     private readonly PoseGraphFile _setup;
     private readonly Action _edited;
@@ -50,7 +50,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         Action<string>? status = null,
         Func<string, IReadOnlyList<string>>? askedInCode = null,
         Func<string, string>? describe = null,
-        DataTypes? types = null,
+        SetupTypes? types = null,
         ISetupAssets? assets = null,
         ITimelinePreview? timelinePreview = null,
         ITimelineStandIns? standIns = null)
@@ -61,10 +61,10 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         _edited = edited;
         Action<string> show = status ?? (static _ => { });
         MotionMap = new SetupMotionMapViewModel(path, setup, edited, maps, files, askedInCode, describe, ShowMotionStatus);
-        States = new SetupStatesViewModel(setup, edited, () => MotionMap.Stack, files);
+        SetupTypes dataTypes = types ?? CreateTypes();
+        States = new SetupStatesViewModel(setup, edited, () => MotionMap.Stack, files, dataTypes);
         Parameters = new SetupParametersViewModel(setup, edited);
         FindContentFiles? found = files is null ? null : (extensions, _, _) => files(extensions);
-        DataTypes dataTypes = types ?? CreateTypes();
         Graph = new SetupGraphViewModel(setup, dataTypes, edited, found, assets);
         Timelines = new SetupTimelinesViewModel(path, setup, edited, dataTypes, found, timelinePreview, standIns);
         Timelines.StatusChanged += ShowTimelineStatus;
@@ -318,11 +318,9 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         Live.ShowAgain();
     }
 
-    private static DataTypes CreateTypes()
+    private static SetupTypes CreateTypes()
     {
-        DataTypes types = new();
-        types.AddPoseGraphTypes();
-        return types;
+        return new SetupTypes();
     }
 
     /// <summary>Previews the Motion map's selected entry in the pose preview while that view shows; else previews nothing.</summary>

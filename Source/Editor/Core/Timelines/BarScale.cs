@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FlickerVoid.Editor.Core.Timelines;
+namespace Straylight.Editor.Core.Timelines;
 
 /// <summary>
 /// Time in bars from the first bar's start, labelled from 1, with beats between and phrases marked; it does not wrap. A fixed

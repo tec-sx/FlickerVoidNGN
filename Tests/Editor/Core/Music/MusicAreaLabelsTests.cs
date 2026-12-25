@@ -1,37 +1,48 @@
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 
-using Arch.Core;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Core.Scenes;
 
-using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Audio.Music;
-using FlickerVoid.EngineLegacy.Cameras.Triggers;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
-using FlickerVoid.EngineLegacy.Runtime.Components;
+namespace Straylight.Editor.Core.Tests.Music;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
-
-public sealed class MusicAreaLabelsTests
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
+public sealed class MusicAreaLabelsTests : IDisposable
 {
-    private readonly World _world = World.Create();
+    private readonly ListenerAreasTestsBuilder _builder = new ListenerAreasTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
 
     [Fact]
-    public void LabelsEachMusicAreaWithItsNameAndTheTagsItAsksForInTheColourOfWhatTheyBringInAtTheCentreOfItsBox()
+    public void LabelsEachMusicAreaWithItsNameAndTheTagItAsksForInTheColourOfWhatItBringsInAtTheTopOfItsBox()
     {
-        Transform transform = new() { Position = new Vector3(2, 0, 0) };
-        TriggerArea area = new() { Size = new Vector3(4, 2, 4), Offset = new Vector3(0, 1, 0) };
-        MusicArea music = new() { Asks = [new Tag("Drums"), new Tag("Hats")] };
-        _world.Create(transform, area, music, new EntityName("Inn Room Music"));
-        _world.Create(transform, area);
-        EditorCamera camera = new();
+        _builder.WithArea("Inn Room Music", new Vector3(2, 0, 0), "Music.Drums");
+        _builder.WithEntity("Bell", new Vector3(2, 0, 0));
+        EditorScene scene = _builder.Build();
+        EditorCamera camera = new EditorCamera();
         camera.LookAt(Vector3.Zero, 0.3f, -0.4f, 10);
 
-        IReadOnlyList<MusicAreaLabel> labels = MusicAreaLabels.Collect(_world, camera, 640, 480, tag => tag == "Drums" ? "EditorCue2" : null);
+        IReadOnlyList<MusicAreaLabel> labels = MusicAreaLabels.Collect(scene, camera, 640, 480, Tint);
 
         MusicAreaLabel label = labels.Should().ContainSingle().Which;
         label.Name.Should().Be("Inn Room Music");
-        label.Asks.Should().Equal(new AreaAsk("Drums", "EditorCue2"), new AreaAsk("Hats", null));
+        label.Asks.Should().Equal(new AreaAsk("Music.Drums", "EditorCue2"));
         label.X.Should().BeInRange(0, 640);
         label.Y.Should().BeInRange(0, 480);
+    }
+
+    private static string? Tint(string tag)
+    {
+        if (tag == "Music.Drums")
+        {
+            return "EditorCue2";
+        }
+
+        return null;
     }
 }

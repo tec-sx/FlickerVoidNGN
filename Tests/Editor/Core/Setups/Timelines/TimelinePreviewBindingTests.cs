@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Setups.Timelines;
+using Straylight.Editor.Core.Setups.Timelines;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
+namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
 public sealed class TimelinePreviewBindingTests
 {
@@ -23,8 +23,8 @@ public sealed class TimelinePreviewBindingTests
         binding.IsLong.Should().BeTrue();
         binding.IsSearched.Should().BeTrue();
         binding.Menu.Should().HaveCount(13);
-        binding.Menu[0].Should().Match<FlickerVoid.Editor.Core.Menus.MenuChoice>(static choice => choice.Name == "Cellar Door" && choice.Group == "Cellar Door");
-        binding.Menu[1].Should().Match<FlickerVoid.Editor.Core.Menus.MenuChoice>(static choice => choice.Name == "storey.0.door.0" && choice.Group == "Coaching Inn");
+        binding.Menu[0].Should().Match<Straylight.Editor.Core.Menus.MenuChoice>(static choice => choice.Name == "Cellar Door" && choice.Group == "Cellar Door");
+        binding.Menu[1].Should().Match<Straylight.Editor.Core.Menus.MenuChoice>(static choice => choice.Name == "storey.0.door.0" && choice.Group == "Coaching Inn");
 
         binding.Menu[5].Run();
 

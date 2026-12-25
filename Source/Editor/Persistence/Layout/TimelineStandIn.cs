@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Persistence.Layout;
+namespace Straylight.Editor.Persistence.Layout;
 
 /// <summary>The level's entity a timeline's binding is previewed with: an entity by name, or a part a creation spawned under it.</summary>
 public sealed class TimelineStandIn

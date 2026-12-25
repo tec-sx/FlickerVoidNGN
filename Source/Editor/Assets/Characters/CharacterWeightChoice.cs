@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>One of the most weights a vertex may have, as a segment of the Skinning card: 1, 2, 4 or 8.</summary>
 public sealed partial class CharacterWeightChoice(int weights) : ObservableObject

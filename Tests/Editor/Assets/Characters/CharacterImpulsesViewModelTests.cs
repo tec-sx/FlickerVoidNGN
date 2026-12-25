@@ -1,13 +1,13 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Editor.Assets.Characters;
+using Straylight.Editor.Assets.Characters;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class CharacterImpulsesViewModelTests : IDisposable
 {
-    private const string Hero = "Characters/Hero.fvcharacter";
+    private const string Hero = "Characters/Hero.slcharacter";
 
     private readonly CharacterDocumentTestsBuilder _builder = new();
 
@@ -53,8 +53,8 @@ public sealed class CharacterImpulsesViewModelTests : IDisposable
     [Fact]
     public void AnInheritedImpulseKeepsItsName()
     {
-        _builder.WithHumanoidAndHero().Edit("Characters/Humanoid.fvcharacter", static own => own["impulses"] = new JsonObject { ["Hit"] = new JsonObject { ["joints"] = new JsonArray() } });
-        CharacterToolViewModel tool = _builder.OpenTool("Characters/Hero.fvcharacter");
+        _builder.WithHumanoidAndHero().Edit("Characters/Humanoid.slcharacter", static own => own["impulses"] = new JsonObject { ["Hit"] = new JsonObject { ["joints"] = new JsonArray() } });
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Hero.slcharacter");
         CharacterImpulsesViewModel impulses = tool.Impulses;
 
         impulses.Selected = impulses.Rows[0];

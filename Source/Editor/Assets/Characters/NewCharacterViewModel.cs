@@ -5,15 +5,12 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Characters.Prototypes;
+using Straylight.Tools.Builder.Formats;
+using Straylight.Framework.Animation.Skeletons;
+using Straylight.Editor.Assets;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>
 /// The New character popover (board 16): a kind (Humanoid, Quadruped or Volant) with its settings, a preview of the generated body
@@ -403,7 +400,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         SkeletonFile skeleton;
         try
         {
-            skeleton = _content.Load(skeletonPath, AnimationJsonContext.Default.SkeletonFile);
+            skeleton = PrototypeCharacter.ReadSkeleton(_content, settings.Kind);
             _skeletonProblem = "";
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
@@ -716,7 +713,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     private bool IsTaken(string name)
     {
         string model = Combine(name + ".glb");
-        string[] paths = [Combine(name + CharacterFile.Extension), model, ModelImportSettings.GetPath(model)];
+        string[] paths = [Combine(name + PrototypeCharacter.Extension), model, ModelImportSettings.GetPath(model)];
         foreach (string path in paths)
         {
             if (File.Exists(_content.GetFullPath(path)))

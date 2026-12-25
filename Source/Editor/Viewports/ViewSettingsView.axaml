@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:fields="using:Straylight.Editor.Inspector"
+             xmlns:viewports="using:Straylight.Editor.Core.Viewports"
+             xmlns:local="using:Straylight.Editor.Viewports"
+             x:Class="Straylight.Editor.Viewports.ViewSettingsView"
+             x:DataType="shell:MainWindowViewModel" Classes="properties">
+  <UserControl.Styles>
+    <ContainerQuery Name="MoodPanel" Query="max-height: 360">
+      <Style Selector="controls|PropertyHeader">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </ContainerQuery>
+    <ContainerQuery Name="MoodPanel" Query="max-height: 225">
+      <Style Selector="local|ViewSettingsSky">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="inspector:ColorFieldViewModel">
+      <fields:ColorFieldView IsExpanded="{Binding $parent[controls:PanelRow].((viewports:ViewSettingsRow)DataContext).IsRgbExpanded, Mode=TwoWay}" />
+    </DataTemplate>
+    <DataTemplate DataType="viewports:ViewSettingsGroup">
+      <controls:PanelCard Header="{Binding Title}" Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                          IsVisible="{Binding IsVisible}" IsExpanded="{Binding IsExpanded}" Summary="{Binding Summary}">
+        <StackPanel>
+          <controls:PanelRow Label="Show canvas" IsVisible="{Binding ShowsCanvas}"
+                             ToolTip.Tip="Preview the canvas in this viewport only. Edit the saved texture under Lens → Canvas.">
+            <DockPanel>
+              <ToggleButton DockPanel.Dock="Left" Theme="{StaticResource Switch}" AutomationProperties.Name="Show canvas in the viewport"
+                            IsChecked="{Binding $parent[local:ViewSettingsView].((shell:MainWindowViewModel)DataContext).Viewport.ShowCanvas, Mode=TwoWay}" />
+              <TextBlock Classes="muted small" Text="Viewport only" Margin="6,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+          </controls:PanelRow>
+          <ItemsControl ItemsSource="{Binding Rows}" />
+          <ItemsControl ItemsSource="{Binding Children}" />
+        </StackPanel>
+      </controls:PanelCard>
+    </DataTemplate>
+    <DataTemplate DataType="viewports:ViewSettingsRow">
+      <controls:PanelRow Label="{Binding Label}" IsVisible="{Binding IsVisible}" Content="{Binding Field}"
+                         AutomationProperties.Name="{Binding Field.Label}" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel Container.Name="MoodPanel" Container.Sizing="Height">
+    <controls:PropertyHeader DockPanel.Dock="Top" Title="View" Icon="{x:Static shell:LucideIcons.Visible}" Kind="Environment" />
+    <local:ViewSettingsSky DockPanel.Dock="Top" DataContext="{Binding ViewSettings}"
+                           ToolTip.Tip="Illustrative sky palette from the base mood, not the Day keys."
+                           AutomationProperties.Name="Illustrative sky palette preview" />
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="12,8" ColumnSpacing="6">
+      <PathIcon Data="{x:Static shell:LucideIcons.Sun}" Foreground="{StaticResource EditorAccentBrush}" />
+      <TextBlock Grid.Column="1" Text="{Binding MoodSource}" Classes="title" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center"
+                 ToolTip.Tip="{Binding MoodSource, StringFormat='Base mood: {0}. Open a mood file from Content to edit it.'}" />
+      <TextBlock Grid.Column="2" Text="{Binding MoodStatus}" Classes="muted small" VerticalAlignment="Center" />
+    </Grid>
+    <Border DockPanel.Dock="Top" Classes="searchRow">
+      <controls:SearchBox Classes="row" Text="{Binding ViewSettings.SearchText}" PlaceholderText="Search view settings"
+                          AutomationProperties.Name="Search view settings" />
+    </Border>
+    <ScrollViewer>
+      <StackPanel>
+        <TextBlock IsVisible="{Binding !ViewSettings.HasMatches}" Classes="hint" Margin="12" TextWrapping="Wrap"
+                   Text="No matching settings. Clear the search to see all." />
+        <ItemsControl ItemsSource="{Binding ViewSettings.Groups}" />
+        <DockPanel Margin="12,8" IsVisible="{Binding ViewSettings.HasMatches}">
+          <PathIcon DockPanel.Dock="Left" Classes="small faint" Data="{x:Static shell:LucideIcons.Info}" Margin="0,0,6,0" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Sky palette preview · Select a swatch to edit RGB." />
+        </DockPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

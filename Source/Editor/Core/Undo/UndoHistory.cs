@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Undo;
+namespace Straylight.Editor.Core.Undo;
 
 /// <summary>
 /// A document's undo and redo stacks: edits are recorded as steps, a new edit clears what could be redone, and the oldest steps go
@@ -14,7 +14,7 @@ public sealed class UndoHistory
 
     public int MaxSteps { get; init; } = 200;
 
-    public long MaxBytes { get; init; } = 64L * 1024 * 1024;
+    public long MaxBytes { get; set; } = 64L * 1024 * 1024;
 
     /// <summary>Whether a step is being undone or redone, when edits must not record themselves.</summary>
     public bool IsApplying { get; private set; }
@@ -40,6 +40,9 @@ public sealed class UndoHistory
 
     /// <summary>Raised when a step is recorded, undone or redone, or the history is cleared.</summary>
     public event Action? Changed;
+
+    /// <summary>Whether the change just told of was the recording of a step that is shown already (<see cref="UndoStep.IsShown"/>).</summary>
+    public bool RecordedShown { get; private set; }
 
     /// <summary>Raised after a step was undone or redone, for views that show what it changed.</summary>
     public event Action? Applied;
@@ -128,6 +131,7 @@ public sealed class UndoHistory
         _bytes -= step.Size;
         Apply(step.Undo);
         _redo.Push(step);
+        RecordedShown = step.ShowsItself;
         Changed?.Invoke();
         Applied?.Invoke();
         return true;
@@ -143,6 +147,7 @@ public sealed class UndoHistory
         Apply(step.Redo);
         _undo.AddLast(step);
         _bytes += step.Size;
+        RecordedShown = step.ShowsItself;
         Changed?.Invoke();
         Applied?.Invoke();
         return true;
@@ -155,6 +160,7 @@ public sealed class UndoHistory
         _group = null;
         _groupDepth = 0;
         _bytes = 0;
+        RecordedShown = false;
         Changed?.Invoke();
     }
 
@@ -170,6 +176,7 @@ public sealed class UndoHistory
             _bytes -= oldest.Size;
         }
 
+        RecordedShown = step.IsShown;
         Changed?.Invoke();
     }
 

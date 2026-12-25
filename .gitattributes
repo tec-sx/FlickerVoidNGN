@@ -6,3 +6,5 @@
 *.ktx2 binary
 *.glb binary
 *.reb binary
+*.sltile binary
+*.slfield binary

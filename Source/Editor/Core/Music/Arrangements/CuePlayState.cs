@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>What the preview plays: the cue heard, the cue a change waits to enter and the bars before it leaves, NaN when none.</summary>
 public readonly record struct CuePlayState(string? Live, string? Queued, double BarsToChange)

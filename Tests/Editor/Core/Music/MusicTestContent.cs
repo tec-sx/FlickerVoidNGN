@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Tests;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+namespace Straylight.Editor.Core.Tests.Music;
 
 /// <summary>A folder of Content for music tests, with sound files written into it and a preview that plays from it; deleted on dispose.</summary>
 internal sealed class MusicTestContent : IDisposable
@@ -38,8 +38,7 @@ internal sealed class MusicTestContent : IDisposable
     {
         if (_preview is null)
         {
-            ContentManager content = new(Folder);
-            _preview = new MusicPreview(content);
+            _preview = new MusicPreview(new TestGameSetup(), Folder, MusicPreview.DefaultBufferFrames, false);
         }
 
         return _preview;

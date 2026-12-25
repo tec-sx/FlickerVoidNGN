@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Editor.Core.Setups.Graphs;
+using Straylight.Editor.Core.Flows;
+using Straylight.Editor.Core.Setups.Graphs;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups.Graphs;
+namespace Straylight.Editor.Core.Tests.Setups.Graphs;
 
 public sealed class SetupWireSegmentTests
 {

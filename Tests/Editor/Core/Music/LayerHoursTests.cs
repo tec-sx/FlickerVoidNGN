@@ -1,19 +1,19 @@
-using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.EngineLegacy.Gameplay.Conditions;
-using FlickerVoid.EngineLegacy.Gameplay.Facts;
-using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using System.Text.Json.Nodes;
 
-namespace FlickerVoid.Editor.Core.Tests.Music;
+using Straylight.Editor.Core.Music;
+using Straylight.Editor.Music.Files;
+
+namespace Straylight.Editor.Core.Tests.Music;
 
 public sealed class LayerHoursTests
 {
     [Fact]
     public void ReadsTheHoursALayerSoundsFromItsTimeConditions()
     {
-        LayerHours.GetHours(new ConditionSet()).Should().Equal(new HourSpan(0, 24));
-        LayerHours.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 18))).Should().Equal(new HourSpan(18, 24));
-        LayerHours.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 6), (FactCompare.Less, 19))).Should().Equal(new HourSpan(6, 19));
-        LayerHours.GetHours(Hours(ConditionMode.Any, (FactCompare.GreaterOrEqual, 19), (FactCompare.Less, 6))).Should().Equal(new HourSpan(0, 6), new HourSpan(19, 24));
+        LayerHours.GetHours(null).Should().Equal(new HourSpan(0, 24));
+        LayerHours.GetHours(Hours("all", ("greaterOrEqual", 18))).Should().Equal(new HourSpan(18, 24));
+        LayerHours.GetHours(Hours("all", ("greaterOrEqual", 6), ("less", 19))).Should().Equal(new HourSpan(6, 19));
+        LayerHours.GetHours(Hours("any", ("greaterOrEqual", 19), ("less", 6))).Should().Equal(new HourSpan(0, 6), new HourSpan(19, 24));
     }
 
     [Fact]
@@ -28,14 +28,22 @@ public sealed class LayerHoursTests
         LayerHours.Describe([]).Should().Be("Never");
     }
 
-    private static ConditionSet Hours(ConditionMode mode, params (FactCompare Compare, int Hour)[] tests)
+    private static JsonNode Hours(string mode, params (string Compare, int Hour)[] tests)
     {
-        ConditionSet set = new() { Mode = mode };
-        foreach ((FactCompare compare, int hour) in tests)
+        JsonArray conditions = new JsonArray();
+        foreach ((string compare, int hour) in tests)
         {
-            set.Conditions.Add(new FactCondition { Fact = new Tag("Time.Hour"), Compare = compare, Value = hour });
+            JsonObject test = new JsonObject();
+            test["type"] = "fact";
+            test["fact"] = "Time.Hour";
+            test["compare"] = compare;
+            test["value"] = hour;
+            conditions.Add(test);
         }
 
+        JsonObject set = new JsonObject();
+        set["mode"] = mode;
+        set["conditions"] = conditions;
         return set;
     }
 }

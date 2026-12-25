@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>The questions an arrangement's edits ask the user before an edit that would lose work.</summary>
 public interface IArrangementPrompts

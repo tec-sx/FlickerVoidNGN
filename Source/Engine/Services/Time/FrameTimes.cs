@@ -1,7 +1,8 @@
 namespace Straylight.Engine.Services.Time;
 
 /// <summary>
-/// Where the frames' time goes, each part in milliseconds averaged over about the last second: the fixed steps and how many ran, the
+/// Where the frames' time goes, each part in milliseconds averaged over about the last 20 frames (a third of a second at 60 frames a
+/// second): the fixed steps and how many ran, the
 /// frame's systems, and what the drawing reports of its own (the interface, the scene and the wait for the screen).
 /// </summary>
 public sealed class FrameTimes
@@ -39,30 +40,47 @@ public sealed class FrameTimes
     /// <summary>The wait for a frame to draw into and to show it.</summary>
     public double Waiting => _averageWaiting;
 
+    /// <summary>Adds a step's time to the frame; like every part's, a time that is not finite is left out, as it would stay in the average for good.</summary>
     public void AddStep(double milliseconds)
     {
-        _steps += milliseconds;
+        if (double.IsFinite(milliseconds))
+        {
+            _steps += milliseconds;
+        }
+
         _stepCount++;
     }
 
     public void AddSystems(double milliseconds)
     {
-        _systems += milliseconds;
+        if (double.IsFinite(milliseconds))
+        {
+            _systems += milliseconds;
+        }
     }
 
     public void AddInterface(double milliseconds)
     {
-        _interface += milliseconds;
+        if (double.IsFinite(milliseconds))
+        {
+            _interface += milliseconds;
+        }
     }
 
     public void AddDrawing(double milliseconds)
     {
-        _drawing += milliseconds;
+        if (double.IsFinite(milliseconds))
+        {
+            _drawing += milliseconds;
+        }
     }
 
     public void AddWaiting(double milliseconds)
     {
-        _waiting += milliseconds;
+        if (double.IsFinite(milliseconds))
+        {
+            _waiting += milliseconds;
+        }
     }
 
     /// <summary>Takes the frame's parts into the averages and starts the next frame.</summary>

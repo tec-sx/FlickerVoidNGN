@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Tests.Undo;
+namespace Straylight.Editor.Core.Tests.Undo;
 
 public sealed class UndoHistoryTests
 {

@@ -1,8 +1,8 @@
 using System.Numerics;
 
-using FlickerVoid.Editor.Core.Undo;
+using Straylight.Editor.Core.Undo;
 
-namespace FlickerVoid.Editor.Core.Viewports;
+namespace Straylight.Editor.Core.Viewports;
 
 /// <summary>What clicks and drags in the viewport work on, and what its undo and save act on: the scene, or a creation being made.</summary>
 public interface IViewportMode

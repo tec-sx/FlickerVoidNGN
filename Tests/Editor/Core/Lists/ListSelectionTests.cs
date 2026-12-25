@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Lists;
+using Straylight.Editor.Core.Lists;
 
-namespace FlickerVoid.Editor.Core.Tests.Lists;
+namespace Straylight.Editor.Core.Tests.Lists;
 
 public sealed class ListSelectionTests
 {

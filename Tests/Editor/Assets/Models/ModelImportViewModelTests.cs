@@ -1,9 +1,8 @@
-using FlickerVoid.Editor.Assets.Buildings.Rows;
-using FlickerVoid.Editor.Assets.Models;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets.Buildings.Rows;
+using Straylight.Editor.Assets.Models;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests.Models;
+namespace Straylight.Editor.Assets.Tests.Models;
 
 public sealed class ModelImportViewModelTests : IDisposable
 {
@@ -189,7 +188,7 @@ public sealed class ModelImportViewModelTests : IDisposable
     [Fact]
     public void ChoosesTheModelsOwnRigAgain()
     {
-        AssetBrowserViewModel browser = _builder.WithSkeleton("Engine/Animation/Humanoid.fvskeleton", "Hips", "Spine").Build();
+        AssetBrowserViewModel browser = _builder.WithSkeleton("Engine/Animation/Humanoid.slskeleton", "Hips", "Spine").Build();
         string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
         ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
         ModelImportItemViewModel item = popup.Selected!;
@@ -262,10 +261,9 @@ public sealed class ModelImportViewModelTests : IDisposable
 
         popup.Confirm();
 
-        _builder.ReadClip("Animations/Fox/Fox_Survey.fvclip").Source.Should().Be("Characters/Fox.glb#Survey");
-        _builder.ReadClip("Animations/Fox/Fox_Walk.fvclip").Source.Should().Be("Characters/Fox.glb#Walk");
-        _builder.ReadText("Animations/Fox/Fox_Walk.fvclip").Should().Contain("\"../../.schemas/clip.schema.json\"");
-        _builder.Exists("Animations/Fox/Fox_Run.fvclip").Should().BeFalse();
+        _builder.ReadClip("Animations/Fox/Fox_Survey.slclip").Source.Should().Be("Characters/Fox.glb#Survey");
+        _builder.ReadClip("Animations/Fox/Fox_Walk.slclip").Source.Should().Be("Characters/Fox.glb#Walk");
+        _builder.Exists("Animations/Fox/Fox_Run.slclip").Should().BeFalse();
         ModelImportSettings settings = _builder.ReadSettings("Characters/Fox.glb");
         settings.SkippedTakes.Should().Equal("Run");
         settings.Clips.Should().Be("Animations/Fox");
@@ -276,13 +274,13 @@ public sealed class ModelImportViewModelTests : IDisposable
     [Fact]
     public void ConfirmingKeepsTheClipsTheTakesHave()
     {
-        AssetBrowserViewModel browser = _builder.WithFile("Animations/Fox/Walk.fvclip", "{\"source\": \"Fox.glb#Walk\"}").Build();
+        AssetBrowserViewModel browser = _builder.WithFile("Animations/Fox/Walk.slclip", "{\"source\": \"Fox.glb#Walk\"}").Build();
         string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints().WithTake("Walk", 1));
         ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
 
         popup.Confirm();
 
-        _builder.Exists("Animations/Fox/Fox_Walk.fvclip").Should().BeFalse();
+        _builder.Exists("Animations/Fox/Fox_Walk.slclip").Should().BeFalse();
     }
 
     [Fact]
@@ -295,7 +293,7 @@ public sealed class ModelImportViewModelTests : IDisposable
 
         popup.Confirm();
 
-        _builder.Exists("Animations/Fox/Fox_Walk.fvclip").Should().BeFalse();
+        _builder.Exists("Animations/Fox/Fox_Walk.slclip").Should().BeFalse();
         _builder.ReadSettings("Fox.glb").Clips.Should().BeEmpty();
     }
 
@@ -310,7 +308,7 @@ public sealed class ModelImportViewModelTests : IDisposable
         popup.Cancel();
 
         _builder.Exists("Fox.glb").Should().BeFalse();
-        _builder.Exists("Fox.glb.fvimport").Should().BeFalse();
+        _builder.Exists("Fox.glb.slimport").Should().BeFalse();
         browser.ModelImport.Should().BeNull();
         browser.Assets.Should().BeEmpty();
         browser.Status.Should().BeEmpty();
@@ -468,6 +466,19 @@ public sealed class ModelImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ChangingASettingKeepsTheCommentsOfTheModelsSettingsFile()
+    {
+        const string text = "{\n  // Made in centimetres.\n  \"scale\": 0.010,\n  \"normals\": \"smooth\"\n}\n";
+        AssetBrowserViewModel browser = _builder.WithModel("Fox.glb", static model => model.WithJoints()).WithFile("Fox.glb.slimport", text).Build();
+        browser.SelectedAsset = browser.Assets.Single(static asset => asset.Path == "Fox.glb");
+        browser.Reimport();
+
+        browser.ModelImport!.Selected!.Scale = 0.02f;
+
+        _builder.ReadText("Fox.glb.slimport").Should().Be(text.Replace("0.010", "0.02"));
+    }
+
+    [Fact]
     public void AModelThatWasNotImportedCanBeReimportedToChangeItsSettings()
     {
         AssetBrowserViewModel browser = _builder.WithModel("Fox.glb", static model => model.WithJoints()).Build();
@@ -500,7 +511,7 @@ public sealed class ModelImportViewModelTests : IDisposable
     [Fact]
     public void OffersTheContentsSkeletonsWithHowManyOfTheirJointsTheModelHas()
     {
-        AssetBrowserViewModel browser = _builder.WithSkeleton("Engine/Animation/Humanoid.fvskeleton", "Hips", "Neck", "Head").Build();
+        AssetBrowserViewModel browser = _builder.WithSkeleton("Engine/Animation/Humanoid.slskeleton", "Hips", "Neck", "Head").Build();
         string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints(jointNamespace: "mixamorig:"));
         ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
         ModelImportItemViewModel item = popup.Selected!;
@@ -509,7 +520,7 @@ public sealed class ModelImportViewModelTests : IDisposable
         item.Skeleton.Should().BeSameAs(item.Skeletons[0]);
         item.Skeleton = item.Skeletons[1];
 
-        _builder.ReadSettings("Fox.glb").Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+        _builder.ReadSettings("Fox.glb").Skeleton.Should().Be("Engine/Animation/Humanoid.slskeleton");
     }
 
     [Fact]

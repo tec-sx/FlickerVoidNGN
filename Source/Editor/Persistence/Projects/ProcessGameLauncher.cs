@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace FlickerVoid.Editor.Persistence.Projects;
+namespace Straylight.Editor.Persistence.Projects;
 
 /// <summary>Starts a built game with <c>dotnet &lt;program&gt;.dll</c>, or an executable directly, in its own folder.</summary>
 public sealed class ProcessGameLauncher : IGameLauncher

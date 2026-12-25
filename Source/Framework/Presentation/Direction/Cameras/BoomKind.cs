@@ -1,0 +1,198 @@
+using System;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Reading;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Direction.Cameras;
+
+/// <summary>
+/// Booms in scene files: <c>"boom": { "length": 4, "cameraRotation": [0, 0, 0, 1], "yaw": 0, "pitch": 0, "minPitch": -80,
+/// "maxPitch": 80, "radius": 0.2, "layers": ["static"], "settle": 0, "turnSettle": 0, "returnSettle": 0.3 }</c>, each value left out
+/// for its default (an empty list of layers never pulls the arm in); the entity's transform is the arm's origin and turn. Saves keep
+/// the turn and the length once code set them.
+/// </summary>
+internal sealed class BoomKind : ComponentKind
+{
+    public const string Key = "boom";
+
+    /// <summary>The physics layers by name, in the order of their bits.</summary>
+    private static readonly string[] LayerNames = new string[] { "static", "moving", "character", "debris", "loose" };
+
+    private readonly BoomTable _booms;
+
+    public BoomKind(BoomTable booms)
+        : base(Key, 62)
+    {
+        _booms = booms;
+        SetMinimum("length", 0);
+        SetRange("minPitch", -90, 90);
+        SetRange("maxPitch", -90, 90);
+        SetRange("pitch", -90, 90);
+        SetMinimum("radius", 0);
+        SetMinimum("settle", 0);
+        SetMinimum("turnSettle", 0);
+        SetMinimum("returnSettle", 0);
+    }
+
+    public override bool IsSaved
+    {
+        get
+        {
+            return true;
+        }
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+
+            BoomDescription description = BoomDescription.Of();
+            description.Length = fields.Number("length"u8, description.Length);
+            description.CameraRotation = fields.Rotation("cameraRotation"u8, description.CameraRotation);
+            description.Yaw = fields.Number("yaw"u8, description.Yaw);
+            description.MinPitch = fields.Number("minPitch"u8, description.MinPitch);
+            description.MaxPitch = fields.Number("maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
+            description.Pitch = fields.Number("pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
+            description.Radius = fields.Number("radius"u8, description.Radius);
+            description.Settle = fields.Number("settle"u8, 0);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0);
+            description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle);
+            JsonElement layers;
+            if (fields.TryGetList("layers"u8, out layers))
+            {
+                description.Layers = ReadLayers(layers, context, i);
+            }
+
+            _booms.Add(entities[i], in description);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        ref readonly BoomDescription description = ref _booms.GetDescription(entity);
+        BoomDescription defaults = BoomDescription.Of();
+        writer.WriteStartObject();
+        FieldWriter.Unless(writer, "length", description.Length, defaults.Length);
+        Quaternion turn = description.CameraRotation;
+        if (turn != defaults.CameraRotation)
+        {
+            FieldWriter.Rotation(writer, "cameraRotation"u8, turn);
+        }
+
+        FieldWriter.Unless(writer, "yaw", description.Yaw, defaults.Yaw);
+        FieldWriter.Unless(writer, "pitch", description.Pitch, defaults.Pitch);
+
+        FieldWriter.Unless(writer, "minPitch", description.MinPitch, defaults.MinPitch);
+        FieldWriter.Unless(writer, "maxPitch", description.MaxPitch, defaults.MaxPitch);
+        FieldWriter.Unless(writer, "radius", description.Radius, defaults.Radius);
+        if (description.Layers.Bits != defaults.Layers.Bits)
+        {
+            writer.WriteStartArray("layers");
+            for (int layer = 0; layer < LayerNames.Length; layer++)
+            {
+                PhysicsLayerType type = (PhysicsLayerType)layer;
+                if (description.Layers.Has(type))
+                {
+                    writer.WriteStringValue(LayerNames[layer]);
+                }
+            }
+
+            writer.WriteEndArray();
+        }
+
+        FieldWriter.Unless(writer, "settle", description.Settle, defaults.Settle);
+        FieldWriter.Unless(writer, "turnSettle", description.TurnSettle, defaults.TurnSettle);
+        FieldWriter.Unless(writer, "returnSettle", description.ReturnSettle, defaults.ReturnSettle);
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _booms.Has(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _booms.Remove(entity);
+    }
+
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        _booms.RemoveDestroyed(destroyed);
+    }
+
+    public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            Entity entity = entities[i];
+            if (!_booms.Has(entity) || !_booms.WasChanged(entity))
+            {
+                continue;
+            }
+
+            writer.Write(names.GetId(entity));
+            writer.Write(_booms.GetYaw(entity));
+            writer.Write(_booms.GetPitch(entity));
+            writer.Write(_booms.GetLength(entity));
+        }
+    }
+
+    public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
+    {
+        while (!reader.IsAtEnd)
+        {
+            EntityId id = reader.ReadId();
+            float yaw = reader.ReadNumber();
+            float pitch = reader.ReadNumber();
+            float length = reader.ReadNumber();
+            Entity entity = names.Find(id);
+            if (entity.IsNone || !_booms.Has(entity))
+            {
+                continue;
+            }
+
+            _booms.SetTurn(entity, yaw, pitch);
+            _booms.SetLength(entity, length);
+            _booms.Snap(entity);
+        }
+    }
+
+    private static LayerMask ReadLayers(JsonElement list, SceneContext context, int row)
+    {
+        uint bits = 0;
+        foreach (JsonElement item in list.EnumerateArray())
+        {
+            string name = "";
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                name = item.GetString()!;
+            }
+
+            int found = -1;
+            for (int layer = 0; layer < LayerNames.Length; layer++)
+            {
+                if (string.Equals(name, LayerNames[layer], StringComparison.OrdinalIgnoreCase))
+                {
+                    found = layer;
+                }
+            }
+
+            if (found < 0)
+            {
+                context.Problem(row, "its boom names a layer " + name + ", none of static, moving, character, debris and loose, so it is left out.");
+                continue;
+            }
+
+            bits |= 1u << found;
+        }
+
+        return new LayerMask(bits);
+    }
+}

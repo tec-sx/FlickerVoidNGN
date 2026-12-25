@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 
-namespace FlickerVoid.Editor.Core.Toasts;
+namespace Straylight.Editor.Core.Toasts;
 
 /// <summary>One warning shown over the viewport until its time is up or it is clicked away.</summary>
 public sealed class ToastViewModel

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>What a mark of the Timelines view's preview marks.</summary>
 public enum ShotMarkKind

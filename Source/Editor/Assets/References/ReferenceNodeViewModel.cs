@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Editor.Core.Flows;
+using Straylight.Editor.Core.Flows;
 
-namespace FlickerVoid.Editor.Assets.References;
+namespace Straylight.Editor.Assets.References;
 
 /// <summary>
 /// A card on the references canvas: a file (the one in the middle, one that uses it or one it uses), or a group of the files of one

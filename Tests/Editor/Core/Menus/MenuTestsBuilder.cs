@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Menus;
+using Straylight.Editor.Core.Menus;
 
-namespace FlickerVoid.Editor.Core.Tests.Menus;
+namespace Straylight.Editor.Core.Tests.Menus;
 
 /// <summary>Builds menus of named choices in groups, recording which choices ran.</summary>
 internal sealed class MenuTestsBuilder

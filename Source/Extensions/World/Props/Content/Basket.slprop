@@ -1,0 +1,23 @@
+// A wicker basket.
+{
+  "matter": "Wicker",
+  "body": "loose",
+  "mass": 0.9,
+  "looks": [
+    { "name": "Wicker", "file": "Extensions/Props/Materials/Wicker.slmat" }
+  ],
+  "parts": [
+    { "id": 1, "lathe": [[0.13, 0], [0.165, 0.03], [0.19, 0.15], [0.18, 0.2], [0.195, 0.215]], "sides": 16, "wall": 0.012, "position": [0, 0, 0], "look": "Wicker" },
+    { "id": 2, "box": [0.085, 0.014, 0.02], "bevel": 0.004, "position": [0.18, 0.2441, 0.0], "rotation": [0.0, 0.0, 0.7674, 0.6411], "look": "Wicker", "solid": false },
+    { "id": 3, "box": [0.0832, 0.014, 0.02], "bevel": 0.004, "position": [0.1528, 0.3165, 0.0], "rotation": [0.0, 0.0, 0.8715, 0.4903], "look": "Wicker", "solid": false },
+    { "id": 4, "box": [0.0805, 0.014, 0.02], "bevel": 0.004, "position": [0.1022, 0.3721, 0.0], "rotation": [0.0, 0.0, 0.9502, 0.3116], "look": "Wicker", "solid": false },
+    { "id": 5, "box": [0.0785, 0.014, 0.02], "bevel": 0.004, "position": [0.0359, 0.4023, 0.0], "rotation": [0.0, 0.0, 0.9942, 0.1075], "look": "Wicker", "solid": false },
+    { "id": 6, "box": [0.0785, 0.014, 0.02], "bevel": 0.004, "position": [-0.0359, 0.4023, 0.0], "rotation": [0.0, 0.0, -0.9942, 0.1075], "look": "Wicker", "solid": false },
+    { "id": 7, "box": [0.0805, 0.014, 0.02], "bevel": 0.004, "position": [-0.1022, 0.3721, 0.0], "rotation": [0.0, 0.0, -0.9502, 0.3116], "look": "Wicker", "solid": false },
+    { "id": 8, "box": [0.0832, 0.014, 0.02], "bevel": 0.004, "position": [-0.1528, 0.3165, 0.0], "rotation": [0.0, 0.0, -0.8715, 0.4903], "look": "Wicker", "solid": false },
+    { "id": 9, "box": [0.085, 0.014, 0.02], "bevel": 0.004, "position": [-0.18, 0.2441, 0.0], "rotation": [0.0, 0.0, -0.7674, 0.6411], "look": "Wicker", "solid": false }
+  ],
+  "helpers": [
+    { "name": "Grip", "type": "grip", "position": [0, 0.4, 0] }
+  ]
+}

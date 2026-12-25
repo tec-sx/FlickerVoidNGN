@@ -1,8 +1,8 @@
-using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
-using FlickerVoid.EngineLegacy.Animation.Characters;
+using Straylight.Editor.Assets.Characters;
+using Straylight.Editor.Assets.Characters.Prototypes;
+using Straylight.Editor.Assets.Tests.Characters.Prototypes;
 
-namespace FlickerVoid.Editor.Assets.Tests.Characters;
+namespace Straylight.Editor.Assets.Tests.Characters;
 
 public sealed class NewCharacterViewModelTests : IDisposable
 {
@@ -117,11 +117,11 @@ public sealed class NewCharacterViewModelTests : IDisposable
     public void AKindWithoutItsSkeletonSaysSoAndCannotBeCreated()
     {
         NewCharacterViewModel popover = Open();
-        File.Delete(_builder.Content.GetFullPath("Engine/Animation/Quadruped.fvskeleton"));
+        File.Delete(_builder.Content.GetFullPath("Kits/Creatures/Quadruped/Quadruped.slskeleton"));
 
         popover.ChooseKind(PrototypeKind.Quadruped);
 
-        popover.Problem.Should().Contain("Engine/Animation/Quadruped.fvskeleton");
+        popover.Problem.Should().Contain("Kits/Creatures/Quadruped/Quadruped.slskeleton");
         popover.Takes.Should().BeEmpty();
         popover.Sketch.Should().BeEmpty();
         popover.CreateCommand.CanExecute(null).Should().BeFalse();
@@ -177,11 +177,11 @@ public sealed class NewCharacterViewModelTests : IDisposable
 
         popover.Create();
 
-        created.Should().Be("Characters/New Humanoid.fvcharacter");
+        created.Should().Be("Characters/New Humanoid.slcharacter");
         popover.TakeCount.Should().Be(2);
-        _builder.Read(created!).Prototype!.Skipped.Should().Equal("Run");
-        _builder.Exists("Animations/New Humanoid/Walk.fvclip").Should().BeTrue();
-        _builder.Exists("Animations/New Humanoid/Run.fvclip").Should().BeFalse();
+        _builder.ReadSettings(created!).Skipped.Should().Equal("Run");
+        _builder.Exists("Animations/New Humanoid/Walk.slclip").Should().BeTrue();
+        _builder.Exists("Animations/New Humanoid/Run.slclip").Should().BeFalse();
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class NewCharacterViewModelTests : IDisposable
 
         second.Create();
 
-        created.Should().Be("Characters/New Humanoid 2.fvcharacter");
+        created.Should().Be("Characters/New Humanoid 2.slcharacter");
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class NewCharacterViewModelTests : IDisposable
         _builder.Content.CreateFolder("Animations");
         _builder.Content.CreateFolder("Animations/Fox");
         _builder.Content.Write("Characters/Hero.glb", [1, 2, 3]);
-        _builder.Content.Write("Animations/Fox/Walk.fvclip", "{}"u8.ToArray());
+        _builder.Content.Write("Animations/Fox/Walk.slclip", "{}"u8.ToArray());
         NewCharacterViewModel hero = Open();
         hero.Name = "Hero";
         NewCharacterViewModel fox = Open();
@@ -216,10 +216,10 @@ public sealed class NewCharacterViewModelTests : IDisposable
         hero.Create();
         fox.Create();
 
-        created.Should().Equal("Characters/Hero 2.fvcharacter", "Characters/Fox 2.fvcharacter");
+        created.Should().Equal("Characters/Hero 2.slcharacter", "Characters/Fox 2.slcharacter");
         _builder.ReadBytes("Characters/Hero.glb").Should().Equal(1, 2, 3);
-        _builder.ReadBytes("Animations/Fox/Walk.fvclip").Should().Equal("{}"u8.ToArray());
-        _builder.Exists("Animations/Fox 2/Walk.fvclip").Should().BeTrue();
+        _builder.ReadBytes("Animations/Fox/Walk.slclip").Should().Equal("{}"u8.ToArray());
+        _builder.Exists("Animations/Fox 2/Walk.slclip").Should().BeTrue();
     }
 
     [Theory]
@@ -231,7 +231,7 @@ public sealed class NewCharacterViewModelTests : IDisposable
     public void ANameOrClipsFolderThatCantHoldItCannotBeCreated(string name, string clips)
     {
         _builder.Content.CreateFolder("Motion");
-        _builder.Content.Write("Motion/Walk.fvclip", "{}"u8.ToArray());
+        _builder.Content.Write("Motion/Walk.slclip", "{}"u8.ToArray());
         NewCharacterViewModel popover = Open();
 
         popover.Name = name;
@@ -257,7 +257,7 @@ public sealed class NewCharacterViewModelTests : IDisposable
         popover.Cancel();
 
         closed.Should().BeTrue();
-        _builder.Exists("Characters/New Humanoid.fvcharacter").Should().BeFalse();
+        _builder.Exists("Characters/New Humanoid.slcharacter").Should().BeFalse();
     }
 
     public void Dispose()

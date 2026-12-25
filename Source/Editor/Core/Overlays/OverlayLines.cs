@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Overlays;
+namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>How wide the editor's lines over the viewport are, in pixels, so every tool draws the same thin lines.</summary>
 public static class OverlayLines

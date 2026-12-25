@@ -1,6 +1,6 @@
-using FlickerVoid.Editor.Core.Setups;
+using Straylight.Editor.Core.Setups;
 
-namespace FlickerVoid.Editor.Core.Tests.Setups;
+namespace Straylight.Editor.Core.Tests.Setups;
 
 public sealed class SetupEditorViewModelTests
 {

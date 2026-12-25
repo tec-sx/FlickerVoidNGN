@@ -1,15 +1,43 @@
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Runtime.Data;
+using System.IO;
 
-namespace FlickerVoid.Editor.Assets.Setups;
+using Straylight.Editor.Core.Setups.Files;
+using Straylight.Framework.Animation.Graphs;
+
+namespace Straylight.Editor.Assets.Setups;
 
 /// <summary>
-/// An animation setup file (<c>.fvanim</c>) being edited: the setup editor edits <see cref="Setup"/> in place, and
-/// <see cref="ContentDocument{T}.Hold"/> keeps it unsaved in the content until it is saved or discarded. Throws
-/// <see cref="InvalidDataException"/> when the file can't be read.
+/// An animation setup file (<c>.slanim</c>) being edited: the setup editor edits <see cref="Setup"/> in place, and
+/// <see cref="Hold"/> keeps it unsaved in the content until it is saved or discarded. Throws <see cref="InvalidDataException"/>
+/// when the file can't be read.
 /// </summary>
-public sealed class SetupDocument(UnsavedContent content, DataTypes types, string path)
-    : ContentDocument<PoseGraphFile>(content, path, file => PoseGraphFile.Read(path, file, types), (setup, _) => PoseGraphFile.Write(setup, types))
+public sealed class SetupDocument
 {
-    public PoseGraphFile Setup => Value;
+    private readonly UnsavedContent _content;
+    private readonly SetupTypes _types;
+
+    public SetupDocument(UnsavedContent content, SetupTypes types, string path)
+    {
+        _content = content;
+        _types = types;
+        Path = path;
+        byte[] bytes = content.Read(path);
+        Setup = types.ReadSetup(path, bytes);
+    }
+
+    public string Path { get; }
+
+    public PoseGraphFile Setup { get; }
+
+    /// <summary>Keeps the setup as the file's unsaved contents, one undo step.</summary>
+    public void Hold()
+    {
+        byte[] contents = _types.Write(Setup);
+        _content.Edit(Path, contents, Rewrite);
+    }
+
+    private byte[] Rewrite(byte[] contents)
+    {
+        PoseGraphFile read = _types.ReadSetup(Path, contents);
+        return _types.Write(read);
+    }
 }

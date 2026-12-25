@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Setups.Timelines;
+namespace Straylight.Editor.Core.Setups.Timelines;
 
 /// <summary>Keeps the entity each binding of a setup's timeline is previewed with, apart from the setup, which other levels share.</summary>
 public interface ITimelineStandIns

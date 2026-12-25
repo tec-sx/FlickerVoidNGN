@@ -1,0 +1,10 @@
+// A tyre: warm black, dusty at its shoulders.
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "tint": [0.055, 0.05, 0.048],
+    "rampSoftness": 0.95,
+    "specular": 0.2,
+    "glossiness": 0.2
+  }
+}

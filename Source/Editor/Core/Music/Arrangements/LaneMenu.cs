@@ -1,6 +1,6 @@
-using FlickerVoid.EngineLegacy.Audio.Music;
+using Straylight.Editor.Music.Files;
 
-namespace FlickerVoid.Editor.Core.Music.Arrangements;
+namespace Straylight.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// What the lanes' right-click menu offers where it opened: an empty clip on the free bars of a layer (a region on a scatter

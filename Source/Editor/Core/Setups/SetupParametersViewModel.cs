@@ -2,10 +2,10 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.EngineLegacy.Animation.Graphs;
-using FlickerVoid.EngineLegacy.Animation.Logic;
+using Straylight.Framework.Animation.Graphs;
+using Straylight.Framework.Animation.Logic;
 
-namespace FlickerVoid.Editor.Core.Setups;
+namespace Straylight.Editor.Core.Setups;
 
 /// <summary>
 /// The setup's parameters in the Parameters dock (boards 10 and 13): added, renamed, removed, their sources and defaults set; while a

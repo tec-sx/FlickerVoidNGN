@@ -3,10 +3,10 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.EngineLegacy.Animation.Characters;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Animation.Actors;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Characters;
+namespace Straylight.Editor.Assets.Characters;
 
 /// <summary>The Character tab's Skinning: how its skins blend their joints, the most weights a vertex has, and its parts.</summary>
 public sealed partial class CharacterSkinningViewModel : ObservableObject
@@ -19,9 +19,9 @@ public sealed partial class CharacterSkinningViewModel : ObservableObject
         WeightChoices = [new(1), new(2), new(4), new(8)];
     }
 
-    public static IReadOnlyList<SkinMethod> Methods { get; } = Enum.GetValues<SkinMethod>();
+    public static IReadOnlyList<SkinMethodType> Methods { get; } = Enum.GetValues<SkinMethodType>();
 
-    public SkinMethod Method
+    public SkinMethodType Method
     {
         get => _document.File.Skinning.Method;
         set
@@ -50,7 +50,7 @@ public sealed partial class CharacterSkinningViewModel : ObservableObject
         }
 
         List<CharacterPartRow> parts = [];
-        foreach ((string name, CharacterPart part) in _document.File.Parts)
+        foreach ((string name, ActorPart part) in _document.File.Parts)
         {
             parts.Add(new CharacterPartRow(name, part.Kind.ToString()));
         }

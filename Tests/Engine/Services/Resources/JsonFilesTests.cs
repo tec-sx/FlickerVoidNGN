@@ -45,13 +45,27 @@ public class JsonFilesTests
         writer.Flush();
         file.Position = 0;
 
-        Mood mood = JsonFiles.Read(file, TestJsonContext.Default.Mood, "Dusk.fvmood");
+        Mood mood = JsonFiles.Read(file, TestJsonContext.Default.Mood, "Dusk.slmood");
         MemoryStream written = new MemoryStream();
         JsonFiles.Write(written, mood, TestJsonContext.Default.Mood);
         written.Position = 0;
-        Mood again = JsonFiles.Read(written, TestJsonContext.Default.Mood, "Dusk.fvmood");
+        Mood again = JsonFiles.Read(written, TestJsonContext.Default.Mood, "Dusk.slmood");
 
         mood.Name.Should().Be("Dusk");
         again.Exposure.Should().Be(0.25f);
+    }
+
+    [Fact]
+    public void ReadsAndTellsAValueInsideADocumentWithComments()
+    {
+        string file = """{ "sky": { /* the evening */ "name": "Dusk", "exposure": 0.25, }, }""";
+        using JsonDocument document = JsonDocument.Parse(file, JsonFiles.DocumentOptions);
+        JsonElement sky = document.RootElement.GetProperty("sky");
+
+        Mood? mood = JsonFiles.Read(sky, TestJsonContext.Default.Mood);
+        string text = JsonFiles.GetText(sky);
+
+        mood!.Name.Should().Be("Dusk");
+        text.Should().Be("""{"name":"Dusk","exposure":0.25}""");
     }
 }

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Editor.Core.Flows;
+namespace Straylight.Editor.Core.Flows;
 
 /// <summary>A graph drawn on the endless canvas, as its minimap sees it: the view, and a box for each node.</summary>
 public interface ICanvasGraph

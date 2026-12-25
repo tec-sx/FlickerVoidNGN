@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             x:Class="Straylight.Editor.Viewports.StoreyBarView"
+             x:DataType="viewports:ArchitectToolsViewModel">
+  <!-- The building's storeys, the highest first: a click goes to one; below, adding, copying and deleting. -->
+  <Border Classes="viewportBar" Padding="4" Width="132" Height="NaN">
+    <StackPanel Spacing="4">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Storeys" Classes="faint small" Margin="6,2,0,0" VerticalAlignment="Center" />
+        <ToggleButton Grid.Column="1" Classes="viewportIcon" IsChecked="{Binding CutsLikeGame}" ToolTip.Tip="Open the house as the game does for somebody on this storey"
+                      AutomationProperties.Name="Open the house as the game does">
+          <PathIcon Data="{x:Static shell:LucideIcons.Eye}" />
+        </ToggleButton>
+      </Grid>
+      <ListBox x:Name="StoreyList" ItemsSource="{Binding StoreyRows}" SelectedItem="{Binding SelectedStorey}" MaxHeight="260"
+               Background="Transparent" AutomationProperties.Name="Storeys">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="viewports:StoreyRow">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <UniformGrid Rows="1">
+        <Button Classes="viewportIcon" Command="{Binding AddStoreyCommand}" ToolTip.Tip="{Binding AddStoreyTip}" AutomationProperties.Name="Add a storey above">
+          <PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" />
+        </Button>
+        <Button Classes="viewportIcon" Command="{Binding AddCellarCommand}" ToolTip.Tip="{Binding AddCellarTip}" AutomationProperties.Name="Add a cellar">
+          <PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" />
+        </Button>
+        <Button Classes="viewportIcon" Command="{Binding CopyStoreyCommand}" ToolTip.Tip="{Binding CopyStoreyTip}" AutomationProperties.Name="Copy the storey up">
+          <PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" />
+        </Button>
+        <Button Classes="viewportIcon" Command="{Binding DeleteStoreyCommand}" ToolTip.Tip="Delete this storey" AutomationProperties.Name="Delete the storey">
+          <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+        </Button>
+      </UniformGrid>
+    </StackPanel>
+  </Border>
+</UserControl>

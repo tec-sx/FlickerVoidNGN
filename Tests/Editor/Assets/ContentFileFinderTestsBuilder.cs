@@ -1,7 +1,7 @@
-using FlickerVoid.Editor.Assets;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using Straylight.Editor.Assets;
+using Straylight.Tools.Builder.Formats;
 
-namespace FlickerVoid.Editor.Assets.Tests;
+namespace Straylight.Editor.Assets.Tests;
 
 /// <summary>Builds a finder over a temporary content folder holding the files given.</summary>
 internal sealed class ContentFileFinderTestsBuilder : IDisposable

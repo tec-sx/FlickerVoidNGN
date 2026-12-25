@@ -1,0 +1,17 @@
+{
+  "skeleton": "Characters/Keeper.slskeleton",
+  "setup": "Animations/Keeper.slanim",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Models/Keeper.glb" }
+  },
+  "ik": {
+    "limbs": {
+      "Arm.Left": { "root": "upperarm_l", "end": "hand_l", "bend": [0, 0, -1] },
+      "Arm.Right": { "root": "upperarm_r", "end": "hand_r", "bend": [0, 0, -1] },
+      "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
+      "Leg.Right": { "root": "thigh_r", "end": "foot_r" }
+    },
+    "look": { "yaw": 80, "pitch": 22, "joints": { "head": 1 } }
+  },
+  "feet": { "left": "Leg.Left", "right": "Leg.Right", "floor": -0.9 }
+}

@@ -1,0 +1,10 @@
+{ "type": "interactable", "id": "Interactable.Lantern", "name": { "key": "Interactable.Lantern.Name", "text": "Lantern" }, "kind": "Thing.Lantern",
+  "offers": [
+    { "action": "Interaction.Action.PickUp", "display": { "key": "Interactable.Loose.PickUp", "text": "Pick up" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "canHandle" } ], "effects": [ { "type": "pickUpProp" } ] },
+    { "action": "Interaction.Action.PutDown", "display": { "key": "Interactable.Loose.PutDown", "text": "Put down" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "propState", "is": "held" } ], "effects": [ { "type": "putDown" } ] },
+    { "action": "Interaction.Action.Light", "input": "Input.Light", "display": { "key": "Interactable.Lantern.Light", "text": "Light" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "propState", "is": "on", "not": true } ], "effects": [ { "type": "switchProp", "on": true } ] },
+    { "action": "Interaction.Action.PutOut", "input": "Input.Light", "display": { "key": "Interactable.Lantern.PutOut", "text": "Put out" }, "hideWhenFailed": true,
+      "conditions": [ { "type": "propState", "is": "on" } ], "effects": [ { "type": "switchProp", "on": false } ] } ] }

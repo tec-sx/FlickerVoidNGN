@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What holds for every level at once, tested over a game with every extension and kit. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Architect/Straylight.Extensions.Architect.csproj" />
+    <ProjectReference Include="../../Source/Kits/World/Creatures/Straylight.Kits.Creatures.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Props/Straylight.Extensions.Props.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Vehicles/Straylight.Extensions.Vehicles.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Population/Senses/Straylight.Extensions.Senses.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Camera.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Atmosphere/Straylight.Extensions.Atmosphere.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Terrain/Straylight.Extensions.Terrain.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Water/Straylight.Extensions.Water.csproj" />
+    <ProjectReference Include="../../Source/Extensions/World/Foliage/Straylight.Extensions.Foliage.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Music.csproj" />
+    <ProjectReference Include="../../Source/Kits/Narrative/Dialogue/Straylight.Kits.Dialogue.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Interaction/Straylight.Kits.Interaction.csproj" />
+    <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Abilities/Straylight.Kits.Abilities.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Attributes/Straylight.Kits.Attributes.csproj" />
+    <ProjectReference Include="../../Source/Kits/Protagonist/Inventory/Straylight.Kits.Inventory.csproj" />
+    <ProjectReference Include="../../Source/Kits/World/Map/Straylight.Kits.Map.csproj" />
+    <ProjectReference Include="../../Source/Kits/Narrative/Story/Straylight.Kits.Story.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Framework/Root/Sweeps/Sweep.cs" Link="Sweeps/Sweep.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepCase.cs" Link="Sweeps/SweepCase.cs" />
+    <Compile Include="../Framework/Root/Sweeps/SweepResult.cs" Link="Sweeps/SweepResult.cs" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content and the extensions' into Content beside the tests. -->
+  <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>
