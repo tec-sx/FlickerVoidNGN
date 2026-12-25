@@ -3,6 +3,7 @@ using System;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Core.Landscape;
 
@@ -58,7 +59,7 @@ public static class TerrainTools
     }
 
     /// <summary>What the ground's tools are set to, or null where there are none.</summary>
-    public static TerrainToolSettings? FindSettings(LandscapeTools tools)
+    public static TerrainToolSettings? FindSettings(ModeTools tools)
     {
         for (int i = 0; i < tools.Groups.Count; i++)
         {

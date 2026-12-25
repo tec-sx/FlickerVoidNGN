@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Water;
 
@@ -117,11 +118,11 @@ public sealed class LakeTool : WaterTool
     }
 
     /// <summary>A press with no lake in hand fills the hollow under it a little over the ground there, and holds the level.</summary>
-    protected override bool Begin(in LandscapeBrush brush, out LandscapeHandleType held)
+    protected override bool Begin(in ToolBrush brush, out LandscapeHandleType held)
     {
         held = LandscapeHandleType.None;
         TerrainTable? ground = Mode.Ground.Table;
-        if (Points.Count > 0 || ground is null || !brush.IsOverGround)
+        if (Points.Count > 0 || ground is null || !brush.IsOnSurface)
         {
             return false;
         }
@@ -161,7 +162,7 @@ public sealed class LakeTool : WaterTool
         }
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         bool isNew = Entity is null;
         base.PointerPressed(in brush);
@@ -172,7 +173,7 @@ public sealed class LakeTool : WaterTool
         }
     }
 
-    protected override bool TryFindPlace(in LandscapeBrush brush, out Vector3 place)
+    protected override bool TryFindPlace(in ToolBrush brush, out Vector3 place)
     {
         if (Points.Count > 0)
         {

@@ -5,6 +5,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Foliage.Placing;
@@ -95,7 +96,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         _isBoxing = false;
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         PickedPlant found;
         bool isHit = TryPick(brush.Point, out found);
@@ -129,7 +130,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         _from = brush.Point;
         if (!isHit)
         {
-            _isBoxing = brush.IsOverGround;
+            _isBoxing = brush.IsOnSurface;
             return;
         }
 
@@ -144,7 +145,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         _mode!.Plants.Begin("Move plants");
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
         _settings.DrawPicture();
         if (!_isDragging)
@@ -153,7 +154,7 @@ public sealed class FoliageSelectTool : LandscapeTool
             return;
         }
 
-        if (!brush.IsOverGround || _mode!.IsNearPress)
+        if (!brush.IsOnSurface || _mode!.IsNearPress)
         {
             return;
         }
@@ -171,7 +172,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         Stand(moved, true);
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         if (_isBoxing)
         {
@@ -229,7 +230,7 @@ public sealed class FoliageSelectTool : LandscapeTool
         return true;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         if (_isBoxing && !_mode!.IsNearPress)
         {

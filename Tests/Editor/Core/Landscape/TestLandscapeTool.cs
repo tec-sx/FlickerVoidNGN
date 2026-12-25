@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
+using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Core.Tests.Landscape;
 
@@ -55,12 +56,12 @@ internal sealed class TestLandscapeTool : LandscapeTool
         Calls.Add("left");
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         Calls.Add("pressed");
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         Calls.Add("released");
     }

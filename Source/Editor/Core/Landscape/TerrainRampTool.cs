@@ -3,6 +3,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Brushes;
 using Straylight.Extensions.Terrain.Ground;
@@ -77,22 +78,22 @@ public sealed class TerrainRampTool : LandscapeTool
         _isDrawing = false;
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         _from = brush.Point;
         _to = brush.Point;
-        _isDrawing = brush.IsOverGround;
+        _isDrawing = brush.IsOnSurface;
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
-        if (brush.IsOverGround)
+        if (brush.IsOnSurface)
         {
             _to = brush.Point;
         }
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         TerrainTable? ground = _mode!.Ground.Table;
         if (!_isDrawing || ground is null)
@@ -123,11 +124,11 @@ public sealed class TerrainRampTool : LandscapeTool
         return drew;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         if (!_isDrawing)
         {
-            if (brush.IsOverGround)
+            if (brush.IsOnSurface)
             {
                 overlay.AddHandle(brush.Point, 4, LandscapeMarks.Cold, LandscapeMarks.Hot);
             }

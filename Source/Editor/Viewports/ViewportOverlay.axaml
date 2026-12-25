@@ -171,7 +171,7 @@
     <!-- Inside a building: its storeys, at the right under the axes. -->
     <viewports:StoreyBarView DataContext="{Binding ArchitectTools}" IsVisible="{Binding IsInside}" HorizontalAlignment="Right" VerticalAlignment="Top"
                              Margin="12,136,12,0" />
-    <!-- The labels of a building or a Landscape tool over the view: rooms, lengths, heights and what a drag changes. -->
+    <!-- The labels of a building or the tool in hand over the view: rooms, lengths, heights and what a drag changes. -->
     <ItemsControl ItemsSource="{Binding ArchitectLabels}" IsHitTestVisible="False" IsVisible="{Binding ShowsLabels}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
@@ -325,9 +325,9 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <!-- Landscape's tools of the group chosen on the rail. -->
-      <Border x:Name="LandscapeStrip" Classes="viewportBar" IsVisible="{Binding ShowsLandscapeStrip}">
-        <ItemsControl ItemsSource="{Binding LandscapeChips}">
+      <!-- The mode's tools of the group chosen on the rail. -->
+      <Border x:Name="ToolStrip" Classes="viewportBar" IsVisible="{Binding ShowsToolStrip}">
+        <ItemsControl ItemsSource="{Binding ToolChips}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Orientation="Horizontal" Spacing="2" />

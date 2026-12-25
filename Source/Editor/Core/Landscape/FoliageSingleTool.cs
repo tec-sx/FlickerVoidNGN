@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Foliage;
 using Straylight.Extensions.Foliage.Placing;
 
@@ -82,7 +83,7 @@ public sealed class FoliageSingleTool : LandscapeTool
         _mode!.Plants.End();
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         FoliagePlantChoice? plant = _settings.Active;
         FoliageDocument plants = _mode!.Plants;
@@ -119,10 +120,10 @@ public sealed class FoliageSingleTool : LandscapeTool
         Stand();
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
         _settings.DrawPicture();
-        if (!_mode!.Plants.IsOpen || !brush.IsOverGround || _mode.IsNearPress)
+        if (!_mode!.Plants.IsOpen || !brush.IsOnSurface || _mode.IsNearPress)
         {
             return;
         }
@@ -143,7 +144,7 @@ public sealed class FoliageSingleTool : LandscapeTool
         }
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         if (_mode!.Plants.End())
         {
@@ -169,11 +170,11 @@ public sealed class FoliageSingleTool : LandscapeTool
         return true;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         FoliagePlantChoice? plant = _settings.Active;
         FoliageExtension? extension = _mode!.Plants.Extension;
-        if (plant is null || extension is null || !brush.IsOverGround)
+        if (plant is null || extension is null || !brush.IsOnSurface)
         {
             return;
         }

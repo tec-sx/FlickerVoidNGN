@@ -9,6 +9,7 @@ using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Core.Water;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Water;
@@ -30,7 +31,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         groups[3].Command.Execute(null);
 
         groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water", "Foliage");
-        viewport.LandscapeChips.Select(item => item.Name).Should().Equal("River", "Lake", "Sea");
+        viewport.ToolChips.Select(item => item.Name).Should().Equal("River", "Lake", "Sea");
         viewport.Landscape.Tool!.Name.Should().Be("River");
         viewport.LandscapeTools.Panel.Should().BeOfType<WaterToolSettings>().Which.IsRiver.Should().BeTrue();
     }
@@ -157,7 +158,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
     {
         ViewportViewModel viewport = _builder.BuildWithGround();
         _builder.Shape(Slope);
-        viewport.TakeLandscapeTool(viewport.Tools.Landscape.Groups[3].Tools[2]);
+        viewport.TakeTool(ViewportModeType.Landscape, viewport.Tools.Landscape.Groups[3].Tools[2]);
 
         _builder.ClickAt(new Vector3(-4, -1, 0));
         SeaTool tool = (SeaTool)viewport.Landscape.Tool!;
@@ -174,7 +175,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
     {
         ViewportViewModel viewport = _builder.BuildWithGround();
         _builder.Shape(Slope);
-        viewport.TakeLandscapeTool(viewport.Tools.Landscape.Groups[3].Tools[2]);
+        viewport.TakeTool(ViewportModeType.Landscape, viewport.Tools.Landscape.Groups[3].Tools[2]);
 
         // Hiding an entity loads the scene again.
         _builder.ClickAt(new Vector3(-4, -1, 0));
@@ -214,7 +215,7 @@ public sealed class ViewportViewModelWaterTests : IDisposable
         river.Should().Be("River");
         lake.Should().Be("Lake");
         viewport.Landscape.Tool!.Name.Should().Be("Lake", "a lamp has no tool");
-        viewport.ModeType.Should().Be(Straylight.Editor.Core.Viewports.ViewportModeType.Landscape);
+        viewport.ModeType.Should().Be(ViewportModeType.Landscape);
     }
 
     [Fact]

@@ -52,11 +52,11 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         groups[1].Command.Execute(null);
 
         groups.Select(item => item.Name).Should().Equal("Sculpt", "Paint", "Shape", "Water", "Foliage");
-        viewport.LandscapeChips.Select(item => item.Name).Should().Equal("Paint", "Tone", "Damp");
-        viewport.LandscapeChips[0].IsActive.Should().BeTrue();
-        viewport.LandscapeChips[0].Tip.Should().StartWith("Paint (P)\n");
+        viewport.ToolChips.Select(item => item.Name).Should().Equal("Paint", "Tone", "Damp");
+        viewport.ToolChips[0].IsActive.Should().BeTrue();
+        viewport.ToolChips[0].Tip.Should().StartWith("Paint (P)\n");
         viewport.ToolRail.Groups[1].Items[1].IsActive.Should().BeTrue();
-        viewport.ShowsLandscapeStrip.Should().BeTrue();
+        viewport.ShowsToolStrip.Should().BeTrue();
         viewport.ShowsGizmoBar.Should().BeFalse("no tool follows the gizmo's axes and snap");
     }
 
@@ -420,7 +420,7 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
         _builder.Press(ViewportKey.R);
         _builder.ClickAt(new Vector3(-10, 0, 0));
         _builder.ClickAt(new Vector3(10, 0, 0));
-        viewport.TakeLandscapeTool(null);
+        viewport.TakeTool(ViewportModeType.Landscape, null);
         viewport.Selection.Select(null);
         _builder.SettleWater().Count.Should().Be(1);
         viewport.Scene.View.Resize(ViewportViewModelLandscapeTestsBuilder.Width, ViewportViewModelLandscapeTestsBuilder.Height);

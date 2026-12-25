@@ -5,6 +5,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Settings;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Core.Tools;
@@ -25,7 +26,7 @@ public sealed class EditorTools
 
     public EditorTools()
     {
-        Landscape = new LandscapeTools(_bindings);
+        Landscape = new ModeTools(_bindings, "Landscape");
     }
 
     /// <summary>The list with the Greybox base's shapes in it.</summary>
@@ -38,6 +39,7 @@ public sealed class EditorTools
         GreyboxTools.Register(tools);
         Props.PropTools.Register(tools);
         Architect.ArchitectTools.Register(tools);
+        BrushKeys.Register(tools.Bindings);
         TerrainTools.Register(tools);
         FoliageTools.Register(tools);
         Water.WaterTools.Register(tools);
@@ -47,8 +49,11 @@ public sealed class EditorTools
         return tools;
     }
 
-    /// <summary>The Landscape mode's tools in groups, which the systems with something in the landscape add.</summary>
-    public LandscapeTools Landscape { get; }
+    /// <summary>
+    /// The Landscape mode's tools, which the systems with something in the landscape add. Its groups stand so: Sculpt 10, Paint 20,
+    /// Shape 30, Water 40, Foliage 50.
+    /// </summary>
+    public ModeTools Landscape { get; }
 
     /// <summary>Every tool's keys, in sections by tool.</summary>
     public KeyBindings Bindings

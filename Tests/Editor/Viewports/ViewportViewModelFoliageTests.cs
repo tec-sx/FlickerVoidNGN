@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Foliage.Placing;
@@ -119,7 +120,7 @@ public sealed class ViewportViewModelFoliageTests : IDisposable
     {
         ViewportViewModel viewport = _builder.Build();
 
-        foreach (LandscapeGroup group in viewport.Tools.Landscape.Groups)
+        foreach (ModeToolGroup group in viewport.Tools.Landscape.Groups)
         {
             LucideIcons.Find(group.Icon).Should().NotBeNull(group.Name + " is a button of its icon alone");
             foreach (LandscapeTool tool in group.Tools)

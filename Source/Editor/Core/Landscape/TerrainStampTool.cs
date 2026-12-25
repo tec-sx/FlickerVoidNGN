@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Brushes;
 using Straylight.Extensions.Terrain.Ground;
@@ -96,11 +97,11 @@ public sealed class TerrainStampTool : LandscapeTool
         return false;
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         TerrainTable? ground = _mode!.Ground.Table;
         TerrainStampPicture? picture = FindPicture();
-        if (!brush.IsOverGround || ground is null || picture is null)
+        if (!brush.IsOnSurface || ground is null || picture is null)
         {
             return;
         }
@@ -114,10 +115,10 @@ public sealed class TerrainStampTool : LandscapeTool
     }
 
     /// <summary>The shape as a net where a click would lay it.</summary>
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         TerrainStampPicture? picture = FindPicture();
-        if (!brush.IsOverGround || picture is null)
+        if (!brush.IsOnSurface || picture is null)
         {
             return;
         }
@@ -160,7 +161,7 @@ public sealed class TerrainStampTool : LandscapeTool
         return _settings.Pictures[number];
     }
 
-    private Vector3 Find(TerrainStampPicture picture, in LandscapeBrush brush, Matrix3x2 turned, float u, float v)
+    private Vector3 Find(TerrainStampPicture picture, in ToolBrush brush, Matrix3x2 turned, float u, float v)
     {
         Vector2 away = (new Vector2(u, v) - new Vector2(0.5f)) * (float)_settings.StampSize;
         away = Vector2.Transform(away, turned);

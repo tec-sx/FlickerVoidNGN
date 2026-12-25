@@ -18,6 +18,8 @@ namespace Straylight.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
 {
+    private const int ModeTypes = (int)ViewportModeType.Landscape + 1;
+
     private ViewportModeType _modeType;
     private bool _snapBeforeGreybox;
     private bool _gridBeforeGreybox;
@@ -62,9 +64,10 @@ public sealed partial class ViewportViewModel
                 ShowGrid = _gridBeforeGreybox;
             }
 
-            if (IsLandscape)
+            ToolMode? left = ToolMode;
+            if (left is not null)
             {
-                Landscape.Choose(null);
+                left.Choose(null);
             }
 
             _modeType = value;
@@ -85,7 +88,7 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>The scene's own mode, or Landscape's over it, takes the pointer while nothing is entered.</summary>
+    /// <summary>The scene's own mode, or one with tools over it, takes the pointer while nothing is entered.</summary>
     private void ShowSceneMode()
     {
         if (_below.Count > 0)
@@ -94,17 +97,18 @@ public sealed partial class ViewportViewModel
         }
 
         IViewportMode shown = SceneMode;
-        if (IsLandscape)
+        ToolMode? tools = ToolMode;
+        if (tools is not null)
         {
-            shown = Landscape;
+            shown = tools;
             if (_pointerSeen)
             {
-                Landscape.PointerMoved(_pointer, _pointerWidth, _pointerHeight);
+                tools.PointerMoved(_pointer, _pointerWidth, _pointerHeight);
             }
 
-            if (Landscape.Group is null)
+            if (tools.Group is null)
             {
-                Landscape.Show(Tools.Landscape.Groups[0]);
+                tools.Show(tools.Tools.Groups[0]);
             }
         }
 
@@ -122,7 +126,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsGreybox));
         OnPropertyChanged(nameof(IsComposition));
         OnPropertyChanged(nameof(IsLandscape));
-        NotifyLandscapeBars();
+        NotifyToolBars();
     }
 
     private string GetModeHint()
@@ -176,7 +180,9 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        if (Landscape.IsBusy || IsTransforming || SceneMode.IsDragging || MeshTools.IsConfirming || Mesh?.IsTransforming == true || Mesh?.IsBoxing == true)
+        ToolMode? tools = ToolMode;
+        bool isBusy = tools is not null && tools.IsBusy;
+        if (isBusy || IsTransforming || SceneMode.IsDragging || MeshTools.IsConfirming || Mesh?.IsTransforming == true || Mesh?.IsBoxing == true)
         {
             Warn("Finish or cancel the current edit before changing modes.");
             return false;
@@ -197,28 +203,37 @@ public sealed partial class ViewportViewModel
         NotifyModeType();
     }
 
-    /// <summary>Ctrl+Tab: Composition, Greybox, Landscape and round again, or back with Shift.</summary>
+    /// <summary>Ctrl+Tab: from one mode to the next in the mode bar's order and round again, or back with Shift.</summary>
     private void SwitchModeType(bool isBack)
     {
-        bool toGreybox = IsComposition;
-        bool toLandscape = IsGreybox && OffersLandscape;
+        int step = 1;
         if (isBack)
         {
-            toGreybox = IsLandscape || (IsComposition && !OffersLandscape);
-            toLandscape = IsComposition && OffersLandscape;
+            step = ModeTypes - 1;
         }
 
-        if (toGreybox)
+        int next = ((int)_modeType + step) % ModeTypes;
+        if (next == (int)ViewportModeType.Landscape && !OffersLandscape)
         {
-            ChooseGreybox();
+            next = (next + step) % ModeTypes;
         }
-        else if (toLandscape)
+
+        ChooseModeType((ViewportModeType)next);
+    }
+
+    private void ChooseModeType(ViewportModeType type)
+    {
+        switch (type)
         {
-            ChooseLandscape();
-        }
-        else
-        {
-            ChooseComposition();
+            case ViewportModeType.Composition:
+                ChooseComposition();
+                break;
+            case ViewportModeType.Greybox:
+                ChooseGreybox();
+                break;
+            default:
+                ChooseLandscape();
+                break;
         }
     }
 

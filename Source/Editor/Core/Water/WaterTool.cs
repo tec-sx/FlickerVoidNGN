@@ -7,6 +7,7 @@ using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Buildings;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Extensions.Water;
 using Straylight.Extensions.Water.Looks;
@@ -223,7 +224,7 @@ public abstract class WaterTool : LandscapePointsTool
         return LandscapeHandleType.None;
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         base.PointerPressed(in brush);
         Vector3 middle;
@@ -233,7 +234,7 @@ public abstract class WaterTool : LandscapePointsTool
         }
     }
 
-    protected override void Drag(LandscapeHandleType held, in LandscapeBrush brush)
+    protected override void Drag(LandscapeHandleType held, in ToolBrush brush)
     {
         Vector3 middle;
         if (held != LandscapeHandleType.Level)
@@ -254,7 +255,7 @@ public abstract class WaterTool : LandscapePointsTool
         }
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         base.Draw(overlay, in brush);
         Vector3 middle;

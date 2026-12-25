@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Extensions.Foliage.Placing;
 
@@ -101,7 +102,7 @@ public sealed class FoliageAreaTool : LandscapePointsTool
         _settings.Show(mode, FoliageToolType.Area, this, null);
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
         _settings.DrawPicture();
         base.Update(in brush);

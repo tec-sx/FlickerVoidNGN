@@ -10,6 +10,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Viewports;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -50,13 +51,17 @@ public sealed partial class ViewportViewModel
         get { return Mode is ArchitectMode || Mode is BuildingDrawMode; }
     }
 
-    /// <summary>Whether anything has labels over the view: a building, or a Landscape tool.</summary>
+    /// <summary>Whether anything has labels over the view: a building, or the tool in hand.</summary>
     public bool ShowsLabels
     {
-        get { return ShowsArchitectLabels || (IsLandscape && Landscape.Tool is not null); }
+        get
+        {
+            ToolMode? mode = ToolMode;
+            return ShowsArchitectLabels || (mode is not null && mode.Tool is not null);
+        }
     }
 
-    /// <summary>The labels over the view: a building's rooms, lengths and heights, a Landscape tool's, and the amount being dragged.</summary>
+    /// <summary>The labels over the view: a building's rooms, lengths and heights, those of the tool in hand, and the amount being dragged.</summary>
     public PlanLabels ArchitectLabels { get; } = new PlanLabels();
 
     /// <summary>The Architect's Tool tab: the drawing's settings, or the picked part's numbers and the tools' settings.</summary>
@@ -437,7 +442,7 @@ public sealed partial class ViewportViewModel
         }
         else if (ShowsLabels)
         {
-            Landscape.Tool!.CollectLabels(_architectLabels);
+            ToolMode!.Tool!.CollectLabels(_architectLabels);
         }
         else
         {

@@ -558,9 +558,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             UpdateToolTab();
         }
 
-        if (e.PropertyName == nameof(ViewportViewModel.LandscapeChips))
+        if (e.PropertyName == nameof(ViewportViewModel.ToolChips))
         {
-            ShowLandscapeTool();
+            ShowModeTool();
         }
 
         if (e.PropertyName == nameof(ViewportViewModel.IsArchitect))

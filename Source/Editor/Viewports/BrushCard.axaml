@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.BrushCard"
+             x:DataType="viewports:ToolPanelViewModel">
+  <!-- The brush of the tool in hand, the same card in every mode that has one. -->
+  <controls:PanelCard Header="Brush" Icon="{x:Static shell:LucideIcons.Brush}" Summary="{Binding BrushSummary}" IsExpanded="{Binding IsBrushOpen}" IsVisible="{Binding ShowsBrush}">
+    <StackPanel Spacing="2">
+      <viewports:BrushDiagram Radius="{Binding Size}" Strength="{Binding Strength}" Falloff="{Binding Falloff}"
+                              Margin="0,0,0,8" HorizontalAlignment="Center" AutomationProperties.Name="The brush from the side" />
+      <controls:PanelRow Label="Size" ToolTip.Tip="From its middle to its rim ([ and ], Ctrl+wheel, or F and drag)">
+        <inspector:DragNumberBox Value="{Binding Size}" Unit="m" Minimum="{Binding LeastSize}" Maximum="{Binding MostSize}" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Strength" ToolTip.Tip="How fast it works (Shift+wheel, or Shift+F and drag)">
+        <inspector:DragNumberBox Value="{Binding Strength}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+      </controls:PanelRow>
+      <controls:PanelRow Label="Falloff" ToolTip.Tip="How much of it fades out toward the rim (Alt+wheel)">
+        <inspector:DragNumberBox Value="{Binding Falloff}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+      </controls:PanelRow>
+    </StackPanel>
+  </controls:PanelCard>
+</UserControl>

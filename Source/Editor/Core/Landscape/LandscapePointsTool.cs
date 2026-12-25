@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
@@ -149,7 +150,7 @@ public abstract class LandscapePointsTool : LandscapeTool
         Drop();
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         Follow();
         int point = Hot;
@@ -188,7 +189,7 @@ public abstract class LandscapePointsTool : LandscapeTool
         Told();
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
         if (_held == LandscapeHandleType.None)
         {
@@ -202,7 +203,7 @@ public abstract class LandscapePointsTool : LandscapeTool
         }
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         _held = LandscapeHandleType.None;
         Told();
@@ -271,7 +272,7 @@ public abstract class LandscapePointsTool : LandscapeTool
         return true;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         for (int i = 0; i + 1 < _line.Count; i++)
         {
@@ -337,7 +338,7 @@ public abstract class LandscapePointsTool : LandscapeTool
     }
 
     /// <summary>A press with nothing under it: true when the tool does something else with it than adding a point.</summary>
-    protected virtual bool Begin(in LandscapeBrush brush, out LandscapeHandleType held)
+    protected virtual bool Begin(in ToolBrush brush, out LandscapeHandleType held)
     {
         held = LandscapeHandleType.None;
         return false;
@@ -373,7 +374,7 @@ public abstract class LandscapePointsTool : LandscapeTool
     }
 
     /// <summary>A frame of a drag that left its press.</summary>
-    protected virtual void Drag(LandscapeHandleType held, in LandscapeBrush brush)
+    protected virtual void Drag(LandscapeHandleType held, in ToolBrush brush)
     {
         if (Hot < 0 || Hot >= _points.Count)
         {
@@ -453,10 +454,10 @@ public abstract class LandscapePointsTool : LandscapeTool
     }
 
     /// <summary>The place under the pointer a point would take.</summary>
-    protected virtual bool TryFindPlace(in LandscapeBrush brush, out Vector3 place)
+    protected virtual bool TryFindPlace(in ToolBrush brush, out Vector3 place)
     {
         place = OnGround(brush.Point);
-        return brush.IsOverGround;
+        return brush.IsOnSurface;
     }
 
     /// <summary>Another shape was taken, or the one in hand changed: the panel reads it again.</summary>

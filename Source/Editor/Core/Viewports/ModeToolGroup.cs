@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 
-namespace Straylight.Editor.Core.Landscape;
+namespace Straylight.Editor.Core.Viewports;
 
-/// <summary>A group of the Landscape mode's tools: one button in the rail, its tools in the strip over the view.</summary>
-public sealed class LandscapeGroup
+/// <summary>A group of a mode's tools: one button in the rail, its tools in the strip over the view.</summary>
+public sealed class ModeToolGroup
 {
     public readonly string Name;
     public readonly string Icon;
@@ -11,9 +11,9 @@ public sealed class LandscapeGroup
     /// <summary>Its place in the rail, least first.</summary>
     public readonly int Order;
 
-    private readonly LandscapeTool[] _tools;
+    private readonly ModeTool[] _tools;
 
-    public LandscapeGroup(string name, string icon, int order, LandscapeTool[] tools)
+    public ModeToolGroup(string name, string icon, int order, ModeTool[] tools)
     {
         Name = name;
         Icon = icon;
@@ -22,11 +22,11 @@ public sealed class LandscapeGroup
         LastTool = tools[0];
     }
 
-    public IReadOnlyList<LandscapeTool> Tools
+    public IReadOnlyList<ModeTool> Tools
     {
         get { return _tools; }
     }
 
     /// <summary>The tool taken from it last, which its button takes again.</summary>
-    public LandscapeTool LastTool { get; set; }
+    public ModeTool LastTool { get; set; }
 }

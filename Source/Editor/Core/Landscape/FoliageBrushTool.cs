@@ -3,6 +3,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage;
@@ -94,7 +95,7 @@ public sealed class FoliageBrushTool : LandscapeTool
         _mode!.Plants.End();
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         FoliageDocument plants = _mode!.Plants;
         _rules = _settings.GetRules();
@@ -117,10 +118,10 @@ public sealed class FoliageBrushTool : LandscapeTool
         Lay(in brush, brush.Point);
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
         _settings.DrawPicture();
-        if (!_mode!.Plants.IsOpen || !brush.IsOverGround)
+        if (!_mode!.Plants.IsOpen || !brush.IsOnSurface)
         {
             return;
         }
@@ -144,7 +145,7 @@ public sealed class FoliageBrushTool : LandscapeTool
         _last = place;
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         if (_mode!.Plants.End())
         {
@@ -163,7 +164,7 @@ public sealed class FoliageBrushTool : LandscapeTool
         return true;
     }
 
-    private void Lay(in LandscapeBrush brush, Vector3 point)
+    private void Lay(in ToolBrush brush, Vector3 point)
     {
         FoliageDocument plants = _mode!.Plants;
         FoliageField? field = plants.Field;

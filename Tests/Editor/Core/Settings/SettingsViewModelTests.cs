@@ -29,7 +29,7 @@ public sealed class SettingsViewModelTests : IDisposable
         settings.IsEditor.Should().BeTrue();
         settings.Category!.Name.Should().Be(KeyBindingSettings.Category);
         List<string> names = Names(settings.Sections);
-        names.Should().Equal("Viewport", "Mesh", "Greybox", "Architect", "Landscape", "Vehicles", "Acts");
+        names.Should().Equal("Viewport", "Mesh", "Greybox", "Architect", "Brush", "Landscape", "Vehicles", "Acts");
         settings.Sections[2].Rows[0].Should().BeOfType<KeyBindingRowViewModel>().Which.KeyText.Should().Be("B");
         settings.CanReset.Should().BeTrue();
     }

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Landscape;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Ground;
 using Straylight.Framework.Rules;
@@ -18,7 +19,7 @@ namespace Straylight.Editor.Viewports;
 /// <summary>
 /// The Tool tab in Landscape: the brush and the tool in hand, the ground's layers, and the ground itself, made and resized here.
 /// </summary>
-public sealed partial class LandscapeToolsViewModel : ObservableObject
+public sealed partial class LandscapeToolsViewModel : ToolPanelViewModel
 {
     private const float Kilo = 1024;
 
@@ -31,11 +32,11 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
 
     private readonly ViewportViewModel _viewport;
     private bool _hadGround;
-    private bool _isBrushOpen = true;
     private bool _isPlantBrushOpen;
     private int _shownGeneration;
 
     public LandscapeToolsViewModel(ViewportViewModel viewport)
+        : base(viewport.Landscape)
     {
         _viewport = viewport;
         LayerColor = new ColorFieldViewModel(new LandscapeColor("Layer", GetLayerColor, SetLayerColor));
@@ -48,8 +49,6 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         {
             Tab = LandscapeTabType.Tool;
         }
-
-        Mode.Changed += Refresh;
     }
 
     public IReadOnlyList<LandscapeTabType> Tabs { get; } = new LandscapeTabType[] { LandscapeTabType.Tool, LandscapeTabType.Layers, LandscapeTabType.Ground };
@@ -83,67 +82,8 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         get { return _viewport.Landscape; }
     }
 
-    public string Title
-    {
-        get
-        {
-            if (Mode.Tool is null)
-            {
-                return "Select";
-            }
-
-            return Mode.Tool.Name;
-        }
-    }
-
-    public string Icon
-    {
-        get
-        {
-            if (Mode.Tool is null)
-            {
-                return nameof(LucideIcons.Select);
-            }
-
-            return Mode.Tool.Icon;
-        }
-    }
-
-    /// <summary>The key that takes the tool, beside its name.</summary>
-    public string? Key
-    {
-        get
-        {
-            if (Mode.Tool is null)
-            {
-                return "Esc";
-            }
-
-            return Mode.Tools.FindGesture(Mode.Tool);
-        }
-    }
-
-    /// <summary>What to do with the tool in hand, or without one.</summary>
-    public string Hint
-    {
-        get
-        {
-            if (Mode.Tool is null)
-            {
-                return "Pick a tool on the rail, or click a road, a river or plants and press Tab to edit them.";
-            }
-
-            return Mode.Tool.Hint;
-        }
-    }
-
-    public bool ShowsBrush
-    {
-        get { return Mode.Tool is not null && Mode.Tool.UsesBrush; }
-    }
-
-    /// <summary>Whether the brush's rows show under its numbers: folded for the plants' brushes at first, whose palette comes before them.</summary>
-    public bool IsBrushOpen
+    /// <summary>Folded for the plants' brushes at first, whose palette comes before it.</summary>
+    public override bool IsBrushOpen
     {
         get
         {
@@ -152,59 +92,20 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
                 return _isPlantBrushOpen;
             }
 
-            return _isBrushOpen;
+            return base.IsBrushOpen;
         }
 
         set
         {
-            if (Mode.Tool is FoliageBrushTool)
+            if (Mode.Tool is not FoliageBrushTool)
             {
-                _isPlantBrushOpen = value;
-            }
-            else
-            {
-                _isBrushOpen = value;
+                base.IsBrushOpen = value;
+                return;
             }
 
-            OnPropertyChanged(nameof(IsBrushOpen));
+            _isPlantBrushOpen = value;
+            OnPropertyChanged();
         }
-    }
-
-    /// <summary>The rows of the tool in hand, whose view a data template gives.</summary>
-    public object? Panel
-    {
-        get
-        {
-            if (Mode.Tool is null)
-            {
-                return null;
-            }
-
-            return Mode.Tool.Panel;
-        }
-    }
-
-    public double Size
-    {
-        get { return Math.Round(Mode.Radius, 2); }
-        set { Mode.Radius = (float)value; }
-    }
-
-    public double Strength
-    {
-        get { return Math.Round(Mode.Strength * 100); }
-        set { Mode.Strength = (float)value / 100; }
-    }
-
-    public double Falloff
-    {
-        get { return Math.Round(Mode.Falloff * 100); }
-        set { Mode.Falloff = (float)value / 100; }
-    }
-
-    public string BrushSummary
-    {
-        get { return Size.ToString("0.##") + " m, " + Strength.ToString("0") + " %"; }
     }
 
     public bool HasGround
@@ -496,8 +397,8 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         // The game loads it now, so the first tool can be taken at once.
         _viewport.Scene.ShowChanges();
         _viewport.Selection.Select(null);
-        IReadOnlyList<LandscapeGroup> groups = Mode.Tools.Groups;
-        _viewport.TakeLandscapeTool(groups[0].Tools[0]);
+        IReadOnlyList<ModeToolGroup> groups = Mode.Tools.Groups;
+        _viewport.TakeTool(ViewportModeType.Landscape, groups[0].Tools[0]);
         _viewport.Status = "Made a ground of " + GroundSize + ". Drag over it to raise it.";
     }
 
@@ -595,8 +496,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>Reads the mode again: another tool, brush, layer or ground.</summary>
-    public void Refresh()
+    public override void Refresh()
     {
         bool hasGround = HasGround;
         if (!hasGround)
@@ -619,7 +519,7 @@ public sealed partial class LandscapeToolsViewModel : ObservableObject
         LayerAutumn.Refresh();
         LayerWinter.Refresh();
         LayerSurface.Refresh();
-        OnPropertyChanged(string.Empty);
+        base.Refresh();
     }
 
     private Vector3 GetLayerColor()

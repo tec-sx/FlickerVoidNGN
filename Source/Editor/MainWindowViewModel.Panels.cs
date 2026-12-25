@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Persistence.Layout;
 
 using Straylight.Editor.Viewports;
@@ -467,7 +468,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>The Tool tab is in front while a solid or a building is entered or a building is drawn, and goes when they end.</summary>
     private void UpdateToolTab()
     {
-        bool wanted = Viewport.MeshTools.HasToolOptions || Viewport.ArchitectTools.HasToolOptions || (Viewport.IsLandscape && !Viewport.IsCreating);
+        bool wanted = Viewport.MeshTools.HasToolOptions || Viewport.ArchitectTools.HasToolOptions || (Viewport.ToolMode is not null && !Viewport.IsCreating);
         if (wanted == ShowsTool)
         {
             return;
@@ -496,13 +497,14 @@ public sealed partial class MainWindowViewModel
             HideContext(InspectorTab);
         }
 
-        ShowLandscapeTool();
+        ShowModeTool();
     }
 
-    /// <summary>A Landscape tool in hand keeps its panel in front of the inspector of what it draws.</summary>
-    private void ShowLandscapeTool()
+    /// <summary>A mode's tool in hand keeps its panel in front of the inspector of what it draws.</summary>
+    private void ShowModeTool()
     {
-        if (ShowsTool && Viewport.IsLandscape && Viewport.Landscape.Tool is not null)
+        ToolMode? mode = Viewport.ToolMode;
+        if (ShowsTool && mode is not null && mode.Tool is not null)
         {
             ShowContext(ToolTab);
         }

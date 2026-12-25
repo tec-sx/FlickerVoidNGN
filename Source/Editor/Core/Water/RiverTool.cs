@@ -9,6 +9,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Water;
 
 namespace Straylight.Editor.Core.Water;
@@ -186,7 +187,7 @@ public sealed class RiverTool : WaterTool
         return found;
     }
 
-    protected override void Drag(LandscapeHandleType held, in LandscapeBrush brush)
+    protected override void Drag(LandscapeHandleType held, in ToolBrush brush)
     {
         if (held != LandscapeHandleType.Depth && held != LandscapeHandleType.Speed)
         {
@@ -237,7 +238,7 @@ public sealed class RiverTool : WaterTool
         overlay.AddCone(tip - back, tip, 5.5f, LandscapeMarks.Hot);
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         base.Draw(overlay, in brush);
         for (int from = 0; from + 1 < Line.Count; from++)

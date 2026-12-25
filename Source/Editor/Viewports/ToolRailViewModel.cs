@@ -5,9 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Straylight.Editor.Core.Creations;
 using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Input;
-using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Viewports;
 
@@ -72,9 +72,10 @@ public sealed partial class ToolRailViewModel : ObservableObject
             return groups;
         }
 
-        if (_viewport.IsLandscape && !_viewport.IsCreating)
+        ToolMode? toolMode = _viewport.ToolMode;
+        if (toolMode is not null && !_viewport.IsCreating)
         {
-            return BuildLandscape(_viewport.Landscape);
+            return BuildMode(toolMode);
         }
 
         if (_viewport.IsGreybox)
@@ -144,21 +145,21 @@ public sealed partial class ToolRailViewModel : ObservableObject
         return item;
     }
 
-    /// <summary>The Landscape mode's: Select, then a button for each group, which takes the tool last in hand of it.</summary>
-    private IReadOnlyList<ToolGroup> BuildLandscape(LandscapeMode landscape)
+    /// <summary>A mode's own: Select, then a button for each group, which takes the tool last in hand of it.</summary>
+    private IReadOnlyList<ToolGroup> BuildMode(ToolMode mode)
     {
         List<ToolGroup> groups = new List<ToolGroup>();
         List<ToolItem> select = new List<ToolItem>();
         Action putDown = PutDownTool;
-        select.Add(new ToolItem("Select", "Esc", nameof(LucideIcons.Select), putDown, landscape.Tool is null));
+        select.Add(new ToolItem("Select", "Esc", nameof(LucideIcons.Select), putDown, mode.Tool is null));
         groups.Add(new ToolGroup(select, false));
         List<ToolItem> items = new List<ToolItem>();
-        IReadOnlyList<LandscapeGroup> found = landscape.Tools.Groups;
+        IReadOnlyList<ModeToolGroup> found = mode.Tools.Groups;
         for (int i = 0; i < found.Count; i++)
         {
-            LandscapeRailGroup taken = new LandscapeRailGroup(_viewport, found[i]);
+            ModeRailGroup taken = new ModeRailGroup(_viewport, found[i]);
             Action run = taken.Run;
-            bool isActive = landscape.Tool is not null && landscape.Group == found[i];
+            bool isActive = mode.Tool is not null && mode.Group == found[i];
             items.Add(new ToolItem(found[i].Name, null, found[i].Icon, run, isActive));
         }
 
@@ -168,7 +169,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
 
     private void PutDownTool()
     {
-        _viewport.TakeLandscapeTool(null);
+        _viewport.TakeTool(_viewport.ModeType, null);
         Refresh();
     }
 
@@ -266,13 +267,13 @@ public sealed partial class ToolRailViewModel : ObservableObject
         }
     }
 
-    /// <summary>A group of the Landscape mode's tools on the rail.</summary>
-    private sealed class LandscapeRailGroup
+    /// <summary>A group of a mode's tools on the rail.</summary>
+    private sealed class ModeRailGroup
     {
         private readonly ViewportViewModel _viewport;
-        private readonly LandscapeGroup _group;
+        private readonly ModeToolGroup _group;
 
-        public LandscapeRailGroup(ViewportViewModel viewport, LandscapeGroup group)
+        public ModeRailGroup(ViewportViewModel viewport, ModeToolGroup group)
         {
             _viewport = viewport;
             _group = group;
@@ -280,7 +281,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
 
         public void Run()
         {
-            _viewport.TakeLandscapeTool(_group.LastTool);
+            _viewport.TakeTool(_viewport.ModeType, _group.LastTool);
             _viewport.ToolRail.Refresh();
         }
     }

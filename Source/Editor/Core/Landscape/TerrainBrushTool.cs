@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Extensions.Terrain;
 using Straylight.Extensions.Terrain.Brushes;
 using Straylight.Extensions.Terrain.Ground;
@@ -99,7 +100,7 @@ public sealed class TerrainBrushTool : LandscapeTool
         _stroke.End();
     }
 
-    public override void PointerPressed(in LandscapeBrush brush)
+    public override void PointerPressed(in ToolBrush brush)
     {
         if (_type == TerrainToolType.Level && (_settings.PicksOnPress || brush.IsInverted))
         {
@@ -116,9 +117,9 @@ public sealed class TerrainBrushTool : LandscapeTool
         Lay(in brush, _last, ClickSeconds);
     }
 
-    public override void Update(in LandscapeBrush brush)
+    public override void Update(in ToolBrush brush)
     {
-        if (!_stroke.IsOpen || !brush.IsOverGround)
+        if (!_stroke.IsOpen || !brush.IsOnSurface)
         {
             return;
         }
@@ -137,7 +138,7 @@ public sealed class TerrainBrushTool : LandscapeTool
         _last = place;
     }
 
-    public override void PointerReleased(in LandscapeBrush brush)
+    public override void PointerReleased(in ToolBrush brush)
     {
         _stroke.End();
     }
@@ -171,9 +172,9 @@ public sealed class TerrainBrushTool : LandscapeTool
         return true;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
-        if (_type != TerrainToolType.Level || _settings.PicksOnPress && !brush.IsDown || !brush.IsOverGround)
+        if (_type != TerrainToolType.Level || _settings.PicksOnPress && !brush.IsDown || !brush.IsOnSurface)
         {
             return;
         }
@@ -212,7 +213,7 @@ public sealed class TerrainBrushTool : LandscapeTool
         }
     }
 
-    private void Lay(in LandscapeBrush brush, Vector2 centre, float seconds)
+    private void Lay(in ToolBrush brush, Vector2 centre, float seconds)
     {
         TerrainTable? ground = _mode!.Ground.Table;
         if (ground is null)

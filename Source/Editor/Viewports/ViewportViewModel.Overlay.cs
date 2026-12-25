@@ -6,6 +6,7 @@ using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Senses;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Entities;
 
@@ -46,11 +47,18 @@ public sealed partial class ViewportViewModel
         }
 
         EditorScene world = Scene;
+        ToolMode? mode = Mode as ToolMode;
+        ModeTool? tool = null;
+        if (mode is not null)
+        {
+            tool = mode.Tool;
+        }
+
         Icons.Collect(world, Selection.Selected);
         foreach (IconInstance icon in Icons.Icons)
         {
             // The tool in hand marks what it edits, such as a lake's level with an arrow in its middle, and an icon would lie on that.
-            if (Mode == _landscape && Selection.Selected == icon.Entity && _landscape?.Tool?.Edits(icon.Entity) == true)
+            if (tool is not null && Selection.Selected == icon.Entity && tool.Edits(icon.Entity))
             {
                 continue;
             }
@@ -65,9 +73,9 @@ public sealed partial class ViewportViewModel
         }
 
         DrawVolumes(overlay, world);
-        if (Mode == _landscape && _landscape is not null)
+        if (mode is not null)
         {
-            _landscape.Draw(overlay);
+            mode.Draw(overlay);
         }
 
         DrawSenses(overlay);
@@ -82,8 +90,7 @@ public sealed partial class ViewportViewModel
         }
 
         DrawTransform(overlay, viewportHeight);
-        bool tooled = Mode == _landscape && _landscape?.Tool is not null;
-        if (tooled || IsTransforming || Selection.Selected is not { } selected || !world.IsAlive(selected))
+        if (tool is not null || IsTransforming || Selection.Selected is not { } selected || !world.IsAlive(selected))
         {
             return;
         }

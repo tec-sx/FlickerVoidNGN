@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Extensions.Water;
 
@@ -93,11 +94,11 @@ public sealed class SeaTool : WaterTool
         base.Chosen(mode);
     }
 
-    protected override bool Begin(in LandscapeBrush brush, out LandscapeHandleType held)
+    protected override bool Begin(in ToolBrush brush, out LandscapeHandleType held)
     {
         held = LandscapeHandleType.Level;
         float level = 0;
-        if (brush.IsOverGround)
+        if (brush.IsOnSurface)
         {
             level = brush.Point.Y;
         }
@@ -142,12 +143,12 @@ public sealed class SeaTool : WaterTool
         return row;
     }
 
-    public override void Draw(OverlayBuilder overlay, in LandscapeBrush brush)
+    public override void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
         base.Draw(overlay, in brush);
         int point = -1;
         float least = PointPixels;
-        if (Held == LandscapeHandleType.None && brush.IsOverGround && FindHandle(ref point, ref least) == LandscapeHandleType.None)
+        if (Held == LandscapeHandleType.None && brush.IsOnSurface && FindHandle(ref point, ref least) == LandscapeHandleType.None)
         {
             // The level a click would bring it to.
             LandscapeMarks.AddRing(overlay, brush.Point, Mode.GetPixel(brush.Point) * ShorePixels, LandscapeMarks.Hot);

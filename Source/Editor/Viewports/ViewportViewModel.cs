@@ -468,7 +468,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             return true;
         }
 
-        if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers) || PressLandscapeKey(key, modifiers))
+        if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers) || PressToolKey(key, modifiers))
         {
             return true;
         }
@@ -925,7 +925,7 @@ public sealed partial class ViewportViewModel : ObservableObject
                 return false;
             }
 
-            if (mode == SceneMode || mode == _landscape)
+            if (mode == SceneMode || mode is ToolMode)
             {
                 Landscape.Ground.Save();
                 Landscape.Plants.Save();
