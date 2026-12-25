@@ -412,6 +412,39 @@ public sealed class RendererCoatTests : IDisposable
         side.Should().BeCloseTo((int)hidden, 3);
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-0.1f, false)]
+    public void AHoleBreaksOutInPiecesNotInGrains(float thickness, bool grains)
+    {
+        // Not quite enough of the layer to show anywhere but where its relief stands highest, in single texels 4 mm wide. A film shows
+        // at each of them; what breaks out 10 cm deep does not come off in crumbs of 4 mm.
+        Renderer renderer = _builder.Build();
+        renderer.DebugView = DebugView.Albedo;
+        _builder.Place(_builder.AddFloorMesh("Floor", false), 1, Vector3.Zero);
+        byte[] heights = new byte[64 * 64];
+        for (int texel = 0; texel < heights.Length; texel++)
+        {
+            heights[texel] = texel % 64 % 8 == 3 && texel / 64 % 8 == 5 ? (byte)255 : (byte)128;
+        }
+
+        _builder.AddRelief("Dark.relief.dds", 64, heights);
+        string more = FormattableString.Invariant($", \"textureScale\": 4, \"reliefDepth\": 0.01, \"edge\": 0.02, \"thickness\": {thickness}");
+        PutOn(0, PaintFloor(place => 0.47f), Matrix4x4.Identity, LoadPaint("Dark", Black, more));
+        _builder.Lens = CameraProjection.Orthographic(0.25f, 0.1f, 50);
+        LookFrom(90, 0);
+
+        uint[] pixels = _builder.Render();
+
+        int dark = 0;
+        foreach (uint pixel in pixels)
+        {
+            dark += RendererTestsBuilder.Green(pixel) < 200 ? 1 : 0;
+        }
+
+        (dark > 0).Should().Be(grains, "{0} of the pixels are dark", dark);
+    }
+
     [Fact]
     public void LiesOnGlassSeenFromEitherSide()
     {

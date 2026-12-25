@@ -34,6 +34,9 @@ static const float HoleSide = 2.2;
 // How much of its colour what a hole is broken in keeps on the broken side.
 static const float BrokenShade = 0.82;
 
+// What breaks out comes off in pieces no finer than this share of how deep the hole is.
+static const float FinestPiece = 0.25;
+
 // A surface as it is laid over: its colour, the alpha how much paint there is; how it climbs along itself, metres a metre, and how
 // high it stands, a share of its relief, and how deep that is; its impasto, shade and hollow (Paint.hlsl), and the material it takes
 // light as.
@@ -245,19 +248,19 @@ Paint ReadLayer(FrameData frame, Coat coat, Wall wall, Place place, Material mat
     return paint;
 }
 
-// The height of a material's relief where a painting lies, so far along the surface from the place.
-float HeightAt(Material material, SamplerState sampler, Lie lie, float3 slide)
+// The height of a material's relief where a painting lies, so far along the surface from the place, read so many pixels wide.
+float HeightAt(Material material, SamplerState sampler, Lie lie, float3 slide, float wide)
 {
     if (material.Relief == None)
     {
         return 0.5;
     }
 
-    return PICTURE(material.Relief).SampleGrad(sampler, lie.Uv + Slide(lie, slide), lie.UvX, lie.UvY).r;
+    return PICTURE(material.Relief).SampleGrad(sampler, lie.Uv + Slide(lie, slide), lie.UvX * wide, lie.UvY * wide).r;
 }
 
 // How far the ground is open so far along the surface from the place: what a layer that lies deeper covers there.
-float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Lie baseLie, SamplerState sampler, uint number, float3 slide)
+float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Lie baseLie, SamplerState sampler, uint number, float3 slide, float wide)
 {
     Amounts amounts;
     if (!ReadAmounts(coat, wall.Cells + ToCellsAlong(coat, slide), wall.Axis, wall.Facing[wall.Axis] < 0, amounts))
@@ -265,8 +268,8 @@ float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Li
         return 0;
     }
 
-    float height = HeightAt(base, sampler, baseLie, slide);
-    float own = HeightAt(material, sampler, lie, slide);
+    float height = HeightAt(base, sampler, baseLie, slide, wide);
+    float own = HeightAt(material, sampler, lie, slide, wide);
     return Covered(material, AmountOf(amounts, number), height, own);
 }
 
@@ -319,17 +322,18 @@ bool LayCoat(FrameData frame, Coat coat, Wall wall, Place place, Material base, 
         Lie lie = LieOnWall(coat, wall, place, material, wall.Axis);
         if (hole)
         {
-            cover = Covered(material, amount, ground.Height, HeightAt(material, sampler, lie, 0));
+            float wide = max(FinestPiece * deep / pixel, 1);
+            cover = Covered(material, amount, HeightAt(base, sampler, baseLie, 0, wide), HeightAt(material, sampler, lie, 0, wide));
             if (cover <= 0)
             {
                 continue;
             }
 
             slide = (place.Normal * dot(place.ToCamera, place.Normal) - place.ToCamera) / max(dot(place.Normal, place.ToCamera), LeastFacing) * deep;
-            floorShare = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide);
+            floorShare = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide, wide);
             if (up > 0.02)
             {
-                light = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide + (toSun - place.Normal * up) / up * deep);
+                light = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide + (toSun - place.Normal * up) / up * deep, wide);
             }
         }
 
