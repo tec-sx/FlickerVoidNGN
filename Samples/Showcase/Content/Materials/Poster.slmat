@@ -1,0 +1,10 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Poster.png",
+    "reliefDepth": 0.002,
+    "flatten": 0.6
+  }
+}

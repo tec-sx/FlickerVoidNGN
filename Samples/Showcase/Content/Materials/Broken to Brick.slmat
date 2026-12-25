@@ -1,0 +1,8 @@
+{
+  "parent": "Materials/Old Brick.slmat",
+  "parameters": {
+    "settle": -0.25,
+    "edge": 0.04,
+    "thickness": -0.022
+  }
+}

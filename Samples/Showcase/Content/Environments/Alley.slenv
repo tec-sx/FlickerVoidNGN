@@ -1,0 +1,20 @@
+{
+  "values": {
+    "sunIntensity": {"keys": [{"time": 5.5, "value": 0}, {"time": 8, "value": 1.7}, {"time": 12, "value": 2.4}, {"time": 16.5, "value": 2.7}, {"time": 18, "value": 1.6}, {"time": 19.2, "value": 0}]},
+    "sunColor": {"keys": [{"time": 7, "value": [1, 0.76, 0.54]}, {"time": 11, "value": [1, 0.94, 0.82]}, {"time": 15, "value": [1, 0.88, 0.7]}, {"time": 17, "value": [1, 0.72, 0.46]}, {"time": 18.5, "value": [1, 0.5, 0.28]}]},
+    "moonIntensity": {"keys": [{"time": 5, "value": 0.62}, {"time": 6.5, "value": 0}, {"time": 19, "value": 0}, {"time": 20.5, "value": 0.62}]},
+    "moonColor": {"keys": [{"time": 0, "value": [0.26, 0.47, 1]}]},
+    "ambient": {"keys": [{"time": 4, "value": 0.035}, {"time": 7.5, "value": 0.34}, {"time": 12, "value": 0.42}, {"time": 16.5, "value": 0.38}, {"time": 18.5, "value": 0.2}, {"time": 20.5, "value": 0.035}]},
+    "skyZenith": {"keys": [{"time": 4, "value": [0.006, 0.011, 0.03]}, {"time": 8, "value": [0.11, 0.22, 0.42]}, {"time": 16.5, "value": [0.1, 0.2, 0.4]}, {"time": 18.5, "value": [0.06, 0.09, 0.2]}, {"time": 20.5, "value": [0.006, 0.011, 0.03]}]},
+    "skyHorizon": {"keys": [{"time": 4, "value": [0.026, 0.036, 0.07]}, {"time": 8, "value": [0.6, 0.55, 0.46]}, {"time": 16.5, "value": [0.62, 0.56, 0.48]}, {"time": 18.5, "value": [0.6, 0.32, 0.2]}, {"time": 20.5, "value": [0.026, 0.036, 0.07]}]},
+    "skyGround": {"keys": [{"time": 4, "value": [0.007, 0.007, 0.009]}, {"time": 9, "value": [0.07, 0.06, 0.05]}, {"time": 17, "value": [0.07, 0.06, 0.05]}, {"time": 20.5, "value": [0.007, 0.007, 0.009]}]},
+    "skyBandColor": {"keys": [{"time": 4, "value": [0.02, 0.028, 0.05]}, {"time": 8, "value": [0.9, 0.78, 0.62]}, {"time": 16.5, "value": [0.95, 0.8, 0.62]}, {"time": 18.5, "value": [0.7, 0.34, 0.2]}, {"time": 20.5, "value": [0.02, 0.028, 0.05]}]},
+    "fogDensity": {"keys": [{"time": 6, "value": 0.004}, {"time": 9, "value": 0}, {"time": 18, "value": 0}, {"time": 20.5, "value": 0.005}]},
+    "fogColor": {"keys": [{"time": 12, "value": [0.6, 0.68, 0.9]}]},
+    "exposure": {"keys": [{"time": 5, "value": 1.35}, {"time": 8, "value": 1}, {"time": 18, "value": 1}, {"time": 20.5, "value": 1.35}]},
+    "contrast": {"keys": [{"time": 5, "value": 1.14}, {"time": 8, "value": 1}, {"time": 18, "value": 1}, {"time": 20.5, "value": 1.14}]},
+    "saturation": {"keys": [{"time": 5, "value": 1.1}, {"time": 8, "value": 1}, {"time": 18, "value": 1}, {"time": 20.5, "value": 1.1}]},
+    "starIntensity": {"keys": [{"time": 5, "value": 1.4}, {"time": 6.5, "value": 0}, {"time": 19, "value": 0}, {"time": 20.5, "value": 1.4}]},
+    "wind": {"keys": [{"time": 12, "value": 2}]}
+  }
+}

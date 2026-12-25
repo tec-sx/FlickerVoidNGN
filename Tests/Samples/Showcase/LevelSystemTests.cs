@@ -19,7 +19,7 @@ public sealed class LevelSystemTests : IDisposable
 
     [Theory]
     [InlineData(Key.PageDown, "River", 14)]
-    [InlineData(Key.PageUp, "Tavern", 22.5f)]
+    [InlineData(Key.PageUp, "Alley", 14.6f)]
     public void PagesGoToTheLevelBesideAtItsOwnHour(Key key, string level, float hour)
     {
         Game game = _builder.Build("Valley", false);

@@ -1,0 +1,13 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Setts.png",
+    "textureScale": 0.4167,
+    "reliefDepth": 0.035,
+    "parallax": 1,
+    "specular": 0.12,
+    "glossiness": 0.45
+  }
+}

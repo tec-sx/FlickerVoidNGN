@@ -1,0 +1,4 @@
+/* What the signs in the levels are painted with. */
+font Bevan 400 "Fonts/Bevan.ttf";
+
+Text { font: Bevan; wrap: false; }

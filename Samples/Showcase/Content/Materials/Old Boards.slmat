@@ -1,0 +1,11 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Old Boards.png",
+    "textureScale": 0.8333,
+    "reliefDepth": 0.01,
+    "parallax": 1
+  }
+}

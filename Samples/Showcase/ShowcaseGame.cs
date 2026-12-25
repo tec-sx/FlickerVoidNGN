@@ -11,14 +11,15 @@ using Straylight.Framework.Entities;
 namespace Straylight.Samples.Showcase;
 
 /// <summary>
-/// Eleven levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
+/// Twelve levels made of scene files alone, to be looked at, changed in the editor and measured: a valley, a river, a wood through the
 /// seasons, a meadow, a lake, a sunset by the sea, a canal at night, a pool, a street, a house of three storeys beside the same one
-/// cut open, and a tavern by the light of its candles. The people who live in them walk them (<see cref="ResidentSystem"/>), and where
-/// the game reads input a hand goes from one to the next (<see cref="LevelSystem"/>), its keys listed on the debug page that F1 hides.
+/// cut open, a tavern by the light of its candles, and an alley dressed with decals and painted layers. The people who live in them walk
+/// them (<see cref="ResidentSystem"/>), and where the game reads input a hand goes from one to the next (<see cref="LevelSystem"/>), its
+/// keys listed on the debug page that F1 hides.
 /// </summary>
 public sealed class ShowcaseGame : GameSetup
 {
-    private static readonly string[] Names = new string[] { "Valley", "River", "Wood", "Meadow", "Lake", "Sea", "Canal", "Pool", "Street", "House", "Tavern" };
+    private static readonly string[] Names = new string[] { "Valley", "River", "Wood", "Meadow", "Lake", "Sea", "Canal", "Pool", "Street", "House", "Tavern", "Alley" };
 
     private string? _camera;
 
@@ -37,7 +38,7 @@ public sealed class ShowcaseGame : GameSetup
         {
             return """
                 The showcase's own:
-                  --scene Wood          the level: Valley, River, Wood, Meadow, Lake, Sea, Canal, Pool, Street, House or Tavern
+                  --scene Wood          the level: Valley, River, Wood, Meadow, Lake, Sea, Canal, Pool, Street, House, Tavern or Alley
                   --camera Low          one of the level's cameras, by its name
 
                 """;
@@ -63,6 +64,12 @@ public sealed class ShowcaseGame : GameSetup
 
     public override void Load(Game game)
     {
+        if (game.UI is not null)
+        {
+            // The signs painted on the levels' walls.
+            game.UI.AddViews(typeof(ShowcaseGame).Assembly);
+        }
+
         CameraDirector? director = game.Modules.Get<CameraExtension>().Director;
         ArchitectExtension architect = game.Modules.Get<ArchitectExtension>();
         ResidentKind kind = new ResidentKind(game.Names);

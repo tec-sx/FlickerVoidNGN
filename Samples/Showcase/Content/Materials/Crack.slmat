@@ -1,0 +1,11 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Crack.png",
+    "reliefDepth": 0.012,
+    "parallax": 1,
+    "flatten": 0.4
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Limewash.png",
+    "textureScale": 0.5556,
+    "reliefDepth": 0.002,
+    "settle": -0.2,
+    "edge": 0.35,
+    "flatten": 0.1
+  }
+}

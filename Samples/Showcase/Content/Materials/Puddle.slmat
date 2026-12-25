@@ -1,0 +1,14 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Puddle.png",
+    "stain": 0.55,
+    "flatten": 1,
+    "settle": 1,
+    "edge": 0.25,
+    "specular": 1.2,
+    "glossiness": 0.92
+  }
+}

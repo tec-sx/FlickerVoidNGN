@@ -1,0 +1,11 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Chalk.png",
+    "flatten": 0,
+    "settle": -0.5,
+    "edge": 0.3
+  }
+}

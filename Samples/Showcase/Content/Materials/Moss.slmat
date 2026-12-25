@@ -1,0 +1,13 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Moss.png",
+    "textureScale": 1.1111,
+    "reliefDepth": 0.03,
+    "parallax": 1,
+    "settle": 0.8,
+    "edge": 0.2
+  }
+}

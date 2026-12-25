@@ -3,4 +3,5 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Straylight.Samples.Showcase.Tests" />
   </ItemGroup>
+  <Import Project="../../Source/Straylight.Views.targets" />
 </Project>

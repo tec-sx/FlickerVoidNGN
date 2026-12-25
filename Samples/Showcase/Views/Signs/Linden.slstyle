@@ -1,0 +1,4 @@
+/* Not quite whole, so the paint is gone from the joints and the low bricks first (the material settles on what stands out). */
+.linden { fill: #1C5651; line: 12 #D9CBA6; padding: 34 40 40 40; gap: 2; items: center; justify: center; opacity: 0.76; }
+.name { font-size: 176; color: #E6DAB8; }
+.small { font-size: 72; letter-spacing: 150; color: #D9A35A; }

@@ -1,0 +1,11 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Lime Plaster.png",
+    "textureScale": 0.3333,
+    "reliefDepth": 0.008,
+    "parallax": 1
+  }
+}

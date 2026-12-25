@@ -1,0 +1,6 @@
+<!-- A wine cellar's name, painted on a wall's bricks (the Alley's "Old Sign"). -->
+<Column class="linden">
+  <Text class="small" text="THE"/>
+  <Text class="name" text="LINDEN"/>
+  <Text class="small" text="WINE &amp; SONGS"/>
+</Column>

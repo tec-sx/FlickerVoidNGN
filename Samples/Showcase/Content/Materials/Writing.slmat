@@ -1,0 +1,15 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Writing.png",
+    "tint": [
+      0.07,
+      0.1,
+      0.125
+    ],
+    "reliefDepth": 0.001,
+    "flatten": 0.1
+  }
+}

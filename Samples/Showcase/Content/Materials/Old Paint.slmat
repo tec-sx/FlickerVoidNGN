@@ -1,0 +1,14 @@
+{
+  "parent": "Engine/Rendering/Masters/Surface.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Old Paint.png",
+    "textureScale": 1.1111,
+    "reliefDepth": 0.002,
+    "settle": 0.45,
+    "edge": 0.1,
+    "thickness": 0.001,
+    "flatten": 0.3
+  }
+}

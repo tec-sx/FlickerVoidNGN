@@ -1,0 +1,15 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "tint": [
+      0.3,
+      0.27,
+      0.25
+    ],
+    "stain": 1,
+    "flatten": 0,
+    "edge": 1
+  }
+}

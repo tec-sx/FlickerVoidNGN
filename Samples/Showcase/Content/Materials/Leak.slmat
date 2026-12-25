@@ -1,0 +1,10 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Leak.png",
+    "stain": 1,
+    "flatten": 0
+  }
+}

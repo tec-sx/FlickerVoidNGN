@@ -128,6 +128,12 @@ Glitch Goblin by GGBotNet and Rajdhani by the Indian Type Foundry (Copyright (c)
 
 Used in: `Source/Kits/Interface/Views/Fonts`; Rajdhani also in `Tests/Framework/Interface/UI/Views/Fonts` (the interface tests' text).
 
+## Bevan (font)
+
+Bevan (Copyright 2016 The Bevan Project Authors, https://github.com/googlefonts/BevanFont), under the SIL Open Font License 1.1; the licence text is beside the font.
+
+Used in: `Samples/Showcase/Views/Fonts` (the wine cellar's sign in the Alley).
+
 ## Lucide (line icons)
 
 https://lucide.dev (`lucide-static` 1.85.0)

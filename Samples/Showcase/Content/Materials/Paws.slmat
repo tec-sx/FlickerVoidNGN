@@ -1,0 +1,12 @@
+{
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
+  "parameters": {
+    "wrap": 0.2,
+    "rampSoftness": 0.85,
+    "texture": "Textures/Paws.png",
+    "stain": 1,
+    "flatten": 0,
+    "specular": 0.6,
+    "glossiness": 0.75
+  }
+}
