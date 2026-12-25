@@ -26,7 +26,10 @@ public sealed class PaintRenderer : IDisposable
     public readonly OutlineTable Outlines;
 
     internal readonly GraphicsDevice Device;
+
+    /// <summary>Draws a list, and one with glitches or ripples in it, whose shader is three times as long.</summary>
     internal readonly GpuPipeline Pipeline;
+    internal readonly GpuPipeline WarpPipeline;
 
     private GpuBuffer _curves;
     private int _sent;
@@ -36,14 +39,8 @@ public sealed class PaintRenderer : IDisposable
     {
         Device = device;
         Outlines = outlines;
-        ShaderBytecode vertexShader = shaders.Load("Paint", "VertexMain");
-        ShaderBytecode pixelShader = shaders.Load("Paint", "PixelMain");
-        PixelFormat[] formats = new PixelFormat[] { Format };
-        GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, formats);
-        description.CullMode = CullMode.None;
-        description.Blend = BlendMode.Premultiplied;
-        description.Name = "Paint";
-        Pipeline = device.CreateGraphicsPipeline(description);
+        Pipeline = CreatePipeline(shaders, "PixelMain", "Paint");
+        WarpPipeline = CreatePipeline(shaders, "PixelWarpMain", "Paint warped");
         _curves = CreateCurves(1 << 18);
     }
 
@@ -86,6 +83,19 @@ public sealed class PaintRenderer : IDisposable
         _disposed = true;
         _curves.Dispose();
         Pipeline.Dispose();
+        WarpPipeline.Dispose();
+    }
+
+    private GpuPipeline CreatePipeline(ShaderLibrary shaders, string pixelEntry, string name)
+    {
+        ShaderBytecode vertexShader = shaders.Load("Paint", "VertexMain");
+        ShaderBytecode pixelShader = shaders.Load("Paint", pixelEntry);
+        PixelFormat[] formats = new PixelFormat[] { Format };
+        GraphicsPipelineDescription description = new GraphicsPipelineDescription(vertexShader, pixelShader, formats);
+        description.CullMode = CullMode.None;
+        description.Blend = BlendMode.Premultiplied;
+        description.Name = name;
+        return Device.CreateGraphicsPipeline(description);
     }
 
     private GpuBuffer CreateCurves(long size)

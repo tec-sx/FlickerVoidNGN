@@ -94,8 +94,9 @@ struct VertexOutput
 
     // A glow: its reach, its offset, and the width of a frame it is of, or for one of an outline the pixels in one of its units.
     nointerpolation float4 LineWidths : TEXCOORD10;
+
+    // The clip it lies in and, from WarpShift up, its warp.
     nointerpolation uint Clip : TEXCOORD11;
-    nointerpolation uint Warp : TEXCOORD12;
 };
 
 float4 UnpackColor(uint packed)
@@ -132,14 +133,14 @@ VertexOutput VertexMain(uint vertexId : SV_VertexID)
     output.Kind = look.x;
     output.Fill = look.y;
     output.Line = look.z;
-    output.Clip = clip & ((1u << WarpShift) - 1);
-    output.Warp = (clip >> WarpShift) & WarpMask;
+    output.Clip = clip;
+    uint warp = (clip >> WarpShift) & WarpMask;
 
     // How far a pixel may be drawn from its place.
     float moved = 0;
-    if (output.Warp != 0)
+    if (warp != 0)
     {
-        moved = list.Load<float>(Pass.Warps + ((output.Warp - 1) * WarpSize) + 32);
+        moved = list.Load<float>(Pass.Warps + ((warp - 1) * WarpSize) + 32);
     }
 
     float2 pixel;
@@ -732,42 +733,12 @@ float4 PaintShape(VertexOutput input, float2 at, float2 part, float4 slope)
     return painted;
 }
 
-float4 PixelMain(VertexOutput input) : SV_Target
+// What the clips an element lies in leave of a pixel; from the one that stays where it is on, it is not moved with the shapes.
+float Cut(VertexOutput input, float2 pixel, uint stays)
 {
-    // A place in the shape goes the same way with each pixel, so what a pixel farther would show is known.
-    float4 slope = float4(ddx(input.Part), ddy(input.Part));
-    float2 pixel = input.Position.xy;
-    uint stays = 0;
-    float4 painted;
-    if (input.Warp == 0)
-    {
-        painted = PaintShape(input, input.At, input.Part, slope);
-    }
-    else
-    {
-        float4 step = float4(ddx(input.At), ddy(input.At));
-        float2 moved;
-        float split;
-        float3 light;
-        Warp(input.Warp, pixel, moved, split, light);
-        float2 at = input.At + (step.xy * moved.x) + (step.zw * moved.y);
-        float2 part = input.Part + (slope.xy * moved.x) + (slope.zw * moved.y);
-        painted = PaintShape(input, at, part, slope);
-        if (split > 0)
-        {
-            float4 left = PaintShape(input, at + (step.xy * split), part + (slope.xy * split), slope);
-            float4 right = PaintShape(input, at - (step.xy * split), part - (slope.xy * split), slope);
-            painted = float4(left.r, painted.g, right.b, max(painted.a, max(left.a, right.a)));
-        }
-
-        painted.rgb = min(painted.rgb + (light * painted.a), painted.a);
-        pixel += moved;
-        stays = Buffers[Pass.List].Load(Pass.Warps + ((input.Warp - 1) * WarpSize) + 40);
-    }
-
     ByteAddressBuffer list = Buffers[Pass.List];
     float kept = input.Opacity;
-    uint next = input.Clip;
+    uint next = input.Clip & ((1u << WarpShift) - 1);
     while (next != 0)
     {
         if (next == stays)
@@ -789,5 +760,43 @@ float4 PixelMain(VertexOutput input) : SV_Target
         next = more.z;
     }
 
-    return painted * kept;
+    return kept;
+}
+
+float4 PixelMain(VertexOutput input) : SV_Target
+{
+    // A place in the shape goes the same way with each pixel, so what a pixel farther would show is known.
+    float4 slope = float4(ddx(input.Part), ddy(input.Part));
+    return PaintShape(input, input.At, input.Part, slope) * Cut(input, input.Position.xy, 0);
+}
+
+// For a list with glitches or ripples in it.
+float4 PixelWarpMain(VertexOutput input) : SV_Target
+{
+    float4 slope = float4(ddx(input.Part), ddy(input.Part));
+    float4 step = float4(ddx(input.At), ddy(input.At));
+    float2 pixel = input.Position.xy;
+    uint warp = (input.Clip >> WarpShift) & WarpMask;
+    if (warp == 0)
+    {
+        return PaintShape(input, input.At, input.Part, slope) * Cut(input, pixel, 0);
+    }
+
+    float2 moved;
+    float split;
+    float3 light;
+    Warp(warp, pixel, moved, split, light);
+    float2 at = input.At + (step.xy * moved.x) + (step.zw * moved.y);
+    float2 part = input.Part + (slope.xy * moved.x) + (slope.zw * moved.y);
+    float4 painted = PaintShape(input, at, part, slope);
+    if (split > 0)
+    {
+        float4 left = PaintShape(input, at + (step.xy * split), part + (slope.xy * split), slope);
+        float4 right = PaintShape(input, at - (step.xy * split), part - (slope.xy * split), slope);
+        painted = float4(left.r, painted.g, right.b, max(painted.a, max(left.a, right.a)));
+    }
+
+    painted.rgb = min(painted.rgb + (light * painted.a), painted.a);
+    uint stays = Buffers[Pass.List].Load(Pass.Warps + ((warp - 1) * WarpSize) + 40);
+    return painted * Cut(input, pixel + moved, stays);
 }

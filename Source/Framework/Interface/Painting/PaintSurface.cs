@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Straylight.Engine.Graphics.Buffers;
 using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Painting.Shapes;
 
@@ -152,7 +153,13 @@ public sealed class PaintSurface : IDisposable
         Viewport viewport = new Viewport(0, 0, width, height);
         commands.SetViewport(viewport);
         commands.SetScissor(area.X, area.Y, area.Width, area.Height);
-        commands.SetPipeline(_renderer.Pipeline);
+        GpuPipeline pipeline = _renderer.Pipeline;
+        if (list.WarpCount > 0)
+        {
+            pipeline = _renderer.WarpPipeline;
+        }
+
+        commands.SetPipeline(pipeline);
         PaintConstants constants = default;
         constants.Scale = new Vector2(2f / width, -2f / height);
         constants.List = buffer.BindlessIndex;
