@@ -25,6 +25,7 @@ using Straylight.Framework.UI.Drawing;
 using Straylight.Framework.UI.Markers;
 using Straylight.Framework.UI.Menus;
 using Straylight.Framework.UI.Notes;
+using Straylight.Framework.UI.Preview;
 using Straylight.Framework.UI.Screens;
 using Straylight.Framework.UI.Stages;
 
@@ -55,6 +56,9 @@ public sealed class UIManager : IDisposable
     public readonly WorldScreens Screens;
     public readonly StageList Stages;
 
+    /// <summary>The views shown one at a time without the game, in place of <see cref="Screen"/> while it is on.</summary>
+    public readonly ViewPreview Preview;
+
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
     public Vector2 LayoutSize = new Vector2(1920, 1080);
 
@@ -71,8 +75,10 @@ public sealed class UIManager : IDisposable
     private readonly PictureTable? _pictures;
     private readonly RenderManager? _render;
     private readonly UIPass? _pass;
+    private ViewScreen _shown;
     private Vector2 _point;
     private string _culture;
+    private bool _hasLongTexts;
     private int _problemVersion;
     private int _problemsTold;
     private bool _isToldOver;
@@ -124,6 +130,8 @@ public sealed class UIManager : IDisposable
         OutlineTable outlines = new OutlineTable();
         Views = new ViewLibrary(_files, outlines, _pictures, texts);
         Screen = new ViewScreen(Views);
+        _shown = Screen;
+        Preview = new ViewPreview(Views, _files);
         Notes = new NoteQueue();
         Markers = new WorldMarkers(Screen, actions.Pointer, transforms);
         Menus = new MenuStack(Screen, Views.Problems, actions);
@@ -155,6 +163,20 @@ public sealed class UIManager : IDisposable
         }
     }
 
+    /// <summary>The views the player sees and the mouse is for: those of <see cref="Screen"/>, or the one tried.</summary>
+    public ViewScreen Shown
+    {
+        get
+        {
+            if (Preview.IsOn)
+            {
+                return Preview.Screen;
+            }
+
+            return Screen;
+        }
+    }
+
     /// <summary>
     /// Adds the views, styles, icons and fonts that ship inside an assembly. The one added last is asked first, so a game's file stands
     /// in for a kit's of the same path. In a development build they are read from the folder it was built from, and again as they are
@@ -167,22 +189,52 @@ public sealed class UIManager : IDisposable
         Views.Reload(_saved);
     }
 
-    /// <summary>Hands the frame's mouse to the views before the actions are read: over a view it keeps its buttons and wheel from the game.</summary>
+    /// <summary>
+    /// Where one of the views' files is written on the disk of a development build, or null; <c>Pages/Items.slstyle</c> is how a view
+    /// and what is wrong with it name one.
+    /// </summary>
+    public string? FindSource(string path)
+    {
+        return _files.FindSource(path);
+    }
+
+    /// <summary>
+    /// Hands the frame's mouse to the views before the actions are read: over a view it keeps its buttons and wheel from the game. A view
+    /// tried in the game's place gets the arrow keys and Enter too, and the game none of either.
+    /// </summary>
     public void ReadDevices()
     {
         Resize();
-        Vector2 point = _point;
-        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
-        for (int i = 0; i < events.Length; i++)
+        ViewScreen shown = Shown;
+        if (shown != _shown)
         {
-            Read(events[i], ref point);
+            _shown.LeavePointer();
+            Screens.LeavePointer();
+            _shown = shown;
+            _actions.CaptureKeyboard(Preview.IsOn);
         }
 
-        _point = _input.MousePosition;
-        MovePointer(_point);
+        int others = _actions.Pointer.Overs;
+        if (_isToldOver)
+        {
+            others--;
+        }
 
-        // Told as it changes, so another interface over the game (a debug page) can tell the actions its own.
-        bool isOver = Screen.IsPointerOver || Screens.IsPointerOver;
+        bool isOver = Preview.IsOn;
+        if (others > 0 && !_shown.IsPointerHeld)
+        {
+            // Over a page that lies over the views, such as the debug page.
+            _shown.LeavePointer();
+            Screens.LeavePointer();
+            _point = _input.MousePosition;
+        }
+        else
+        {
+            ReadEvents();
+            isOver |= _shown.IsPointerOver || Screens.IsPointerOver;
+        }
+
+        // Told as it changes, so another interface over the game can tell the actions its own.
         if (isOver != _isToldOver)
         {
             _actions.Pointer.TellOver(isOver);
@@ -203,12 +255,15 @@ public sealed class UIManager : IDisposable
         if (_saved.Count > 0)
         {
             Views.Reload(_saved);
+            Preview.Reload(_saved);
         }
 
-        if (!ReferenceEquals(_texts.Culture, _culture))
+        if (!ReferenceEquals(_texts.Culture, _culture) || Views.HasLongTexts != _hasLongTexts)
         {
             _culture = _texts.Culture;
+            _hasLongTexts = Views.HasLongTexts;
             Screen.Refresh();
+            Preview.Screen.Refresh();
             Screens.Refresh();
         }
 
@@ -218,10 +273,15 @@ public sealed class UIManager : IDisposable
         Markers.Update();
         Stages.Update(seconds);
         Screen.Update(seconds);
+        if (Preview.IsOn)
+        {
+            Preview.Screen.Update(seconds);
+        }
+
         Screens.Update(seconds);
         TellProblems();
         Statistics.Reloaded = _saved.Count;
-        Statistics.Views = Screen.Views.Count;
+        Statistics.Views = Shown.Views.Count;
         Statistics.Markers = Markers.Count;
         Statistics.MarkersMoved = Markers.Moved;
         Statistics.Stages = Stages.Count;
@@ -294,6 +354,19 @@ public sealed class UIManager : IDisposable
         _files.Dispose();
     }
 
+    private void ReadEvents()
+    {
+        Vector2 point = _point;
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
+        {
+            Read(events[i], ref point);
+        }
+
+        _point = _input.MousePosition;
+        MovePointer(_point);
+    }
+
     // The views are told where the mouse is only as something happens there: a fast one moves many times a frame.
     private void Read(in InputEvent item, ref Vector2 point)
     {
@@ -306,7 +379,7 @@ public sealed class UIManager : IDisposable
                 if ((MouseButton)item.Code == MouseButton.Left)
                 {
                     MovePointer(point);
-                    Screen.PressPointer();
+                    _shown.PressPointer();
                     Screens.PressPointer();
                 }
 
@@ -315,19 +388,26 @@ public sealed class UIManager : IDisposable
                 if ((MouseButton)item.Code == MouseButton.Left)
                 {
                     MovePointer(point);
-                    Screen.ReleasePointer();
+                    _shown.ReleasePointer();
                     Screens.ReleasePointer();
                 }
 
                 break;
             case InputEventType.Scrolled:
                 MovePointer(point);
-                Screen.TurnWheel(item.X);
+                _shown.TurnWheel(item.X);
                 Screens.TurnWheel(item.X);
+                break;
+            case InputEventType.KeyDown:
+                if (Preview.IsOn)
+                {
+                    Preview.Press((Key)item.Code);
+                }
+
                 break;
             case InputEventType.FocusLost:
                 // What was held is let go away from everything, so nothing is pressed by it.
-                Screen.LeavePointer();
+                _shown.LeavePointer();
                 Screens.LeavePointer();
                 break;
         }
@@ -336,6 +416,12 @@ public sealed class UIManager : IDisposable
     // What lies over the picture comes before what stands in it.
     private void MovePointer(Vector2 point)
     {
+        if (Preview.IsOn)
+        {
+            Preview.Screen.MovePointer(point - Preview.Corner);
+            return;
+        }
+
         Screen.MovePointer(point);
         Screens.MovePointer(point, Screen.IsPointerOver);
     }
@@ -355,9 +441,46 @@ public sealed class UIManager : IDisposable
         Screen.Resize(size, scale);
         if (_pass is not null)
         {
+            _pass.Screen = Shown;
+            _pass.X = 0;
+            _pass.Y = 0;
             _pass.Width = width;
             _pass.Height = height;
+            _pass.Backdrop = Vector4.Zero;
         }
+
+        if (!Preview.IsOn)
+        {
+            return;
+        }
+
+        Preview.Fit(width, height, LayoutSize);
+        if (_pass is not null)
+        {
+            _pass.X = (int)Preview.Corner.X;
+            _pass.Y = (int)Preview.Corner.Y;
+            _pass.Width = (int)Preview.Area.X;
+            _pass.Height = (int)Preview.Area.Y;
+            if (Preview.HasBackdrop)
+            {
+                _pass.Backdrop = Preview.Backdrop;
+            }
+        }
+    }
+
+    /// <summary>Shows each view once by itself, with its sample, and tells what is wrong with them; how many there are.</summary>
+    public int CheckViews()
+    {
+        Preview.FindViews();
+        for (int i = 0; i < Preview.Views.Count; i++)
+        {
+            Preview.Show(Preview.Views[i]);
+        }
+
+        int count = Preview.Views.Count;
+        Preview.Close();
+        TellProblems();
+        return count;
     }
 
     // Each problem once; they are told again after files were read again, as what is still wrong with them then is.

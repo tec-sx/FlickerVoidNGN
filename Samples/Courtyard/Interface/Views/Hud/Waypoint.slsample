@@ -1,0 +1,9 @@
+{
+  "Minimap": { "view": "Hud/Minimap", "IsVisible": true },
+  "HasTracked": true,
+  "TrackedName": "Bell",
+  "Metres": 12,
+  "HasQuest": true,
+  "QuestName": "The bell",
+  "QuestStep": "Ring it at dusk",
+}

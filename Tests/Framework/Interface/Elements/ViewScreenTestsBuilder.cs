@@ -45,6 +45,13 @@ internal sealed class ViewScreenTestsBuilder
         return this;
     }
 
+    /// <summary>Shows the page again with another model.</summary>
+    public void Show(ViewModel model)
+    {
+        View = Screen.Show("Page.slview", model, 0);
+        Screen.Update(0);
+    }
+
     public void Update(float seconds = 0)
     {
         Screen.Update(seconds);

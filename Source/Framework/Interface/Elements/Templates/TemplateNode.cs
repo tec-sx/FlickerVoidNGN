@@ -17,6 +17,9 @@ public sealed class TemplateNode
     /// <summary>The tag that made it, and where.</summary>
     public readonly MarkupElement Element;
 
+    /// <summary>The tags of the components it is the outermost element of, the innermost first.</summary>
+    public readonly List<MarkupElement> Uses = new List<MarkupElement>();
+
     /// <summary>The first element after it that does not lie in it.</summary>
     public int End;
 
@@ -26,9 +29,6 @@ public sealed class TemplateNode
     /// <summary>What it is of the slider or scroll it lies in, and that one.</summary>
     public ElementPartType Part;
     public int PartOf = None;
-
-    /// <summary>Its tag, and those of the components it is the outermost element of.</summary>
-    public readonly List<string> Tags = new List<string>();
 
     /// <summary>The classes it always wears.</summary>
     public readonly List<string> Classes = new List<string>();
@@ -57,6 +57,25 @@ public sealed class TemplateNode
         Type = type;
         Layout = layout;
         Element = element;
+    }
+
+    /// <summary>Whether it is what a tag's name makes, by itself or as a component's outermost element.</summary>
+    public bool IsCalled(string name)
+    {
+        if (Element.Name == name)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < Uses.Count; i++)
+        {
+            if (Uses[i].Name == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>What the tag says an attribute is, or null.</summary>

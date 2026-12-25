@@ -72,6 +72,15 @@ public sealed class Pointer
         }
     }
 
+    /// <summary>How many interfaces say that it is over them (<see cref="TellOver"/>).</summary>
+    public int Overs
+    {
+        get
+        {
+            return _overs;
+        }
+    }
+
     /// <summary>In pixels from the window's top left.</summary>
     public Vector2 Position
     {

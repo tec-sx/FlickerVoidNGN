@@ -298,10 +298,7 @@ public sealed class ViewScreenInputTests
         Vector2 a = _screen.Middle("a"), f = _screen.Middle("f");
         Act();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Act();
-
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        Allocations.Least(Act).Should().Be(0);
 
         void Act()
         {

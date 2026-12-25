@@ -20,6 +20,7 @@ public sealed class PaintSurface : IDisposable
     private readonly List<GpuBuffer?> _lists = new List<GpuBuffer?>();
     private readonly ColorTarget[] _target = new ColorTarget[1];
     private GpuTexture? _texture;
+    private PaintList? _list;
     private int _version = -1;
     private PaintArea _live;
     private bool _disposed;
@@ -55,7 +56,7 @@ public sealed class PaintSurface : IDisposable
         bool isResized = EnsureTexture(Math.Max(width, 1), Math.Max(height, 1));
         width = _texture!.Description.Width;
         height = _texture.Description.Height;
-        Redrew = isResized || list.Version != _version;
+        Redrew = isResized || list != _list || list.Version != _version;
         Drew = true;
         PaintArea area = new PaintArea(0, 0, width, height);
         LoadAction load = LoadAction.Clear;
@@ -73,6 +74,7 @@ public sealed class PaintSurface : IDisposable
         }
 
         _live = live;
+        _list = list;
         _version = list.Version;
         commands.Barrier(_texture, ResourceState.RenderTarget);
         _target[0] = new ColorTarget(_texture, load);

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Globalization;
 using Straylight.Framework.Elements.Markup;
 using Straylight.Framework.Elements.Styles;
@@ -65,7 +66,8 @@ public sealed class TemplateBuilderTests
         view.Files.Should().Equal("View.slview", "Parts/Tab.slview");
         view.Nodes.Select(node => node.Element.Name).Should().Equal("Row", "Each", "Button", "Text", "Text", "Icon");
         TemplateNode tab = view.Nodes[2];
-        tab.Tags.Should().Equal("Button", "Tab");
+        tab.Element.Name.Should().Be("Button");
+        tab.Uses.Select(use => use.Name).Should().Equal("Tab");
         tab.Classes.Should().Equal("tab", "wide");
         tab.Steps.Should().ContainSingle().Which.Values[0].Number.Should().Be(170);
         TemplateScope item = view.Scopes[view.Nodes[1].ItemScope];
@@ -107,7 +109,7 @@ public sealed class TemplateBuilderTests
 
         ViewTemplate view = Build("""<Row><Cancel press="{Decline}" class="last"/></Row>""");
 
-        view.Nodes[1].Tags.Should().Equal("Button", "Quiet", "Cancel");
+        view.Nodes[1].Uses.Select(use => use.Name).Should().Equal("Quiet", "Cancel");
         view.Nodes[1].Classes.Should().Equal("cancel", "last");
         view.Nodes[2].Find(ElementAttributeType.Text).Should().Be("@Menu.No");
         view.Scopes[0].Bindings.Should().ContainSingle().Which.Node.Should().Be(1);

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
@@ -21,26 +22,34 @@ namespace Straylight.Framework.UI.Drawing;
 /// </summary>
 internal sealed class UIPass : IRenderPass
 {
-    /// <summary>The target's size in pixels.</summary>
+    /// <summary>The views drawn: the player's screen, or one tried in its place.</summary>
+    public ViewScreen Screen;
+
+    /// <summary>Where they lie on the target, in pixels.</summary>
+    public int X;
+    public int Y;
     public int Width;
     public int Height;
 
+    /// <summary>The colour behind them; clear for the frame itself.</summary>
+    public Vector4 Backdrop;
+
     private readonly GraphicsDevice _device;
     private readonly ResourceManager _resources;
-    private readonly ViewScreen _screen;
     private readonly OutlineTable _outlines;
     private readonly StageList _stages;
     private readonly WorldScreens _screens;
     private readonly TextureOverlay _overlay;
     private PaintRenderer? _renderer;
     private PaintSurface? _surface;
+    private readonly ColorTarget[] _target = new ColorTarget[1];
     private bool _disposed;
 
     public UIPass(GraphicsManager graphics, ResourceManager resources, PixelFormat targetFormat, ViewScreen screen, OutlineTable outlines, StageList stages, WorldScreens screens)
     {
         _device = graphics.Device;
         _resources = resources;
-        _screen = screen;
+        Screen = screen;
         _outlines = outlines;
         _stages = stages;
         _screens = screens;
@@ -84,7 +93,7 @@ internal sealed class UIPass : IRenderPass
     /// </summary>
     public void Prepare(RenderContext context)
     {
-        if (_surface == null && (_screen.Views.Count > 0 || _screens.Count > 0))
+        if (_surface == null && (Screen.Views.Count > 0 || _screens.Count > 0))
         {
             ShaderLibrary shaders = new ShaderLibrary(_resources, PaintRenderer.ContentFolder);
             _renderer = new PaintRenderer(_device, shaders, _outlines);
@@ -101,7 +110,16 @@ internal sealed class UIPass : IRenderPass
 
     public void Execute(RenderContext context)
     {
-        if (_surface == null || _screen.List.ShapeCount == 0)
+        if (Backdrop.W > 0)
+        {
+            context.Commands.Barrier(context.ColorTarget, ResourceState.RenderTarget);
+            _target[0] = new ColorTarget(context.ColorTarget, LoadAction.Load);
+            context.Commands.BeginRendering(_target);
+            context.Commands.ClearColor(X, Y, Width, Height, Backdrop);
+            context.Commands.EndRendering();
+        }
+
+        if (_surface == null || Screen.List.ShapeCount == 0)
         {
             return;
         }
@@ -110,14 +128,14 @@ internal sealed class UIPass : IRenderPass
         commands.BeginTimer("UI");
         _stages.Prepare(commands);
         long start = TimeManager.GetTimestamp();
-        GpuTexture drawing = _surface.Draw(commands, Width, Height, _screen.List, _screen.Live, context.FrameSlot);
+        GpuTexture drawing = _surface.Draw(commands, Width, Height, Screen.List, Screen.Live, context.FrameSlot);
         if (_surface.Redrew)
         {
             Redrawn++;
             DrawMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
         }
 
-        _overlay.Draw(commands, context.ColorTarget, drawing, 0, 0);
+        _overlay.Draw(commands, context.ColorTarget, drawing, X, Y);
         Drawn++;
         commands.EndTimer();
     }

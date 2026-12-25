@@ -18,7 +18,7 @@ internal static class TreeWriter
 
         PlanNode plan = tree.Plans[node];
         text.Append(' ', depth * 2);
-        text.Append(plan.Template.Tags[0]);
+        text.Append(plan.Template.Element.Name);
         for (int i = 0; i < plan.Template.Classes.Count; i++)
         {
             text.Append('.');

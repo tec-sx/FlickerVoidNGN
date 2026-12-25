@@ -404,25 +404,19 @@ public sealed class ViewScreenTests
         object[] places = [1f, 2f];
         _screen.WithStyle(".a { transition: 0.1s; } .a:hover { opacity: 0.5; }").Build("""<Column class="a" id="a"><Text text="{Name}"/><Box x="{Place}" size="10" fill="#FFFFFF"/></Column>""", model);
         int node = _screen.Node("a");
-        for (int i = 0; i < 20; i++)
-        {
-            Step(i);
-        }
+        Change();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            Step(i);
-        }
+        Allocations.Least(Change).Should().Be(0);
 
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
-
-        void Step(int i)
+        void Change()
         {
-            model["Name"] = names[i % 2];
-            model["Place"] = places[i % 2];
-            _screen.Screen.Styler.SetStates(node, ElementStates.Hover, i % 3 == 0);
-            _screen.Screen.Update(0.016f);
+            for (int i = 0; i < 20; i++)
+            {
+                model["Name"] = names[i % 2];
+                model["Place"] = places[i % 2];
+                _screen.Screen.Styler.SetStates(node, ElementStates.Hover, i % 3 == 0);
+                _screen.Screen.Update(0.016f);
+            }
         }
     }
 

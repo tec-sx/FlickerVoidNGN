@@ -1,0 +1,13 @@
+{
+  "HasLine": false,
+  "Speaker": "Bram",
+  "Line": "Evening. Mind the bell.",
+  "Choices": [
+    { "IsAvailable": true, "IsShown": true, "Key": "1", "Text": "Anything I can do for you?" },
+    { "IsAvailable": true, "IsShown": true, "Key": "2", "Text": "What's in the chest?", "Odds": "Hud/Odds" },
+    { "IsShown": true, "Key": "3", "Text": "The apples are on you.", "Reason": "Needs Charisma 6" },
+  ],
+  "Waits": true,
+  "ContinueHint": { "view": "Hud/QuietHint", "Keys": [ "Enter" ], "Label": "Continue" },
+  "LeaveHint": { "view": "Hud/QuietHint", "Keys": [ "Esc" ], "Label": "Leave" },
+}

@@ -1,7 +1,7 @@
 <Project>
   <!--
     What a project with views of its own imports. The files in its folder Views (another in ViewFolder), its views, styles, icons, fonts
-    and pictures, ship inside its assembly by their path in it, Pages/Items.slview. The build writes what its view models need to be
+    and pictures, ship inside its assembly by their path in it, Pages/Items.slview; the samples beside the views don't. The build writes what its view models need to be
     shown and checks the views; a project whose views use another's names that one's folder in UsedViewFolder. A Debug build also says
     where the folder is, so a running game reads the files there and shows one again as it is saved.
   -->
@@ -10,7 +10,7 @@
     <ViewFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(ViewFolder)'))</ViewFolder>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="$(ViewFolder)**" Exclude="$(ViewFolder)**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ViewFolder)**" Exclude="$(ViewFolder)**/*.txt;$(ViewFolder)**/*.slsample" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The project's own last, as they stand in for those of the same path. -->
     <AdditionalFiles Include="$(UsedViewFolder)/**/*.slview;$(UsedViewFolder)/**/*.slstyle" Condition="'$(UsedViewFolder)' != ''" />
     <AdditionalFiles Include="$(ViewFolder)**/*.slview;$(ViewFolder)**/*.slstyle" />

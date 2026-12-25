@@ -48,6 +48,26 @@ public abstract class ViewFiles
         return views;
     }
 
+    /// <summary>Whether there is a file of a path.</summary>
+    public bool HasView(string path)
+    {
+        return GetPaths().BinarySearch(path, StringComparer.Ordinal) >= 0;
+    }
+
+    /// <summary>Whether a view is only for others to use: it takes what they give it, or has a place for what they put in it.</summary>
+    public bool IsPart(string path)
+    {
+        try
+        {
+            MarkupElement view = GetView(path);
+            return TakesAnything(view);
+        }
+        catch (MarkupException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// The file of the view a tag names, or null: the one beside the file that uses it, or the one there is in any folder. More than one
     /// elsewhere is a <see cref="MarkupException"/>.
@@ -56,12 +76,12 @@ public abstract class ViewFiles
     {
         string file = tag.Name + ViewExtension;
         string beside = tag.Path.Remove(tag.Path.LastIndexOf('/') + 1) + file;
-        List<string> paths = GetPaths();
-        if (paths.BinarySearch(beside, StringComparer.Ordinal) >= 0)
+        if (HasView(beside))
         {
             return beside;
         }
 
+        List<string> paths = GetPaths();
         string end = "/" + file;
         string? found = null;
         for (int i = 0; i < paths.Count; i++)
@@ -177,6 +197,32 @@ public abstract class ViewFiles
         }
 
         throw new MarkupException(path, 1, 1, "there is no such file.");
+    }
+
+    private static bool TakesAnything(MarkupElement element)
+    {
+        if (element.Name == "Slot")
+        {
+            return true;
+        }
+
+        for (int i = 0; i < element.Attributes.Count; i++)
+        {
+            if (element.Attributes[i].Value.IndexOf("{$", StringComparison.Ordinal) >= 0 || element.Attributes[i].Value.IndexOf("{!$", StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+        }
+
+        for (int i = 0; i < element.Children.Count; i++)
+        {
+            if (TakesAnything(element.Children[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private List<string> FindThemes()

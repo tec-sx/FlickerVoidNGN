@@ -30,30 +30,6 @@ public sealed class StyleReader
         return reader._sheet;
     }
 
-    /// <summary>The state a word after a colon names, or none.</summary>
-    public static ElementStates FindState(string name)
-    {
-        switch (name)
-        {
-            case "hover":
-                return ElementStates.Hover;
-            case "focus":
-                return ElementStates.Focus;
-            case "focus-within":
-                return ElementStates.FocusWithin;
-            case "pressed":
-                return ElementStates.Pressed;
-            case "checked":
-                return ElementStates.Checked;
-            case "disabled":
-                return ElementStates.Disabled;
-            case "new":
-                return ElementStates.New;
-            default:
-                return ElementStates.None;
-        }
-    }
-
     private void ReadFile()
     {
         SkipSpace();
@@ -274,14 +250,14 @@ public sealed class StyleReader
             }
             else if (kind == ':')
             {
-                ElementStates state = FindState(name);
+                ElementStates state = StateNames.Find(name);
                 if (state == ElementStates.None)
                 {
                     throw new MarkupException(
                         _sheet.Path,
                         line,
                         column,
-                        "there is no state ':" + name + "'; there are :hover, :focus, :focus-within, :pressed, :checked and :disabled.");
+                        "there is no state ':" + name + "'; there are :hover, :focus, :focus-within, :pressed, :checked, :disabled and :new.");
                 }
 
                 part.States |= state;

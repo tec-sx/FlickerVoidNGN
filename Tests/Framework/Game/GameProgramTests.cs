@@ -92,6 +92,15 @@ public sealed class GameProgramTests : IDisposable
         _builder.WithProject().Run("--headless", "--scene", "Wod").Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(0, "--headless", "--views")]
+    [InlineData(1, "--headless", "--view", "Nowhere")]
+    public void ItsViewsCanBeShownInsteadAndOneThatIsNotThereEndsItWithOne(int code, params string[] arguments)
+    {
+        _builder.WithProject().Run(arguments).Should().Be(code);
+        _builder.Setup.HasBegun.Should().BeFalse();
+    }
+
     [Fact]
     public void AGameNeedsItsProjectFile()
     {

@@ -1,0 +1,8 @@
+{
+  "Children": [
+    { "Content": "Pages/Sheet", "Children": [], "IsSelected": true, "IsEnabled": true, "Title": "SHEET", "Number": "01" },
+    { "Content": "Settings/KeyBindings", "Children": [], "IsEnabled": true, "Title": "CONTROL", "Number": "02" },
+    { "Children": [], "Title": "CRAFTING", "Number": "03" },
+  ],
+  "Selected": "Children[0]",
+}

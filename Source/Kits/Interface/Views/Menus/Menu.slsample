@@ -1,0 +1,40 @@
+{
+  "BarLabel": "PAUSED",
+  "Hints": [
+    { "Keys": [ "Enter" ], "Label": "Choose" },
+    { "Keys": [ "1", "2", "3" ], "Label": "Section" },
+    { "Keys": [ "R" ], "Label": "Pages" },
+    { "Keys": [ "Esc" ], "Label": "Back" },
+  ],
+  "Menu": {
+    "Pages": [
+      { "Content": "Title/Flow", "Children": [], "IsEnabled": true, "Title": "GAME" },
+      {
+        "Children": [
+          {
+            "Children": [
+              { "Content": "Settings/Settings", "IsSelected": true, "IsEnabled": true, "Title": "GRAPHICS" },
+              { "Content": "Settings/Settings", "IsEnabled": true, "Title": "SOUND" },
+            ],
+            "Selected": "Children[0]",
+            "IsSelected": true,
+            "IsEnabled": true,
+            "Title": "SYSTEM",
+            "Number": "01",
+            "Parent": "Menu.Pages[1]",
+          },
+          { "Content": "Settings/KeyBindings", "Children": [], "IsEnabled": true, "Title": "CONTROL", "Number": "02" },
+        ],
+        "Selected": "Children[0]",
+        "IsSelected": true,
+        "IsEnabled": true,
+        "Title": "SETTINGS",
+        "Parent": {},
+      },
+      { "Content": "Saves/Saves", "Children": [], "IsEnabled": true, "Title": "SAVES" },
+    ],
+    "Page": "Pages[1]",
+    "CanClose": true,
+    "Way": [ "Pages[1]", "Pages[1].Children[0]" ],
+  },
+}

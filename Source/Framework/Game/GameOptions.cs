@@ -37,6 +37,12 @@ public sealed class GameOptions
     /// <summary>The scene loaded once the modules started; null for none.</summary>
     public string? StartScene;
 
+    /// <summary>
+    /// Not null shows the game's views one at a time with their samples in place of its interface (<see cref="UI.UIManager.Preview"/>):
+    /// this one, by its path or its name, or for an empty name the first.
+    /// </summary>
+    public string? View;
+
     /// <summary>A mood file laid over all once the modules started, the lens included (<see cref="Presentation.Direction.DirectionManager.TopMood"/>); null for none.</summary>
     public string? Mood;
 

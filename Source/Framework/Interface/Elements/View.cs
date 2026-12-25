@@ -41,6 +41,20 @@ public sealed class View
         Order = order;
     }
 
+    /// <summary>The file it is made from: the one it was shown by, or the one made for its model; null for none, or one that is wrong.</summary>
+    public string? FilePath
+    {
+        get
+        {
+            if (Plan == null)
+            {
+                return null;
+            }
+
+            return Plan.Template.Path;
+        }
+    }
+
     /// <summary>Whether it is drawn, laid out and hit; hidden, it keeps its elements.</summary>
     public bool IsVisible
     {

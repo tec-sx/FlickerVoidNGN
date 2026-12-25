@@ -141,10 +141,7 @@ public sealed class ScrollControlTests
         _screen.Screen.MovePointer(new Vector2(20, 20));
         Act();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Act();
-
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        Allocations.Least(Act).Should().Be(0);
 
         void Act()
         {

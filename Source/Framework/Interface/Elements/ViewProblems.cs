@@ -7,6 +7,7 @@ namespace Straylight.Framework.Elements;
 public sealed class ViewProblems
 {
     private readonly List<string> _messages = new List<string>();
+    private readonly List<MarkupException?> _places = new List<MarkupException?>();
 
     public IReadOnlyList<string> Messages
     {
@@ -19,13 +20,21 @@ public sealed class ViewProblems
     /// <summary>Goes up with every new one, and as they are forgotten.</summary>
     public int Version { get; private set; }
 
+    /// <summary>What is wrong at one of the messages with its file and line, or null where it is no file's.</summary>
+    public MarkupException? GetPlace(int message)
+    {
+        return _places[message];
+    }
+
     public void Add(string message)
     {
-        if (!_messages.Contains(message))
-        {
-            _messages.Add(message);
-            Version++;
-        }
+        Add(message, null);
+    }
+
+    /// <summary>Adds what is wrong in a file.</summary>
+    public void Add(MarkupException wrong)
+    {
+        Add(wrong.Message, wrong);
     }
 
     public void Clear()
@@ -33,6 +42,7 @@ public sealed class ViewProblems
         if (_messages.Count > 0)
         {
             _messages.Clear();
+            _places.Clear();
             Version++;
         }
     }
@@ -40,6 +50,16 @@ public sealed class ViewProblems
     internal void Add(MarkupAttribute place, string problem)
     {
         MarkupException told = new MarkupException(place, problem);
-        Add(told.Message);
+        Add(told);
+    }
+
+    private void Add(string message, MarkupException? place)
+    {
+        if (!_messages.Contains(message))
+        {
+            _messages.Add(message);
+            _places.Add(place);
+            Version++;
+        }
     }
 }

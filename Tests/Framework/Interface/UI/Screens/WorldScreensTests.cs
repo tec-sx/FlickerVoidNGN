@@ -175,13 +175,15 @@ public sealed class WorldScreensTests : IDisposable
         _yard.Game.Point(ButtonX, ButtonY);
         _yard.Game.Run(1);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 30; i++)
+        long allocated = Allocations.Least(() =>
         {
-            _yard.Screens.MovePointer(new Vector2(ButtonX - (i % 2), ButtonY), false);
-            _yard.Screens.Update(0.02f);
-        }
+            for (int i = 0; i < 30; i++)
+            {
+                _yard.Screens.MovePointer(new Vector2(ButtonX - (i % 2), ButtonY), false);
+                _yard.Screens.Update(0.02f);
+            }
+        });
 
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 }

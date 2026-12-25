@@ -55,6 +55,16 @@ internal sealed class ViewAssembly : IDisposable
         }
     }
 
+    public string? FindSource(string path)
+    {
+        if (_folder == null || !_folder.Exists(path))
+        {
+            return null;
+        }
+
+        return Path.GetFullPath(path, _folder.Root);
+    }
+
     /// <summary>The whole of a file, or null when there is none.</summary>
     public byte[]? Read(string path)
     {

@@ -77,12 +77,11 @@ public sealed class TemplateBuilder
         }
 
         TemplateNode node = new TemplateNode(_template.Nodes.Count, parent, type, layout, element);
-        node.Tags.Add(element.Name);
         ComponentUse? outermost = use;
         while (outermost != null && ReferenceEquals(outermost.Root, element))
         {
             // The outermost element of a component is also what the tag that uses it says.
-            node.Tags.Add(outermost.Element.Name);
+            node.Uses.Add(outermost.Element);
             element = outermost.Element;
             outermost = outermost.Outer;
         }
@@ -486,7 +485,9 @@ public sealed class TemplateBuilder
         StyleBook book = attribute.Book ?? _files.GetTheme();
         StyleValue[] values = new StyleValue[1];
         values[0] = book.Read(declaration);
-        StyleStep step = new StyleStep(values, Array.Empty<StyleNeed>(), null);
+        List<StyleDeclaration> declarations = new List<StyleDeclaration>();
+        declarations.Add(declaration);
+        StyleStep step = new StyleStep(values, declarations, Array.Empty<StyleNeed>(), null);
         node.Steps.Add(step);
     }
 
@@ -769,7 +770,7 @@ public sealed class TemplateBuilder
 
         if (step == 0)
         {
-            StyleStep found = new StyleStep(values, needs.ToArray(), rule);
+            StyleStep found = new StyleStep(values, rule.Declarations, needs.ToArray(), rule);
             node.Steps.Add(found);
             Watch(node, needs);
         }
@@ -818,7 +819,7 @@ public sealed class TemplateBuilder
     private static bool Fits(TemplateNode node, StylePart part, out ElementStates states)
     {
         states = part.States;
-        if (part.Element != null && !node.Tags.Contains(part.Element))
+        if (part.Element != null && !node.IsCalled(part.Element))
         {
             return false;
         }

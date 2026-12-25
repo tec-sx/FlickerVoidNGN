@@ -22,6 +22,7 @@ public sealed class ViewScreen
     public readonly PaintList List = new PaintList();
 
     internal readonly ElementTree Tree;
+    internal readonly ElementModels Models;
     internal readonly ElementStyler Styler;
     internal readonly ElementBinder Binder;
     internal readonly ElementLayout Layout;
@@ -53,13 +54,13 @@ public sealed class ViewScreen
         _fileVersion = library.Version;
         _texts = new TextTable(library.Fonts);
         Tree = new ElementTree(library.Styles, _texts);
-        ElementModels models = new ElementModels(Tree, library.Problems);
-        Styler = new ElementStyler(Tree, models, library.Problems);
+        Models = new ElementModels(Tree, library.Problems);
+        Styler = new ElementStyler(Tree, Models, library.Problems);
         Layout = new ElementLayout(Tree);
         Painter = new ElementPainter(Tree, Styler, library, List);
-        _calls = new ElementCalls(Tree, models, library.Problems);
+        _calls = new ElementCalls(Tree, Models, library.Problems);
         Controls = new ElementControls(Tree, Styler, Layout, Painter, _calls);
-        Binder = new ElementBinder(Tree, models, Styler, Controls, library);
+        Binder = new ElementBinder(Tree, Models, Styler, Controls, library);
         Focus = new ElementFocus(Tree, Styler, Painter, Controls, _calls);
         Pointer = new ElementPointer(Tree, Styler, Painter, Focus, _calls);
     }

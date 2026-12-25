@@ -1,0 +1,25 @@
+{
+  "HasMap": true,
+  "Zoom": 1,
+  "Center": [1100, 800],
+  "Width": 1600,
+  "Height": 1600,
+  "Chosen": "Markers[0]",
+  "Markers": [ { "Name": "Bell", "X": 800, "Y": 800, "IsChosen": true }, { "Name": "Cart", "X": 700, "Y": 880 } ],
+  "MarkerScale": 1,
+  "PlayerX": 1100,
+  "PlayerY": 800,
+  "PlayerAngle": 180,
+  "IsPlayerShown": true,
+  "Storeys": [ { "Name": "Yard", "IsChosen": true, "Number": 1, "IsHere": true } ],
+  "Away": 6.001,
+  "WaypointLabel": "Set waypoint",
+  "ScaleMetres": 2,
+  "ScaleWidth": 100,
+  "Storey": "Storeys[0]",
+  "Journal": {
+    "Entries": [
+      { "Name": "The bell", "State": "ACTIVE", "Objectives": [ { "Text": "Find who rang it", "IsDone": true }, { "Text": "Ring it at dusk" } ] },
+    ],
+  },
+}

@@ -133,25 +133,38 @@ public sealed class ViewLibrary
         return made[0];
     }
 
+    /// <summary>
+    /// Whether the texts that have a key are shown longer than they are by a third, as another language may have them: whether they
+    /// still fit is seen before there is a translation.
+    /// </summary>
+    public bool HasLongTexts { get; set; }
+
+    /// <summary>Whether there are words for a key alone.</summary>
+    internal bool IsKnown(string key)
+    {
+        return _texts != null && _texts.Get(key) != key;
+    }
+
     internal string GetText(string key)
     {
-        if (_texts == null)
+        string words = key;
+        if (_texts != null)
         {
-            return key;
+            words = _texts.Get(key);
         }
 
-        return _texts.Get(key);
+        return Lengthen(words);
     }
 
     internal string GetText(string key, string words)
     {
-        if (_texts == null)
+        if (_texts != null)
         {
-            return words;
+            LocalizedText text = new LocalizedText(key, words, null);
+            words = _texts.Get(text);
         }
 
-        LocalizedText text = new LocalizedText(key, words, null);
-        return _texts.Get(text);
+        return Lengthen(words);
     }
 
     /// <summary>What an icon, a shape or a picture is to show and its size, or null for nothing.</summary>
@@ -208,6 +221,17 @@ public sealed class ViewLibrary
         }
     }
 
+    private string Lengthen(string words)
+    {
+        if (!HasLongTexts || words.Length == 0)
+        {
+            return words;
+        }
+
+        int more = (words.Length + 2) / 3;
+        return string.Concat(words, " ", words.AsSpan(0, more));
+    }
+
     private Icon? FindIcon(string? name, PlanBinding binding, out Vector2 size)
     {
         size = Vector2.Zero;
@@ -245,7 +269,7 @@ public sealed class ViewLibrary
         }
         catch (MarkupException wrong)
         {
-            Problems.Add(wrong.Message);
+            Problems.Add(wrong);
             return null;
         }
     }
@@ -273,7 +297,7 @@ public sealed class ViewLibrary
         }
         catch (MarkupException wrong)
         {
-            Problems.Add(wrong.Message);
+            Problems.Add(wrong);
         }
     }
 
@@ -286,7 +310,7 @@ public sealed class ViewLibrary
         }
         catch (MarkupException wrong)
         {
-            Problems.Add(wrong.Message);
+            Problems.Add(wrong);
         }
     }
 

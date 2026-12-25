@@ -1,0 +1,17 @@
+{
+  "Actions": [
+    { "IsEnabled": true, "Number": "01", "Title": "Resume", "Line": "Back to where you stood" },
+    { "IsEnabled": true, "Number": "02", "Title": "Main menu", "Line": "Back to the title" },
+    { "IsEnabled": true, "Number": "03", "Title": "Quit", "Line": "To the desktop" },
+  ],
+  "IsTitle": false,
+  "Place": "The street",
+  "PlaceLine": "Ground",
+  "Day": 11,
+  "Hour": 18,
+  "Minute": 0,
+  "Tracked": "Innkeeper",
+  "HoursPlayed": 2,
+  "MinutesPlayed": 10,
+  "Version": "0.1",
+}

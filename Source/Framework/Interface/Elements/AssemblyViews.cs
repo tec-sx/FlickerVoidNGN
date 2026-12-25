@@ -41,6 +41,21 @@ public sealed class AssemblyViews : ViewFiles, IDisposable
         }
     }
 
+    /// <summary>Where a file is written, on the disk of a development build; null for one that is only inside its assembly.</summary>
+    public string? FindSource(string path)
+    {
+        for (int i = _assemblies.Count - 1; i >= 0; i--)
+        {
+            string? full = _assemblies[i].FindSource(path);
+            if (full != null)
+            {
+                return full;
+            }
+        }
+
+        return null;
+    }
+
     public override string? ReadText(string path)
     {
         byte[]? file = ReadBytes(path);

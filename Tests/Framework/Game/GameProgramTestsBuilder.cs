@@ -81,6 +81,8 @@ public sealed class GameProgramTestsBuilder : IDisposable
             _builder = builder;
         }
 
+        public bool HasBegun { get; private set; }
+
         /// <summary>What the game finds wrong at its end.</summary>
         public int Code { get; set; }
 
@@ -114,6 +116,11 @@ public sealed class GameProgramTestsBuilder : IDisposable
             game.Engine.Configuration.Add(_speed);
             GameTestsJson json = new GameTestsJson(game.Rules.CreateJsonOptions());
             game.Definitions.RegisterKind("drink", json.Drink);
+        }
+
+        public override void Begin(Game game)
+        {
+            HasBegun = true;
         }
 
         public override int Finish(Game game)

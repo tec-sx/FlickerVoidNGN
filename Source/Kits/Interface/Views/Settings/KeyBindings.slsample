@@ -1,0 +1,36 @@
+{
+  "Groups": [
+    {
+      "Title": "WORLD",
+      "Lines": [
+        { "Name": "Walk to, use", "Keys": [ "" ] },
+        { "Name": "Use", "Keys": [ "" ] },
+        { "Name": "Throw", "Keys": [ "" ] },
+        { "Name": "Run", "Keys": [ "" ] },
+      ],
+    },
+    {
+      "Title": "DRIVING",
+      "Lines": [
+        { "Name": "Drive and steer", "Keys": [ "", "", "", "" ] },
+        { "Name": "Accelerate", "Keys": [ "" ] },
+        { "Name": "Brake", "Keys": [ "" ] },
+        { "Name": "Handbrake", "Keys": [ "" ] },
+        { "Name": "Lights", "Keys": [ "" ] },
+        { "Name": "Horn", "Keys": [ "" ] },
+        { "Name": "Hitch or unhitch", "Keys": [ "" ] },
+        { "Name": "Get out", "Keys": [ "" ] },
+      ],
+    },
+    {
+      "Title": "MENUS",
+      "Lines": [
+        { "Name": "Hub", "Keys": [ "" ] },
+        { "Name": "Next page", "Keys": [ "" ] },
+        { "Name": "Previous page", "Keys": [ "" ] },
+        { "Name": "Back", "Keys": [ "" ] },
+      ],
+    },
+    { "Title": "GAME", "Lines": [ { "Name": "Quit", "Keys": [ "" ] } ] },
+  ],
+}

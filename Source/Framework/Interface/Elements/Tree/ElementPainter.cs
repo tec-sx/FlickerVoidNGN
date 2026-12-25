@@ -199,21 +199,46 @@ internal sealed class ElementPainter
         return new Vector2(across.Length(), down.Length());
     }
 
-    /// <summary>A point of the target in an element's units, from its own corner; false when the element stops no pointer.</summary>
-    public bool TryFindInside(int node, Vector2 point, out Vector2 at)
+    /// <summary>The box on the target around where an element was painted; false when it is not in the picture.</summary>
+    public bool TryFindBounds(int node, out Vector2 least, out Vector2 most)
     {
-        for (int i = HitCount - 1; i >= 0; i--)
+        least = Vector2.Zero;
+        most = Vector2.Zero;
+        if (!_tree.IsPainted(node))
         {
-            ref HitRow hit = ref Hits[i];
-            if (hit.Element.Node == node)
-            {
-                at = ToGroup(hit.Group, point) - hit.Position;
-                return true;
-            }
+            return false;
         }
 
+        Vector2 position = FindPosition(node);
+        GetBounds(_tree.Groups[node], position, _tree.Sizes[node], out least, out most);
+        return true;
+    }
+
+    /// <summary>A point of the target in an element's units, from its own corner; false when it is not in the picture.</summary>
+    public bool TryFindInside(int node, Vector2 point, out Vector2 at)
+    {
         at = Vector2.Zero;
-        return false;
+        if (!_tree.IsPainted(node))
+        {
+            return false;
+        }
+
+        at = ToGroup(_tree.Groups[node], point) - FindPosition(node);
+        return true;
+    }
+
+    /// <summary>Whether an element shows at a point of the target: it lies there, and nothing around it cuts it off or lets it fade away.</summary>
+    public bool IsAt(int node, Vector2 point)
+    {
+        Vector2 at;
+        if (!TryFindInside(node, point, out at))
+        {
+            return false;
+        }
+
+        ref GroupRow group = ref _groups[_tree.Groups[node]];
+        Vector2 size = _tree.Sizes[node];
+        return at.X >= 0 && at.Y >= 0 && at.X < size.X && at.Y < size.Y && group.Opacity > 0 && !IsCutOff(group.Clip, point);
     }
 
     /// <summary>A point of the target among a group's own units.</summary>
@@ -232,6 +257,23 @@ internal sealed class ElementPainter
     public Matrix3x2 GetPlace(int row)
     {
         return _groups[row].Place;
+    }
+
+    // Where an element lies among its group's units; an Each has no place of its own.
+    private Vector2 FindPosition(int node)
+    {
+        Vector2 position = Vector2.Zero;
+        while (node != ElementTree.None)
+        {
+            if (_tree.Plans[node].Type != ElementType.Each)
+            {
+                position += _tree.Positions[node];
+            }
+
+            node = _tree.Parents[node];
+        }
+
+        return position;
     }
 
     private bool IsIn(int group, Vector2 position, Vector2 size, Vector2 point)
@@ -317,6 +359,7 @@ internal sealed class ElementPainter
         }
 
         _tree.Flags[node] = flags;
+        _tree.Groups[node] = context.Row;
         if ((flags & ElementFlags.HoldsFocus) != 0)
         {
             Holders.Add(node);

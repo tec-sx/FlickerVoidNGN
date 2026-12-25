@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
@@ -323,6 +325,24 @@ public sealed class InterfaceKitTests
         builder.Frame();
         builder.Kit.TitleMenu.Menu.IsOpen.Should().BeFalse();
         builder.Kit.HubMenu.Should().BeNull("the hub is made as it first opens");
+    }
+
+    [Fact]
+    public void NewGameChosenOnTheTitleLeavesNothingOfTheWorldBehindIt()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        Game game = builder.WithTitle().Build();
+        builder.Kit.NewGameScene = "Start.slscene";
+        builder.Run(0.5f);
+        Entity before = game.Names.Find(new EntityId(0xa1));
+        int count = game.Transforms.Count;
+
+        builder.Tap(Key.Enter);
+        builder.Run(0.5f);
+
+        builder.Kit.TitleMenu!.Menu.IsOpen.Should().BeFalse();
+        game.Names.Find(new EntityId(0xa1)).Should().NotBe(before);
+        game.Transforms.Count.Should().Be(count);
     }
 
     [Fact]

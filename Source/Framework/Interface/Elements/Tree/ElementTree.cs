@@ -52,6 +52,9 @@ internal sealed class ElementTree
     /// <summary>The painting that painted it last.</summary>
     public int[] PaintedIn = Array.Empty<int>();
 
+    /// <summary>The row of the group that one put it in, whose place moves it.</summary>
+    public int[] Groups = Array.Empty<int>();
+
     public BlockRow[] Blocks = new BlockRow[16];
 
     public readonly StyleTable Styles;
@@ -461,5 +464,6 @@ internal sealed class ElementTree
         Array.Resize(ref Sizes, length);
         Array.Resize(ref Cells, length);
         Array.Resize(ref PaintedIn, length);
+        Array.Resize(ref Groups, length);
     }
 }

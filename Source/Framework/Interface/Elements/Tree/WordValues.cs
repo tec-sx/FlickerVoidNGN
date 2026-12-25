@@ -133,7 +133,7 @@ internal sealed class WordValues
             }
             catch (MarkupException wrong)
             {
-                _problems.Add(wrong.Message);
+                _problems.Add(wrong);
             }
 
             known.Add(text, style);

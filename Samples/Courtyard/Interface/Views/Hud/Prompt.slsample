@@ -1,0 +1,12 @@
+{
+  "IsPointing": true,
+  "Prompt": {
+    "Title": "Crate",
+    "Kind": "THING",
+    "Offers": [
+      { "IsAvailable": true, "IsShown": true, "Keys": [ "E" ], "Name": "Put down", "Progress": 0 },
+      { "IsAvailable": true, "IsShown": true, "Keys": [ "G" ], "Name": "Throw", "Odds": "Hud/Odds", "Progress": 0.4 },
+      { "IsShown": true, "Keys": [ "T" ], "Name": "Turn", "LockedReason": "No room here", "Progress": 0 },
+    ],
+  },
+}

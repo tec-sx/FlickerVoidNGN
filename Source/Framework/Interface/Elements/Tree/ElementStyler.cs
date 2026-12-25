@@ -202,7 +202,8 @@ internal sealed class ElementStyler
         }
     }
 
-    private ulong FindHolding(int node, PlanNode plan)
+    /// <summary>Which of an element's rules that come and go hold now, a bit for each in their order.</summary>
+    public ulong FindHolding(int node, PlanNode plan)
     {
         ulong holding = 0;
         ulong bit = 1;
@@ -232,6 +233,15 @@ internal sealed class ElementStyler
         return holding;
     }
 
+    /// <summary>What a model says of an element's style; false when it says nothing.</summary>
+    public bool TryRead(int node, PlanBinding binding, out StyleValue value)
+    {
+        ViewValue read = default;
+        int row = _models.FindRow(_tree.BlockOf[node], binding.Parts[0]);
+        _models.Read(row, binding.Parts[0], ref read);
+        return _words.TryConvert(read, binding, out value);
+    }
+
     private bool Holds(int node, in PlanNeed need)
     {
         int block = _tree.BlockOf[node];
@@ -250,15 +260,10 @@ internal sealed class ElementStyler
         LayoutStyle layout = _styles.Layouts[found];
         LookStyle look = _styles.Looks[found];
         WordStyle words = _styles.Words[found];
-        int block = _tree.BlockOf[node];
-        ViewValue read = default;
         StyleValue value;
         for (int i = 0; i < plan.BoundStyles.Length; i++)
         {
-            PlanBinding binding = plan.BoundStyles[i];
-            int row = _models.FindRow(block, binding.Parts[0]);
-            _models.Read(row, binding.Parts[0], ref read);
-            if (_words.TryConvert(read, binding, out value))
+            if (TryRead(node, plan.BoundStyles[i], out value))
             {
                 StyleTable.Apply(value, ref layout, ref look, ref words);
             }

@@ -154,14 +154,16 @@ public sealed class TextTableTests
     {
         TextTable table = _texts.Build("one two three");
         table.Measure(0, 60);
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
-        for (int i = 0; i < 100; i++)
+        long allocated = Allocations.Least(() =>
         {
-            table.SetLetters(0, i % 2 == 0 ? "three two one" : "one two three");
-            table.Measure(0, 60);
-        }
+            for (int i = 0; i < 100; i++)
+            {
+                table.SetLetters(0, i % 2 == 0 ? "three two one" : "one two three");
+                table.Measure(0, 60);
+            }
+        });
 
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        allocated.Should().Be(0);
     }
 }

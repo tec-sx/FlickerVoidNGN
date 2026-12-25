@@ -1,0 +1,11 @@
+{
+  "IsLeftOn": false,
+  "IsRightOn": true,
+  "Speed": 48,
+  "Share": 0.4,
+  "IsLit": true,
+  "IsReversing": false,
+  "IsHandBrakeOn": false,
+  "Condition": 0.72,
+  "IsStalled": false,
+}

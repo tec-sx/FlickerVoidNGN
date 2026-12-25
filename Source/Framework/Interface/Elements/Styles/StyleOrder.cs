@@ -22,6 +22,32 @@ internal static class StyleOrder
         }
     }
 
+    /// <summary>Whether nothing is left of what an earlier value says once a later one is said.</summary>
+    public static bool Covers(in StyleValue late, in StyleValue early)
+    {
+        if (late.Property != early.Property)
+        {
+            return late.Property == StylePropertyType.Size && (early.Property == StylePropertyType.Width || early.Property == StylePropertyType.Height);
+        }
+
+        switch (late.Property)
+        {
+            case StylePropertyType.Line:
+            case StylePropertyType.Glow:
+                return (late.HasColor || !early.HasColor) && (late.HasNumbers || !early.HasNumbers);
+            case StylePropertyType.Sweep:
+                return late.Word != StyleEffectReader.Part;
+            case StylePropertyType.Reveal:
+            case StylePropertyType.Glitch:
+                return late.HasNumbers || !early.HasNumbers;
+            case StylePropertyType.Align:
+            case StylePropertyType.Items:
+                return (late.Word != 0 || early.Word == 0) && (late.SecondWord != 0 || early.SecondWord == 0);
+            default:
+                return true;
+        }
+    }
+
     private static void CheckValues(StyleRule early, StyleValue[] earlyValues, StyleRule late, StyleValue[] lateValues)
     {
         for (int i = 0; i < earlyValues.Length; i++)
@@ -95,30 +121,5 @@ internal static class StyleOrder
         }
 
         return true;
-    }
-
-    private static bool Covers(in StyleValue late, in StyleValue early)
-    {
-        if (late.Property != early.Property)
-        {
-            return late.Property == StylePropertyType.Size && (early.Property == StylePropertyType.Width || early.Property == StylePropertyType.Height);
-        }
-
-        switch (late.Property)
-        {
-            case StylePropertyType.Line:
-            case StylePropertyType.Glow:
-                return (late.HasColor || !early.HasColor) && (late.HasNumbers || !early.HasNumbers);
-            case StylePropertyType.Sweep:
-                return late.Word != StyleEffectReader.Part;
-            case StylePropertyType.Reveal:
-            case StylePropertyType.Glitch:
-                return late.HasNumbers || !early.HasNumbers;
-            case StylePropertyType.Align:
-            case StylePropertyType.Items:
-                return (late.Word != 0 || early.Word == 0) && (late.SecondWord != 0 || early.SecondWord == 0);
-            default:
-                return true;
-        }
     }
 }

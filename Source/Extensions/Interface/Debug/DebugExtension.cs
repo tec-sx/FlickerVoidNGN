@@ -3,6 +3,7 @@ using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Framework;
 using Straylight.Framework.Graphics;
+using Straylight.Framework.UI;
 
 namespace Straylight.Extensions.Debug;
 
@@ -23,6 +24,7 @@ public sealed class DebugExtension : GameModule
     private DebugInterface? _page;
     private DebugSystem? _system;
     private DebugPass? _pass;
+    private ViewsWindow? _views;
 
     public override string Name
     {
@@ -73,6 +75,7 @@ public sealed class DebugExtension : GameModule
         if (game.UI is not null)
         {
             _page.Add(new InterfaceWindow(game.UI));
+            AddViews(game, game.UI, _page);
         }
 
         LinesWindow? lines = null;
@@ -96,6 +99,22 @@ public sealed class DebugExtension : GameModule
         }
     }
 
+    /// <summary>A game started for its views alone opens on the list of them.</summary>
+    public override void Start(Game game)
+    {
+        if (game.UI is null || !game.UI.Preview.IsOn || _views is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _page!.Windows.Count; i++)
+        {
+            _page.Windows[i].IsOpen = _page.Windows[i] == _views;
+        }
+
+        _page.Visible |= game.Engine.Graphics is not null && game.Engine.Graphics.Window is not null;
+    }
+
     /// <summary>The page leaves the frame; its pass goes with the main view, which disposes it.</summary>
     public override void Unload(Game game)
     {
@@ -111,5 +130,14 @@ public sealed class DebugExtension : GameModule
             _page.Dispose();
             _page = null;
         }
+    }
+
+    private void AddViews(Game game, UIManager ui, DebugInterface page)
+    {
+        SourceOpener opener = new SourceOpener(game.Engine.Configuration, game.Engine.Log.Category("Debug"));
+        _views = new ViewsWindow(game, ui);
+        page.Add(_views);
+        page.Add(new InspectorWindow(ui, opener));
+        page.Add(new ProblemsWindow(ui, opener));
     }
 }
