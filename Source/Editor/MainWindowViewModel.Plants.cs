@@ -45,7 +45,7 @@ public sealed partial class MainWindowViewModel
         _plantTiles = null;
     }
 
-    private PlantPicture? DrawPlantTile(string text, int width, int height)
+    private TilePicture? DrawPlantTile(string text, int width, int height)
     {
         if (_plantTiles is null)
         {

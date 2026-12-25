@@ -187,6 +187,21 @@ public sealed class TextureTable : IDisposable
         return _indices[row];
     }
 
+    /// <summary>The texture shaders read at a bindless index, for tools; null for none.</summary>
+    internal Texture? Find(uint index)
+    {
+        for (int row = 1; row < Capacity; row++)
+        {
+            Texture? texture = _objects[row];
+            if (texture != null && _indices[row] == index)
+            {
+                return texture;
+            }
+        }
+
+        return null;
+    }
+
     internal string? GetName(TextureHandle texture)
     {
         int row = texture.Value.Index;

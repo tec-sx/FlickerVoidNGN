@@ -117,9 +117,9 @@ public sealed class MaterialTableTests : IDisposable
     }
 
     [Fact]
-    public void GivesANumberOfTheMastersOwnFromTheMaterialItsParentOrTheDefault()
+    public void GivesANumberFromTheMaterialItsParentOrTheDefault()
     {
-        _builder.Files.Add("Mine/Skin.slmat", """{ "parent": "Engine/Rendering/Masters/Skin.slmaster", "parameters": { "scatterWidth": 0.25 } }""");
+        _builder.Files.Add("Mine/Skin.slmat", """{ "parent": "Engine/Rendering/Masters/Skin.slmaster", "parameters": { "scatterWidth": 0.25, "glossiness": 0.75 } }""");
         _builder.Files.Add("Mine/Child.slmat", """{ "parent": "Mine/Skin.slmat" }""");
         _builder.Files.Add("Mine/Plain.slmat", """{ "parent": "Engine/Rendering/Masters/Skin.slmaster" }""");
         MaterialTable materials = _builder.Build().Materials;
@@ -127,9 +127,28 @@ public sealed class MaterialTableTests : IDisposable
         Material child = _builder.Resources.Load<Material>("Mine/Child.slmat");
         Material plain = _builder.Resources.Load<Material>("Mine/Plain.slmat");
 
-        materials.GetNumber(child, "scatterWidth").Should().Be(0.25f);
+        materials.GetNumber(child, "scatterWidth").Should().Be(0.25f, "its master declares it");
+        materials.GetNumber(child, "glossiness").Should().Be(0.75f, "the scene shader declares it for all");
         materials.GetNumber(plain, "scatterWidth").Should().BeGreaterThan(0);
         materials.GetNumber(child, "noSuchNumber").Should().Be(0);
+        materials.GetNumber(child, "tint").Should().Be(0, "a colour is no number");
+    }
+
+    [Fact]
+    public void GivesThePictureAMaterialOrItsParentNames()
+    {
+        _builder.Files.Add("Wall.dds", MakeTexture(8, 4));
+        _builder.Files.Add("Wall.slmat", """{ "parameters": { "texture": "Wall.png" } }""");
+        _builder.Files.Add("Damp Wall.slmat", """{ "parent": "Wall.slmat" }""");
+        _builder.Files.Add("Bare.slmat", """{ "parameters": { } }""");
+        MaterialTable materials = _builder.Build().Materials;
+
+        Texture? picture = materials.GetTexture(_builder.Resources.Load<Material>("Damp Wall.slmat"), "texture");
+
+        picture.Should().BeSameAs(_builder.Resources.Load<Texture>("Wall.dds"));
+        picture!.Width.Should().Be(8);
+        materials.GetTexture(_builder.Resources.Load<Material>("Bare.slmat"), "texture").Should().BeNull();
+        materials.GetTexture(_builder.Resources.Load<Material>("Wall.slmat"), "noSuchPicture").Should().BeNull();
     }
 
     [Fact]

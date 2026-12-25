@@ -19,8 +19,8 @@ public sealed class PlantPreviewTests : IDisposable
         List<string> problems = new List<string>();
 
         open.DrawText(Round, problems, 0.5f, 0, 0, 0, 64, 64).Should().NotBeNull();
-        PlantPicture? tile = tiles.DrawTile("{ \"habit\": \"slender\" }", 64, 64);
-        PlantPicture? again = open.DrawText("{ \"habit\": \"round\", \"seed\": 2 }", problems, 0.5f, 0, 0, 0, 64, 64);
+        TilePicture? tile = tiles.DrawTile("{ \"habit\": \"slender\" }", 64, 64);
+        TilePicture? again = open.DrawText("{ \"habit\": \"round\", \"seed\": 2 }", problems, 0.5f, 0, 0, 0, 64, 64);
 
         CountDrawn(tile).Should().BePositive();
         CountDrawn(again).Should().BePositive();
@@ -31,7 +31,7 @@ public sealed class PlantPreviewTests : IDisposable
     {
         PlantPreview preview = _builder.Build();
 
-        PlantPicture? picture = preview.DrawTile("{ \"habit\": \"round\", \"leaves\": { \"texture\": \"Gone.png\" } }", 64, 64);
+        TilePicture? picture = preview.DrawTile("{ \"habit\": \"round\", \"leaves\": { \"texture\": \"Gone.png\" } }", 64, 64);
 
         CountDrawn(picture).Should().BePositive();
     }
@@ -40,11 +40,11 @@ public sealed class PlantPreviewTests : IDisposable
     public void APlantOfAnotherTextIsDrawnAfterOneThatCantBeRead()
     {
         PlantPreview preview = _builder.Build();
-        PlantPicture first = preview.DrawTile(Round, 64, 64)!;
+        TilePicture first = preview.DrawTile(Round, 64, 64)!;
 
         Action broken = () => preview.DrawTile("{ \"habit\": ", 64, 64);
         broken.Should().Throw<System.Text.Json.JsonException>();
-        PlantPicture again = preview.DrawTile(Round, 64, 64)!;
+        TilePicture again = preview.DrawTile(Round, 64, 64)!;
 
         CountDrawn(again).Should().Be(CountDrawn(first));
     }
@@ -54,7 +54,7 @@ public sealed class PlantPreviewTests : IDisposable
         _builder.Dispose();
     }
 
-    private static int CountDrawn(PlantPicture? picture)
+    private static int CountDrawn(TilePicture? picture)
     {
         int count = 0;
         for (int i = 3; i < picture!.Pixels.Length; i += 4)

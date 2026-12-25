@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:lists="using:Straylight.Editor.Controls.Lists"
+             xmlns:paint="using:Straylight.Editor.Core.Paint"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.PaintToolsView"
+             Classes="properties"
+             x:DataType="viewports:PaintToolsViewModel">
+  <!-- The Tool tab in Paint, whose header is the tool in hand: its cards, and the layers of what is selected in their order. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Left" Classes="rail">
+      <controls:SideRail ItemsSource="{Binding Tabs}" SelectedItem="{Binding Tab}"
+                         IconOf="{x:Static viewports:PaintTabIcons.Icon}" NameOf="{x:Static viewports:PaintTabIcons.Name}" />
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <StackPanel IsVisible="{Binding IsToolTab}">
+          <TextBlock Classes="hint" Text="{Binding Hint}" TextWrapping="Wrap" Margin="12" IsVisible="{Binding Panel, Converter={x:Static ObjectConverters.IsNull}}" />
+          <viewports:BrushCard />
+          <ContentControl Content="{Binding Panel}" HorizontalContentAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding IsLayersTab}">
+          <controls:PanelCard Header="Layers" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding Settings.ThingName}">
+            <Panel>
+              <TextBlock Classes="hint small" Text="{Binding EmptyText}" IsVisible="{Binding !HasLayers}" />
+              <lists:RowList ItemsSource="{Binding Settings.Layers}" SelectedItem="{Binding Layer, Mode=TwoWay}" IsVisible="{Binding HasLayers}"
+                             AutomationProperties.Name="The layers, the topmost first">
+                <lists:RowList.ItemTemplate>
+                  <DataTemplate DataType="paint:CoatLayerRow">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Tile.Material}">
+                      <Border Classes="paintRow">
+                        <Image Source="{Binding Tile.Picture, Converter={x:Static viewports:TilePictureConverter.Instance}}" Stretch="UniformToFill" />
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Tile.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="faint small" Text="{Binding Number}" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
+            </Panel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="{Binding Layer.Tile.Name, FallbackValue=''}" Icon="{x:Static shell:LucideIcons.Materials}" IsVisible="{Binding Layer, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <controls:PanelCard.Actions>
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="icon small" Command="{Binding RaiseLayerCommand}" IsEnabled="{Binding CanRaise}" ToolTip.Tip="{Binding OverText}" AutomationProperties.Name="Lay it higher">
+                  <PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" />
+                </Button>
+                <Button Classes="icon small" Command="{Binding LowerLayerCommand}" IsEnabled="{Binding CanLower}" ToolTip.Tip="{Binding UnderText}" AutomationProperties.Name="Lay it lower">
+                  <PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" />
+                </Button>
+                <Button Classes="icon small" Command="{Binding RemoveLayerCommand}" ToolTip.Tip="Take the layer and its paint away" AutomationProperties.Name="Take the layer away">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Delete}" />
+                </Button>
+              </StackPanel>
+            </controls:PanelCard.Actions>
+            <controls:PanelRow Label="Material" ToolTip.Tip="Another one takes the paint that is there">
+              <inspector:AssetPickerView DataContext="{Binding LayerMaterial}" />
+            </controls:PanelRow>
+          </controls:PanelCard>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

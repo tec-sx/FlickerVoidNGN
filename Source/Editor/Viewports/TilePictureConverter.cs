@@ -11,14 +11,14 @@ using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Viewports;
 
-/// <summary>A plant's picture as a bitmap to show.</summary>
-public sealed class PlantPictureConverter : IValueConverter
+/// <summary>A drawn picture as a bitmap to show.</summary>
+public sealed class TilePictureConverter : IValueConverter
 {
-    public static PlantPictureConverter Instance { get; } = new PlantPictureConverter();
+    public static TilePictureConverter Instance { get; } = new TilePictureConverter();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        PlantPicture? picture = value as PlantPicture;
+        TilePicture? picture = value as TilePicture;
         if (picture is null)
         {
             return null;

@@ -21,6 +21,7 @@ public sealed partial class EntityTreeViewModel : ObservableObject
         _scene.EntitiesChanged += Rebuild;
         _scene.Selection.Changed += HandleSelectionChanged;
         _scene.VisibilityChanged += ShowHidden;
+        _scene.Edited += ShowNotes;
         Rebuild();
     }
 
@@ -131,6 +132,11 @@ public sealed partial class EntityTreeViewModel : ObservableObject
     private void ToggleHidden(SceneTreeItem item) => SceneTreeItem.ToggleHidden(_scene, item);
 
     private void ShowHidden() => SceneTreeItem.ShowHidden(_scene, Items);
+
+    private void ShowNotes()
+    {
+        SceneTreeItem.ShowNotes(Items);
+    }
 
     private void ShowSelection()
     {

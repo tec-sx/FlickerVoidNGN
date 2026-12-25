@@ -1,7 +1,11 @@
+using System.ComponentModel;
+
 using Entity = Straylight.Editor.Game.SceneEntity;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Core.Paint;
 
 namespace Straylight.Editor.Core.Scenes;
 
@@ -14,6 +18,8 @@ namespace Straylight.Editor.Core.Scenes;
 public sealed partial class SceneTreeItem(string name, string path, string icon, Entity? entity, IReadOnlyList<SceneTreeItem> children)
     : ObservableObject
 {
+    private static readonly PropertyChangedEventArgs NoteChanged = new PropertyChangedEventArgs(nameof(Note));
+
     public string Name { get; } = name;
 
     /// <summary>A folder's full path, or the folder an entity is filed under ("" at the top).</summary>
@@ -31,6 +37,21 @@ public sealed partial class SceneTreeItem(string name, string path, string icon,
     public int Count => Children.Count;
 
     public bool HasCount => Children.Count > 0;
+
+    /// <summary>What is said at the row's end: how many painted layers the entity has; empty for none.</summary>
+    public string Note
+    {
+        get
+        {
+            int layers = Entity is null ? 0 : CoatDocument.CountLayers(Entity);
+            if (layers == 0)
+            {
+                return string.Empty;
+            }
+
+            return layers == 1 ? "1 layer" : layers + " layers";
+        }
+    }
 
     /// <summary>Whether the entity is shown under the entity it is nested under.</summary>
     public bool IsNested { get; init; }
@@ -82,6 +103,17 @@ public sealed partial class SceneTreeItem(string name, string path, string icon,
             {
                 yield return child;
             }
+        }
+    }
+
+    /// <summary>Has the rows on screen read their notes again, as the scene was edited.</summary>
+    public static void ShowNotes(IReadOnlyList<SceneTreeItem> items)
+    {
+        for (int index = 0; index < items.Count; index++)
+        {
+            SceneTreeItem item = items[index];
+            item.OnPropertyChanged(NoteChanged);
+            ShowNotes(item.Children);
         }
     }
 

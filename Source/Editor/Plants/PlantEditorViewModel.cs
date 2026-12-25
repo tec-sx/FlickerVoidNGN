@@ -35,7 +35,7 @@ public sealed partial class PlantEditorViewModel : CreationViewModel
     private readonly List<string> _problems = new List<string>();
     private readonly Random _random = new Random();
     private PlantTraits _traits;
-    private PlantPicture? _picture;
+    private TilePicture? _picture;
     private string _text = string.Empty;
     private float _turn = 0.5f;
     private int _undrawn;
@@ -70,7 +70,7 @@ public sealed partial class PlantEditorViewModel : CreationViewModel
     public ColorFieldViewModel Bark { get; }
 
     /// <summary>The plant as it stands now; null until it is drawn, and where the game draws nothing.</summary>
-    public PlantPicture? Picture
+    public TilePicture? Picture
     {
         get { return _picture; }
         private set { SetProperty(ref _picture, value); }

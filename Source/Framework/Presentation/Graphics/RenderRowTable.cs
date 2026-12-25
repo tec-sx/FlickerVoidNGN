@@ -42,6 +42,15 @@ public abstract class RenderRowTable
         }
     }
 
+    /// <summary>Those with a row, in the order of the rows, until the next is added or removed.</summary>
+    public ReadOnlySpan<Entity> Entities
+    {
+        get
+        {
+            return _map.Entities;
+        }
+    }
+
     private protected int Capacity
     {
         get

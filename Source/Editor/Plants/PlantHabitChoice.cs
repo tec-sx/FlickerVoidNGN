@@ -13,7 +13,7 @@ public sealed class PlantHabitChoice : ObservableObject
 {
     private readonly PlantEditorViewModel _editor;
     private bool _isChosen;
-    private PlantPicture? _picture;
+    private TilePicture? _picture;
 
     public PlantHabitChoice(PlantEditorViewModel editor, PlantHabitType habit)
     {
@@ -36,7 +36,7 @@ public sealed class PlantHabitChoice : ObservableObject
         internal set { SetProperty(ref _isChosen, value); }
     }
 
-    public PlantPicture? Picture
+    public TilePicture? Picture
     {
         get { return _picture; }
         internal set { SetProperty(ref _picture, value); }

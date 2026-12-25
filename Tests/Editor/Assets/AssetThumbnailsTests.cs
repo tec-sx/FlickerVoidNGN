@@ -46,7 +46,7 @@ public sealed class AssetThumbnailsTests
         builder.Cache.PlantPainter = (text, width, height) =>
         {
             drawn = text;
-            return new PlantPicture(new byte[width * height * 4], width, height);
+            return new TilePicture(new byte[width * height * 4], width, height);
         };
         builder.Cache.Refresh();
         builder.Settle();

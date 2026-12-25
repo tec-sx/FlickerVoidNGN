@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:paint="using:Straylight.Editor.Core.Paint"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.PaintLayersView"
+             x:DataType="paint:PaintToolSettings">
+  <controls:PanelCard Header="Layers" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding ThingName}" Summary="{Binding MaterialName}">
+    <viewports:PaintTilesView Margin="0,4,0,0" />
+  </controls:PanelCard>
+</UserControl>

@@ -54,6 +54,13 @@ public sealed partial class ViewportViewModel
             tool = mode.Tool;
         }
 
+        // Nothing stands over what is being painted.
+        if (IsPaint && tool is not null)
+        {
+            mode!.Draw(overlay);
+            return;
+        }
+
         Icons.Collect(world, Selection.Selected);
         foreach (IconInstance icon in Icons.Icons)
         {

@@ -8,6 +8,7 @@
              xmlns:viewports="using:Straylight.Editor.Viewports"
              xmlns:landscape="using:Straylight.Editor.Core.Landscape"
              xmlns:water="using:Straylight.Editor.Core.Water"
+             xmlns:paint="using:Straylight.Editor.Core.Paint"
              xmlns:data="using:Straylight.Editor.Core.Data"
              xmlns:shellInspector="using:Straylight.Editor.Inspector"
              xmlns:shell="using:Straylight.Editor"
@@ -44,6 +45,8 @@
     <DataTemplate DataType="water:WaterToolSettings">
       <viewports:WaterToolView />
     </DataTemplate>
+    <!-- And those of Paint's. -->
+    <DataTemplate DataType="paint:PaintToolSettings"><viewports:PaintLayersView /></DataTemplate>
     <!-- The panels of the creations made on a stage, and the bars over it. -->
     <DataTemplate DataType="vehicles:VehicleEditorViewModel"><vehicles:VehiclePanelView /></DataTemplate>
     <DataTemplate DataType="vehicles:VehicleDriveViewModel"><vehicles:VehicleDriveView /></DataTemplate>

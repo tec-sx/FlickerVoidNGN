@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:paint="using:Straylight.Editor.Core.Paint"
+             xmlns:assets="using:Straylight.Editor.Core.Inspector"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.PaintTilesView"
+             x:DataType="paint:PaintPalette">
+  <!-- The materials of a palette, three a row, the one in hand ringed, and after them the tile that picks another. -->
+  <ItemsControl ItemsSource="{Binding Cells}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel ItemSpacing="8" LineSpacing="8" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.DataTemplates>
+      <DataTemplate DataType="paint:PaintTile">
+        <ToggleButton Classes="paintTile" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                      ToolTip.Tip="{Binding Material}" AutomationProperties.Name="{Binding Name}">
+          <StackPanel Spacing="4">
+            <Panel Classes="picture">
+              <Border Classes="picture">
+                <Image Source="{Binding Picture, Converter={x:Static viewports:TilePictureConverter.Instance}}" Stretch="UniformToFill" />
+              </Border>
+              <Border Classes="ring" />
+              <Border Classes="paintNumber" IsVisible="{Binding HasNumber}">
+                <TextBlock Text="{Binding Number}" />
+              </Border>
+            </Panel>
+            <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </DataTemplate>
+      <DataTemplate DataType="assets:AssetPickerViewModel">
+        <Panel>
+          <ToggleButton x:Name="Opener" Classes="paintTile" IsChecked="{Binding IsOpen}"
+                        ToolTip.Tip="Pick another material from the project" AutomationProperties.Name="Pick another material">
+            <StackPanel Spacing="4">
+              <Panel Classes="picture">
+                <Rectangle Classes="dashed" />
+                <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              </Panel>
+              <TextBlock Classes="small" Text="{Binding $parent[ItemsControl].((paint:PaintPalette)DataContext).PickerName}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <inspector:AssetPickerPopup PlacementTarget="{Binding #Opener}" />
+        </Panel>
+      </DataTemplate>
+    </ItemsControl.DataTemplates>
+  </ItemsControl>
+</UserControl>

@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Assets;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Game;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
@@ -155,6 +156,15 @@ public sealed class CoatDocument
         return false;
     }
 
+    /// <summary>What wears a thing's paint: something it hangs under that has some, else the thing itself.</summary>
+    public SceneEntity FindWearer(SceneEntity thing)
+    {
+        Entity entity = FindEntity(thing);
+        Entity worn = entity.IsNone ? entity : Coats.Find(entity, RenderLayers.World);
+        SceneEntity? wearer = worn.IsNone ? null : FindPlaced(worn);
+        return wearer is null ? thing : wearer;
+    }
+
     /// <summary>The thing in the game that shows the scene; none when it doesn't.</summary>
     public Entity FindEntity(SceneEntity thing)
     {
@@ -207,6 +217,40 @@ public sealed class CoatDocument
         {
             string material = ReadText(layers[index]);
             materials.Add(material);
+        }
+
+        return materials;
+    }
+
+    /// <summary>How many layers the thing's own row has.</summary>
+    public static int CountLayers(SceneEntity thing)
+    {
+        JsonObject? row = thing.Entry[Kind] as JsonObject;
+        JsonArray? layers = row is null ? null : row[LayersKey] as JsonArray;
+        return layers is null ? 0 : layers.Count;
+    }
+
+    /// <summary>The materials of all the layers there are in the scene, each once.</summary>
+    public List<string> FindMaterials()
+    {
+        List<string> materials = new List<string>();
+        ReadOnlySpan<Entity> wearers = Coats.Entities;
+        for (int index = 0; index < wearers.Length; index++)
+        {
+            if (Coats.GetLayer(wearers[index]) != RenderLayers.World)
+            {
+                continue;
+            }
+
+            Material?[] layers = Coats.Get(wearers[index]).Layers;
+            for (int layer = 0; layer < layers.Length; layer++)
+            {
+                Material? material = layers[layer];
+                if (material is not null && !materials.Contains(material.Name))
+                {
+                    materials.Add(material.Name);
+                }
+            }
         }
 
         return materials;
@@ -309,6 +353,24 @@ public sealed class CoatDocument
     public void MoveLayer(SceneEntity thing, int layer, int number)
     {
         MoveLayer("Move layer", thing, layer, number);
+    }
+
+    /// <summary>Gives a layer another material, under which its paint stays, as one step; false when another layer of the thing has it already.</summary>
+    public bool SetMaterial(SceneEntity thing, int layer, string material)
+    {
+        int other = FindLayer(thing, material);
+        if (other > 0)
+        {
+            return other == layer;
+        }
+
+        JsonObject row = (JsonObject)FindRow(thing)!.DeepClone();
+        JsonArray layers = (JsonArray)row[LayersKey]!;
+        layers[layer - 1] = material;
+        _scene.History.BeginGroup("Change layer's material");
+        _scene.SetComponent(thing, Kind, row);
+        _scene.History.EndGroup();
+        return true;
     }
 
     /// <summary>Shows what the file has again, as after a stroke that is dropped.</summary>

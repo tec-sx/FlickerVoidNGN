@@ -45,7 +45,7 @@ public sealed class AssetThumbnails
     }
 
     /// <summary>Draws what a plant's text grows, in pixels so wide and high, on the UI's thread with the game shown; null while that can't draw.</summary>
-    internal Func<string, int, int, PlantPicture?>? PlantPainter { get; set; }
+    internal Func<string, int, int, TilePicture?>? PlantPainter { get; set; }
 
     public int RunningCount { get; private set; }
     public long DecodeCount { get; private set; }
@@ -268,7 +268,7 @@ public sealed class AssetThumbnails
             return false;
         }
 
-        PlantPicture? picture = PlantPainter(request.Source!.PlantText!, ThumbnailSource.Width, ThumbnailSource.Height);
+        TilePicture? picture = PlantPainter(request.Source!.PlantText!, ThumbnailSource.Width, ThumbnailSource.Height);
         if (picture is null)
         {
             return false;

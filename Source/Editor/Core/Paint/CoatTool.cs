@@ -125,7 +125,7 @@ public sealed class CoatTool : ModeTool
     {
         SceneEntity thing = _mode!.Thing!;
         _mode.Scene.Selection.Select(thing);
-        if (_settings.Material.Length == 0 && !_settings.Choose(thing, 1))
+        if (_settings.Material.Length == 0)
         {
             _mode.Refuse("Pick a layer to paint first, or add one on the right.");
             return;
@@ -141,6 +141,7 @@ public sealed class CoatTool : ModeTool
     {
         if (!_mode!.Stroke.IsOpen)
         {
+            _settings.Follow();
             return;
         }
 
@@ -187,7 +188,7 @@ public sealed class CoatTool : ModeTool
     public override bool PressKey(ViewportKey key, ChordModifiers modifiers)
     {
         int number = FindDigit(key);
-        return number > 0 && modifiers == ChordModifiers.None && _settings.Choose(_mode!.Scene.Selection.Selected, number);
+        return number > 0 && modifiers == ChordModifiers.None && _settings.Choose(number);
     }
 
     private void Work(in ToolBrush brush, in SurfaceHit hit, float seconds)

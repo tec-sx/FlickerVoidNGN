@@ -1685,6 +1685,77 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
   </Style>
+  <!-- A material of the Paint mode's palettes: its picture, ringed while it is in hand, its layer's number in the corner and its
+       name under it; the last tile, an empty one, picks another. -->
+  <Style Selector="ToggleButton.paintTile">
+    <Setter Property="Width" Value="83" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Panel.picture">
+    <Setter Property="Height" Value="56" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Border.picture">
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Border.ring">
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#30FFFFFF" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile:pointerover Border.ring">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorHintBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile:checked Border.ring">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Border.paintNumber">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="5" />
+    <Setter Property="MinWidth" Value="14" />
+    <Setter Property="Padding" Value="3,0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="{StaticResource EditorOverlayBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Border.paintNumber > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource EditorCapsFontSize}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile Rectangle.dashed">
+    <Setter Property="RadiusX" Value="4" />
+    <Setter Property="RadiusY" Value="4" />
+    <Setter Property="StrokeThickness" Value="1" />
+    <Setter Property="StrokeDashArray" Value="4,3" />
+    <Setter Property="Stroke" Value="{StaticResource EditorControlEdgeBrush}" />
+    <Setter Property="Fill" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.paintTile:pointerover Rectangle.dashed">
+    <Setter Property="Stroke" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <!-- The same picture in a row of the layers' list. -->
+  <Style Selector="Border.paintRow">
+    <Setter Property="Width" Value="27" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource EditorTilePictureBrush}" />
+  </Style>
   <!-- A vehicle to start from: its picture over its name. -->
   <Style Selector="Button.layerSwatch.vehicle">
     <Setter Property="Width" Value="92" />

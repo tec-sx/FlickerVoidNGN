@@ -14,7 +14,7 @@ public sealed class FoliagePlantChoice : ObservableObject
     private readonly FoliageToolSettings _settings;
     private bool _isChosen;
     private bool _isActive;
-    private PlantPicture? _picture;
+    private TilePicture? _picture;
 
     public FoliagePlantChoice(FoliageToolSettings settings, string path)
     {
@@ -49,7 +49,7 @@ public sealed class FoliagePlantChoice : ObservableObject
     }
 
     /// <summary>What it looks like; null until it is drawn, and where the game draws nothing.</summary>
-    public PlantPicture? Picture
+    public TilePicture? Picture
     {
         get { return _picture; }
         internal set { SetProperty(ref _picture, value); }

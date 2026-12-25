@@ -49,7 +49,7 @@ public sealed class PlantPreview : IDisposable
     }
 
     /// <summary>A tile's picture of a plant's file as summer has it; null where the game draws nothing.</summary>
-    public PlantPicture? DrawFile(string path)
+    public TilePicture? DrawFile(string path)
     {
         FoliageExtension? extension = Begin();
         if (extension is null)
@@ -65,13 +65,13 @@ public sealed class PlantPreview : IDisposable
     }
 
     /// <summary>A tile's picture of what a file's text grows.</summary>
-    public PlantPicture? DrawTile(string text)
+    public TilePicture? DrawTile(string text)
     {
         return DrawTile(text, TileWidth, TileHeight);
     }
 
     /// <summary>As <see cref="DrawTile(string)"/>, so many pixels wide and high.</summary>
-    public PlantPicture? DrawTile(string text, int width, int height)
+    public TilePicture? DrawTile(string text, int width, int height)
     {
         List<string> problems = new List<string>();
         return DrawText(text, problems, 0.5f, 0, 0, 0, width, height);
@@ -81,7 +81,7 @@ public sealed class PlantPreview : IDisposable
     /// Draws the plant of a file's text so large, turned by radians, in a wind of metres a second and with so much of its leaves turned
     /// and fallen; it is grown when the text is another than the last, and what is wrong in it told then.
     /// </summary>
-    public PlantPicture? DrawText(string text, List<string> problems, float turn, float wind, float leafTurn, float leafFall, int width, int height)
+    public TilePicture? DrawText(string text, List<string> problems, float turn, float wind, float leafTurn, float leafFall, int width, int height)
     {
         FoliageExtension? extension = Begin();
         if (extension is null)
@@ -135,7 +135,7 @@ public sealed class PlantPreview : IDisposable
         return extension;
     }
 
-    private PlantPicture? Draw(Plant plant, float turn, int width, int height, float seconds)
+    private TilePicture? Draw(Plant plant, float turn, int width, int height, float seconds)
     {
         _stand!.Show(plant, 0, turn, _mood.LeafFall);
         float aspect = (float)width / height;
@@ -153,7 +153,7 @@ public sealed class PlantPreview : IDisposable
         }
 
         ClearBehind(pixels);
-        return new PlantPicture(pixels, width, height);
+        return new TilePicture(pixels, width, height);
     }
 
     // Nothing is drawn behind the plant, so what is wholly black there lets the panel's own backdrop through.

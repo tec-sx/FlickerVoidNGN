@@ -31,7 +31,7 @@
                 <Border Classes="picture">
                   <Panel>
                     <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.TreePine}" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <Image Source="{Binding Picture, Converter={x:Static viewports:PlantPictureConverter.Instance}}" Stretch="Uniform" />
+                    <Image Source="{Binding Picture, Converter={x:Static viewports:TilePictureConverter.Instance}}" Stretch="Uniform" />
                   </Panel>
                 </Border>
                 <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />

@@ -313,6 +313,13 @@
               <TextBlock Text="Landscape" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
+          <ToggleButton x:Name="PaintButton" Classes="viewportIcon text" IsEnabled="{Binding !IsTransforming}"
+                        IsChecked="{Binding IsPaint, Mode=OneWay}" Command="{Binding ChoosePaintCommand}" ToolTip.Tip="Paint: layers on walls and things, and decals (Ctrl+Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Brush}" />
+              <TextBlock Text="Paint" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
           <!-- In an entered solid: what clicks select (1, 2, 3). -->
           <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMeshMode}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
             <Border Classes="vsep" />

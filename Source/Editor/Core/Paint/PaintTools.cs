@@ -26,6 +26,13 @@ public static class PaintTools
         tools.Paint.AddGroup(LayersGroup, 10, brushes, nameof(LucideIcons.Brush));
     }
 
+    /// <summary>What the brushes of the layers have in hand, which is one for all of them.</summary>
+    public static PaintToolSettings FindSettings(ModeTools tools)
+    {
+        CoatTool brush = (CoatTool)tools.Groups[0].Tools[0];
+        return brush.Settings;
+    }
+
     /// <summary>Why nothing can be painted in the scene, or null.</summary>
     public static string? FindProblem(ToolMode mode)
     {

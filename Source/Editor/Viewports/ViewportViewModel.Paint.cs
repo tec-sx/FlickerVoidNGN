@@ -12,6 +12,23 @@ namespace Straylight.Editor.Viewports;
 public sealed partial class ViewportViewModel
 {
     private PaintMode? _paint;
+    private PaintToolsViewModel? _paintTools;
+
+    /// <summary>The Tool tab while the scene is in Paint.</summary>
+    public PaintToolsViewModel PaintTools
+    {
+        get
+        {
+            PaintToolsViewModel? tools = _paintTools;
+            if (tools is null)
+            {
+                tools = new PaintToolsViewModel(this);
+                _paintTools = tools;
+            }
+
+            return tools;
+        }
+    }
 
     /// <summary>The mode over all the scene's surfaces, whose brushes paint layers on things; kept while another shows, with its tool and brush.</summary>
     public PaintMode Paint

@@ -34,6 +34,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
         _scene.Opened += HandleOpened;
         _scene.Selection.Changed += HandleSelectionChanged;
         _scene.VisibilityChanged += ShowHidden;
+        _scene.Edited += ShowNotes;
         Rebuild();
     }
 
@@ -156,6 +157,11 @@ public sealed partial class SceneTreeViewModel : ObservableObject
     private void ToggleHidden(SceneTreeItem item) => SceneTreeItem.ToggleHidden(_scene, item);
 
     private void ShowHidden() => SceneTreeItem.ShowHidden(_scene, Items);
+
+    private void ShowNotes()
+    {
+        SceneTreeItem.ShowNotes(Items);
+    }
 
     /// <summary>Renames the item's entity, rewriting what names it; false for a folder, an empty name or one another entity has.</summary>
     public bool RenameEntity(SceneTreeItem item, string name)
