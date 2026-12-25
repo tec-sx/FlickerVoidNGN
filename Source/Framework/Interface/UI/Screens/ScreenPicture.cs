@@ -133,10 +133,12 @@ internal sealed class ScreenPicture : IDisposable
         return true;
     }
 
-    /// <summary>Puts the mesh or the decal into the scene once its picture was drawn.</summary>
-    public void Show(Entity entity)
+    /// <summary>
+    /// Puts the mesh or the decal into the scene once its picture was drawn, or at once where it is drawn before anything looks at it.
+    /// </summary>
+    public void Show(Entity entity, bool atOnce)
     {
-        if (!_isDrawn || _isInScene)
+        if (_isInScene || (!_isDrawn && !atOnce))
         {
             return;
         }

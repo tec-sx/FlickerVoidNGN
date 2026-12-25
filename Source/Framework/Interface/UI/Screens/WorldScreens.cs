@@ -26,6 +26,9 @@ public sealed class WorldScreens
     /// <summary>The most pixels a screen's picture is wide or high.</summary>
     public const int MostPixels = 4096;
 
+    /// <summary>Whether, while the main view is off, the first view that shows the world draws them, so one is there from its first frame.</summary>
+    internal bool AreDrawnFirst;
+
     // How far before a screen something solid may stand and not hide it, as the case it lies in does, in metres.
     private const float Depth = 0.05f;
 
@@ -189,7 +192,7 @@ public sealed class WorldScreens
 
             if (screen.Picture != null)
             {
-                screen.Picture.Show(screen.Entity);
+                screen.Picture.Show(screen.Entity, seesAll && AreDrawnFirst);
             }
         }
     }

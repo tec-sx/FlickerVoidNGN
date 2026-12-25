@@ -36,9 +36,7 @@ public sealed class EditorViewTests : IDisposable
         view.Game.UI!.AddViews(typeof(EditorViewTests).Assembly);
         _builder.Show("{ \"id\": \"0000000000000007\", \"name\": \"Sign\", \"transform\": { \"position\": [0, 0, 0] }, \"screen\": { \"view\": \"Sign.slview\", \"size\": [12, 12], \"density\": 4 } }");
         view.IsDrawn("0000000000000007").Should().BeTrue("it needs no icon, not even before its first picture is drawn");
-        _builder.Render();
 
-        _builder.Render();
         uint middle = _builder.Middle(_builder.Render());
 
         int red = (int)(middle & 0xFF);

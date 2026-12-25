@@ -330,13 +330,14 @@ public sealed class UIManager : IDisposable
     }
 
     /// <summary>
-    /// Has a view of its own draw the screens in the world as well, for one that shows the world while the main view is off, as an
-    /// editor's does.
+    /// Has another view than the main one draw the screens in the world while that one is off, as an editor's: the first made of those
+    /// that show the world, so every one of them finds the screens drawn.
     /// </summary>
     public void DrawScreensWith(Renderer renderer)
     {
         ScreensPass pass = new ScreensPass(_pass!);
         renderer.AddPass(pass);
+        Screens.AreDrawnFirst = true;
     }
 
     /// <summary>Takes off the markers and the screens of the things destroyed.</summary>

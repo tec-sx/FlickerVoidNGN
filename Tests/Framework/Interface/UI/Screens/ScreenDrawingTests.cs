@@ -108,7 +108,11 @@ public sealed class ScreenDrawingTests
         game.Graphics.MainView.Enabled = false;
 
         builder.UI.DrawScreensWith(view.Renderer);
-        builder.Run(4);
+        builder.Run(1);
+
+        uint first = At(builder.Read(view.Target!), 16, 32);
+        ((int)UIPassTestsBuilder.Red(first)).Should().BeGreaterThan(2 * UIPassTestsBuilder.Green(first), "a scene read again at every edit must not blink");
+        builder.Run(3);
 
         uint[] pixels = builder.Read(view.Target!);
         uint left = At(pixels, 16, 32);
