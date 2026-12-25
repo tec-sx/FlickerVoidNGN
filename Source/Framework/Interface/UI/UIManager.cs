@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Graphics.Windowing;
@@ -326,6 +327,16 @@ public sealed class UIManager : IDisposable
         }
 
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+    }
+
+    /// <summary>
+    /// Has a view of its own draw the screens in the world as well, for one that shows the world while the main view is off, as an
+    /// editor's does.
+    /// </summary>
+    public void DrawScreensWith(Renderer renderer)
+    {
+        ScreensPass pass = new ScreensPass(_pass!);
+        renderer.AddPass(pass);
     }
 
     /// <summary>Takes off the markers and the screens of the things destroyed.</summary>

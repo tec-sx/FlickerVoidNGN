@@ -93,19 +93,26 @@ internal sealed class UIPass : IRenderPass
     /// </summary>
     public void Prepare(RenderContext context)
     {
-        if (_surface == null && (Screen.Views.Count > 0 || _screens.Count > 0))
+        if (Screen.Views.Count > 0)
         {
-            ShaderLibrary shaders = new ShaderLibrary(_resources, PaintRenderer.ContentFolder);
-            _renderer = new PaintRenderer(_device, shaders, _outlines);
-            _surface = new PaintSurface(_renderer, "Interface");
+            EnsureRenderer();
         }
 
-        if (_screens.Count > 0)
+        DrawScreens(context);
+    }
+
+    /// <summary>Draws the screens in the world again where they look different, for the view whose frame it is.</summary>
+    public void DrawScreens(RenderContext context)
+    {
+        if (_screens.Count == 0)
         {
-            context.Commands.BeginTimer("World screens");
-            _screens.Draw(context.Commands, _renderer!, context.FrameSlot);
-            context.Commands.EndTimer();
+            return;
         }
+
+        EnsureRenderer();
+        context.Commands.BeginTimer("World screens");
+        _screens.Draw(context.Commands, _renderer!, context.FrameSlot);
+        context.Commands.EndTimer();
     }
 
     public void Execute(RenderContext context)
@@ -155,5 +162,17 @@ internal sealed class UIPass : IRenderPass
         }
 
         _overlay.Dispose();
+    }
+
+    private void EnsureRenderer()
+    {
+        if (_surface != null)
+        {
+            return;
+        }
+
+        ShaderLibrary shaders = new ShaderLibrary(_resources, PaintRenderer.ContentFolder);
+        _renderer = new PaintRenderer(_device, shaders, _outlines);
+        _surface = new PaintSurface(_renderer, "Interface");
     }
 }

@@ -26,6 +26,7 @@ using Straylight.Framework.Physics;
 using Straylight.Framework.Direction;
 using Straylight.Framework.Graphics;
 using Straylight.Framework.Scenes;
+using Straylight.Framework.UI;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Viewports;
 using EditorCamera = Straylight.Editor.Core.Cameras.EditorCamera;
@@ -1631,6 +1632,12 @@ public sealed class EditorView : IDisposable
         _overlay = new OverlayPass(device, Game.Engine.Resources, view.Renderer.ColorFormat);
         view.Renderer.AddPass(_grid);
         view.Renderer.AddPass(_overlay);
+        UIManager? ui = Game.UI;
+        if (ui is not null)
+        {
+            ui.DrawScreensWith(view.Renderer);
+        }
+
         return view;
     }
 

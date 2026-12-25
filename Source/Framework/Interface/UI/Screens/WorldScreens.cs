@@ -18,8 +18,8 @@ namespace Straylight.Framework.UI.Screens;
 /// <summary>
 /// The screens in the world: entities with a view on a flat card of their own or laid on what stands there, from scene files
 /// (<c>screen</c>) or made here. Each is brought up to date and drawn while the camera sees its front, and once before, so it is lit
-/// and mirrored where it is not seen yet. The pointer is on the nearest one that takes it and has nothing solid before it; what is
-/// pressed there is not the world's.
+/// and mirrored where it is not seen yet; while the main view is off, always. The pointer is on the nearest one that takes it and has
+/// nothing solid before it; what is pressed there is not the world's.
 /// </summary>
 public sealed class WorldScreens
 {
@@ -173,10 +173,13 @@ public sealed class WorldScreens
     internal void Update(float seconds)
     {
         Updated = 0;
+
+        // With the main view off another one shows the world, as an editor's, and from where isn't known here.
+        bool seesAll = _render != null && !_render.MainView.Enabled;
         for (int i = 0; i < _screens.Count; i++)
         {
             WorldScreen screen = _screens[i];
-            screen.IsUpdated = !screen.WasUpdated || IsSeen(screen);
+            screen.IsUpdated = seesAll || !screen.WasUpdated || IsSeen(screen);
             if (screen.IsUpdated)
             {
                 screen.WasUpdated = true;

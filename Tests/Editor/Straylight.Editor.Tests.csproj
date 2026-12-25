@@ -27,6 +27,8 @@
     <None Include="../../Source/Kits/World/Creatures/Content/Quadruped/Quadruped.slskeleton" Link="Content/Kits/Creatures/Quadruped/Quadruped.slskeleton" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Source/Kits/World/Creatures/Content/Volant/Volant.slskeleton" Link="Content/Kits/Creatures/Volant/Volant.slskeleton" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- A view of the tests' own, for a sign in the world. -->
+  <Import Project="../../Source/Straylight.Views.targets" />
   <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the viewport's tests. -->
   <Import Project="../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

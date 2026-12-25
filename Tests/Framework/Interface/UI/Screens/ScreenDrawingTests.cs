@@ -1,5 +1,9 @@
+using System.Numerics;
+using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Painting.Shapes;
 using Straylight.Framework.UI.Screens;
 using Straylight.Framework.UI.Tests.Drawing;
 
@@ -81,6 +85,44 @@ public sealed class ScreenDrawingTests
         builder.UI.Screens.Remove(entity).Should().BeTrue();
         builder.Game.Graphics.Decals.Count.Should().Be(0);
         builder.Run(2);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(", \"laid\": 0.4")]
+    public void AnotherViewDrawsItWhereverItLooksFromWhileTheMainOneIsOff(string laid)
+    {
+        // As an editor does, which shows the world from a camera of its own: the game's looks at nothing, far off.
+        const string Wall = """{ "id": "0000000000000006", "name": "Wall", "transform": { "position": [0, -2, -0.3] }, "solid": { "box": [4, 4, 0.4] } },""";
+        using UIPassTestsBuilder builder = new UIPassTestsBuilder();
+        string scene = Scene.Replace("\"position\": [0, 0, 10]", "\"position\": [100, 0, 10]").Replace("Terminal.slview", "Painted.slview");
+        scene = scene.Replace("\"size\": [2, 1], \"density\": 100", "\"size\": [2, 2], \"density\": 32" + laid);
+        Game game = builder.WithScene(scene.Replace("\"entities\": [", "\"entities\": [ " + Wall)).Build();
+        game.Direction!.Show(Find(builder, "00000000000000c1"));
+        PaintedModel model = new PaintedModel { Corner = new PaintColor(0, 255, 0, 255) };
+        builder.UI.Screens.Get(Find(builder, "0000000000000005"))!.Model = model;
+        RenderView view = game.Graphics!.CreateView(new RenderViewDescription(UIPassTestsBuilder.Size, UIPassTestsBuilder.Size, RenderLayers.World) { OffScreen = true });
+        CameraProjection lens = CameraProjection.Orthographic(2, 0.1f, 50);
+        view.Camera = CameraSetup.FromPose(in lens, new Vector3(0, 0, 10), Quaternion.Identity);
+        view.Renderer.RayTracing = false;
+        game.Graphics.MainView.Enabled = false;
+
+        builder.UI.DrawScreensWith(view.Renderer);
+        builder.Run(4);
+
+        uint[] pixels = builder.Read(view.Target!);
+        uint left = At(pixels, 16, 32);
+        uint corner = At(pixels, 56, 8);
+        ((int)UIPassTestsBuilder.Red(left)).Should().BeGreaterThan(2 * UIPassTestsBuilder.Green(left));
+        ((int)UIPassTestsBuilder.Green(corner)).Should().BeGreaterThan(2 * UIPassTestsBuilder.Red(corner));
+
+        model.Corner = new PaintColor(255, 0, 0, 255);
+        builder.Run(2);
+
+        corner = At(builder.Read(view.Target!), 56, 8);
+        ((int)UIPassTestsBuilder.Red(corner)).Should().BeGreaterThan(2 * UIPassTestsBuilder.Green(corner), "it shows what changed on it");
+        builder.Run(2);
+        builder.UI.Statistics.ScreensDrawn.Should().Be(0, "nothing changed since");
     }
 
     [Fact]
