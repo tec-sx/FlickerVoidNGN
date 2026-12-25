@@ -61,6 +61,15 @@ float Covered(Material material, float amount, float height, float own)
     return saturate((amount - wanted * (1 - material.Edge)) / material.Edge);
 }
 
+// The amounts a layer's edge lies between, whatever the reliefs: with no more than the first it covers nothing, and with the second
+// all, so where there is that little of it or that much no relief needs to be asked.
+float2 EdgeBand(Material material)
+{
+    float even = 0.5 - 0.5 * abs(material.Settle);
+    float2 wanted = clamp(float2(even, 1 - even) + float2(-0.5, 0.5) * OwnShape, LeastHold, 1);
+    return wanted * (1 - material.Edge) + float2(0, material.Edge);
+}
+
 // A decal covers by its picture's own edge, but as far as it settles.
 float Settled(Material material, float amount, float height, float own)
 {
@@ -163,7 +172,12 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
         lie.Uv = clamp(lie.Uv, inset, decal.Tiling - inset);
     }
 
-    Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
+    Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal, true);
+    if (paint.Color.a <= 0)
+    {
+        return false;
+    }
+
     if (decal.Premultiplied)
     {
         paint.Color.rgb /= max(paint.Color.a, 1e-3);
@@ -249,7 +263,7 @@ Paint ReadLayer(FrameData frame, Coat coat, Wall wall, Place place, Material mat
 
         Lie lie = LieOnWall(coat, wall, place, material, axis);
         lie.Uv += Slide(lie, slide);
-        Paint look = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
+        Paint look = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal, false);
         share *= exp2(look.Height * SideRise);
         total += share;
         paint.Color += look.Color * share;
@@ -280,7 +294,21 @@ float HeightAt(Material material, SamplerState sampler, Lie lie, float3 slide, f
     return PICTURE(material.Relief).SampleGrad(sampler, lie.Uv + Slide(lie, slide), lie.UvX * wide, lie.UvY * wide).r;
 }
 
-// How far the ground is open so far along the surface from the place: what a layer that lies deeper covers there.
+// How far a layer that lies deeper opens the ground so far along the surface from the place, by how much of the layer there is there.
+float Opened(Material material, float amount, Lie lie, Material base, Lie baseLie, SamplerState sampler, float3 slide, float wide)
+{
+    float2 band = EdgeBand(material);
+    if (amount <= band.x || amount >= band.y)
+    {
+        return amount >= band.y ? 1 : 0;
+    }
+
+    float height = HeightAt(base, sampler, baseLie, slide, wide);
+    float own = HeightAt(material, sampler, lie, slide, wide);
+    return Covered(material, amount, height, own);
+}
+
+// The same where how much there is has to be read first.
 float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Lie baseLie, SamplerState sampler, uint number, float3 slide, float wide)
 {
     Amounts amounts;
@@ -289,9 +317,7 @@ float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Li
         return 0;
     }
 
-    float height = HeightAt(base, sampler, baseLie, slide, wide);
-    float own = HeightAt(material, sampler, lie, slide, wide);
-    return Covered(material, AmountOf(amounts, number), height, own);
+    return Opened(material, AmountOf(amounts, number), lie, base, baseLie, sampler, slide, wide);
 }
 
 // Lays the layers of a draw's coat on its ground where they were painted, the lowest first; false where there is none.
@@ -326,6 +352,10 @@ bool LayCoat(FrameData frame, Coat coat, Wall wall, Place place, Material base, 
         // Its edge is never sharper than the pixels show.
         float pixelGrow = abs(dot(grow, place.PositionX)) + abs(dot(grow, place.PositionY));
         material.Edge = clamp(pixelGrow, material.Edge, 1);
+        if (amount <= EdgeBand(material).x)
+        {
+            continue;
+        }
 
         // What lies deeper is seen through the hole it makes: the view goes on down to its floor, and where the ground beside the hole
         // comes before that, it ends on the broken side. One less than half a pixel deep has neither.
@@ -344,7 +374,7 @@ bool LayCoat(FrameData frame, Coat coat, Wall wall, Place place, Material base, 
         if (hole)
         {
             float wide = max(FinestPiece * deep / pixel, 1);
-            cover = Covered(material, amount, HeightAt(base, sampler, baseLie, 0, wide), HeightAt(material, sampler, lie, 0, wide));
+            cover = Opened(material, amount, lie, base, baseLie, sampler, 0, wide);
             if (cover <= 0)
             {
                 continue;

@@ -381,6 +381,33 @@ public sealed class RendererDecalTests : IDisposable
         RendererTestsBuilder.Pixel(pixels, Middle - 8, Middle).Should().Be(GreenPaint);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void WhereItsPictureIsEmptyTheFloorStaysAsItWasToTheBit(int parallax)
+    {
+        // Leaves to the left with their relief, and to the right nothing but relief.
+        Renderer renderer = BuildRidge(0.05f, 0);
+        renderer.DebugView = DebugView.Lit;
+        uint[] without = _builder.Render();
+        _builder.AddPicture("Leaves.dds", 2, 1, new uint[] { RedPaint, 0x000000FFu });
+        _builder.AddRelief("Leaves.relief.dds", 32, Slopes(32));
+        string json = FormattableString.Invariant($$"""{ "parameters": { "texture": "Leaves.png", "reliefDepth": 0.05, "parallax": {{parallax}} } }""");
+        MaterialHandle leaves = _builder.LoadMaterial("Leaves.slmat", json);
+        _builder.Scene.Decals.Add(Vector3.Zero, Laid, new Vector3(1.5f, 1.5f, 1), leaves);
+
+        uint[] with = _builder.Render();
+
+        RendererTestsBuilder.Pixel(with, Middle - 10, Middle).Should().NotBe(RendererTestsBuilder.Pixel(without, Middle - 10, Middle), "leaves lie there");
+        for (int y = 0; y < RendererTestsBuilder.Size; y++)
+        {
+            for (int x = Middle + 7; x < RendererTestsBuilder.Size; x++)
+            {
+                RendererTestsBuilder.Pixel(with, x, y).Should().Be(RendererTestsBuilder.Pixel(without, x, y), "at {0}, {1}", x, y);
+            }
+        }
+    }
+
     [Fact]
     public void WithoutAPictureItIsItsTint()
     {

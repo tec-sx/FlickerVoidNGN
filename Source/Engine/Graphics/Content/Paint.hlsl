@@ -145,11 +145,27 @@ float ShadeRelief(Texture2D relief, SamplerState sampler, float2 uv, float2 acro
 #endif
 
 // Reads the material's painting where it lies at a pixel whose surface faces along the normal, seen from the way toCamera. A
-// picture's implicit derivatives need every pixel of a quad to read it, so the plain reader asks no question before it.
-Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie lie, float3 toCamera, float3 normal)
+// picture's implicit derivatives need every pixel of a quad to read it, so the plain reader asks no question before it. A sparse one
+// is mostly empty, as leaves and writing are, and where it is no more than that is read.
+Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie lie, float3 toCamera, float3 normal, bool sparse)
 {
     Paint paint = (Paint)0;
     paint.Height = 0.5;
+#ifdef LAID
+    // What is laid over a surface may be of its tint alone. A picture that its relief moves is read once it is known how far.
+    paint.Color = 1;
+    bool pictured = material.Texture != None;
+    bool moved = material.Relief != None && material.Parallax * frame.Parallax > 0;
+    if (pictured && !moved)
+    {
+        paint.Color = PICTURE(material.Texture).SampleGrad(sampler, lie.Uv, lie.UvX, lie.UvY);
+        if (sparse && paint.Color.a <= 0)
+        {
+            return paint;
+        }
+    }
+#endif
+
     if (material.Relief != None)
     {
         Texture2D relief = PICTURE(material.Relief);
@@ -202,9 +218,7 @@ Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie li
     }
 
 #ifdef LAID
-    // What is laid over a surface may be of its tint alone.
-    paint.Color = 1;
-    if (material.Texture != None)
+    if (pictured && moved)
     {
         paint.Color = PICTURE(material.Texture).SampleGrad(sampler, lie.Uv, lie.UvX, lie.UvY);
     }

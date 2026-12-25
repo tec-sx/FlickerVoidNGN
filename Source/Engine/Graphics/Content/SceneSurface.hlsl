@@ -258,7 +258,7 @@ Surface ReadSurface(VertexOutput input, Draw draw, Material material)
 
     FrameData frame = LoadFrame(Scene.Frame);
     float3 toCamera = ToCamera(frame, input.WorldPosition);
-    Paint paint = ReadPaint(frame, material, Samplers[draw.Sampler], lie, toCamera, surface.Normal);
+    Paint paint = ReadPaint(frame, material, Samplers[draw.Sampler], lie, toCamera, surface.Normal, false);
     surface.Albedo = paint.Color * draw.BaseColor;
     surface.Albedo.rgb *= material.Tint;
     if (material.Relief != None && material.ReliefDepth > 0)
