@@ -104,4 +104,32 @@ public abstract class ModeTool
     public virtual void Draw(OverlayBuilder overlay, in ToolBrush brush)
     {
     }
+
+    /// <summary>1 to 9 for a digit's key, which chooses by number; 0 for any other.</summary>
+    protected static int FindDigit(ViewportKey key)
+    {
+        switch (key)
+        {
+            case ViewportKey.One:
+                return 1;
+            case ViewportKey.Two:
+                return 2;
+            case ViewportKey.Three:
+                return 3;
+            case ViewportKey.Four:
+                return 4;
+            case ViewportKey.Five:
+                return 5;
+            case ViewportKey.Six:
+                return 6;
+            case ViewportKey.Seven:
+                return 7;
+            case ViewportKey.Eight:
+                return 8;
+            case ViewportKey.Nine:
+                return 9;
+            default:
+                return 0;
+        }
+    }
 }

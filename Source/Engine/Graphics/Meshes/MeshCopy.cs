@@ -23,7 +23,7 @@ public sealed class MeshCopy
     /// <summary>The contents it is a copy of; it is old once <see cref="Mesh.Version"/> is another.</summary>
     public readonly uint Version;
 
-    internal MeshCopy(Vector3[] positions, VertexAttributes[] attributes, uint[] indices, int[] parts, int[] starts, uint version)
+    public MeshCopy(Vector3[] positions, VertexAttributes[] attributes, uint[] indices, int[] parts, int[] starts, uint version)
     {
         Positions = positions;
         Attributes = attributes;

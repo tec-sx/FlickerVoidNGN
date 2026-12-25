@@ -186,33 +186,6 @@ public sealed class TerrainBrushTool : LandscapeTool
         LandscapeMarks.AddRing(overlay, target, brush.Radius * (1 - brush.Falloff), LandscapeMarks.Guide);
     }
 
-    private static int FindDigit(ViewportKey key)
-    {
-        switch (key)
-        {
-            case ViewportKey.One:
-                return 1;
-            case ViewportKey.Two:
-                return 2;
-            case ViewportKey.Three:
-                return 3;
-            case ViewportKey.Four:
-                return 4;
-            case ViewportKey.Five:
-                return 5;
-            case ViewportKey.Six:
-                return 6;
-            case ViewportKey.Seven:
-                return 7;
-            case ViewportKey.Eight:
-                return 8;
-            case ViewportKey.Nine:
-                return 9;
-            default:
-                return 0;
-        }
-    }
-
     private void Lay(in ToolBrush brush, Vector2 centre, float seconds)
     {
         TerrainTable? ground = _mode!.Ground.Table;

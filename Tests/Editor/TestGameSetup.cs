@@ -40,7 +40,7 @@ public sealed class TestGameSetup : GameSetup
         return new GameModule[] { new ArchitectExtension(), new TerrainExtension(), new WaterExtension(), new FoliageExtension(), new PropsExtension(), new SensesExtension(), new VehiclesExtension(), new AttributesKit() };
     }
 
-    // A box of 2 m a side: four corners on each face, so each face has its own normal.
+    // A box of 2 m a side: four corners on each face, so each face has its own normal, and its front wound clockwise as the engine draws it.
     private static byte[] MakeBox()
     {
         Vector3[] normals = new Vector3[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ };
@@ -64,11 +64,11 @@ public sealed class TestGameSetup : GameSetup
 
             int at = face * 6;
             indices[at] = (uint)first;
-            indices[at + 1] = (uint)(first + 1);
-            indices[at + 2] = (uint)(first + 2);
+            indices[at + 1] = (uint)(first + 2);
+            indices[at + 2] = (uint)(first + 1);
             indices[at + 3] = (uint)first;
-            indices[at + 4] = (uint)(first + 2);
-            indices[at + 5] = (uint)(first + 3);
+            indices[at + 4] = (uint)(first + 3);
+            indices[at + 5] = (uint)(first + 2);
         }
 
         ModelFileWriter model = new ModelFileWriter();

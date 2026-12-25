@@ -305,9 +305,10 @@ public sealed partial class ViewportViewModel : ObservableObject
     public void Update(in ViewportInput input, float seconds, int viewportHeight)
     {
         _controller.Apply(input, seconds, viewportHeight);
-        if (Mode == _landscape)
+        ToolMode? tools = Mode as ToolMode;
+        if (tools is not null)
         {
-            _landscape!.Advance(seconds);
+            tools.Advance(seconds);
         }
 
         Creation?.Advance(in input, seconds);
@@ -929,6 +930,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             {
                 Landscape.Ground.Save();
                 Landscape.Plants.Save();
+                Paint.Coats.Save();
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

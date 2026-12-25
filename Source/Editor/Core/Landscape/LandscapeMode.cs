@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
@@ -14,10 +15,11 @@ namespace Straylight.Editor.Core.Landscape;
 /// <summary>The viewport's mode over the ground, its water and its plants, whose brush lies on the ground under the pointer.</summary>
 public sealed class LandscapeMode : ToolMode
 {
-    // Metres the brush's marks float over the ground, so they do not sink into it.
-    private const float Lift = 0.03f;
+    private const int RingPoints = 64;
 
     private static readonly ToolBrush StartBrush = new ToolBrush(6, 0.5f, 0.6f);
+
+    private readonly Vector3[] _ring = new Vector3[RingPoints];
 
     public LandscapeMode(EditorScene scene, EditorCamera camera, SceneMode selecting)
         : base(scene, camera, selecting, scene.Tools.Landscape, in StartBrush, 0.25f, 256)
@@ -101,12 +103,18 @@ public sealed class LandscapeMode : ToolMode
         return TryPickGround(ray, out point, out normal);
     }
 
-    protected override Vector3 GetRingPoint(float across, float along)
+    protected override void DrawRing(OverlayBuilder overlay, float radius, Vector4 color, float width)
     {
         ToolBrush brush = Brush;
-        float x = brush.Point.X + across;
-        float z = brush.Point.Z + along;
-        float y = GetHeight(x, z, brush.Point.Y);
-        return new Vector3(x, y + Lift, z);
+        for (int i = 0; i < RingPoints; i++)
+        {
+            float angle = MathF.Tau * i / RingPoints;
+            float x = brush.Point.X + (MathF.Cos(angle) * radius);
+            float z = brush.Point.Z + (MathF.Sin(angle) * radius);
+            float y = GetHeight(x, z, brush.Point.Y);
+            _ring[i] = new Vector3(x, y, z);
+        }
+
+        overlay.AddLoop(_ring, color, width);
     }
 }

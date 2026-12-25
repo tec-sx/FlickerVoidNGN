@@ -62,7 +62,7 @@ public static class ViewportBindings
         bindings.Add(Viewport, "Rotate", "Rotate tool", KeyChord.None);
         bindings.Add(Viewport, "Scale", "Scale tool", KeyChord.None);
         bindings.Add(Viewport, "Edit", "Step through Greybox and editing", new KeyChord(ViewportKey.Tab));
-        bindings.Add(Viewport, "SwitchMode", "Next mode: Composition, Greybox, Landscape", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl));
+        bindings.Add(Viewport, "SwitchMode", "Next mode: Composition, Greybox, Landscape, Paint", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl));
         bindings.Add(Viewport, "SwitchModeBack", "Mode before", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl | ChordModifiers.Shift));
         bindings.Add(Viewport, "SelectAll", "Select all", new KeyChord(ViewportKey.A));
         bindings.Add(Viewport, "SelectNone", "Select none", new KeyChord(ViewportKey.A, ChordModifiers.Alt));

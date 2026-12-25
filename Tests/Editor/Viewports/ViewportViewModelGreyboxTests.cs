@@ -539,6 +539,8 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
         viewport.IsLandscape.Should().BeTrue();
         viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.IsPaint.Should().BeTrue();
+        viewport.KeyPressed(ViewportKey.V, ViewportButtons.None, ChordModifiers.Ctrl);
         viewport.IsComposition.Should().BeTrue();
         viewport.Mode.Should().BeSameAs(viewport.SceneMode);
     }

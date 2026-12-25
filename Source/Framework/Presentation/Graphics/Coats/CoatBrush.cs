@@ -37,6 +37,12 @@ public sealed class CoatBrush
     private byte[] _amounts = Array.Empty<byte>();
     private bool[] _written = Array.Empty<bool>();
 
+    /// <summary>How deep under a surface a brush of so many cells reaches, in cells.</summary>
+    public static float GetDepth(float radius)
+    {
+        return MathF.Min(MathF.Max(radius, Narrowest), Deepest) + 1;
+    }
+
     /// <summary>Lays a layer, by its number, or takes it away; tells how many bricks had no room for it, as four others lie in them.</summary>
     public int Paint(Coat coat, CoatSurface surface, in CoatStamp stamp, int layer)
     {

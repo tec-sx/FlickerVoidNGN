@@ -506,8 +506,9 @@ public sealed class Coat : IDisposable
     }
 
     /// <summary>
-    /// Writes the <c>.slcoat</c> file: a mark, the version and how many bricks, then packed the cell, the scale and every brick's key,
-    /// layers and amounts, sorted by key and without what has no paint left, so the same paint is the same file.
+    /// Writes the <c>.slcoat</c> file: a mark, the version and how many bricks, then packed the cell, the scale, every brick's key, every
+    /// brick's layers and every brick's amounts, one layer after another, as paint is most like what is beside it. They are sorted by key
+    /// and without what has no paint left, so the same paint is the same file.
     /// </summary>
     public void Save(Stream stream)
     {
@@ -521,19 +522,30 @@ public sealed class Coat : IDisposable
 
         Array.Sort(keys, order);
         ushort[] layers = new ushort[_count];
-        uint[] samples = new uint[_count * BrickCorners];
+        byte[] amounts = new byte[_count * BrickBytes];
         int kept = 0;
+        int end = 0;
         for (int index = 0; index < _count; index++)
         {
             int brick = order[index];
-            Span<uint> words = GetWords(brick);
-            Span<uint> copy = samples.AsSpan(kept * BrickCorners, BrickCorners);
-            words.CopyTo(copy);
-            ushort left = TakeOutUnused(copy, _layers[brick]);
+            int left = 0;
+            int channels = 0;
+            for (int channel = 0; channel < BrickLayers; channel++)
+            {
+                int layer = GetLayer(_layers[brick], channel);
+                Span<byte> room = amounts.AsSpan(end, BrickCorners);
+                if (layer != 0 && ReadLayer(brick, channel, room))
+                {
+                    left |= layer << (channels * 4);
+                    channels++;
+                    end += BrickCorners;
+                }
+            }
+
             if (left != 0)
             {
                 keys[kept] = keys[index];
-                layers[kept] = left;
+                layers[kept] = (ushort)left;
                 kept++;
             }
         }
@@ -553,7 +565,7 @@ public sealed class Coat : IDisposable
             Write<float>(packed, size);
             Write<uint>(packed, keys.AsSpan(0, kept));
             Write<ushort>(packed, layers.AsSpan(0, kept));
-            Write<uint>(packed, samples.AsSpan(0, kept * BrickCorners));
+            packed.Write(amounts, 0, end);
         }
     }
 
@@ -592,14 +604,14 @@ public sealed class Coat : IDisposable
             coat.SetRoom((int)head[2]);
             ReadWhole<uint>(packed, coat._keys);
             ReadWhole<ushort>(packed, coat._layers);
-            ReadWhole<uint>(packed, coat._samples);
+            coat.EnterRead();
+            coat.ReadAmounts(packed);
             // The end is where the packing checks its sum over all of it.
             if (packed.ReadByte() >= 0)
             {
                 throw new InvalidDataException("The coat is damaged: it goes on after its last brick.");
             }
 
-            coat.EnterRead();
             return coat;
         }
     }
@@ -640,6 +652,46 @@ public sealed class Coat : IDisposable
         }
 
         _boxIsOld = true;
+    }
+
+    private void ReadAmounts(Stream packed)
+    {
+        Span<byte> amounts = stackalloc byte[BrickBytes];
+        for (int brick = 0; brick < _count; brick++)
+        {
+            int channels = 0;
+            while (channels < BrickLayers && GetLayer(_layers[brick], channels) != 0)
+            {
+                channels++;
+            }
+
+            Span<byte> read = amounts.Slice(0, channels * BrickCorners);
+            ReadWhole(packed, read);
+            Span<byte> samples = GetSamples(brick);
+            for (int channel = 0; channel < channels; channel++)
+            {
+                ReadOnlySpan<byte> layer = read.Slice(channel * BrickCorners, BrickCorners);
+                for (int corner = 0; corner < layer.Length; corner++)
+                {
+                    samples[(corner * BrickLayers) + channel] = layer[corner];
+                }
+            }
+        }
+    }
+
+    // One layer's amounts of a brick alone; false when it has none of it left.
+    private bool ReadLayer(int brick, int channel, Span<byte> amounts)
+    {
+        ReadOnlySpan<byte> samples = GetSamples(brick);
+        int any = 0;
+        for (int corner = 0; corner < amounts.Length; corner++)
+        {
+            byte amount = samples[(corner * BrickLayers) + channel];
+            amounts[corner] = amount;
+            any |= amount;
+        }
+
+        return any != 0;
     }
 
     // From the lowest up, each above the one before, and none after the first there is none of: so the shader lays them.

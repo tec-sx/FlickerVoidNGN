@@ -20,7 +20,6 @@ public abstract class ToolMode : IViewportMode
     private const float SizeStep = 1.1f;
     private const float ShareStep = 0.05f;
     private const float MostSeconds = 0.1f;
-    private const int RingPoints = 64;
 
     // Pixels a drag of the brush's size or strength takes to double it, or to go from none to all.
     private const float PixelsToDouble = 120;
@@ -33,9 +32,9 @@ public abstract class ToolMode : IViewportMode
     private static readonly Vector4 InnerColor = new Vector4(1, 0.72f, 0.35f, 0.55f);
 
     private readonly SceneMode _selecting;
-    private readonly Vector3[] _ring = new Vector3[RingPoints];
     private ToolBrush _brush;
     private Vector2 _pointer;
+    private Vector2 _pointerBefore;
     private int _width;
     private int _height;
     private bool _isInside;
@@ -268,6 +267,19 @@ public abstract class ToolMode : IViewportMode
         return true;
     }
 
+    /// <summary>How many pixels the pointer went since the frame before.</summary>
+    public float PointerWay
+    {
+        get { return Vector2.Distance(_pointerBefore, _pointer); }
+    }
+
+    /// <summary>The ray through the pointer's way since the frame before, so far along it: 0 where it was then, 1 where it is.</summary>
+    public Ray GetRay(float share)
+    {
+        Vector2 pixel = Vector2.Lerp(_pointerBefore, _pointer, share);
+        return Camera.GetRay(pixel, _width, _height);
+    }
+
     /// <summary>How many pixels the pointer is from a line in the world as the view shows it, or from a point given twice, and how far along it.</summary>
     public float MeasurePixels(Vector3 from, Vector3 to, out float share)
     {
@@ -319,9 +331,11 @@ public abstract class ToolMode : IViewportMode
         }
 
         Point(pixel, width, height);
+        _pointerBefore = pixel;
         FindSurface();
         if (tool.UsesBrush && !_brush.IsOnSurface)
         {
+            PressedBeside();
             return;
         }
 
@@ -392,6 +406,7 @@ public abstract class ToolMode : IViewportMode
         }
 
         tool.Update(in _brush);
+        _pointerBefore = _pointer;
     }
 
     public bool Save()
@@ -556,20 +571,12 @@ public abstract class ToolMode : IViewportMode
     /// <summary>Finds what the mode's tools work on under a ray.</summary>
     protected abstract bool TryPick(Ray ray, out Vector3 point, out Vector3 normal);
 
-    /// <summary>The surface beside the brush's middle, so many metres off it in two ways, for the ring that lies on it.</summary>
-    protected abstract Vector3 GetRingPoint(float across, float along);
+    /// <summary>Draws a ring of so many metres about the brush's middle, lying on what the mode's tools work on.</summary>
+    protected abstract void DrawRing(OverlayBuilder overlay, float radius, Vector4 color, float width);
 
-    private void DrawRing(OverlayBuilder overlay, float radius, Vector4 color, float width)
+    /// <summary>The brush was pressed where there is nothing it works on, for a mode that can tell why.</summary>
+    protected virtual void PressedBeside()
     {
-        for (int i = 0; i < RingPoints; i++)
-        {
-            float angle = MathF.Tau * i / RingPoints;
-            float across = MathF.Cos(angle) * radius;
-            float along = MathF.Sin(angle) * radius;
-            _ring[i] = GetRingPoint(across, along);
-        }
-
-        overlay.AddLoop(_ring, color, width);
     }
 
     private void Point(Vector2 pixel, int width, int height)

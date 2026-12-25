@@ -18,7 +18,7 @@ namespace Straylight.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
 {
-    private const int ModeTypes = (int)ViewportModeType.Landscape + 1;
+    private const int ModeTypes = (int)ViewportModeType.Paint + 1;
 
     private ViewportModeType _modeType;
     private bool _snapBeforeGreybox;
@@ -47,7 +47,7 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>Which of the level's three modes the scene is in: Composition, Greybox or Landscape. A creator and the game played are in none but Composition.</summary>
+    /// <summary>Which of the level's four modes the scene is in: Composition, Greybox, Landscape or Paint. A creator and the game played are in none but Composition.</summary>
     public ViewportModeType ModeType
     {
         get { return _modeType; }
@@ -126,6 +126,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsGreybox));
         OnPropertyChanged(nameof(IsComposition));
         OnPropertyChanged(nameof(IsLandscape));
+        OnPropertyChanged(nameof(IsPaint));
         NotifyToolBars();
     }
 
@@ -149,6 +150,8 @@ public sealed partial class ViewportViewModel
                 }
 
                 return "Landscape: pick a tool, then drag over the ground." + next;
+            case ViewportModeType.Paint:
+                return "Paint: pick a tool, then drag over anything." + next;
             default:
                 return "Composition.";
         }
@@ -231,8 +234,11 @@ public sealed partial class ViewportViewModel
             case ViewportModeType.Greybox:
                 ChooseGreybox();
                 break;
-            default:
+            case ViewportModeType.Landscape:
                 ChooseLandscape();
+                break;
+            default:
+                ChoosePaint();
                 break;
         }
     }
@@ -254,7 +260,7 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>How the viewport draws the scene in Composition, and in Landscape, which shows the same picture.</summary>
+    /// <summary>How the viewport draws the scene in Composition, and in Landscape and Paint, which show the same picture.</summary>
     public ViewportShading CompositionShading
     {
         get { return _compositionShading; }

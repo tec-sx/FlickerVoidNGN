@@ -24,20 +24,22 @@ public sealed class ViewportViewModelLandscapeTests : IDisposable
     private readonly ViewportViewModelLandscapeTestsBuilder _builder = new ViewportViewModelLandscapeTestsBuilder();
 
     [Fact]
-    public void CtrlTabGoesThroughTheThreeModesAndShiftGoesBack()
+    public void CtrlTabGoesThroughTheFourModesAndShiftGoesBack()
     {
         ViewportViewModel viewport = _builder.Build();
         List<ViewportModeType> seen = new List<ViewportModeType>();
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             _builder.Press(ViewportKey.Tab, ChordModifiers.Ctrl);
             seen.Add(viewport.ModeType);
         }
 
         _builder.Press(ViewportKey.Tab, ChordModifiers.Ctrl | ChordModifiers.Shift);
+        seen.Add(viewport.ModeType);
+        _builder.Press(ViewportKey.Tab, ChordModifiers.Ctrl | ChordModifiers.Shift);
 
-        seen.Should().Equal(ViewportModeType.Greybox, ViewportModeType.Landscape, ViewportModeType.Composition);
+        seen.Should().Equal(ViewportModeType.Greybox, ViewportModeType.Landscape, ViewportModeType.Paint, ViewportModeType.Composition, ViewportModeType.Paint);
         viewport.IsLandscape.Should().BeTrue();
         viewport.Scene.View.IsFlat.Should().BeFalse("Landscape shows the scene as the game draws it");
         viewport.Mode.Should().BeSameAs(viewport.Landscape);

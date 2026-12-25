@@ -15,7 +15,7 @@ public sealed partial class ViewportViewModel
     private ModeTool? _shownTool;
     private ModeToolGroup? _shownGroup;
 
-    /// <summary>The scene's mode when it is one with tools in hand, such as Landscape; null in the others.</summary>
+    /// <summary>The scene's mode when it is one with tools in hand, Landscape or Paint; null in the others.</summary>
     public ToolMode? ToolMode
     {
         get
@@ -25,7 +25,7 @@ public sealed partial class ViewportViewModel
                 return Landscape;
             }
 
-            return null;
+            return IsPaint ? Paint : null;
         }
     }
 
@@ -107,13 +107,18 @@ public sealed partial class ViewportViewModel
         return mode is not null && mode.Scroll(notches, modifiers);
     }
 
-    /// <summary>Tab on a road, a river or a field of plants takes the tool that edits it, and so does the inspector's button.</summary>
+    /// <summary>
+    /// Tab on what is selected takes the tool that edits it: in Paint its own, else Landscape's for a road, a river or a field of plants,
+    /// as the inspector's button does.
+    /// </summary>
     public void TakeToolOf(Entity entity)
     {
-        ModeTool? tool = Tools.Landscape.FindTool(entity);
+        ViewportModeType type = IsPaint ? ViewportModeType.Paint : ViewportModeType.Landscape;
+        ModeTools tools = IsPaint ? Tools.Paint : Tools.Landscape;
+        ModeTool? tool = tools.FindTool(entity);
         if (tool is not null)
         {
-            TakeTool(ViewportModeType.Landscape, tool);
+            TakeTool(type, tool);
             return;
         }
 
