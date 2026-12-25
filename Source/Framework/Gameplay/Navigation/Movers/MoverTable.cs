@@ -199,6 +199,7 @@ public sealed class MoverTable
         _rootSteps[row] = 0;
         _rootTurns[row] = 0;
         _crossings[row] = PathFinder.None;
+        _transforms.SetCarrier(entity, CarrierReason.Mover, true);
         TakePlace(row);
     }
 
@@ -219,6 +220,7 @@ public sealed class MoverTable
             _pathPoints[moved] = spare;
         }
 
+        _transforms.SetCarrier(entity, CarrierReason.Mover, false);
         return true;
     }
 

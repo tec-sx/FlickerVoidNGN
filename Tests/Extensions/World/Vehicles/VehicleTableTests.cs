@@ -29,6 +29,9 @@ public class VehicleTableTests
         Entity wheel = builder.Vehicles.FindPart(car, "wheel.2R");
         builder.Game.Transforms.GetLocal(wheel).Position.Should().Be(new Vector3(-0.7f, 0.3f, -1.2f));
         builder.Vehicles.FindPart(car, "wing").Should().Be(Entity.None);
+        builder.Game.Transforms.GetCarrier(door).Should().Be(door, "it swings");
+        builder.Game.Transforms.GetCarrier(wheel).Should().Be(wheel, "it turns");
+        builder.Game.Transforms.GetCarrier(builder.Vehicles.FindPart(car, "bonnet")).Should().Be(car);
     }
 
     [Fact]

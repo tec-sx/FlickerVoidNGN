@@ -86,6 +86,7 @@ public sealed class AnimatorTable
 
             _parameters[row] = new Dictionary<string, float>(StringComparer.Ordinal);
             _targets[row] = new Dictionary<string, AnimationTarget>(StringComparer.Ordinal);
+            _transforms.SetCarrier(entity, CarrierReason.Animator, true);
         }
         else
         {
@@ -135,6 +136,7 @@ public sealed class AnimatorTable
         _parameters[moved] = null!;
         _targets[moved] = null!;
         _restores[moved] = null;
+        _transforms.SetCarrier(entity, CarrierReason.Animator, false);
         return true;
     }
 

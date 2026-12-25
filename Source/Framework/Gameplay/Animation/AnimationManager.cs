@@ -643,6 +643,7 @@ public sealed class AnimationManager : IDisposable
         Vector3 position;
         Quaternion rotation;
         Animators.ToWorld(carrier, in actor.Model[joint], offset, turn, out position, out rotation);
+        _transforms.SetCarrier(entity, CarrierReason.Code, true);
         _placeEntities[_placeCount] = entity;
         _placePositions[_placeCount] = position;
         _placeRotations[_placeCount] = rotation;

@@ -94,6 +94,7 @@ internal sealed class ToolTarget : SequenceTarget
             local.Position.Z = value;
         }
 
+        _transforms.SetCarrier(subject, CarrierReason.Code, true);
         _transforms.SetLocal(subject, in local);
     }
 }

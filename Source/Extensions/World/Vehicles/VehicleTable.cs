@@ -824,6 +824,7 @@ public sealed class VehicleTable
         {
             Transform place = PlaceWheel(model.Wheels[i].Position, Quaternion.Identity);
             vehicle.Wheels[i] = MakePart(entity, id, model.WheelNames[i], in place, vehicle, model.Wheel);
+            _game.Transforms.SetCarrier(vehicle.Wheels[i], CarrierReason.Code, true);
         }
 
         BodyDescription body = BodyDescription.Of(BodyKindType.Dynamic, model.Shape);
@@ -902,6 +903,8 @@ public sealed class VehicleTable
         Transform place = Transform.Identity;
         place.Position = model.Parts[part].Origin;
         vehicle.Parts[part] = MakePart(vehicle.Entity, id, model.File.Parts[part].Id, in place, vehicle, model.Parts[part]);
+        bool moves = model.File.Parts[part].Move.Type != VehicleMoveType.None;
+        _game.Transforms.SetCarrier(vehicle.Parts[part], CarrierReason.Code, moves);
     }
 
     /// <summary>The part is the vehicle's no more; its entity is left as it is.</summary>

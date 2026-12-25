@@ -740,4 +740,25 @@ public sealed class PhysicsManagerTests : IDisposable
         Vector3.Distance(inside, new Vector3(0.2f, 0, 3)).Should().BeLessThan(0.001f);
         place.Should().Be(new Vector3(7, 0, 0));
     }
+
+    [Fact]
+    public void ABodyThatIsNotStaticCarriesWhatHangsOnIt()
+    {
+        PhysicsManager physics = _builder.Build();
+        TransformManager transforms = _builder.Transforms;
+        Entity wall = _builder.Box(new Vector3(0, 3, 0), BodyKindType.Static);
+        Entity gate = _builder.Box(new Vector3(5, 3, 0), BodyKindType.Kinematic);
+        Entity crate = _builder.Box(new Vector3(9, 3, 0), BodyKindType.Dynamic);
+        Entity label = _builder.Place(Vector3.UnitY, Quaternion.Identity, crate);
+
+        Entity onWall = transforms.GetCarrier(wall);
+        Entity onGate = transforms.GetCarrier(gate);
+        Entity onCrate = transforms.GetCarrier(label);
+        physics.RemoveBody(crate);
+
+        onWall.Should().Be(Entity.None);
+        onGate.Should().Be(gate);
+        onCrate.Should().Be(crate);
+        transforms.GetCarrier(label).Should().Be(Entity.None);
+    }
 }

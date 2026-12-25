@@ -195,6 +195,8 @@ public sealed partial class BuildingTable
             Solid? leaf = _shafts.MakeLeaf(elevator, ShaftMaker.CabHeight);
             lift.CabLeafA = PlaceLeaf(building, record, lift.Cab, 0, elevator, 3, Transform.Identity, leaf, true);
             lift.CabLeafB = PlaceLeaf(building, record, lift.Cab, 0, elevator, 4, Transform.Identity, leaf, true);
+            _game.Transforms.SetCarrier(lift.CabLeafA, CarrierReason.Code, true);
+            _game.Transforms.SetCarrier(lift.CabLeafB, CarrierReason.Code, true);
             Transform hangs;
             Solid? plate = _shafts.MakeLamp(elevator, out hangs);
             lift.Lamp = PlaceShaft(building, record, lift.Cab, PartId(CabPart, 0, (number * 8) + 2), "cabLamp", 0, what, in hangs, plate, LiftLamp, SolidBodyType.None);

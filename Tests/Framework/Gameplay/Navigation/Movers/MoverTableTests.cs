@@ -552,4 +552,18 @@ public sealed class MoverTableTests
         place.X.Should().BeApproximately(5, 0.01f);
         place.Y.Should().BeApproximately(4, 0.01f);
     }
+
+    [Fact]
+    public void AMoverCarriesWhatHangsOnIt()
+    {
+        using NavigationManagerTestsBuilder builder = new NavigationManagerTestsBuilder();
+        MoverTable movers = builder.Build().Movers;
+        Entity walker = builder.Walker(Vector3.Zero, 2);
+        Entity before = builder.Transforms.GetCarrier(walker);
+
+        movers.Remove(walker);
+
+        before.Should().Be(walker);
+        builder.Transforms.GetCarrier(walker).Should().Be(Entity.None);
+    }
 }

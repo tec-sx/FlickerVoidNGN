@@ -408,6 +408,7 @@ public sealed class PhysicsManager : IDisposable
         _table.MovedFrames[row] = 0;
         _table.DrivenSteps[row] = 0;
         _table.HasTarget[row] = false;
+        _transforms.SetCarrier(entity, CarrierReason.Body, description.Kind != BodyKindType.Static);
         uint index = id.ID & BodyIndexMask;
         _rowOfBody[index] = row;
         _asleep[index] = sleeps;
@@ -450,6 +451,7 @@ public sealed class PhysicsManager : IDisposable
         _rowOfBody[index] = -1;
         Triggers.LeaveAll((int)index);
         Shapes.Drop(_table.Shapes[row]);
+        _transforms.SetCarrier(entity, CarrierReason.Body, false);
         int gap;
         int moved;
         _table.Remove(entity, out gap, out moved);
@@ -1027,6 +1029,7 @@ public sealed class PhysicsManager : IDisposable
         Bodies.SetMotionType(in id, ToMotion(kind), Jolt.Activation.Activate);
         _table.Kinds[row] = kind;
         _table.HasTarget[row] = false;
+        _transforms.SetCarrier(entity, CarrierReason.Body, kind != BodyKindType.Static);
     }
 
     /// <summary>The body at its transform's place in the world, as after a save was laid over the scene.</summary>

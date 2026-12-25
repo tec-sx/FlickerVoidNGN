@@ -552,6 +552,7 @@ public sealed class AnimationManagerTests : IDisposable
         _builder.Transforms.GetWorldPosition(lantern).Should().BeApproximately(placed.Position + handPlace + above, 1e-4f);
         _builder.Transforms.GetWorldRotation(lantern).Should().BeApproximately(turned, 1e-4f);
         _builder.Transforms.GetWorldPosition(sword).Should().BeApproximately(new Vector3(5, 1.5f, 0.7f), 1e-4f, "the parent carries a socket that names no carrier");
+        _builder.Transforms.GetCarrier(sword).Should().Be(sword, "a hand moves it, and not all of the hero");
     }
 
     [Fact]
@@ -872,5 +873,18 @@ public sealed class AnimationManagerTests : IDisposable
         description.Plays[AnimatorDescription.FullBody].Should().Be("Slider.glb#Stand", "the frame after the load would play the scene's again");
         description.Speed.Should().Be(0.5f);
         description.Motions.Should().Equal("Motions/Drunk.slmotions");
+    }
+
+    [Fact]
+    public void AnAnimatorCarriesWhatHangsOnIt()
+    {
+        _builder.Build();
+        Entity actor = _builder.Actor(Plays(Slider, "Slider.glb#Slide"));
+        Entity before = _builder.Transforms.GetCarrier(actor);
+
+        _builder.Animation.Animators.Remove(actor);
+
+        before.Should().Be(actor);
+        _builder.Transforms.GetCarrier(actor).Should().Be(Entity.None);
     }
 }

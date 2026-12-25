@@ -51,6 +51,7 @@ public sealed class SequencePlayerTests : IDisposable
 
         half.Should().BeApproximately(5, 1e-3f);
         _builder.Game.Transforms.GetLocal(gate).Position.X.Should().Be(10);
+        _builder.Game.Transforms.GetCarrier(gate).Should().Be(gate, "it moves by itself");
         player.IsPlaying(play).Should().BeFalse();
         player.Count.Should().Be(0);
     }

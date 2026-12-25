@@ -69,6 +69,11 @@ public sealed class ElevatorTableTests
         builder.FindPart("shaft.1.50").IsNone.Should().BeFalse();
         builder.FindPart("liftDoor.2.50.1").IsNone.Should().BeFalse();
         builder.FindPart("cab.50").IsNone.Should().BeFalse();
+        Entity cab = builder.FindPart("cab.50");
+        Entity leaf = builder.FindPart("liftDoor.50.3");
+        builder.Game.Transforms.GetCarrier(cab).Should().Be(cab);
+        builder.Game.Transforms.GetCarrier(builder.FindPart("cabRail.50")).Should().Be(cab);
+        builder.Game.Transforms.GetCarrier(leaf).Should().Be(leaf, "it slides on the cab");
         builder.CountWarnings().Should().Be(0, builder.LogText());
     }
 

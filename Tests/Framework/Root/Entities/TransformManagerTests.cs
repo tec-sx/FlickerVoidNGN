@@ -460,4 +460,134 @@ public class TransformManagerTests
         MathF.Abs(Quaternion.Dot(transforms.GetWorldRotation(child), before)).Should().BeApproximately(1, Precision);
         MathF.Abs(Quaternion.Dot(transforms.GetLocal(child).Rotation, before)).Should().BeApproximately(1, Precision);
     }
+
+    [Fact]
+    public void WhatMovesByItselfCarriesItselfAndAllUnderIt()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity wall = builder.Place(transforms, Vector3.Zero, Entity.None);
+        Entity car = builder.Place(transforms, Vector3.One, Entity.None);
+        Entity hood = builder.Place(transforms, Vector3.UnitZ, car);
+        Entity sticker = builder.Place(transforms, Vector3.UnitY, hood);
+
+        transforms.SetCarrier(car, CarrierReason.Body, true);
+
+        transforms.GetCarrier(wall).Should().Be(Entity.None);
+        transforms.GetCarrier(car).Should().Be(car);
+        transforms.GetCarrier(hood).Should().Be(car);
+        transforms.GetCarrier(sticker).Should().Be(car);
+    }
+
+    [Fact]
+    public void TheNearestCarrierTakesAThingAlong()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity house = builder.Place(transforms, Vector3.Zero, Entity.None);
+        Entity lift = builder.Place(transforms, Vector3.One, house);
+        Entity crate = builder.Place(transforms, Vector3.UnitY, lift);
+        Entity label = builder.Place(transforms, Vector3.UnitZ, crate);
+
+        transforms.SetCarrier(lift, CarrierReason.Body, true);
+        transforms.SetCarrier(crate, CarrierReason.Body, true);
+
+        transforms.GetCarrier(house).Should().Be(Entity.None);
+        transforms.GetCarrier(label).Should().Be(crate);
+        transforms.SetParent(label, lift);
+        transforms.GetCarrier(label).Should().Be(lift);
+        transforms.SetParent(label, house);
+        transforms.GetCarrier(label).Should().Be(Entity.None);
+    }
+
+    [Fact]
+    public void AnEntityCarriesWhileAReasonIsLeft()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity person = builder.Place(transforms, Vector3.Zero, Entity.None);
+        transforms.SetCarrier(person, CarrierReason.Body, true);
+        transforms.SetCarrier(person, CarrierReason.Animator, true);
+
+        transforms.SetCarrier(person, CarrierReason.Body, false);
+        Entity withOne = transforms.GetCarrier(person);
+        transforms.SetCarrier(person, CarrierReason.Animator, false);
+
+        withOne.Should().Be(person);
+        transforms.GetCarrier(person).Should().Be(Entity.None);
+    }
+
+    [Fact]
+    public void WhatTurnsACarrierIsListedAsMovedWithAllUnderIt()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity car = builder.Place(transforms, Vector3.Zero, Entity.None);
+        Entity hood = builder.Place(transforms, Vector3.UnitZ, car);
+        builder.Place(transforms, Vector3.UnitX, Entity.None);
+        transforms.UpdateWorld();
+        transforms.UpdateWorld();
+
+        transforms.SetCarrier(car, CarrierReason.Body, true);
+        transforms.UpdateWorld();
+        transforms.Moved.ToArray().Should().Equal(car, hood);
+
+        transforms.SetCarrier(car, CarrierReason.Mover, true);
+        transforms.SetCarrier(car, CarrierReason.Mover, true);
+        transforms.UpdateWorld();
+        transforms.Moved.ToArray().Should().BeEmpty("it carried already");
+
+        transforms.SetCarrier(car, CarrierReason.Mover, false);
+        transforms.SetCarrier(car, CarrierReason.Body, false);
+        transforms.UpdateWorld();
+        transforms.Moved.ToArray().Should().Equal(car, hood);
+        transforms.WasChanged(car).Should().BeFalse("a save keeps places, and none was set");
+    }
+
+    [Fact]
+    public void ARemovedCarrierLeavesWhatItCarriedToTheWorldAndListsIt()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity car = builder.Place(transforms, new Vector3(5, 0, 0), Entity.None);
+        Entity hood = builder.Place(transforms, Vector3.UnitZ, car);
+        Entity sticker = builder.Place(transforms, Vector3.UnitY, hood);
+        transforms.SetCarrier(car, CarrierReason.Body, true);
+        transforms.UpdateWorld();
+
+        transforms.Remove(car);
+        transforms.UpdateWorld();
+
+        transforms.GetCarrier(sticker).Should().Be(Entity.None);
+        transforms.Moved.ToArray().Should().Equal(hood, sticker);
+        Near(transforms.GetWorldPosition(sticker), new Vector3(5, 1, 1));
+    }
+
+    [Fact]
+    public void WhetherAnEntityCarriesStaysWithItAsRowsMove()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity first = builder.Place(transforms, Vector3.Zero, Entity.None);
+        Entity second = builder.Place(transforms, Vector3.Zero, Entity.None);
+        Entity last = builder.Place(transforms, Vector3.Zero, Entity.None);
+        transforms.SetCarrier(last, CarrierReason.Code, true);
+
+        transforms.Remove(first);
+        transforms.Remove(last);
+        Entity made = builder.Place(transforms, Vector3.Zero, Entity.None);
+
+        transforms.GetCarrier(second).Should().Be(Entity.None);
+        transforms.GetCarrier(made).Should().Be(Entity.None);
+        transforms.SetCarrier(last, CarrierReason.Code, false);
+        for (int i = 0; i < 20; i++)
+        {
+            builder.Place(transforms, Vector3.Zero, made);
+        }
+
+        transforms.SetCarrier(made, CarrierReason.Code, true);
+        transforms.Remove(second);
+        transforms.GetCarrier(made).Should().Be(made);
+        transforms.GetCarrier(transforms.GetFirstChild(made)).Should().Be(made);
+    }
 }

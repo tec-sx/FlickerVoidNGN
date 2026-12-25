@@ -29,6 +29,7 @@ public sealed class TransformManager
     private int[] _movedStamp;
     private bool[] _changed;
     private bool[] _dying;
+    private CarrierReason[] _carries;
     private int _stamp = 1;
     private Entity[] _moving;
     private int _movingCount;
@@ -57,6 +58,7 @@ public sealed class TransformManager
         _movedStamp = new int[size];
         _changed = new bool[size];
         _dying = new bool[size];
+        _carries = new CarrierReason[size];
         _moving = new Entity[size];
         _movedList = new Entity[size];
     }
@@ -122,6 +124,7 @@ public sealed class TransformManager
         _movedStamp[row] = 0;
         _changed[row] = false;
         _dying[row] = false;
+        _carries[row] = CarrierReason.None;
         if (parentRow != None)
         {
             Link(row, parentRow);
@@ -153,6 +156,11 @@ public sealed class TransformManager
             _parent[child] = None;
             _nextSibling[child] = None;
             _previousSibling[child] = None;
+            if (_carries[row] != CarrierReason.None && !_dying[child])
+            {
+                MakeWorlds(child);
+            }
+
             child = next;
         }
 
@@ -249,6 +257,44 @@ public sealed class TransformManager
     public Entity GetNextSibling(Entity entity)
     {
         return EntityAt(_nextSibling[RowOf(entity)]);
+    }
+
+    /// <summary>
+    /// Says that the entity moves by itself, for the reason, or no longer does: one that does is a carrier, as a car is, and takes along
+    /// what hangs under it. When that changes, it and all under it are listed as moved. An entity without a place is skipped.
+    /// </summary>
+    public void SetCarrier(Entity entity, CarrierReason reason, bool carries)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return;
+        }
+
+        CarrierReason before = _carries[row];
+        CarrierReason after = before & ~reason;
+        if (carries)
+        {
+            after = before | reason;
+        }
+
+        _carries[row] = after;
+        if ((before == CarrierReason.None) != (after == CarrierReason.None))
+        {
+            MakeWorlds(row);
+        }
+    }
+
+    /// <summary>What takes the entity along: the nearest at or above it that moves by itself, <see cref="Entity.None"/> for one that stands in the world.</summary>
+    public Entity GetCarrier(Entity entity)
+    {
+        int row = RowOf(entity);
+        while (row != None && _carries[row] == CarrierReason.None)
+        {
+            row = _parent[row];
+        }
+
+        return EntityAt(row);
     }
 
     public Transform GetLocal(Entity entity)
@@ -531,6 +577,7 @@ public sealed class TransformManager
         _movedStamp[to] = _movedStamp[from];
         _changed[to] = _changed[from];
         _dying[to] = _dying[from];
+        _carries[to] = _carries[from];
         int parent = _parent[from];
         int previous = _previousSibling[from];
         int next = _nextSibling[from];
@@ -608,5 +655,6 @@ public sealed class TransformManager
         Array.Resize(ref _movedStamp, size);
         Array.Resize(ref _changed, size);
         Array.Resize(ref _dying, size);
+        Array.Resize(ref _carries, size);
     }
 }
