@@ -38,6 +38,7 @@ public sealed class RenderSceneTests
         meshes.Outline[row].W.Should().Be(0);
         meshes.Pose[row].Should().Be(-1, "a row draws in its bind pose until it names a pose");
         meshes.Method[row].Should().Be((sbyte)-1);
+        meshes.Carrier[row].Should().Be(0, "a row stands in the world until something takes it along");
         meshes.GetMaterial(row, 0).Should().Be(Wood);
         meshes.GetMaterial(row, 1).Should().Be(Brass);
         meshes.GetMaterial(row, 2).IsNone.Should().BeTrue("a part beyond the row's materials draws with the default");
@@ -109,6 +110,7 @@ public sealed class RenderSceneTests
         BoundingSphere bounds = new BoundingSphere(Vector3.Zero, 1);
         int row = other.Meshes.Add(7, Matrix4x4.Identity, Crate, bounds);
         other.Meshes.SetMaterials(row, new MaterialHandle[] { Brass });
+        other.Meshes.Carrier[row] = 12;
         SpotLight spot = SpotLight.Default();
         spot.OuterConeAngle = 45;
         other.SpotLights.Add(new Vector3(0, 3, 0), Quaternion.Identity, spot);
@@ -124,6 +126,7 @@ public sealed class RenderSceneTests
         scene.Meshes.Count.Should().Be(1);
         scene.Meshes.Id[0].Should().Be(7);
         scene.Meshes.GetMaterial(0, 0).Should().Be(Brass);
+        scene.Meshes.Carrier[0].Should().Be(12);
         scene.SpotLights.Count.Should().Be(1);
         scene.SpotLights.OuterConeAngle[0].Should().Be(45);
         scene.SpotLights.Y[0].Should().Be(3);

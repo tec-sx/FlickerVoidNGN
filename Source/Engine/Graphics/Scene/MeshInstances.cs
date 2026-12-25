@@ -45,6 +45,9 @@ public sealed class MeshInstances
     /// <summary>How the skinned parts blend their joints whatever each part says, as a <see cref="SkinMethod"/>; -1 keeps each part's own.</summary>
     public sbyte[] Method = Array.Empty<sbyte>();
 
+    /// <summary>What takes the mesh along, a number of whoever fills the scene, 0 for the world: only decals of the same one lie on it.</summary>
+    public int[] Carrier = Array.Empty<int>();
+
     /// <summary>The materials of all rows, one after another.</summary>
     public MaterialHandle[] Materials = Array.Empty<MaterialHandle>();
     public int MaterialTotal;
@@ -57,7 +60,7 @@ public sealed class MeshInstances
         }
     }
 
-    /// <summary>Adds a row with no flags, no outline, no materials, no pose and its level by size, and returns it so the caller can set the rest.</summary>
+    /// <summary>Adds a row that stands in the world with no flags, no outline, no materials, no pose and its level by size, and returns it so the caller can set the rest.</summary>
     public int Add(int id, in Matrix4x4 world, MeshHandle mesh, in BoundingSphere bounds)
     {
         int row = Count;
@@ -81,6 +84,7 @@ public sealed class MeshInstances
         Outline[row] = Vector4.Zero;
         Pose[row] = -1;
         Method[row] = -1;
+        Carrier[row] = 0;
         Count = row + 1;
         return row;
     }
@@ -137,6 +141,7 @@ public sealed class MeshInstances
         TableArrays.Resize(ref Outline, rows);
         TableArrays.Resize(ref Pose, rows);
         TableArrays.Resize(ref Method, rows);
+        TableArrays.Resize(ref Carrier, rows);
         TableArrays.Resize(ref Materials, materials);
     }
 
@@ -157,6 +162,7 @@ public sealed class MeshInstances
         TableArrays.Copy(other.Outline, ref Outline, count);
         TableArrays.Copy(other.Pose, ref Pose, count);
         TableArrays.Copy(other.Method, ref Method, count);
+        TableArrays.Copy(other.Carrier, ref Carrier, count);
         TableArrays.Copy(other.Materials, ref Materials, other.MaterialTotal);
         Count = count;
         MaterialTotal = other.MaterialTotal;

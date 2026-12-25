@@ -6,6 +6,7 @@ using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Frame;
 using Straylight.Engine.Graphics.Rendering.Geometry;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -137,6 +138,12 @@ public sealed class RenderContext
 
     /// <summary>This frame's buffer of light clusters sorted on the GPU, or null when the CPU sorts them into the frame buffer.</summary>
     public GpuBuffer? LightClusterBuffer { get; internal set; }
+
+    /// <summary>Whether decals are drawn; the frame's by their places in the frame buffer, the one on top first, and the buffer that lists them by light cluster, null while none lies on anything in view.</summary>
+    public bool DrawsDecals { get; internal set; }
+    internal GpuDecal[] Decals = Array.Empty<GpuDecal>();
+    internal int DecalCount;
+    internal GpuBuffer? DecalClusterBuffer;
 
     /// <summary>Whether the frame traces rays: the renderer asks for it and the device has ray queries.</summary>
     public bool RayTracing { get; internal set; }

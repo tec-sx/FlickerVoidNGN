@@ -1,8 +1,6 @@
 using System;
-using System.Numerics;
 
 using Straylight.Engine.Graphics.Buffers;
-using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Pipelines;
@@ -66,26 +64,7 @@ internal sealed class LightCullPass : IDisposable
             return;
         }
 
-        CameraProjection lens = context.Camera.Projection;
-        CameraView view = context.View;
-        ClusterSlicing slicing = ClusterSlicing.Of(lens);
-        Matrix4x4 matrix = view.View;
-        LightCullConstants constants = new LightCullConstants();
-        constants.Frame = context.FrameBuffer;
-        constants.Output = clusters.BindlessIndex;
-        constants.LightCount = (uint)context.LightCount;
-        constants.Logarithmic = 0;
-        if (slicing.Logarithmic)
-        {
-            constants.Logarithmic = 1;
-        }
-
-        constants.Near = lens.NearPlane;
-        constants.Far = lens.FarPlane;
-        constants.Extent = new Vector2(1 / view.Projection.M11, 1 / view.Projection.M22);
-        constants.ViewX = new Vector4(matrix.M11, matrix.M21, matrix.M31, matrix.M41);
-        constants.ViewY = new Vector4(matrix.M12, matrix.M22, matrix.M32, matrix.M42);
-        constants.ViewZ = new Vector4(matrix.M13, matrix.M23, matrix.M33, matrix.M43);
+        LightCullConstants constants = LightCullConstants.Of(context, clusters, context.LightCount);
         CommandList commands = context.Commands;
         commands.Barrier(clusters, ResourceState.ShaderWrite);
         commands.SetPipeline(_pipeline);

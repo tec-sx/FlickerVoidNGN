@@ -325,6 +325,7 @@ Surface SurfaceOf(VertexOutput input, Draw draw, Material material, MasterParame
     rise *= standing;
     float3 across = rise - normal * dot(rise, normal);
     surface.Normal = normalize(normal - across * material.ReliefDepth);
+    surface.Height = saturate(height + 0.5);
     surface.Impasto = saturate((height + 0.5) * standing / ImpastoCover);
     return surface;
 }

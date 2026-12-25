@@ -27,7 +27,7 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         names.Should().Equal(
             "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.AntiAliasing", "r.ViewportAntiAliasing",
-            "r.RayReconstruction", "r.DepthFades", "r.Water", "r.Parallax", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
+            "r.RayReconstruction", "r.DepthFades", "r.Water", "r.Parallax", "r.Decals", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
             "r.MaxFps", "r.DebugView");
         _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(settings.RayTracing);
         settings.DebugView.Saved.Should().BeFalse("a debug view is for the session it was turned on in");
@@ -44,6 +44,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         settings.AntiAliasing.Text.Should().Be("DlssQuality");
         settings.ViewportAntiAliasing.Text.Should().Be("Cmaa2");
         settings.Parallax.Boolean.Should().BeTrue();
+        settings.Decals.Boolean.Should().BeTrue();
         settings.SkinWeights.Integer.Should().Be(8);
         settings.Anisotropy.Integer.Should().Be(8);
         settings.RayStructureBudget.Integer.Should().Be(256);
@@ -79,6 +80,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         configuration.Execute("r.RayReconstruction false");
         configuration.Execute("r.DepthFades false");
         configuration.Execute("r.Parallax false");
+        configuration.Execute("r.Decals false");
         configuration.Execute("r.SkinWeights 2");
         configuration.Execute("r.Anisotropy 4");
         configuration.Execute("r.RayStructureBudget 64");
@@ -95,6 +97,7 @@ public sealed class GraphicsSettingsTests : IDisposable
         renderer.RayReconstruction.Should().BeFalse();
         renderer.DepthFades.Should().BeFalse();
         renderer.Parallax.Should().BeFalse();
+        renderer.Decals.Should().BeFalse();
         renderer.MaxSkinWeights.Should().Be(2);
         renderer.Anisotropy.Should().Be(4);
         renderer.RayStructureBudget.Should().Be(64);

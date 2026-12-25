@@ -12,6 +12,7 @@ using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Frame;
 using Straylight.Engine.Graphics.Rendering.Geometry;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -82,6 +83,7 @@ public sealed class Renderer : IDisposable
     private readonly InstancingPass _instancing;
     private readonly TouchPass _touches;
     private readonly LightCullPass _lightCull;
+    private readonly DecalPass _decals;
     private readonly TransparentPass _transparent;
     private readonly WaterPass _water;
     private readonly DepthFadePass _depthFade;
@@ -171,6 +173,7 @@ public sealed class Renderer : IDisposable
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _touches = new TouchPass(device, shaders, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
+        _decals = new DecalPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _water = new WaterPass(device, shaders, framesInFlight);
         _depthFade = new DepthFadePass(device, shaders);
@@ -310,6 +313,9 @@ public sealed class Renderer : IDisposable
     /// their own; on by default. Off, they tilt the light alone, and every surface is drawn by the plain shaders.
     /// </summary>
     public bool Parallax { get; set; } = true;
+
+    /// <summary>Whether the scene's decals are drawn; on by default.</summary>
+    public bool Decals { get; set; } = true;
 
     /// <summary>Whether the canvas the mood names is drawn; on by default, and the editor's viewport can leave it out.</summary>
     public bool Canvas { get; set; } = true;
@@ -527,6 +533,7 @@ public sealed class Renderer : IDisposable
         _context.Runs.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
+        _decals.Dispose();
         _transparent.Dispose();
         _water.Dispose();
         _sky.Dispose();
@@ -636,6 +643,7 @@ public sealed class Renderer : IDisposable
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
         context.Parallax = Parallax;
+        context.DrawsDecals = Decals;
         context.DrawsWater = Water && !FlatLook;
         context.Sky = Sky;
         context.Canvas = TextureHandle.None;
@@ -721,6 +729,8 @@ public sealed class Renderer : IDisposable
         _instancing.AddDraws(context);
         _touches.Prepare(context);
         Lap(RenderSteps.Draws);
+        _decals.Prepare(context);
+        Lap(RenderSteps.Decals);
         _rayTracing.StructureBudget = (long)Math.Max(RayStructureBudget, 0) << 20;
         _rayTracing.Prepare(context);
         Lap(RenderSteps.RayTracing);
@@ -776,6 +786,9 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.LightCulling);
         _lightCull.Execute(context);
         EndStep(commands, RenderSteps.LightCulling);
+        BeginStep(commands, RenderSteps.Decals);
+        _decals.Execute(context);
+        EndStep(commands, RenderSteps.Decals);
         BeginStep(commands, RenderSteps.Instancing);
         _instancing.Execute(context);
         _touches.Execute(context);

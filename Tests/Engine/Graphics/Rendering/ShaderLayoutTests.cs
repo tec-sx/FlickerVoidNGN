@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Frame;
 using Straylight.Engine.Graphics.Rendering.Geometry;
 using Straylight.Engine.Graphics.Rendering.Lens;
@@ -31,6 +32,8 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<FrameData>("GroundColorRect").ToInt32().Should().Be(656);
         Marshal.OffsetOf<FrameData>("Water").ToInt32().Should().Be(644);
         Marshal.OffsetOf<FrameData>("Parallax").ToInt32().Should().Be(648);
+        Marshal.OffsetOf<FrameData>("DecalsOffset").ToInt32().Should().Be(652);
+        Marshal.OffsetOf<FrameData>("DecalClusters").ToInt32().Should().Be(716);
         Marshal.OffsetOf<FrameData>("WindAlong").ToInt32().Should().Be(672);
         Marshal.OffsetOf<FrameData>("TouchMap").ToInt32().Should().Be(712);
         Marshal.OffsetOf<FrameData>("Focus").ToInt32().Should().Be(736);
@@ -48,6 +51,15 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<GpuDraw>("FirstVertex").ToInt32().Should().Be(232);
         Marshal.OffsetOf<GpuDraw>("Bend").ToInt32().Should().Be(240);
         Marshal.OffsetOf<GpuDraw>("Sway").ToInt32().Should().Be(256);
+        Marshal.OffsetOf<GpuDraw>("Carrier").ToInt32().Should().Be(260);
+    }
+
+    [Fact]
+    public void ADecalIsTheSizeDecalHlslReads()
+    {
+        Marshal.SizeOf<GpuDecal>().Should().Be(GpuDecal.Size).And.Be(64);
+        Marshal.OffsetOf<GpuDecal>("Material").ToInt32().Should().Be(48);
+        Marshal.OffsetOf<GpuDecal>("TilingX").ToInt32().Should().Be(60);
     }
 
     [Fact]

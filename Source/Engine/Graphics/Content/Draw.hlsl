@@ -56,6 +56,8 @@ struct Draw
     uint FirstVertex;
     uint FirstIndex;
     SwayProfile Sway;
+    // What takes the mesh along (MeshInstances.Carrier): only decals of the same lie on it; None for what takes no decals.
+    uint Carrier;
 };
 
 static const uint DrawSize = 272;
@@ -107,6 +109,7 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.Sway.FadeTo = f16tof32(sway.z >> 16);
     draw.Sway.Facing = f16tof32(sway.w);
     draw.Sway.Vertices = buffer.Load<uint>(offset + 256);
+    draw.Carrier = buffer.Load<uint>(offset + 260);
     return draw;
 }
 

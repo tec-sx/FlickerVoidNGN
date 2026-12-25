@@ -12,14 +12,15 @@ namespace Straylight.Tools.Builder.Shaders;
 /// <summary>
 /// Builds <c>Name.slmaster</c> master materials: copies the file, which the renderer reads for the master's parameters, and
 /// compiles the geometry pass of <c>Name.hlsl</c>'s <c>SurfaceOf</c> (<see cref="MasterCode"/>) into
-/// <c>Name.GeometryMain.spv</c>, its includes found beside it and then among the engine's rendering shaders; then once more with
-/// <c>LAID</c> defined into <c>NameLaid.GeometryMain.spv</c>, for draws that have more to them than a flat painting.
+/// <c>Name.GeometryMain.spv</c>, or a glass's transparent pass into <c>Name.TransparentMain.spv</c>, its includes found beside it and
+/// then among the engine's rendering shaders; then once more with <c>LAID</c> defined into <c>NameLaid.GeometryMain.spv</c>, for draws
+/// that have more to them than a flat painting: a relief seen as depth, or something laid over them.
 /// </summary>
 public sealed class MasterImporter(IShaderCompiler compiler, string engineShaders) : IAssetImporter
 {
     public string Name => "Master";
 
-    public int Version => 7;
+    public int Version => 8;
 
     public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 
@@ -65,12 +66,8 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         string generatedPath = context.SourceFullPath + ".hlsl";
         ShaderSource plain = new ShaderSource(code, entryPoint, ShaderStage.Pixel) { Name = generatedPath, IncludeDirectories = includeDirectories };
         Compile(context, plain, MasterFile.GetShaderPath(context.SourcePath, entryPoint, false));
-        if (entryPoint == MasterFile.GeometryEntryPoint)
-        {
-            ShaderSource laid = plain with { Defines = ["LAID"] };
-            Compile(context, laid, MasterFile.GetShaderPath(context.SourcePath, entryPoint, true));
-        }
-
+        ShaderSource laid = plain with { Defines = ["LAID"] };
+        Compile(context, laid, MasterFile.GetShaderPath(context.SourcePath, entryPoint, true));
         string copyPath = context.GetOutputPath(context.SourcePath);
         File.WriteAllBytes(copyPath, json);
     }

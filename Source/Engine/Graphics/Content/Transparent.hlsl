@@ -3,13 +3,17 @@
 // paint covers the glass (grime, a painted sign): clear glass shows the lit scene behind it (FrameData.Behind) bent by its
 // normal (the material's bend) and blurred (its frost), times its tint, with a Fresnel reflection of the ambient light and the
 // probes toward its edges, and the sun's and the lamps' highlights; its paint is lit as the
-// lighting pass lights paint. A glass with no specular, such as a mark on the ground, reflects and shines nothing. Its own
+// lighting pass lights paint, and so is a decal's that lies on the glass. A glass with no specular, such as a mark on the ground, reflects and shines nothing. Its own
 // light is seen through the fog before it, and the scene behind keeps its coverage, so the canvas shows through glass as it
 // shows through what is behind it.
 
 #pragma once
 
 #include "Shading.hlsl"
+
+#ifdef LAID
+#include "Laying.hlsl"
+#endif
 
 // How far a glass's normal bends what is seen through it at a bend of 1, in world units.
 static const float BendReach = 0.25;
@@ -69,12 +73,18 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
 
     Material material = LoadMaterial(frame, draw.Material);
     Surface surface = SurfaceAt(frame, input, draw, material);
-    float3 normal = normalize(surface.Normal);
+    surface.Normal = normalize(surface.Normal);
     if (!front)
     {
-        normal = -normal;
+        surface.Normal = -surface.Normal;
     }
 
+#ifdef LAID
+    // The glass keeps its own material: what is laid on it is its paint.
+    LayOnSurface(frame, input, draw, front, true, surface);
+#endif
+
+    float3 normal = surface.Normal;
     float3 position = input.WorldPosition;
     float3 toCamera = ToCamera(frame, position);
     float2 pixel = input.Position.xy;

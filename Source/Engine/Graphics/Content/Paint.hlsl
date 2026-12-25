@@ -37,16 +37,19 @@ struct Lie
 };
 
 // What a painting shows at a place: its colour, its alpha how much paint there is; how its relief climbs along the surface, metres a
-// metre; its impasto (1 where the paint hides the canvas); how much of the sun and of the light around its own relief keeps off it;
-// and how far along the uv the view went to get there.
+// metre, and how high it stands there, a share of its depth; its impasto (1 where the paint hides the canvas); how much of the sun
+// and of the light around its own relief keeps off it; and how far along the uv, and how many metres on past the surface, the view
+// went to get there.
 struct Paint
 {
     float4 Color;
     float3 Rise;
+    float Height;
     float Impasto;
     float Shade;
     float Hollow;
     float2 Slid;
+    float Reach;
 };
 
 // Works out how u and v grow along a mesh's surface from how its uv and its place change over the screen, so no tangents are needed
@@ -146,6 +149,7 @@ float ShadeRelief(Texture2D relief, SamplerState sampler, float2 uv, float2 acro
 Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie lie, float3 toCamera, float3 normal)
 {
     Paint paint = (Paint)0;
+    paint.Height = 0.5;
     if (material.Relief != None)
     {
         Texture2D relief = PICTURE(material.Relief);
@@ -165,9 +169,11 @@ Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie li
         float texelsAMetre = length(lie.AlongU) * size.x / texel;
         if (deep * texelsAMetre > 0.5)
         {
-            float2 across = Slide(lie, -toCamera) * deep / max(dot(normal, toCamera), LeastFacing);
+            float through = deep / max(dot(normal, toCamera), LeastFacing);
+            float2 across = Slide(lie, -toCamera) * through;
             float reach = MeetRelief(relief, sampler, lie.Uv, across, level, length(across / step));
             paint.Slid = across * reach;
+            paint.Reach = through * reach;
             lie.Uv += paint.Slid;
             float own = relief.SampleLevel(sampler, lie.Uv, level).r;
             float3 toSun = -normalize(frame.SunDirection);
@@ -191,11 +197,17 @@ Paint ReadPaint(FrameData frame, Material material, SamplerState sampler, Lie li
         float centre = relief.SampleLevel(sampler, lie.Uv, level).r;
         float2 slope = float2(right - left, below - above) / (2 * step) * material.ReliefDepth;
         paint.Rise = slope.x * lie.AlongU + slope.y * lie.AlongV;
+        paint.Height = centre;
         paint.Impasto = saturate(centre / ImpastoCover);
     }
 
 #ifdef LAID
-    paint.Color = PICTURE(material.Texture).SampleGrad(sampler, lie.Uv, lie.UvX, lie.UvY);
+    // What is laid over a surface may be of its tint alone.
+    paint.Color = 1;
+    if (material.Texture != None)
+    {
+        paint.Color = PICTURE(material.Texture).SampleGrad(sampler, lie.Uv, lie.UvX, lie.UvY);
+    }
 #else
     paint.Color = PICTURE(material.Texture).Sample(sampler, lie.Uv);
 #endif

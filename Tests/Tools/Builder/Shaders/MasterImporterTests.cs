@@ -66,6 +66,7 @@ public sealed class MasterImporterTests : IDisposable
         report.Failed.Should().BeEmpty();
         byte[] transparent = _files.ReadOutput("Masters/Pane.TransparentMain.spv");
         BitConverter.ToUInt32(transparent, 0).Should().Be(SpirvMagic);
+        _files.ReadOutput("Masters/PaneLaid.TransparentMain.spv").Length.Should().BeGreaterThan(transparent.Length, "a decal can lie on glass");
         _files.OutputExists("Masters/Pane.GeometryMain.spv").Should().BeFalse();
     }
 

@@ -16,7 +16,7 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// <summary>
 /// Draws glass over the lit scene, after the lighting and sky and before the depth fade: the lit scene is copied first
 /// (<see cref="ScreenTargets.Behind"/>), for glass to bend and blur what is behind it, then the glass in view is drawn far to near
-/// through its master's transparent shader, tested against the scene's depth and writing none. A pane in front of another sees the
+/// through its master's transparent shader, the laid one where a decal lies on it, tested against the scene's depth and writing none. A pane in front of another sees the
 /// scene behind both without the one behind it.
 /// </summary>
 internal sealed class TransparentPass : IDisposable
@@ -24,6 +24,7 @@ internal sealed class TransparentPass : IDisposable
     private const MeshFlags Unseen = MeshFlags.ShadowOnly | MeshFlags.OutlineOnly;
 
     private readonly MasterPipelines _masters;
+    private readonly MasterPipelines _laidMasters;
     private readonly ColorTarget[] _target = new ColorTarget[1];
     private float[] _order = new float[16];
     private int[] _glass = new int[16];
@@ -35,6 +36,7 @@ internal sealed class TransparentPass : IDisposable
         PixelFormat[] formats = new PixelFormat[] { ScreenTargets.HdrFormat };
         DepthState depth = new DepthState(true, false);
         _masters = new MasterPipelines(device, resources, materials, vertexShader, vertexShader, formats, ScreenTargets.DepthFormat, depth, "Transparent", false);
+        _laidMasters = new MasterPipelines(device, resources, materials, vertexShader, vertexShader, formats, ScreenTargets.DepthFormat, depth, "Laid transparent", true);
     }
 
     /// <summary>The glass in view, farthest first; makes the copy of the scene behind it the first time there is any, before the frame is written.</summary>
@@ -120,7 +122,14 @@ internal sealed class TransparentPass : IDisposable
         {
             // What lies farther is drawn before what lies nearer, so a run ends where the pipeline or the indices' buffer does.
             int draw = _glass[index];
-            GpuPipeline pipeline = _masters.Get(draws.Master[draw]);
+            MasterPipelines masters = _masters;
+            if (draws.Laid[draw])
+            {
+                masters = _laidMasters;
+                context.Statistics.LaidDraws++;
+            }
+
+            GpuPipeline pipeline = masters.Get(draws.Master[draw]);
             bool skinned = draw >= context.SkinDrawStart;
             if (skinned || !ReferenceEquals(pipeline, boundPipeline) || !ReferenceEquals(draws.Indices[draw], boundIndices))
             {
@@ -160,5 +169,6 @@ internal sealed class TransparentPass : IDisposable
     public void Dispose()
     {
         _masters.Dispose();
+        _laidMasters.Dispose();
     }
 }

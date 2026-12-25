@@ -15,8 +15,8 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// <summary>
 /// Draws the visible meshes' parts into the scene's depth and the <see cref="GBuffer"/>, unlit, for screen shadows and lighting to
 /// read. Each draw reads its record in the frame buffer by its number. Materials with a master are drawn by the master's geometry
-/// shader, a master at a time after those without, and draws that have more to them than a flat painting (a relief with depth) by
-/// the laid one, which costs more and is made when first needed; glass is left to the transparent pass, and meshes drawn only as
+/// shader, a master at a time after those without, and draws that have more to them than a flat painting (a relief with depth, a
+/// decal on them) by the laid one, which costs more and is made when first needed; glass is left to the transparent pass, and meshes drawn only as
 /// shadows or outlines are left out.
 /// </summary>
 internal sealed class GeometryPass : IDisposable
@@ -155,7 +155,7 @@ internal sealed class GeometryPass : IDisposable
             }
 
             int group = (draws.Master[draw] + 1) * GroupsEach;
-            if ((materialFlags & laidBy) != 0)
+            if (draws.Laid[draw] || (materialFlags & laidBy) != 0)
             {
                 group += Laid;
                 context.Statistics.LaidDraws++;

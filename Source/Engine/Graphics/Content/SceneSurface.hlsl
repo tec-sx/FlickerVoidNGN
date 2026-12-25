@@ -211,11 +211,14 @@ float4 OutlineMain(VertexOutput input) : SV_Target
 // A draw's surface at a pixel before any light: its color and coverage, its normal tilted by a painting's relief, how thick its
 // paint stands (1 where the impasto hides the canvas), and how much of the sun and of the light around its own relief keeps off it.
 // A normal that is its mass's rather than its card's, as a leaf's is its crown's, is kept on the card's back. The uv is the mesh's
-// where the view met the paint, which goes down into a relief that has depth, with its change over the screen.
+// where the view met the paint, which goes down into a relief that has depth, with its change over the screen; the height there is a
+// share of the relief's (a half without one), and the reach how many metres the view went on past the surface to it.
 struct Surface
 {
     float4 Albedo;
     float3 Normal;
+    float Height;
+    float Reach;
     float Impasto;
     float Shade;
     float Hollow;
@@ -263,6 +266,8 @@ Surface ReadSurface(VertexOutput input, Draw draw, Material material)
         surface.Normal = normalize(surface.Normal - paint.Rise);
     }
 
+    surface.Height = paint.Height;
+    surface.Reach = paint.Reach;
     surface.Impasto = paint.Impasto;
     surface.Shade = paint.Shade;
     surface.Hollow = paint.Hollow;

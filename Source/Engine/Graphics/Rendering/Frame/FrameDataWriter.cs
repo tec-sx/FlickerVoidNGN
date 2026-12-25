@@ -7,6 +7,7 @@ using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Geometry;
 using Straylight.Engine.Graphics.Rendering.Lights;
 using Straylight.Engine.Graphics.Rendering.Post;
@@ -27,8 +28,8 @@ namespace Straylight.Engine.Graphics.Rendering.Frame;
 /// </summary>
 internal sealed class FrameDataWriter : IDisposable
 {
-    // Draw records start on a 16-byte boundary, as their matrices and vectors are read in fours.
-    private const int DrawAlignment = 16;
+    // Decals and draw records start on a 16-byte boundary, as their matrices and vectors are read in fours.
+    private const int RowAlignment = 16;
 
     // The bits of FrameData.Cut.
     private const uint CutRoom = 1;
@@ -93,7 +94,10 @@ internal sealed class FrameDataWriter : IDisposable
         int drawCount = CollectDraws(context, viewDirection);
         ReadOnlySpan<GpuDraw> draws = new ReadOnlySpan<GpuDraw>(_draws, 0, drawCount);
         ReadOnlySpan<byte> drawBytes = MemoryMarshal.AsBytes(draws);
-        int drawsOffset = AlignUp(indoorsOffset + indoorBytes.Length, DrawAlignment);
+        ReadOnlySpan<GpuDecal> decals = new ReadOnlySpan<GpuDecal>(context.Decals, 0, context.DecalCount);
+        ReadOnlySpan<byte> decalBytes = MemoryMarshal.AsBytes(decals);
+        int decalsOffset = AlignUp(indoorsOffset + indoorBytes.Length, RowAlignment);
+        int drawsOffset = AlignUp(decalsOffset + decalBytes.Length, RowAlignment);
         int size = drawsOffset + drawBytes.Length;
 
         if (context.ResetsHistory)
@@ -123,6 +127,8 @@ internal sealed class FrameDataWriter : IDisposable
         data.IndoorCount = (uint)indoorCount;
         data.IndoorsOffset = (uint)indoorsOffset;
         WriteCutaway(ref data, context.Scene);
+        data.DecalsOffset = (uint)decalsOffset;
+        data.DecalClusters = GetBindlessIndex(context.DecalClusterBuffer);
         data.DrawsOffset = (uint)drawsOffset;
         _previousDepthAxis = depthAxis;
         _previousViewProjection = view.ViewProjection;
@@ -137,6 +143,7 @@ internal sealed class FrameDataWriter : IDisposable
         frame.Write(rangeBytes, clustersOffset);
         frame.Write(indexBytes, indicesOffset);
         frame.Write(indoorBytes, indoorsOffset);
+        frame.Write(decalBytes, decalsOffset);
         frame.Write(drawBytes, drawsOffset);
         return frame;
     }
@@ -450,6 +457,7 @@ internal sealed class FrameDataWriter : IDisposable
             record.BlendsOffset = 0;
             record.FirstCopy = 0;
             record.Morphs = GpuLight.None;
+            record.Carrier = GpuDraw.NoDecals;
             record.SetSway(SwayProfile.Still);
             SkinnedCopyDraw skinned;
             if (context.TryGetSkinnedCopies(index, out skinned))
@@ -489,6 +497,7 @@ internal sealed class FrameDataWriter : IDisposable
             {
                 record.World = meshes.World[row];
                 record.PreviousWorld = previousWorlds[row];
+                record.Carrier = (uint)meshes.Carrier[row];
                 // A row drawn here is no instanced skin, whatever its row asks for: one whose pose cannot move its mesh is
                 // drawn unposed, and the shaders would read skinned copies it has none of.
                 MeshFlags plain = meshes.Flags[row] & ~MeshFlags.InstancedSkin;

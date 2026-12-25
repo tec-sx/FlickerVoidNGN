@@ -3,6 +3,10 @@
 
 #pragma once
 
+#ifdef LAID
+#include "Laying.hlsl"
+#endif
+
 // The G-buffer's targets, in GBuffer.Formats' order.
 struct GeometryOutput
 {
@@ -13,8 +17,8 @@ struct GeometryOutput
     float2 Motion : SV_Target4;
 };
 
-// The geometry pass leaves the surface for lighting, unlit, but where the cutaway cuts it away or a cutout card's paint is
-// thinner than its material's cutoff. The object depth leans from the pixel's own view depth to its box centre's as the draw is
+// The geometry pass leaves the surface for lighting, unlit, with what lies on it where the draw is a laid one, but where the
+// cutaway cuts it away or a cutout card's paint is thinner than its material's cutoff. The object depth leans from the pixel's own view depth to its box centre's as the draw is
 // small (Draw.Wholeness; the centre is the draw's or its copy's), and the motion is where the surface stood in the frame before less where it stands now, in pixels.
 GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
 {
@@ -38,10 +42,15 @@ GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
         surface.Normal = -surface.Normal;
     }
 
+    uint litAs = draw.Material;
+#ifdef LAID
+    litAs = LayOnSurface(frame, input, draw, front, false, surface);
+#endif
+
     GeometryOutput output;
     output.Albedo = surface.Albedo;
     output.Normal = EncodeNormal(surface.Normal);
-    output.Material = EncodeMaterial(draw.Material, surface.Impasto, surface.Shade, surface.Hollow, draw.Flags);
+    output.Material = EncodeMaterial(litAs, surface.Impasto, surface.Shade, surface.Hollow, draw.Flags);
     float depth = dot(float4(input.WorldPosition, 1), frame.DepthAxis);
     float centerDepth = dot(float4(input.Center, 1), frame.DepthAxis);
     output.ObjectDepth = lerp(depth, centerDepth, draw.Wholeness);

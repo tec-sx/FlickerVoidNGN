@@ -8,9 +8,9 @@ namespace Straylight.Engine.Graphics.Rendering.Frame;
 /// shadow atlas, the irradiance volume, the camera, the fog, the screen shadows, the depth fade, the cutaway and the indoor volumes,
 /// the traced shadows and occlusion, the view of the frame before, where the draws start, the depth and the G-buffer, the scene's
 /// acceleration structure, the sun's light, the haze, the lit fog volume, the rain, the lit scene behind glass, the reflected world,
-/// the sun shadow's colour and darkness, the joints of this frame and the one before, the ground's colour from above, the water, and
-/// the wind, the leaves' season, the touch map and the focus for what sways, then the cutaway's turn and the house it opens. 800
-/// bytes, so the lights after it stay 16-byte aligned.
+/// the sun shadow's colour and darkness, the joints of this frame and the one before, the ground's colour from above, the water, the
+/// decals and the clusters that list them, the wind, the leaves' season, the touch map and the focus for what sways, then the
+/// cutaway's turn and the house it opens. 800 bytes, so the lights after it stay 16-byte aligned.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FrameData
@@ -105,7 +105,7 @@ internal struct FrameData
     public uint GroundColor;
     public uint Water;
     public float Parallax;
-    public uint GroundColorPadding;
+    public uint DecalsOffset;
     public Vector4 GroundColorRect;
     public Vector2 WindAlong;
     public float WindSpeed;
@@ -117,7 +117,7 @@ internal struct FrameData
     public float LeafTurn;
     public float LeafFall;
     public uint TouchMap;
-    public uint TouchPadding;
+    public uint DecalClusters;
     public Vector4 TouchRect;
     public Vector4 Focus;
     public Vector2 CutTurn;

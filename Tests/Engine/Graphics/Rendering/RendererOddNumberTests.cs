@@ -1,6 +1,7 @@
 using System.Numerics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics.Cameras;
+using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Rendering;
 using Straylight.Engine.Graphics.Rendering.Lights;
@@ -23,7 +24,7 @@ public sealed class RendererOddNumberTests : IDisposable
         "lens.height.zero", "lens.near", "lens.far.before.near", "lens.angle", "lens.angle.flat", "lens.near.zero",
         "mood.exposure", "mood.sun.direction", "mood.sun.nowhere", "mood.moon.nowhere", "mood.ambient", "mood.fog",
         "mood.fog.wind", "mood.sun.infinite", "mood.haze", "fog.position", "fog.size", "fog.density", "fog.turn", "fog.turn.none",
-        "indoor.min", "indoor.ambient", "batch.copy", "batch.scale", "light.position", "focus", "transition.fade",
+        "indoor.min", "indoor.ambient", "batch.copy", "batch.scale", "decal.position", "decal.turn.none", "decal.flat", "decal.opacity", "light.position", "focus", "transition.fade",
         "transition.dissolve", "depth.fade",
     };
 
@@ -41,6 +42,7 @@ public sealed class RendererOddNumberTests : IDisposable
     private int _fog;
     private int _room;
     private int _batch;
+    private int _decal;
 
     public void Dispose()
     {
@@ -210,7 +212,7 @@ public sealed class RendererOddNumberTests : IDisposable
         allocated.Should().Be(0, "the checks of a whole frame allocate nothing");
     }
 
-    // A floor under a shadowed lamp, a fog volume, a room, a batch of two copies, the sky and a focus, in the mood's fog and haze.
+    // A floor with a decal under a shadowed lamp, a fog volume, a room, a batch of two copies, the sky and a focus, in the mood's fog and haze.
     private Renderer BuildYard()
     {
         Renderer renderer = _builder.Build();
@@ -230,6 +232,8 @@ public sealed class RendererOddNumberTests : IDisposable
         _room = _builder.Scene.Indoors.Add(new Vector3(-1.5f, -0.5f, -1.5f), new Vector3(1.5f, 0.5f, 1.5f), 0.8f, 0.2f);
         Vector3[] spots = new Vector3[] { new Vector3(0.5f, 0.1f, 0.5f), new Vector3(-0.5f, 0.1f, -0.5f) };
         _batch = _builder.AddBatch(floor, 2, 0.2f, spots);
+        MaterialHandle stain = _builder.LoadMaterial("Stain.slmat", """{ "parameters": { "tint": [1, 0.85, 0.85] } }""");
+        _decal = _builder.Scene.Decals.Add(Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One, stain);
         _builder.Scene.HasSky = true;
         renderer.Focus = Vector3.Zero;
         _renderer = renderer;
@@ -250,6 +254,8 @@ public sealed class RendererOddNumberTests : IDisposable
         int fog = _fog;
         int room = _room;
         int batch = _batch;
+        int decal = _decal;
+        Action restoreDecal = () => scene.Decals.Place(decal, Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
         switch (door)
         {
             case "mesh.world":
@@ -408,6 +414,18 @@ public sealed class RendererOddNumberTests : IDisposable
             case "batch.scale":
                 scene.InstanceBatches.MinScale[batch] = none;
                 return () => scene.InstanceBatches.MinScale[batch] = 0.2f;
+            case "decal.position":
+                scene.Decals.Z[decal] = none;
+                return restoreDecal;
+            case "decal.turn.none":
+                scene.Decals.Rotation[decal] = default;
+                return restoreDecal;
+            case "decal.flat":
+                scene.Decals.Size[decal].Z = 0;
+                return restoreDecal;
+            case "decal.opacity":
+                scene.Decals.Opacity[decal] = none;
+                return () => scene.Decals.Opacity[decal] = 1;
             case "light.position":
                 {
                     float x = scene.PointLights.X[0];

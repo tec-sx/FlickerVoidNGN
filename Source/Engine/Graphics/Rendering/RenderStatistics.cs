@@ -13,6 +13,10 @@ public sealed class RenderStatistics
     public int Drawn;
     public int LaidDraws;
 
+    /// <summary>The scene's decals, and those handed to the GPU: the ones in view while any of them lies on something there.</summary>
+    public int Decals;
+    public int DecalsDrawn;
+
     /// <summary>The meshes drawn in a pose, and those of them skinned this frame, as their pose changed.</summary>
     public int Posed;
     public int Skinned;
@@ -72,6 +76,8 @@ public sealed class RenderStatistics
         Visible = 0;
         Drawn = 0;
         LaidDraws = 0;
+        Decals = 0;
+        DecalsDrawn = 0;
         Posed = 0;
         Skinned = 0;
         InstancedSkins = 0;
