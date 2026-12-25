@@ -439,12 +439,20 @@ public sealed class EditorScene : IDisposable
     /// <summary>Adds an entity entry to the open scene, with an id no other entity has; throws without an open scene.</summary>
     public Entity AddEntity(JsonObject entry)
     {
+        return AddEntity(entry, false);
+    }
+
+    /// <summary>
+    /// Adds an entity entry, and with <paramref name="isLive"/> the game shows it at once, and lets go of it at once when it is undone,
+    /// without loading the scene: for what nothing else in the scene is made after, such as a decal.
+    /// </summary>
+    public Entity AddEntity(JsonObject entry, bool isLive)
+    {
         SceneDocument document = RequireDocument();
         Entity entity = new Entity(entry);
         entry[SceneEntity.IdKey] = document.MakeId(1);
-        string name = entity.Name;
-        AddAt(document.Entities.Count, entity);
-        EntitiesStep step = new EntitiesStep("Add " + name, this, entity, document.IndexOf(entity), true);
+        EntitiesStep step = new EntitiesStep("Add " + entity.Name, this, entity, document.Entities.Count, true, isLive);
+        step.Redo();
         History.Record(step);
         return entity;
     }
@@ -495,8 +503,8 @@ public sealed class EditorScene : IDisposable
             names.Add(free);
             copy[SceneEntity.NameKey] = free;
             Entity added = new Entity(copy);
-            AddAt(place + index, added);
-            EntitiesStep step = new EntitiesStep("Add " + free, this, added, document.IndexOf(added), true);
+            EntitiesStep step = new EntitiesStep("Add " + free, this, added, place + index, true, false);
+            step.Redo();
             History.Record(step);
             if (top is null)
             {
@@ -524,9 +532,9 @@ public sealed class EditorScene : IDisposable
         {
             Entity doomed = tree[index];
             int place = _document.IndexOf(doomed);
-            EntitiesStep step = new EntitiesStep("Delete " + doomed.Name, this, doomed, place, false);
+            EntitiesStep step = new EntitiesStep("Delete " + doomed.Name, this, doomed, place, false, false);
+            step.Redo();
             History.Record(step);
-            RemoveEntry(doomed);
         }
 
         History.EndGroup();
@@ -1179,28 +1187,45 @@ public sealed class EditorScene : IDisposable
         MarkEdited();
     }
 
-    /// <summary>Puts an entity into the scene at a place in its order, recording nothing.</summary>
-    internal void AddAt(int index, Entity entity)
+    /// <summary>Puts an entity into the scene at a place in its order, recording nothing; true when the game shows it already, as a live one.</summary>
+    internal bool AddAt(int index, Entity entity, bool isLive)
     {
         SceneDocument document = RequireDocument();
         document.Insert(index, entity);
-        _reload = true;
-        EntitiesChanged?.Invoke();
-        MarkEdited();
+        bool isShown = isLive && ShowsScene && _view.ShowAdded(entity);
+        MarkEntities(isShown);
+        return isShown;
     }
 
-    /// <summary>Takes one entity's entry out of the scene, recording nothing.</summary>
-    internal void RemoveEntry(Entity entity)
+    /// <summary>Takes one entity's entry out of the scene, recording nothing; true when it is gone from the game already, as a live one.</summary>
+    internal bool RemoveEntry(Entity entity, bool isLive)
     {
         if (_document is null)
         {
-            return;
+            return false;
         }
 
         Selection.Deselect(entity);
         _hidden.Remove(entity);
         _document.Remove(entity);
-        _reload = true;
+        bool isShown = isLive && ShowsScene && _view.ShowRemoved(entity);
+        MarkEntities(isShown);
+        return isShown;
+    }
+
+    // Whether the game shows the open scene as it is now.
+    private bool ShowsScene
+    {
+        get { return !_reload && _alonePath is null; }
+    }
+
+    private void MarkEntities(bool isShown)
+    {
+        if (!isShown)
+        {
+            _reload = true;
+        }
+
         EntitiesChanged?.Invoke();
         MarkEdited();
     }

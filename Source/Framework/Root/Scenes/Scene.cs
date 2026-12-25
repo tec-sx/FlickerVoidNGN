@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Scenes;
@@ -20,9 +21,9 @@ public sealed class Scene
     internal readonly EntityNames Names;
 
     private readonly EntityMap _map;
+    private readonly List<string> _unknownKinds = new List<string>();
     private SceneOriginType[] _origins;
     private string?[] _templates;
-    private string[] _unknownKinds = Array.Empty<string>();
     private bool _loaded = true;
 
     internal Scene(string path, EntityNames names, int capacity, bool apart)
@@ -57,7 +58,7 @@ public sealed class Scene
     {
         get
         {
-            return _unknownKinds;
+            return CollectionsMarshal.AsSpan(_unknownKinds);
         }
     }
 
@@ -135,9 +136,12 @@ public sealed class Scene
         }
     }
 
-    internal void SetUnknownKinds(string[] kinds)
+    internal void AddUnknownKind(string kind)
     {
-        _unknownKinds = kinds;
+        if (!_unknownKinds.Contains(kind))
+        {
+            _unknownKinds.Add(kind);
+        }
     }
 
     internal void MarkUnloaded()

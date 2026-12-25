@@ -1168,6 +1168,38 @@ public sealed class EditorView : IDisposable
         return read;
     }
 
+    /// <summary>Makes an entity the scene was given in the game at once, without loading the scene; false when the game can't, and the scene must be loaded again.</summary>
+    public bool ShowAdded(SceneEntity added)
+    {
+        if (_scene is null || _playing)
+        {
+            return false;
+        }
+
+        JsonNode entry = added.Entry.DeepClone();
+        JsonArray entries = new JsonArray(entry);
+        JsonObject file = new JsonObject();
+        file[SceneDocument.EntitiesKey] = entries;
+        byte[] text = System.Text.Encoding.UTF8.GetBytes(file.ToJsonString());
+        string problem;
+        bool isAdded = Game.Scenes.TryAdd(_scene, text, out problem);
+        ApplyGreyed();
+        return isAdded;
+    }
+
+    /// <summary>Takes an entity the scene has no longer out of the game at once; false when the game doesn't show it.</summary>
+    public bool ShowRemoved(SceneEntity removed)
+    {
+        Entity entity = FindPlaced(removed.Id);
+        if (entity.IsNone || _playing)
+        {
+            return false;
+        }
+
+        Game.Entities.Destroy(entity);
+        return true;
+    }
+
     /// <summary>
     /// Draws every look of the scene black and white but the entity's of the id, as while a shape is entered; null draws them all in
     /// colour again. Kept across loads.

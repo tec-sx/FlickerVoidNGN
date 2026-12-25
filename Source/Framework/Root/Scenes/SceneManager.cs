@@ -175,6 +175,34 @@ public sealed class SceneManager
         return scene!;
     }
 
+    /// <summary>
+    /// Adds the entities of a scene file's text to a loaded scene as if its own file had them, without loading it again: the editor
+    /// shows a new entity this way. The text must not change afterwards, as kept rows lie in it. False, with nothing added, for a broken
+    /// text or an id that is loaded already.
+    /// </summary>
+    public bool TryAdd(Scene scene, ReadOnlyMemory<byte> text, out string problem)
+    {
+        SceneFile file;
+        try
+        {
+            file = SceneFile.Read(text, scene.Path);
+        }
+        catch (InvalidDataException exception)
+        {
+            problem = exception.Message;
+            return false;
+        }
+
+        if (!TryBuild(file, scene.Names, out problem))
+        {
+            return false;
+        }
+
+        Make(scene);
+        Activate();
+        return true;
+    }
+
     /// <summary>Destroys the scene's entities, travellers too; their ids are free at once, their rows go at the frame's end. A scene apart goes too.</summary>
     public void Unload(Scene scene)
     {
@@ -909,19 +937,30 @@ public sealed class SceneManager
             names = new EntityNames(_entities, file.Count);
         }
 
-        _build.Begin(file.Path);
-        _build.AddFile(file, SceneOriginType.Authored);
-        string? buildProblem;
-        if (!_build.Finish(names, null, out buildProblem) || !IdsAreFree(names, false, out buildProblem))
+        if (!TryBuild(file, names, out problem))
         {
-            problem = file.Path + ": " + buildProblem;
             return null;
         }
 
-        problem = string.Empty;
         Scene scene = MakeScene(names, apart);
         LetGo(file);
         return scene;
+    }
+
+    // The file's entities in the build, ready to be made; false with the problem.
+    private bool TryBuild(SceneFile file, EntityNames names, out string problem)
+    {
+        _build.Begin(file.Path);
+        _build.AddFile(file, SceneOriginType.Authored);
+        string? found;
+        if (!_build.Finish(names, null, out found) || !IdsAreFree(names, false, out found))
+        {
+            problem = file.Path + ": " + found;
+            return false;
+        }
+
+        problem = string.Empty;
+        return true;
     }
 
     // The scene of the build, finished and free of clashes.
@@ -1035,7 +1074,6 @@ public sealed class SceneManager
     // The rows no table holds once every kind has read: of kinds nobody declared, and those their kinds refused.
     private void KeepRows(Scene? scene)
     {
-        List<string>? unknown = null;
         for (int i = 0; i < _build.Kinds.Count; i++)
         {
             BuildKind rows = _build.Kinds[i];
@@ -1045,23 +1083,19 @@ public sealed class SceneManager
             }
 
             ComponentKind? kind = _kinds.Find(rows.Name);
-            if (kind is null)
+            if (kind is null && !_kinds.IsLeftOut(rows.Name))
             {
-                if (unknown is null)
-                {
-                    unknown = new List<string>();
-                }
-
-                unknown.Add(rows.Name);
-                if (!_kinds.IsLeftOut(rows.Name))
-                {
-                    _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
-                }
+                _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
             }
 
             if (scene is null)
             {
                 continue;
+            }
+
+            if (kind is null)
+            {
+                scene.AddUnknownKind(rows.Name);
             }
 
             for (int row = 0; row < rows.Count; row++)
@@ -1077,11 +1111,6 @@ public sealed class SceneManager
                     scene.Kept.Add(new KeptRow(_build.Ids[place], rows.Name, rows.Data[row]));
                 }
             }
-        }
-
-        if (scene is not null && unknown is not null)
-        {
-            scene.SetUnknownKinds(unknown.ToArray());
         }
     }
 

@@ -9,7 +9,7 @@ public struct DecalDescription
     /// <summary>What it shows, null for the default material.</summary>
     public Material? Material;
 
-    /// <summary>Across the picture, up it and how deep it shines, centred on the entity.</summary>
+    /// <summary>Across the picture, up it and how deep it shines, centred on the entity and scaled with it.</summary>
     public Vector3 Size;
 
     /// <summary>How much of it there is, from 0 to 1.</summary>

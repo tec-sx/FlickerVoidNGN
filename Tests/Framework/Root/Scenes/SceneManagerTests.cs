@@ -31,6 +31,15 @@ public class SceneManagerTests
         }
         """;
 
+    private const string Hatch = """
+        {
+          "entities": [
+            { "id": "00000000000000c1", "name": "Hatch", "parent": "00000000000000a1", "transform": { "position": [1, 0, 0] },
+              "doorSwing": { "angle": 45 }, "target": { "entity": "00000000000000a2" }, "curse": { "weeks": 3 } }
+          ]
+        }
+        """;
+
     private const string Street = """
         {
           "entities": [
@@ -605,6 +614,53 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void WhatIsAddedToALoadedSceneIsAsIfItsFileHadIt()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        scenes.Play();
+        builder.Calls.Clear();
+
+        string problem;
+        bool added = scenes.TryAdd(scene, ToBytes(Hatch), out problem);
+
+        added.Should().BeTrue();
+        problem.Should().BeEmpty();
+        builder.Calls.Should().Equal("doorSwing.Read 1", "target.Read 1", "doorSwing.Activate 1", "target.Activate 1");
+        Entity hatch = scene.Find(new EntityId(0xc1));
+        builder.Names.GetName(hatch).Should().Be("Hatch");
+        builder.Transforms.GetParent(hatch).Should().Be(builder.Find(0xa1), "it may hang on what the scene has");
+        builder.Transforms.GetWorldPosition(hatch).Should().Be(new Vector3(12, 0, 0));
+        builder.Swings.Get(hatch).Angle.Should().Be(45);
+        builder.Targets.GetTarget(hatch).Should().Be(builder.Find(0xa2));
+        scene.UnknownKinds.ToArray().Should().BeEquivalentTo("haunting", "curse");
+
+        scenes.Unload(scene);
+        builder.Entities.IsAlive(hatch).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhatCannotBeAddedIsToldAndTheSceneIsAsItWas()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+
+        string broken;
+        string taken;
+        scenes.TryAdd(scene, ToBytes("{ \"entities\": [ {"), out broken).Should().BeFalse();
+        scenes.TryAdd(scene, ToBytes(Inn), out taken).Should().BeFalse();
+
+        broken.Should().NotBeEmpty();
+        taken.Should().Contain("is loaded already");
+        scene.Entities.Length.Should().Be(4);
+        builder.Entities.Count.Should().Be(4);
+    }
+
+    [Fact]
     public void ReadingOneRowAgainChangesThatEntityAloneWithoutLoadingTheScene()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
@@ -802,6 +858,11 @@ public class SceneManagerTests
         SceneFile copy = ReadWritten(builder, "Scenes/InnCopy.slscene");
         int at = copy.Find(new EntityId(0xa2));
         copy.GetRow(at, "doorSwing").GetRawText().Should().Be("{\"angle\":\"narrow\"}");
+    }
+
+    private static byte[] ToBytes(string text)
+    {
+        return System.Text.Encoding.UTF8.GetBytes(text);
     }
 
     private static SceneFile ReadWritten(SceneManagerTestsBuilder builder, string path)

@@ -9,7 +9,7 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
-/// The decals entities carry, each turned with its entity: it lies on what is taken along by the same thing as itself
+/// The decals entities carry, each turned and scaled with its entity: it lies on what is taken along by the same thing as itself
 /// (<see cref="TransformManager.GetCarrier"/>), so one on a car's door goes with the door and is on nothing the car drives over.
 /// </summary>
 public sealed class DecalTable : RenderRowTable
@@ -96,9 +96,13 @@ public sealed class DecalTable : RenderRowTable
 
     private protected override void Write(int row, Entity entity, RenderScene scene, int sceneRow)
     {
-        Vector3 position = Transforms.GetWorldPosition(entity);
+        ref readonly Matrix4x4 world = ref Transforms.GetWorld(entity);
+        float across = new Vector3(world.M11, world.M12, world.M13).Length();
+        float up = new Vector3(world.M21, world.M22, world.M23).Length();
+        float deep = new Vector3(world.M31, world.M32, world.M33).Length();
+        Vector3 size = _decal[row].Size * new Vector3(across, up, deep);
         Quaternion rotation = Transforms.GetWorldRotation(entity);
-        scene.Decals.Place(sceneRow, position, rotation, _decal[row].Size);
+        scene.Decals.Place(sceneRow, world.Translation, rotation, size);
         Entity carrier = FindCarrier(entity);
         scene.Decals.Carrier[sceneRow] = (int)carrier.Value;
     }

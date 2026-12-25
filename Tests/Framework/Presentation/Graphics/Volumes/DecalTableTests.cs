@@ -38,7 +38,7 @@ public sealed class DecalTableTests : IDisposable
         rows.Count.Should().Be(1);
         new Vector3(rows.X[0], rows.Y[0], rows.Z[0]).Should().Be(new Vector3(3, 1, 0));
         rows.Rotation[0].Should().Be(turned);
-        rows.Size[0].Should().Be(new Vector3(2, 1, 0.5f));
+        Vector3.Distance(rows.Size[0], decal.Size).Should().BeLessThan(1e-6f);
         rows.Material[0].Should().Be(decal.Material!.Handle);
         rows.Opacity[0].Should().Be(0.5f);
         rows.Order[0].Should().Be(-3);
@@ -46,6 +46,30 @@ public sealed class DecalTableTests : IDisposable
         rows.Carrier[0].Should().Be(0, "it stands in the world");
         game.Graphics.Decals.Get(stain).Should().Be(decal);
         game.Graphics.Statistics.Decals.Should().Be(1);
+    }
+
+    [Fact]
+    public void ADecalIsAsLargeAsItsEntityAndWhatItHangsOnMakeIt()
+    {
+        Game game = _builder.Build();
+        Entity sign = _builder.AddEntity(Vector3.Zero);
+        Entity stain = _builder.AddEntity(Vector3.Zero);
+        game.Transforms.SetParent(stain, sign);
+        DecalDescription decal = new DecalDescription(null, new Vector3(2, 1, 0.5f));
+        game.Graphics!.Decals.Add(stain, in decal);
+        Transform large = Transform.Identity;
+        large.Scale = new Vector3(2, 2, 2);
+        Transform wide = Transform.Identity;
+        wide.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1);
+        wide.Scale = new Vector3(3, 1, 0.5f);
+
+        game.Transforms.SetLocal(sign, in large);
+        game.Transforms.SetLocal(stain, in wide);
+        _builder.Run(1);
+
+        DecalInstances rows = game.Graphics.GetScene(RenderLayers.World).Decals;
+        Vector3.Distance(rows.Size[0], new Vector3(12, 2, 0.5f)).Should().BeLessThan(1e-5f);
+        game.Graphics.Decals.Get(stain).Size.Should().Be(new Vector3(2, 1, 0.5f), "its own size is as it was given");
     }
 
     [Fact]
