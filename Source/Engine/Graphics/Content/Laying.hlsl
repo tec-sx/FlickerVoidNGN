@@ -67,6 +67,16 @@ float Settled(Material material, float amount, float height, float own)
     return lerp(amount, Covered(material, amount, height, own), abs(material.Settle));
 }
 
+// Keeps of a decal what a pixel holds of it that its box's rim cuts through. A stain lets the light through by that share, as if it lay
+// that much thinner, so where two stains meet they are as dark as one and no line shows between them.
+void CutAtRim(inout Paint paint, inout float cover, Material material, float share)
+{
+    float3 through = pow(max(1 - cover * (1 - paint.Color.rgb), 0), share);
+    cover *= share;
+    float3 stain = 1 - (1 - through) / max(cover, 1e-4);
+    paint.Color.rgb = lerp(paint.Color.rgb, stain, material.Stain);
+}
+
 // What is left of the share beneath (impasto, shade, hollow) under a layer that leaves so much of its relief, with the layer's own over it.
 float OverShare(float beneath, float left, float own, float cover)
 {
@@ -128,8 +138,9 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
     box = lerp(met, box, material.Flatten);
     float2 sides = saturate((0.5 - abs(box.xy)) / max(wide.xy, 1e-6) + 0.5);
     float ends = saturate((0.5 - abs(box.z)) / (0.5 * DecalEnds));
-    float share = decal.Opacity * sides.x * sides.y * ends * saturate((facing - DecalFacing) / DecalFacingWhole);
-    if (share <= 0)
+    float rim = sides.x * sides.y;
+    float share = decal.Opacity * ends * saturate((facing - DecalFacing) / DecalFacingWhole);
+    if (rim * share <= 0)
     {
         return false;
     }
@@ -155,6 +166,11 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
     Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
     paint.Color.rgb *= material.Tint;
     float cover = Settled(material, paint.Color.a * share, ground.Height, paint.Height);
+    if (rim < 1)
+    {
+        CutAtRim(paint, cover, material, rim);
+    }
+
     Lay(ground, paint, material, decal.Material, cover);
     return true;
 }

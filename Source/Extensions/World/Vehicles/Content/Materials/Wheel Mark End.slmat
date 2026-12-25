@@ -1,0 +1,7 @@
+// Either end of a wheel's mark: whole at the left of its picture, as the mark is, and gone at the right.
+{
+  "parent": "Extensions/Vehicles/Materials/Wheel Mark.slmat",
+  "parameters": {
+    "texture": "Extensions/Vehicles/Materials/Wheel Mark End.png"
+  }
+}

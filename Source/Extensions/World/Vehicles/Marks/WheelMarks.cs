@@ -1,20 +1,18 @@
 using System;
 using System.Numerics;
 using Straylight.Engine.Graphics.Materials;
-using Straylight.Engine.Graphics.Meshes;
-using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
+using Straylight.Framework.Graphics.Volumes;
 using Straylight.Framework.Physics.Layers;
 using Straylight.Framework.Physics.Wheels;
 
 namespace Straylight.Extensions.Vehicles.Marks;
 
 /// <summary>
-/// The rubber that sliding wheels leave on still ground, but not those the engine spins: flat pieces laid one after another along a
-/// wheel's way, the last of them drawn out as the wheel goes. The meshes are shared, so a mark costs an entity and no upload. The
-/// oldest is taken for a new one.
+/// The rubber that sliding wheels leave on still ground, but not those the engine spins: decals laid one after another along a wheel's
+/// way, the last of them drawn out as the wheel goes. The oldest is taken for a new one, and each goes with the ground it lies on.
 /// </summary>
 internal sealed class WheelMarks
 {
@@ -23,16 +21,19 @@ internal sealed class WheelMarks
 
     public const string MarkMaterial = VehiclesExtension.Folder + "Materials/Wheel Mark.slmat";
 
+    /// <summary>What a mark begins and ends with: whole at the left of its picture and gone at the right.</summary>
+    public const string EndMaterial = VehiclesExtension.Folder + "Materials/Wheel Mark End.slmat";
+
     // In metres a second: a wheel that slides slower than the first begins no mark, and slower than the second ends its own.
     private const float SlidesFrom = 4;
     private const float SlidesTo = 2;
 
-    // In metres: how long a piece grows, how short one is not laid yet, how short one does not end by
-    // turning, and how high over the ground it lies.
+    // In metres: how long a piece grows, how short one is not laid yet, how short one does not end by turning, and how deep it
+    // shines, half of it over the point the wheel touches at.
     private const float MostLength = 1.2f;
     private const float LeastLength = 0.12f;
     private const float LeastBent = 0.4f;
-    private const float Over = 0.008f;
+    private const float Depth = 0.2f;
 
     // A piece ends where the way turned this much, 5 degrees, and the last of a mark ends once the ground is this wet.
     private const float StraightCosine = 0.9962f;
@@ -43,28 +44,28 @@ internal sealed class WheelMarks
 
     private readonly Game _game;
     private readonly RenderManager? _graphics;
+    private readonly Material? _mark;
+    private readonly Material? _end;
     private readonly Entity[] _pieces = new Entity[Most];
-    private readonly Mesh?[] _meshes = new Mesh?[3];
-    private readonly Material[] _materials;
+    private readonly Entity[] _grounds = new Entity[Most];
     private int _next;
 
     public WheelMarks(Game game)
     {
         _game = game;
         _graphics = game.Graphics;
-        _materials = Array.Empty<Material>();
-        Material? material;
-        string? problem;
-        if (_graphics is not null && game.Engine.Resources.TryLoad<Material>(MarkMaterial, out material, out problem))
+        if (_graphics is not null)
         {
-            _materials = new Material[] { material! };
+            string? problem;
+            game.Engine.Resources.TryLoad<Material>(MarkMaterial, out _mark, out problem);
+            game.Engine.Resources.TryLoad<Material>(EndMaterial, out _end, out problem);
         }
     }
 
     /// <summary>Follows the wheels of a vehicle that moves.</summary>
     public void Follow(Vehicle vehicle, ReadOnlySpan<WheelState> wheels, float width, float rain)
     {
-        if (_materials.Length == 0)
+        if (_mark is null || _end is null)
         {
             return;
         }
@@ -99,18 +100,28 @@ internal sealed class WheelMarks
             // Under the wheel's middle: the point it touches at jumps from one edge of the tyre to the other.
             Vector3 middle = Vector3.Transform(wheel.Position, place);
             float height = Vector3.Dot(middle - wheel.ContactPoint, wheel.ContactNormal);
-            Vector3 point = middle - (wheel.ContactNormal * (height - Over));
+            Vector3 point = middle - (wheel.ContactNormal * height);
             if (!mark.IsLaid)
             {
+                mark = new WheelMark();
                 mark.IsLaid = true;
                 mark.From = point;
-                mark.Way = Vector3.Zero;
-                mark.Count = 0;
-                mark.Piece = Entity.None;
                 continue;
             }
 
-            Draw(ref mark, point, wheel.ContactNormal, width);
+            Draw(ref mark, point, in wheel, width);
+        }
+    }
+
+    /// <summary>At the frame's end: a mark goes with the ground it lies on.</summary>
+    public void RemoveDestroyed()
+    {
+        for (int i = 0; i < _pieces.Length; i++)
+        {
+            if (IsThere(i) && !_game.Entities.IsAlive(_grounds[i]))
+            {
+                _game.Entities.Destroy(_pieces[i]);
+            }
         }
     }
 
@@ -119,23 +130,14 @@ internal sealed class WheelMarks
     {
         for (int i = 0; i < _pieces.Length; i++)
         {
-            if (!_pieces[i].IsNone && _game.Entities.IsAlive(_pieces[i]))
+            if (IsThere(i))
             {
-                _graphics!.Meshes.Remove(_pieces[i]);
                 _game.Entities.Destroy(_pieces[i]);
             }
-
-            _pieces[i] = Entity.None;
-        }
-
-        for (int i = 0; i < _meshes.Length; i++)
-        {
-            _meshes[i]?.Dispose();
-            _meshes[i] = null;
         }
     }
 
-    private void Draw(ref WheelMark mark, Vector3 point, Vector3 normal, float width)
+    private void Draw(ref WheelMark mark, Vector3 point, in WheelState wheel, float width)
     {
         Vector3 along = point - mark.From;
         float length = along.Length();
@@ -145,114 +147,107 @@ internal sealed class WheelMarks
         }
 
         Vector3 way = along / length;
-        if (mark.Piece.IsNone)
+        if (mark.Count == 0 || mark.IsDone || !IsThere(mark.Piece))
         {
-            mark.Way = way;
-            int shape = 1;
+            Material material = _mark!;
             if (mark.Count == 0)
             {
-                shape = 0;
+                material = _end!;
             }
 
-            mark.Piece = Take(shape);
+            mark.Piece = Take(material, wheel.Ground);
             mark.Count++;
+            mark.Way = way;
+            mark.IsDone = false;
         }
 
-        Lay(mark.Piece, mark.From, point, normal, width);
+        // The first comes up from where the wheel began to slide, so its picture lies the other way round.
+        if (mark.Count == 1)
+        {
+            Lay(mark.Piece, point, mark.From, wheel.ContactNormal, width);
+        }
+        else
+        {
+            Lay(mark.Piece, mark.From, point, wheel.ContactNormal, width);
+        }
+
         bool isBent = length > LeastBent && Vector3.Dot(way, mark.Way) < StraightCosine;
         if (length > MostLength || isBent)
         {
             mark.From = point;
-            mark.Piece = Entity.None;
+            mark.IsDone = true;
         }
     }
 
-    // The last piece fades out where the wheel took hold again.
+    // The last piece goes out where the wheel took hold again; one that is the first too is cut in half, to come up and go out.
     private void End(ref WheelMark mark)
     {
-        if (mark.IsLaid && mark.Count > 1 && !mark.Piece.IsNone && _game.Entities.IsAlive(mark.Piece))
+        bool isSeen = mark.IsLaid && mark.Count > 0 && IsThere(mark.Piece);
+        mark.IsLaid = false;
+        if (!isSeen)
         {
-            _graphics!.Meshes.SetMesh(mark.Piece, GetMesh(2));
+            return;
         }
 
-        mark.IsLaid = false;
-        mark.Piece = Entity.None;
-    }
-
-    private void Lay(Entity piece, Vector3 from, Vector3 to, Vector3 normal, float width)
-    {
-        Vector3 ahead = to - from;
-        float length = ahead.Length();
-        ahead /= length;
-        Vector3 left = Vector3.Normalize(Vector3.Cross(normal, ahead));
-        Vector3 up = Vector3.Cross(ahead, left);
-        Matrix4x4 turned = new Matrix4x4(left.X, left.Y, left.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1);
-        Transform place = Transform.Identity;
-        place.Position = from;
-        place.Rotation = Quaternion.CreateFromRotationMatrix(turned);
-        place.Scale = new Vector3(width, 1, length);
-        _game.Transforms.SetLocal(piece, in place);
-    }
-
-    private Entity Take(int shape)
-    {
-        Entity piece = _pieces[_next];
-        Mesh mesh = GetMesh(shape);
-        if (piece.IsNone || !_game.Entities.IsAlive(piece))
+        if (mark.Count > 1)
         {
-            piece = _game.Entities.Create();
-            _game.Transforms.Add(piece, in Transform.Identity, Entity.None);
-            _pieces[_next] = piece;
-            _graphics!.Meshes.AddOwned(piece, mesh, _materials, MeshFlags.None);
+            Show(mark.Piece, _end!);
+            return;
+        }
+
+        Transform place = _game.Transforms.GetLocal(_pieces[mark.Piece]);
+        Vector3 normal = Vector3.Transform(Vector3.UnitZ, place.Rotation);
+        Vector3 half = Vector3.Transform(Vector3.UnitX, place.Rotation) * (place.Scale.X * 0.5f);
+        Lay(mark.Piece, place.Position, place.Position + half, normal, place.Scale.Y);
+        int last = Take(_end!, _grounds[mark.Piece]);
+        Lay(last, place.Position, place.Position - half, normal, place.Scale.Y);
+    }
+
+    // Lays a piece from the left of its picture to the right.
+    private void Lay(int index, Vector3 left, Vector3 right, Vector3 normal, float width)
+    {
+        Vector3 along = right - left;
+        float length = along.Length();
+        along /= length;
+        Vector3 across = Vector3.Normalize(Vector3.Cross(normal, along));
+        Vector3 up = Vector3.Cross(along, across);
+        Matrix4x4 turned = new Matrix4x4(along.X, along.Y, along.Z, 0, across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, 0, 0, 0, 1);
+        Transform place = Transform.Identity;
+        place.Position = (left + right) * 0.5f;
+        place.Rotation = Quaternion.CreateFromRotationMatrix(turned);
+        place.Scale = new Vector3(length, width, Depth);
+        _game.Transforms.SetLocal(_pieces[index], in place);
+    }
+
+    private int Take(Material material, Entity ground)
+    {
+        int index = _next;
+        _next = (_next + 1) % Most;
+        if (IsThere(index))
+        {
+            // Taken out, it is added as the newest, which lies on top.
+            _graphics!.Decals.Remove(_pieces[index]);
         }
         else
         {
-            _graphics!.Meshes.SetMesh(piece, mesh);
+            _pieces[index] = _game.Entities.Create();
+            _game.Transforms.Add(_pieces[index], in Transform.Identity, Entity.None);
         }
 
-        _next = (_next + 1) % Most;
-        return piece;
+        _grounds[index] = ground;
+        Show(index, material);
+        return index;
     }
 
-    // A flat piece of one by one, its picture running from where it fades in to where it is whole, along the whole of it, or fading out.
-    private Mesh GetMesh(int shape)
+    private void Show(int index, Material material)
     {
-        Mesh? mesh = _meshes[shape];
-        if (mesh is not null)
-        {
-            return mesh;
-        }
+        DecalDescription decal = new DecalDescription(material, Vector3.One);
+        _graphics!.Decals.Add(_pieces[index], in decal);
+    }
 
-        float start = 0.5f;
-        float end = 0.5f;
-        if (shape == 0)
-        {
-            start = 0;
-        }
-        else if (shape == 2)
-        {
-            end = 1;
-        }
-
-        Vector3[] positions = new Vector3[]
-        {
-            new Vector3(0.5f, 0, 0), new Vector3(-0.5f, 0, 0), new Vector3(0.5f, 0, 1), new Vector3(-0.5f, 0, 1),
-        };
-        VertexAttributes[] attributes = new VertexAttributes[]
-        {
-            new VertexAttributes(Vector3.UnitY, new Vector2(start, 0)), new VertexAttributes(Vector3.UnitY, new Vector2(start, 1)),
-            new VertexAttributes(Vector3.UnitY, new Vector2(end, 0)), new VertexAttributes(Vector3.UnitY, new Vector2(end, 1)),
-        };
-        uint[] indices = new uint[] { 0, 2, 1, 2, 3, 1 };
-        MeshPart[] parts = new MeshPart[] { new MeshPart(0, indices.Length, 0, positions.Length) };
-        MeshData data = new MeshData();
-        data.Positions = positions;
-        data.Attributes = attributes;
-        data.Indices = indices;
-        data.Parts = parts;
-        mesh = _game.Engine.Graphics!.Meshes.Add("Vehicle/Mark/" + shape, in data);
-        _meshes[shape] = mesh;
-        return mesh;
+    private bool IsThere(int index)
+    {
+        return !_pieces[index].IsNone && _game.Entities.IsAlive(_pieces[index]);
     }
 
     private bool IsStill(Entity ground)

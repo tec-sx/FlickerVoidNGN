@@ -1,10 +1,12 @@
-// Rubber on the road: a tint for what lies behind it, white where there is none, which fades in along its first half and out along its last.
+// Rubber on the road. It only darkens what it lies on, and is pressed onto the tops of its stones, not into the joints.
 {
-  "parent": "Engine/Rendering/Masters/Glass.slmaster",
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
   "parameters": {
     "texture": "Extensions/Vehicles/Materials/Wheel Mark.png",
-    "specular": 0,
-    "glossiness": 0,
-    "bend": 0
+    "reliefDepth": 0,
+    "stain": 1,
+    "flatten": 0,
+    "settle": -0.5,
+    "edge": 0.6
   }
 }

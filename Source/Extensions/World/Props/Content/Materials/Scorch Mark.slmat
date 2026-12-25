@@ -1,10 +1,10 @@
-// Soot on the ground: a tint for what lies behind it, white where there is none.
+// Soot on the ground. It only darkens what it lies on.
 {
-  "parent": "Engine/Rendering/Masters/Glass.slmaster",
+  "parent": "Engine/Rendering/Masters/Painted.slmaster",
   "parameters": {
     "texture": "Extensions/Props/Materials/Scorch Mark.png",
-    "specular": 0,
-    "glossiness": 0,
-    "bend": 0
+    "reliefDepth": 0,
+    "stain": 1,
+    "flatten": 0
   }
 }

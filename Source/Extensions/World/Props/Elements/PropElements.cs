@@ -32,6 +32,11 @@ public sealed class PropElements
     private const int MostFlames = 6;
     private const ulong FlameIds = 2048;
     private const int Sides = 7;
+
+    // How wide the soot under one that burnt lies, by its half width, and how far past it at the most, in metres.
+    private const float SootShare = 10;
+    private const float SootReach = 1;
+
     private const float LeastBuoyancy = 0.2f;
     private const float MostBuoyancy = 10;
     internal const float WaterDensity = 1000;
@@ -208,8 +213,9 @@ public sealed class PropElements
         row.Set(PropFlags.Burnt, true);
         Vector3 at = _game.Transforms.GetWorldPosition(prop);
         Bounds box = row.Model.Bounds;
-        float width = 2.6f * MathF.Max(box.Extents.X, box.Extents.Z);
-        _props.Marks.Add(row.Model.File, PropsExtension.ScorchMaterial, at, width);
+        float width = MathF.Max(box.Extents.X, box.Extents.Z);
+        float soot = MathF.Min(SootShare * width, 2 * (width + SootReach));
+        _props.Marks.Add(row.Model.File, PropsExtension.ScorchMaterial, at, soot);
         _props.Tell(PropEventType.BurntOut, prop, Entity.None, -1, 0);
         _props.Pieces.Break(prop, at, 0.5f, Entity.None);
     }

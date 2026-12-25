@@ -25,6 +25,9 @@ public sealed class PropPieces
     // In metres a second: the blow that broke one that lies broken from the start.
     private const float ScatterSpeed = 2.5f;
 
+    // How wide what it leaves on the ground lies, by its half width.
+    private const float MarkShare = 4;
+
     private readonly Game _game;
     private readonly PropTable _props;
     private readonly List<Entity> _broken = new List<Entity>();
@@ -112,7 +115,7 @@ public sealed class PropPieces
         float mass = row.Model.Mass;
         float width = MathF.Max(row.Model.Bounds.Extents.X, row.Model.Bounds.Extents.Z);
         _props.Contacts.HearBreak(prop, matter, point, mass, by);
-        _props.Marks.Add(row.Model.File, matter.Mark, middle, 2 * width);
+        _props.Marks.Add(row.Model.File, matter.Mark, middle, MarkShare * width);
         _props.Tell(PropEventType.Broke, prop, by, -1, speed);
         RuleContext context = new RuleContext(by, prop, _game.Facts, _game.EntityTags, _game.Entities);
         broke.Apply(in context);
@@ -128,7 +131,7 @@ public sealed class PropPieces
         Leap(in row, foot, ScatterSpeed, Vector3.Zero, Vector3.Zero);
         float width = MathF.Max(row.Model.Bounds.Extents.X, row.Model.Bounds.Extents.Z);
         PropMatter matter = _props.GetMatter(row.Entity);
-        _props.Marks.Add(row.Model.File, matter.Mark, foot, 2 * width);
+        _props.Marks.Add(row.Model.File, matter.Mark, foot, MarkShare * width);
     }
 
     // Its pieces go off from the point of the blow, each a little other than the next.

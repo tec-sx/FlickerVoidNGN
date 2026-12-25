@@ -1,5 +1,4 @@
 using System.Numerics;
-using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Vehicles.Marks;
 
@@ -11,6 +10,9 @@ internal struct WheelMark
     public Vector3 Way;
     public int Count;
 
-    /// <summary>The piece that grows; none until the wheel slid far enough for one.</summary>
-    public Entity Piece;
+    /// <summary>The number of the last piece among all that lie about, once there is one.</summary>
+    public int Piece;
+
+    /// <summary>Whether that one is as long as it gets, and the next begins another.</summary>
+    public bool IsDone;
 }

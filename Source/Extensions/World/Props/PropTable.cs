@@ -290,6 +290,8 @@ public sealed class PropTable
             Seats.Release(destroyed[i]);
             _owners.Remove(destroyed[i]);
         }
+
+        Marks.RemoveDestroyed();
     }
 
     /// <summary>Turns a still one loose, or stands a loose one still where it is.</summary>

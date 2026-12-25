@@ -11,9 +11,7 @@ public class WheelMarksTests
     public void DrivingLeavesNothingAndLockedWheelsLeaveTheirWay()
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
-        builder.Build();
-        builder.SitDown();
-        builder.SpeedUp(14);
+        SpeedUp(builder);
         Marks(builder).Should().BeEmpty();
         float from = builder.Place.Z;
 
@@ -25,7 +23,7 @@ public class WheelMarksTests
         foreach (Entity mark in marks)
         {
             Vector3 place = builder.Game.Transforms.GetWorldPosition(mark);
-            place.Y.Should().BeApproximately(0.008f, 0.01f);
+            place.Y.Should().BeApproximately(0, 0.01f);
             place.Z.Should().BeInRange(from - 3, builder.Place.Z + 3);
             MathF.Abs(MathF.Abs(place.X - builder.Place.X) - 0.7f).Should().BeLessThan(0.4f);
         }
@@ -38,6 +36,7 @@ public class WheelMarksTests
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("Van");
         builder.Build();
+        builder.Game.Graphics!.MainView.Enabled = false;
         builder.SitDown();
 
         builder.Drive(throttle);
@@ -50,9 +49,7 @@ public class WheelMarksTests
     public void TheMarksOfASlideLieUnderTheMiddlesOfTheWheels()
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
-        builder.Build();
-        builder.SitDown();
-        builder.SpeedUp(14);
+        SpeedUp(builder);
         List<Vector2>[] ways = new List<Vector2>[4];
         for (int i = 0; i < ways.Length; i++)
         {
@@ -88,9 +85,7 @@ public class WheelMarksTests
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar")
             .WithWall(new Vector3(-52, 0, 60), new Vector3(100, 0.12f, 200), "00000000000000d1");
-        builder.Build();
-        builder.SitDown();
-        builder.SpeedUp(14);
+        SpeedUp(builder);
 
         builder.Drive(0, 1, 0, 1);
         builder.Run(0.5f);
@@ -102,8 +97,59 @@ public class WheelMarksTests
         marks.Count.Should().BeGreaterThan(8);
         foreach (Entity mark in marks)
         {
-            Matrix4x4 place = builder.Game.Transforms.GetWorld(mark);
-            place.M22.Should().BeGreaterThan(0.99f, "it lies flat");
+            Vector3 up = Vector3.Transform(Vector3.UnitZ, builder.Game.Transforms.GetWorldRotation(mark));
+            up.Y.Should().BeGreaterThan(0.99f, "it lies flat");
+        }
+    }
+
+    [Fact]
+    public void AMarkComesUpWhereItsWheelBeganToSlideAndGoesOutWhereItTookHold()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
+        SpeedUp(builder);
+
+        builder.Drive(0, 0, 1, 1);
+        builder.RunUntilSlower(0.1f);
+
+        List<Entity> marks = Marks(builder);
+        int ends = 0;
+        foreach (Entity mark in marks)
+        {
+            if (builder.Game.Graphics!.Decals.Get(mark).Material!.Name == WheelMarks.EndMaterial)
+            {
+                ends++;
+                CountThatMeet(builder, marks, mark, -0.5f).Should().Be(1, "where its picture is whole the mark goes on");
+                CountThatMeet(builder, marks, mark, 0.5f).Should().Be(0, "where its picture is gone nothing follows");
+            }
+        }
+
+        ends.Should().BeGreaterThan(3).And.Match(count => count % 2 == 0, "a mark has two");
+        marks.Count.Should().BeGreaterThan(ends);
+    }
+
+    [Fact]
+    public void AShortSlideComesUpAndGoesOutTooAndIsNowhereCutOff()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
+        SpeedUp(builder);
+
+        builder.Drive(0, 0, 1, 1);
+        while (Marks(builder).Count == 0)
+        {
+            builder.Run();
+        }
+
+        builder.Run(2 * VehicleTableTestsBuilder.FrameSeconds);
+        builder.Drive(0.2f);
+        builder.Run(1);
+
+        List<Entity> marks = Marks(builder);
+        marks.Count.Should().BeGreaterThan(1);
+        foreach (Entity mark in marks)
+        {
+            builder.Game.Graphics!.Decals.Get(mark).Material!.Name.Should().Be(WheelMarks.EndMaterial);
+            CountThatMeet(builder, marks, mark, -0.5f).Should().Be(1);
+            CountThatMeet(builder, marks, mark, 0.5f).Should().Be(0);
         }
     }
 
@@ -112,6 +158,7 @@ public class WheelMarksTests
     {
         using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
         builder.Build();
+        builder.Game.Graphics!.MainView.Enabled = false;
         builder.SitDown();
         for (int i = 0; i < 4; i++)
         {
@@ -121,6 +168,30 @@ public class WheelMarksTests
         }
 
         Marks(builder).Count.Should().BeLessThanOrEqualTo(WheelMarks.Most);
+    }
+
+    [Fact]
+    public void AMarkGoesWithTheGroundItLiesOn()
+    {
+        using VehicleTableTestsBuilder builder = new VehicleTableTestsBuilder().Drawn().WithRoad().WithPreset("SmallCar");
+        SpeedUp(builder);
+        builder.Drive(0, 0, 1, 1);
+        builder.RunUntilSlower(0.1f);
+        Marks(builder).Should().NotBeEmpty();
+
+        builder.Game.Entities.Destroy(builder.Find("0000000000000001"));
+        builder.Run();
+
+        Marks(builder).Should().BeEmpty();
+    }
+
+    // On its way at 14 m/s: the marks are looked for in their table, so no picture is drawn.
+    private static void SpeedUp(VehicleTableTestsBuilder builder)
+    {
+        builder.Build();
+        builder.Game.Graphics!.MainView.Enabled = false;
+        builder.SitDown();
+        builder.SpeedUp(14);
     }
 
     private static float DistanceTo(List<Vector2> way, Vector2 point)
@@ -138,16 +209,25 @@ public class WheelMarksTests
 
     private static List<Entity> Marks(VehicleTableTestsBuilder builder)
     {
-        List<Entity> marks = new List<Entity>();
-        foreach (Entity entity in builder.Game.Graphics!.Meshes.Entities)
+        return new List<Entity>(builder.Game.Graphics!.Decals.Entities.ToArray());
+    }
+
+    // How many of the others begin or end where this one does, on its picture's left (-0.5) or right (0.5).
+    private static int CountThatMeet(VehicleTableTestsBuilder builder, List<Entity> marks, Entity mark, float side)
+    {
+        Vector3 end = Vector3.Transform(new Vector3(side, 0, 0), builder.Game.Transforms.GetWorld(mark));
+        int count = 0;
+        foreach (Entity other in marks)
         {
-            string name = builder.Game.Graphics.Meshes.GetMesh(entity)?.Name ?? string.Empty;
-            if (name.StartsWith("Vehicle/Mark/", StringComparison.Ordinal))
+            Matrix4x4 place = builder.Game.Transforms.GetWorld(other);
+            float left = Vector3.Distance(end, Vector3.Transform(new Vector3(-0.5f, 0, 0), place));
+            float right = Vector3.Distance(end, Vector3.Transform(new Vector3(0.5f, 0, 0), place));
+            if (other != mark && Math.Min(left, right) < 0.001f)
             {
-                marks.Add(entity);
+                count++;
             }
         }
 
-        return marks;
+        return count;
     }
 }

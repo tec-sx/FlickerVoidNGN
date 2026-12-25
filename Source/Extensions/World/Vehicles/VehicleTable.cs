@@ -255,6 +255,8 @@ public sealed class VehicleTable
             Seats.RemoveDestroyed(destroyed[i]);
             ForgetPart(destroyed[i]);
         }
+
+        Marks.RemoveDestroyed();
     }
 
     /// <summary>

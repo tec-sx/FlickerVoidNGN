@@ -255,6 +255,32 @@ public sealed class RendererDecalTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(0.25f)]
+    [InlineData(0.5f)]
+    public void NoLineShowsWhereTwoStainsMeet(float pixels)
+    {
+        // They meet that far right of the middle, so through a pixel there; the first of the colours keeps nearly all light back.
+        BuildFloor();
+        MaterialHandle rubber = LoadPaint("Rubber", 0xE0804008u, ", \"stain\": 1");
+        float meet = pixels / 16;
+        _builder.Scene.Decals.Add(new Vector3(meet - 0.25f, 0, 0), Laid, new Vector3(0.5f, 1, 1), rubber);
+        _builder.Scene.Decals.Add(new Vector3(meet + 0.25f, 0, 0), Laid, new Vector3(0.5f, 1, 1), rubber);
+
+        uint[] picture = _builder.Render();
+
+        uint within = RendererTestsBuilder.Pixel(picture, Middle - 5, Middle);
+        RendererTestsBuilder.Red(within).Should().BeLessThan(100);
+        for (int x = Middle - 5; x < Middle + 5; x++)
+        {
+            uint pixel = RendererTestsBuilder.Pixel(picture, x, Middle);
+            RendererTestsBuilder.Red(pixel).Should().BeCloseTo(RendererTestsBuilder.Red(within), 1);
+            RendererTestsBuilder.Green(pixel).Should().BeCloseTo(RendererTestsBuilder.Green(within), 1);
+            RendererTestsBuilder.Blue(pixel).Should().BeCloseTo(RendererTestsBuilder.Blue(within), 1);
+        }
+    }
+
+    [Theory]
     [InlineData(1, false, true)]
     [InlineData(-1, true, false)]
     [InlineData(0, true, true)]

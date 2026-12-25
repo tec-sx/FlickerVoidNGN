@@ -195,10 +195,8 @@ public class PropTableTests
     public void APropThatLeavesNoMarkBreaksWithoutDustOnTheGround()
     {
         const string Block = "{ \"matter\": \"Wood\", \"looks\": [{ \"name\": \"Oak\", \"file\": \"Extensions/Props/Materials/Oak.slmat\" }], \"parts\": [{ \"id\": 1, \"box\": [1, 1, 1], \"look\": \"Oak\" }], \"break\": {}";
-        int dusty = CountDrawnWhenBroken(Block + " }");
-        int clean = CountDrawnWhenBroken(Block + ", \"marks\": false }");
-
-        clean.Should().Be(dusty - 1);
+        CountMarksWhenBroken(Block + " }").Should().Be(1);
+        CountMarksWhenBroken(Block + ", \"marks\": false }").Should().Be(0);
     }
 
     [Fact]
@@ -317,13 +315,13 @@ public class PropTableTests
         }
     }
 
-    private static int CountDrawnWhenBroken(string prop)
+    private static int CountMarksWhenBroken(string prop)
     {
         using PropTableTestsBuilder builder = new PropTableTestsBuilder().Drawn().WithFloor().WithProp("Block.slprop");
         builder.Files.Add("Block.slprop", prop);
         builder.Build();
         builder.Props.Break(builder.Prop, Vector3.Zero, 8, Entity.None).Should().BeTrue();
         builder.Run();
-        return builder.Game.Graphics!.Meshes.Count;
+        return builder.Game.Graphics!.Decals.Count;
     }
 }
