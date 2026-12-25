@@ -132,6 +132,35 @@ public sealed class CoatTests
     }
 
     [Fact]
+    public void FindsACellFromTheWorldAsFromItsThing()
+    {
+        Coat coat = new Coat(0.05f, new Vector3(2, 1, 0.5f));
+        Matrix4x4 world = Matrix4x4.CreateScale(-2, 1, 0.5f) * Matrix4x4.CreateRotationY(0.7f) * Matrix4x4.CreateTranslation(3, -1, 8);
+        Vector3 place = new Vector3(0.4f, 1.3f, -0.8f);
+
+        Matrix4x4 cells = coat.GetWorldToCells(in world);
+
+        CoatTestsBuilder.ShouldBeNear(Vector3.Transform(Vector3.Transform(place, world), cells), coat.ToCells(place));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void TurnsAPlaceAsASideCountsItAndBack(int side)
+    {
+        Vector3 place = new Vector3(1, 2, 3);
+
+        Vector3 turned = Coat.Turn(side, place);
+
+        turned.Should().Be(CoatTestsBuilder.TurnTo(side, place));
+        Coat.Turn(side, turned).Should().Be(place);
+    }
+
+    [Fact]
     public void ReadsBackWhatItSaved()
     {
         Coat coat = CoatTestsBuilder.BuildPainted(40, 1);

@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Extensions.Terrain.Brushes;
@@ -21,24 +22,6 @@ public static class TerrainBrushes
     private const float PaintRate = 10;
     private const float ToneRate = 8;
     private const float DampRate = 6;
-
-    /// <summary>What a brush weighs so far from its middle: all within the hard part of its radius, then smoothly down to nothing at its end.</summary>
-    public static float Weight(float distance, float radius, float falloff)
-    {
-        float inner = radius * (1 - falloff);
-        if (distance <= inner)
-        {
-            return 1;
-        }
-
-        if (distance >= radius)
-        {
-            return 0;
-        }
-
-        float share = (distance - inner) / (radius - inner);
-        return 1 - (share * share * (3 - (2 * share)));
-    }
 
     /// <summary>Raises the ground; inverted, lowers it.</summary>
     public static void Raise(TerrainTable ground, in BrushStamp stamp)
@@ -295,7 +278,7 @@ public static class TerrainBrushes
                 float along = Math.Clamp(Vector2.Dot(off, way) / squared, 0, 1);
                 Vector2 away = off - (way * along);
                 float distance = away.Length();
-                float weight = Weight(distance, halfWidth, falloff);
+                float weight = Falloff.GetWeight(distance, halfWidth, falloff);
                 float target = Hold(from.Y + ((to.Y - from.Y) * along) - grid.Origin.Y);
                 ref float height = ref heights[(z * grid.SamplesX) + x];
                 height += (target - height) * weight;

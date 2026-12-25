@@ -17,17 +17,6 @@ public sealed class TerrainBrushesTests : IDisposable
     }
 
     [Fact]
-    public void ABrushWeighsAllInItsMiddleHalfInTheMiddleOfItsSoftRimAndNothingAtItsEnd()
-    {
-        TerrainBrushes.Weight(0, 8, 0.5f).Should().Be(1);
-        TerrainBrushes.Weight(4, 8, 0.5f).Should().Be(1);
-        TerrainBrushes.Weight(6, 8, 0.5f).Should().BeApproximately(0.5f, 1e-6f);
-        TerrainBrushes.Weight(8, 8, 0.5f).Should().Be(0);
-        TerrainBrushes.Weight(7.9f, 8, 0).Should().Be(1, "without a falloff it is hard to its end");
-        TerrainBrushes.Weight(8.1f, 8, 0).Should().Be(0);
-    }
-
-    [Fact]
     public void RaiseLiftsEightMetresASecondAndLowersWhenInverted()
     {
         TerrainTable table = _builder.At(new Vector3(100, 5, -20)).Build();

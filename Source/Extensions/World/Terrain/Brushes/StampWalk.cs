@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Extensions.Terrain.Brushes;
@@ -63,7 +64,7 @@ internal ref struct StampWalk
             float awayX = (X * _cell) - _middle.X;
             float awayZ = (Z * _cell) - _middle.Y;
             float distance = MathF.Sqrt((awayX * awayX) + (awayZ * awayZ));
-            Weight = TerrainBrushes.Weight(distance, _radius, _falloff);
+            Weight = Falloff.GetWeight(distance, _radius, _falloff);
             if (Weight > 0)
             {
                 Sample = (Z * _samplesX) + X;

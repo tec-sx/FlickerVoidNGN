@@ -6,11 +6,11 @@ using Avalonia.Media;
 
 using Straylight.Editor.Controls;
 using Straylight.Editor.Controls.Timelines;
-using Straylight.Extensions.Terrain.Brushes;
+using BrushFalloff = Straylight.Engine.Services.Mathematics.Falloff;
 
 namespace Straylight.Editor.Viewports;
 
-/// <summary>A brush from the side: how much of its strength it works with from its middle to its rim, by the same curve as the ground's brushes.</summary>
+/// <summary>A brush from the side: how much of its strength it works with from its middle to its rim, by the curve every brush has.</summary>
 public sealed class BrushDiagram : Control
 {
     public static readonly StyledProperty<double> RadiusProperty = AvaloniaProperty.Register<BrushDiagram, double>(nameof(Radius), 6);
@@ -84,7 +84,7 @@ public sealed class BrushDiagram : Control
             for (int i = 0; i < Points; i++)
             {
                 double along = ((double)i / (Points - 1) * 2) - 1;
-                float weight = TerrainBrushes.Weight((float)Math.Abs(along), 1, falloff);
+                float weight = BrushFalloff.GetWeight((float)Math.Abs(along), 1, falloff);
                 Point point = new Point(middle + (along * half), Floor - (weight * rise));
                 shape.LineTo(point);
                 outline.LineTo(point);

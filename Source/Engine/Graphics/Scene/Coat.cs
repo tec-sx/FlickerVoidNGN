@@ -302,6 +302,38 @@ public sealed class Coat : IDisposable
         return (place * Scale / Cell) + new Vector3(Offset);
     }
 
+    /// <summary>What turns a place in the world into cells of the thing that stands there so.</summary>
+    public Matrix4x4 GetWorldToCells(in Matrix4x4 world)
+    {
+        Matrix4x4 own;
+        Matrix4x4.Invert(world, out own);
+        Vector3 cells = Scale / Cell;
+        Matrix4x4 counted = Matrix4x4.CreateScale(cells);
+        counted.Translation = new Vector3(Offset);
+        return own * counted;
+    }
+
+    /// <summary>
+    /// A place in cells as a side's bricks count it, across, up and deep; done twice it is the place again. The sides along x lie
+    /// across along z, those along y and z across along x.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 Turn(int side, Vector3 cells)
+    {
+        int axis = side >> 1;
+        if (axis == 0)
+        {
+            return new Vector3(cells.Z, cells.Y, cells.X);
+        }
+
+        if (axis == 1)
+        {
+            return new Vector3(cells.X, cells.Z, cells.Y);
+        }
+
+        return cells;
+    }
+
     /// <summary>The box of the thing's own space that holds every brick; empty when there is none.</summary>
     public Bounds GetBox()
     {
@@ -610,24 +642,10 @@ public sealed class Coat : IDisposable
         int up;
         int deep;
         ReadKey(key, out side, out across, out up, out deep);
-        float a = across * CellsAcross;
-        float u = up * CellsAcross;
-        float d = deep * CellsDeep;
-        switch (side >> 1)
-        {
-            case 0:
-                least = new Vector3(d, u, a);
-                most = least + new Vector3(CellsDeep, CellsAcross, CellsAcross);
-                break;
-            case 1:
-                least = new Vector3(a, d, u);
-                most = least + new Vector3(CellsAcross, CellsDeep, CellsAcross);
-                break;
-            default:
-                least = new Vector3(a, u, d);
-                most = least + new Vector3(CellsAcross, CellsAcross, CellsDeep);
-                break;
-        }
+        Vector3 size = new Vector3(CellsAcross, CellsAcross, CellsDeep);
+        Vector3 corner = new Vector3(across, up, deep) * size;
+        least = Turn(side, corner);
+        most = Turn(side, corner + size);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

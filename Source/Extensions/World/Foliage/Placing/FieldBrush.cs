@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Foliage.Plants;
 using Straylight.Framework.Entities;
 
@@ -267,13 +268,7 @@ public sealed class FieldBrush
     {
         float across = x - point.X;
         float down = z - point.Z;
-        float away = MathF.Sqrt(across * across + down * down) / radius;
-        if (away >= 1)
-        {
-            return 0;
-        }
-
-        float share = Math.Clamp((1 - away) / MathF.Max(falloff, 0.001f), 0, 1);
-        return share * share * (3 - 2 * share);
+        float away = MathF.Sqrt(across * across + down * down);
+        return Falloff.GetWeight(away, radius, falloff);
     }
 }

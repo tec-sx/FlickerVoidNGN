@@ -100,13 +100,10 @@ internal sealed class CoatPass
     {
         Coat coat = coats.Coat[row];
         GpuBuffer buffer = coat.Send(_device);
-        Matrix4x4 back;
-        Matrix4x4.Invert(coats.World[row], out back);
-        Vector3 cells = coat.Scale / coat.Cell;
-        Vector4 offset = new Vector4(0, 0, 0, Coat.Offset);
-        record.X = (new Vector4(back.M11, back.M21, back.M31, back.M41) * cells.X) + offset;
-        record.Y = (new Vector4(back.M12, back.M22, back.M32, back.M42) * cells.Y) + offset;
-        record.Z = (new Vector4(back.M13, back.M23, back.M33, back.M43) * cells.Z) + offset;
+        Matrix4x4 cells = coat.GetWorldToCells(in coats.World[row]);
+        record.X = new Vector4(cells.M11, cells.M21, cells.M31, cells.M41);
+        record.Y = new Vector4(cells.M12, cells.M22, cells.M32, cells.M42);
+        record.Z = new Vector4(cells.M13, cells.M23, cells.M33, cells.M43);
         record.Buffer = buffer.BindlessIndex;
         record.Shift = (uint)coat.Shift;
         record.Samples = (uint)coat.SamplesStart;

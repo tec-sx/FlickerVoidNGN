@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Extensions.Terrain.Brushes;
@@ -220,6 +221,6 @@ internal ref struct Erosion
         }
 
         float distance = Vector2.Distance(place, _middle);
-        return TerrainBrushes.Weight(distance, _radius, _falloff);
+        return Falloff.GetWeight(distance, _radius, _falloff);
     }
 }

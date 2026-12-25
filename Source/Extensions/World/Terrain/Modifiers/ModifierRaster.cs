@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Mathematics;
 using Straylight.Extensions.Terrain.Ground;
 
 namespace Straylight.Extensions.Terrain.Modifiers;
@@ -59,23 +60,6 @@ internal sealed class ModifierRaster
                 Paint(modifier, layer, control);
             }
         }
-    }
-
-    // How much of a modifier there is so far from where it is flat: all of it there, none at the end of its bank.
-    private static float GetStrength(float edge, float bank)
-    {
-        if (edge <= 0)
-        {
-            return 1;
-        }
-
-        if (edge >= bank)
-        {
-            return 0;
-        }
-
-        float share = edge / bank;
-        return 1 - (share * share * (3 - (2 * share)));
     }
 
     private SampleArea FindSamples(TerrainGrid grid, Vector2 min, Vector2 max)
@@ -235,7 +219,7 @@ internal sealed class ModifierRaster
             Span<float> into = heights.Slice(first, width);
             for (int x = 0; x < width; x++)
             {
-                float strength = GetStrength(_edges[row + x], modifier.Bank);
+                float strength = Falloff.GetWeight(_edges[row + x], modifier.Bank, 1);
                 if (strength == 0)
                 {
                     continue;
@@ -273,7 +257,7 @@ internal sealed class ModifierRaster
             Span<uint> into = control.Slice(first, width);
             for (int x = 0; x < width; x++)
             {
-                float cover = GetStrength(_edges[row + x], modifier.Bank / 4);
+                float cover = Falloff.GetWeight(_edges[row + x], modifier.Bank / 4, 1);
                 if (cover > 0)
                 {
                     into[x] = SampleLayers.Cover(into[x], layer, cover);
