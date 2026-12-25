@@ -70,6 +70,7 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         Files.Add("Foliage/Oak.slfoliage", "{ \"habit\": \"Oak\" }");
         Files.Add("Foliage/Grass.slfoliage", "{ \"habit\": \"Grass\" }");
         Files.Add("Foliage/Reed.slfoliage", "{ \"habit\": \"Reed\" }");
+        Files.Add("Signs/Open.slview", "<Text>Open</Text>");
         Files.Add("Scenes/Hill.Foliage.slfield", new FoliageField().Write());
         Files.Add("Scenes/Hill.slterrain", "{ \"layers\": [ { \"name\": \"Grass\" }, { \"name\": \"Road\" } ] }");
     }
